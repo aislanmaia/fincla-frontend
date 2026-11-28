@@ -43,6 +43,26 @@ function useDialogKeys(ref, onEscape) {
   }, [ref]);
 }
 
+/** Texto do campo para um valor, nas casas da moeda ("600,00"; iene: "150.000"). */
+function amountText(value, currency) {
+  const places = currency ? currencyInfo(currency).decimalPlaces : 2;
+  return Number(value).toLocaleString("pt-BR", { minimumFractionDigits: places, maximumFractionDigits: places });
+}
+
+/**
+ * Sugestões de limite (pílulas abaixo do campo). PONTO DE EXTENSÃO: novas sugestões entram aqui
+ * (a segunda pílula da prancha, "R$ 700", depende de regra do Owner e fica de fora por ora).
+ * Cada item: `{ key, label, amount }`. Sem o dado (ex.: sem média), a sugestão não existe.
+ */
+export function budgetSuggestions(budget) {
+  const list = [];
+  const average = budget.average ? Number(budget.average.amount) : NaN;
+  if (Number.isFinite(average) && average > 0) {
+    list.push({ key: "average", label: `Sua média: ${moneyRound(budget.average)}`, amount: average });
+  }
+  return list;
+}
+
 /**
  * "Ajustar orçamento" (#377): decisão com o limite de hoje, o gasto do mês, a média, o novo limite e
  * "vale para". No computador é janela no meio da tela; no celular, folha de baixo com teclado numérico.
@@ -54,14 +74,15 @@ export function AdjustBudgetDialog({ alert, budgetId, organizationId, asOfDate, 
   const month = monthName(asOfDate);
   const monthKey = String(asOfDate).slice(0, 7);
   const currency = b.limit?.currency ?? null;
-  const [text, setText] = useState("");
+  const [text, setText] = useState(() => (b.limit && Number.isFinite(Number(b.limit.amount)) ? amountText(b.limit.amount, currency) : ""));
+  const suggestions = budgetSuggestions(b);
   const [scope, setScope] = useState("month");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const ref = useRef(null);
   const inputRef = useRef(null);
   useDialogKeys(ref, () => { if (!saving) onClose(); });
-  useEffect(() => { inputRef.current?.focus(); }, []);
+  useEffect(() => { inputRef.current?.focus(); inputRef.current?.select(); }, []);
 
   const value = parseBudgetAmountInput(text, currency);
   const canSave = value > 0 && !saving;
@@ -111,9 +132,9 @@ export function AdjustBudgetDialog({ alert, budgetId, organizationId, asOfDate, 
       </div>
       <div style={{ ...G, fontSize: 13, color: T.inkMid }}>{hoje} · gasto em {month}: {moneyRound(b.spent)}</div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <label htmlFor="adjust-budget-amount" style={{ ...G, fontSize: 12, fontWeight: 700, color: T.inkLight }}>Novo limite mensal</label>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, border: `1px solid ${T.border}`, borderRadius: 10, padding: "0 12px", minHeight: 44 }}>
-          <span style={{ ...G, color: T.inkMid }}>{symbol}</span>
+        <label htmlFor="adjust-budget-amount" style={{ ...G, fontSize: 13, fontWeight: 600, color: T.ink }}>Novo limite mensal</label>
+        <div style={{ display: "flex", alignItems: "center", gap: 8, height: 48, boxSizing: "border-box", padding: "0 14px", border: `2px solid ${T.ink}`, borderRadius: 10 }}>
+          <span style={{ ...G, fontSize: 20, fontWeight: 600, color: T.inkGhost }}>{symbol}</span>
           <input
             id="adjust-budget-amount"
             ref={inputRef}
@@ -123,24 +144,37 @@ export function AdjustBudgetDialog({ alert, budgetId, organizationId, asOfDate, 
             value={text}
             onChange={(e) => setText(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(); } }}
-            style={{ ...G, flex: 1, minWidth: 0, border: "none", outline: "none", fontSize: 16, background: "transparent", color: T.ink }}
+            style={{ ...G, flex: 1, minWidth: 0, width: "100%", border: "none", outline: "none", fontSize: 20, fontWeight: 600, background: "transparent", color: T.ink }}
           />
         </div>
-        {b.average ? <span style={{ ...G, fontSize: 12, color: T.inkLight }}>Sua média: {moneyRound(b.average)}</span> : null}
+        {suggestions.length > 0 ? (
+          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+            {suggestions.map((sg) => (
+              <button
+                key={sg.key}
+                type="button"
+                onClick={() => setText(amountText(sg.amount, currency))}
+                style={{ ...G, height: 36, padding: "0 12px", border: `1px solid ${T.border}`, borderRadius: 999, background: T.surface, fontSize: 13, fontWeight: 500, color: T.ink, cursor: "pointer" }}
+              >
+                {sg.label}
+              </button>
+            ))}
+          </div>
+        ) : null}
       </div>
       <fieldset style={{ border: "none", margin: 0, padding: 0 }}>
-        <legend style={{ ...G, fontSize: 12, fontWeight: 700, color: T.inkLight, padding: 0 }}>Vale para</legend>
+        <legend style={{ ...G, fontSize: 13, fontWeight: 600, color: T.ink, padding: 0, marginBottom: 8 }}>Vale para</legend>
         {radio("month", monthLabel)}
         {radio("onward", onwardLabel)}
       </fieldset>
       {error ? <div role="alert" style={{ ...G, fontSize: 13, color: T.red }}>{error}</div> : null}
       <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
         {isMobile ? null : (
-          <button type="button" onClick={onClose} disabled={saving} style={{ ...G, minHeight: 44, borderRadius: 10, padding: "0 16px", fontSize: 14, fontWeight: 700, cursor: "pointer", border: `1px solid ${T.border}`, background: T.surface, color: T.ink }}>
+          <button type="button" onClick={onClose} disabled={saving} style={{ ...G, height: 44, borderRadius: 10, padding: "0 16px", fontSize: 14, fontWeight: 600, cursor: "pointer", border: `1px solid ${T.border}`, background: T.surface, color: T.ink }}>
             Cancelar
           </button>
         )}
-        <button type="button" onClick={save} disabled={!canSave} style={{ ...G, minHeight: 44, borderRadius: 10, padding: "0 16px", fontSize: 14, fontWeight: 700, cursor: canSave ? "pointer" : "default", border: "none", background: T.ink, color: "#fff", opacity: canSave ? 1 : 0.5, flex: isMobile ? 1 : "none" }}>
+        <button type="button" onClick={save} disabled={!canSave} style={{ ...G, height: 44, borderRadius: 10, padding: "0 16px", fontSize: 14, fontWeight: 600, cursor: canSave ? "pointer" : "default", border: "none", background: T.ink, color: "#fff", opacity: canSave ? 1 : 0.5, flex: isMobile ? 1 : "none" }}>
           Salvar
         </button>
       </div>
