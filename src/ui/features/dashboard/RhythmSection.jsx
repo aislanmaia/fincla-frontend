@@ -1,34 +1,141 @@
-import React from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { Card } from "../../components/primitives";
-import { CartesianGrid, ComposedChart, Line, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
+import { CartesianGrid, ComposedChart, Line, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 import { RhythmTooltipV4 } from "../moodV4";
 import { T } from "../../tokens";
 import { G, MONEY } from "../../typography";
+import { rhythmTone } from "./overviewThresholds.js";
+import { CHART, DOT_R, expectedByIncome, fmtAxisBR, planRhythmChart } from "./rhythmChartLayout.js";
+import { daysInclusive, parseLocalYmd } from "./dashboardDateRange.js";
+
+/** Cor da linha/bolinha e do balão (mais escuro, para o texto branco) por tom do ritmo. */
+const TONE_COLORS = {
+  green: { line: T.green, balloon: T.greenDeep },
+  amber: { line: T.amber, balloon: T.amberDeep },
+  red: { line: T.red, balloon: T.redDeep },
+};
+/** Sem renda não há o que comparar: nenhuma cor de veredito inventada. */
+const NEUTRAL_TONE = { line: T.inkMid, balloon: T.inkMid };
+const DEFAULT_WIDTH = 600;
+
+/** Largura do contêiner (sem ResizeObserver, p.ex. jsdom, vale o padrão). */
+function useElementWidth() {
+  const ref = useRef(null);
+  const [width, setWidth] = useState(DEFAULT_WIDTH);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const measure = () => {
+      const w = Math.round(el.clientWidth);
+      if (w > 0) setWidth(w);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+  return [ref, width];
+}
+
+const fmtDot = (n) => Math.round(n * 10) / 10;
+
+/** Camada de rótulos: bolinhas, balão do gasto (com seta) e etiqueta do previsto. Só desenha o plano. */
+function RhythmLabels({ plan, width, height, tone, spentText, expectedText }) {
+  const { spent, expected } = plan;
+  if (!spent) return null;
+  const { box: sb, arrow } = spent;
+  const arrowPath = (() => {
+    const t = arrow.tip;
+    const b = arrow.base;
+    if (arrow.side === "left") return `M${t.x},${t.y} L${b.x + 1},${b.y - 5} L${b.x + 1},${b.y + 5} Z`;
+    if (arrow.side === "right") return `M${t.x},${t.y} L${b.x - 1},${b.y - 5} L${b.x - 1},${b.y + 5} Z`;
+    return `M${t.x},${t.y} L${b.x - 5},${b.y} L${b.x + 5},${b.y} Z`;
+  })();
+  return (
+    <svg width={width} height={height} style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none" }} aria-hidden="true">
+      {expected ? (
+        <>
+          <circle cx={fmtDot(expected.dot.x)} cy={fmtDot(expected.dot.y)} r={DOT_R - 1} fill="#fff" stroke="#9CA3AF" strokeWidth={1.5} data-testid="rhythm-dot-expected" />
+          <g data-testid="rhythm-label-expected" data-placement={expected.placement} data-x={fmtDot(expected.box.x)} data-y={fmtDot(expected.box.y)}>
+            <rect x={expected.box.x} y={expected.box.y} width={expected.box.w} height={expected.box.h} rx={expected.box.h / 2} fill={T.bg} stroke={T.border} />
+            <text x={expected.box.x + expected.box.w / 2} y={expected.box.y + expected.box.h / 2 + 3.5} textAnchor="middle" style={{ ...MONEY, fontSize: 10, fontWeight: 600 }} fill={T.inkMid}>{expectedText}</text>
+          </g>
+        </>
+      ) : null}
+      <circle cx={fmtDot(spent.dot.x)} cy={fmtDot(spent.dot.y)} r={DOT_R - 0.5} fill={tone.line} stroke="#fff" strokeWidth={1.5} data-testid="rhythm-dot-spent" />
+      <g data-testid="rhythm-label-spent" data-placement={spent.placement} data-x={fmtDot(sb.x)} data-y={fmtDot(sb.y)} data-fill={tone.balloon}>
+        <rect x={sb.x} y={sb.y} width={sb.w} height={sb.h} rx={sb.h / 2} fill={tone.balloon} />
+        <path d={arrowPath} fill={tone.balloon} />
+        <text x={sb.x + sb.w / 2} y={sb.y + sb.h / 2 + 4} textAnchor="middle" style={{ ...MONEY, fontSize: 11, fontWeight: 700 }} fill="#fff">{spentText}</text>
+      </g>
+    </svg>
+  );
+}
+
+/** Gráfico: duas linhas (gasto cheio, previsto tracejado) e os rótulos planejados em `rhythmChartLayout`. */
+function RhythmChart({ vm, tone, expectedSeries }) {
+  const { money, fmtAbs, rhythmSafe, day, showTodayMarker, refLabel, isMobile } = vm;
+  const [ref, width] = useElementWidth();
+  const height = isMobile ? 170 : 210;
+  const N = rhythmSafe.length;
+  const spentSeries = rhythmSafe.map((p) => (p.real == null || p.dia > day ? null : p.real));
+  const idx = Math.min(Math.max(day, 1), N) - 1;
+  const spentV = spentSeries[idx];
+  const expectedV = expectedSeries[idx];
+  const spentText = spentV == null ? "" : `Gasto ${fmtAbs(spentV)}`;
+  const expectedText = expectedV == null ? "" : `Previsto ${fmtAbs(expectedV)}`;
+  const plan = planRhythmChart({ width, height, day: idx + 1, spentSeries, expectedSeries, spentText, expectedText });
+  const data = rhythmSafe.map((p, i) => ({ dia: p.dia, dayLabel: p.dayLabel, real: spentSeries[i], proj: expectedSeries[i] }));
+  const todayIsNow = showTodayMarker && refLabel === "Hoje";
+  const todayTick = idx + 1;
+  // 1, meio, hoje e fim; o meio (e qualquer número colado no "hoje") cede lugar a ele.
+  const xTicks = [...new Set([1, Math.round(N / 2), N])].filter((t) => !todayIsNow || t === todayTick || Math.abs(t - todayTick) > 2);
+  if (todayIsNow && !xTicks.includes(todayTick)) xTicks.push(todayTick);
+  xTicks.sort((a, b) => a - b);
+  const verdict = expectedV == null
+    ? "sem renda cadastrada para prever"
+    : spentV < expectedV ? "abaixo do previsto" : spentV > expectedV ? "acima do previsto" : "no previsto";
+  const label = spentV == null ? "Gráfico de ritmo de gastos" : `Gasto de ${fmtAbs(spentV)} até o dia ${todayTick}${expectedV == null ? "" : `, ${verdict} (${fmtAbs(expectedV)})`}`;
+  return (
+    <div ref={ref} style={{ position: "relative", width: "100%", height }} data-testid="rhythm-chart" data-tone={tone.name} role="img" aria-label={expectedV == null ? `${label}; ${verdict}` : label}>
+      <ComposedChart width={width} height={height} data={data} margin={{ top: plan.margins.top, right: plan.margins.right, bottom: 0, left: plan.margins.left }}>
+        <CartesianGrid strokeDasharray="3 3" stroke={T.border} vertical={false} />
+        <XAxis dataKey="dia" type="number" domain={[1, Math.max(N, 2)]} ticks={xTicks} height={CHART.xAxisHeight} tick={{ ...G, fontSize: 11, fill: T.inkLight }} tickLine={false} axisLine={false} tickFormatter={(v) => (todayIsNow && v === todayTick ? "hoje" : String(v))} />
+        <YAxis type="number" domain={[plan.yMin, plan.yMax]} ticks={plan.ticks} width={CHART.yAxisWidth} tick={{ ...MONEY, fontSize: 11, fill: T.inkLight }} tickLine={false} axisLine={false} tickFormatter={(v) => fmtAxisBR(v, money.symbol)} />
+        <Tooltip content={<RhythmTooltipV4 currency={money.currency} />} />
+        {todayIsNow && spentV != null ? <ReferenceLine segment={[{ x: todayTick, y: spentV }, { x: todayTick, y: plan.yMin }]} stroke={T.inkLight} strokeDasharray="1 3" strokeWidth={1} /> : null}
+        {expectedSeries.some((v) => v != null) ? <Line type="monotone" dataKey="proj" stroke="#9CA3AF" strokeWidth={1.5} strokeDasharray="5 3" dot={false} isAnimationActive={false} /> : null}
+        <Line type="monotone" dataKey="real" stroke={tone.line} strokeWidth={2.5} dot={false} connectNulls={false} isAnimationActive={false} />
+      </ComposedChart>
+      <RhythmLabels plan={plan} width={width} height={height} tone={tone} spentText={spentText} expectedText={expectedText} />
+    </div>
+  );
+}
 
 /** Seção "ritmo": gasto acumulado vs. projeção linear. */
 export function RhythmSection({ vm }) {
-  const { money, fmtAbs, fmtK, dim, showTodayMarker, refLabel, progressSuffix, apiFailedNoSummary, isPeriodWithoutActivity, refetch, envelope, projectedExpenseByDay, rhythmSafe, day, timePct, spendPct, mood, periodBadge, isMobile, onNewTx } = vm;
+  const { apiFailedNoSummary, isPeriodWithoutActivity, refetch, rhythmSafe, day, monthlyIncome, appliedRange, isMobile, onNewTx, onNav } = vm;
+  // O previsto é da RENDA MENSAL do perfil (renda ÷ dias do mês × dia), não da receita do período nem do gasto.
+  const start = parseLocalYmd(appliedRange?.start);
+  const end = parseLocalYmd(appliedRange?.end);
+  const periodDays = start && end ? daysInclusive(start, end) : rhythmSafe.length;
+  const daysInMonth = start ? new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate() : periodDays;
+  const expectedSeries = expectedByIncome(monthlyIncome, rhythmSafe.length, periodDays, daysInMonth);
+  const idx = Math.min(Math.max(day, 1), Math.max(rhythmSafe.length, 1)) - 1;
+  const spentNow = rhythmSafe[idx]?.dia <= day ? rhythmSafe[idx]?.real : null;
+  const toneName = rhythmTone(spentNow, expectedSeries[idx], monthlyIncome);
+  const tone = { ...(TONE_COLORS[toneName] ?? NEUTRAL_TONE), name: toneName ?? "none" };
   return (
     <Card style={{ padding: "20px 20px 14px", display: "flex", flexDirection: "column", minHeight: 0 }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
+      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 10 }}>
         <div>
           <div style={{ ...G, fontSize: 14, fontWeight: 700, color: T.ink }}>Ritmo de Gastos</div>
-          <div style={{ ...G, fontSize: 11, color: T.inkLight, marginTop: 2 }}>Real acumulado vs. projeção linear — {periodBadge}</div>
+          <div style={{ ...G, fontSize: 11, color: T.inkLight, marginTop: 2 }}>Gasto acumulado no mês contra o previsto pela sua renda.</div>
         </div>
-        {!apiFailedNoSummary && !isPeriodWithoutActivity ? (
-          <div style={{ display: "flex", gap: 12 }}>
-            {[
-              ["#9CA3AF", "Projeção"],
-              [mood.bar, "Real"],
-              ...(projectedExpenseByDay.size > 0 ? [["#7C3AED", "Comprometido"]] : []),
-            ].map(([c, l]) => (
-              <div key={l} style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                <div style={{ width: 14, height: 2, background: c, borderRadius: 1, transition: "background 0.18s" }} />
-                <span style={{ ...G, fontSize: 11, color: T.inkLight }}>{l}</span>
-              </div>
-            ))}
-          </div>
-        ) : null}
+        <button type="button" onClick={() => onNav?.("rhythm")} style={{ ...G, background: "none", border: "none", padding: 0, fontSize: 12, fontWeight: 600, color: T.blue, cursor: "pointer", whiteSpace: "nowrap" }}>
+          Abrir ritmo
+        </button>
       </div>
 
       {apiFailedNoSummary ? (
@@ -72,45 +179,7 @@ export function RhythmSection({ vm }) {
         </>
       ) : (
         <>
-          <div style={{ display: "flex", alignItems: "center", gap: 8, background: mood.accentLight, borderRadius: 9, padding: "7px 13px", marginBottom: 12, transition: "background 0.18s" }}>
-            <div style={{ width: 6, height: 6, borderRadius: "50%", background: mood.bar, transition: "background 0.18s", flexShrink: 0 }} />
-            <span style={{ ...G, fontSize: 12, color: mood.kicker, fontWeight: 700, transition: "color 0.18s" }}>
-              {spendPct <= timePct
-                /* Dinheiro com as casas da moeda base (o formatador da base), não um inteiro arredondado. */
-                ? `${fmtAbs((envelope * (timePct - spendPct)) / 100)} à frente do ritmo`
-                : `${fmtAbs((envelope * (spendPct - timePct)) / 100)} acima do ritmo`}
-            </span>
-            <span style={{ ...G, fontSize: 11, color: T.inkMid, marginLeft: "auto" }}>
-              {progressSuffix || `dia ${day}/${dim} · ${timePct}%`}
-            </span>
-          </div>
-
-          <ResponsiveContainer width="100%" height={isMobile ? 150 : 190}>
-            <ComposedChart data={rhythmSafe} margin={{ top: 4, right: 4, bottom: 0, left: -10 }}>
-              <CartesianGrid strokeDasharray="3 3" stroke={T.border} vertical={false} />
-              <XAxis dataKey="dia" tick={{ ...G, fontSize: 11, fill: T.inkLight }} tickLine={false} axisLine={false} tickFormatter={(v) => (v % 5 === 0 || v === 1 ? `${v}` : "")} />
-              <YAxis tick={{ ...MONEY, fontSize: 11, fill: T.inkLight }} tickLine={false} axisLine={false} tickFormatter={fmtK} />
-              <Tooltip content={<RhythmTooltipV4 currency={money.currency} />} />
-              {showTodayMarker ? (
-                <ReferenceLine
-                  x={day}
-                  stroke={mood.bar}
-                  strokeDasharray="4 2"
-                  strokeWidth={1.5}
-                  label={{
-                    value: refLabel,
-                    position: "top",
-                    fill: mood.bar,
-                    fontSize: 11,
-                    fontFamily: "Geist,sans-serif",
-                  }}
-                />
-              ) : null}
-              <Line type="monotone" dataKey="proj" stroke="#9CA3AF" strokeWidth={1.5} strokeDasharray="5 3" dot={false} />
-              <Line type="monotone" dataKey="real" stroke={mood.bar} strokeWidth={2.5} dot={false} connectNulls={false} style={{ transition: "stroke 0.8s" }} />
-              <Line type="stepAfter" dataKey="committed" stroke="#7C3AED" strokeWidth={2} strokeDasharray="4 3" dot={false} connectNulls={false} />
-            </ComposedChart>
-          </ResponsiveContainer>
+          <RhythmChart vm={vm} tone={tone} expectedSeries={expectedSeries} />
         </>
       )}
     </Card>

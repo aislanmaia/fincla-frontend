@@ -191,13 +191,12 @@ describe("DashboardPage — gráfico de ritmo e barra antes de a receita do mês
     await waitFor(() => expect(screen.getByTestId("overview-income-fill")).toHaveAttribute("data-tone", "green"));
   });
 
-  it("sem renda no perfil, o gráfico é o do hook, intocado", async () => {
+  it("sem renda declarada, o gráfico não inventa previsto: nenhum ponto de previsto (#372)", async () => {
     await renderAt(noIncome, null);
-    // Sem a renda o teto da projeção é o da própria despesa — e não os 9.200.
     const points = chartPoints();
     expect(points).toHaveLength(30);
-    expect(points.at(-1).proj).toBe(158);
-    expect(points[0].proj).toBeLessThan(10);
+    expect(points.every((p) => p.proj == null)).toBe(true);
+    expect(points.some((p) => p.real != null)).toBe(true);
   });
 
   it("totais desconhecidos: a renda não vira zero gasto na barra", async () => {
