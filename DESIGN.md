@@ -13,7 +13,7 @@
 - **Inline styles + objeto `T`** (de `tokens.js`). **Sem Tailwind** por enquanto.
 - **Mobile-first.** Layout de coluna única no mobile; o desktop expande para multi-coluna.
 - **Lógica financeira mora no backend.** A UI só apresenta (nunca recalcula saldo/capacidade).
-- Números sempre com `...NUM` (`tabular-nums`).
+- Números sempre com `...NUM` (`tabular-nums`). **Valores em dinheiro: `...MONEY`** (ver Tipografia).
 
 ## Paleta (de `tokens.js`, objeto `T`)
 - Fundo app `bg #F8F7F5` · superfície `surface #FFFFFF` · borda `border #E2E5EA`.
@@ -25,7 +25,11 @@
 ## Tipografia
 - **Sans** `G` = Geist (`'Geist','DM Sans',system-ui`). Corpo/labels/números.
 - **Serif itálica** `S` = Instrument Serif itálico — **acento** em títulos (a "assinatura" Fincla).
-- **Mono** `M_MONO` = Geist Mono (rótulos técnicos/mood).
+- **Mono** `M_MONO` = Geist Mono (rótulos técnicos/mood). **Não usar em valores em dinheiro.**
+- **Dinheiro** `MONEY` (`typography.js`) = Geist + `tabular-nums`, um estilo só para todo valor em
+  moeda (saldo, KPI, linha de lista, total). Use `{ ...MONEY, fontSize, fontWeight }`; peso e tamanho
+  são de quem usa, a família não. **A serifa fica só no título** — nunca em valor. A Visão Geral
+  (`features/dashboard/*`) já segue isto; telas antigas migram aos poucos.
 - **Título de página = dual-font** via `<PageTitle sans="..." serif="..." />`: Geist 30/800 +
   Instrument Serif itálico 32. Ex.: "Minhas **Contas**" (a 2ª palavra em serif itálico).
 

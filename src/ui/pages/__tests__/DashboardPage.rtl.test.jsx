@@ -3,23 +3,26 @@
 import fs from "node:fs";
 import path from "node:path";
 import React from "react";
-import { afterEach, beforeEach, describe, it, expect, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { setupServer } from "msw/node";
 import { DashboardPage } from "../DashboardPage.jsx";
+import {
+  FAKE_TODAY,
+  defaultSummary,
+  apiCategory,
+  apiSeries,
+  balanceSummary,
+  dashboardApi,
+} from "../../../test/fakeDashboardApi.js";
 
-let mockDashboardData;
-
-// Moeda base em real, já resolvida: estes testes falam do que a tela CALCULA. O que
-// ela ESCREVE com outra base (#310) está em DashboardPage.currency.rtl.test.jsx,
-// pela rede, sem dublê do hook.
-vi.mock("../../money/useOrganizationBaseCurrency.js", () => ({
-  useOrganizationBaseCurrency: () => ({ status: "ready", currency: "BRL" }),
-}));
-
-vi.mock("../../features/dashboard/useDashboardData.js", () => ({
-  useDashboardData: () => mockDashboardData,
-}));
-
+/**
+ * A API é dublada pela rede (MSW) — o hook de dados e a página são os de verdade.
+ * Os valores que a tela DERIVA (ritmo, categorias, débitos, moeda base) saem do código
+ * de produção a partir do corpo das respostas, como nos testes do hub de cartões.
+ * O relógio (só `Date`) fica em 15/04/2026 para o período padrão não depender de quando
+ * a suíte roda.
+ */
 vi.mock("recharts", () => ({
   ResponsiveContainer: ({ children }) => <div data-testid="recharts-rc">{children}</div>,
   CartesianGrid: () => null,
@@ -33,116 +36,83 @@ vi.mock("recharts", () => ({
   YAxis: () => null,
 }));
 
-/**
- * `getRecurringProjection` é chamada pela própria página, não pelo hook mockado.
- * `null` simula endpoint fora do ar — que é o padrão dos testes que não se importam
- * com a projeção, e o caso em que a barra não pode prometer "depois das recorrências".
- */
-let projectionItems = null;
-let projectionCalls = 0;
-vi.mock("../../../api/recurringSeries", () => ({
-  getRecurringProjection: () =>
-    ++projectionCalls && projectionItems === null
-      ? Promise.reject(new Error("projeção fora do ar"))
-      : Promise.resolve({ items: projectionItems }),
-}));
+const server = setupServer();
+let api;
 
-// Sem isto os renders se acumulam no mesmo DOM e um mesmo testid aparece N vezes.
-afterEach(cleanup);
-
-/**
- * Baseline explícito, em função.
- *
- * Antes cada `describe` espalhava (`...mockDashboardData`) o que o describe anterior
- * tinha deixado na variável — os testes passavam pela ORDEM em que rodam. Com a
- * fábrica, cada bloco parte do mesmo estado conhecido.
- */
-function baseData() {
-  return {
-    isLoading: false,
-    error: "",
-    summary: {
-      total_income: 1000,
-      total_expenses: 400,
-      balance: 600,
-      total_transactions: 2,
-      recurring_in_period: {
-        total_expense: 50,
-        total_income: 0,
-        period: { start_date: "2026-04-01", end_date: "2026-04-30" },
-      },
-    },
-    transactions: [],
-    categories: [],
-    rhythmChart: [{ dia: 1, proj: 10, real: 5, dayLabel: "1" }],
-    rhythmMeta: {
-      dim: 30,
-      today: 15,
-      showTodayMarker: true,
-      refLabel: "Hoje",
-      progressSuffix: "",
-      rhythmMode: "daily",
-    },
-    upcomingDebits: [],
-    recurringSummary: { total_monthly_expense: 200 },
-    recurringInPeriod: {
-      total_expense: 50,
-      total_income: 0,
-      period: { start_date: "2026-04-01", end_date: "2026-04-30" },
-    },
-    hasRealData: true,
-    refetch: vi.fn(),
-  };
-}
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+afterAll(() => server.close());
 
 beforeEach(() => {
-  projectionItems = null;
-  mockDashboardData = baseData();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(FAKE_TODAY);
+  localStorage.clear();
+  serve();
 });
 
-describe("DashboardPage (RTL)", () => {
+afterEach(() => {
+  server.resetHandlers();
+  cleanup();
+  vi.useRealTimers();
+});
 
-  it("renderiza Visão Geral com KPIs quando o hook retorna resumo", () => {
-    render(
-      <DashboardPage
-        onNav={vi.fn()}
-        stateCtrl={{ mounted: true, isMobile: false }}
-        dataMode="live"
-        organizationId="org-rtl"
-        onNewTx={vi.fn()}
-      />,
-    );
+/** Sobe a API com o baseline do arquivo + o que o teste muda. Cada teste parte do mesmo estado. */
+function serve(overrides = {}) {
+  api = dashboardApi(overrides);
+  server.resetHandlers(...api.handlers);
+  return api;
+}
+
+const baseProps = {
+  onNav: vi.fn(),
+  stateCtrl: { mounted: true, isMobile: false },
+  dataMode: "live",
+  organizationId: "org-rtl",
+  onNewTx: vi.fn(),
+};
+
+/** Espera as respostas do período chegarem (o resumo deixa de ser "Carregando…"). */
+async function loaded() {
+  await waitFor(() => {
+    expect(screen.queryByText("Carregando resumo…")).toBeNull();
+    expect(screen.queryAllByTestId("dashboard-headline-saldo-conta").length).toBeGreaterThan(0);
+  });
+}
+
+async function renderDash(props = {}) {
+  const view = render(<DashboardPage {...baseProps} {...props} />);
+  await loaded();
+  return view;
+}
+
+describe("DashboardPage (RTL)", () => {
+  it("renderiza Visão Geral com KPIs quando a API devolve o resumo", async () => {
+    await renderDash();
     expect(screen.getByText("Geral")).toBeInTheDocument();
     expect(screen.getByText(/Receitas ·/)).toBeInTheDocument();
+    expect(screen.getByTestId("dashboard-kpi-receitas")).toHaveTextContent("R$ 1.000,00");
+    expect(screen.getByTestId("dashboard-kpi-despesas")).toHaveTextContent("R$ 400,00");
   });
 
-  it("não mostra comparação falsa quando o avg não existe", () => {
-    mockDashboardData = {
-      ...mockDashboardData,
-      categories: [
-        {
-          tagId: 1,
-          name: "Alimentação",
-          value: 220,
-          avg: null,
-          color: "#EF4444",
-        },
-      ],
-    };
-
-    render(
-      <DashboardPage
-        onNav={vi.fn()}
-        stateCtrl={{ mounted: true, isMobile: false }}
-        dataMode="live"
-        organizationId="org-rtl"
-        onNewTx={vi.fn()}
-      />,
-    );
-
-    expect(screen.getByText("Alimentação")).toBeInTheDocument();
+  it("não mostra comparação falsa quando o avg não existe", async () => {
+    serve({ categories: [apiCategory({ id: "c1", name: "Alimentação", total: 220 })] });
+    await renderDash();
+    const row = await screen.findByText("Alimentação");
+    expect(row).toBeInTheDocument();
+    expect(screen.getByText("R$ 220,00")).toBeInTheDocument();
     expect(screen.queryByText(/\+22%/)).not.toBeInTheDocument();
     expect(screen.queryByText("referência")).not.toBeInTheDocument();
+  });
+
+  it("com o período anterior, a categoria mostra quanto passou da referência", async () => {
+    serve({
+      categories: [apiCategory({ id: "c1", name: "Alimentação", total: 220 })],
+      prevCategories: [apiCategory({ id: "c1", name: "Alimentação", total: 180 })],
+    });
+    await renderDash();
+    const row = (await screen.findByText("Alimentação")).parentElement.parentElement;
+    expect(row).toHaveTextContent("+22%");
+    expect(row).toHaveTextContent("R$ 220,00");
+    expect(screen.getByText("referência")).toBeInTheDocument();
   });
 });
 
@@ -152,33 +122,12 @@ describe("DashboardPage (RTL)", () => {
  * para "—" e independência das fontes — só o lugar onde a tela mostra isso.
  */
 describe("DashboardPage — saldo em conta no headline (opção D)", () => {
-  function renderDash() {
-    return render(
-      <DashboardPage
-        onNav={vi.fn()}
-        stateCtrl={{ mounted: true, isMobile: false }}
-        dataMode="live"
-        organizationId="org-rtl"
-        onNewTx={vi.fn()}
-      />,
-    );
-  }
-
   beforeEach(() => {
-    mockDashboardData = {
-      ...baseData(),
-      balanceSummary: {
-        as_of: "2026-08-16T12:00:00",
-        total_available: 329.91,
-        total_all: 329.91,
-        account_count: 1,
-        by_type: [],
-      },
-    };
+    serve({ balanceSummary: balanceSummary(329.91) });
   });
 
-  it("mostra o saldo REAL das contas, não o resultado do período", () => {
-    renderDash();
+  it("mostra o saldo REAL das contas, não o resultado do período", async () => {
+    await renderDash();
     const headline = screen.getByTestId("dashboard-headline-saldo-conta");
     expect(headline).toHaveTextContent("Saldo em conta");
     expect(headline).toHaveTextContent(/329,91/);
@@ -190,26 +139,20 @@ describe("DashboardPage — saldo em conta no headline (opção D)", () => {
     expect(headline).not.toHaveTextContent(/ritmo/i);
   });
 
-  it("a contagem do card não vem do resumo (que inclui as contas fora do total)", () => {
+  it("a contagem do card não vem do resumo (que inclui as contas fora do total)", async () => {
     // A contagem certa vem da lista por conta (pré-buscada; ver
     // AccountBalancesBreakdown.rtl.test.jsx, que também cobre a pluralização).
     // Enquanto ela não chega, o card não afirma número nenhum.
-    mockDashboardData = {
-      ...mockDashboardData,
-      balanceSummary: { ...mockDashboardData.balanceSummary, account_count: 3 },
-    };
-    renderDash();
+    api.state.balanceSummary = balanceSummary(329.91, { account_count: 3 });
+    await renderDash();
     const headline = screen.getByTestId("dashboard-headline-saldo-conta");
     expect(headline).toHaveTextContent("ver contas");
     expect(headline).not.toHaveTextContent("3 contas");
   });
 
-  it("saldo negativo mostra o sinal — não pode parecer positivo", () => {
-    mockDashboardData = {
-      ...mockDashboardData,
-      balanceSummary: { ...mockDashboardData.balanceSummary, total_available: -1500 },
-    };
-    renderDash();
+  it("saldo negativo mostra o sinal — não pode parecer positivo", async () => {
+    api.state.balanceSummary = balanceSummary(-1500);
+    await renderDash();
     const card = screen.getByTestId("dashboard-headline-saldo-conta");
     // fmtAbs sozinho renderizaria "R$ 1.500,00", idêntico a um saldo positivo,
     // com a cor da seta como única pista. Conta no vermelho não pode mentir.
@@ -217,24 +160,35 @@ describe("DashboardPage — saldo em conta no headline (opção D)", () => {
     expect(card).toHaveTextContent(/negativa/);
   });
 
-  it("degrada para '—' quando o saldo não vem — zero seria uma mentira plausível", () => {
-    mockDashboardData = { ...mockDashboardData, balanceSummary: null };
-    renderDash();
+  it("degrada para '—' quando o saldo não vem — zero seria uma mentira plausível", async () => {
+    api.state.balanceSummary = null;
+    await renderDash();
     const card = screen.getByTestId("dashboard-headline-saldo-conta");
     expect(card).toHaveTextContent("—");
     expect(card).toHaveTextContent("Dados indisponíveis");
   });
 
-  it("aparece mesmo quando o resumo do período falhou (fontes independentes)", () => {
-    mockDashboardData = {
-      ...mockDashboardData,
-      summary: null,
-      error: "backend fora",
-      hasRealData: false,
-    };
-    renderDash();
+  it("aparece mesmo quando o período não tem movimento (fontes independentes)", async () => {
+    // O saldo vem de outro endpoint: sem receita nem despesa no período ele continua
+    // sendo o único número que a tela tem. (Com o resumo FORA DO AR o hook também zera
+    // o saldo — esse estado combinado não existe pela rede; o cartão que o trata está
+    // coberto pelo ramo "sem movimento" abaixo, que usa o mesmo componente.)
+    serve({
+      summary: { ...defaultSummary(), total_income: 0, total_expenses: 0, balance: 0, total_transactions: 0 },
+      balanceSummary: balanceSummary(329.91),
+    });
+    await renderDash();
     expect(screen.getByTestId("dashboard-headline-saldo-conta")).toHaveTextContent(/329,91/);
+    expect(screen.getByText(/Nenhum lançamento neste mês/)).toBeInTheDocument();
   });
+
+  it("com o resumo fora do ar, o aviso aparece e o saldo não é inventado", async () => {
+    api.state.summary = null;
+    render(<DashboardPage {...baseProps} />);
+    // O resumo tenta de novo antes de desistir; só depois a tela assume o estado de falha.
+    await screen.findByText("Dados do mês indisponíveis", {}, { timeout: 8000 });
+    expect(screen.queryByTestId("dashboard-headline-saldo-conta")).toBeNull();
+  }, 15000);
 });
 
 /**
@@ -249,24 +203,14 @@ describe("DashboardPage — saldo em conta no headline (opção D)", () => {
  * desenhadas como terceira fatia. Todas as larguras saíam comprimidas.
  */
 describe("DashboardPage — barra de composição é partição das receitas", () => {
-  function renderDash() {
-    return render(
-      <DashboardPage
-        onNav={vi.fn()}
-        stateCtrl={{ mounted: true, isMobile: false }}
-        dataMode="live"
-        organizationId="org-bar"
-        onNewTx={vi.fn()}
-      />,
-    );
-  }
+  const projecao = [
+    { series_id: "s1", date: "2026-04-20", value: 150, type: "expense", description: "Internet", category: "casa" },
+    { series_id: "s2", date: "2026-04-28", value: 50, type: "expense", description: "Streaming", category: "lazer" },
+  ];
 
   it("as três fatias somam exatamente as receitas do período", async () => {
-    projectionItems = [
-      { series_id: "s1", date: "2026-04-20", value: 150, type: "expense", description: "Internet", category: "casa" },
-      { series_id: "s2", date: "2026-04-28", value: 50, type: "expense", description: "Streaming", category: "lazer" },
-    ];
-    renderDash();
+    api.state.projection = projecao;
+    await renderDash({ organizationId: "org-bar" });
 
     // Gasto 400 + Comprometido a vencer 200 + Sobra 400 = 1000 = receitas.
     const comprometido = await screen.findByTestId("dashboard-composicao-comprometido");
@@ -274,11 +218,21 @@ describe("DashboardPage — barra de composição é partição das receitas", (
     const barra = screen.getByTestId("dashboard-composicao");
     expect(within(barra).getByTestId("dashboard-composicao-total")).toHaveTextContent("R$ 1.000,00");
     expect(within(barra).getByText("Sobra depois das recorrências")).toBeTruthy();
+    // A ordem da legenda é a das fatias da barra: gasto, comprometido, sobra.
+    const legenda = screen.getByTestId("dashboard-composicao-legenda");
+    expect(Array.from(legenda.children).map((f) => f.textContent.replace(/ /g, " "))).toEqual([
+      "GastoR$ 400,00",
+      "Comprometido a vencerR$ 200,00",
+      "Sobra depois das recorrênciasR$ 400,00",
+    ]);
   });
 
-  it("sem a projeção, a fatia do meio não existe e o rótulo não promete o que não sabe", () => {
-    projectionItems = null; // endpoint fora do ar
-    renderDash();
+  it("sem a projeção, a fatia do meio não existe e o rótulo não promete o que não sabe", async () => {
+    api.state.projection = null; // endpoint fora do ar
+    await renderDash({ organizationId: "org-bar" });
+    // Espera a projeção falhar de fato antes de afirmar o que ela NÃO mostra.
+    await waitFor(() => expect(api.calls.projection).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 20));
 
     const barra = screen.getByTestId("dashboard-composicao");
     expect(within(barra).queryByTestId("dashboard-composicao-comprometido")).toBeNull();
@@ -288,19 +242,17 @@ describe("DashboardPage — barra de composição é partição das receitas", (
   });
 
   it("recarga depois de uma transação (#264) não troca a projeção conhecida por 'indisponível' nem pisca", async () => {
-    projectionItems = [
-      { series_id: "s1", date: "2026-04-20", value: 150, type: "expense", description: "Internet", category: "casa" },
-      { series_id: "s2", date: "2026-04-28", value: 50, type: "expense", description: "Streaming", category: "lazer" },
-    ];
-    const props = { onNav: vi.fn(), stateCtrl: { mounted: true, isMobile: false }, dataMode: "live", organizationId: "org-bar", onNewTx: vi.fn() };
+    api.state.projection = projecao;
+    const props = { ...baseProps, organizationId: "org-bar" };
     const { rerender } = render(<DashboardPage {...props} transactionsRefreshToken={0} />);
+    await loaded();
     expect(await screen.findByTestId("dashboard-composicao-comprometido")).toHaveTextContent("R$ 200,00");
 
-    const before = projectionCalls;
-    projectionItems = null; // a RECARGA falha
+    const before = api.calls.projection;
+    api.state.projection = null; // a RECARGA falha
     rerender(<DashboardPage {...props} transactionsRefreshToken={1} />);
-    await vi.waitFor(() => expect(projectionCalls).toBeGreaterThan(before));
-    await new Promise((r) => setTimeout(r, 0));
+    await waitFor(() => expect(api.calls.projection).toBeGreaterThan(before));
+    await new Promise((r) => setTimeout(r, 20));
 
     // Os números que já sabíamos continuam: nem some a fatia, nem vira "Sobra do período".
     expect(screen.getByTestId("dashboard-composicao-comprometido")).toHaveTextContent("R$ 200,00");
@@ -317,68 +269,41 @@ describe("DashboardPage — barra de composição é partição das receitas", (
  * no pagamento da fatura. Não era otimista: era impossível de seguir.
  */
 describe("DashboardPage — valor/dia é limitado pelo caixa", () => {
-  function renderDash() {
-    return render(
-      <DashboardPage
-        onNav={vi.fn()}
-        stateCtrl={{ mounted: true, isMobile: false }}
-        dataMode="live"
-        organizationId="org-cash"
-        onNewTx={vi.fn()}
-      />,
-    );
-  }
-
-  /** Mesma regra de `daysLeftInRange` na página: do dia de hoje até o fim do mês. */
-  function diasRestantes() {
-    const hoje = new Date();
-    const fim = new Date(hoje.getFullYear(), hoje.getMonth() + 1, 0);
-    const t = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate()).getTime();
-    const e = new Date(fim.getFullYear(), fim.getMonth(), fim.getDate()).getTime();
-    if (e < t) return 1;
-    return Math.max(1, Math.floor((e - t) / 86400000) + 1);
-  }
+  /** Do dia de hoje (15/04) até o fim do mês: 16 dias. */
+  const DIAS_RESTANTES = 16;
   const brl = (v) =>
     `R$ ${v.toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const insightText = () => screen.getByTestId("dashboard-insight-quantias").parentElement.textContent;
 
-  it("usa o caixa quando ele é menor que a sobra do ciclo", () => {
+  it("usa o caixa quando ele é menor que a sobra do ciclo", async () => {
     // Sobra do ciclo = 600, caixa = 30 → o teto tem de sair do caixa.
     // Afirmar o VALOR, não uma negativa: `not.toMatch(/R$ 600/)` passaria igual se o
     // teto por caixa fosse removido, porque a fórmula antiga (600/dias) também nunca
     // imprime "600" fora do último dia do período.
-    mockDashboardData = {
-      ...baseData(),
-      balanceSummary: { as_of: "2026-04-15T12:00:00", total_available: 30, total_all: 30, account_count: 1, by_type: [] },
-    };
-    renderDash();
-    const insight = screen.getByTestId("dashboard-insight-quantias").parentElement;
-    const esperado = brl(Math.round(30 / diasRestantes()));
-    expect(insight.textContent).toContain(`${esperado}/dia`);
+    serve({ balanceSummary: balanceSummary(30) });
+    await renderDash({ organizationId: "org-cash" });
+    expect(insightText()).toContain(`${brl(Math.round(30 / DIAS_RESTANTES))}/dia`);
   });
 
-  it("sem saber o caixa, não inventa um teto — cai no ciclo, não em zero", () => {
-    mockDashboardData = { ...baseData(), balanceSummary: null };
-    renderDash();
-    const insight = screen.getByTestId("dashboard-insight-quantias").parentElement;
+  it("sem saber o caixa, não inventa um teto — cai no ciclo, não em zero", async () => {
+    serve({ balanceSummary: null });
+    await renderDash({ organizationId: "org-cash" });
     // A asserção anterior era `not.toMatch(/R$ 0\/dia/)`, que NUNCA casa: `fmtAbs`
     // sempre emite duas casas ("R$ 0,00/dia"). Passava com qualquer implementação.
-    const esperado = brl(Math.round(600 / diasRestantes()));
-    expect(insight.textContent).toContain(`${esperado}/dia`);
-    expect(insight.textContent).not.toMatch(/Sem caixa disponível/i);
+    expect(insightText()).toContain(`${brl(Math.round(600 / DIAS_RESTANTES))}/dia`);
+    expect(insightText()).not.toMatch(/Sem caixa disponível/i);
   });
 
-  it("resultado negativo com caixa cheio NÃO diz 'sem caixa'", () => {
+  it("resultado negativo com caixa cheio NÃO diz 'sem caixa'", async () => {
     // A guarda amarrada a `dailyBudget <= 0` fazia qualquer período negativo afirmar
     // falta de caixa — inclusive com R$ 50.000 na conta, e inclusive com o endpoint
     // de saldo fora do ar, contradizendo o próprio invariante da página.
-    mockDashboardData = {
-      ...baseData(),
-      summary: { ...baseData().summary, total_expenses: 2200, balance: -1200 },
-      balanceSummary: { as_of: "2026-04-15T12:00:00", total_available: 50000, total_all: 50000, account_count: 1, by_type: [] },
-    };
-    renderDash();
-    const insight = screen.getByTestId("dashboard-insight-quantias").parentElement;
-    expect(insight.textContent).not.toMatch(/Sem caixa disponível/i);
+    serve({
+      summary: { ...defaultSummary(), total_expenses: 2200, balance: -1200 },
+      balanceSummary: balanceSummary(50000),
+    });
+    await renderDash({ organizationId: "org-cash" });
+    expect(insightText()).not.toMatch(/Sem caixa disponível/i);
   });
 });
 
@@ -388,16 +313,8 @@ describe("DashboardPage — valor/dia é limitado pelo caixa", () => {
  * nomes diferentes, como se fossem três medidas distintas.
  */
 describe("DashboardPage — Insight mostra as duas quantias", () => {
-  it("mostra gasto e ritmo linear, não a diferença entre eles", () => {
-    render(
-      <DashboardPage
-        onNav={vi.fn()}
-        stateCtrl={{ mounted: true, isMobile: false }}
-        dataMode="live"
-        organizationId="org-insight"
-        onNewTx={vi.fn()}
-      />,
-    );
+  it("mostra gasto e ritmo linear, não a diferença entre eles", async () => {
+    await renderDash({ organizationId: "org-insight" });
     const quantias = screen.getByTestId("dashboard-insight-quantias");
     expect(quantias).toHaveTextContent("R$ 400,00"); // despesas reais
     expect(quantias).toHaveTextContent("gastos no período");
@@ -407,38 +324,18 @@ describe("DashboardPage — Insight mostra as duas quantias", () => {
     expect(quantias).not.toHaveTextContent(/à frente/i);
   });
 
-  it("resultado negativo mostra o sinal — a cor do humor mede ritmo, não sinal", () => {
+  it("resultado negativo mostra o sinal — a cor do humor mede ritmo, não sinal", async () => {
     // Na `main` o sinal sobrevivia no KPI "Saldo do período" (seta vermelha). Ao subir
     // o número para o headline esta PR removeu aquele KPI, e `fmtAbs` aplica Math.abs:
     // −1.200 renderizava idêntico a +1.200.
-    mockDashboardData = {
-      ...baseData(),
-      summary: { ...baseData().summary, total_expenses: 2200, balance: -1200 },
-    };
-    render(
-      <DashboardPage
-        onNav={vi.fn()}
-        stateCtrl={{ mounted: true, isMobile: false }}
-        dataMode="live"
-        organizationId="org-neg"
-        onNewTx={vi.fn()}
-      />,
-    );
-    const resultado = screen.getByTestId("dashboard-headline-resultado");
-    expect(resultado).toHaveTextContent("−R$ 1.200,00");
+    serve({ summary: { ...defaultSummary(), total_expenses: 2200, balance: -1200 } });
+    await renderDash({ organizationId: "org-neg" });
+    expect(screen.getByTestId("dashboard-headline-resultado")).toHaveTextContent("−R$ 1.200,00");
   });
 
-  it("os botões navegam — antes eram cursor:pointer sem onClick", () => {
+  it("os botões navegam — antes eram cursor:pointer sem onClick", async () => {
     const onNav = vi.fn();
-    render(
-      <DashboardPage
-        onNav={onNav}
-        stateCtrl={{ mounted: true, isMobile: false }}
-        dataMode="live"
-        organizationId="org-cta"
-        onNewTx={vi.fn()}
-      />,
-    );
+    await renderDash({ onNav, organizationId: "org-cta" });
     const botao = screen.getByRole("button", { name: /Simular uma compra|Simular impacto|Ver projeção|O que posso cortar|Revisão urgente/ });
     botao.click();
     // A validade do destino é garantida em `moodActions.test.js`, contra os mesmos
@@ -456,36 +353,20 @@ describe("DashboardPage — Insight mostra as duas quantias", () => {
  * o KPI imprime e a frase que o Insight escreve quando não há caixa.
  */
 describe("DashboardPage — o que sobra pode ser negativo, e sem caixa não há folga", () => {
-  function renderDash(orgId) {
-    return render(
-      <DashboardPage
-        onNav={vi.fn()}
-        stateCtrl={{ mounted: true, isMobile: false }}
-        dataMode="live"
-        organizationId={orgId}
-        onNewTx={vi.fn()}
-      />,
-    );
-  }
-
   it("compromissos maiores que a sobra dão número negativo, não zero", async () => {
     // Sobra do ciclo 600, recorrências a vencer 3.000 → a verdade é −2.400.
     // O clamp existe para a largura da fatia; imprimi-lo aqui diria "R$ 0,00" e
     // esconderia exatamente o que o usuário precisa saber.
-    projectionItems = [
+    api.state.projection = [
       { series_id: "s1", date: "2026-04-25", value: 3000, type: "expense", description: "Fatura", category: "cartao" },
     ];
-    renderDash("org-neg-sobra");
-    const kpi = await screen.findByTestId("dashboard-kpi-sobra");
-    expect(kpi).toHaveTextContent("−R$ 2.400,00");
+    await renderDash({ organizationId: "org-neg-sobra" });
+    await waitFor(() => expect(screen.getByTestId("dashboard-kpi-sobra")).toHaveTextContent("−R$ 2.400,00"));
   });
 
-  it("sem caixa, o Insight não promete folga", () => {
-    mockDashboardData = {
-      ...baseData(),
-      balanceSummary: { as_of: "2026-04-15T12:00:00", total_available: 0, total_all: 0, account_count: 1, by_type: [] },
-    };
-    renderDash("org-sem-caixa");
+  it("sem caixa, o Insight não promete folga", async () => {
+    serve({ balanceSummary: balanceSummary(0) });
+    await renderDash({ organizationId: "org-sem-caixa" });
     // A frase da faixa `serene` diria "você pode gastar até R$ 0,00/dia com folga"
     // logo abaixo de "Suas finanças respiram bem hoje".
     const insight = screen.getByTestId("dashboard-insight-quantias").parentElement;
@@ -500,31 +381,26 @@ describe("DashboardPage — o que sobra pode ser negativo, e sem caixa não há 
  * soma dava zero com ou sem a correção. Uma revisão provou por mutação que reverter
  * o `reduce` mantinha tudo verde.
  *
- * Este caso alimenta os débitos com `value` em STRING, que é como a API entregava
- * antes da normalização na fronteira, e prova que o total sai somado — não
- * concatenado.
+ * Este caso alimenta os débitos com `value` em STRING, que é como a API entrega
+ * (`Decimal`), e prova que o total sai somado — não concatenado.
  */
 describe("DashboardPage — Total dos Próximos Débitos", () => {
-  it("soma os valores em vez de concatenar", () => {
-    mockDashboardData = {
-      ...baseData(),
-      upcomingDebits: [
-        { id: "d1", name: "Internet", value: "120.00", day: 20, monthShort: "ago", cat: "Serviços", daysLeft: 1, dateLabel: "20/08" },
-        { id: "d2", name: "Energia", value: "310.50", day: 22, monthShort: "ago", cat: "Moradia", daysLeft: 3, dateLabel: "22/08" },
+  it("soma os valores em vez de concatenar", async () => {
+    serve({
+      recurringSeries: [
+        apiSeries({ id: "d1", description: "Internet", value: "120.00", next_occurrence: "2026-04-20", category: "Serviços" }),
+        apiSeries({ id: "d2", description: "Energia", value: "310.50", next_occurrence: "2026-04-22", category: "Moradia" }),
       ],
-    };
-    render(
-      <DashboardPage
-        onNav={vi.fn()}
-        stateCtrl={{ mounted: true, isMobile: false }}
-        dataMode="live"
-        organizationId="org-debitos"
-        onNewTx={vi.fn()}
-      />,
-    );
-    const total = screen.getByText(/Total · próx\. 14 dias/i).parentElement;
-    expect(total.textContent).toContain("R$ 430,50");
+    });
+    await renderDash({ organizationId: "org-debitos" });
+    const total = (await screen.findByText(/Total · próx\. 14 dias/i)).parentElement;
+    await waitFor(() => expect(total.textContent).toContain("R$ 430,50"));
     expect(total.textContent).not.toMatch(/NaN/);
+    // Os dois débitos aparecem, o mais próximo em destaque (ordem por data).
+    const card = total.parentElement;
+    expect(card.textContent.indexOf("Internet")).toBeLessThan(card.textContent.indexOf("Energia"));
+    expect(card).toHaveTextContent("R$ 120,00");
+    expect(card).toHaveTextContent("R$ 310,50");
   });
 });
 
@@ -566,17 +442,9 @@ describe("DashboardPage — issue #87: sem estouro horizontal no mobile", () => 
   const mainCardSource = sectionSource("MainCard.jsx");
   const insightCardSource = sectionSource("InsightCard.jsx");
 
-  function renderMobile(overrides) {
-    if (overrides) mockDashboardData = { ...baseData(), ...overrides };
-    return render(
-      <DashboardPage
-        onNav={vi.fn()}
-        stateCtrl={{ mounted: true, isMobile: true }}
-        dataMode="live"
-        organizationId="org-mobile-87"
-        onNewTx={vi.fn()}
-      />,
-    );
+  async function renderMobile(overrides) {
+    if (overrides) serve(overrides);
+    return renderDash({ stateCtrl: { mounted: true, isMobile: true }, organizationId: "org-mobile-87" });
   }
 
   it("a legenda da composição (causa real do estouro) tem flexWrap no código-fonte", () => {
@@ -585,8 +453,8 @@ describe("DashboardPage — issue #87: sem estouro horizontal no mobile", () => 
     expect(trecho).toMatch(/flexWrap:\s*"wrap"/);
   });
 
-  it("a legenda da composição renderiza como o container marcado, com as fatias dentro", () => {
-    renderMobile();
+  it("a legenda da composição renderiza como o container marcado, com as fatias dentro", async () => {
+    await renderMobile();
     const legenda = screen.getByTestId("dashboard-composicao-legenda");
     expect(legenda.children.length).toBeGreaterThanOrEqual(2);
     expect(legenda).toHaveTextContent("Gasto");
@@ -611,8 +479,8 @@ describe("DashboardPage — issue #87: sem estouro horizontal no mobile", () => 
     expect(ocorrencias.length).toBeGreaterThanOrEqual(2);
   });
 
-  it("o filete vertical entre saldo e resultado não sobra sozinho quando as colunas quebram", () => {
-    renderMobile();
+  it("o filete vertical entre saldo e resultado não sobra sozinho quando as colunas quebram", async () => {
+    await renderMobile();
     const saldo = screen.getByTestId("dashboard-headline-saldo-conta");
     const resultado = screen.getByTestId("dashboard-headline-resultado");
     // No mobile as duas colunas ficam lado a lado do filete: se ele sobrevivesse,
@@ -630,32 +498,18 @@ describe("DashboardPage — humor antes de a receita do mês entrar", () => {
   // O período padrão da tela é "Este mês"; o relógio fica em 02/11/2026 para que
   // "contém hoje" e o tamanho do mês não dependam de quando a suíte roda.
   beforeEach(() => {
-    vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(new Date(2026, 10, 2, 10, 0, 0));
   });
-  afterEach(() => vi.useRealTimers());
 
-  const renderAt = (summary, declaredMonthlyIncome) => {
-    mockDashboardData = {
-      ...baseData(),
-      summary: { ...baseData().summary, ...summary },
-      rhythmMeta: { ...baseData().rhythmMeta, dim: 30, today: 2 },
-    };
-    render(
-      <DashboardPage
-        onNav={vi.fn()}
-        stateCtrl={{ mounted: true, isMobile: false }}
-        dataMode="live"
-        organizationId="org-no-income-yet"
-        declaredMonthlyIncome={declaredMonthlyIncome}
-        onNewTx={vi.fn()}
-      />,
-    );
-  };
   const noIncome = { total_income: 0, total_expenses: 157.6, balance: -157.6, total_transactions: 3 };
+  const renderAt = async (summary, declaredMonthlyIncome) => {
+    serve({ summary: { ...defaultSummary(), ...summary } });
+    await renderDash({ organizationId: "org-no-income-yet", declaredMonthlyIncome });
+  };
+  const chartPoints = () => JSON.parse(screen.getByTestId("composed-chart").dataset.points);
 
-  it("sem receita ainda, mede contra a renda declarada — não é situação crítica", () => {
-    renderAt(noIncome, 9200);
+  it("sem receita ainda, mede contra a renda declarada — não é situação crítica", async () => {
+    await renderAt(noIncome, 9200);
     expect(screen.queryByText("Crítico")).not.toBeInTheDocument();
     expect(screen.getByText("Sereno")).toBeInTheDocument();
     const quantias = screen.getByTestId("dashboard-insight-quantias");
@@ -663,65 +517,66 @@ describe("DashboardPage — humor antes de a receita do mês entrar", () => {
     expect(quantias).not.toHaveTextContent("R$ 0,00");
     expect(screen.getByTestId("dashboard-regua-ritmo")).toHaveTextContent("da renda declarada");
     // A projeção desenhada usa a mesma régua do selo: termina na renda declarada.
-    const points = JSON.parse(screen.getByTestId("composed-chart").dataset.points);
-    expect(points.at(-1).proj).toBe(9200);
+    expect(chartPoints().at(-1).proj).toBe(9200);
     // O teto por dia sai da mesma régua: (9.200 − 157,60) / 29 dias restantes.
     // Com o resultado do período (−157,60) o "Sereno" diria "R$ 0,00/dia".
     expect(screen.getByText(/R\$ 312,00\/dia/)).toBeInTheDocument();
   });
 
-  it("durante um carregamento a renda declarada não se mistura com totais velhos", () => {
-    mockDashboardData = {
-      ...baseData(),
-      isLoading: true,
-      summary: { ...baseData().summary, ...noIncome },
-      rhythmMeta: { ...baseData().rhythmMeta, dim: 30, today: 2 },
-    };
-    render(
-      <DashboardPage
-        onNav={vi.fn()}
-        stateCtrl={{ mounted: true, isMobile: false }}
-        dataMode="live"
-        organizationId="org-loading"
-        declaredMonthlyIncome={9200}
-        onNewTx={vi.fn()}
-      />,
-    );
+  it("durante um carregamento a renda declarada não se mistura com totais velhos", async () => {
+    await renderAt(noIncome, 9200);
+    expect(screen.getByTestId("dashboard-regua-ritmo")).toHaveTextContent("da renda declarada");
+
+    // Recarga: o resumo anterior segue na tela enquanto o novo não chega, e a renda
+    // declarada (do período novo) não pode ser aplicada aos totais do velho.
+    api.state.delayMs = 400;
+    cleanup();
+    const view = render(<DashboardPage {...baseProps} organizationId="org-no-income-yet" declaredMonthlyIncome={9200} transactionsRefreshToken={0} />);
+    await loaded();
+    view.rerender(<DashboardPage {...baseProps} organizationId="org-no-income-yet" declaredMonthlyIncome={9200} transactionsRefreshToken={1} />);
     expect(screen.queryByText(/da renda declarada/)).not.toBeInTheDocument();
+    // Quando a resposta chega, a régua declarada volta.
+    await waitFor(() =>
+      expect(screen.getByTestId("dashboard-regua-ritmo")).toHaveTextContent("da renda declarada"),
+    );
   });
 
-  it("sem renda declarada, o gráfico é o do hook, intocado", () => {
-    renderAt(noIncome, null);
-    const points = JSON.parse(screen.getByTestId("composed-chart").dataset.points);
-    expect(points.map((p) => p.proj)).toEqual(baseData().rhythmChart.map((p) => p.proj));
+  it("sem renda declarada, o gráfico é o do hook, intocado", async () => {
+    await renderAt(noIncome, null);
+    // Sem a renda declarada o teto da projeção é o da própria despesa (a maior das duas
+    // quantias do período) — e não os 9.200 da renda declarada.
+    const points = chartPoints();
+    expect(points).toHaveLength(30);
+    expect(points.at(-1).proj).toBe(158);
+    expect(points[0].proj).toBeLessThan(10);
   });
 
-  it("totais desconhecidos: a renda declarada não entra na régua", () => {
+  it("totais desconhecidos: a renda declarada não entra na régua", async () => {
     // Multi-moeda sem cotação manda `null`. A régua declarada não pode transformar
     // "não sabemos" em "0% da renda declarada". (O humor com totais nulos já era
     // impreciso antes deste PR — issue à parte.)
-    renderAt({ total_income: null, total_expenses: null, balance: null }, 9200);
+    await renderAt({ total_income: null, total_expenses: null, balance: null }, 9200);
     expect(screen.queryByText(/da renda declarada/)).not.toBeInTheDocument();
   });
 
-  it("um Pix pequeno não derruba a régua de volta (sem degrau)", () => {
-    renderAt({ ...noIncome, total_income: 10, balance: -147.6 }, 9200);
+  it("um Pix pequeno não derruba a régua de volta (sem degrau)", async () => {
+    await renderAt({ ...noIncome, total_income: 10, balance: -147.6 }, 9200);
     expect(screen.getByText("Sereno")).toBeInTheDocument();
   });
 
-  it("sem renda declarada, nada muda", () => {
-    renderAt(noIncome, null);
+  it("sem renda declarada, nada muda", async () => {
+    await renderAt(noIncome, null);
     expect(screen.getByText("Crítico")).toBeInTheDocument();
   });
 
-  it("gastar acima da renda declarada continua crítico", () => {
-    renderAt({ ...noIncome, total_expenses: 6000, balance: -6000 }, 9200);
+  it("gastar acima da renda declarada continua crítico", async () => {
+    await renderAt({ ...noIncome, total_expenses: 6000, balance: -6000 }, 9200);
     expect(screen.getByText("Crítico")).toBeInTheDocument();
   });
 
-  it("quando a receita real passa a declarada, a régua volta a ser a receita", () => {
+  it("quando a receita real passa a declarada, a régua volta a ser a receita", async () => {
     // Recebeu 1.000, gastou 2.000; declarou 500: o declarado não pode suavizar nada.
-    renderAt({ total_income: 1000, total_expenses: 2000, balance: -1000 }, 500);
+    await renderAt({ total_income: 1000, total_expenses: 2000, balance: -1000 }, 500);
     expect(screen.getByText("Crítico")).toBeInTheDocument();
     expect(screen.getByTestId("dashboard-regua-ritmo")).toHaveTextContent("da receita gasta");
   });
@@ -729,49 +584,39 @@ describe("DashboardPage — humor antes de a receita do mês entrar", () => {
 
 describe("DashboardPage — recarrega a projeção de recorrências depois de uma transação (#264)", () => {
   it("o token de transação salva relê a projeção", async () => {
-    mockDashboardData = baseData();
-    projectionItems = [];
-    const props = { onNav: vi.fn(), stateCtrl: { mounted: true, isMobile: false }, dataMode: "live", organizationId: "org-refresh", onNewTx: vi.fn() };
+    api.state.projection = [];
+    const props = { ...baseProps, organizationId: "org-refresh" };
     const { rerender } = render(<DashboardPage {...props} transactionsRefreshToken={0} />);
-    await vi.waitFor(() => expect(projectionCalls).toBeGreaterThan(0));
-    const before = projectionCalls;
+    await waitFor(() => expect(api.calls.projection).toBeGreaterThan(0));
+    const before = api.calls.projection;
     rerender(<DashboardPage {...props} transactionsRefreshToken={1} />);
-    await vi.waitFor(() => expect(projectionCalls).toBeGreaterThan(before));
+    await waitFor(() => expect(api.calls.projection).toBeGreaterThan(before));
   });
 });
 
 describe("DashboardPage — 'em N contas' é o controle do saldo por conta", () => {
-  it("o texto do card de saldo vira um botão que expande no desktop", () => {
-    mockDashboardData = {
-      ...baseData(),
-      balanceSummary: { as_of: "2026-04-15T12:00:00", total_available: 1500, total_all: 1500, account_count: 2, by_type: [] },
-    };
-    render(<DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId="org-contas" onNewTx={vi.fn()} />);
+  it("o texto do card de saldo vira um botão que expande no desktop", async () => {
+    serve({ balanceSummary: balanceSummary(1500, { account_count: 2 }) });
+    await renderDash({ organizationId: "org-contas" });
     const headline = screen.getAllByTestId("dashboard-headline-saldo-conta")[0];
     const toggle = within(headline).getByRole("button", { name: "ver contas" });
     expect(toggle).toHaveAttribute("aria-expanded", "false");
     expect(headline).toHaveTextContent("dinheiro disponível hoje · ver contas");
   });
 
-  it("sem total (moedas sem cotação) o controle das contas continua lá", () => {
-    mockDashboardData = {
-      ...baseData(),
-      balanceSummary: { as_of: "2026-04-15T12:00:00", total_available: null, total_all: null, account_count: 2, by_type: [] },
-    };
-    render(<DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId="org-sem-cotacao" onNewTx={vi.fn()} />);
+  it("sem total (moedas sem cotação) o controle das contas continua lá", async () => {
+    serve({ balanceSummary: balanceSummary(null, { account_count: 2 }) });
+    await renderDash({ organizationId: "org-sem-cotacao" });
     const headline = screen.getAllByTestId("dashboard-headline-saldo-conta")[0];
     expect(within(headline).getByRole("button", { name: "ver contas" })).toBeInTheDocument();
   });
 
-  it("no desktop a lista expande ABAIXO da linha saldo/resultado, não dentro da coluna do saldo", () => {
-    mockDashboardData = {
-      ...baseData(),
-      balanceSummary: { as_of: "2026-04-15T12:00:00", total_available: 1500, total_all: 1500, account_count: 2, by_type: [] },
-    };
-    render(<DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId="org-slot" onNewTx={vi.fn()} />);
+  it("no desktop a lista expande ABAIXO da linha saldo/resultado, não dentro da coluna do saldo", async () => {
+    serve({ balanceSummary: balanceSummary(1500, { account_count: 2 }) });
+    await renderDash({ organizationId: "org-slot" });
     const headline = screen.getAllByTestId("dashboard-headline-saldo-conta")[0];
     fireEvent.click(within(headline).getByRole("button", { name: "ver contas" }));
-    const panel = screen.getByTestId("account-balances-inline");
+    const panel = await screen.findByTestId("account-balances-inline");
     expect(headline.contains(panel)).toBe(false);
     expect(screen.getByTestId("dashboard-balances-slot").contains(panel)).toBe(true);
   });
