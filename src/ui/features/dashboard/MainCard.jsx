@@ -7,6 +7,7 @@ import { T } from "../../tokens";
 import { G, MONEY } from "../../typography";
 import { VERDICT_LABEL } from "./overviewRules.js";
 import { BALANCE_TONES, RHYTHM_COLORS } from "./overviewTones.js";
+import { AlertsBlock } from "./AlertsCard.jsx";
 import { StatementAction } from "./OverviewHeader.jsx";
 import { useOverviewAction } from "./useOverviewAction.js";
 
@@ -269,8 +270,9 @@ export function MainCard({ vm }) {
             <IncomeBar vm={vm} />
           </>
         )}
-        {/* No celular a frase do topo some e a ação do estado vem para cá. O aviso que ela
-            resolve é do card de avisos (#376): a ação entra logo abaixo dele. */}
+        <AlertsBlock vm={vm} />
+        {/* No celular a frase do topo some e a ação do estado vem para cá, logo abaixo dos
+            avisos (o aviso que ela resolve). */}
         {isMobile && statement?.action ? (
           <div data-testid="overview-mobile-action" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <StatementAction action={statement.action} tone={tone} onRun={run} pending={pending} fullWidth />

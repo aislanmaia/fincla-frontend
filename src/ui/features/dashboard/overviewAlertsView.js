@@ -16,7 +16,12 @@ const MONTHS_LONG = ["janeiro", "fevereiro", "março", "abril", "maio", "junho",
 const MONTHS_SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
 const num = (money) => (money ? Number(money.amount) : null);
-export const moneyText = (money) => (money ? fmtAbs(num(money), money.currency) : "—");
+const ABSENT = "—";
+/** Com centavos (lançamentos). Ausência é "—", nunca zero. */
+export const moneyText = (money) => (money && Number.isFinite(num(money)) ? fmtAbs(num(money), money.currency) : ABSENT);
+/** Valor redondo ("R$ 516"): manchetes e números do detalhe. Moeda de 0 casas já sai redonda. */
+export const moneyRound = (money) => (money && Number.isFinite(num(money)) ? fmtAbs(Math.round(num(money)), money.currency).replace(/,0+$/, "") : ABSENT);
+const percentText = (value) => (Number.isFinite(value) ? `${Math.round(value)}%` : ABSENT);
 
 /** "2026-11-20" → { y, m, d } (sem `Date`: nada de fuso). */
 function parseYmd(value) {
@@ -60,22 +65,23 @@ export function alertHeadline(alert) {
   const name = alert.category?.name ?? "";
   switch (alert.type) {
     case "budget_exceeded":
-      return [{ text: `${name} passou ` }, { text: moneyText(alert.budget?.over_by), bold: true }, { text: " do limite" }];
+      return [{ text: `${name} passou ` }, { text: moneyRound(alert.budget?.over_by), bold: true }, { text: " do limite" }];
     case "budget_near_limit":
-      return [{ text: `${name} em ` }, { text: `${Math.round(alert.budget?.usage_percent ?? 0)}%`, bold: true }, { text: " do orçamento" }];
+      return [{ text: `${name} em ` }, { text: percentText(alert.budget?.usage_percent), bold: true }, { text: " do orçamento" }];
     case "category_above_average":
-      return [{ text: `${name} subiu ` }, { text: `${Math.round(alert.trend?.increase_percent ?? 0)}%`, bold: true }];
+      return [{ text: `${name} subiu ` }, { text: percentText(alert.trend?.increase_percent), bold: true }];
     case "spending_above_income":
-      return [{ text: "Gastos passaram " }, { text: moneyText(alert.income?.over_by), bold: true }, { text: " da sua renda" }];
+      return [{ text: "Gastos passaram " }, { text: moneyRound(alert.income?.over_by), bold: true }, { text: " da sua renda" }];
     case "no_income":
       return [{ text: "Nenhuma receita neste mês até agora" }];
     case "result_on_track": {
       const r = alert.result?.result;
-      return [{ text: "Resultado do mês " }, { text: r ? fmtSgn(num(r), r.currency) : "—", bold: true }];
+      return [{ text: "Resultado do mês " }, { text: r && Number.isFinite(num(r)) ? fmtSgn(Math.round(num(r)), r.currency).replace(/,0+$/, "") : ABSENT, bold: true }];
     }
     case "categories_on_track": {
-      const n = alert.on_track_categories?.length ?? 0;
-      return [{ text: plural(n, "categoria", "categorias"), bold: true }, { text: " no nível de sempre" }];
+      const list = alert.on_track_categories;
+      if (!Array.isArray(list)) return [{ text: "Categorias no nível de sempre" }];
+      return [{ text: plural(list.length, "categoria", "categorias"), bold: true }, { text: " no nível de sempre" }];
     }
     default:
       return [{ text: "Aviso" }];
@@ -118,4 +124,53 @@ export function groupByLevel(alerts) {
 /** Opções do `onNav("transactions", …)`: categoria (por id) e o período do aviso. */
 export function transactionsNavOpts(response, categoryTagId) {
   return { filterCat: categoryTagId, txFrom: response.period_start, txTo: response.period_end };
+}
+
+/** "2 pontos em dia: resultado e 6 categorias": UMA linha para todo o "Em dia" do card. */
+export function onTrackSummary(alerts) {
+  const items = (alerts ?? []).filter((a) => a.level === "on_track");
+  if (items.length === 0) return null;
+  const names = items.map((a) => {
+    if (a.type === "result_on_track") return "resultado";
+    if (a.type === "categories_on_track") {
+      return Array.isArray(a.on_track_categories) ? plural(a.on_track_categories.length, "categoria", "categorias") : "categorias";
+    }
+    return "";
+  }).filter(Boolean);
+  const joined = names.length > 1 ? `${names.slice(0, -1).join(", ")} e ${names[names.length - 1]}` : names[0] ?? "";
+  return [
+    { text: plural(items.length, "ponto", "pontos") + " em dia", bold: true },
+    ...(joined ? [{ text: `: ${joined}` }] : []),
+  ];
+}
+
+/** "+1 aviso de atenção": diz o nível do que ficou de fora do card. */
+export function hiddenText(hiddenAlerts) {
+  const n = hiddenAlerts.length;
+  if (n === 0) return "";
+  const levels = new Set(hiddenAlerts.map((a) => a.level));
+  const noun = n === 1 ? "aviso" : "avisos";
+  if (levels.size === 1 && levels.has("attention")) return `+${n} ${noun} de atenção`;
+  if (levels.size === 1 && levels.has("urgent")) return `+${n} ${n === 1 ? "aviso urgente" : "avisos urgentes"}`;
+  return `+${n} ${noun}`;
+}
+
+const RHYTHM_LEVEL = { green: "on_track", amber: "attention", red: "urgent" };
+
+/**
+ * A linha do ritmo ("Gastou R$ X a menos/mais que o previsto até hoje"), primeira da lista.
+ * Vem do ritmo da tela (não do endpoint) e a etiqueta segue o TOM DO RITMO. Sem renda ou sem
+ * valores, `null`: a linha não aparece.
+ */
+export function rhythmLine({ pace, spent, tone, totalsKnown, fmtAbs: fmt }) {
+  if (!pace || !totalsKnown || !tone || !Number.isFinite(pace.expected) || !Number.isFinite(spent)) return null;
+  const diff = spent - pace.expected;
+  return {
+    level: RHYTHM_LEVEL[tone],
+    parts: [
+      { text: "Gastou " },
+      { text: fmt(Math.abs(diff)), bold: true },
+      { text: ` a ${diff <= 0 ? "menos" : "mais"} que o previsto até hoje` },
+    ],
+  };
 }

@@ -86,18 +86,74 @@ const lines = () => screen.getAllByTestId("alerts-line").map((l) => l.textConten
 const norm = (el) => el.textContent.replace(/\s+/g, " ").trim();
 const openCard = () => fireEvent.click(screen.getByTestId("alerts-card"));
 
+const RITMO_BOM = "BomGastou R$ 2.000,00 a menos que o previsto até hoje";
+
+describe("avisos dentro do card principal", () => {
+  it("ficam na coluna da direita do card principal, abaixo da barra da renda; não há card separado", async () => {
+    serve();
+    await renderDash();
+    const main = screen.getByTestId("dashboard-main-card");
+    const block = within(main).getByTestId("alerts-card");
+    const bar = within(main).getByTestId("overview-income-bar");
+    expect(bar.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getAllByTestId("alerts-card")).toHaveLength(1);
+  });
+
+  it("no celular ficam abaixo da barra e antes da ação do estado", async () => {
+    serve({ summary: { ...defaultSummary(), total_income: 0, total_expenses: 512.4, balance: -512.4, total_transactions: 3 } });
+    await renderDash({ stateCtrl: { mounted: true, isMobile: true } });
+    const block = screen.getByTestId("alerts-card");
+    const bar = screen.getByTestId("overview-income-bar");
+    expect(bar.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const action = screen.queryByTestId("overview-mobile-action");
+    if (action) expect(block.compareDocumentPosition(action) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
 describe("card de avisos", () => {
-  it("lista até 3 avisos na ordem do servidor, com o nível, e o resto vira +N", async () => {
+  it("ritmo primeiro, depois até 3 de Urgente/Atenção na ordem do servidor e UMA linha resumo do Em dia", async () => {
     serve();
     await renderDash();
     expect(lines()).toEqual([
-      "UrgenteDelivery passou R$ 140,00 do limite",
+      RITMO_BOM,
+      "UrgenteDelivery passou R$ 140 do limite",
+      "AtençãoLazer em 86% do orçamento",
+      "AtençãoAlimentação subiu 38%",
+      "Bom2 pontos em dia: resultado e 2 categorias",
+    ]);
+    expect(screen.getByTestId("alerts-more").textContent).toBe("");
+    expect(screen.getByText("Ver todos os avisos")).toBeInTheDocument();
+    expect(api.calls.alerts[0].today).toBe("2026-04-15");
+  });
+
+  it("o '+N' diz o nível do que ficou de fora", async () => {
+    const extra = { ...LAZER, id: "budget_near_limit:x", category: { ...LAZER.category, tag_id: "x", name: "Viagem" } };
+    serve({ alerts: [DELIVERY, LAZER, ALIMENTACAO, extra, RESULTADO] });
+    await renderDash();
+    expect(lines().slice(1, 4)).toEqual([
+      "UrgenteDelivery passou R$ 140 do limite",
       "AtençãoLazer em 86% do orçamento",
       "AtençãoAlimentação subiu 38%",
     ]);
-    expect(screen.getByTestId("alerts-more")).toHaveTextContent("+2 avisos");
-    expect(screen.getByText("Ver todos os avisos")).toBeInTheDocument();
-    expect(api.calls.alerts[0].today).toBe("2026-04-15");
+    expect(screen.getByTestId("alerts-more")).toHaveTextContent("+1 aviso de atenção");
+    expect(lines()[4]).toBe("Bom1 ponto em dia: resultado");
+  });
+
+  it("a linha do ritmo segue o tom do ritmo: Atenção (âmbar) e Urgente (vermelho) com 'a mais'", async () => {
+    serve({ summary: { ...defaultSummary(), total_income: 1000, total_expenses: 2500, balance: -1500, total_transactions: 3 } });
+    await renderDash();
+    expect(lines()[0]).toBe("AtençãoGastou R$ 100,00 a mais que o previsto até hoje");
+    cleanup();
+    serve({ summary: { ...defaultSummary(), total_income: 1000, total_expenses: 3000, balance: -2000, total_transactions: 3 } });
+    await renderDash();
+    expect(lines()[0]).toBe("UrgenteGastou R$ 600,00 a mais que o previsto até hoje");
+  });
+
+  it("sem renda a linha do ritmo não aparece", async () => {
+    serve();
+    await renderDash({ declaredMonthlyIncome: null });
+    expect(lines()[0]).toBe("UrgenteDelivery passou R$ 140 do limite");
+    expect(screen.queryByText(/que o previsto/)).toBeNull();
   });
 
   it("não mostra a etiqueta 'hoje' com o período em andamento", async () => {
@@ -106,7 +162,7 @@ describe("card de avisos", () => {
     expect(screen.queryByTestId("alerts-today-label")).toBeNull();
   });
 
-  it("com um período encerrado escolhido, os avisos ganham a etiqueta 'hoje, DD/MM'", async () => {
+  it("com um período encerrado escolhido os avisos ganham 'hoje, DD/MM', e a etiqueta some ao voltar ao período atual", async () => {
     localStorage.setItem(
       "fincla.dashboard.period.v1",
       JSON.stringify({ version: 1, orgs: { "org-alerts": { presetId: "mes_passado", customStart: "2026-03-01", customEnd: "2026-03-31" } } }),
@@ -114,14 +170,23 @@ describe("card de avisos", () => {
     serve();
     await renderDash();
     expect(screen.getByTestId("alerts-today-label")).toHaveTextContent("hoje, 15/04");
-    expect(lines()[0]).toContain("Delivery passou R$ 140,00 do limite");
+    expect(lines().some((l) => l.includes("Delivery passou R$ 140 do limite"))).toBe(true);
+    const trigger = screen.getAllByRole("button", { expanded: false }).find((b) => /mês passado|mês ant|mar/i.test(b.textContent + b.getAttribute("aria-label")));
+    fireEvent.click(trigger);
+    fireEvent.click(await screen.findByRole("menuitemradio", { name: /Este mês/ }));
+    await waitFor(() => expect(screen.queryByTestId("alerts-today-label")).toBeNull());
   });
 
-  it("sem avisos de atenção o positivo é o conteúdo, e o card não abre nada", async () => {
+  it("sem avisos o positivo é o conteúdo; o card continua clicável com 'Ver detalhes' e a gaveta abre com 'Em dia'", async () => {
     serve({ alerts: [], highestBudgetUsage: 55 });
     await renderDash();
-    expect(screen.getByTestId("alerts-positive")).toHaveTextContent("Todos os orçamentos abaixo de 70%");
-    expect(screen.getByTestId("alerts-card")).not.toHaveAttribute("role", "button");
+    expect(lines()).toEqual([RITMO_BOM, "BomTodos os orçamentos abaixo de 70%"]);
+    expect(screen.getByTestId("alerts-card")).toHaveAttribute("role", "button");
+    expect(screen.getByText("Ver detalhes")).toBeInTheDocument();
+    openCard();
+    const drawer = await screen.findByTestId("alerts-drawer");
+    expect(within(drawer).getByRole("heading", { level: 3, name: "Em dia" })).toBeInTheDocument();
+    expect(within(drawer).getByText("Todos os orçamentos abaixo de 70%")).toBeInTheDocument();
   });
 
   it("sem orçamentos não afirma 'abaixo de 70%'", async () => {
@@ -130,14 +195,10 @@ describe("card de avisos", () => {
     expect(screen.getByTestId("alerts-positive")).toHaveTextContent("Nada pede atenção hoje");
   });
 
-  it("só 'Em dia': o positivo vem primeiro, depois as linhas Em dia, e o card abre a lista", async () => {
+  it("só 'Em dia': ritmo e positivo na lista (sem a linha resumo), e o card abre a lista", async () => {
     serve({ alerts: [RESULTADO, EM_DIA], highestBudgetUsage: 40 });
     await renderDash();
-    expect(lines().map((l) => l.replace(/^Bom/, ""))).toEqual([
-      "Todos os orçamentos abaixo de 70%",
-      "Resultado do mês +R$ 2.080,00",
-      "2 categorias no nível de sempre",
-    ]);
+    expect(lines()).toEqual([RITMO_BOM, "BomTodos os orçamentos abaixo de 70%"]);
     openCard();
     expect(await screen.findByText("Toque num aviso para ver o detalhe")).toBeInTheDocument();
   });
@@ -154,10 +215,10 @@ describe("gaveta A", () => {
     expect(headings).toEqual(["Urgente · 1", "Atenção · 2", "Em dia · 2"]);
     const rows = within(drawer).getAllByTestId("alerts-row").map(norm);
     expect(rows).toEqual([
-      "UrgenteDelivery passou R$ 140,00 do limite",
+      "UrgenteDelivery passou R$ 140 do limite",
       "AtençãoLazer em 86% do orçamento",
       "AtençãoAlimentação subiu 38%",
-      "BomResultado do mês +R$ 2.080,00",
+      "BomResultado do mês +R$ 2.080",
       "Bom2 categorias no nível de sempre",
     ]);
     // Só o ✕ do cabeçalho é botão: as linhas não têm botões.
@@ -183,10 +244,10 @@ describe("gaveta A", () => {
     openCard();
     fireEvent.click(await screen.findByText("Lazer em", { exact: false, selector: "[data-testid=alerts-row] *" }));
     const detail = await screen.findByTestId("alert-detail");
-    expect(within(detail).getByTestId("alert-spent")).toHaveTextContent("R$ 516,00");
-    expect(within(detail).getByTestId("alert-limit")).toHaveTextContent("R$ 600,00");
-    expect(within(detail).getByTestId("alert-remaining")).toHaveTextContent("R$ 84,00");
-    expect(within(detail).getByTestId("alert-days")).toHaveTextContent("faltam 11 dias · cerca de R$ 7,64 por dia");
+    expect(within(detail).getByTestId("alert-spent")).toHaveTextContent("R$ 516");
+    expect(within(detail).getByTestId("alert-limit")).toHaveTextContent("R$ 600");
+    expect(within(detail).getByTestId("alert-remaining")).toHaveTextContent("R$ 84");
+    expect(within(detail).getByTestId("alert-days")).toHaveTextContent("faltam 11 dias · cerca de R$ 8 por dia");
     expect(within(detail).getAllByTestId("alert-largest-tx").map(norm)).toEqual([
       "Show · 14 novR$ 180,00",
       "Bar · 9 novR$ 126,00",
@@ -203,7 +264,7 @@ describe("gaveta A", () => {
     openCard();
     fireEvent.click((await screen.findAllByTestId("alerts-row"))[0]);
     const detail = await screen.findByTestId("alert-detail");
-    expect(within(detail).getByTestId("alert-over")).toHaveTextContent("R$ 140,00");
+    expect(within(detail).getByTestId("alert-over")).toHaveTextContent("R$ 140");
     expect(within(detail).queryByTestId("alert-remaining")).toBeNull();
     expect(within(detail).getByTestId("alert-days")).toHaveTextContent(/^faltam 11 dias$/);
   });
@@ -234,7 +295,7 @@ describe("gaveta A", () => {
     await renderDash();
     openCard();
     const detail = await screen.findByTestId("alert-detail");
-    expect(within(detail).getByTestId("alert-spent")).toHaveTextContent("R$ 516,00");
+    expect(within(detail).getByTestId("alert-spent")).toHaveTextContent("R$ 516");
     fireEvent.click(within(detail).getByRole("button", { name: "Avisos" }));
     const headings = (await screen.findAllByRole("heading", { level: 3 })).map(norm);
     expect(headings).toEqual(["Atenção · 1", "Em dia · 2"]);
@@ -248,8 +309,8 @@ describe("gaveta A", () => {
     const detail = await screen.findByTestId("alert-detail");
     expect(norm(detail)).toContain("Gasto de abril até hoje · média de ago a out");
     expect(within(detail).getAllByTestId("alert-ontrack-category").map(norm)).toEqual([
-      "MoradiaR$ 1.800,00 · média R$ 1.800,00",
-      "SaúdeR$ 210,00 · média R$ 230,00",
+      "MoradiaR$ 1.800 · média R$ 1.800",
+      "SaúdeR$ 210 · média R$ 230",
     ]);
     expect(within(detail).queryByTestId("alert-actions")).toBeNull();
     fireEvent.click(within(detail).getAllByTestId("alert-ontrack-category")[0]);
@@ -262,8 +323,8 @@ describe("gaveta A", () => {
     openCard();
     fireEvent.click((await screen.findAllByTestId("alerts-row"))[2]);
     const detail = await screen.findByTestId("alert-detail");
-    expect(within(detail).getByTestId("alert-spent")).toHaveTextContent("R$ 414,00");
-    expect(within(detail).getByTestId("alert-average")).toHaveTextContent("R$ 300,00");
+    expect(within(detail).getByTestId("alert-spent")).toHaveTextContent("R$ 414");
+    expect(within(detail).getByTestId("alert-average")).toHaveTextContent("R$ 300");
     expect(norm(detail)).toContain("Média de ago a out");
     expect(within(detail).getAllByTestId("alert-largest-tx").map(norm)).toEqual(["Mercado grande · 8 novR$ 262,00"]);
   });
@@ -282,15 +343,15 @@ describe("avisos de renda", () => {
   it("gasto acima da renda e sem receita têm frase própria e detalhe sem ações", async () => {
     serve({ alerts: contract.income_alerts.alerts });
     await renderDash();
-    expect(lines().map((l) => l.replace(/^(Urgente|Atenção)/, ""))).toEqual([
-      "Gastos passaram R$ 500,00 da sua renda",
+    expect(lines().slice(1).map((l) => l.replace(/^(Urgente|Atenção)/, ""))).toEqual([
+      "Gastos passaram R$ 500 da sua renda",
       "Nenhuma receita neste mês até agora",
     ]);
     openCard();
     fireEvent.click((await screen.findAllByTestId("alerts-row"))[0]);
     const detail = await screen.findByTestId("alert-detail");
-    expect(within(detail).getByTestId("alert-income")).toHaveTextContent("R$ 6.000,00");
-    expect(within(detail).getByTestId("alert-spent")).toHaveTextContent("R$ 6.500,00");
+    expect(within(detail).getByTestId("alert-income")).toHaveTextContent("R$ 6.000");
+    expect(within(detail).getByTestId("alert-spent")).toHaveTextContent("R$ 6.500");
     expect(within(detail).queryByTestId("alert-actions")).toBeNull();
   });
 });

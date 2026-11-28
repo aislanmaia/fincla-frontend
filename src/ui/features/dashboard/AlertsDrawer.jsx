@@ -11,6 +11,8 @@ import {
   baselineText,
   groupByLevel,
   monthName,
+  positiveText,
+  moneyRound,
   moneyText,
   shortDate,
   transactionsNavOpts,
@@ -29,19 +31,28 @@ export function LevelChip({ level, wide = false }) {
   );
 }
 
-export function Headline({ alert }) {
+export function Headline({ alert, parts = null }) {
   return (
     <span style={{ ...G, fontSize: 14, color: T.ink }}>
-      {alertHeadline(alert).map((part, i) => (part.bold ? <b key={i}>{part.text}</b> : <React.Fragment key={i}>{part.text}</React.Fragment>))}
+      {(parts ?? alertHeadline(alert)).map((part, i) => (part.bold ? <b key={i}>{part.text}</b> : <React.Fragment key={i}>{part.text}</React.Fragment>))}
     </span>
   );
 }
 
 /** Lista por nível: linhas sem botões (a linha inteira é o toque que abre o detalhe). */
-function AlertsList({ alerts, onOpen }) {
+function AlertsList({ alerts, onOpen, positive }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
       <div style={{ ...G, fontSize: 13, color: T.inkLight }}>Toque num aviso para ver o detalhe</div>
+      {positive ? (
+        <section aria-label="Em dia" data-testid="alerts-group-on_track">
+          <h3 style={{ ...G, margin: "0 0 4px", fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: T.inkLight }}>Em dia</h3>
+          <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 0", borderTop: `1px solid ${T.grayLight}` }}>
+            <LevelChip level="on_track" />
+            <span style={{ ...G, fontSize: 14, color: T.ink }}>{positive}</span>
+          </div>
+        </section>
+      ) : null}
       {groupByLevel(alerts).map((group) => (
         <section key={group.level} aria-label={group.heading} data-testid={`alerts-group-${group.level}`}>
           <h3 style={{ ...G, margin: "0 0 4px", fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: T.inkLight }}>
@@ -110,17 +121,17 @@ function BudgetBody({ alert }) {
   return (
     <>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12 }}>
-        <Figure label="Gasto" value={moneyText(b.spent)} testId="alert-spent" />
-        <Figure label="Orçamento" value={moneyText(b.limit)} testId="alert-limit" />
+        <Figure label="Gasto" value={moneyRound(b.spent)} testId="alert-spent" />
+        <Figure label="Orçamento" value={moneyRound(b.limit)} testId="alert-limit" />
         {exceeded
-          ? <Figure label="Passou" value={moneyText(b.over_by)} color={T.red} testId="alert-over" />
-          : <Figure label="Ainda cabe" value={moneyText(b.remaining)} color={T.green} testId="alert-remaining" />}
+          ? <Figure label="Passou" value={moneyRound(b.over_by)} color={T.red} testId="alert-over" />
+          : <Figure label="Ainda cabe" value={moneyRound(b.remaining)} color={T.green} testId="alert-remaining" />}
       </div>
       <div style={{ height: 8, borderRadius: 999, background: T.grayLight }}>
         <div style={{ width: `${pct}%`, height: "100%", borderRadius: 999, background: tone.dot }} />
       </div>
       <div data-testid="alert-days" style={{ ...G, fontSize: 12, color: T.inkLight }}>
-        {b.per_day ? `${days} · cerca de ${moneyText(b.per_day)} por dia` : days}
+        {b.per_day ? `${days} · cerca de ${moneyRound(b.per_day)} por dia` : days}
       </div>
     </>
   );
@@ -133,8 +144,8 @@ function TrendBody({ alert }) {
   return (
     <>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
-        <Figure label="Gasto no mês" value={moneyText(t.spent)} testId="alert-spent" />
-        <Figure label={base ? `Média de ${base}` : "Média"} value={moneyText(t.average)} testId="alert-average" />
+        <Figure label="Gasto no mês" value={moneyRound(t.spent)} testId="alert-spent" />
+        <Figure label={base ? `Média de ${base}` : "Média"} value={moneyRound(t.average)} testId="alert-average" />
       </div>
     </>
   );
@@ -145,9 +156,9 @@ function IncomeBody({ alert }) {
   if (!i) return null;
   return (
     <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12 }}>
-      <Figure label="Renda mensal" value={moneyText(i.declared_monthly_income)} testId="alert-income" />
-      <Figure label="Gasto no mês" value={moneyText(i.spent)} testId="alert-spent" />
-      <Figure label="Passou" value={moneyText(i.over_by)} color={T.red} testId="alert-over" />
+      <Figure label="Renda mensal" value={moneyRound(i.declared_monthly_income)} testId="alert-income" />
+      <Figure label="Gasto no mês" value={moneyRound(i.spent)} testId="alert-spent" />
+      <Figure label="Passou" value={moneyRound(i.over_by)} color={T.red} testId="alert-over" />
     </div>
   );
 }
@@ -157,9 +168,9 @@ function ResultBody({ alert }) {
   if (!r) return null;
   return (
     <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12 }}>
-      <Figure label="Entrou" value={moneyText(r.income)} testId="alert-entrou" />
-      <Figure label="Saiu" value={moneyText(r.expenses)} testId="alert-saiu" />
-      <Figure label="Resultado" value={moneyText(r.result)} color={T.green} testId="alert-resultado" />
+      <Figure label="Entrou" value={moneyRound(r.income)} testId="alert-entrou" />
+      <Figure label="Saiu" value={moneyRound(r.expenses)} testId="alert-saiu" />
+      <Figure label="Resultado" value={moneyRound(r.result)} color={T.green} testId="alert-resultado" />
     </div>
   );
 }
@@ -173,7 +184,7 @@ function OnTrackBody({ alert, month, onOpenCategory }) {
         Gasto de {month} até hoje{base ? ` · média de ${base}` : ""}
       </div>
       <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-        {alert.on_track_categories.map((row) => (
+        {alert.on_track_categories?.map((row) => (
           <li key={row.category.tag_id} style={{ borderTop: `1px solid ${T.grayLight}` }}>
             <button
               type="button"
@@ -183,8 +194,8 @@ function OnTrackBody({ alert, month, onOpenCategory }) {
             >
               <span>{row.category.name}</span>
               <span>
-                <b style={{ ...MONEY }}>{moneyText(row.spent)}</b>
-                <span style={{ color: T.inkLight }}> · média {moneyText(row.average)}</span>
+                <b style={{ ...MONEY }}>{moneyRound(row.spent)}</b>
+                <span style={{ color: T.inkLight }}> · média {moneyRound(row.average)}</span>
               </span>
             </button>
           </li>
@@ -277,7 +288,7 @@ export function AlertsDrawer({ response, alertId, isMobile, onSelect, onClose, o
   };
   const content = selected
     ? <AlertDetail alert={selected} month={month} onBack={() => onSelect(null)} onOpenTransactions={openTransactions} />
-    : <AlertsList alerts={alerts} onOpen={onSelect} />;
+    : <AlertsList alerts={alerts} onOpen={onSelect} positive={alerts.some((a) => a.level === "on_track") ? null : positiveText(response)} />;
   if (isMobile) {
     return (
       <BottomSheet title={title} testIdPrefix="alerts-sheet" trapFocus contentKey={selected?.id ?? "list"} onClose={onClose}>
