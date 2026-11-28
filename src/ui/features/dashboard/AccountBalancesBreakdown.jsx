@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 
 import { T } from "../../tokens";
-import { G, NUM } from "../../typography";
+import { G, MONEY } from "../../typography";
 import { useAccountsData } from "../accounts/useAccountsData.js";
 import { accountMeta, consolidationReceipt, formatMoney } from "../accounts/accountMeta.js";
 import { accountsFreshnessLabel } from "../accounts/accountsFreshness.js";
@@ -60,7 +60,7 @@ function AccountRow({ account, muted }) {
       <span style={{ ...G, flex: 1, minWidth: 0, fontSize: 13, fontWeight: 600, color: muted ? T.inkLight : T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
         {account.name}
       </span>
-      <span style={{ ...G, ...NUM, fontSize: 13, fontWeight: 700, color: muted ? T.inkLight : (account.balance < 0 ? T.red : T.ink) }}>
+      <span style={{ ...MONEY, fontSize: 13, fontWeight: 700, color: muted ? T.inkLight : (account.balance < 0 ? T.red : T.ink) }}>
         {/* Na moeda DA CONTA: uma conta em dólar não vira "R$". */}
         {formatMoney(account.balance, account.currency) ?? "—"}
       </span>
@@ -93,13 +93,13 @@ export function AccountBalancesList({ data }) {
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 10, borderTop: `1px solid ${T.border}`, paddingTop: 9, marginTop: 2 }}>
         <span style={{ fontSize: 12, fontWeight: 700, color: T.inkMid, textTransform: "uppercase", letterSpacing: "0.06em" }}>Total</span>
         {consolidated ? (
-          <span data-testid="account-balances-total" style={{ ...NUM, fontSize: 14, fontWeight: 800, color: T.ink }}>
+          <span data-testid="account-balances-total" style={{ ...MONEY, fontSize: 14, fontWeight: 800, color: T.ink }}>
             {formatMoney(data.total, base) ?? "—"}
           </span>
         ) : (
           // Sem cotação: o total por moeda — nunca um "R$ 0,00" que afirmaria que a
           // pessoa não tem dinheiro, quando quem não conseguiu somar fomos nós.
-          <span data-testid="account-balances-by-currency" style={{ ...NUM, fontSize: 13, fontWeight: 700, color: T.ink, textAlign: "right" }}>
+          <span data-testid="account-balances-by-currency" style={{ ...MONEY, fontSize: 13, fontWeight: 700, color: T.ink, textAlign: "right" }}>
             {totalsByCurrency(included).map((t) => formatMoney(t.amount, t.currency)).join(" + ") || "—"}
           </span>
         )}

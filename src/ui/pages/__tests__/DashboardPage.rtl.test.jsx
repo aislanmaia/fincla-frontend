@@ -560,7 +560,11 @@ describe("DashboardPage — Total dos Próximos Débitos", () => {
  * legenda, e falha se alguém reverter o fix.
  */
 describe("DashboardPage — issue #87: sem estouro horizontal no mobile", () => {
-  const source = fs.readFileSync(path.resolve(__dirname, "../DashboardPage.jsx"), "utf8");
+  // As seções da Visão Geral vivem em arquivos próprios (#368).
+  const sectionSource = (file) =>
+    fs.readFileSync(path.resolve(__dirname, "../../features/dashboard", file), "utf8");
+  const mainCardSource = sectionSource("MainCard.jsx");
+  const insightCardSource = sectionSource("InsightCard.jsx");
 
   function renderMobile(overrides) {
     if (overrides) mockDashboardData = { ...baseData(), ...overrides };
@@ -576,7 +580,7 @@ describe("DashboardPage — issue #87: sem estouro horizontal no mobile", () => 
   }
 
   it("a legenda da composição (causa real do estouro) tem flexWrap no código-fonte", () => {
-    const trecho = source.match(/data-testid="dashboard-composicao-legenda"[\s\S]{0,200}/)?.[0];
+    const trecho = mainCardSource.match(/data-testid="dashboard-composicao-legenda"[\s\S]{0,200}/)?.[0];
     expect(trecho).toBeTruthy();
     expect(trecho).toMatch(/flexWrap:\s*"wrap"/);
   });
@@ -590,18 +594,18 @@ describe("DashboardPage — issue #87: sem estouro horizontal no mobile", () => 
   });
 
   it("a linha do selo de humor + chip da régua também tem flexWrap no código-fonte (espremia, não estourava)", () => {
-    const trecho = source.match(/data-testid="dashboard-regua-ritmo"[\s\S]{0,400}/)?.[0];
+    const trecho = mainCardSource.match(/data-testid="dashboard-regua-ritmo"[\s\S]{0,400}/)?.[0];
     // A régua é filha da linha; procuramos o `flexWrap` no bloco da linha-mãe,
     // que abre pouco antes do testid da régua no JSX.
-    const inicioLinha = source.indexOf('alignItems: "center", gap: 8, marginBottom: 12');
+    const inicioLinha = mainCardSource.indexOf('alignItems: "center", gap: 8, marginBottom: 12');
     expect(inicioLinha).toBeGreaterThan(-1);
-    const blocoLinha = source.slice(inicioLinha, inicioLinha + 300);
+    const blocoLinha = mainCardSource.slice(inicioLinha, inicioLinha + 300);
     expect(blocoLinha).toMatch(/flexWrap:\s*"wrap"/);
     expect(trecho).toBeTruthy(); // confirma que a régua realmente vive nessa área do arquivo
   });
 
   it("as duas linhas de quantia do Insight também têm flexWrap no código-fonte", () => {
-    const bloco = source.match(/data-testid="dashboard-insight-quantias"[\s\S]{0,700}/)?.[0];
+    const bloco = insightCardSource.match(/data-testid="dashboard-insight-quantias"[\s\S]{0,700}/)?.[0];
     expect(bloco).toBeTruthy();
     const ocorrencias = bloco.match(/flexWrap:\s*"wrap"/g) ?? [];
     expect(ocorrencias.length).toBeGreaterThanOrEqual(2);
