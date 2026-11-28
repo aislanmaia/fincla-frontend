@@ -161,6 +161,39 @@ describe("topo da Visão Geral — saudação e frase do estado", () => {
     await waitFor(() => expect(api.calls.markPaid).toEqual([{ cardId: "7", year: "2026", month: "4" }]));
   });
 
+  it("2b · fatura FECHADA do mês anterior que vence hoje (não é a 'atual'): a linha dispara e marca a fatura certa", async () => {
+    serve({
+      cards: [{ id: 7, description: "Principal", currency: "BRL" }],
+      invoices: { 7: { month: "2026-04", due_date: "2026-05-05", status: "open", total_amount: { amount: "50.00", currency: "BRL" } } },
+      closedInvoices: { 7: { "2026-03": { month: "2026-03", due_date: "2026-04-15", status: "closed", total_amount: { amount: "1638.25", currency: "BRL" } } } },
+    });
+    await renderDash();
+    await waitFor(() => expect(stmtText()).toContain("A fatura do Principal (R$ 1.638,25) vence hoje."));
+    fireEvent.click(screen.getByTestId("overview-statement-action"));
+    await waitFor(() => expect(api.calls.markPaid).toEqual([{ cardId: "7", year: "2026", month: "3" }]));
+  });
+
+  it("2c · fatura fechada do mês corrente que vence hoje também dispara", async () => {
+    serve({
+      cards: [{ id: 7, description: "Loja", currency: "BRL" }],
+      closedInvoices: { 7: { "2026-04": { month: "2026-04", due_date: "2026-04-15", status: "closed", total_amount: { amount: "20.00", currency: "BRL" } } } },
+    });
+    await renderDash();
+    await waitFor(() => expect(stmtText()).toContain("A fatura do Loja (R$ 20,00) vence hoje."));
+  });
+
+  it("fatura fechada já paga, ou que vence outro dia, não vira frase", async () => {
+    serve({
+      cards: [{ id: 7, description: "Principal", currency: "BRL" }],
+      closedInvoices: { 7: {
+        "2026-03": { month: "2026-03", due_date: "2026-04-15", status: "paid", total_amount: { amount: "10.00", currency: "BRL" } },
+        "2026-04": { month: "2026-04", due_date: "2026-04-16", status: "closed", total_amount: { amount: "20.00", currency: "BRL" } },
+      } },
+    });
+    await renderDash();
+    expect(screen.queryByText(/vence hoje/)).toBeNull();
+  });
+
   it("fatura ainda aberta que vence hoje não oferece Marcar como paga", async () => {
     serve({
       cards: [{ id: 7, description: "Principal", currency: "BRL" }],
@@ -309,14 +342,14 @@ describe("card principal — veredito, Saldo total e cor", () => {
     expect(card()).toHaveAttribute("data-tone", "amber");
   });
 
-  it("fatura que vence hoje com saldo positivo: Urgente (vermelho)", async () => {
+  it("fatura que vence hoje com saldo positivo: etiqueta Urgente, mas o card segue o saldo (verde)", async () => {
     serve({
       cards: [{ id: 7, description: "Principal", currency: "BRL" }],
       invoices: { 7: { month: "2026-04", due_date: "2026-04-15", status: "closed", total_amount: { amount: "10.00", currency: "BRL" } } },
     });
     await renderDash();
     await waitFor(() => expect(screen.getByTestId("overview-verdict")).toHaveTextContent("Urgente"));
-    expect(card()).toHaveAttribute("data-tone", "red");
+    expect(card()).toHaveAttribute("data-tone", "green");
   });
 
   it("o número grande tem o rótulo 'Saldo total', soma de N contas, e a lista das contas", async () => {

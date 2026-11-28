@@ -7,7 +7,6 @@ import {
   seedDashboardRecurringPeriodData,
 } from "./helpers/dashboard-period-seed";
 import {
-  expectComprometido,
   expectKpiCard,
   openDashboardPeriodMenu,
   selectDashboardPreset,
@@ -33,7 +32,7 @@ test.describe("dashboard — período e recorrências (org limpa)", () => {
     await seedDashboardRecurringPeriodData(orgId);
   });
 
-  test("datepicker Este mês ↔ Mês passado reflete KPIs e Comprometido", async ({ page }) => {
+  test("datepicker Este mês ↔ Mês passado reflete KPIs", async ({ page }) => {
     const exp = buildDashboardPeriodExpectations();
 
     await loginAsE2EOwner(page);
@@ -43,7 +42,6 @@ test.describe("dashboard — período e recorrências (org limpa)", () => {
     await expect(async () => {
       await expectKpiCard(page, /^Receitas ·/, exp.thisMonth.receitas);
       await expectKpiCard(page, /^Despesas ·/, exp.thisMonth.despesas);
-      await expectComprometido(page, exp.thisMonth.comprometido);
     }).toPass({ timeout: 40_000 });
 
     await openDashboardPeriodMenu(page);
@@ -52,7 +50,6 @@ test.describe("dashboard — período e recorrências (org limpa)", () => {
     await expect(async () => {
       await expectKpiCard(page, /^Receitas ·/, exp.prev.receitas);
       await expectKpiCard(page, /^Despesas ·/, exp.prev.despesas);
-      await expectComprometido(page, exp.prev.comprometido);
     }).toPass({ timeout: 40_000 });
 
     await openDashboardPeriodMenu(page);
@@ -61,7 +58,6 @@ test.describe("dashboard — período e recorrências (org limpa)", () => {
     await expect(async () => {
       await expectKpiCard(page, /^Receitas ·/, exp.thisMonth.receitas);
       await expectKpiCard(page, /^Despesas ·/, exp.thisMonth.despesas);
-      await expectComprometido(page, exp.thisMonth.comprometido);
     }).toPass({ timeout: 40_000 });
   });
 });

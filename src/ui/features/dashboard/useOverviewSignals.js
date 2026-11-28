@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { listCreditCards, getCurrentCreditCardInvoice } from "../../../api/creditCards";
+import { listCreditCards, getCurrentCreditCardInvoice, getCreditCardInvoice } from "../../../api/creditCards";
 import { getOverviewAlerts, pickBudgetNearLimit } from "../../../api/overviewAlerts";
 import { getTransactionsSummary } from "../../../api/transactions";
 
@@ -38,12 +38,19 @@ export function useOverviewSignals({ organizationId, enabled = true, today, refr
 
     const readDueInvoice = async () => {
       const cards = await listCreditCards(organizationId);
-      const invoices = await Promise.all(
-        (cards || []).map((c) =>
-          getCurrentCreditCardInvoice(c.id, organizationId, { emptyAsNull: true })
-            .then((inv) => ({ card: c, invoice: inv }))
-            .catch(() => ({ card: c, invoice: null })),
-        ),
+      // A fatura "atual" é a ABERTA; a que vence hoje costuma ser a FECHADA (mês do fechamento
+      // = o de hoje ou o anterior). Lê as três e procura qualquer não paga que vence hoje.
+      const [ty, tm] = today.split("-").map(Number);
+      const prev = tm === 1 ? { y: ty - 1, m: 12 } : { y: ty, m: tm - 1 };
+      const safe = (promise, c) => promise.then((inv) => ({ card: c, invoice: inv })).catch(() => ({ card: c, invoice: null }));
+      const invoices = (
+        await Promise.all(
+          (cards || []).flatMap((c) => [
+            safe(getCurrentCreditCardInvoice(c.id, organizationId, { emptyAsNull: true }), c),
+            safe(getCreditCardInvoice(c.id, ty, tm, organizationId, { emptyAsNull: true }), c),
+            safe(getCreditCardInvoice(c.id, prev.y, prev.m, organizationId, { emptyAsNull: true }), c),
+          ]),
+        )
       );
       const due = invoices.find(
         (row) => row.invoice && row.invoice.due_date === today && row.invoice.status !== "paid",

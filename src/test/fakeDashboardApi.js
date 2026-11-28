@@ -53,6 +53,7 @@ const unavailable = () => HttpResponse.json({ detail: "fora do ar" }, { status: 
  * @param {object|null} [overrides.orgBalances] `GET /balances` (saldo por conta; padrão: fora do ar)
  * @param {object[]} [overrides.alerts]       `alerts` de `GET /overview/alerts` (padrão: nenhum)
  * @param {number} [overrides.incomeToday]    `total_income` do resumo de UM dia (a receita de hoje; padrão 0)
+ * @param {Object<string, Object<string, object>>} [overrides.closedInvoices] fatura por cartão e mês (`"2026-03"`) de `GET /credit-cards/:id/invoices/:ano/:mês`
  * @param {object[]} [overrides.cards]        `GET /credit-cards`
  * @param {Object<string, object|null>} [overrides.invoices] fatura atual por id do cartão (`null` = sem fatura)
  * @param {number} [overrides.orgDelayMs]     atraso da moeda base da organização
@@ -76,6 +77,7 @@ export function dashboardApi(overrides = {}) {
     incomeToday: 0,
     cards: [],
     invoices: {},
+    closedInvoices: {},
     delayMs: 0,
     orgDelayMs: 0,
     ...overrides,
@@ -153,6 +155,9 @@ export function dashboardApi(overrides = {}) {
     }),
     http.get("*/v1/credit-cards/:id/invoices/current", ({ params }) =>
       HttpResponse.json(state.invoices[params.id] ?? null),
+    ),
+    http.get("*/v1/credit-cards/:id/invoices/:year/:month", ({ params }) =>
+      HttpResponse.json(state.closedInvoices[params.id]?.[`${params.year}-${String(params.month).padStart(2, "0")}`] ?? null),
     ),
     http.patch("*/v1/credit-cards/:id/invoices/:year/:month/mark-paid", ({ params }) => {
       calls.markPaid.push({ cardId: params.id, year: params.year, month: params.month });

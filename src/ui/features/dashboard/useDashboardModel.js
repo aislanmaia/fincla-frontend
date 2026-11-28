@@ -33,18 +33,6 @@ import {
 } from "./dashboardDateRange.js";
 import { getDashboardPeriodBootstrap, writeDashboardPeriodToStorage } from "./dashboardPeriodStorage.js";
 
-/** Os dois "saldos" da tela respondem perguntas diferentes; o tooltip é o que
- *  impede o usuário de ler um pelo outro. */
-export const DISPONIVEL_TOOLTIP =
-  "O saldo das suas contas menos o que está reservado nas suas metas. É quanto você " +
-  "pode gastar sem mexer no dinheiro que guardou para elas. O saldo de cada conta " +
-  "continua igual ao do banco.";
-
-export const SALDO_EM_CONTA_TOOLTIP =
-  "Dinheiro que você tem hoje, somando suas contas. Conta só o que já foi pago " +
-  "de fato — compromissos a pagar ainda não entram aqui. Diferente do 'Saldo do " +
-  "período', que é só receitas menos despesas do ciclo escolhido.";
-
 /**
  * Todo o estado derivado da Visão Geral (período, humor, régua, composição, KPIs).
  * As seções em `features/dashboard/*Section.jsx` só LEEM este modelo e desenham.
@@ -595,51 +583,6 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     };
   }, [bal, daysLeftInRange, dashboardData.balanceSummary, reserve, projectedToCome, measuresAgainstDeclared, yardstick.base, exp]);
 
-  /**
-   * Saldo em conta no HEADLINE (opção D).
-   *
-   * Deixou de ser o quarto KPI e virou o número principal: a pergunta que traz o
-   * usuário para a Visão Geral é "quanto eu tenho", e a resposta estava em corpo 20
-   * enquanto o resultado do período ocupava 3,3rem. `total_available` ausente NÃO
-   * vira zero — zero é um saldo legítimo e a diferença importa aqui mais que em
-   * qualquer outro lugar da tela.
-   */
-  /** Onde a lista por conta expande no desktop (abaixo da linha saldo/resultado). */
-  const [balancesSlot, setBalancesSlot] = useState(null);
-  const accountHeadline = useMemo(() => {
-    const summaryBalance = dashboardData.balanceSummary;
-    const total = summaryBalance?.total_available;
-    // O controle das contas vem do componente (`AccountBalancesNote`); aqui só o
-    // prefixo e a contagem do resumo — que inclui as contas fora do total, por isso
-    // o rótulo "em N contas" só é afirmado depois da leitura por conta.
-    const accountCount = summaryBalance?.account_count ?? 0;
-    if (reserve) {
-      return {
-        available: true,
-        label: "Disponível para gastar",
-        tooltip: DISPONIVEL_TOOLTIP,
-        negative: reserve.free < 0,
-        value: reserve.free < 0 ? fmtSgn(reserve.free) : fmtAbs(reserve.free),
-        notePrefix: `de ${reserve.total < 0 ? fmtSgn(reserve.total) : fmtAbs(reserve.total)} no total · `,
-        accountCount,
-      };
-    }
-    if (typeof total !== "number") {
-      // Sem total (ex.: moedas sem cotação) o saldo POR CONTA continua alcançável:
-      // é justamente onde o "por moeda" aparece.
-      return summaryBalance && accountCount > 0
-        ? { available: false, value: "—", notePrefix: "total indisponível agora · ", accountCount }
-        : { available: false, value: "—", notePrefix: "Dados indisponíveis", accountCount: 0 };
-    }
-    return {
-      available: true,
-      negative: total < 0,
-      value: total < 0 ? fmtSgn(total) : fmtAbs(total),
-      notePrefix: total < 0 ? "conta negativa · " : "dinheiro disponível hoje · ",
-      accountCount,
-    };
-  }, [dashboardData.balanceSummary, reserve, fmtAbs, fmtSgn]);
-
   const { Icon: MoodIcon, InsightIcon } = mood;
   /**
    * Despesa que o ritmo linear preveria para hoje.
@@ -936,7 +879,7 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     projectedExpenseByDay, rhythmSafe, day, timePct, spendPct,
     mood, moodGreetingText, moodActions, periodBadge, kpiPeriodPhrase,
     committedToCome, usedAmt, barIsIncomeSplit, barTotal, compositionSlices,
-    accountHeadline, balancesSlot, setBalancesSlot, MoodIcon, InsightIcon,
+    MoodIcon, InsightIcon,
     expectedByNow, spentOfIncomePct, insightBody, kpiItems, balance, showEmptyState,
     // #369
     now, todayYmd, greeting, signals, accountBalances, balanceNegative, monthlyIncome, totalsKnown,

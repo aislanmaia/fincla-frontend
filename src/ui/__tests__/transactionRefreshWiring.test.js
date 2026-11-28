@@ -52,3 +52,19 @@ describe("App: '+ Transação' com UMA conta filtrada em Transações nasce nela
   });
 });
 
+
+/**
+ * #369 — "Registrar receita" (ação do estado "conta no vermelho sem receita") entrega
+ * `{ tipo: "receita" }` ao `onNewTx` da Visão Geral. O App tem de abrir a nova transação já
+ * na aba Receita; ignorar o argumento abre como despesa. Preso no fonte, como o resto.
+ */
+describe("App abre a nova transação como receita quando a Visão Geral pede", () => {
+  it("a Visão Geral usa um onNewTx que repassa o tipo recebido ao pré-config do modal", () => {
+    expect(elementSource("DashboardPageView")).toMatch(/onNewTx=\{openNewTxFromDashboard\}/);
+    const decl = app.slice(app.indexOf("const openNewTxFromDashboard"));
+    const body = decl.slice(0, decl.indexOf("]);"));
+    expect(body).toMatch(/pre\?\.tipo === "receita"/);
+    expect(body).toMatch(/setModalPreConfig\(\{ tipo: "receita" \}\)/);
+    expect(body).toMatch(/openTxModal\(\)/);
+  });
+});

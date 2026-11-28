@@ -240,13 +240,14 @@ export function overviewVerdict({ statement, balanceNegative, totalsKnown }) {
 export const VERDICT_LABEL = { good: "Bom", attention: "Atenção", urgent: "Urgente" };
 
 /**
- * Tom do saldo: a cor do card principal (degradê e etiqueta). Vermelho com Saldo total
- * negativo (e com qualquer outro veredito Urgente); âmbar com Atenção; verde nos demais,
- * inclusive no período sem lançamentos. Veredito neutro (totais desconhecidos) fica neutro.
+ * Tom do saldo: a cor do card principal (degradê e etiqueta). Vermelho SÓ com Saldo total
+ * negativo; âmbar com veredito Atenção; verde nos demais — inclusive Urgente por fatura que
+ * vence hoje com saldo positivo (a etiqueta diz Urgente, a cor diz o saldo) e o período sem
+ * lançamentos (épico #367, confirmado pelo Owner em 28/11). Veredito neutro (totais desconhecidos) fica neutro.
  * @returns {"red" | "amber" | "green" | "neutral"}
  */
 export function balanceTone({ balanceNegative, verdict }) {
-  if (balanceNegative || verdict === "urgent") return "red";
+  if (balanceNegative) return "red";
   if (verdict === "attention") return "amber";
   if (verdict === "neutral") return "neutral";
   return "green";
