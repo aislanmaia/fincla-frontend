@@ -96,6 +96,13 @@ describe("periodRhythm — gasto acumulado contra o previsto pela renda", () => 
     expect(r.diff).toBeCloseTo(200, 6);
   });
 
+  it("os pontos do ritmo se medem pela renda MENSAL, mesmo num recorte parcial", () => {
+    // 11 a 20/11: previsto até 15/11 = 800. Gasto 1280 → diferença 480 = 10% da renda mensal (4800), não 30% da do recorte (1600).
+    const r = periodRhythm({ spent: 1280, monthlyIncome: 4800, rangeStart: "2026-11-11", rangeEnd: "2026-11-20", today: new Date(2026, 10, 15) });
+    expect(r.diff).toBeCloseTo(480, 6);
+    expect(r.points).toBeCloseTo(10, 6);
+  });
+
   it("período que cruza meses não tem régua mensal", () => {
     expect(periodRhythm({ spent: 100, monthlyIncome: 4800, rangeStart: "2026-10-20", rangeEnd: "2026-11-10", today })).toBeNull();
   });
@@ -186,6 +193,10 @@ describe("pickStatement — a primeira linha da tabela que se aplica", () => {
   it("gasto no previsto (diferença que arredonda a zero) não afirma 'a mais' nem 'a menos'", () => {
     expect(pickStatement(base({ pace: { diff: 0.3, points: 0 } }))).toBeNull();
     expect(pickStatement(base({ pace: { diff: -0.3, points: 0 } }))).toBeNull();
+  });
+
+  it("mês tranquilo exige saldo conhecido: sem saldo não há frase boa", () => {
+    expect(pickStatement(base({ balances: null, pace: { diff: -613, points: -9 } }))).toBeNull();
   });
 
   it("conta negativa não pode ser descrita como 'tranquila'", () => {
@@ -286,6 +297,11 @@ describe("overviewVerdict — Bom / Atenção / Urgente", () => {
 
   it("sem frase e com totais conhecidos: Bom", () => {
     expect(overviewVerdict({ statement: null, balanceNegative: false, totalsKnown: true })).toBe("good");
+  });
+
+  it("sem saldo conhecido (totais ok) o veredito é neutro, não Bom", () => {
+    expect(overviewVerdict({ statement: null, balanceNegative: false, totalsKnown: false })).toBe("neutral");
+    expect(overviewVerdict({ statement: { level: "good" }, balanceNegative: false, totalsKnown: false })).toBe("neutral");
   });
 
   it("totais desconhecidos sem nada urgente: neutro, nunca um Bom confiante", () => {

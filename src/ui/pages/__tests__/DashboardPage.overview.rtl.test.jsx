@@ -399,7 +399,7 @@ describe("card principal — veredito, Saldo total e cor", () => {
   });
 
   it("saldo que não veio é '—', nunca zero", async () => {
-    serve({ orgBalances: null, balanceSummary: null });
+    serve({ orgBalances: null, balanceSummary: null, summary: summaryWith({ income: 5000, expenses: PREVISTO_HOJE - 613 }) });
     render(
       <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
         <DashboardPage {...baseProps} />
@@ -407,6 +407,11 @@ describe("card principal — veredito, Saldo total e cor", () => {
     );
     await waitFor(() => expect(screen.getByTestId("dashboard-headline-saldo-conta")).toHaveTextContent("—"));
     expect(screen.getByTestId("dashboard-headline-saldo-conta")).not.toHaveTextContent("R$ 0,00");
+    // Saldo desconhecido não é "Bom": sem etiqueta e card neutro, mesmo com o gasto abaixo do previsto.
+    await waitFor(() => expect(screen.getByTestId("overview-entrou")).not.toHaveTextContent("—"));
+    expect(screen.queryByTestId("overview-verdict")).toBeNull();
+    expect(card()).toHaveAttribute("data-tone", "neutral");
+    expect(screen.queryByTestId("overview-statement")).toBeNull();
   });
 });
 
