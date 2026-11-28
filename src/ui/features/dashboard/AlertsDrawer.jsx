@@ -134,7 +134,21 @@ function BudgetBody({ alert }) {
       <div data-testid="alert-days" style={{ ...G, fontSize: 12, color: T.inkLight }}>
         {b.per_day ? `${days} · cerca de ${moneyRound(b.per_day)} por dia` : days}
       </div>
+      <BudgetTrendLine trend={alert.trend} />
     </>
+  );
+}
+
+/** Orçamento + tendência no mesmo aviso: o segundo fato vira uma linha no detalhe. */
+function BudgetTrendLine({ trend }) {
+  if (!trend) return null;
+  const base = baselineText(trend.baseline_months);
+  const pct = Number.isFinite(trend.increase_percent) ? `+${Math.round(trend.increase_percent)}%` : "—";
+  return (
+    <div data-testid="alert-trend" style={{ ...G, fontSize: 13, color: T.inkMid }}>
+      Acima da sua média: {moneyRound(trend.spent)} contra média de {moneyRound(trend.average)}
+      {base ? ` (${base})` : ""}, {pct}
+    </div>
   );
 }
 

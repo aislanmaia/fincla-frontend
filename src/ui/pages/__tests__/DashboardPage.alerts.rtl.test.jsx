@@ -297,6 +297,27 @@ describe("gaveta A", () => {
     expect(within(detail).getByTestId("alert-days")).toHaveTextContent(/^faltam 11 dias$/);
   });
 
+  it("orçamento com tendência mostra a linha 'Acima da sua média' com valores e meses", async () => {
+    serve();
+    await renderDash();
+    openCard();
+    fireEvent.click((await screen.findAllByTestId("alerts-row"))[0]);
+    const detail = await screen.findByTestId("alert-detail");
+    expect(within(detail).getByTestId("alert-trend")).toHaveTextContent(
+      "Acima da sua média: R$ 640 contra média de R$ 320 (ago a out), +100%",
+    );
+  });
+
+  it("orçamento sem tendência não mostra a linha de média", async () => {
+    serve();
+    await renderDash();
+    openCard();
+    fireEvent.click((await screen.findAllByTestId("alerts-row"))[1]);
+    const detail = await screen.findByTestId("alert-detail");
+    expect(within(detail).getByTestId("alert-days")).toBeInTheDocument();
+    expect(within(detail).queryByTestId("alert-trend")).toBeNull();
+  });
+
   it("'‹ Avisos' volta à lista", async () => {
     serve();
     await renderDash();
