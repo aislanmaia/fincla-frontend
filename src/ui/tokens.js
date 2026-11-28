@@ -31,6 +31,10 @@ export const T = {
   greenLight: "#ECFDF5",
   greenBar: "#34D399",
   greenBorder: "#A7F3D0",
+  // Tons fortes: fundo sólido de balão com texto branco (contraste >= 5:1; o tom base não chega no âmbar).
+  greenDeep: "#047857",
+  amberDeep: "#B45309",
+  redDeep: "#B91C1C",
   amber: "#D97706",
   amberLight: "#FFFBEB",
   amberBar: "#FBBF24",

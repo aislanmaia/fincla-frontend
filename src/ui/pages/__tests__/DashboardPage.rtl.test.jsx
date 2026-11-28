@@ -541,14 +541,12 @@ describe("DashboardPage — humor antes de a receita do mês entrar", () => {
     );
   });
 
-  it("sem renda declarada, o gráfico é o do hook, intocado", async () => {
+  it("sem renda declarada, o gráfico não inventa previsto: nenhum ponto de previsto (#372)", async () => {
     await renderAt(noIncome, null);
-    // Sem a renda declarada o teto da projeção é o da própria despesa (a maior das duas
-    // quantias do período) — e não os 9.200 da renda declarada.
     const points = chartPoints();
     expect(points).toHaveLength(30);
-    expect(points.at(-1).proj).toBe(158);
-    expect(points[0].proj).toBeLessThan(10);
+    expect(points.every((p) => p.proj == null)).toBe(true);
+    expect(points.some((p) => p.real != null)).toBe(true);
   });
 
   it("totais desconhecidos: a renda declarada não entra na régua", async () => {

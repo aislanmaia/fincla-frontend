@@ -116,7 +116,7 @@ describe("DashboardPage — valores na moeda base da organização (#310)", () =
     expect(screen.getByTestId("y-tick")).toHaveTextContent("US$ 0|2 mil");
     expect(screen.getByTestId("rhythm-tooltip")).toHaveTextContent("US$ 12,50");
     // O valor do ritmo é dinheiro: casas da moeda, não um inteiro arredondado (QA BUG-04).
-    expect(container.textContent).toMatch(/US\$ [\d.]+,\d{2} (à frente|acima) do ritmo/);
+    expect(screen.getByTestId("rhythm-label-spent").textContent).toMatch(/^Gasto US\$ [\d.]+,\d{2}$/);
     expect(container.textContent).not.toMatch(/R\$/);
   });
 
@@ -211,7 +211,7 @@ describe("DashboardPage — cada linha na moeda dela (BUG-05)", () => {
 });
 
 /* QA display-and-pagination BUG-03/BUG-04: com 1.235 lançamentos e gastos acima do ritmo, a Visão Geral
-   escrevia "1235 lançamentos no período" e "R$ 1063 acima do ritmo" (sem milhar e sem centavos). */
+   escrevia "1235 lançamentos no período" e "R$ 1063 acima do ritmo" (agora o balão do gráfico; sem milhar e sem centavos). */
 describe("DashboardPage — contagem com milhar e ritmo com as casas da moeda", () => {
   it.each([
     ["BRL", "R\\$"],
@@ -225,8 +225,8 @@ describe("DashboardPage — contagem com milhar e ritmo com as casas da moeda", 
     const { container } = renderDash();
     await vi.waitFor(() => expect(container.textContent).toContain("1.235 lançamentos no período"));
     expect(container.textContent).not.toMatch(/1235 lançamentos/);
-    await vi.waitFor(() => expect(container.textContent).toMatch(new RegExp(`${symbol} \\d{1,3}(\\.\\d{3})*,\\d{2} (à frente|acima) do ritmo`)));
-    // Nada de inteiro cru (o defeito): "R$ 1063 acima do ritmo".
-    expect(container.textContent).not.toMatch(/ \d{4,} (à frente|acima) do ritmo/);
+    await vi.waitFor(() => expect(screen.getByTestId("rhythm-label-spent").textContent).toMatch(new RegExp(`^Gasto ${symbol} \\d{1,3}(\\.\\d{3})*,\\d{2}$`)));
+    // Nada de inteiro cru (o defeito): "Gasto R$ 29876".
+    expect(screen.getByTestId("rhythm-label-spent").textContent).not.toMatch(/ \d{4,}$/);
   });
 });

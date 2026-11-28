@@ -22,8 +22,11 @@ export const SIDE_START_DAYS = 4;
 /** Quantos dias antes do fim ainda contam como "fim do período". */
 export const SIDE_END_DAYS = 3;
 
+/** Folga do eixo abaixo do zero (fração do máximo): cabe o balão de um ponto rente a R$ 0. */
+export const Y_FLOOR_PAD = 0.16;
+
 export const CHART = {
-  margin: { top: 30, right: 12, left: 0 },
+  margin: { top: 40, right: 12, left: 0 },
   yAxisWidth: 44,
   xAxisHeight: 22,
   spentH: 22,
@@ -110,22 +113,37 @@ export function separateFromMidpoint(yHi, yLo, hHi, hLo) {
   return [mid - need / 2, mid + need / 2];
 }
 
+/* ---------- previsto ---------- */
+
+/**
+ * Previsto pela renda mensal do perfil: renda ÷ dias do mês × dia (linear no período).
+ * Sem renda conhecida não há previsto: tudo `null` (ausência não vira zero).
+ */
+export function expectedByIncome(monthlyIncome, count, periodDays, daysInMonth) {
+  const income = Number(monthlyIncome);
+  if (!Number.isFinite(income) || income <= 0 || !(count > 0)) return Array.from({ length: Math.max(count, 0) }, () => null);
+  const total = income * (periodDays / Math.max(daysInMonth, 1));
+  return Array.from({ length: count }, (_, i) => Math.round((total / count) * (i + 1)));
+}
+
 /* ---------- plano ---------- */
 
 /**
  * @param {{
  *   width: number, height: number, day: number,
- *   spentSeries: (number|null)[], expectedSeries: (number|null)[], committedSeries?: (number|null)[],
+ *   spentSeries: (number|null)[], expectedSeries: (number|null)[],
  *   spentText: string, expectedText: string,
  * }} input  séries indexadas por dia-1 (o ponto `i` é o dia `i+1`)
  */
-export function planRhythmChart({ width, height, day, spentSeries, expectedSeries, committedSeries = [], spentText, expectedText }) {
+export function planRhythmChart({ width, height, day, spentSeries, expectedSeries, spentText, expectedText }) {
   const N = Math.max(spentSeries.length, expectedSeries.length, 2);
   const finite = (v) => typeof v === "number" && Number.isFinite(v);
-  const all = [...spentSeries, ...expectedSeries, ...committedSeries].filter(finite);
+  const all = [...spentSeries, ...expectedSeries].filter(finite);
   const yMax = Math.max(1, ...all);
+  const yMin = -yMax * Y_FLOOR_PAD;
   const spentV = spentSeries[day - 1];
   const expectedV = expectedSeries[day - 1];
+  const hasExpected = finite(expectedV);
 
   const sSize = labelSize("spent", spentText);
   const eSize = labelSize("expected", expectedText);
@@ -134,106 +152,126 @@ export function planRhythmChart({ width, height, day, spentSeries, expectedSerie
   const bottom = height - CHART.xAxisHeight;
   const plotH = bottom - top;
   const left = CHART.margin.left + CHART.yAxisWidth;
-  const yPx = (v) => bottom - (v / yMax) * plotH;
+  const yPx = (v) => bottom - ((v - yMin) / (yMax - yMin)) * plotH;
 
   // O modo depende só da distância vertical (a altura é fixa), então a margem direita é decidida antes de medir a largura.
-  const dy = finite(spentV) && finite(expectedV) ? Math.abs(yPx(spentV) - yPx(expectedV)) : Infinity;
+  const dy = finite(spentV) && hasExpected ? Math.abs(yPx(spentV) - yPx(expectedV)) : Infinity;
   const nearEnd = N - day <= SIDE_END_DAYS;
   const close = dy < FAR_PX;
   const mode = day <= SIDE_START_DAYS ? "side" : close ? (nearEnd ? "side" : "stacked") : "far";
-  const reserveRight = mode === "side" && nearEnd ? Math.max(sSize.w, eSize.w) + DOT_R + SPENT_ARROW + 4 - CHART.margin.right : 0;
-  const right = width - CHART.margin.right - Math.max(0, reserveRight);
+  const widest = hasExpected ? Math.max(sSize.w, eSize.w) : sSize.w;
+  const reserveRight = mode === "side" && nearEnd ? Math.max(0, widest + DOT_R + SPENT_ARROW + 4 - CHART.margin.right) : 0;
+  const right = width - CHART.margin.right - reserveRight;
   const xPx = (d) => left + ((d - 1) / (N - 1)) * (right - left);
 
   const toLine = (series) => series.map((v, i) => (finite(v) ? { x: xPx(i + 1), y: yPx(v) } : null)).filter(Boolean);
-  const lines = { spent: toLine(spentSeries), expected: toLine(expectedSeries), committed: toLine(committedSeries) };
+  const lines = { spent: toLine(spentSeries), expected: toLine(expectedSeries) };
   const bounds = { left: 2, top: 2, right: width - 2, bottom: height - 2 };
   const result = {
     mode,
     yMax,
+    yMin,
     ticks: yAxisTicks(yMax),
     plot: { left, top, right, bottom },
     bounds,
-    margins: { top, right: CHART.margin.right + Math.max(0, reserveRight), left: CHART.margin.left },
-    reserveRight: Math.max(0, reserveRight),
+    margins: { top, right: CHART.margin.right + reserveRight, left: CHART.margin.left },
+    reserveRight,
     lines,
     spent: null,
     expected: null,
   };
-  if (!finite(spentV) || !finite(expectedV)) return result;
+  if (!finite(spentV)) return result;
 
-  const dots = { spent: { x: xPx(day), y: yPx(spentV) }, expected: { x: xPx(day), y: yPx(expectedV) } };
+  const dots = { spent: { x: xPx(day), y: yPx(spentV) } };
+  if (hasExpected) dots.expected = { x: xPx(day), y: yPx(expectedV) };
+  const kinds = hasExpected ? ["spent", "expected"] : ["spent"];
   const sizes = { spent: sSize, expected: eSize };
-  const obstacles = [lines.spent, lines.expected, lines.committed];
+  const obstacles = [lines.spent, lines.expected];
 
   /* Posição ideal de cada rótulo. */
-  const spentHigher = dots.spent.y < dots.expected.y; // y menor = mais alto na tela
-  const placementOf = { spent: "above", expected: "above" };
+  const spentHigher = !hasExpected || dots.spent.y < dots.expected.y; // y menor = mais alto na tela
+  const ideal = { spent: "above", expected: "above" };
   if (mode === "stacked") {
-    if (spentHigher) placementOf.expected = "below";
-    else placementOf.spent = "below";
+    if (spentHigher) ideal.expected = "below";
+    else ideal.spent = "below";
   } else if (mode === "side") {
-    placementOf.spent = "right";
-    placementOf.expected = "right";
+    ideal.spent = "right";
+    ideal.expected = "right";
+  }
+  const hiKind = spentHigher ? "spent" : "expected";
+  let centers = null;
+  if (mode === "side" && hasExpected) {
+    const loKind = hiKind === "spent" ? "expected" : "spent";
+    const [cHi, cLo] = separateFromMidpoint(dots[hiKind].y, dots[loKind].y, sizes[hiKind].h, sizes[loKind].h);
+    centers = { [hiKind]: cHi, [loKind]: cLo };
   }
 
   const gapOf = (k) => (k === "spent" ? SPENT_ARROW : TAG_GAP);
-  const sideCenters = () => {
-    const hi = spentHigher ? "spent" : "expected";
-    const lo = hi === "spent" ? "expected" : "spent";
-    const [cHi, cLo] = separateFromMidpoint(dots[hi].y, dots[lo].y, sizes[hi].h, sizes[lo].h);
-    return { [hi]: cHi, [lo]: cLo };
-  };
-  const centers = mode === "side" ? sideCenters() : null;
-  const hiKind = spentHigher ? "spent" : "expected";
-
-  const baseBox = (kind) => {
+  const baseBox = (kind, place) => {
     const { w, h } = sizes[kind];
     const dot = dots[kind];
-    const place = placementOf[kind];
-    if (place === "right") return { x: dot.x + DOT_R + gapOf(kind), y: centers[kind] - h / 2, w, h };
-    const x = dot.x - w / 2;
+    if (place === "right" || place === "left") {
+      const cy = centers && place === ideal[kind] ? centers[kind] : dot.y;
+      const x = place === "right" ? dot.x + DOT_R + gapOf(kind) : dot.x - DOT_R - gapOf(kind) - w;
+      return { x, y: cy - h / 2, w, h };
+    }
     const y = place === "above" ? dot.y - DOT_R - gapOf(kind) - h : dot.y + DOT_R + gapOf(kind);
-    return { x, y, w, h };
+    return { x: dot.x - w / 2, y, w, h };
   };
 
-  const inBounds = (b) => b.x >= bounds.left && b.x + b.w <= bounds.right && b.y >= bounds.top && b.y + b.h <= bounds.bottom;
-  const clean = (b, placed) =>
-    inBounds(b) && !obstacles.some((pl) => rectHitsPolyline(b, pl, 1.5)) && !(placed && overlaps(b, placed, 2));
+  const outOfBounds = (b) => b.x < bounds.left || b.x + b.w > bounds.right || b.y < bounds.top || b.y + b.h > bounds.bottom;
+  /** Quanto mais alto, pior: sair do gráfico > encavalar > cobrir linha. 0 = posição limpa. */
+  const penalty = (b, placed) => {
+    let p = 0;
+    if (outOfBounds(b)) p += 1000;
+    if (placed && overlaps(b, placed, 2)) p += 100;
+    for (const pl of obstacles) if (rectHitsPolyline(b, pl, 1.5)) p += 10;
+    return p;
+  };
 
-  /* Deslocamentos candidatos, do menor para o maior; o rótulo só se afasta do ponto, nunca o atravessa. */
+  /* O rótulo só se afasta do ponto (nunca o atravessa), do menor deslocamento para o maior. */
   const STEP = 4;
-  const offsets = (kind) => {
-    const place = placementOf[kind];
+  const offsets = (place, kind) => {
     const out = [];
-    for (let ix = 0; ix <= 30; ix += 1) {
-      for (let iy = 0; iy <= 12; iy += 1) {
+    for (let ix = 0; ix <= 40; ix += 1) {
+      for (let iy = 0; iy <= 14; iy += 1) {
         const mx = ix * STEP;
         const my = iy * STEP;
-        const xs = place === "right" ? [mx] : mx === 0 ? [0] : [mx, -mx];
-        const dirY = place === "below" ? 1 : place === "above" ? -1 : kind === hiKind ? -1 : 1;
+        const xs = place === "right" ? [mx] : place === "left" ? [-mx] : mx === 0 ? [0] : [mx, -mx];
+        const dirY = place === "below" ? 1 : place === "above" ? -1 : kind === hiKind && hasExpected ? -1 : 1;
         for (const sx of xs) out.push({ dx: sx, dy: my * dirY, cost: mx + my * 1.5 + (sx < 0 ? 0.01 : 0) });
       }
     }
     return out.sort((a, b) => a.cost - b.cost);
   };
-
-  const settle = (kind, placed) => {
-    const base = baseBox(kind);
-    for (const o of offsets(kind)) {
-      const b = { ...base, x: base.x + o.dx, y: base.y + o.dy };
-      if (clean(b, placed)) return b;
-    }
-    return base; // sem saída limpa: fica na posição ideal
+  const OPPOSITE = { above: "below", below: "above", right: "left", left: "right" };
+  const alternatives = (kind) => {
+    const first = ideal[kind];
+    const rest = [OPPOSITE[first], first === "above" || first === "below" ? "right" : "above", first === "above" || first === "below" ? "left" : "below"];
+    return [first, ...rest];
   };
 
-  const spentBox = settle("spent", null);
-  const expectedBox = settle("expected", spentBox);
+  /** Primeira posição limpa (preferindo a ideal, depois as alternativas); sem nenhuma, a de menor penalidade. */
+  const settle = (kind, placed) => {
+    let best = null;
+    for (const place of alternatives(kind)) {
+      const base = baseBox(kind, place);
+      for (const o of offsets(place, kind)) {
+        const b = { ...base, x: base.x + o.dx, y: base.y + o.dy };
+        const p = penalty(b, placed);
+        if (p === 0) return { place, box: b };
+        if (!best || p < best.p) best = { p, place, box: b };
+      }
+    }
+    return best;
+  };
 
   const arrowFor = (box, place, dot) => {
-    if (place === "right") {
+    if (place === "right" || place === "left") {
       const y = Math.min(Math.max(dot.y, box.y + 6), box.y + box.h - 6);
-      return { side: "left", tip: { x: dot.x + DOT_R, y: dot.y }, base: { x: box.x, y } };
+      return place === "right"
+        ? { side: "left", tip: { x: dot.x + DOT_R, y: dot.y }, base: { x: box.x, y } }
+        : { side: "right", tip: { x: dot.x - DOT_R, y: dot.y }, base: { x: box.x + box.w, y } };
     }
     const x = Math.min(Math.max(dot.x, box.x + 10), box.x + box.w - 10);
     return place === "above"
@@ -241,7 +279,11 @@ export function planRhythmChart({ width, height, day, spentSeries, expectedSerie
       : { side: "top", tip: { x: dot.x, y: dot.y + DOT_R }, base: { x, y: box.y } };
   };
 
-  result.spent = { placement: placementOf.spent, box: spentBox, dot: dots.spent, arrow: arrowFor(spentBox, placementOf.spent, dots.spent) };
-  result.expected = { placement: placementOf.expected, box: expectedBox, dot: dots.expected };
+  const s = settle("spent", null);
+  result.spent = { placement: s.place, box: s.box, dot: dots.spent, arrow: arrowFor(s.box, s.place, dots.spent) };
+  if (hasExpected) {
+    const e = settle("expected", s.box);
+    result.expected = { placement: e.place, box: e.box, dot: dots.expected };
+  }
   return result;
 }

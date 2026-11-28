@@ -142,13 +142,13 @@ describe("planRhythmChart — rótulos do gráfico de ritmo (prancha final/ritmo
   describe("caixas dos rótulos por cenário (680×210)", () => {
     const round = (b) => [b.x, b.y, b.w, b.h].map(Math.round);
     const GOLD = {
-      "1 · bem abaixo (dia 27)": { spent: [555, 138, 97, 22], expected: [548, 11, 110, 18] },
-      "2 · colado no previsto (dia 18)": { spent: [355, 111, 109, 22], expected: [355, 58, 110, 18] },
-      "3 · levemente acima (dia 20)": { spent: [398, 43, 109, 22], expected: [398, 100, 110, 18] },
-      "4 · bem acima (dia 15)": { spent: [291, 37, 109, 22], expected: [290, 126, 110, 18] },
-      "5 · cruzou no meio do mês (dia 22)": { spent: [441, 27, 109, 22], expected: [441, 89, 110, 18] },
-      "6 · início do mês (dia 3)": { spent: [98, 178, 97, 22], expected: [96, 124, 99, 18] },
-      "7 · mês encerrado (dia 30)": { spent: [566, 41, 109, 22], expected: [564, 19, 110, 18] },
+      "1 · bem abaixo (dia 27)": { spent: [555, 121, 97, 22], expected: [548, 22, 110, 18] },
+      "2 · colado no previsto (dia 18)": { spent: [359, 104, 109, 22], expected: [355, 60, 110, 18] },
+      "3 · levemente acima (dia 20)": { spent: [398, 44, 109, 22], expected: [398, 96, 110, 18] },
+      "4 · bem acima (dia 15)": { spent: [291, 39, 109, 22], expected: [290, 117, 110, 18] },
+      "5 · cruzou no meio do mês (dia 22)": { spent: [441, 31, 109, 22], expected: [441, 87, 110, 18] },
+      "6 · início do mês (dia 3)": { spent: [98, 160, 97, 22], expected: [96, 110, 99, 18] },
+      "7 · mês encerrado (dia 30)": { spent: [566, 49, 109, 22], expected: [564, 27, 110, 18] },
     };
     it.each(Object.entries(GOLD))("%s", (name, g) => {
       const p = planRhythmChart(scenarioInput(SCENARIOS[name]));
@@ -182,5 +182,60 @@ describe("planRhythmChart — rótulos do gráfico de ritmo (prancha final/ritmo
     const p = planRhythmChart(scenarioInput(SCENARIOS["5 · cruzou no meio do mês (dia 22)"]));
     expect(p.yMax).toBe(4800);
     expect(p.ticks).toEqual([0, 2000, 4000]);
+  });
+
+  it("sem previsto (sem renda): só o balão do gasto, também limpo", () => {
+    const input = scenarioInput(SCENARIOS["3 · levemente acima (dia 20)"]);
+    const plan = planRhythmChart({ ...input, expectedSeries: input.expectedSeries.map(() => null), expectedText: "" });
+    expect(plan.expected).toBeNull();
+    expect(plan.lines.expected).toEqual([]);
+    expect(plan.spent.placement).toBe("above");
+    expect(rectHitsPolyline(plan.spent.box, plan.lines.spent, 1.5)).toBe(false);
+  });
+
+  it("no celular (altura 170) o balão cabe no topo e na base do gráfico", () => {
+    for (const s of Object.values(SCENARIOS)) {
+      const plan = planRhythmChart({ ...scenarioInput(s, 340), height: 170 });
+      for (const lab of [plan.spent, plan.expected]) {
+        expect(lab.box.y).toBeGreaterThanOrEqual(plan.bounds.top);
+        expect(lab.box.y + lab.box.h).toBeLessThanOrEqual(plan.bounds.bottom);
+      }
+      expect(overlap(plan.spent.box, plan.expected.box)).toBe(false);
+    }
+  });
+
+  /**
+   * Propriedade: em QUALQUER largura, altura, mês, dia e razão gasto/previsto, os rótulos
+   * ficam dentro do gráfico, separados entre si e fora das duas linhas.
+   */
+  it("varredura: larguras 340–900, alturas 170/210, meses 28/30/31, todo dia, gasto 0,1×–2× do previsto", () => {
+    const income = 4800;
+    const bad = [];
+    let total = 0;
+    for (const width of [340, 420, 600, 680, 900]) {
+      for (const height of [170, 210]) {
+        for (const N of [28, 30, 31]) {
+          const expected = Array.from({ length: N }, (_, i) => Math.round((income * (i + 1)) / N));
+          for (let day = 1; day <= N; day += N === 30 ? 1 : 2) {
+            for (const ratio of [0.1, 0.5, 0.95, 1, 1.05, 1.5, 2]) {
+              const target = expected[day - 1] * ratio;
+              const spent = Array.from({ length: N }, (_, i) => (i + 1 <= day ? Math.round((target * (i + 1)) / day) : null));
+              const plan = planRhythmChart({
+                width, height, day, spentSeries: spent, expectedSeries: expected,
+                spentText: `Gasto R$ ${spent[day - 1].toLocaleString("pt-BR")}`,
+                expectedText: `Previsto R$ ${expected[day - 1].toLocaleString("pt-BR")}`,
+              });
+              total += 1;
+              const { spent: a, expected: b, bounds } = plan;
+              const out = (r) => r.x < bounds.left || r.x + r.w > bounds.right || r.y < bounds.top || r.y + r.h > bounds.bottom;
+              const hits = (r) => rectHitsPolyline(r, plan.lines.spent, 1) || rectHitsPolyline(r, plan.lines.expected, 1);
+              if (overlap(a.box, b.box, 0) || out(a.box) || out(b.box) || hits(a.box) || hits(b.box)) bad.push(`${width}x${height} N${N} d${day} r${ratio} ${plan.mode}`);
+            }
+          }
+        }
+      }
+    }
+    expect(total).toBeGreaterThan(3000);
+    expect(bad.slice(0, 10)).toEqual([]);
   });
 });

@@ -7,7 +7,7 @@ import { getMoodActions, MOODS, moodGreeting, moodInsightBody, calcMood } from "
 import { useDashboardData } from "./useDashboardData.js";
 import { linearProjection, periodYardstick } from "./periodYardstick.js";
 import { pickCommittedExpenseForDashboard } from "./dashboardRecurringKpi.js";
-import { toAmount } from "../../../api/money";
+import { toAmount, toFiniteNumber } from "../../../api/money";
 import { getRecurringProjection } from "../../../api/recurringSeries";
 import { useReservedSummary } from "../goals/useReservedSummary.js";
 import { reserveView } from "../goals/goalReserve.js";
@@ -827,6 +827,7 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     summary, inc, exp, bal, txCount, apiFailedNoSummary, isPeriodWithoutActivity,
     showNeutralLiveHero, refetch, envelope, measuresAgainstDeclared,
     projectedExpenseByDay, rhythmSafe, day, timePct, spendPct,
+    monthlyIncome: toFiniteNumber(declaredMonthlyIncome),
     mood, moodGreetingText, moodActions, periodBadge, kpiPeriodPhrase,
     committedToCome, usedAmt, barIsIncomeSplit, barTotal, compositionSlices,
     accountHeadline, balancesSlot, setBalancesSlot, MoodIcon, InsightIcon,
