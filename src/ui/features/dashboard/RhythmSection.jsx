@@ -4,7 +4,6 @@ import { CartesianGrid, ComposedChart, Line, ReferenceLine, Tooltip, XAxis, YAxi
 import { RhythmTooltipV4 } from "../moodV4";
 import { T } from "../../tokens";
 import { G, MONEY } from "../../typography";
-import { rhythmTone } from "./overviewThresholds.js";
 import { CHART, DOT_R, expectedByIncome, fmtAxisBR, planRhythmChart } from "./rhythmChartLayout.js";
 import { daysInclusive, parseLocalYmd } from "./dashboardDateRange.js";
 
@@ -75,11 +74,13 @@ function RhythmLabels({ plan, width, height, tone, spentText, expectedText }) {
 
 /** Gráfico: duas linhas (gasto cheio, previsto tracejado) e os rótulos planejados em `rhythmChartLayout`. */
 function RhythmChart({ vm, tone, expectedSeries }) {
-  const { money, fmtAbs, rhythmSafe, day, showTodayMarker, refLabel, isMobile } = vm;
+  const { money, fmtAbs, rhythmSafe, day, showTodayMarker, refLabel, isMobile, summary } = vm;
+  // A série do hook é BRUTA; o card e o tom do ritmo usam o gasto LÍQUIDO (descontados os estornos).
+  const refunds = Number(summary?.total_refunds) > 0 ? Number(summary.total_refunds) : 0;
   const [ref, width] = useElementWidth();
   const height = isMobile ? 170 : 210;
   const N = rhythmSafe.length;
-  const spentSeries = rhythmSafe.map((p) => (p.real == null || p.dia > day ? null : p.real));
+  const spentSeries = rhythmSafe.map((p) => (p.real == null || p.dia > day ? null : Math.max(0, p.real - refunds)));
   const idx = Math.min(Math.max(day, 1), N) - 1;
   const spentV = spentSeries[idx];
   const expectedV = expectedSeries[idx];
@@ -115,16 +116,18 @@ function RhythmChart({ vm, tone, expectedSeries }) {
 
 /** Seção "ritmo": gasto acumulado vs. projeção linear. */
 export function RhythmSection({ vm }) {
-  const { apiFailedNoSummary, isPeriodWithoutActivity, refetch, rhythmSafe, day, monthlyIncome, appliedRange, isMobile, onNewTx, onNav } = vm;
+  const { apiFailedNoSummary, isPeriodWithoutActivity, refetch, rhythmSafe, monthlyIncome, appliedRange, isMobile, onNewTx, onNav, periodInOneMonth, paceTone } = vm;
   // O previsto é da RENDA MENSAL do perfil (renda ÷ dias do mês × dia), não da receita do período nem do gasto.
   const start = parseLocalYmd(appliedRange?.start);
   const end = parseLocalYmd(appliedRange?.end);
   const periodDays = start && end ? daysInclusive(start, end) : rhythmSafe.length;
   const daysInMonth = start ? new Date(start.getFullYear(), start.getMonth() + 1, 0).getDate() : periodDays;
-  const expectedSeries = expectedByIncome(monthlyIncome, rhythmSafe.length, periodDays, daysInMonth);
-  const idx = Math.min(Math.max(day, 1), Math.max(rhythmSafe.length, 1)) - 1;
-  const spentNow = rhythmSafe[idx]?.dia <= day ? rhythmSafe[idx]?.real : null;
-  const toneName = rhythmTone(spentNow, expectedSeries[idx], monthlyIncome);
+  // Período que não cabe num mês civil não tem previsto (renda é MENSAL): linha neutra, sem veredito.
+  const expectedSeries = periodInOneMonth
+    ? expectedByIncome(monthlyIncome, rhythmSafe.length, periodDays, daysInMonth)
+    : rhythmSafe.map(() => null);
+  // Mesmo tom do card (`paceTone` do modelo, sobre o gasto líquido).
+  const toneName = periodInOneMonth ? paceTone : null;
   const tone = { ...(TONE_COLORS[toneName] ?? NEUTRAL_TONE), name: toneName ?? "none" };
   return (
     <Card style={{ padding: "20px 20px 14px", display: "flex", flexDirection: "column", minHeight: 0 }}>
