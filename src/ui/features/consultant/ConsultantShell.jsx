@@ -24,6 +24,7 @@ export function ConsultantShell() {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const pages = useFinclaPages();
   const user = pages?.user;
+  const hasPersonalArea = pages?.hasPersonalArea === true;
 
   const [isMobile, setIsMobile] = React.useState(() => window.innerWidth < 768);
   const [menuOpen, setMenuOpen] = React.useState(false);
@@ -59,7 +60,7 @@ export function ConsultantShell() {
   return (
     <ConsultantAddClientProvider openAddClient={openAddClient} clientsVersion={clientsVersion} notifyClientsChanged={notifyClientsChanged} quota={quota} quotaError={quotaError}>
     <div style={{ ...G, display: "flex", height: "100dvh", width: "100%", overflow: "hidden", background: T.bg }}>
-      {!isMobile && <ConsultantSidebar pathname={pathname} onNav={go} user={user} />}
+      {!isMobile && <ConsultantSidebar pathname={pathname} onNav={go} user={user} hasPersonalArea={hasPersonalArea} />}
 
       {isMobile && menuOpen && (
         <div style={{ position: "fixed", inset: 0, zIndex: 300, display: "flex", overflow: "hidden" }}>
@@ -70,7 +71,7 @@ export function ConsultantShell() {
             style={{ position: "absolute", inset: 0, background: "rgba(15,23,35,0.42)" }}
           />
           <div style={{ position: "relative", animation: "consSidebarIn 0.22s ease-out" }}>
-            <ConsultantSidebar pathname={pathname} onNav={go} user={user} onClose={() => setMenuOpen(false)} />
+            <ConsultantSidebar pathname={pathname} onNav={go} user={user} hasPersonalArea={hasPersonalArea} onClose={() => setMenuOpen(false)} />
           </div>
         </div>
       )}

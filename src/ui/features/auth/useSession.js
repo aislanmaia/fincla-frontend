@@ -13,6 +13,7 @@ import {
   buildSessionAfterOnboarding,
   isOnboardingRequired,
 } from "./sessionState.js";
+import { personalOrganizations } from "./personalOrganizations.js";
 import { clearAllEvaluations } from "../consultant/clientEvaluationStore.js";
 import { clearAllPortfolioSummaries } from "../consultant/portfolioSummaryStore.js";
 import { clearAllPortfolioTrends } from "../consultant/portfolioTrendsStore.js";
@@ -100,7 +101,9 @@ export function useSession() {
         ? { organizations: [] }
         : await getMyOrganizations();
 
-      const organizations = orgResponse.organizations ?? [];
+      // Só as orgs do app pessoal: vínculo de consultor é org de CLIENTE, e a
+      // sessão nunca pode escolhê-la como "Minha conta" (ver personalOrganizations).
+      const organizations = personalOrganizations(orgResponse.organizations);
       const activeOrgId = pickActiveOrgId(organizations);
 
       persistActiveOrgId(activeOrgId);
@@ -130,7 +133,7 @@ export function useSession() {
     try {
       const user = await getCurrentUser();
       const entitled = user.subscription?.is_entitled === true;
-      const organizations = entitled ? (await getMyOrganizations()).organizations ?? [] : [];
+      const organizations = entitled ? personalOrganizations((await getMyOrganizations()).organizations) : [];
       const activeOrgId = entitled ? pickActiveOrgId(organizations) : null;
       persistActiveOrgId(activeOrgId);
       setSession((current) => ({ ...current, user, organizations, activeOrgId }));

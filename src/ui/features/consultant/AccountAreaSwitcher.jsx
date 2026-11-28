@@ -18,14 +18,18 @@ const ORDER = ["consultant", "personal"];
  * então pode ser montado incondicionalmente nas duas sidebars.
  *
  * `current`: `"consultant"` (sidebar do consultor) ou `"personal"` (app pessoal).
+ * `hasPersonalArea`: o usuário tem conta pessoal (alguma org fora da carteira de
+ * clientes)? Sem ela só existe uma área, e o switcher some — antes, "Minha conta"
+ * abria a organização do CLIENTE como se fosse a do consultor.
  * Trocar de área navega para `/consultant` ou `/dashboard`; o pós-login já cai
  * na área do consultor por padrão (ver `useAuthRedirects`).
  */
-export function AccountAreaSwitcher({ current, user, onNavigate }) {
+export function AccountAreaSwitcher({ current, user, hasPersonalArea, onNavigate }) {
   const navigate = useNavigate();
   const [open, setOpen] = React.useState(false);
 
   if (!hasConsultantArea(user) || user?.subscription?.checkout_selection?.persona === "consultant") return null;
+  if (hasPersonalArea !== true) return null;
 
   const cur = AREAS[current] ?? AREAS.personal;
   const CurIcon = cur.Icon;
