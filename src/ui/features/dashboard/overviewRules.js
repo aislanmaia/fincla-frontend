@@ -56,7 +56,7 @@ export function periodRhythm({ spent, monthlyIncome, rangeStart, rangeEnd, today
   const elapsedDays = Math.min(Math.max(daysInclusive(start, upTo), 0), periodDays);
   const expected = periodIncome * (elapsedDays / periodDays);
   const diff = spent - expected;
-  return { periodIncome, expected, diff, points: (diff / periodIncome) * 100, elapsedDays, periodDays };
+  return { periodIncome, expected, diff, points: (diff / monthlyIncome) * 100, elapsedDays, periodDays };
 }
 
 /**
@@ -207,8 +207,8 @@ export function pickStatement({
     };
   }
 
-  // Conta negativa nunca é "tranquila": o veredito já é Urgente e a frase não pode contradizê-lo.
-  if (pace && diffWhole < 0 && !negative) {
+  // Conta negativa nunca é "tranquila", e saldo desconhecido não autoriza uma frase boa.
+  if (pace && diffWhole < 0 && balanceKnown && !negative) {
     return {
       id: "calm-month",
       level: "good",
@@ -232,7 +232,8 @@ export function pickStatement({
  */
 export function overviewVerdict({ statement, balanceNegative, totalsKnown }) {
   if (balanceNegative) return "urgent";
-  if (statement) return statement.level;
+  if (statement && statement.level !== "good") return statement.level;
+  // "Bom" afirma que sabemos: sem totais (ou sem saldo) o veredito é neutro.
   return totalsKnown ? "good" : "neutral";
 }
 

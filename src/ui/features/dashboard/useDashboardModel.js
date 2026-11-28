@@ -840,8 +840,8 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
         rangeEnd: appliedRange.end,
         today: now,
       });
-  // Tom do ritmo sobre a renda MENSAL do perfil (a do recorte, se parcial) — nunca sobre o envelope.
-  const paceTone = pace ? rhythmTone(spentKnown, pace.expected, pace.periodIncome) : null;
+  // Tom do ritmo sobre a renda MENSAL do perfil — também num recorte parcial; nunca o envelope.
+  const paceTone = pace ? rhythmTone(spentKnown, pace.expected, monthlyIncome) : null;
   const statementMonth = monthName((periodHasToday ? now : periodStartDate ?? now).getMonth());
   const wholeMoney = (v) => fmtAbs(Math.round(Math.abs(v))).replace(/[,.]00$/, "");
   const statement = pickStatement({
@@ -857,7 +857,7 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     dueInvoice: signals.dueInvoice,
     budgetAlert: signals.budgetAlert,
   });
-  const verdict = overviewVerdict({ statement, balanceNegative, totalsKnown });
+  const verdict = overviewVerdict({ statement, balanceNegative, totalsKnown: totalsKnown && accountBalances.list != null });
   const tone = balanceTone({ balanceNegative, verdict });
   const greeting = greetingFor(now);
 
