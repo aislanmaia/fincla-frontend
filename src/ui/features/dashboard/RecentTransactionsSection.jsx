@@ -1,6 +1,6 @@
 import React from "react";
 import { Badge, Card } from "../../components/primitives";
-import { ArrowUpRight, Repeat } from "lucide-react";
+import { Repeat } from "lucide-react";
 import { CardEmptyWithCta } from "../shellExtras.jsx";
 import { T } from "../../tokens";
 import { G, MONEY } from "../../typography";
@@ -9,11 +9,11 @@ import { G, MONEY } from "../../typography";
 export function RecentTransactionsSection({ vm }) {
   const { fmtRowSgn, recentTransactions, isMobile, onNav, onNewTx } = vm;
   return (
-    <Card style={{ overflow: "hidden" }}>
+    <Card data-testid="recent-transactions" style={{ overflow: "hidden" }}>
       <div style={{ padding: "16px 20px 12px", display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: `1px solid ${T.border}` }}>
-        <span style={{ ...G, fontSize: 14, fontWeight: 700, color: T.ink }}>Últimas Transações</span>
+        <span style={{ ...G, fontSize: 14, fontWeight: 700, color: T.ink }}>Últimas transações</span>
         <button onClick={() => onNav("transactions")} style={{ ...G, display: "flex", alignItems: "center", gap: 4, background: "none", border: "none", fontSize: 12, fontWeight: 600, color: T.blue, cursor: "pointer" }}>
-          Ver todas <ArrowUpRight size={12} />
+          Ver todas
         </button>
       </div>
       {recentTransactions.length === 0 ? (
@@ -28,8 +28,14 @@ export function RecentTransactionsSection({ vm }) {
         />
       ) : (
         recentTransactions.map((t, i) => (
-          <div key={t.id} style={{ display: "flex", alignItems: "center", gap: isMobile ? 8 : 12, padding: isMobile ? "10px 14px" : "12px 20px", borderBottom: i < recentTransactions.length - 1 ? `1px solid ${T.border}` : "none", transition: "background 0.1s" }} onMouseEnter={(e) => (e.currentTarget.style.background = T.surfaceHov)} onMouseLeave={(e) => (e.currentTarget.style.background = "")}>
-            <div style={{ fontSize: 22 }}>{t.icon}</div>
+          <div key={t.id} data-testid="recent-tx-row" style={{ display: "flex", alignItems: "center", gap: isMobile ? 8 : 12, padding: isMobile ? "10px 14px" : "12px 20px", borderBottom: i < recentTransactions.length - 1 ? `1px solid ${T.border}` : "none", transition: "background 0.1s" }} onMouseEnter={(e) => (e.currentTarget.style.background = T.surfaceHov)} onMouseLeave={(e) => (e.currentTarget.style.background = "")}>
+            <div
+              data-testid="recent-tx-badge"
+              aria-hidden="true"
+              style={{ ...G, width: 34, height: 34, borderRadius: 10, display: "grid", placeItems: "center", flexShrink: 0, fontSize: 13, fontWeight: 700, color: t.catColor, background: `${t.catColor}1F` }}
+            >
+              {t.catInitial}
+            </div>
             <div style={{ flex: 1 }}>
               <div style={{ ...G, fontSize: 13, fontWeight: 600, color: T.ink, display: "flex", alignItems: "center", gap: 6 }}>
                 {t.desc} {t.rec && <Repeat size={10} color={T.blue} />}

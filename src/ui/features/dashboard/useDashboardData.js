@@ -29,7 +29,6 @@ import {
 } from "./dashboardDateRange.js";
 
 /** Máximo de linhas no card Gastos por Categoria (dashboard). */
-const DASHBOARD_CATEGORY_CARD_LIMIT = 8;
 
 /** Acima disso, o gráfico de ritmo agrega por semana (legibilidade). */
 const RHYTHM_MAX_DAILY_POINTS = 62;
@@ -123,21 +122,26 @@ function pickCategoryColor(category) {
   return resolveCategoryColorForTag(category);
 }
 
-function pickTransactionIcon(transaction) {
-  if (transaction.type === "income") return "💸";
-  if (transaction.payment_method?.toLowerCase().includes("credito")) return "💳";
-  if (transaction.payment_method?.toLowerCase().includes("pix")) return "⚡";
-  return "🧾";
+/** Cor da categoria da transação (a mesma da lista de categorias) e a inicial do nome dela. */
+function pickTransactionCategoryBadge(transaction, categoryName) {
+  const tag = pickCategoryTagFromApiTransaction(transaction);
+  const color = resolveCategoryColorForTag(
+    tag ? { ...tag, name: tag.name || transaction.category || categoryName } : { name: transaction.category || categoryName },
+  );
+  const initial = String(categoryName || "").trim().charAt(0).toLocaleUpperCase("pt-BR");
+  return { color, initial };
 }
 
 export function mapTransaction(transaction) {
   const dateRaw = pickTransactionListDateRawForDisplay(transaction);
   const expenseAmt =
     transaction.type === "expense" ? pickDisplayAmount(transaction) : 0;
+  const cat = pickCategoryName(transaction);
+  const badge = pickTransactionCategoryBadge(transaction, cat);
   return {
     id: transaction.id,
     desc: transaction.description,
-    cat: pickCategoryName(transaction),
+    cat,
     // A moeda DESTA linha (a da conta). A lista não é um total: um gasto de
     // US$ 50 é escrito "US$ 50,00", nunca na moeda base da organização.
     currency: transaction.value_currency ?? null,
@@ -146,7 +150,8 @@ export function mapTransaction(transaction) {
       transaction.type === "income"
         ? Number(transaction.value) || 0
         : -expenseAmt,
-    icon: pickTransactionIcon(transaction),
+    catColor: badge.color,
+    catInitial: badge.initial,
     rec: transaction.recurring,
     status: transaction.status === "pending" ? "pendente" : "confirmado",
     method: transaction.payment_method,
@@ -333,7 +338,6 @@ export function buildDashboardCategoryRows(
     )
     // Valores conhecidos primeiro, do maior; os sem número honesto depois.
     .sort((a, b) => (b.money.value ?? -1) - (a.money.value ?? -1))
-    .slice(0, DASHBOARD_CATEGORY_CARD_LIMIT)
     .map((row) => {
       // Mesma chamada de `apiJoinKey` acima — de propósito SEM `is_default`
       // (só serve pra casar com `apiColorByName`/`apiMetaByName`, que nunca
