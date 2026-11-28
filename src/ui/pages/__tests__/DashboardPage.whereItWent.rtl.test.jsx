@@ -82,6 +82,13 @@ function serve({ budgets = [], budgetsDown = false, ...overrides } = {}) {
   return api;
 }
 
+function storePeriod(presetId) {
+  localStorage.setItem(
+    "fincla.dashboard.period.v1",
+    JSON.stringify({ version: 1, orgs: { "org-rtl": { presetId, customStart: "2026-04-01", customEnd: "2026-04-30" } } }),
+  );
+}
+
 const props = {
   onNav: vi.fn(),
   stateCtrl: { mounted: true, isMobile: false },
@@ -90,10 +97,11 @@ const props = {
   onNewTx: vi.fn(),
 };
 
-async function renderDash() {
-  render(<DashboardPage {...props} />);
+async function renderDash(extra = {}) {
+  render(<DashboardPage {...props} {...extra} />);
   await screen.findByTestId("where-it-went");
 }
+const MOBILE = { stateCtrl: { mounted: true, isMobile: true } };
 
 const norm = (el) => el.textContent.replace(/\s+/g, " ").trim();
 const rowTexts = (root) => within(root).getAllByTestId("where-row").map(norm);
@@ -120,7 +128,7 @@ describe("Para onde foi", () => {
     serve({ categories: CATEGORIES, budgets: [budget("c-alim", 500), budget("c-saude", 80, { is_active: false })] });
     await renderDash();
     const card = screen.getByTestId("where-it-went");
-    await waitFor(() => expect(rowTexts(card)[0]).toBe("Alimentação R$ 333,10 de R$ 500,00 · 65%"));
+    await waitFor(() => expect(rowTexts(card)[0]).toBe("Alimentação R$ 333,10 de R$ 500,00"));
     expect(rowTexts(card).slice(1)).toEqual([
       "Lazer e entretenimento R$ 86,00 · 17%",
       "Saúde R$ 54,80 · 11%",
@@ -135,6 +143,85 @@ describe("Para onde foi", () => {
     await waitFor(() => expect(rowTexts(card)).toHaveLength(4));
     expect(rowTexts(card)[0]).toBe("Alimentação R$ 333,10 · 65%");
     expect(card.textContent).not.toMatch(/ de R\$/);
+  });
+
+  it("período passado com orçamento: sem limite (o limite é do mês corrente)", async () => {
+    storePeriod("mes_passado");
+    // o fake responde `prevCategories` para qualquer período que não seja abril
+    serve({ prevCategories: CATEGORIES, budgets: [budget("c-alim", 500)] });
+    await renderDash();
+    const card = screen.getByTestId("where-it-went");
+    await waitFor(() => expect(rowTexts(card)).toHaveLength(4));
+    expect(rowTexts(card)[0]).toBe("Alimentação R$ 333,10 · 65%");
+    expect(card.textContent).not.toMatch(/ de R\$/);
+  });
+
+  it("categoria sem valor: travessão, e sem total nem % (ausência não vira zero)", async () => {
+    serve({
+      categories: [
+        apiCategory({ id: "c-alim", name: "Alimentação", total: 100 }),
+        apiCategory({ id: "c-x", name: "Moradia", total: null }),
+      ],
+    });
+    await renderDash();
+    const card = screen.getByTestId("where-it-went");
+    await waitFor(() => expect(within(card).getAllByTestId("where-row")).toHaveLength(2));
+    expect(rowTexts(card)).toContain("Moradia —");
+    expect(within(card).queryByTestId("where-total")).toBeNull();
+    expect(card.textContent).not.toContain("%");
+  });
+
+  it("moedas misturadas sem cotação: sem soma, sem % e sem limite", async () => {
+    serve({
+      transactions: [
+        apiTransaction({ id: "t1", description: "A", value: 190.4, category: "Alimentação" }),
+        apiTransaction({ id: "t2", description: "B", value: 225.6, currency: "USD", category: "Alimentação" }),
+      ],
+      categories: [apiCategory({ id: "c-alim", name: "Alimentação", total: 1 })],
+      budgets: [budget("c-alim", 500)],
+    });
+    await renderDash();
+    const card = screen.getByTestId("where-it-went");
+    await waitFor(() => expect(within(card).getAllByTestId("where-row")).toHaveLength(1));
+    expect(within(card).queryByTestId("where-total")).toBeNull();
+    expect(card.textContent).not.toContain("%");
+    expect(card.textContent).not.toMatch(/ de R\$/);
+    expect(card.textContent).toContain("US$");
+  });
+
+  it("celular: 'Detalhes' no cabeçalho, barra empilhada, grade de 2 colunas com valor arredondado e sem %", async () => {
+    serve({ categories: CATEGORIES });
+    await renderDash(MOBILE);
+    const card = screen.getByTestId("where-it-went");
+    await waitFor(() => expect(within(card).getAllByTestId("where-chip")).toHaveLength(4));
+    expect(within(card).getAllByTestId("where-chip").map(norm)).toEqual([
+      "Alimentação R$ 333",
+      "Lazer e entretenimento R$ 86",
+      "Saúde R$ 55",
+      "Transporte R$ 39",
+    ]);
+    const segs = within(card).getAllByTestId("where-stack-seg");
+
+    expect(segs.map((e) => Math.round(parseFloat(e.style.width)))).toEqual([65, 17, 11, 8]);
+    expect(within(card).getByTestId("where-stack").style.height).toBe("10px");
+    expect(within(card).getByTestId("where-chips").style.gridTemplateColumns).toContain("repeat(2");
+    expect(card.textContent).not.toContain("%");
+    expect(within(card).queryAllByTestId("where-row")).toHaveLength(0);
+
+    fireEvent.click(within(card).getByRole("button", { name: "Detalhes" }));
+    const sheet = await screen.findByTestId("where-details-backdrop");
+    expect(sheet).toBeInTheDocument();
+    const rows = screen.getAllByTestId("where-row").map(norm);
+    expect(rows[0]).toBe("Alimentação R$ 333,10 · 65%");
+    expect(rows).toHaveLength(4);
+  });
+
+  it("'Detalhes' fica no cabeçalho, ao lado do total", async () => {
+    serve({ categories: CATEGORIES });
+    await renderDash();
+    const card = screen.getByTestId("where-it-went");
+    await waitFor(() => expect(within(card).getAllByTestId("where-row")).toHaveLength(4));
+    expect(within(card).getByTestId("where-header")).toContainElement(within(card).getByRole("button", { name: "Detalhes" }));
   });
 
   it("'Detalhes' abre a lista completa; o card mostra só as 5 maiores", async () => {
@@ -158,6 +245,26 @@ describe("Para onde foi", () => {
 });
 
 describe("Últimas transações", () => {
+  it("o ícone tem a MESMA cor da linha da categoria em 'Para onde foi'", async () => {
+    serve({
+      transactions: [
+        apiTransaction({ id: "t1", description: "Farmácia", value: 54.8, category: "Saúde" }),
+        apiTransaction({ id: "t2", description: "Padaria", value: 23.8, category: "Alimentação" }),
+      ],
+    });
+    render(<DashboardPage {...props} />);
+    const card = await screen.findByTestId("recent-transactions");
+    await waitFor(() => expect(within(card).getAllByTestId("recent-tx-badge")).toHaveLength(2));
+    const where = await screen.findByTestId("where-it-went");
+    await waitFor(() => expect(within(where).getAllByTestId("where-row")).toHaveLength(2));
+    for (const [i, cat] of [[0, "Saúde"], [1, "Alimentação"]]) {
+      const badge = within(card).getAllByTestId("recent-tx-badge")[i];
+      const row = within(where).getAllByTestId("where-row").find((r) => norm(r).startsWith(cat));
+      const fill = within(row).getByTestId("where-bar");
+      expect(badge.style.color).toBe(fill.style.background);
+    }
+  });
+
   it("lista na ordem da API, com a cor e a inicial da categoria no lugar do ícone", async () => {
     serve({
       transactions: [

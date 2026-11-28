@@ -32,9 +32,11 @@ export function RecentTransactionsSection({ vm }) {
             <div
               data-testid="recent-tx-badge"
               aria-hidden="true"
-              style={{ ...G, width: 34, height: 34, borderRadius: 10, display: "grid", placeItems: "center", flexShrink: 0, fontSize: 13, fontWeight: 700, color: t.catColor, background: `${t.catColor}1F` }}
+              style={{ ...G, position: "relative", width: 34, height: 34, borderRadius: 10, display: "grid", placeItems: "center", flexShrink: 0, overflow: "hidden", fontSize: 13, fontWeight: 700, color: t.catColor }}
             >
-              {t.catInitial}
+              {/* Fundo = a própria cor com transparência: vale para qualquer formato de cor, não só #RRGGBB. */}
+              <span style={{ position: "absolute", inset: 0, background: t.catColor, opacity: 0.12 }} />
+              <span style={{ position: "relative" }}>{t.catInitial}</span>
             </div>
             <div style={{ flex: 1 }}>
               <div style={{ ...G, fontSize: 13, fontWeight: 600, color: T.ink, display: "flex", alignItems: "center", gap: 6 }}>
