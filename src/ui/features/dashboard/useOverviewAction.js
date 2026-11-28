@@ -6,7 +6,7 @@ import { markInvoicePaid } from "../../../api/creditCards";
  * card no celular). Só a fatura mexe no servidor; as demais navegam ou abrem o lançamento.
  */
 export function useOverviewAction(vm) {
-  const { organizationId, onNav, onNewTx, signals, refetch, appliedRange, todayYmd } = vm;
+  const { organizationId, onNav, onNewTx, signals, refetch, reloadAccounts, appliedRange, todayYmd } = vm;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -43,6 +43,8 @@ export function useOverviewAction(vm) {
             await markInvoicePaid(due.cardId, due.year, due.month, organizationId);
             signals.reload();
             refetch();
+            // Pagar a fatura mexe no saldo das contas: sem isto o card seguiria com o número de antes.
+            reloadAccounts?.();
           } catch {
             setError("Não foi possível marcar a fatura como paga. Tente de novo.");
           } finally {
@@ -53,7 +55,7 @@ export function useOverviewAction(vm) {
         default:
       }
     },
-    [pending, onNav, onNewTx, signals, refetch, appliedRange, todayYmd, organizationId],
+    [pending, onNav, onNewTx, signals, refetch, reloadAccounts, reloadAccounts, appliedRange, todayYmd, organizationId],
   );
 
   return { run, pending, error };

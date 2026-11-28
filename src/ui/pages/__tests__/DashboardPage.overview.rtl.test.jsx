@@ -4,6 +4,7 @@ import React from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setupServer } from "msw/node";
+import { delay, http, HttpResponse } from "msw";
 import { DashboardPage } from "../DashboardPage.jsx";
 import { BALANCE_TONES, RHYTHM_COLORS } from "../../features/dashboard/overviewTones.js";
 import { T } from "../../tokens";
@@ -430,6 +431,69 @@ describe("card principal — veredito, Saldo total e cor", () => {
     expectCardPaint("red");
   });
 
+  it("contas todas fora do total (lista vazia): card neutro e sem etiqueta Bom", async () => {
+    serve({
+      orgBalances: {
+        as_of: "2026-04-15T12:00:00",
+        total: { amount: "0", currency: "BRL" },
+        accounts: [apiAccountBalance({ id: "a0", name: "Poupança", balance: 100, include: false })],
+      },
+      accounts: [{ id: "a0", name: "Poupança", type: "checking", institution: "Banco Principal", include_in_total: false }],
+      summary: summaryWith({ income: 5000, expenses: PREVISTO_HOJE - 613 }),
+    });
+    render(
+      <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
+        <DashboardPage {...baseProps} />
+      </FinclaPageContext.Provider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("overview-entrou")).not.toHaveTextContent("—"));
+    expect(screen.queryByTestId("overview-verdict")).toBeNull();
+    expectCardPaint("neutral");
+  });
+
+  it("marcar a fatura como paga recarrega os saldos: o número e a cor do card acompanham", async () => {
+    serve({
+      cards: [{ id: 7, description: "Principal", currency: "BRL" }],
+      invoices: { 7: { month: "2026-04", due_date: "2026-04-15", status: "closed", total_amount: { amount: "1638.25", currency: "BRL" } } },
+    });
+    await renderDash();
+    await waitFor(() => expect(stmtText()).toContain("vence hoje"));
+    expectCardPaint("green");
+    // O pagamento tira o dinheiro da conta: o próximo GET /balances já vem negativo.
+    Object.assign(api.state, accountsFor([["Conta corrente", -300], ["Poupança", 0]]));
+    fireEvent.click(screen.getByTestId("overview-statement-action"));
+    await waitFor(() => expect(screen.getByTestId("overview-balance-BRL")).toHaveTextContent("−R$ 300,00"));
+    expectCardPaint("red");
+  });
+
+  it("trocar de organização limpa a fatura da anterior enquanto a nova carrega", async () => {
+    serve({
+      cards: [{ id: 7, description: "Principal", currency: "BRL" }],
+      invoices: { 7: { month: "2026-04", due_date: "2026-04-15", status: "closed", total_amount: { amount: "1638.25", currency: "BRL" } } },
+    });
+    const view = await renderDash();
+    await waitFor(() => expect(stmtText()).toContain("vence hoje"));
+    // A organização B responde devagar e sem fatura nenhuma.
+    server.use(http.get("*/v1/credit-cards", async () => { await delay(400); return HttpResponse.json([]); }));
+    view.rerender(
+      <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
+        <DashboardPage {...baseProps} organizationId="org-b" />
+      </FinclaPageContext.Provider>,
+    );
+    await new Promise((r) => setTimeout(r, 100));
+    expect(screen.queryByText(/vence hoje/)).toBeNull();
+  });
+
+  it("saldo só em outra moeda que a base + receita hoje: não diz que 'a conta voltou ao azul'", async () => {
+    serve({
+      incomeToday: 6500,
+      summary: summaryWith({ income: 6500, expenses: 100 }),
+      ...accountsFor([["Conta nos EUA", 100, "USD"]]),
+    });
+    await renderDash();
+    expect(screen.queryByText(/voltou ao azul/)).toBeNull();
+  });
+
   it("sem a lista por conta, o total do resumo sustenta o número principal", async () => {
     serve({ orgBalances: null, balanceSummary: balanceSummary(329.91) });
     render(
@@ -515,6 +579,13 @@ describe("card principal — Entrou · Saiu · Resultado e a barra da renda", ()
     await renderDash();
     expect(screen.getByTestId("overview-income-bar").textContent.replace(/\s+/g, " ")).toContain("de R$ 1.600,00 da sua renda");
     expectBarPaint(tone);
+  });
+
+  it("diferença de R$ 0,30 acima do previsto: a barra fica verde e não há frase 'a mais' (uma conta só)", async () => {
+    serve({ summary: summaryWith({ income: 6500, expenses: PREVISTO_HOJE + 0.3 }) });
+    await renderDash();
+    expectBarPaint("green");
+    expect(screen.queryByText(/a mais/)).toBeNull();
   });
 
   it("sem renda no perfil, a barra dá lugar ao convite 'Informe sua renda'", async () => {

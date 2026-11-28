@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { RHYTHM_TONE_LIMITS, rhythmTone } from "../overviewThresholds.js";
+import { RHYTHM_TONE_LIMITS, rhythmTone, rhythmToneFromPoints } from "../overviewThresholds.js";
 import {
   balanceTone,
   greetingFor,
@@ -20,6 +20,7 @@ const base = (over = {}) => ({
   fmt,
   monthName: "novembro",
   noActivity: false,
+  baseCurrency: "BRL",
   balances: [{ currency: "BRL", amount: 1000 }],
   periodIncome: 6500,
   incomeToday: 0,
@@ -63,8 +64,8 @@ describe("periodRhythm — gasto acumulado contra o previsto pela renda", () => 
   it("mês corrente: previsto = renda × dias decorridos ÷ dias do mês", () => {
     const r = periodRhythm({ spent: 512.4, monthlyIncome: 4800, rangeStart: "2026-11-01", rangeEnd: "2026-11-30", today });
     expect(r.expected).toBeCloseTo(4320, 6);
-    expect(r.diff).toBeCloseTo(512.4 - 4320, 6);
-    expect(r.points).toBeCloseTo(((512.4 - 4320) / 4800) * 100, 6);
+    expect(r.diff).toBe(-3808);
+    expect(r.points).toBeCloseTo((-3808 / 4800) * 100, 6);
   });
 
   it("gasto acima do previsto dá diferença e pontos positivos", () => {
@@ -81,6 +82,14 @@ describe("periodRhythm — gasto acumulado contra o previsto pela renda", () => 
 
   it("gasto desconhecido não vira zero", () => {
     expect(periodRhythm({ spent: null, monthlyIncome: 4800, rangeStart: "2026-11-01", rangeEnd: "2026-11-30", today })).toBeNull();
+  });
+
+  it("a diferença é arredondada UMA vez, para reais inteiros; os pontos saem dela (R$ 0,30 não é 'a mais')", () => {
+    const r = periodRhythm({ spent: 4320.3, monthlyIncome: 4800, rangeStart: "2026-11-01", rangeEnd: "2026-11-30", today });
+    expect(r.diff).toBe(0);
+    expect(r.points).toBe(0);
+    expect(rhythmToneFromPoints(r.points)).toBe("green");
+    expect(periodRhythm({ spent: 4320.6, monthlyIncome: 4800, rangeStart: "2026-11-01", rangeEnd: "2026-11-30", today }).diff).toBe(1);
   });
 
   it("período de um mês só mas parcial: renda e previsto proporcionais aos dias", () => {
@@ -179,6 +188,11 @@ describe("pickStatement — a primeira linha da tabela que se aplica", () => {
 
   it("receita hoje com a conta que já estava no azul: não é 'voltou ao azul'", () => {
     const st = pickStatement(base({ incomeToday: 500, balances: [{ currency: "BRL", amount: 4000 }] }));
+    expect(st?.id).not.toBe("income-today");
+  });
+
+  it("receita hoje com o saldo em OUTRA moeda que a base: não dá para abater, não é 'voltou ao azul'", () => {
+    const st = pickStatement(base({ incomeToday: 6500, balances: [{ currency: "USD", amount: 100 }] }));
     expect(st?.id).not.toBe("income-today");
   });
 

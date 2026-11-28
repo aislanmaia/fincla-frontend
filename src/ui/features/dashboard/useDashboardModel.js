@@ -793,8 +793,10 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     const loaded = accountsData.hasLoaded && (accountsData.accounts || []).length > 0;
     if (loaded) {
       const included = accountsData.accounts.filter((a) => a.include_in_total);
+      const byCurrency = balancesByCurrency(included);
       return {
-        list: balancesByCurrency(included),
+        // Nenhuma conta entra no total: não há saldo conhecido (null), nunca uma lista vazia.
+        list: byCurrency?.length ? byCurrency : null,
         count: included.length,
         rows: included.map((a) => ({
           id: a.account_id ?? a.id,
@@ -848,6 +850,7 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     fmt: { money: (v, currency) => fmtRowAbs(v, currency), whole: wholeMoney },
     monthName: statementMonth,
     noActivity: isPeriodWithoutActivity,
+    baseCurrency: baseCode,
     balances: accountBalances.list,
     periodIncome: totalsKnown ? inc : null,
     // Os sinais de hoje (receita, fatura, orçamento) valem em qualquer período; o "até hoje"
@@ -857,7 +860,7 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     dueInvoice: signals.dueInvoice,
     budgetAlert: signals.budgetAlert,
   });
-  const verdict = overviewVerdict({ statement, balanceNegative, totalsKnown: totalsKnown && accountBalances.list != null });
+  const verdict = overviewVerdict({ statement, balanceNegative, totalsKnown: totalsKnown && accountBalances.list?.length > 0 });
   const tone = balanceTone({ balanceNegative, verdict });
   const greeting = greetingFor(now);
 
@@ -882,7 +885,7 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     MoodIcon, InsightIcon,
     expectedByNow, spentOfIncomePct, insightBody, kpiItems, balance, showEmptyState,
     // #369
-    now, todayYmd, greeting, signals, accountBalances, balanceNegative, monthlyIncome, totalsKnown,
+    now, todayYmd, greeting, signals, accountBalances, reloadAccounts: accountsData.reload, balanceNegative, monthlyIncome, totalsKnown,
     periodHasToday, periodInOneMonth, pace, paceTone, statement, verdict, tone, statementMonth,
   };
 }

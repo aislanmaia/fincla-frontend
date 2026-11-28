@@ -55,7 +55,9 @@ export function periodRhythm({ spent, monthlyIncome, rangeStart, rangeEnd, today
   const upTo = today < end ? today : end;
   const elapsedDays = Math.min(Math.max(daysInclusive(start, upTo), 0), periodDays);
   const expected = periodIncome * (elapsedDays / periodDays);
-  const diff = spent - expected;
+  // A diferença é arredondada UMA vez, para reais inteiros: a frase, a cor e a linha do ritmo
+  // leem este mesmo número, então R$ 0,30 a mais não é "a mais" em um lugar e verde em outro.
+  const diff = Math.round(spent - expected);
   return { periodIncome, expected, diff, points: (diff / monthlyIncome) * 100, elapsedDays, periodDays };
 }
 
@@ -95,6 +97,7 @@ const plural = (n, one, many) => (n === 1 ? one : many);
  *  - `fmt.money(v, currency?)` valor com centavos (na moeda dada, senão na base); `fmt.whole(v)` valor inteiro em reais (sem sinal);
  *  - `monthName`: mês por extenso ("novembro");
  *  - `noActivity`: `isPeriodWithoutActivity`;
+ *  - `baseCurrency`: código da moeda base (a receita de hoje só abate saldo nela);
  *  - `balances`: saldo por moeda ou `null`; `periodIncome`: receita do período ou `null`;
  *  - `incomeToday`: receita que entrou hoje ou `null`;
  *  - `pace`: `{ diff, points }` de `periodRhythm` ou `null`;
@@ -107,6 +110,7 @@ export function pickStatement({
   fmt,
   monthName: month,
   noActivity = false,
+  baseCurrency = null,
   balances = null,
   periodIncome = null,
   incomeToday = null,
@@ -173,7 +177,7 @@ export function pickStatement({
     };
   }
 
-  const diffWhole = pace ? Math.round(pace.diff) : 0;
+  const diffWhole = pace ? Math.round(pace.diff) : 0; // `periodRhythm` já arredonda; idempotente
 
   if (pace && diffWhole > 0) {
     return {
@@ -189,14 +193,16 @@ export function pickStatement({
   }
 
   // "A conta voltou ao azul": o saldo de hoje é não negativo e, sem a receita de hoje, seria
-  // negativo. Só com uma moeda: a receita do dia vem na moeda base e não dá para abatê-la
-  // de um saldo em outra.
+  // negativo. Só com uma moeda, e a moeda base: a receita do dia vem na base e não dá para
+  // abatê-la de um saldo em outra.
   if (
     typeof incomeToday === "number" &&
     incomeToday > 0 &&
     balanceKnown &&
     !negative &&
     balances.length === 1 &&
+    baseCurrency != null &&
+    balances[0].currency === baseCurrency &&
     balances[0].amount - incomeToday < 0
   ) {
     return {
