@@ -19,9 +19,14 @@
           "usage_percent": 128.0,
           "days_remaining": 11,
           "per_day": null,
-          "average": {"amount": "310.00", "currency": "BRL"}
+          "average": {"amount": "320.00", "currency": "BRL"}
         },
-        "trend": null,
+        "trend": {
+          "spent": {"amount": "640.00", "currency": "BRL"},
+          "average": {"amount": "320.00", "currency": "BRL"},
+          "increase_percent": 100.0,
+          "baseline_months": ["2026-08", "2026-09", "2026-10"]
+        },
         "income": null,
         "result": null,
         "on_track_categories": [],
