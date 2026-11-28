@@ -3,6 +3,7 @@ import { RHYTHM_TONE_LIMITS, rhythmTone } from "../overviewThresholds.js";
 import {
   balanceTone,
   greetingFor,
+  hasNegativeBalance,
   overviewVerdict,
   periodRhythm,
   pickStatement,
@@ -337,5 +338,32 @@ describe("greetingFor — pela hora local", () => {
     [2, "Boa noite"],
   ])("%sh → %s", (h, expected) => {
     expect(greetingFor(new Date(2026, 10, 27, h, 30))).toBe(expected);
+  });
+});
+
+describe("conta negativa sem receita vence a fatura que vence hoje", () => {
+  it("a linha 1 (negative-no-income) precede a linha 2 (fatura de hoje)", () => {
+    const st = pickStatement(
+      base({
+        balances: [{ currency: "BRL", amount: -50 }],
+        periodIncome: 0,
+        dueInvoice: { cardName: "Principal", amount: 100, currency: "BRL", status: "closed" },
+      }),
+    );
+    expect(st.id).toBe("negative-no-income");
+    expect(st.action.kind).toBe("register-income");
+  });
+});
+
+describe("hasNegativeBalance — qualquer moeda negativa, em qualquer posição", () => {
+  it("moeda negativa primeiro (BRL −20, USD 300)", () => {
+    expect(hasNegativeBalance([{ currency: "BRL", amount: -20 }, { currency: "USD", amount: 300 }])).toBe(true);
+  });
+  it("moeda negativa por último e tudo positivo", () => {
+    expect(hasNegativeBalance([{ currency: "BRL", amount: 20 }, { currency: "USD", amount: -300 }])).toBe(true);
+    expect(hasNegativeBalance([{ currency: "BRL", amount: 0 }, { currency: "USD", amount: 300 }])).toBe(false);
+  });
+  it("saldo desconhecido não é negativo", () => {
+    expect(hasNegativeBalance(null)).toBe(false);
   });
 });

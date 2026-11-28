@@ -22,7 +22,7 @@ import {
   periodRhythm,
   pickStatement,
 } from "./overviewRules.js";
-import { rhythmTone } from "./overviewThresholds.js";
+import { rhythmToneFromPoints } from "./overviewThresholds.js";
 import { reserveView } from "../goals/goalReserve.js";
 import {
   formatDashboardKpiPeriodPhrase,
@@ -840,8 +840,8 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
         rangeEnd: appliedRange.end,
         today: now,
       });
-  // Tom do ritmo sobre a renda MENSAL do perfil — também num recorte parcial; nunca o envelope.
-  const paceTone = pace ? rhythmTone(spentKnown, pace.expected, monthlyIncome) : null;
+  // Tom do ritmo: os mesmos pontos da renda mensal que a frase usa (`pace.points`); uma conta só.
+  const paceTone = pace ? rhythmToneFromPoints(pace.points) : null;
   const statementMonth = monthName((periodHasToday ? now : periodStartDate ?? now).getMonth());
   const wholeMoney = (v) => fmtAbs(Math.round(Math.abs(v))).replace(/[,.]00$/, "");
   const statement = pickStatement({

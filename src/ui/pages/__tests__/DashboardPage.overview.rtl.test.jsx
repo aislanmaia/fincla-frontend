@@ -5,6 +5,8 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, it, expect, vi } 
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setupServer } from "msw/node";
 import { DashboardPage } from "../DashboardPage.jsx";
+import { BALANCE_TONES, RHYTHM_COLORS } from "../../features/dashboard/overviewTones.js";
+import { T } from "../../tokens";
 import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
 import {
   FAKE_TODAY,
@@ -118,6 +120,28 @@ beforeEach(() => {
   onNewTx.mockClear();
 });
 
+/** O navegador normaliza cores (#hex → rgb): compara o que o elemento guarda com o que o mesmo estilo gera. */
+const asStored = (prop, value) => {
+  const probe = document.createElement("div");
+  probe.style[prop] = value;
+  return probe.style[prop];
+};
+const gradientOf = (tone) => `radial-gradient(120% 160% at 0% 0%, ${BALANCE_TONES[tone].gradient} 0%, ${T.surface} 55%)`;
+/** Cor de verdade do card (degradê do tom do saldo) e da barra (tom do ritmo), não só o `data-tone`. */
+function expectCardPaint(tone) {
+  expect(card()).toHaveAttribute("data-tone", tone);
+  const expected = tone === "neutral" ? T.surface : gradientOf(tone);
+  expect(card().style.background).toBe(asStored("background", expected));
+  for (const other of ["red", "amber", "green"].filter((t) => t !== tone)) {
+    expect(card().style.background).not.toBe(asStored("background", gradientOf(other)));
+  }
+}
+function expectBarPaint(tone) {
+  const fill = screen.getByTestId("overview-income-fill");
+  expect(fill).toHaveAttribute("data-tone", tone);
+  expect(fill.style.background).toBe(asStored("background", RHYTHM_COLORS[tone]));
+}
+
 const card = () => screen.getByTestId("dashboard-main-card");
 const statement = () => screen.getByTestId("overview-statement");
 const stmtText = () => statement().textContent.replace(/\s+/g, " ").trim();
@@ -230,6 +254,14 @@ describe("topo da Visão Geral — saudação e frase do estado", () => {
     expect(api.calls.alerts[0].today).toBe("2026-04-15");
   });
 
+  it("às 22:30 locais o pedido de avisos leva o dia LOCAL (o UTC já seria o dia seguinte)", async () => {
+    vi.setSystemTime(new Date(2026, 3, 15, 22, 30, 0));
+    serve({ alerts: [apiBudgetNearLimit({ name: "Lazer", usage: 86, daysRemaining: 10 })] });
+    await renderDash();
+    expect(screen.getByTestId("overview-greeting").textContent).toBe("Boa noite,");
+    expect(api.calls.alerts[0].today).toBe("2026-04-15");
+  });
+
   it("4 · gasto acima do previsto: 'R$ 640 a mais' e link Ver para onde foi →", async () => {
     serve({ summary: summaryWith({ income: 5000, expenses: PREVISTO_HOJE + 640 }) });
     await renderDash();
@@ -312,9 +344,9 @@ describe("card principal — veredito, Saldo total e cor", () => {
     });
     await renderDash();
     expect(screen.getByTestId("overview-verdict")).toHaveTextContent("Urgente");
-    expect(card()).toHaveAttribute("data-tone", "red");
+    expectCardPaint("red");
     // O ritmo está bom e a barra diz isso: as duas coisas são verdade.
-    expect(screen.getByTestId("overview-income-fill")).toHaveAttribute("data-tone", "green");
+    expectBarPaint("green");
   });
 
   it("'no vermelho' sem receita: o card fica vermelho e a barra verde", async () => {
@@ -323,8 +355,8 @@ describe("card principal — veredito, Saldo total e cor", () => {
       ...accountsFor([["Conta corrente", -2385.29], ["Poupança", 380]]),
     });
     await renderDash();
-    expect(card()).toHaveAttribute("data-tone", "red");
-    expect(screen.getByTestId("overview-income-fill")).toHaveAttribute("data-tone", "green");
+    expectCardPaint("red");
+    expectBarPaint("green");
     expect(screen.getByTestId("overview-balance-BRL")).toHaveTextContent("−R$ 2.005,29");
   });
 
@@ -332,14 +364,14 @@ describe("card principal — veredito, Saldo total e cor", () => {
     serve({ summary: summaryWith({ income: 5000, expenses: PREVISTO_HOJE - 613 }) });
     await renderDash();
     expect(screen.getByTestId("overview-verdict")).toHaveTextContent("Bom");
-    expect(card()).toHaveAttribute("data-tone", "green");
+    expectCardPaint("green");
   });
 
   it("gasto acima do previsto: etiqueta Atenção e card âmbar", async () => {
     serve({ summary: summaryWith({ income: 5000, expenses: PREVISTO_HOJE + 100 }) });
     await renderDash();
     expect(screen.getByTestId("overview-verdict")).toHaveTextContent("Atenção");
-    expect(card()).toHaveAttribute("data-tone", "amber");
+    expectCardPaint("amber");
   });
 
   it("fatura que vence hoje com saldo positivo: etiqueta Urgente, mas o card segue o saldo (verde)", async () => {
@@ -349,7 +381,7 @@ describe("card principal — veredito, Saldo total e cor", () => {
     });
     await renderDash();
     await waitFor(() => expect(screen.getByTestId("overview-verdict")).toHaveTextContent("Urgente"));
-    expect(card()).toHaveAttribute("data-tone", "green");
+    expectCardPaint("green");
   });
 
   it("o número grande tem o rótulo 'Saldo total', soma de N contas, e a lista das contas", async () => {
@@ -388,6 +420,16 @@ describe("card principal — veredito, Saldo total e cor", () => {
     expect(screen.getByTestId("overview-verdict")).toHaveTextContent("Urgente");
   });
 
+  it("a moeda negativa vir PRIMEIRO na lista (BRL −20, USD 300) também leva a Urgente e ao card vermelho", async () => {
+    serve({
+      ...accountsFor([["Conta corrente", -20], ["Conta nos EUA", 300, "USD"]]),
+      summary: summaryWith({ income: 5000, expenses: PREVISTO_HOJE - 613 }),
+    });
+    await renderDash();
+    expect(screen.getByTestId("overview-verdict")).toHaveTextContent("Urgente");
+    expectCardPaint("red");
+  });
+
   it("sem a lista por conta, o total do resumo sustenta o número principal", async () => {
     serve({ orgBalances: null, balanceSummary: balanceSummary(329.91) });
     render(
@@ -410,7 +452,7 @@ describe("card principal — veredito, Saldo total e cor", () => {
     // Saldo desconhecido não é "Bom": sem etiqueta e card neutro, mesmo com o gasto abaixo do previsto.
     await waitFor(() => expect(screen.getByTestId("overview-entrou")).not.toHaveTextContent("—"));
     expect(screen.queryByTestId("overview-verdict")).toBeNull();
-    expect(card()).toHaveAttribute("data-tone", "neutral");
+    expectCardPaint("neutral");
     expect(screen.queryByTestId("overview-statement")).toBeNull();
   });
 });
@@ -456,7 +498,23 @@ describe("card principal — Entrou · Saiu · Resultado e a barra da renda", ()
   ])("a barra segue o tom do ritmo: %s → %s", async (_label, expenses, tone) => {
     serve({ summary: summaryWith({ income: 6500, expenses }) });
     await renderDash();
-    expect(screen.getByTestId("overview-income-fill")).toHaveAttribute("data-tone", tone);
+    expectBarPaint(tone);
+  });
+
+  it.each([
+    // Recorte 11–20/04 (10 dias de 30; 5 decorridos em 15/04): previsto R$ 800 sobre a renda mensal de R$ 4.800.
+    ["10 pontos da renda mensal acima do previsto (R$ 480)", 800 + 480, "amber"],
+    ["acima de 10 pontos da renda mensal (R$ 481)", 800 + 481, "red"],
+    ["abaixo do previsto", 700, "green"],
+  ])("recorte parcial: o tom da barra mede o gasto contra a renda MENSAL, não a do recorte: %s → %s", async (_l, expenses, tone) => {
+    localStorage.setItem(
+      "fincla.dashboard.period.v1",
+      JSON.stringify({ version: 1, orgs: { "org-overview": { presetId: "personalizado", customStart: "2026-04-11", customEnd: "2026-04-20" } } }),
+    );
+    serve({ summary: summaryWith({ income: 6500, expenses }) });
+    await renderDash();
+    expect(screen.getByTestId("overview-income-bar").textContent.replace(/\s+/g, " ")).toContain("de R$ 1.600,00 da sua renda");
+    expectBarPaint(tone);
   });
 
   it("sem renda no perfil, a barra dá lugar ao convite 'Informe sua renda'", async () => {
@@ -483,7 +541,7 @@ describe("card principal — Entrou · Saiu · Resultado e a barra da renda", ()
     await renderDash();
     expect(screen.getByTestId("overview-no-activity")).toBeInTheDocument();
     expect(screen.queryByTestId("overview-entrou")).toBeNull();
-    expect(card()).toHaveAttribute("data-tone", "green");
+    expectCardPaint("green");
   });
 
   it("o card termina com o link Projeção do mês → e não tem botões de ação no computador", async () => {
