@@ -77,11 +77,32 @@ export const getBudget = async (
 export const updateBudget = async (
   budgetId: string,
   organizationId: string,
-  data: UpdateBudgetRequest
+  data: UpdateBudgetRequest,
+  /** Data LOCAL de hoje (YYYY-MM-DD): define o "mês corrente" de quem chama (limite "daqui em diante"). */
+  today?: string
 ): Promise<Budget> => {
   const response = await apiClient.patch<Budget>(
     `/budgets/${budgetId}`,
     data,
+    { params: { organization_id: organizationId, ...(today ? { today } : {}) } }
+  );
+  notifyBudgetsChanged();
+  return unwrapMoney(response.data);
+};
+
+/**
+ * Limite só de UM mês (`month` = "YYYY-MM"); o limite normal e os outros meses não mudam.
+ * Chamar de novo para o mesmo mês substitui o valor (fincla-api#582).
+ */
+export const setBudgetMonthLimit = async (
+  budgetId: string,
+  organizationId: string,
+  month: string,
+  amount: number
+): Promise<Budget> => {
+  const response = await apiClient.put<Budget>(
+    `/budgets/${budgetId}/month-limits/${month}`,
+    { amount },
     { params: { organization_id: organizationId } }
   );
   notifyBudgetsChanged();

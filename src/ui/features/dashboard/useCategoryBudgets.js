@@ -16,7 +16,7 @@ export function isCurrentCalendarMonth(range, today = new Date()) {
 }
 
 /**
- * Limite mensal por categoria: `Map<tagId, { amount, currency }>`.
+ * Limite mensal por categoria: `Map<tagId, { amount, currency, id }>`.
  * Falha ou período fora do mês corrente = mapa vazio (nenhum limite inventado).
  */
 export function useCategoryBudgets({ organizationId, enabled }) {
@@ -36,7 +36,7 @@ export function useCategoryBudgets({ organizationId, enabled }) {
             const amount = Number(b.amount);
             if (b.is_active === false || b.period_type !== "monthly" || !b.tag_id) continue;
             if (!Number.isFinite(amount) || amount <= 0) continue;
-            next.set(String(b.tag_id), { amount, currency: b.currency ?? null });
+            next.set(String(b.tag_id), { amount, currency: b.currency ?? null, id: b.id ?? null });
           }
           setLimits(next);
         })

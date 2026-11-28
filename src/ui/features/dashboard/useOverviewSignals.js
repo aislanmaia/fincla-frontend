@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listCreditCards, getCurrentCreditCardInvoice, getCreditCardInvoice } from "../../../api/creditCards";
 import { getOverviewAlerts, pickBudgetNearLimit } from "../../../api/overviewAlerts";
 import { getTransactionsSummary } from "../../../api/transactions";
+import { BUDGETS_CHANGED_EVENT } from "../../../api/budgets";
 
 const EMPTY = { budgetAlert: null, alertsResponse: null, incomeToday: null, dueInvoice: null };
 
@@ -94,6 +95,12 @@ export function useOverviewSignals({ organizationId, enabled = true, today, refr
       cancelled = true;
     };
   }, [enabled, organizationId, today, refreshKey, version]);
+
+  // Um limite mudou (ex.: "Ajustar orçamento" no aviso): os avisos de hoje são relidos.
+  useEffect(() => {
+    window.addEventListener(BUDGETS_CHANGED_EVENT, reload);
+    return () => window.removeEventListener(BUDGETS_CHANGED_EVENT, reload);
+  }, [reload]);
 
   return { ...state, reload };
 }
