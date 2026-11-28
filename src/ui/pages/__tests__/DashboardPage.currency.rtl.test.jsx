@@ -71,7 +71,6 @@ function serve(overrides = {}) {
     balanceSummary: balanceSummary(5092.19),
     transactions: [apiTransaction({ id: "t1", description: "Mercado", value: 27.93, date: "2026-04-10", category: "Alimentação" })],
     categories: [apiCategory({ id: 1, name: "Alimentação", total: 27.93 })],
-    prevCategories: [apiCategory({ id: 1, name: "Alimentação", total: 20 })],
     ...overrides,
   });
   server.resetHandlers(...api.handlers);

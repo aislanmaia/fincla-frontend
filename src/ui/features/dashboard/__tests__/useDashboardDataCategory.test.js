@@ -109,10 +109,10 @@ describe("pickCategoryName", () => {
     expect(pickCategoryName(tx)).toBe("Minhas compras");
     expect(mapTransaction(tx).cat).toBe("Minhas compras");
     // Gastos por categoria — o rótulo atual da API (label = nome da org) também.
-    const rows = buildDashboardCategoryRows([tx], "2026-06-01", "2026-06-30", [], new Map(), "BRL", []);
+    const rows = buildDashboardCategoryRows([tx], "2026-06-01", "2026-06-30", [], "BRL", []);
     expect(rows.map((r) => r.name)).toEqual(["Minhas compras"]);
     const labelOnly = { ...tx, tags: { categoria: [{ ...renamedTag, label: "Minhas compras", custom_name: undefined }] } };
-    expect(buildDashboardCategoryRows([labelOnly], "2026-06-01", "2026-06-30", [], new Map(), "BRL", [])[0].name)
+    expect(buildDashboardCategoryRows([labelOnly], "2026-06-01", "2026-06-30", [], "BRL", [])[0].name)
       .toBe("Minhas compras");
     // A moeda da linha (PR #330) continua a da transação.
     expect(rows[0].currency).toBe("BRL");
@@ -128,38 +128,6 @@ describe("pickCategoryName", () => {
 });
 
 describe("mapCategory", () => {
-  it("não inventa comparação quando o período anterior não existe", () => {
-    const row = mapCategory(
-      {
-        tag_id: 10,
-        tag_name: "alimentacao",
-        tag_icon_key: "burger",
-        total: 220,
-        tag_color: "#EF4444",
-      },
-      new Map(),
-    );
-
-    expect(row.avg).toBeNull();
-    expect(row.value).toBe(220);
-  });
-
-  it("usa o total do período anterior quando ele existe", () => {
-    const row = mapCategory(
-      {
-        tag_id: 10,
-        tag_name: "alimentacao",
-        tag_icon_key: "burger",
-        total: 220,
-        tag_color: "#EF4444",
-      },
-      new Map([[10, 180]]),
-    );
-
-    expect(row.avg).toBe(180);
-    expect(row.value).toBe(220);
-  });
-
   it("não cai no cinza neutro quando a categoria vem sem tag_color", () => {
     const row = mapCategory(
       {
@@ -167,7 +135,6 @@ describe("mapCategory", () => {
         tag_name: "alimentacao",
         total: 220,
       },
-      new Map(),
     );
 
     expect(row.color).toBe("#059669");
@@ -263,7 +230,7 @@ describe("mapUpcomingDebits", () => {
 });
 
 describe("buildDashboardCategoryRows", () => {
-  it("reaproveita o tag_id da API atual para manter o comparativo", () => {
+  it("reaproveita o tag_id da API atual", () => {
     const rows = buildDashboardCategoryRows(
       [
         {
@@ -284,14 +251,12 @@ describe("buildDashboardCategoryRows", () => {
           total: 220,
         },
       ],
-      new Map([["cat-food", 180]]),
     );
 
     expect(rows).toHaveLength(1);
     expect(rows[0]).toEqual(
       expect.objectContaining({
         tagId: "cat-food",
-        avg: 180,
         color: "#059669",
       }),
     );
@@ -317,7 +282,7 @@ describe("buildDashboardCategoryRows", () => {
     expect(pickCategoryName(tx)).toBe("Health");
 
     // Card Gastos por Categoria — mesma transação, mesma tela.
-    const rows = buildDashboardCategoryRows([tx], "2026-06-01", "2026-06-30", [], new Map());
+    const rows = buildDashboardCategoryRows([tx], "2026-06-01", "2026-06-30", []);
     expect(rows).toHaveLength(1);
     expect(rows[0].name).toBe("Health");
   });
@@ -360,7 +325,6 @@ describe("buildDashboardCategoryRows", () => {
       "2026-06-01",
       "2026-06-30",
       apiCategories,
-      new Map(),
     );
 
     expect(rows).toHaveLength(1);
@@ -378,8 +342,8 @@ describe("buildDashboardCategoryRows — moedas (BUG-05)", () => {
   const food = { categoria: [{ id: "cat-food", name: "Food & Groceries", icon_key: "shopping-cart", is_default: true }] };
   const tx = (value, currency, tags = food) => ({ type: "expense", value, value_currency: currency, tags });
   const RATES = [{ base: "USD", quote: "BRL", rate: "5.7898000000", quoted_on: "2026-11-17" }];
-  const build = (txs, base, rates, prev = new Map()) =>
-    buildDashboardCategoryRows(txs, "2026-11-01", "2026-11-30", [], prev, base, rates);
+  const build = (txs, base, rates) =>
+    buildDashboardCategoryRows(txs, "2026-11-01", "2026-11-30", [], base, rates);
 
   it("R$ + US$ na mesma categoria: convertido para a base pela cotação da API", () => {
     const [row] = build([tx(190.4, "BRL"), tx(225.6, "USD")], "BRL", RATES);
@@ -399,12 +363,11 @@ describe("buildDashboardCategoryRows — moedas (BUG-05)", () => {
       { currency: "BRL", amount: 190.4 },
       { currency: "USD", amount: 225.6 },
     ]);
-    expect(row.avg).toBeNull();
   });
 
-  it("API fora do ar (sem base, sem taxas) e uma moeda só: a soma, escrita nessa moeda, sem comparativo", () => {
-    const [row] = build([tx(20, "USD"), tx(30, "USD")], null, null, new Map([["cat-food", 10]]));
-    expect(row).toEqual(expect.objectContaining({ value: 50, currency: "USD", avg: null }));
+  it("API fora do ar (sem base, sem taxas) e uma moeda só: a soma, escrita nessa moeda", () => {
+    const [row] = build([tx(20, "USD"), tx(30, "USD")], null, null);
+    expect(row).toEqual(expect.objectContaining({ value: 50, currency: "USD" }));
   });
 
   it("\"Sem categoria\" continua no card quando há moeda estrangeira no mês", () => {
@@ -412,9 +375,9 @@ describe("buildDashboardCategoryRows — moedas (BUG-05)", () => {
     expect(rows.map((r) => r.name)).toContain("Sem categoria");
   });
 
-  it("tudo na moeda base: a soma das transações, com comparativo, como antes", () => {
-    const [row] = build([tx(20, "BRL"), tx(30, "BRL")], "BRL", RATES, new Map([["cat-food", 40]]));
-    expect(row).toEqual(expect.objectContaining({ value: 50, currency: "BRL", avg: 40 }));
+  it("tudo na moeda base: a soma das transações", () => {
+    const [row] = build([tx(20, "BRL"), tx(30, "BRL")], "BRL", RATES);
+    expect(row).toEqual(expect.objectContaining({ value: 50, currency: "BRL" }));
   });
 
   it("despesa sem moeda declarada conta como a base, não como a estrangeira", () => {
@@ -454,7 +417,7 @@ describe("Gastos por categoria: categoria do sistema renomeada", () => {
   it("a linha vinda das transações tem o nome da organização e a cor da chave do sistema", async () => {
     const { catColor } = await import("../../transactions/shared/transactionFormat.js");
     const tx = { type: "expense", value: 80, value_currency: "BRL", tags: { categoria: [renamedTag] } };
-    const [row] = buildDashboardCategoryRows([tx], "2026-11-01", "2026-11-30", [], new Map(), "BRL", []);
+    const [row] = buildDashboardCategoryRows([tx], "2026-11-01", "2026-11-30", [], "BRL", []);
     expect(row.name).toBe(RENAMED);
     expect(row.color).toBe(HEALTH);
     // A mesma cor do chip das Transações para a mesma linha.
@@ -466,7 +429,7 @@ describe("Gastos por categoria: categoria do sistema renomeada", () => {
       tag_id: "cat-h", tag_name: "Health", tag_label: RENAMED, tag_system_key: "health",
       tag_color: null, total: 120,
     }];
-    const [row] = buildDashboardCategoryRows([], "2026-11-01", "2026-11-30", api, new Map(), "BRL", []);
+    const [row] = buildDashboardCategoryRows([], "2026-11-01", "2026-11-30", api, "BRL", []);
     expect(row.name).toBe(RENAMED);
     expect(row.color).toBe(HEALTH);
   });
