@@ -177,6 +177,23 @@ describe("card de avisos", () => {
     await waitFor(() => expect(screen.queryByTestId("alerts-today-label")).toBeNull());
   });
 
+  it("com período encerrado a linha do ritmo não aparece; o resto do bloco e a etiqueta ficam", async () => {
+    localStorage.setItem(
+      "fincla.dashboard.period.v1",
+      JSON.stringify({ version: 1, orgs: { "org-alerts": { presetId: "mes_passado", customStart: "2026-03-01", customEnd: "2026-03-31" } } }),
+    );
+    serve();
+    await renderDash();
+    expect(screen.queryByText(/previsto até hoje/)).toBeNull();
+    expect(screen.getByTestId("alerts-today-label")).toHaveTextContent("hoje, 15/04");
+    expect(lines()).toEqual([
+      "UrgenteDelivery passou R$ 140 do limite",
+      "AtençãoLazer em 86% do orçamento",
+      "AtençãoAlimentação subiu 38%",
+      "Bom2 pontos em dia: resultado e 2 categorias",
+    ]);
+  });
+
   it("sem avisos o positivo é o conteúdo; o card continua clicável com 'Ver detalhes' e a gaveta abre com 'Em dia'", async () => {
     serve({ alerts: [], highestBudgetUsage: 55 });
     await renderDash();

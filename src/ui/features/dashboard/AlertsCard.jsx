@@ -22,7 +22,7 @@ const LINE_STYLE = { display: "flex", alignItems: "center", gap: 12, padding: "8
  * resumo do "Em dia". O bloco inteiro é clicável e abre a gaveta; sem avisos o positivo é o conteúdo.
  */
 export function AlertsBlock({ vm }) {
-  const { signals, isMobile, onNav, appliedRange, todayYmd, pace, exp, paceTone, totalsKnown, fmtAbs } = vm;
+  const { signals, isMobile, onNav, appliedRange, todayYmd, periodHasToday, pace, exp, paceTone, totalsKnown, fmtAbs } = vm;
   const response = signals?.alertsResponse ?? null;
   const [drawer, setDrawer] = useState({ open: false, alertId: null });
   if (!response) return null;
@@ -32,7 +32,8 @@ export function AlertsBlock({ vm }) {
   const shown = actionable.slice(0, CARD_MAX_LINES);
   const hidden = actionable.slice(CARD_MAX_LINES);
   const summary = allClear ? null : onTrackSummary(response.alerts);
-  const rhythm = rhythmLine({ pace, spent: exp, tone: paceTone, totalsKnown, fmtAbs });
+  // Avisos de hoje: com período encerrado o ritmo do período não entra (só o que é de hoje).
+  const rhythm = rhythmLine({ pace: periodHasToday ? pace : null, spent: exp, tone: paceTone, totalsKnown, fmtAbs });
   const periodEnded = Boolean(appliedRange?.end) && appliedRange.end < todayYmd;
 
   const open = () => {
