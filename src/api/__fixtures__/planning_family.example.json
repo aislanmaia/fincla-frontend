@@ -1,0 +1,778 @@
+{
+  "budget_list": {
+    "budgets": [
+      {
+        "id": "3f1c9d2e-4a6b-4c8d-9e0f-1a2b3c4d5e6f",
+        "organization_id": "8b7a6c5d-4e3f-4a2b-8c1d-0e9f8a7b6c5d",
+        "tag_id": "11111111-2222-4333-8444-555555555555",
+        "tag_name": "Mercado",
+        "tag_color": "#4F46E5",
+        "amount": {
+          "amount": "1200.00",
+          "currency": "BRL"
+        },
+        "base_amount": {
+          "amount": "1000.00",
+          "currency": "BRL"
+        },
+        "month_limit": {
+          "month": "2026-09",
+          "amount": {
+            "amount": "1200.00",
+            "currency": "BRL"
+          }
+        },
+        "period_type": "monthly",
+        "is_active": true,
+        "spent_amount": {
+          "amount": "980.50",
+          "currency": "BRL"
+        },
+        "remaining_amount": {
+          "amount": "219.50",
+          "currency": "BRL"
+        },
+        "usage_percent": 81.70833333333333,
+        "status": "warning",
+        "created_at": "2026-08-01T12:00:00Z",
+        "updated_at": "2026-09-01T12:00:00Z",
+        "start_date": "2026-09-01",
+        "end_date": null,
+        "spent_outside_budget_currency": [
+          {
+            "amount": "40.00",
+            "currency": "EUR"
+          }
+        ]
+      },
+      {
+        "id": "7c2d8e1f-5b3a-4d6c-9f8e-2a1b0c9d8e7f",
+        "organization_id": "8b7a6c5d-4e3f-4a2b-8c1d-0e9f8a7b6c5d",
+        "tag_id": "22222222-3333-4444-8555-666666666666",
+        "tag_name": "Transporte",
+        "tag_color": null,
+        "amount": {
+          "amount": "300.00",
+          "currency": "BRL"
+        },
+        "base_amount": {
+          "amount": "300.00",
+          "currency": "BRL"
+        },
+        "month_limit": null,
+        "period_type": "monthly",
+        "is_active": true,
+        "spent_amount": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "remaining_amount": {
+          "amount": "300.00",
+          "currency": "BRL"
+        },
+        "usage_percent": 0.0,
+        "status": "ok",
+        "created_at": "2026-08-01T12:00:00Z",
+        "updated_at": "2026-08-01T12:00:00Z",
+        "start_date": null,
+        "end_date": null,
+        "spent_outside_budget_currency": []
+      }
+    ],
+    "summary": {
+      "total_budgeted": {
+        "amount": "1500.00",
+        "currency": "BRL"
+      },
+      "total_spent": {
+        "amount": "980.50",
+        "currency": "BRL"
+      },
+      "total_remaining": {
+        "amount": "519.50",
+        "currency": "BRL"
+      },
+      "budgets_exceeded": 0,
+      "budgets_warning": 1,
+      "budgets_ok": 1
+    }
+  },
+  "preview_transaction": {
+    "category": {
+      "tag_id": "11111111-2222-4333-8444-555555555555",
+      "tag_name": "Mercado",
+      "budget_amount": {
+        "amount": "1200.00",
+        "currency": "BRL"
+      },
+      "spent_before": {
+        "amount": "980.50",
+        "currency": "BRL"
+      },
+      "spent_after": {
+        "amount": "1005.50",
+        "currency": "BRL"
+      },
+      "usage_percent_before": 81.70833333333333,
+      "usage_percent_after": 83.79166666666667,
+      "remaining_before": {
+        "amount": "219.50",
+        "currency": "BRL"
+      },
+      "remaining_after": {
+        "amount": "194.50",
+        "currency": "BRL"
+      },
+      "spent_outside_budget_currency": [
+        {
+          "amount": "40.00",
+          "currency": "EUR"
+        }
+      ]
+    },
+    "budgets_summary": {
+      "total_budgeted": {
+        "amount": "1500.00",
+        "currency": "BRL"
+      },
+      "total_spent_before": {
+        "amount": "980.50",
+        "currency": "BRL"
+      },
+      "total_spent_after": {
+        "amount": "1005.50",
+        "currency": "BRL"
+      },
+      "total_remaining_after": {
+        "amount": "494.50",
+        "currency": "BRL"
+      },
+      "percent_of_total_budget_after": 67.03333333333333
+    },
+    "month_projection": {
+      "projected_total_expenses_end_of_month": {
+        "amount": "1340.00",
+        "currency": "BRL"
+      },
+      "projected_percent_of_budget": 89.33333333333333,
+      "label_context": "monthly_budget"
+    },
+    "draft_amount": {
+      "amount": "25.00",
+      "currency": "BRL"
+    }
+  },
+  "economy_capacity": {
+    "window_months": 3,
+    "months_with_data": 3,
+    "avg_income": {
+      "amount": "1000.00",
+      "currency": "BRL"
+    },
+    "avg_expense": {
+      "amount": "700.00",
+      "currency": "BRL"
+    },
+    "avg_surplus": {
+      "amount": "300.00",
+      "currency": "BRL"
+    },
+    "trend": "increasing",
+    "months": [
+      {
+        "year": 2026,
+        "month": 6,
+        "month_name": "Junho",
+        "income": {
+          "amount": "1000.00",
+          "currency": "BRL"
+        },
+        "expense": {
+          "amount": "900.00",
+          "currency": "BRL"
+        },
+        "surplus": {
+          "amount": "100.00",
+          "currency": "BRL"
+        },
+        "by_currency": [
+          {
+            "amount": "100.00",
+            "currency": "BRL"
+          }
+        ]
+      },
+      {
+        "year": 2026,
+        "month": 7,
+        "month_name": "Julho",
+        "income": {
+          "amount": "1000.00",
+          "currency": "BRL"
+        },
+        "expense": {
+          "amount": "700.00",
+          "currency": "BRL"
+        },
+        "surplus": {
+          "amount": "300.00",
+          "currency": "BRL"
+        },
+        "by_currency": [
+          {
+            "amount": "300.00",
+            "currency": "BRL"
+          }
+        ]
+      },
+      {
+        "year": 2026,
+        "month": 8,
+        "month_name": "Agosto",
+        "income": {
+          "amount": "1000.00",
+          "currency": "BRL"
+        },
+        "expense": {
+          "amount": "500.00",
+          "currency": "BRL"
+        },
+        "surplus": {
+          "amount": "500.00",
+          "currency": "BRL"
+        },
+        "by_currency": [
+          {
+            "amount": "500.00",
+            "currency": "BRL"
+          }
+        ]
+      }
+    ],
+    "current_month": {
+      "year": 2026,
+      "month": 9,
+      "month_name": "Setembro",
+      "income": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "expense": {
+        "amount": "120.00",
+        "currency": "BRL"
+      },
+      "surplus": {
+        "amount": "-120.00",
+        "currency": "BRL"
+      },
+      "by_currency": [
+        {
+          "amount": "-120.00",
+          "currency": "BRL"
+        }
+      ]
+    },
+    "avg_income_by_currency": [
+      {
+        "amount": "1000.00",
+        "currency": "BRL"
+      }
+    ],
+    "avg_expense_by_currency": [
+      {
+        "amount": "700.00",
+        "currency": "BRL"
+      }
+    ],
+    "consolidation": {
+      "target_currency": "BRL",
+      "rates": [],
+      "unavailable": null
+    }
+  },
+  "future_commitments": {
+    "card_id": 12,
+    "card_name": "Nubank",
+    "card_last4": "4242",
+    "credit_limit": {
+      "amount": "5000.00",
+      "currency": "BRL"
+    },
+    "current_available_limit": {
+      "amount": "3750.00",
+      "currency": "BRL"
+    },
+    "summary": {
+      "total_committed": {
+        "amount": "1250.00",
+        "currency": "BRL"
+      },
+      "average_monthly": {
+        "amount": "625.00",
+        "currency": "BRL"
+      },
+      "lowest_month": {
+        "year": 2026,
+        "month": 10,
+        "month_name": "outubro",
+        "amount": {
+          "amount": "500.00",
+          "currency": "BRL"
+        }
+      },
+      "highest_month": {
+        "year": 2026,
+        "month": 9,
+        "month_name": "setembro",
+        "amount": {
+          "amount": "750.00",
+          "currency": "BRL"
+        }
+      }
+    },
+    "monthly_breakdown": [
+      {
+        "year": 2026,
+        "month": 9,
+        "month_name": "setembro",
+        "total_amount": {
+          "amount": "750.00",
+          "currency": "BRL"
+        },
+        "limit_usage_percent": 15.0,
+        "installments_count": 2,
+        "top_installments": [
+          {
+            "description": "Notebook",
+            "amount": {
+              "amount": "500.00",
+              "currency": "BRL"
+            },
+            "installment_number": 8,
+            "total_installments": 10,
+            "category_name": "Eletrônicos",
+            "category_color": "#0EA5E9",
+            "has_refunds_linked": true,
+            "refunds_count": 1,
+            "refunds_total_value": {
+              "amount": "50.00",
+              "currency": "BRL"
+            }
+          },
+          {
+            "description": "Curso",
+            "amount": {
+              "amount": "250.00",
+              "currency": "BRL"
+            },
+            "installment_number": 1,
+            "total_installments": 4,
+            "category_name": null,
+            "category_color": null,
+            "has_refunds_linked": false,
+            "refunds_count": 0,
+            "refunds_total_value": {
+              "amount": "0.00",
+              "currency": "BRL"
+            }
+          }
+        ],
+        "installments": [
+          {
+            "transaction_id": 100,
+            "series_id": "5f0c1a2e-0000-4000-8000-000000000000",
+            "description": "Notebook",
+            "amount": {
+              "amount": "500.00",
+              "currency": "BRL"
+            },
+            "installment_number": 8,
+            "total_installments": 10,
+            "due_date": "2026-09-10",
+            "purchase_date": "2025-12-20",
+            "category_id": "a1b2c3d4-0000-4000-8000-000000000001",
+            "category_name": "Eletrônicos",
+            "category_color": "#0EA5E9",
+            "original_total": {
+              "amount": "5000.00",
+              "currency": "BRL"
+            },
+            "paid_installment_numbers": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "linked_refunds_count": 0,
+            "linked_refunds_total": {
+              "amount": "0.00",
+              "currency": "BRL"
+            }
+          },
+          {
+            "transaction_id": 101,
+            "series_id": "5f0c1a2e-0000-4000-8000-000000000001",
+            "description": "Curso",
+            "amount": {
+              "amount": "250.00",
+              "currency": "BRL"
+            },
+            "installment_number": 1,
+            "total_installments": 4,
+            "due_date": "2026-09-10",
+            "purchase_date": "2025-12-20",
+            "category_id": null,
+            "category_name": null,
+            "category_color": null,
+            "original_total": {
+              "amount": "1000.00",
+              "currency": "BRL"
+            },
+            "paid_installment_numbers": [],
+            "linked_refunds_count": 0,
+            "linked_refunds_total": {
+              "amount": "0.00",
+              "currency": "BRL"
+            }
+          }
+        ],
+        "recurrences": [
+          {
+            "series_id": "9c1d0000-0000-4000-8000-000000000077",
+            "transaction_id": null,
+            "description": "Netflix",
+            "amount": {
+              "amount": "55.90",
+              "currency": "BRL"
+            },
+            "frequency": "monthly",
+            "interval": 1,
+            "interval_unit": null,
+            "day_of_month": 1,
+            "day_of_week": null,
+            "due_date": "2026-09-01",
+            "projected": true,
+            "refundable": false,
+            "category_id": null,
+            "category_name": null,
+            "category_color": null
+          }
+        ],
+        "installments_truncated": false,
+        "recurrences_truncated": false
+      },
+      {
+        "year": 2026,
+        "month": 10,
+        "month_name": "outubro",
+        "total_amount": {
+          "amount": "500.00",
+          "currency": "BRL"
+        },
+        "limit_usage_percent": 10.0,
+        "installments_count": 1,
+        "top_installments": [
+          {
+            "description": "Notebook",
+            "amount": {
+              "amount": "500.00",
+              "currency": "BRL"
+            },
+            "installment_number": 9,
+            "total_installments": 10,
+            "category_name": "Eletrônicos",
+            "category_color": "#0EA5E9",
+            "has_refunds_linked": true,
+            "refunds_count": 1,
+            "refunds_total_value": {
+              "amount": "50.00",
+              "currency": "BRL"
+            }
+          }
+        ],
+        "installments": [
+          {
+            "transaction_id": 100,
+            "series_id": "5f0c1a2e-0000-4000-8000-000000000000",
+            "description": "Notebook",
+            "amount": {
+              "amount": "500.00",
+              "currency": "BRL"
+            },
+            "installment_number": 9,
+            "total_installments": 10,
+            "due_date": "2026-10-10",
+            "purchase_date": "2025-12-20",
+            "category_id": "a1b2c3d4-0000-4000-8000-000000000001",
+            "category_name": "Eletrônicos",
+            "category_color": "#0EA5E9",
+            "original_total": {
+              "amount": "5000.00",
+              "currency": "BRL"
+            },
+            "paid_installment_numbers": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "linked_refunds_count": 0,
+            "linked_refunds_total": {
+              "amount": "0.00",
+              "currency": "BRL"
+            }
+          }
+        ],
+        "recurrences": [
+          {
+            "series_id": "9c1d0000-0000-4000-8000-000000000077",
+            "transaction_id": null,
+            "description": "Netflix",
+            "amount": {
+              "amount": "55.90",
+              "currency": "BRL"
+            },
+            "frequency": "monthly",
+            "interval": 1,
+            "interval_unit": null,
+            "day_of_month": 1,
+            "day_of_week": null,
+            "due_date": "2026-10-01",
+            "projected": true,
+            "refundable": false,
+            "category_id": null,
+            "category_name": null,
+            "category_color": null
+          }
+        ],
+        "installments_truncated": false,
+        "recurrences_truncated": false
+      }
+    ],
+    "ending_soon": [
+      {
+        "description": "Notebook",
+        "purchase_date": "2026-01-05",
+        "total_value": {
+          "amount": "5000.00",
+          "currency": "BRL"
+        },
+        "monthly_amount": {
+          "amount": "500.00",
+          "currency": "BRL"
+        },
+        "total_installments": 10,
+        "remaining_installments": 2,
+        "last_installment_date": "2026-11-05",
+        "last_installment_month": "novembro 2026",
+        "category_name": "Eletrônicos"
+      }
+    ],
+    "insights": [
+      {
+        "type": "ending_commitment",
+        "icon": "trending_down",
+        "message": "Em novembro 2026 seu compromisso cairá R$ 500.00 com o fim da parcela de Notebook"
+      }
+    ],
+    "remaining_balance": {
+      "complete": true,
+      "gross_amount": {
+        "amount": "1000.00",
+        "currency": "BRL"
+      },
+      "linked_refunds_amount": {
+        "amount": "100.00",
+        "currency": "BRL"
+      },
+      "net_amount": {
+        "amount": "900.00",
+        "currency": "BRL"
+      },
+      "series": [
+        {
+          "series_id": "5f0c1a2e-0000-4000-8000-000000000000",
+          "description": "Notebook",
+          "category_name": "Eletrônicos",
+          "remaining_installments": 2,
+          "remaining_amount": {
+            "amount": "1000.00",
+            "currency": "BRL"
+          },
+          "linked_refunds_amount": {
+            "amount": "100.00",
+            "currency": "BRL"
+          },
+          "last_due_date": "2026-11-05",
+          "next_amount": {
+            "amount": "500.00",
+            "currency": "BRL"
+          }
+        }
+      ]
+    }
+  },
+  "consolidated_commitments": {
+    "organization_id": "8b7a6c5d-4e3f-4a2b-8c1d-0e9f8a7b6c5d",
+    "total_cards": 2,
+    "total_credit_limit": {
+      "amount": "13000.00",
+      "currency": "BRL"
+    },
+    "total_available_limit": {
+      "amount": "11250.00",
+      "currency": "BRL"
+    },
+    "summary": {
+      "total_committed_all_cards": {
+        "amount": "1750.00",
+        "currency": "BRL"
+      },
+      "average_monthly_all_cards": {
+        "amount": "875.00",
+        "currency": "BRL"
+      },
+      "lowest_month": {
+        "year": 2026,
+        "month": 10,
+        "month_name": "outubro",
+        "amount": {
+          "amount": "700.00",
+          "currency": "BRL"
+        }
+      },
+      "highest_month": {
+        "year": 2026,
+        "month": 9,
+        "month_name": "setembro",
+        "amount": {
+          "amount": "1050.00",
+          "currency": "BRL"
+        }
+      }
+    },
+    "by_card": [
+      {
+        "card_id": 12,
+        "card_name": "Nubank",
+        "card_last4": "4242",
+        "credit_limit": {
+          "amount": "5000.00",
+          "currency": "BRL"
+        },
+        "total_committed": {
+          "amount": "1250.00",
+          "currency": "BRL"
+        },
+        "percentage_of_total": 71.4,
+        "currency": "BRL",
+        "committed_in_own_currency": {
+          "amount": "1250.00",
+          "currency": "BRL"
+        }
+      },
+      {
+        "card_id": 13,
+        "card_name": "Itaú",
+        "card_last4": "1111",
+        "credit_limit": {
+          "amount": "8000.00",
+          "currency": "BRL"
+        },
+        "total_committed": {
+          "amount": "500.00",
+          "currency": "BRL"
+        },
+        "percentage_of_total": 28.6,
+        "currency": "BRL",
+        "committed_in_own_currency": {
+          "amount": "500.00",
+          "currency": "BRL"
+        }
+      }
+    ],
+    "monthly_total": [
+      {
+        "year": 2026,
+        "month": 9,
+        "month_name": "setembro",
+        "total_amount": {
+          "amount": "1050.00",
+          "currency": "BRL"
+        },
+        "by_card": [
+          {
+            "card_id": 12,
+            "card_name": "Nubank",
+            "amount": {
+              "amount": "750.00",
+              "currency": "BRL"
+            }
+          },
+          {
+            "card_id": 13,
+            "card_name": "Itaú",
+            "amount": {
+              "amount": "300.00",
+              "currency": "BRL"
+            }
+          }
+        ]
+      },
+      {
+        "year": 2026,
+        "month": 10,
+        "month_name": "outubro",
+        "total_amount": {
+          "amount": "700.00",
+          "currency": "BRL"
+        },
+        "by_card": [
+          {
+            "card_id": 12,
+            "card_name": "Nubank",
+            "amount": {
+              "amount": "500.00",
+              "currency": "BRL"
+            }
+          },
+          {
+            "card_id": 13,
+            "card_name": "Itaú",
+            "amount": {
+              "amount": "200.00",
+              "currency": "BRL"
+            }
+          }
+        ]
+      }
+    ],
+    "ending_soon_all_cards": [
+      {
+        "card_id": 12,
+        "card_name": "Nubank",
+        "description": "Notebook",
+        "monthly_amount": {
+          "amount": "500.00",
+          "currency": "BRL"
+        },
+        "remaining_installments": 2,
+        "last_installment_month": "novembro 2026"
+      }
+    ],
+    "global_insights": [
+      {
+        "type": "total_reduction",
+        "icon": "trending_down",
+        "message": "A partir de outubro seus compromissos totais cairão R$ 350.00/mês"
+      }
+    ]
+  }
+}
