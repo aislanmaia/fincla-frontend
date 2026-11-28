@@ -36,7 +36,7 @@ const NAV = [
   { id: "profile", label: "Perfil", Icon: Settings },
 ];
 
-function SidebarInner({ page, onNav, onClose, user }) {
+function SidebarInner({ page, onNav, onClose, user, hasPersonalArea }) {
   return (
     <div
       style={{
@@ -174,7 +174,7 @@ function SidebarInner({ page, onNav, onClose, user }) {
       </nav>
 
       <div style={{ padding: "10px 12px 14px", borderTop: `1px solid ${T.border}`, display: "flex", flexDirection: "column", gap: 8 }}>
-        <AccountAreaSwitcher current="personal" user={user} onNavigate={onClose} />
+        <AccountAreaSwitcher current="personal" user={user} hasPersonalArea={hasPersonalArea} onNavigate={onClose} />
         <div
           role="presentation"
           style={{
@@ -299,8 +299,8 @@ function SidebarInner({ page, onNav, onClose, user }) {
   );
 }
 
-export function Sidebar({ page, onNav, isMobile, open, onClose, user }) {
-  if (!isMobile) return <SidebarInner page={page} onNav={onNav} user={user} />;
+export function Sidebar({ page, onNav, isMobile, open, onClose, user, hasPersonalArea }) {
+  if (!isMobile) return <SidebarInner page={page} onNav={onNav} user={user} hasPersonalArea={hasPersonalArea} />;
 
   if (!open) return null;
   return (
@@ -312,7 +312,7 @@ export function Sidebar({ page, onNav, isMobile, open, onClose, user }) {
         style={{ position: "absolute", inset: 0, background: "rgba(15,23,35,0.42)" }}
       />
       <div style={{ position: "relative", animation: "sidebarIn 0.22s ease-out" }}>
-        <SidebarInner page={page} onNav={onNav} onClose={onClose} user={user} />
+        <SidebarInner page={page} onNav={onNav} onClose={onClose} user={user} hasPersonalArea={hasPersonalArea} />
       </div>
     </div>
   );
