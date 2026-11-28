@@ -93,16 +93,17 @@ describe("DashboardPage (RTL)", () => {
     expect(screen.queryByText("referência")).not.toBeInTheDocument();
   });
 
-  it("com o período anterior, a categoria mostra quanto passou da referência", async () => {
+  it("com o período anterior, o card não desenha mais legenda nem comparativo por linha (decisão #373)", async () => {
     serve({
       categories: [apiCategory({ id: "c1", name: "Alimentação", total: 220 })],
       prevCategories: [apiCategory({ id: "c1", name: "Alimentação", total: 180 })],
     });
     await renderDash();
-    const row = (await screen.findByText("Alimentação")).parentElement.parentElement;
-    expect(row).toHaveTextContent("+22%");
-    expect(row).toHaveTextContent("R$ 220,00");
-    expect(screen.getByText("referência")).toBeInTheDocument();
+    const row = (await screen.findByText("Alimentação")).closest('[data-testid="where-row"]');
+    expect(row).toHaveTextContent("R$ 220,00 · 100%");
+    expect(row).not.toHaveTextContent("+22%");
+    expect(screen.queryByText("referência")).not.toBeInTheDocument();
+    expect(screen.queryByText("acima")).not.toBeInTheDocument();
   });
 });
 

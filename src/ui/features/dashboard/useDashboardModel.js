@@ -149,7 +149,6 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
   );
   const recentTransactions = dashboardData.transactions;
   const categoryData = dashboardData.categories;
-  const hasComparison = categoryData.some((c) => typeof c.avg === "number" && c.avg > 0);
   const rhythmData = dashboardData.rhythmChart;
   const upcomingDebits = dashboardData.upcomingDebits;
   /**
@@ -929,7 +928,7 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     organizationId, transactionsRefreshToken,
     apiDataEnabled, money, fmtAbs, fmtSgn, fmtK, fmtRowAbs, fmtRowSgn,
     periodPreset, setPeriodPreset, customStart, customEnd, onCustomDatesChange, appliedRange,
-    dashboardData, reserve, recentTransactions, categoryData, hasComparison,
+    dashboardData, reserve, recentTransactions, categoryData,
     upcomingDebits, upcomingDebitsTotals, baseCode,
     dim, calendarDay, showTodayMarker, refLabel, progressSuffix,
     summary, inc, exp, bal, txCount, apiFailedNoSummary, isPeriodWithoutActivity,

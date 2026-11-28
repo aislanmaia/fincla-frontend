@@ -23,13 +23,9 @@ import {
   addLocalDays,
   daysInclusive,
   parseLocalYmd,
-  previousPeriodRange,
   startOfLocalDay,
   toIsoLocalDate,
 } from "./dashboardDateRange.js";
-
-/** Máximo de linhas no card Gastos por Categoria (dashboard). */
-const DASHBOARD_CATEGORY_CARD_LIMIT = 8;
 
 /** Acima disso, o gráfico de ritmo agrega por semana (legibilidade). */
 const RHYTHM_MAX_DAILY_POINTS = 62;
@@ -123,21 +119,26 @@ function pickCategoryColor(category) {
   return resolveCategoryColorForTag(category);
 }
 
-function pickTransactionIcon(transaction) {
-  if (transaction.type === "income") return "💸";
-  if (transaction.payment_method?.toLowerCase().includes("credito")) return "💳";
-  if (transaction.payment_method?.toLowerCase().includes("pix")) return "⚡";
-  return "🧾";
+/** Cor da categoria da transação (a mesma da lista de categorias) e a inicial do nome dela. */
+function pickTransactionCategoryBadge(transaction, categoryName) {
+  const tag = pickCategoryTagFromApiTransaction(transaction);
+  const color = resolveCategoryColorForTag(
+    tag ? { ...tag, name: tag.name || transaction.category || categoryName } : { name: transaction.category || categoryName },
+  );
+  const initial = String(categoryName || "").trim().charAt(0).toLocaleUpperCase("pt-BR");
+  return { color, initial };
 }
 
 export function mapTransaction(transaction) {
   const dateRaw = pickTransactionListDateRawForDisplay(transaction);
   const expenseAmt =
     transaction.type === "expense" ? pickDisplayAmount(transaction) : 0;
+  const cat = pickCategoryName(transaction);
+  const badge = pickTransactionCategoryBadge(transaction, cat);
   return {
     id: transaction.id,
     desc: transaction.description,
-    cat: pickCategoryName(transaction),
+    cat,
     // A moeda DESTA linha (a da conta). A lista não é um total: um gasto de
     // US$ 50 é escrito "US$ 50,00", nunca na moeda base da organização.
     currency: transaction.value_currency ?? null,
@@ -146,7 +147,8 @@ export function mapTransaction(transaction) {
       transaction.type === "income"
         ? Number(transaction.value) || 0
         : -expenseAmt,
-    icon: pickTransactionIcon(transaction),
+    catColor: badge.color,
+    catInitial: badge.initial,
     rec: transaction.recurring,
     status: transaction.status === "pending" ? "pendente" : "confirmado",
     method: transaction.payment_method,
@@ -271,7 +273,6 @@ export function buildDashboardCategoryRows(
   rangeStartYmd,
   rangeEndYmd,
   apiCategories,
-  prevTotalByTagId,
   baseCurrency = null,
   rates = null,
 ) {
@@ -333,7 +334,6 @@ export function buildDashboardCategoryRows(
     )
     // Valores conhecidos primeiro, do maior; os sem número honesto depois.
     .sort((a, b) => (b.money.value ?? -1) - (a.money.value ?? -1))
-    .slice(0, DASHBOARD_CATEGORY_CARD_LIMIT)
     .map((row) => {
       // Mesma chamada de `apiJoinKey` acima — de propósito SEM `is_default`
       // (só serve pra casar com `apiColorByName`/`apiMetaByName`, que nunca
@@ -363,23 +363,13 @@ export function buildDashboardCategoryRows(
           is_default: row.isDefault ?? null,
           total: row.money.value,
         },
-        // O comparativo vem da API, na moeda base: só vale para uma linha na base.
-        // O comparativo é na base: vale para linha com número e na base (ou sem
-        // moeda declarada, que é a base por convenção). Sem número, nada a desenhar.
-        row.money.value != null &&
-          (row.money.currency == null || row.money.currency === baseCurrency)
-          ? prevTotalByTagId
-          : new Map(),
         row.money.currency,
         row.money.byCurrency,
       );
     });
 }
 
-export function mapCategory(category, prevTotalByTagId, currency = null, byCurrency = null) {
-  const prev = category.tag_id ? prevTotalByTagId.get(category.tag_id) : undefined;
-  const avg = typeof prev === "number" && prev > 0 ? prev : null;
-
+export function mapCategory(category, currency = null, byCurrency = null) {
   return {
     tagId: category.tag_id,
     // Repassa `is_default` (achado 1, rodada 4 de review #100) — sem ele, a
@@ -393,11 +383,10 @@ export function mapCategory(category, prevTotalByTagId, currency = null, byCurre
       is_default: category.is_default ?? null,
     }),
     value: category.total,
-    /** Moeda de `value`/`avg`; `null` = a base da organização. */
+    /** Moeda de `value`; `null` = a base da organização. */
     currency,
     /** Com `value: null`: as somas por moeda, para mostrar lado a lado. */
     byCurrency,
-    avg,
     color: pickCategoryColor(category),
   };
 }
@@ -747,7 +736,6 @@ export function useDashboardData({
     let cancelled = false;
     const start = dateStart;
     const end = dateEnd;
-    const prevPeriod = previousPeriodRange(start, end);
 
     setState((current) => ({
       ...current,
@@ -756,10 +744,9 @@ export function useDashboardData({
     }));
 
     // Buscas paralelas com retry leve por entrada — a `summary` é a única
-    // bloqueante (sem ela o dashboard cai pro placeholder "—"). Categorias
-    // do mês anterior + recurring são auxiliares: se falharem persistentemente
-    // a UI ainda mostra KPIs reais (somente "vs mês passado" e listagem de
-    // vencimentos ficam vazios). Isto elimina o efeito "tudo ou nada" quando
+    // bloqueante (sem ela o dashboard cai pro placeholder "—"). Recurring
+    // e saldo são auxiliares: se falharem persistentemente a UI ainda mostra
+    // KPIs reais (somente a listagem de vencimentos fica vazia). Isto elimina o efeito "tudo ou nada" quando
     // o tunnel/backend dropa 1 request raro sob carga.
     const fetchWithRetry = (fn, { attempts = 3, baseDelayMs = 350 } = {}) => {
       const run = (n) =>
@@ -800,13 +787,6 @@ export function useDashboardData({
         }),
       ),
       fetchWithRetry(() =>
-        getByCategory(organizationId, {
-          dateStart: prevPeriod.start,
-          dateEnd: prevPeriod.end,
-          transactionType: "expense",
-        }),
-      ),
-      fetchWithRetry(() =>
         listRecurringTransactions(organizationId, {
           isActive: true,
           dateStart: start,
@@ -824,7 +804,6 @@ export function useDashboardData({
         summaryRes,
         transactionsRes,
         categoriesRes,
-        prevCategoriesRes,
         recurringRes,
         balanceRes,
       ] = results;
@@ -867,10 +846,6 @@ export function useDashboardData({
         transactionsRes.status === "fulfilled" ? transactionsRes.value : { data: [] };
       const categoriesResponse =
         categoriesRes.status === "fulfilled" ? categoriesRes.value : { categories: [] };
-      const prevCategoriesResponse =
-        prevCategoriesRes.status === "fulfilled"
-          ? prevCategoriesRes.value
-          : { categories: [] };
       const recurring =
         recurringRes.status === "fulfilled" ? recurringRes.value : null;
       // `null` (não zero) quando falha: zero é um saldo legítimo, e mostrar
@@ -897,18 +872,11 @@ export function useDashboardData({
         consolidation?.rates ?? null,
       );
 
-      const prevTotalByTagId = new Map(
-        (prevCategoriesResponse.categories ?? []).map((c) => [
-          c.tag_id,
-          Number(c.total) || 0,
-        ]),
-      );
       const categories = buildDashboardCategoryRows(
         rawTx,
         start,
         end,
         categoriesResponse.categories,
-        prevTotalByTagId,
         consolidation?.target_currency ?? null,
         consolidation?.rates ?? null,
       );
