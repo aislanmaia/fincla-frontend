@@ -163,8 +163,9 @@ const RHYTHM_LEVEL = { green: "on_track", amber: "attention", red: "urgent" };
  * valores, `null`: a linha não aparece.
  */
 export function rhythmLine({ pace, spent, tone, totalsKnown, fmtAbs: fmt }) {
-  if (!pace || !totalsKnown || !tone || !Number.isFinite(pace.expected) || !Number.isFinite(spent)) return null;
-  const diff = spent - pace.expected;
+  if (!pace || !totalsKnown || !tone || !Number.isFinite(pace.diff) || !Number.isFinite(spent)) return null;
+  // A diferença já arredondada por `periodRhythm`: a frase do topo, a cor e esta linha leem o mesmo número.
+  const diff = pace.diff;
   return {
     level: RHYTHM_LEVEL[tone],
     parts: [

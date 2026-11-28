@@ -1,8 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { RHYTHM_TONE_LIMITS, rhythmTone } from "../overviewThresholds.js";
+import { RHYTHM_TONE_LIMITS, rhythmTone, rhythmToneFromPoints } from "../overviewThresholds.js";
 import {
   balanceTone,
   greetingFor,
+  hasNegativeBalance,
   overviewVerdict,
   periodRhythm,
   pickStatement,
@@ -19,6 +20,7 @@ const base = (over = {}) => ({
   fmt,
   monthName: "novembro",
   noActivity: false,
+  baseCurrency: "BRL",
   balances: [{ currency: "BRL", amount: 1000 }],
   periodIncome: 6500,
   incomeToday: 0,
@@ -62,8 +64,8 @@ describe("periodRhythm — gasto acumulado contra o previsto pela renda", () => 
   it("mês corrente: previsto = renda × dias decorridos ÷ dias do mês", () => {
     const r = periodRhythm({ spent: 512.4, monthlyIncome: 4800, rangeStart: "2026-11-01", rangeEnd: "2026-11-30", today });
     expect(r.expected).toBeCloseTo(4320, 6);
-    expect(r.diff).toBeCloseTo(512.4 - 4320, 6);
-    expect(r.points).toBeCloseTo(((512.4 - 4320) / 4800) * 100, 6);
+    expect(r.diff).toBe(-3808);
+    expect(r.points).toBeCloseTo((-3808 / 4800) * 100, 6);
   });
 
   it("gasto acima do previsto dá diferença e pontos positivos", () => {
@@ -80,6 +82,14 @@ describe("periodRhythm — gasto acumulado contra o previsto pela renda", () => 
 
   it("gasto desconhecido não vira zero", () => {
     expect(periodRhythm({ spent: null, monthlyIncome: 4800, rangeStart: "2026-11-01", rangeEnd: "2026-11-30", today })).toBeNull();
+  });
+
+  it("a diferença é arredondada UMA vez, para reais inteiros; os pontos saem dela (R$ 0,30 não é 'a mais')", () => {
+    const r = periodRhythm({ spent: 4320.3, monthlyIncome: 4800, rangeStart: "2026-11-01", rangeEnd: "2026-11-30", today });
+    expect(r.diff).toBe(0);
+    expect(r.points).toBe(0);
+    expect(rhythmToneFromPoints(r.points)).toBe("green");
+    expect(periodRhythm({ spent: 4320.6, monthlyIncome: 4800, rangeStart: "2026-11-01", rangeEnd: "2026-11-30", today }).diff).toBe(1);
   });
 
   it("período de um mês só mas parcial: renda e previsto proporcionais aos dias", () => {
@@ -178,6 +188,11 @@ describe("pickStatement — a primeira linha da tabela que se aplica", () => {
 
   it("receita hoje com a conta que já estava no azul: não é 'voltou ao azul'", () => {
     const st = pickStatement(base({ incomeToday: 500, balances: [{ currency: "BRL", amount: 4000 }] }));
+    expect(st?.id).not.toBe("income-today");
+  });
+
+  it("receita hoje com o saldo em OUTRA moeda que a base: não dá para abater, não é 'voltou ao azul'", () => {
+    const st = pickStatement(base({ incomeToday: 6500, balances: [{ currency: "USD", amount: 100 }] }));
     expect(st?.id).not.toBe("income-today");
   });
 
@@ -337,5 +352,32 @@ describe("greetingFor — pela hora local", () => {
     [2, "Boa noite"],
   ])("%sh → %s", (h, expected) => {
     expect(greetingFor(new Date(2026, 10, 27, h, 30))).toBe(expected);
+  });
+});
+
+describe("conta negativa sem receita vence a fatura que vence hoje", () => {
+  it("a linha 1 (negative-no-income) precede a linha 2 (fatura de hoje)", () => {
+    const st = pickStatement(
+      base({
+        balances: [{ currency: "BRL", amount: -50 }],
+        periodIncome: 0,
+        dueInvoice: { cardName: "Principal", amount: 100, currency: "BRL", status: "closed" },
+      }),
+    );
+    expect(st.id).toBe("negative-no-income");
+    expect(st.action.kind).toBe("register-income");
+  });
+});
+
+describe("hasNegativeBalance — qualquer moeda negativa, em qualquer posição", () => {
+  it("moeda negativa primeiro (BRL −20, USD 300)", () => {
+    expect(hasNegativeBalance([{ currency: "BRL", amount: -20 }, { currency: "USD", amount: 300 }])).toBe(true);
+  });
+  it("moeda negativa por último e tudo positivo", () => {
+    expect(hasNegativeBalance([{ currency: "BRL", amount: 20 }, { currency: "USD", amount: -300 }])).toBe(true);
+    expect(hasNegativeBalance([{ currency: "BRL", amount: 0 }, { currency: "USD", amount: 300 }])).toBe(false);
+  });
+  it("saldo desconhecido não é negativo", () => {
+    expect(hasNegativeBalance(null)).toBe(false);
   });
 });

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { listCreditCards, getCurrentCreditCardInvoice, getCreditCardInvoice } from "../../../api/creditCards";
 import { getOverviewAlerts, pickBudgetNearLimit } from "../../../api/overviewAlerts";
 import { getTransactionsSummary } from "../../../api/transactions";
@@ -21,11 +21,21 @@ export function useOverviewSignals({ organizationId, enabled = true, today, refr
   const [state, setState] = useState(EMPTY);
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
+  // Organização + dia da última leitura: outra chave = outros dados, e os da anterior não podem
+  // aparecer enquanto a nova carrega. Mesma chave (transação salva, fatura paga) = recarga:
+  // o que está na tela fica até chegar o novo.
+  const keyRef = useRef(null);
 
   useEffect(() => {
     if (!enabled || !organizationId || !today) {
+      keyRef.current = null;
       setState(EMPTY);
       return undefined;
+    }
+    const key = `${organizationId}|${today}`;
+    if (keyRef.current !== key) {
+      keyRef.current = key;
+      setState(EMPTY);
     }
     let cancelled = false;
 
