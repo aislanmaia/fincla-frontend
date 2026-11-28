@@ -71,18 +71,19 @@ const metas = (amount, name = "Viagem") => ({
 
 /**
  * Todo aporte sai de algum lugar (Owner, 2026-11-05). O que fica reservado nas metas
- * continua no saldo do banco, mas a Visão Geral abre pelo que dá para gastar.
+ * continua no saldo do banco: o número grande é o "Saldo total" (soma das contas, #369) e
+ * a divisão entre o que dá para gastar e o que está reservado aparece logo abaixo dele.
  */
 describe("DashboardPage — reserva das metas no saldo", () => {
 
-  it("com reserva: abre pelo disponível, mostra o total, a reserva por meta e a sugestão", async () => {
+  it("com reserva: o Saldo total segue sendo a soma das contas e a divisão mostra o disponível, a reserva por meta e a sugestão", async () => {
     serve({ total: 5000, reserved: metas(400, "Viagem para o Nordeste") });
     await renderDash();
     const headline = screen.getByTestId("dashboard-headline-saldo-conta");
-    expect(headline.textContent).toContain("Disponível para gastar");
-    expect(headline.textContent).toMatch(/R\$\s4\.600,00/);
-    expect(headline.textContent).toMatch(/de R\$\s5\.000,00 no total/);
-    const breakdown = screen.getByTestId("goal-reserve-breakdown");
+    expect(headline.textContent).toContain("Saldo total");
+    expect(headline.textContent).toMatch(/R\$\s5\.000,00/);
+    const breakdown = await screen.findByTestId("goal-reserve-breakdown");
+    expect(breakdown.textContent).toMatch(/Disponível\s*R\$\s4\.600,00/);
     expect(breakdown.textContent).toContain("Reservado em 1 meta");
     expect(breakdown.textContent).toContain("Viagem para o Nordeste");
     expect(breakdown.textContent).toMatch(/Gaste até R\$\s4\.600,00 sem mexer nas suas metas/);
@@ -100,8 +101,8 @@ describe("DashboardPage — reserva das metas no saldo", () => {
     const text = (await screen.findByTestId("goal-reserve-breakdown")).textContent;
     expect(text).toMatch(/usou todo o dinheiro das metas \(R\$\s150,00\) e está R\$\s2\.005,29 no negativo/);
     expect(text).not.toMatch(/2\.155,29 do dinheiro das metas/);
-    // The total keeps its sign: "de R$ 2.005,29" would read as money the account has.
-    expect(screen.getByTestId("dashboard-headline-saldo-conta").textContent).toMatch(/de\s[−-]R\$\s2\.005,29 no total/);
+    // The total keeps its sign: "R$ 2.005,29" would read as money the account has.
+    expect(screen.getByTestId("dashboard-headline-saldo-conta").textContent).toMatch(/[−-]R\$\s2\.005,29/);
   });
 
   it("total zerado: tudo o que era das metas já foi gasto, sem saldo negativo", async () => {
@@ -114,19 +115,8 @@ describe("DashboardPage — reserva das metas no saldo", () => {
     serve({ total: 5000, reserved: null });
     await renderDash();
     const headline = screen.getByTestId("dashboard-headline-saldo-conta");
-    expect(headline.textContent).toContain("Saldo em conta");
+    expect(headline.textContent).toContain("Saldo total");
     expect(headline.textContent).toMatch(/R\$\s5\.000,00/);
     expect(screen.queryByTestId("goal-reserve-breakdown")).not.toBeInTheDocument();
-  });
-
-  it("o conselho por dia usa o disponível, não o saldo com a reserva dentro", async () => {
-    // Sobra do ciclo = 600; saldo 5.000 com 4.940 reservados → disponível 60.
-    serve({ total: 5000, reserved: metas(4940) });
-    await renderDash();
-    await screen.findByTestId("goal-reserve-breakdown");
-    const dias = 16; // de 15/04 até o fim do mês
-    const esperado = `R$ ${Math.round(60 / dias).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-    const insight = screen.getByTestId("dashboard-insight-quantias").parentElement;
-    expect(insight.textContent.replace(/\u00a0/g, " ")).toContain(`${esperado}/dia`);
   });
 });

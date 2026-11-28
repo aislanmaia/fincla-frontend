@@ -1,292 +1,283 @@
-import React from "react";
-import { Card, InfoTip } from "../../components/primitives";
-import { AccountBalancesNote } from "./AccountBalancesBreakdown.jsx";
-import { SALDO_EM_CONTA_TOOLTIP } from "./useDashboardModel.js";
+import React, { useState } from "react";
+import { Card } from "../../components/primitives";
+import { fmtAbs as fmtAbsIn, fmtSgn as fmtSgnIn } from "../../formatters.js";
+import { UNKNOWN_MONEY } from "../../money/useBaseCurrencyMoney.js";
 import { GoalReserveBreakdown } from "../goals/GoalReserveBreakdown.jsx";
 import { T } from "../../tokens";
-import { G, S, MONEY } from "../../typography";
+import { G, MONEY } from "../../typography";
+import { VERDICT_LABEL } from "./overviewRules.js";
+import { BALANCE_TONES, RHYTHM_COLORS } from "./overviewTones.js";
+import { StatementAction } from "./OverviewHeader.jsx";
+import { useOverviewAction } from "./useOverviewAction.js";
 
-/** Seção "card principal": saldo em conta + resultado do período + composição. */
-export function MainCard({ vm }) {
-  const { organizationId, transactionsRefreshToken, fmtAbs, fmtSgn, reserve, inc, exp, apiFailedNoSummary, showNeutralLiveHero, refetch, measuresAgainstDeclared, timePct, mood, moodGreetingText, kpiPeriodPhrase, committedToCome, usedAmt, barIsIncomeSplit, barTotal, compositionSlices, accountHeadline, balancesSlot, setBalancesSlot, MoodIcon, spentOfIncomePct, balance, isMobile, onNav, onNewTx } = vm;
+const LABEL = { ...G, fontSize: 12, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: T.inkLight };
+
+/** Saldo com o sinal visível quando negativo (`fmtAbs` esconderia o menos). */
+const signed = (amount, currency) => (amount < 0 ? fmtSgnIn(amount, currency) : fmtAbsIn(amount, currency));
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+/** Etiqueta do veredito (Bom / Atenção / Urgente). Veredito neutro não tem etiqueta. */
+function VerdictChip({ verdict, tone }) {
+  const label = VERDICT_LABEL[verdict];
+  if (!label) return null;
+  const colors = BALANCE_TONES[tone];
   return (
-    showNeutralLiveHero ? (
-      <Card style={{ padding: 22 }}>
+    <span
+      data-testid="overview-verdict"
+      style={{ ...G, display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", borderRadius: 999, background: colors.chipBg, color: colors.chipFg, fontSize: 12, fontWeight: 700 }}
+    >
+      <span aria-hidden style={{ width: 7, height: 7, borderRadius: "50%", background: colors.dot }} />
+      {label}
+    </span>
+  );
+}
+
+/** O "?" da barra: explica a marca de hoje. Abre ao passar o mouse, focar ou tocar. */
+function IncomeTip({ text }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span style={{ position: "relative", display: "inline-flex" }}>
+      <button
+        type="button"
+        aria-label="O que é a marca na barra"
+        aria-describedby={open ? "overview-income-tip" : undefined}
+        aria-expanded={open}
+        onClick={() => setOpen((v) => !v)}
+        onMouseEnter={() => setOpen(true)}
+        onMouseLeave={() => setOpen(false)}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        style={{ ...G, width: 20, height: 20, padding: 0, border: `1px solid ${T.borderHov}`, borderRadius: "50%", background: "none", color: T.inkLight, fontSize: 11, fontWeight: 700, cursor: "help" }}
+      >
+        ?
+      </button>
+      {open ? (
+        <span
+          id="overview-income-tip"
+          role="tooltip"
+          style={{ ...G, position: "absolute", left: "50%", bottom: 28, transform: "translateX(-50%)", width: 260, padding: "10px 12px", borderRadius: 10, background: T.ink, color: T.darkText, fontSize: 12, lineHeight: 1.5, boxShadow: T.lg, zIndex: 5 }}
+        >
+          {text}
+        </span>
+      ) : null}
+    </span>
+  );
+}
+
+/** Saldo total: um número, ou um saldo por moeda (nunca uma soma entre moedas). */
+function BalanceTotal({ vm }) {
+  const { accountBalances, isMobile } = vm;
+  const list = accountBalances.list;
+  const size = isMobile ? "2.6rem" : "3.25rem";
+  if (!list || list.length === 0) {
+    return <div style={{ ...MONEY, fontWeight: 600, fontSize: size, lineHeight: 1, letterSpacing: "-0.03em", color: T.ink }}>{UNKNOWN_MONEY}</div>;
+  }
+  const rowSize = list.length > 1 ? (isMobile ? "1.8rem" : "2.1rem") : size;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      {list.map(({ currency, amount }) => (
+        <div
+          key={currency}
+          data-testid={`overview-balance-${currency}`}
+          style={{ ...MONEY, fontWeight: 600, fontSize: rowSize, lineHeight: 1.05, letterSpacing: "-0.03em", color: amount < 0 ? T.red : T.ink }}
+        >
+          {signed(amount, currency)}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function AccountRow({ account, last }) {
+  const negative = typeof account.balance === "number" && account.balance < 0;
+  return (
+    <li
+      data-testid="overview-account-row"
+      style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderTop: `1px solid ${T.grayLight}`, borderBottom: last ? `1px solid ${T.grayLight}` : undefined }}
+    >
+      <span style={{ ...G, flex: 1, minWidth: 0, fontSize: 14, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+        {account.name}
+        {account.institution ? <span style={{ color: T.inkGhost }}> · {account.institution}</span> : null}
+      </span>
+      <span style={{ ...MONEY, fontSize: 14, fontWeight: 600, color: negative ? T.red : T.ink }}>
+        {typeof account.balance === "number" ? signed(account.balance, account.currency) : UNKNOWN_MONEY}
+      </span>
+    </li>
+  );
+}
+
+/** "Soma de N contas" e a lista das contas que entram no total. */
+function AccountsList({ vm }) {
+  const { accountBalances } = vm;
+  const { count, rows, list } = accountBalances;
+  const currencies = list?.length ?? 0;
+  let caption = null;
+  if (count > 0) {
+    caption = currencies > 1 ? `${plural(count, "conta", "contas")} em ${currencies} moedas` : `Soma de ${plural(count, "conta", "contas")}`;
+  }
+  return (
+    <>
+      {caption ? <div data-testid="overview-accounts-caption" style={{ ...G, fontSize: 13, color: T.inkLight }}>{caption}</div> : null}
+      {rows.length > 0 ? (
+        <ul data-testid="overview-accounts" style={{ listStyle: "none", margin: 0, padding: 0, maxWidth: 380 }}>
+          {rows.map((a, i) => <AccountRow key={a.id} account={a} last={i === rows.length - 1} />)}
+        </ul>
+      ) : null}
+    </>
+  );
+}
+
+/** Entrou · Saiu · Resultado do período — a única vez que aparecem na tela. */
+function PeriodStats({ vm }) {
+  const { fmtAbs, fmtSgn, inc, exp, balance, totalsKnown, periodHasToday, periodInOneMonth, statementMonth, kpiPeriodPhrase, isPeriodWithoutActivity } = vm;
+  const monthLabel = `${statementMonth.charAt(0).toUpperCase()}${statementMonth.slice(1)}`;
+  const heading = periodHasToday && periodInOneMonth ? `${monthLabel} até hoje` : kpiPeriodPhrase;
+  const resultLabel = periodInOneMonth ? "Resultado do mês" : "Resultado do período";
+  const stat = (label, value, color = T.ink, testId) => (
+    <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+      <span style={{ ...G, fontSize: 13, color: T.inkLight }}>{label}</span>
+      <span data-testid={testId} style={{ ...MONEY, fontSize: 22, fontWeight: 600, color }}>{value}</span>
+    </div>
+  );
+  return (
+    <>
+      <div style={LABEL}>{heading}</div>
+      {isPeriodWithoutActivity ? (
+        <div data-testid="overview-no-activity" style={{ ...G, fontSize: 14, lineHeight: 1.5, color: T.inkLight }}>
+          Ainda sem lançamentos neste período. Entradas e saídas aparecem aqui assim que você registrar.
+        </div>
+      ) : (
+        <div data-testid="dashboard-headline-resultado" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12 }}>
+          {stat("Entrou", totalsKnown ? fmtAbs(inc) : UNKNOWN_MONEY, T.ink, "overview-entrou")}
+          {stat("Saiu", totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY, T.ink, "overview-saiu")}
+          {stat(
+            resultLabel,
+            !totalsKnown ? UNKNOWN_MONEY : balance === 0 ? fmtAbs(0) : fmtSgn(balance),
+            totalsKnown && balance < 0 ? T.red : T.ink,
+            "overview-resultado",
+          )}
+        </div>
+      )}
+    </>
+  );
+}
+
+/**
+ * "R$ X de R$ <renda> da sua renda": a barra segue o TOM DO RITMO (verde / âmbar / vermelho),
+ * que mede gasto contra previsto — não a cor do card, que mede o saldo. A marca é o previsto
+ * até hoje. Sem renda no perfil, o convite para informá-la.
+ */
+function IncomeBar({ vm }) {
+  const { fmtAbs, exp, totalsKnown, monthlyIncome, pace, paceTone, periodInOneMonth, onNav } = vm;
+  if (monthlyIncome === null || monthlyIncome <= 0) {
+    return (
+      <div data-testid="overview-income-invite" style={{ ...G, fontSize: 14, color: T.inkMid }}>
+        <button
+          type="button"
+          onClick={() => onNav("profile")}
+          style={{ ...G, padding: 0, border: "none", background: "none", color: T.blue, fontSize: 14, fontWeight: 600, cursor: "pointer" }}
+        >
+          Informe sua renda
+        </button>
+        {" "}para ver quanto dela você já gastou.
+      </div>
+    );
+  }
+  // A régua é mensal: um período que cruza meses não tem renda definida.
+  if (!periodInOneMonth) return null;
+  const periodIncome = pace?.periodIncome ?? monthlyIncome;
+  const fillPct = pace && totalsKnown ? Math.min(100, Math.max(0, (exp / periodIncome) * 100)) : 0;
+  const markPct = pace ? Math.min(100, Math.max(0, (pace.expected / pace.periodIncome) * 100)) : null;
+  const tip = pace
+    ? `Renda é o valor mensal que você informou no perfil. A marca na barra mostra quanto teria saído até hoje se você gastasse por igual todos os dias: ${fmtAbs(pace.expected)}.`
+    : "Renda é o valor mensal que você informou no perfil.";
+  return (
+    <div data-testid="overview-income-bar" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={{ ...G, display: "flex", alignItems: "center", gap: 6, fontSize: 14, color: T.inkMid, flexWrap: "wrap" }}>
+        <span>
+          <b style={{ color: T.ink, ...MONEY }}>{totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY}</b> de <span style={MONEY}>{fmtAbs(periodIncome)}</span> da sua renda
+        </span>
+        <IncomeTip text={tip} />
+      </div>
+      <div style={{ position: "relative", height: 10, borderRadius: 999, background: T.grayLight }}>
+        <div
+          data-testid="overview-income-fill"
+          data-tone={paceTone ?? "none"}
+          style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${fillPct}%`, borderRadius: 999, background: paceTone ? RHYTHM_COLORS[paceTone] : T.inkFaint, transition: "width 0.6s" }}
+        />
+        {markPct === null ? null : (
+          <div data-testid="overview-income-mark" aria-hidden style={{ position: "absolute", left: `${markPct}%`, top: -4, width: 2, height: 18, background: T.ink }} />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Seção "card principal": veredito, Saldo total, contas e Entrou · Saiu · Resultado, com o
+ * degradê do TOM DO SALDO. Sem botões de ação no computador (a ação vive ao lado da frase do
+ * topo); no celular a ação do estado entra aqui, no fim do card.
+ */
+export function MainCard({ vm }) {
+  const { isMobile, tone, verdict, statement, reserve, onNav, apiFailedNoSummary } = vm;
+  const colors = BALANCE_TONES[tone] ?? BALANCE_TONES.neutral;
+  const { run, pending, error } = useOverviewAction(vm);
+  const gradient = tone === "neutral" ? T.surface : `radial-gradient(120% 160% at 0% 0%, ${colors.gradient} 0%, ${T.surface} 55%)`;
+
+  return (
+    <Card
+      data-testid="dashboard-main-card"
+      data-tone={tone}
+      style={{
+        padding: isMobile ? 16 : "24px 28px",
+        borderRadius: 16,
+        background: gradient,
+        display: "grid",
+        gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fit, minmax(320px, 1fr))",
+        gap: isMobile ? 18 : 28,
+        position: "relative",
+        zIndex: 1,
+      }}
+    >
+      <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
+        <div><VerdictChip verdict={verdict} tone={tone} /></div>
+        <div data-testid="dashboard-headline-saldo-conta" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+          <div style={LABEL}>Saldo total</div>
+          <BalanceTotal vm={vm} />
+          <AccountsList vm={vm} />
+        </div>
+        <GoalReserveBreakdown view={reserve} />
+        <button
+          type="button"
+          onClick={() => onNav("planning", { area: "simulator" })}
+          style={{ ...G, alignSelf: "flex-start", marginTop: 4, padding: 0, border: "none", background: "none", color: T.blue, fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+        >
+          Projeção do mês →
+        </button>
+      </div>
+
+      <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0, borderLeft: isMobile ? "none" : `1px solid ${T.border}`, paddingLeft: isMobile ? 0 : 28, borderTop: isMobile ? `1px solid ${T.border}` : "none", paddingTop: isMobile ? 14 : 0 }}>
         {apiFailedNoSummary ? (
-          <>
-            <div style={{ fontSize: 28, marginBottom: 10, lineHeight: 1 }}>⚠️</div>
-            <div style={{ ...G, fontSize: 16, fontWeight: 800, color: T.ink, marginBottom: 8 }}>Dados do mês indisponíveis</div>
-            <div style={{ ...G, fontSize: 13, color: T.inkMid, lineHeight: 1.6, marginBottom: 18 }}>
-              Não foi possível buscar o resumo na API. Verifique a conexão ou tente de novo em instantes.
-            </div>
-            {/* O saldo em conta vem de outro endpoint. Se ELE respondeu, é o único
-                número confiável da tela neste estado — esconder seria desperdiçar
-                a independência das fontes que a #S2 introduziu de propósito. */}
-            {accountHeadline.available ? (
-              <div data-testid="dashboard-headline-saldo-conta" style={{ borderTop: `1px solid ${T.border}`, paddingTop: 14, marginBottom: 18 }}>
-                <div style={{ ...G, fontSize: 11, fontWeight: 700, color: T.inkMid, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>
-                  {accountHeadline.label ?? "Saldo em conta"}
-                  {accountHeadline.tooltip ? <InfoTip width={280} text={accountHeadline.tooltip} /> : null}
-                </div>
-                <div style={{ ...MONEY, fontWeight: 600, fontSize: isMobile ? "2rem" : "2.35rem", lineHeight: 1.05, color: accountHeadline.negative ? T.red : T.ink, letterSpacing: "-1px", marginBottom: 4 }}>
-                  {accountHeadline.value}
-                </div>
-                <AccountBalancesNote prefix={accountHeadline.notePrefix} accountCount={accountHeadline.accountCount} isMobile={isMobile} organizationId={organizationId} refreshKey={transactionsRefreshToken} />
-                <GoalReserveBreakdown view={reserve} />
-              </div>
-            ) : null}
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              <button
-                type="button"
-                onClick={() => refetch()}
-                style={{
-                  ...G,
-                  background: T.ink,
-                  color: "#fff",
-                  border: "none",
-                  borderRadius: 11,
-                  padding: "11px 22px",
-                  fontSize: 13,
-                  fontWeight: 700,
-                  cursor: "pointer",
-                }}
-              >
-                Tentar novamente
-              </button>
-              <button
-                type="button"
-                onClick={onNewTx}
-                style={{
-                  ...G,
-                  background: "none",
-                  color: T.inkMid,
-                  border: `1px solid ${T.border}`,
-                  borderRadius: 11,
-                  padding: "11px 22px",
-                  fontSize: 13,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                }}
-              >
-                + Nova transação
-              </button>
-            </div>
-          </>
+          <div role="status" style={{ ...G, fontSize: 14, lineHeight: 1.55, color: T.inkMid }}>
+            <b style={{ color: T.ink }}>Dados do mês indisponíveis</b>
+            <div>Não foi possível buscar o resumo na API. Verifique a conexão ou tente de novo em instantes.</div>
+          </div>
         ) : (
           <>
-            {/* Mesmo sem resumo do período (backend fora) ou sem lançamento
-                algum, "quanto eu tenho" continua tendo resposta: o saldo em
-                conta vem de outro endpoint. Antes da opção D esse número vivia
-                num KPI que sobrevivia à queda do resumo; ao subir para o
-                headline ele precisa sobreviver aqui também, senão a tela mais
-                degradada é justamente a que esconde o único dado que ela tem. */}
-            <div data-testid="dashboard-headline-saldo-conta" style={{ marginBottom: 18 }}>
-              <div style={{ ...G, fontSize: 11, fontWeight: 700, color: T.inkMid, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>
-                {accountHeadline.label ?? "Saldo em conta"}
-                {accountHeadline.tooltip ? <InfoTip width={280} text={accountHeadline.tooltip} /> : null}
-              </div>
-              <div style={{ ...MONEY, fontWeight: 600, fontSize: isMobile ? "2rem" : "2.35rem", lineHeight: 1.05, color: accountHeadline.negative ? T.red : T.ink, letterSpacing: "-1px", marginBottom: 4 }}>
-                {accountHeadline.value}
-              </div>
-              <AccountBalancesNote prefix={accountHeadline.notePrefix} accountCount={accountHeadline.accountCount} isMobile={isMobile} organizationId={organizationId} refreshKey={transactionsRefreshToken} />
-              <GoalReserveBreakdown view={reserve} />
-            </div>
-            <div style={{ ...G, fontSize: 11, fontWeight: 700, color: T.inkLight, textTransform: "uppercase", letterSpacing: "0.08em", marginBottom: 6 }}>{kpiPeriodPhrase}</div>
-            <div style={{ ...G, fontSize: 13, color: T.inkMid, marginBottom: 18, lineHeight: 1.55 }}>
-              Nenhum lançamento neste mês. Sem receitas nem despesas no período — registre uma transação ou configure recorrências para ver saldo e ritmo aqui.
-            </div>
-            <div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-              <button
-                type="button"
-                onClick={onNewTx}
-                style={{
-                  ...G,
-                  background: T.ink,
-                  color: "#fff",
-                  border: "none",
-                  borderRadius: 11,
-                  padding: "11px 22px",
-                  fontSize: 13,
-                  fontWeight: 700,
-                  cursor: "pointer",
-                }}
-              >
-                + Nova transação
-              </button>
-              <button
-                type="button"
-                onClick={() => onNav("recurring")}
-                style={{
-                  ...G,
-                  background: "none",
-                  color: T.inkMid,
-                  border: `1px solid ${T.border}`,
-                  borderRadius: 11,
-                  padding: "11px 22px",
-                  fontSize: 13,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                }}
-              >
-                Recorrências
-              </button>
-            </div>
+            <PeriodStats vm={vm} />
+            <IncomeBar vm={vm} />
           </>
         )}
-      </Card>
-    ) : (
-      <Card style={{ padding: isMobile ? 14 : 22 }}>
-        {/* issue #87 — CORREÇÃO: revisão adversarial mediu layout real (Chromium
-            headless, 360-412px) e mostrou que esta linha (selo de humor +
-            saudação + chip da régua) NÃO estourava o card antes deste ajuste —
-            ela só se espremia (a pílula da régua quebrava feio em duas linhas).
-            O estouro de verdade estava na legenda da composição, mais abaixo
-            (ver comentário perto de `compositionSlices.map`). `flexWrap: "wrap"`
-            aqui segue valendo por estética — evita a pílula feia — mas não é o
-            que fecha a #87. */}
-        <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 12, flexWrap: "wrap" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 5, background: mood.badgeBg, color: mood.badgeColor, borderRadius: 9999, padding: "3px 10px", fontSize: 11, fontWeight: 700, border: `1px solid ${mood.insightBorder}`, transition: "all 0.8s" }}>
-            <MoodIcon size={10} /> {mood.label}
+        {/* No celular a frase do topo some e a ação do estado vem para cá. O aviso que ela
+            resolve é do card de avisos (#376): a ação entra logo abaixo dele. */}
+        {isMobile && statement?.action ? (
+          <div data-testid="overview-mobile-action" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+            <StatementAction action={statement.action} tone={tone} onRun={run} pending={pending} fullWidth />
+            {error ? <div role="alert" style={{ ...G, fontSize: 12, color: T.red }}>{error}</div> : null}
           </div>
-          <span style={{ ...S, fontSize: 13, fontWeight: 600, color: mood.kicker, transition: "color 0.18s" }}>
-            {moodGreetingText}
-          </span>
-          {/* A régua do ritmo, que a tela não mostrava: o percentual do período
-              só aparecia no rodapé do card de Ritmo e o de gasto, em lugar
-              nenhum. Sem o par não há como reconstruir por que a tela está na
-              cor que está.
-
-              Enquanto a base (receita, ou renda declarada no período corrente
-              antes de o salário cair — ver periodYardstick) ≥ despesas, este
-              par é exatamente o que `calcMood` compara, porque aí
-              `envelope === base`. Quando a despesa passa a base os dois
-              divergem: o humor satura (envelope vira `exp`, o ratio trava) e o
-              chip continua contando a verdade, acima de 100%. */}
-          {spentOfIncomePct === null ? null : (
-          <span
-            data-testid="dashboard-regua-ritmo"
-            style={{ ...G, display: "inline-flex", alignItems: "center", gap: 6, background: T.grayLight, borderRadius: 9999, padding: "3px 11px" }}
-          >
-            <span style={{ ...MONEY, fontSize: 11, fontWeight: 700, color: spentOfIncomePct > 100 ? T.red : T.ink }}>{spentOfIncomePct}%</span>
-            <span style={{ fontSize: 11, color: T.inkLight }}>{measuresAgainstDeclared ? "da renda declarada" : "da receita gasta"}</span>
-            <span style={{ color: T.border }}>·</span>
-            <span style={{ ...MONEY, fontSize: 11, fontWeight: 700, color: T.ink }}>{timePct}%</span>
-            <span style={{ fontSize: 11, color: T.inkLight }}>do período</span>
-          </span>
-          )}
-        </div>
-
-        {/* Opção D: o saldo em conta assume o corpo principal e o resultado do
-            período fica ao lado, menor. Os dois são corretos, mas respondem a
-            perguntas diferentes — e quem abre a Visão Geral está perguntando
-            "quanto eu tenho". Medido em produção: R$ 9.992,73 em 3,3rem ao lado
-            de R$ 315,57 de saldo real, num KPI de corpo 20.
-
-            O saldo em conta fica em `T.ink`, NÃO na cor do humor: a cor da faixa
-            descreve o ritmo do período, e pintar com ela um número que não é do
-            período é o que fazia o laranja parecer um veredito sobre o caixa. */}
-        <div style={{ display: "flex", alignItems: "flex-end", gap: isMobile ? 16 : 30, flexWrap: "wrap", marginBottom: 18 }}>
-          <div data-testid="dashboard-headline-saldo-conta" style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-            <div style={{ ...G, display: "flex", alignItems: "center", gap: 6 }}>
-              <span style={{ fontSize: 11, fontWeight: 700, color: T.inkMid, textTransform: "uppercase", letterSpacing: "0.08em" }}>
-                {accountHeadline.label ?? "Saldo em conta"}
-              </span>
-              <InfoTip width={280} text={accountHeadline.tooltip ?? SALDO_EM_CONTA_TOOLTIP} />
-            </div>
-            <div
-              style={{ ...MONEY, fontWeight: 600, fontSize: isMobile ? "2.2rem" : "3.3rem", lineHeight: 1.02, color: accountHeadline.negative ? T.red : T.ink, letterSpacing: "-1px" }}
-            >
-              {accountHeadline.value}
-            </div>
-            <AccountBalancesNote as="span" prefix={accountHeadline.notePrefix} accountCount={accountHeadline.accountCount} isMobile={isMobile} organizationId={organizationId} refreshKey={transactionsRefreshToken} inlineContainer={balancesSlot} />
-            <GoalReserveBreakdown view={reserve} />
-          </div>
-
-          {isMobile ? null : (
-            <div style={{ width: 1, alignSelf: "stretch", background: T.border, marginBottom: 4 }} />
-          )}
-
-          <div data-testid="dashboard-headline-resultado" style={{ display: "flex", flexDirection: "column", gap: 4, paddingBottom: 4 }}>
-            <span style={{ ...G, fontSize: 11, fontWeight: 700, color: T.inkMid, textTransform: "uppercase", letterSpacing: "0.08em" }}>
-              Resultado do período
-            </span>
-            {/* `fmtAbs` aplica Math.abs, então um resultado negativo renderizava
-                idêntico a um positivo. Na `main` o sinal sobrevivia no KPI
-                "Saldo do período" (seta vermelha, "resultado negativo") — que
-                esta PR removeu ao subir o número para cá. A cor não salva: ela
-                é do humor, que mede ritmo, não sinal. */}
-            <div
-              style={{ ...MONEY, fontWeight: 600, fontSize: isMobile ? "1.6rem" : "2rem", lineHeight: 1.05, color: balance < 0 ? T.red : mood.headlineColor, transition: "color 0.8s", letterSpacing: "-0.5px" }}
-            >
-              {balance < 0 ? fmtSgn(balance) : fmtAbs(balance)}
-            </div>
-            <div style={{ ...G, display: "flex", alignItems: "center", gap: 6 }}>
-              <span style={{ fontSize: 12, color: T.inkMid }}>receitas − despesas</span>
-              <InfoTip
-                width={280}
-                text={
-                  "Receitas no período: " +
-                  fmtAbs(inc) +
-                  "\nDespesas no período: " +
-                  fmtAbs(exp) +
-                  "\nResultado: " +
-                  fmtAbs(balance) +
-                  (committedToCome > 0
-                    ? "\nComprometido a vencer: " + fmtAbs(committedToCome)
-                    : "")
-                }
-              />
-            </div>
-          </div>
-        </div>
-        {/* Saldo por conta (desktop) expande AQUI, abaixo da linha inteira: dentro
-            da coluna do saldo ele empurraria o "Resultado do período" e o
-            divisor para baixo (a linha alinha pelo fim). */}
-        <div ref={setBalancesSlot} data-testid="dashboard-balances-slot" />
-
-        <div data-testid="dashboard-composicao">
-          <div style={{ ...G, display: "flex", justifyContent: "space-between", marginBottom: 6 }}>
-            <span style={{ fontSize: 11, color: T.inkMid }}>{barIsIncomeSplit ? "Para onde foram as receitas do período" : "Gastos e compromissos do período"}</span>
-            <span data-testid="dashboard-composicao-total" style={{ ...MONEY, fontSize: 12, fontWeight: 700, color: T.ink }}>
-              {fmtAbs(barTotal)}
-            </span>
-          </div>
-          <div style={{ height: 7, background: T.grayLight, borderRadius: 99, overflow: "hidden", display: "flex" }}>
-            <div style={{ width: `${(usedAmt / barTotal) * 100}%`, background: T.inkFaint, transition: "width 0.6s" }} />
-            <div style={{ width: `${(committedToCome / barTotal) * 100}%`, background: mood.bar, opacity: 0.4, transition: "width 0.6s, background 0.8s" }} />
-            {barIsIncomeSplit ? <div style={{ flex: 1, background: mood.bar, transition: "background 0.18s" }} /> : null}
-          </div>
-          {/* issue #87 — CAUSA REAL do estouro horizontal: esta legenda (3
-              fatias, cada uma com bolinha + rótulo + valor monoespaçado) não
-              tinha `flexWrap`. Com valores do dia a dia e o rótulo mais longo
-              ("Sobra depois das recorrências"), o `min-content` da linha passa
-              de 380px contra ~330-360px disponíveis a 360-390px de viewport.
-              Como o card vive numa coluna de grid `1fr` no mobile, o mínimo
-              automático da coluna É o `min-content` dos filhos — então o CARD
-              INTEIRO trava nessa largura e o scroller (`overflowX: hidden`) do
-              shell corta o que sobra, inclusive o valor da última fatia.
-              Acontece sempre que há projeção de recorrências (caso normal).
-              `flexWrap: "wrap"` + `rowGap` deixa cada fatia cair pra própria
-              linha em vez de esticar o card. */}
-          <div
-            data-testid="dashboard-composicao-legenda"
-            style={{ ...G, display: "flex", gap: 14, rowGap: 6, marginTop: 7, flexWrap: "wrap" }}
-          >
-            {compositionSlices.map(({ label, color, value, opacity }) => (
-              <div key={label} style={{ display: "flex", alignItems: "center", gap: 5 }}>
-                <div style={{ width: 7, height: 7, borderRadius: 2, background: color, opacity, transition: "background 0.18s", flexShrink: 0 }} />
-                <span style={{ fontSize: 11, color: T.inkMid }}>{label}</span>
-                <span
-                  style={{ ...MONEY, fontSize: 11, color: T.inkMid, fontWeight: 600 }}
-                  data-testid={label === "Comprometido a vencer" ? "dashboard-composicao-comprometido" : undefined}
-                >
-                  {value}
-                </span>
-              </div>
-            ))}
-          </div>
-        </div>
-      </Card>
-    )
+        ) : null}
+      </div>
+    </Card>
   );
 }

@@ -15,7 +15,7 @@ export async function waitForDashboardSummary(page: Page): Promise<void> {
     .catch(() => undefined);
 
   const alreadyLoadedPromise = expect(
-    page.getByTestId("dashboard-kpi-receitas").locator("> div").nth(1),
+    page.getByTestId("overview-entrou"),
   )
     .not.toHaveText("—", { timeout: 45_000 })
     .catch(() => undefined);
@@ -44,31 +44,17 @@ export async function selectDashboardPreset(
 export async function expectKpiCard(page: Page, titleRx: RegExp, value: string): Promise<void> {
   const src = titleRx.source;
   if (src.startsWith("^Receitas")) {
-    await expect(page.getByTestId("dashboard-kpi-receitas").locator("> div").nth(1)).toHaveText(value);
+    // A fileira de KPIs saiu (#369): "Entrou" e "Saiu" vivem dentro do card principal.
+    await expect(page.getByTestId("overview-entrou")).toHaveText(value);
     return;
   }
   if (src.startsWith("^Despesas")) {
-    await expect(page.getByTestId("dashboard-kpi-despesas").locator("> div").nth(1)).toHaveText(value);
+    await expect(page.getByTestId("overview-saiu")).toHaveText(value);
     return;
   }
   const title = page.getByText(titleRx).first();
   await expect(title).toBeVisible();
   await expect(title.locator("..").getByText(value, { exact: true })).toBeVisible();
-}
-
-/**
- * O "comprometido" passou a ser lido no KPI, não na legenda da barra.
- *
- * A legenda só renderiza quando o endpoint de projeção respondeu e desaparece em
- * período encerrado; o número nela é o íntegro (só a LARGURA da fatia é clampada).
- * O KPI existe nos dois regimes: período aberto mostra o que ainda vai vencer;
- * período fechado mostra o comprometido DO período (`recurring_in_period`), porque
- * num mês encerrado "a vencer" não quer dizer nada. Por isso as asserções vão nele.
- */
-export async function expectComprometido(page: Page, value: string): Promise<void> {
-  await expect(
-    page.getByTestId("dashboard-kpi-comprometido").locator("> div").nth(1),
-  ).toHaveText(value);
 }
 
 function pad2(n: number): string {

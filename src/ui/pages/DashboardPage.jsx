@@ -1,13 +1,11 @@
 import React from "react";
 import { T } from "../tokens";
 import { G } from "../typography";
-import { Breadcrumb, PageTitle } from "../components/primitives";
 import { useDashboardModel } from "../features/dashboard/useDashboardModel.js";
 import { DashboardPeriodSelector } from "../features/dashboard/DashboardPeriodSelector.jsx";
 import { DashboardAlerts } from "../features/dashboard/DashboardAlerts.jsx";
 import { MainCard } from "../features/dashboard/MainCard.jsx";
-import { InsightCard } from "../features/dashboard/InsightCard.jsx";
-import { KpiSection } from "../features/dashboard/KpiSection.jsx";
+import { OverviewHeader } from "../features/dashboard/OverviewHeader.jsx";
 import { RhythmSection } from "../features/dashboard/RhythmSection.jsx";
 import { WhereItWentSection } from "../features/dashboard/WhereItWentSection.jsx";
 import { RecentTransactionsSection } from "../features/dashboard/RecentTransactionsSection.jsx";
@@ -48,12 +46,7 @@ export function DashboardPage({
   const twoCols = isMobile ? "1fr" : "1fr 300px";
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18, position: "relative" }}>
-      <div style={{ position: "absolute", inset: 0, background: model.showNeutralLiveHero ? T.bg : model.mood.bgFx, pointerEvents: "none", zIndex: 0, transition: "background 0.18s" }} />
-
-      <div style={{ position: "relative", zIndex: 1, paddingTop: 4 }}>
-        <Breadcrumb label="Início" />
-        <PageTitle sans="Visão" serif="Geral" />
-      </div>
+      <OverviewHeader vm={vm} />
 
       <DashboardAlerts vm={vm} />
 
@@ -80,12 +73,9 @@ export function DashboardPage({
         </div>
       </div>
 
-      <div style={{ ...anim(0.06), display: "grid", gridTemplateColumns: twoCols, gap: 14, position: "relative", zIndex: 1 }}>
+      <div style={{ ...anim(0.06), position: "relative", zIndex: 1 }}>
         <MainCard vm={vm} />
-        <InsightCard vm={vm} />
       </div>
-
-      <KpiSection vm={vm} />
 
       <div style={{ ...anim(0.14), display: "grid", gridTemplateColumns: twoCols, gap: 14, position: "relative", zIndex: 1, alignItems: "stretch" }}>
         <RhythmSection vm={vm} />

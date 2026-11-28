@@ -209,9 +209,9 @@ describe("DashboardPage — cada linha na moeda dela (BUG-05)", () => {
   });
 });
 
-/* QA display-and-pagination BUG-03/BUG-04: com 1.235 lançamentos e gastos acima do ritmo, a Visão Geral
-   escrevia "1235 lançamentos no período" e "R$ 1063 acima do ritmo" (agora o balão do gráfico; sem milhar e sem centavos). */
-describe("DashboardPage — contagem com milhar e ritmo com as casas da moeda", () => {
+/* QA display-and-pagination BUG-04: valores do card com as casas da moeda (nunca um inteiro cru
+   como "R$ 1063") e o milhar do idioma, em qualquer moeda base. */
+describe("DashboardPage — valores do card com milhar e casas da moeda", () => {
   it.each([
     ["BRL", "R\\$"],
     ["USD", "US\\$"],
@@ -221,11 +221,12 @@ describe("DashboardPage — contagem com milhar e ritmo com as casas da moeda", 
       baseCurrency: code,
       summary: { ...defaultSummary(), total_income: 30000, total_expenses: 29876.54, balance: 123.46, total_transactions: 1235 },
     });
-    const { container } = renderDash();
-    await vi.waitFor(() => expect(container.textContent).toContain("1.235 lançamentos no período"));
-    expect(container.textContent).not.toMatch(/1235 lançamentos/);
+    renderDash();
+    await vi.waitFor(() => expect(screen.getByTestId("overview-saiu").textContent).toMatch(new RegExp(`^${symbol} 29\\.876,54$`)));
+    expect(screen.getByTestId("overview-entrou").textContent).toMatch(new RegExp(`^${symbol} 30\\.000,00$`));
+    expect(screen.getByTestId("overview-resultado").textContent).toMatch(new RegExp(`^\\+${symbol} 123,46$`));
+    // O balão do gráfico também escreve as casas da moeda, sem inteiro cru (#372).
     await vi.waitFor(() => expect(screen.getByTestId("rhythm-label-spent").textContent).toMatch(new RegExp(`^Gasto ${symbol} \\d{1,3}(\\.\\d{3})*,\\d{2}$`)));
-    // Nada de inteiro cru (o defeito): "Gasto R$ 29876".
     expect(screen.getByTestId("rhythm-label-spent").textContent).not.toMatch(/ \d{4,}$/);
   });
 });

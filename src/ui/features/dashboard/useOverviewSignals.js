@@ -1,0 +1,88 @@
+import { useCallback, useEffect, useState } from "react";
+import { listCreditCards, getCurrentCreditCardInvoice, getCreditCardInvoice } from "../../../api/creditCards";
+import { getOverviewAlerts, pickBudgetNearLimit } from "../../../api/overviewAlerts";
+import { getTransactionsSummary } from "../../../api/transactions";
+
+const EMPTY = { budgetAlert: null, incomeToday: null, dueInvoice: null };
+
+/**
+ * Os sinais "de hoje" que escolhem a frase do topo da Visão Geral. São independentes
+ * do período do seletor (a frase fala de HOJE) e cada um falha sozinho: a falta de um
+ * só tira a sua linha da tabela, nunca derruba a tela nem vira zero.
+ *
+ *  - `budgetAlert`: aviso "orçamento ≥ 80%" (`GET /v1/overview/alerts`);
+ *  - `incomeToday`: receita que entrou hoje (resumo de transações do dia), `null` se não leu;
+ *  - `dueInvoice`: fatura atual de algum cartão que vence hoje e ainda não foi paga.
+ *
+ * `today` é a data LOCAL ("YYYY-MM-DD"); `refreshKey` sobe a cada transação salva.
+ */
+export function useOverviewSignals({ organizationId, enabled = true, today, refreshKey = 0 }) {
+  const [state, setState] = useState(EMPTY);
+  const [version, setVersion] = useState(0);
+  const reload = useCallback(() => setVersion((v) => v + 1), []);
+
+  useEffect(() => {
+    if (!enabled || !organizationId || !today) {
+      setState(EMPTY);
+      return undefined;
+    }
+    let cancelled = false;
+
+    const readAlerts = () =>
+      getOverviewAlerts(organizationId, today).then(pickBudgetNearLimit);
+
+    const readIncomeToday = () =>
+      getTransactionsSummary({ organization_id: organizationId, date_start: today, date_end: today }).then(
+        (s) => (typeof s?.total_income === "number" ? s.total_income : null),
+      );
+
+    const readDueInvoice = async () => {
+      const cards = await listCreditCards(organizationId);
+      // A fatura "atual" é a ABERTA; a que vence hoje costuma ser a FECHADA (mês do fechamento
+      // = o de hoje ou o anterior). Lê as três e procura qualquer não paga que vence hoje.
+      const [ty, tm] = today.split("-").map(Number);
+      const prev = tm === 1 ? { y: ty - 1, m: 12 } : { y: ty, m: tm - 1 };
+      const safe = (promise, c) => promise.then((inv) => ({ card: c, invoice: inv })).catch(() => ({ card: c, invoice: null }));
+      const invoices = (
+        await Promise.all(
+          (cards || []).flatMap((c) => [
+            safe(getCurrentCreditCardInvoice(c.id, organizationId, { emptyAsNull: true }), c),
+            safe(getCreditCardInvoice(c.id, ty, tm, organizationId, { emptyAsNull: true }), c),
+            safe(getCreditCardInvoice(c.id, prev.y, prev.m, organizationId, { emptyAsNull: true }), c),
+          ]),
+        )
+      );
+      const due = invoices.find(
+        (row) => row.invoice && row.invoice.due_date === today && row.invoice.status !== "paid",
+      );
+      if (!due) return null;
+      const { card, invoice } = due;
+      const [invYear, invMonth] = String(invoice.month).split("-").map(Number);
+      return {
+        cardId: card.id,
+        cardName: card.description || [card.brand, card.last4 ? `••${card.last4}` : ""].filter(Boolean).join(" "),
+        amount: invoice.total_amount,
+        currency: card.currency ?? null,
+        status: invoice.status,
+        year: invYear,
+        month: invMonth,
+      };
+    };
+
+    Promise.allSettled([readAlerts(), readIncomeToday(), readDueInvoice()]).then(
+      ([alertsRes, incomeRes, invoiceRes]) => {
+        if (cancelled) return;
+        setState({
+          budgetAlert: alertsRes.status === "fulfilled" ? alertsRes.value : null,
+          incomeToday: incomeRes.status === "fulfilled" ? incomeRes.value : null,
+          dueInvoice: invoiceRes.status === "fulfilled" ? invoiceRes.value : null,
+        });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [enabled, organizationId, today, refreshKey, version]);
+
+  return { ...state, reload };
+}

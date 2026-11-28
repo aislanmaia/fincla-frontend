@@ -320,6 +320,14 @@ export default function App() {
     },
     [openTxModal, setModalPreConfig],
   );
+  /** Visão Geral: "Registrar receita" pede `{ tipo: "receita" }`; sem argumento, abre como sempre. */
+  const openNewTxFromDashboard = useCallback(
+    (pre) => {
+      if (pre?.tipo === "receita") setModalPreConfig({ tipo: "receita" });
+      openTxModal();
+    },
+    [openTxModal, setModalPreConfig],
+  );
   /* Transações filtradas em UMA conta (#268): "+ Transação" nasce nessa conta. A
      página avisa o recorte; o resto do app segue abrindo o lançamento na padrão. */
   const [txAccountScope, setTxAccountScope] = useState(null);
@@ -367,7 +375,7 @@ export default function App() {
   };
 
   const pages = {
-    dashboard:    <DashboardPageView onNav={navTo} stateCtrl={stateCtrl} dataMode={dataMode} onboardingData={onboardingData} extraRecs={extraRecs} onNewTx={()=>openTxModal()} organizationId={session.activeOrgId} declaredMonthlyIncome={activeOrganization?.monthly_income ?? null} transactionsRefreshToken={transactionsListVersion} />,
+    dashboard:    <DashboardPageView onNav={navTo} stateCtrl={stateCtrl} dataMode={dataMode} onboardingData={onboardingData} extraRecs={extraRecs} onNewTx={openNewTxFromDashboard} organizationId={session.activeOrgId} declaredMonthlyIncome={activeOrganization?.monthly_income ?? null} transactionsRefreshToken={transactionsListVersion} />,
     rhythm: <RitmoPageView
       onNav={navTo}
       isMobile={isMobile}

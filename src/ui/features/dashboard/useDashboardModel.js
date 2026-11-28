@@ -10,26 +10,28 @@ import { pickCommittedExpenseForDashboard } from "./dashboardRecurringKpi.js";
 import { toAmount, toFiniteNumber } from "../../../api/money";
 import { getRecurringProjection } from "../../../api/recurringSeries";
 import { useReservedSummary } from "../goals/useReservedSummary.js";
+import { useAccountsData } from "../accounts/useAccountsData.js";
+import { useOverviewSignals } from "./useOverviewSignals.js";
+import {
+  balanceTone,
+  balancesByCurrency,
+  greetingFor,
+  hasNegativeBalance,
+  monthName,
+  overviewVerdict,
+  periodRhythm,
+  pickStatement,
+} from "./overviewRules.js";
+import { rhythmTone } from "./overviewThresholds.js";
 import { reserveView } from "../goals/goalReserve.js";
 import {
   formatDashboardKpiPeriodPhrase,
   formatDashboardRangeBadge,
   parseLocalYmd,
   rangeForDashboardPreset,
+  toIsoLocalDate,
 } from "./dashboardDateRange.js";
 import { getDashboardPeriodBootstrap, writeDashboardPeriodToStorage } from "./dashboardPeriodStorage.js";
-
-/** Os dois "saldos" da tela respondem perguntas diferentes; o tooltip é o que
- *  impede o usuário de ler um pelo outro. */
-export const DISPONIVEL_TOOLTIP =
-  "O saldo das suas contas menos o que está reservado nas suas metas. É quanto você " +
-  "pode gastar sem mexer no dinheiro que guardou para elas. O saldo de cada conta " +
-  "continua igual ao do banco.";
-
-export const SALDO_EM_CONTA_TOOLTIP =
-  "Dinheiro que você tem hoje, somando suas contas. Conta só o que já foi pago " +
-  "de fato — compromissos a pagar ainda não entram aqui. Diferente do 'Saldo do " +
-  "período', que é só receitas menos despesas do ciclo escolhido.";
 
 /**
  * Todo o estado derivado da Visão Geral (período, humor, régua, composição, KPIs).
@@ -581,51 +583,6 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     };
   }, [bal, daysLeftInRange, dashboardData.balanceSummary, reserve, projectedToCome, measuresAgainstDeclared, yardstick.base, exp]);
 
-  /**
-   * Saldo em conta no HEADLINE (opção D).
-   *
-   * Deixou de ser o quarto KPI e virou o número principal: a pergunta que traz o
-   * usuário para a Visão Geral é "quanto eu tenho", e a resposta estava em corpo 20
-   * enquanto o resultado do período ocupava 3,3rem. `total_available` ausente NÃO
-   * vira zero — zero é um saldo legítimo e a diferença importa aqui mais que em
-   * qualquer outro lugar da tela.
-   */
-  /** Onde a lista por conta expande no desktop (abaixo da linha saldo/resultado). */
-  const [balancesSlot, setBalancesSlot] = useState(null);
-  const accountHeadline = useMemo(() => {
-    const summaryBalance = dashboardData.balanceSummary;
-    const total = summaryBalance?.total_available;
-    // O controle das contas vem do componente (`AccountBalancesNote`); aqui só o
-    // prefixo e a contagem do resumo — que inclui as contas fora do total, por isso
-    // o rótulo "em N contas" só é afirmado depois da leitura por conta.
-    const accountCount = summaryBalance?.account_count ?? 0;
-    if (reserve) {
-      return {
-        available: true,
-        label: "Disponível para gastar",
-        tooltip: DISPONIVEL_TOOLTIP,
-        negative: reserve.free < 0,
-        value: reserve.free < 0 ? fmtSgn(reserve.free) : fmtAbs(reserve.free),
-        notePrefix: `de ${reserve.total < 0 ? fmtSgn(reserve.total) : fmtAbs(reserve.total)} no total · `,
-        accountCount,
-      };
-    }
-    if (typeof total !== "number") {
-      // Sem total (ex.: moedas sem cotação) o saldo POR CONTA continua alcançável:
-      // é justamente onde o "por moeda" aparece.
-      return summaryBalance && accountCount > 0
-        ? { available: false, value: "—", notePrefix: "total indisponível agora · ", accountCount }
-        : { available: false, value: "—", notePrefix: "Dados indisponíveis", accountCount: 0 };
-    }
-    return {
-      available: true,
-      negative: total < 0,
-      value: total < 0 ? fmtSgn(total) : fmtAbs(total),
-      notePrefix: total < 0 ? "conta negativa · " : "dinheiro disponível hoje · ",
-      accountCount,
-    };
-  }, [dashboardData.balanceSummary, reserve, fmtAbs, fmtSgn]);
-
   const { Icon: MoodIcon, InsightIcon } = mood;
   /**
    * Despesa que o ritmo linear preveria para hoje.
@@ -810,6 +767,100 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     fmtSgn,
   ]);
 
+  // ── Card principal e frase do topo (#369) ─────────────────────────────────────────────
+  // "Hoje" é a data LOCAL. Tudo abaixo é regra pura (`overviewRules.js`); aqui só se liga
+  // cada entrada ao dado que a tela já carrega.
+  const now = new Date();
+  const todayYmd = toIsoLocalDate(now);
+  const signals = useOverviewSignals({
+    organizationId,
+    enabled: apiDataEnabled,
+    today: todayYmd,
+    refreshKey: transactionsRefreshToken,
+  });
+  const accountsData = useAccountsData({
+    organizationId,
+    enabled: apiDataEnabled,
+    refreshKey: transactionsRefreshToken,
+  });
+
+  /**
+   * Saldo total = soma das contas que entram no total (sem cartões), POR MOEDA — duas moedas
+   * nunca viram uma soma. A lista por conta é a fonte; se ela não chegar, o total do resumo
+   * (`getBalanceSummary`, na moeda base) segura o número principal.
+   */
+  const accountBalances = useMemo(() => {
+    const loaded = accountsData.hasLoaded && (accountsData.accounts || []).length > 0;
+    if (loaded) {
+      const included = accountsData.accounts.filter((a) => a.include_in_total);
+      return {
+        list: balancesByCurrency(included),
+        count: included.length,
+        rows: included.map((a) => ({
+          id: a.account_id ?? a.id,
+          name: a.name,
+          institution: a.institution || null,
+          currency: a.currency,
+          balance: a.balance,
+        })),
+      };
+    }
+    const total = dashboardData.balanceSummary?.total_available;
+    if (typeof total === "number" && baseCode) {
+      return {
+        list: [{ currency: baseCode, amount: total }],
+        count: dashboardData.balanceSummary?.account_count ?? 0,
+        rows: [],
+      };
+    }
+    return { list: null, count: dashboardData.balanceSummary?.account_count ?? 0, rows: [] };
+  }, [accountsData.hasLoaded, accountsData.accounts, dashboardData.balanceSummary, baseCode]);
+  const balanceNegative = hasNegativeBalance(accountBalances.list);
+
+  const monthlyIncome = toFiniteNumber(declaredMonthlyIncome);
+  const totalsKnown =
+    Boolean(summary) && summary.total_income != null && summary.total_expenses != null;
+  const periodStartDate = parseLocalYmd(appliedRange.start);
+  const periodEndDate = parseLocalYmd(appliedRange.end);
+  const periodHasToday = appliedRange.start <= todayYmd && todayYmd <= appliedRange.end;
+  const periodInOneMonth = Boolean(
+    periodStartDate &&
+      periodEndDate &&
+      periodStartDate.getFullYear() === periodEndDate.getFullYear() &&
+      periodStartDate.getMonth() === periodEndDate.getMonth(),
+  );
+  // Durante um carregamento o resumo ainda é do período anterior: não se mede o ritmo com ele.
+  const spentKnown = totalsKnown ? exp : null;
+  const pace = dashboardData.isLoading
+    ? null
+    : periodRhythm({
+        spent: spentKnown,
+        monthlyIncome,
+        rangeStart: appliedRange.start,
+        rangeEnd: appliedRange.end,
+        today: now,
+      });
+  // Tom do ritmo sobre a renda MENSAL do perfil — também num recorte parcial; nunca o envelope.
+  const paceTone = pace ? rhythmTone(spentKnown, pace.expected, monthlyIncome) : null;
+  const statementMonth = monthName((periodHasToday ? now : periodStartDate ?? now).getMonth());
+  const wholeMoney = (v) => fmtAbs(Math.round(Math.abs(v))).replace(/[,.]00$/, "");
+  const statement = pickStatement({
+    fmt: { money: (v, currency) => fmtRowAbs(v, currency), whole: wholeMoney },
+    monthName: statementMonth,
+    noActivity: isPeriodWithoutActivity,
+    balances: accountBalances.list,
+    periodIncome: totalsKnown ? inc : null,
+    // Os sinais de hoje (receita, fatura, orçamento) valem em qualquer período; o "até hoje"
+    // do ritmo só tem sentido quando o período contém hoje (o resumo do mês encerrado é da #381).
+    incomeToday: signals.incomeToday,
+    pace: periodHasToday ? pace : null,
+    dueInvoice: signals.dueInvoice,
+    budgetAlert: signals.budgetAlert,
+  });
+  const verdict = overviewVerdict({ statement, balanceNegative, totalsKnown: totalsKnown && accountBalances.list != null });
+  const tone = balanceTone({ balanceNegative, verdict });
+  const greeting = greetingFor(now);
+
   const showEmptyState =
     !organizationId ||
     (!dashboardData.isLoading &&
@@ -826,10 +877,12 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     summary, inc, exp, bal, txCount, apiFailedNoSummary, isPeriodWithoutActivity,
     showNeutralLiveHero, refetch, envelope, measuresAgainstDeclared,
     projectedExpenseByDay, rhythmSafe, day, timePct, spendPct,
-    monthlyIncome: toFiniteNumber(declaredMonthlyIncome),
     mood, moodGreetingText, moodActions, periodBadge, kpiPeriodPhrase,
     committedToCome, usedAmt, barIsIncomeSplit, barTotal, compositionSlices,
-    accountHeadline, balancesSlot, setBalancesSlot, MoodIcon, InsightIcon,
+    MoodIcon, InsightIcon,
     expectedByNow, spentOfIncomePct, insightBody, kpiItems, balance, showEmptyState,
+    // #369
+    now, todayYmd, greeting, signals, accountBalances, balanceNegative, monthlyIncome, totalsKnown,
+    periodHasToday, periodInOneMonth, pace, paceTone, statement, verdict, tone, statementMonth,
   };
 }
