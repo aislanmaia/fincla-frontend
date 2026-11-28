@@ -39,36 +39,36 @@ export function useOverviewSignals({ organizationId, enabled = true, today, refr
     const readDueInvoice = async () => {
       const cards = await listCreditCards(organizationId);
       const invoices = await Promise.all(
-        (cards || []).map((card) =>
-          getCurrentCreditCardInvoice(card.id, organizationId, { emptyAsNull: true })
-            .then((invoice) => ({ card, invoice }))
-            .catch(() => ({ card, invoice: null })),
+        (cards || []).map((c) =>
+          getCurrentCreditCardInvoice(c.id, organizationId, { emptyAsNull: true })
+            .then((inv) => ({ card: c, invoice: inv }))
+            .catch(() => ({ card: c, invoice: null })),
         ),
       );
       const due = invoices.find(
-        ({ invoice }) => invoice && invoice.due_date === today && invoice.status !== "paid",
+        (row) => row.invoice && row.invoice.due_date === today && row.invoice.status !== "paid",
       );
       if (!due) return null;
       const { card, invoice } = due;
-      const [year, month] = String(invoice.month).split("-").map(Number);
+      const [invYear, invMonth] = String(invoice.month).split("-").map(Number);
       return {
         cardId: card.id,
         cardName: card.description || [card.brand, card.last4 ? `••${card.last4}` : ""].filter(Boolean).join(" "),
         amount: invoice.total_amount,
         currency: card.currency ?? null,
         status: invoice.status,
-        year,
-        month,
+        year: invYear,
+        month: invMonth,
       };
     };
 
     Promise.allSettled([readAlerts(), readIncomeToday(), readDueInvoice()]).then(
-      ([alerts, income, invoice]) => {
+      ([alertsRes, incomeRes, invoiceRes]) => {
         if (cancelled) return;
         setState({
-          budgetAlert: alerts.status === "fulfilled" ? alerts.value : null,
-          incomeToday: income.status === "fulfilled" ? income.value : null,
-          dueInvoice: invoice.status === "fulfilled" ? invoice.value : null,
+          budgetAlert: alertsRes.status === "fulfilled" ? alertsRes.value : null,
+          incomeToday: incomeRes.status === "fulfilled" ? incomeRes.value : null,
+          dueInvoice: invoiceRes.status === "fulfilled" ? invoiceRes.value : null,
         });
       },
     );
