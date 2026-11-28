@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { renderHook, waitFor } from "@testing-library/react";
+import { act, renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../data/sessionAdapter", () => ({
@@ -67,6 +67,23 @@ describe("useSession — vínculo de consultor nunca vira 'Minha conta'", () => 
     expect(result.current.organizations.map((item) => item.organization.id)).toEqual([OWN]);
     expect(result.current.activeOrgId).toBe(OWN);
     expect(window.localStorage.getItem(ACTIVE_ORG_KEY)).toBe(OWN);
+  });
+
+  // Revisão do #384: o refresh tratava `is_entitled` ausente como "travado" e
+  // zerava as orgs — sem orgs, o consultor COM conta pessoal seria tirado dela.
+  it("refreshAccess com `is_entitled` ausente mantém a conta pessoal (mesma regra do bootstrap)", async () => {
+    const legacyBackendUser = { ...consultant, subscription: { plan: "consultant_pro", status: "active", features: ["multi_org_dashboard"] } };
+    vi.mocked(getCurrentUser).mockResolvedValue(legacyBackendUser);
+    vi.mocked(getMyOrganizations).mockResolvedValue({ organizations: [entry(OWN, "owner")] });
+    const { result } = renderHook(() => useSession());
+    await waitFor(() => expect(result.current.activeOrgId).toBe(OWN));
+
+    await act(async () => {
+      await result.current.refreshAccess();
+    });
+
+    expect(result.current.activeOrgId).toBe(OWN);
+    expect(result.current.organizations.map((item) => item.organization.id)).toEqual([OWN]);
   });
 
   it("refreshAccess aplica o mesmo filtro", async () => {

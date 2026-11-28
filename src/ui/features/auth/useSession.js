@@ -45,6 +45,17 @@ function persistActiveOrgId(orgId) {
   window.localStorage.removeItem(ACTIVE_ORG_KEY);
 }
 
+/**
+ * A assinatura trava o app (sem orgs carregadas)? A MESMA regra no `bootstrap` e
+ * no `refreshAccess`: antes o refresh tratava `is_entitled` ausente como travado e
+ * zerava as orgs ao voltar para a aba — e, sem orgs, o consultor que tem conta
+ * pessoal seria tirado do app pessoal (ver `personalAreaDecision`).
+ */
+function accessLocked(user) {
+  const subscription = user?.subscription;
+  return subscription?.is_entitled === false || (subscription?.status === "pending_payment" && subscription?.is_entitled !== true);
+}
+
 function pickActiveOrgId(organizations) {
   if (!organizations.length) return null;
 
@@ -97,7 +108,7 @@ export function useSession() {
 
     try {
       const user = await getCurrentUser();
-      const orgResponse = user.subscription?.is_entitled === false || (user.subscription?.status === "pending_payment" && user.subscription?.is_entitled !== true)
+      const orgResponse = accessLocked(user)
         ? { organizations: [] }
         : await getMyOrganizations();
 
@@ -132,7 +143,7 @@ export function useSession() {
     if (!isAuthenticated()) return null;
     try {
       const user = await getCurrentUser();
-      const entitled = user.subscription?.is_entitled === true;
+      const entitled = !accessLocked(user);
       const organizations = entitled ? personalOrganizations((await getMyOrganizations()).organizations) : [];
       const activeOrgId = entitled ? pickActiveOrgId(organizations) : null;
       persistActiveOrgId(activeOrgId);

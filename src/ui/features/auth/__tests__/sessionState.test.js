@@ -53,4 +53,15 @@ describe("sessionState", () => {
       user: { onboarding_completed: true },
     });
   });
+  // Revisão do #384: o onboarding devolve a lista crua de `/my-organizations`, que
+  // inclui as orgs de cliente (`role: consultant`). Elas não entram no app pessoal.
+  it("descarta os vínculos de consultor ao concluir onboarding", () => {
+    const own = { organization: { id: "org-1", name: "Minha" }, membership: { id: "m1", role: "owner" } };
+    const client = { organization: { id: "cli", name: "Cliente" }, membership: { id: "m2", role: "consultant" } };
+    const next = buildSessionAfterOnboarding({
+      currentSession: { isAuthenticated: true, organizations: [], user: { id: "u1" } },
+      onboardingResult: { activeOrgId: "org-1", organization: own.organization, organizations: [client, own] },
+    });
+    expect(next.organizations).toEqual([own]);
+  });
 });

@@ -19,8 +19,11 @@ const ORDER = ["consultant", "personal"];
  *
  * `current`: `"consultant"` (sidebar do consultor) ou `"personal"` (app pessoal).
  * `hasPersonalArea`: o usuário tem conta pessoal (alguma org fora da carteira de
- * clientes)? Sem ela só existe uma área, e o switcher some — antes, "Minha conta"
- * abria a organização do CLIENTE como se fosse a do consultor.
+ * clientes)? Sem ela, "Minha conta" não é oferecida — antes, ela abria a
+ * organização do CLIENTE como se fosse a do consultor. Na sidebar do consultor
+ * isso deixa uma área só, e o switcher some; numa tela pessoal que o consultor
+ * ainda alcança (a assinatura em `/profile/billing`), sobra a volta para a área
+ * do consultor.
  * Trocar de área navega para `/consultant` ou `/dashboard`; o pós-login já cai
  * na área do consultor por padrão (ver `useAuthRedirects`).
  */
@@ -29,9 +32,15 @@ export function AccountAreaSwitcher({ current, user, hasPersonalArea, onNavigate
   const [open, setOpen] = React.useState(false);
 
   if (!hasConsultantArea(user) || user?.subscription?.checkout_selection?.persona === "consultant") return null;
-  if (hasPersonalArea !== true) return null;
+  // Fechado por padrão: sem `hasPersonalArea === true`, "Minha conta" não entra.
+  const order = hasPersonalArea === true ? ORDER : ORDER.filter((key) => key !== "personal");
+  if (order.length === 1 && order[0] === current) return null;
 
-  const cur = AREAS[current] ?? AREAS.personal;
+  // Sem conta pessoal, a única tela pessoal que o consultor alcança é a da
+  // assinatura — rotulá-la "Minha conta" prometeria uma conta que não existe.
+  const cur = current === "personal" && hasPersonalArea !== true
+    ? { ...AREAS.personal, label: "Assinatura" }
+    : AREAS[current] ?? AREAS.personal;
   const CurIcon = cur.Icon;
 
   const go = (areaKey) => {
@@ -114,7 +123,7 @@ export function AccountAreaSwitcher({ current, user, hasPersonalArea, onNavigate
               gap: 2,
             }}
           >
-            {ORDER.map((key) => {
+            {order.map((key) => {
               const area = AREAS[key];
               const Icon = area.Icon;
               const isCurrent = key === current;

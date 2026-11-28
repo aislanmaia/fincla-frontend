@@ -39,6 +39,19 @@ describe("<AccountAreaSwitcher>", () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  // Consultor sem conta pessoal na assinatura (/profile/billing): sem "Minha conta",
+  // mas com a volta para o painel — senão a tela vira beco sem saída.
+  it("no app pessoal sem conta pessoal: só oferece a volta para a área do consultor", () => {
+    render(<AccountAreaSwitcher current="personal" user={consultant} hasPersonalArea={false} />);
+    expect(screen.getByText("Assinatura")).toBeInTheDocument();
+    expect(screen.queryByText("Minha conta")).not.toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("button", { name: /Você está em/ }));
+    expect(screen.queryByRole("menuitem", { name: /Minha conta/ })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("menuitem", { name: /Área do consultor/ }));
+    expect(navigate).toHaveBeenCalledWith({ to: "/consultant" });
+  });
+
   it("mostra a área atual e abre o menu com as duas áreas", () => {
     render(<AccountAreaSwitcher current="consultant" user={consultant} hasPersonalArea />);
     expect(screen.getByText("Área do consultor")).toBeInTheDocument();

@@ -332,7 +332,8 @@ export interface OrganizationWithMembership {
   organization: Organization;
   membership: {
     id: string;
-    role: 'owner' | 'member';
+    /** `consultant` = org de um CLIENTE que o usuário assessora — nunca é "a conta dele" (ver personalOrganizations). */
+    role: 'owner' | 'member' | 'consultant';
     created_at: string;
   };
 }
