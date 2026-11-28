@@ -177,6 +177,17 @@ describe("card de avisos", () => {
     await waitFor(() => expect(screen.queryByTestId("alerts-today-label")).toBeNull());
   });
 
+  it.each([
+    ["seis_meses", "2026-04-01", "2026-04-15"],
+    ["personalizado", "2026-05-02", "2026-05-20"],
+    ["personalizado", "2026-03-20", "2026-04-10"],
+  ])("a etiqueta 'hoje' também aparece quando o período não é o mês corrente em andamento (%s %s a %s)", async (presetId, customStart, customEnd) => {
+    localStorage.setItem("fincla.dashboard.period.v1", JSON.stringify({ version: 1, orgs: { "org-alerts": { presetId, customStart, customEnd } } }));
+    serve();
+    await renderDash();
+    expect(screen.getByTestId("alerts-today-label")).toHaveTextContent("hoje, 15/04");
+  });
+
   it("com período encerrado a linha do ritmo não aparece; o resto do bloco e a etiqueta ficam", async () => {
     localStorage.setItem(
       "fincla.dashboard.period.v1",

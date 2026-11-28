@@ -34,18 +34,18 @@ afterEach(() => {
 
 const onNav = vi.fn();
 const DEFAULT_INCOME = 4800;
-function serve(spent, { projection } = {}) {
+function serve(spent, { projection, refunds = 0 } = {}) {
   const api = dashboardApi({
     // A receita do período (3.000) é de propósito diferente da renda do perfil (4.800): o previsto segue o perfil.
-    summary: { total_income: 3000, total_expenses: spent, balance: 3000 - spent, total_transactions: 1 },
+    summary: { total_income: 3000, total_expenses: spent, total_refunds: refunds, balance: 3000 - spent + refunds, total_transactions: 1 },
     transactions: [apiTransaction({ id: "t1", description: "Mercado", value: spent, date: "2026-04-10" })],
     ...(projection ? { projection } : {}),
   });
   server.resetHandlers(...api.handlers);
 }
-async function renderDash(spent, { income = DEFAULT_INCOME, today, projection } = {}) {
+async function renderDash(spent, { income = DEFAULT_INCOME, today, projection, refunds = 0 } = {}) {
   if (today) vi.setSystemTime(today);
-  serve(spent, { projection });
+  serve(spent, { projection, refunds });
   const view = render(
     <DashboardPage onNav={onNav} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId="org-rtl" onNewTx={vi.fn()} declaredMonthlyIncome={income} />,
   );
@@ -147,5 +147,34 @@ describe("RhythmSection — gráfico de ritmo", () => {
     await renderDash(2000);
     fireEvent.click(screen.getByRole("button", { name: "Abrir ritmo" }));
     expect(onNav).toHaveBeenCalledWith("rhythm");
+  });
+
+  it("com estorno no período, o gráfico usa o gasto líquido e concorda com o card (verde, abaixo do previsto)", async () => {
+    // Renda 3.000, dia 15/30 → previsto 1.500. Bruto 1.800 − estorno 500 = líquido 1.300.
+    const { container } = await renderDash(1800, { income: 3000, refunds: 500 });
+    expect(screen.getByTestId("rhythm-label-spent")).toHaveTextContent("Gasto R$ 1.300,00");
+    expect(screen.getByTestId("rhythm-label-expected")).toHaveTextContent("Previsto R$ 1.500,00");
+    expect(screen.getByTestId("rhythm-chart")).toHaveAttribute("data-tone", "green");
+    expect(spentStroke(container)).toBe(LINE.green);
+    expect(screen.getByTestId("rhythm-chart")).toHaveAttribute("aria-label", expect.stringContaining("abaixo do previsto"));
+  });
+
+  it.each(["ultimos_30", "tres_meses", "seis_meses", "doze_meses", "ano_ytd"])(
+    "período que não cabe num mês civil (%s): sem previsto e linha neutra",
+    async (presetId) => {
+      localStorage.setItem("fincla.dashboard.period.v1", JSON.stringify({ version: 1, orgs: { "org-rtl": { presetId, customStart: "2026-04-01", customEnd: "2026-04-15" } } }));
+      const { container } = await renderDash(2000);
+      expect(screen.queryByTestId("rhythm-label-expected")).toBeNull();
+      expect(screen.getByTestId("rhythm-chart")).toHaveAttribute("data-tone", "none");
+      expect(spentStroke(container)).toBe(T.inkMid);
+    },
+  );
+
+  it("personalizado que cruza meses: sem previsto e linha neutra", async () => {
+    localStorage.setItem("fincla.dashboard.period.v1", JSON.stringify({ version: 1, orgs: { "org-rtl": { presetId: "personalizado", customStart: "2026-03-20", customEnd: "2026-04-10" } } }));
+    const { container } = await renderDash(2000);
+    expect(screen.queryByTestId("rhythm-label-expected")).toBeNull();
+    expect(screen.getByTestId("rhythm-chart")).toHaveAttribute("data-tone", "none");
+    expect(spentStroke(container)).toBe(T.inkMid);
   });
 });
