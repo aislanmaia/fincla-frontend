@@ -42,13 +42,52 @@ export interface OverviewBudgetFigures {
   average: OverviewMoney | null;
 }
 
+export interface OverviewTrendFigures {
+  spent: OverviewMoney;
+  average: OverviewMoney;
+  increase_percent: number;
+  baseline_months: string[];
+}
+
+export interface OverviewIncomeFigures {
+  declared_monthly_income: OverviewMoney;
+  spent: OverviewMoney;
+  over_by: OverviewMoney;
+}
+
+export interface OverviewResultFigures {
+  income: OverviewMoney;
+  expenses: OverviewMoney;
+  result: OverviewMoney;
+}
+
+export interface OverviewOnTrackCategory {
+  category: OverviewAlertCategory;
+  spent: OverviewMoney;
+  average: OverviewMoney;
+}
+
+export interface OverviewAlertTransaction {
+  id: number;
+  description: string;
+  /** ISO local sem fuso ("2026-11-14T21:00:00"): só a data importa. */
+  date: string;
+  amount: OverviewMoney;
+}
+
 export interface OverviewAlert {
   id: string;
   level: OverviewAlertLevel;
   type: OverviewAlertType;
   category: OverviewAlertCategory | null;
-  /** Presente em `budget_exceeded` e `budget_near_limit`; os demais blocos do contrato ainda não são lidos. */
+  /** Presente em `budget_exceeded` e `budget_near_limit`. */
   budget: OverviewBudgetFigures | null;
+  trend?: OverviewTrendFigures | null;
+  income?: OverviewIncomeFigures | null;
+  result?: OverviewResultFigures | null;
+  on_track_categories?: OverviewOnTrackCategory[];
+  on_track_baseline_months?: string[];
+  largest_transactions?: OverviewAlertTransaction[];
 }
 
 export interface OverviewAlertsResponse {
@@ -59,6 +98,9 @@ export interface OverviewAlertsResponse {
   period_end: string;
   days_remaining: number;
   alerts: OverviewAlert[];
+  counts?: { urgent: number; attention: number; on_track: number };
+  /** `null` = não há orçamentos. */
+  highest_budget_usage_percent?: number | null;
 }
 
 export const getOverviewAlerts = async (

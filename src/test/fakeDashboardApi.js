@@ -52,6 +52,7 @@ const unavailable = () => HttpResponse.json({ detail: "fora do ar" }, { status: 
  * @param {object[]} [overrides.accounts]     `GET /accounts`
  * @param {object|null} [overrides.orgBalances] `GET /balances` (saldo por conta; padrão: fora do ar)
  * @param {object[]} [overrides.alerts]       `alerts` de `GET /overview/alerts` (padrão: nenhum)
+ * @param {number|null} [overrides.highestBudgetUsage] `highest_budget_usage_percent` (padrão null: sem orçamentos)
  * @param {number} [overrides.incomeToday]    `total_income` do resumo de UM dia (a receita de hoje; padrão 0)
  * @param {Object<string, Object<string, object>>} [overrides.closedInvoices] fatura por cartão e mês (`"2026-03"`) de `GET /credit-cards/:id/invoices/:ano/:mês`
  * @param {object[]} [overrides.cards]        `GET /credit-cards`
@@ -74,6 +75,7 @@ export function dashboardApi(overrides = {}) {
     accounts: [],
     orgBalances: null,
     alerts: [],
+    highestBudgetUsage: null,
     incomeToday: 0,
     cards: [],
     invoices: {},
@@ -151,6 +153,12 @@ export function dashboardApi(overrides = {}) {
         period_end: "2026-04-30",
         days_remaining: 16,
         alerts: state.alerts,
+        counts: {
+          urgent: state.alerts.filter((a) => a.level === "urgent").length,
+          attention: state.alerts.filter((a) => a.level === "attention").length,
+          on_track: state.alerts.filter((a) => a.level === "on_track").length,
+        },
+        highest_budget_usage_percent: state.highestBudgetUsage,
       });
     }),
     http.get("*/v1/credit-cards/:id/invoices/current", ({ params }) =>

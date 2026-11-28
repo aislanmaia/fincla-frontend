@@ -3,7 +3,7 @@ import { listCreditCards, getCurrentCreditCardInvoice, getCreditCardInvoice } fr
 import { getOverviewAlerts, pickBudgetNearLimit } from "../../../api/overviewAlerts";
 import { getTransactionsSummary } from "../../../api/transactions";
 
-const EMPTY = { budgetAlert: null, incomeToday: null, dueInvoice: null };
+const EMPTY = { budgetAlert: null, alertsResponse: null, incomeToday: null, dueInvoice: null };
 
 /**
  * Os sinais "de hoje" que escolhem a frase do topo da Visão Geral. São independentes
@@ -11,6 +11,7 @@ const EMPTY = { budgetAlert: null, incomeToday: null, dueInvoice: null };
  * só tira a sua linha da tabela, nunca derruba a tela nem vira zero.
  *
  *  - `budgetAlert`: aviso "orçamento ≥ 80%" (`GET /v1/overview/alerts`);
+ *  - `alertsResponse`: a resposta inteira desse endpoint (o card de avisos, #376), na ordem do servidor;
  *  - `incomeToday`: receita que entrou hoje (resumo de transações do dia), `null` se não leu;
  *  - `dueInvoice`: fatura atual de algum cartão que vence hoje e ainda não foi paga.
  *
@@ -28,8 +29,7 @@ export function useOverviewSignals({ organizationId, enabled = true, today, refr
     }
     let cancelled = false;
 
-    const readAlerts = () =>
-      getOverviewAlerts(organizationId, today).then(pickBudgetNearLimit);
+    const readAlerts = () => getOverviewAlerts(organizationId, today);
 
     const readIncomeToday = () =>
       getTransactionsSummary({ organization_id: organizationId, date_start: today, date_end: today }).then(
@@ -73,7 +73,8 @@ export function useOverviewSignals({ organizationId, enabled = true, today, refr
       ([alertsRes, incomeRes, invoiceRes]) => {
         if (cancelled) return;
         setState({
-          budgetAlert: alertsRes.status === "fulfilled" ? alertsRes.value : null,
+          budgetAlert: alertsRes.status === "fulfilled" ? pickBudgetNearLimit(alertsRes.value) : null,
+          alertsResponse: alertsRes.status === "fulfilled" ? alertsRes.value : null,
           incomeToday: incomeRes.status === "fulfilled" ? incomeRes.value : null,
           dueInvoice: invoiceRes.status === "fulfilled" ? invoiceRes.value : null,
         });

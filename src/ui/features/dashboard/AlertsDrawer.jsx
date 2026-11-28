@@ -1,0 +1,293 @@
+import React from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { BottomSheet } from "../../components/BottomSheet.jsx";
+import { SideDrawer } from "../../components/SideDrawer.jsx";
+import { T } from "../../tokens";
+import { G, MONEY } from "../../typography";
+import { BALANCE_TONES } from "./overviewTones.js";
+import {
+  LEVEL_CHIP,
+  alertHeadline,
+  baselineText,
+  groupByLevel,
+  monthName,
+  moneyText,
+  shortDate,
+  transactionsNavOpts,
+} from "./overviewAlertsView.js";
+
+const LEVEL_TONE = { urgent: "red", attention: "amber", on_track: "green" };
+
+export function LevelChip({ level, wide = false }) {
+  const colors = BALANCE_TONES[LEVEL_TONE[level]];
+  return (
+    <span
+      style={{ ...G, display: "inline-flex", justifyContent: "center", minWidth: wide ? "100%" : 58, boxSizing: "border-box", padding: "3px 10px", borderRadius: 999, background: colors.chipBg, color: colors.chipFg, fontSize: 11, fontWeight: 700 }}
+    >
+      {LEVEL_CHIP[level]}
+    </span>
+  );
+}
+
+export function Headline({ alert }) {
+  return (
+    <span style={{ ...G, fontSize: 14, color: T.ink }}>
+      {alertHeadline(alert).map((part, i) => (part.bold ? <b key={i}>{part.text}</b> : <React.Fragment key={i}>{part.text}</React.Fragment>))}
+    </span>
+  );
+}
+
+/** Lista por nível: linhas sem botões (a linha inteira é o toque que abre o detalhe). */
+function AlertsList({ alerts, onOpen }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+      <div style={{ ...G, fontSize: 13, color: T.inkLight }}>Toque num aviso para ver o detalhe</div>
+      {groupByLevel(alerts).map((group) => (
+        <section key={group.level} aria-label={group.heading} data-testid={`alerts-group-${group.level}`}>
+          <h3 style={{ ...G, margin: "0 0 4px", fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: T.inkLight }}>
+            {group.heading} · {group.items.length}
+          </h3>
+          <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+            {group.items.map((alert) => (
+              <li key={alert.id} style={{ borderTop: `1px solid ${T.grayLight}` }}>
+                <div
+                  role="button"
+                  tabIndex={0}
+                  data-testid="alerts-row"
+                  onClick={() => onOpen(alert.id)}
+                  onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(alert.id); } }}
+                  style={{ display: "flex", alignItems: "center", gap: 12, padding: "12px 0", cursor: "pointer", minHeight: 44 }}
+                >
+                  <LevelChip level={alert.level} />
+                  <span style={{ flex: 1, minWidth: 0 }}><Headline alert={alert} /></span>
+                  <ChevronRight size={16} color={T.inkLight} aria-hidden />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+    </div>
+  );
+}
+
+const FIGURE_LABEL = { ...G, fontSize: 12, color: T.inkLight };
+const FIGURE_VALUE = { ...MONEY, fontSize: 20, fontWeight: 700, color: T.ink };
+
+function Figure({ label, value, color, testId }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 2, minWidth: 0 }}>
+      <span style={FIGURE_LABEL}>{label}</span>
+      <span data-testid={testId} style={{ ...FIGURE_VALUE, color: color ?? T.ink }}>{value}</span>
+    </div>
+  );
+}
+
+function LargestTransactions({ items }) {
+  if (!items?.length) return null;
+  return (
+    <section aria-label="Maiores lançamentos">
+      <h3 style={{ ...G, margin: "0 0 6px", fontSize: 13, fontWeight: 700, color: T.ink }}>Maiores lançamentos</h3>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        {items.map((tx) => (
+          <li key={tx.id} data-testid="alert-largest-tx" style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "8px 0", borderTop: `1px solid ${T.grayLight}`, ...G, fontSize: 14, color: T.ink }}>
+            <span>{tx.description} · {shortDate(tx.date)}</span>
+            <span style={{ ...MONEY }}>{moneyText(tx.amount)}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+function BudgetBody({ alert }) {
+  const b = alert.budget;
+  if (!b) return null;
+  const exceeded = alert.type === "budget_exceeded";
+  const tone = BALANCE_TONES[LEVEL_TONE[alert.level]];
+  const pct = Math.max(0, Math.min(100, b.usage_percent));
+  const days = `faltam ${b.days_remaining} ${b.days_remaining === 1 ? "dia" : "dias"}`;
+  return (
+    <>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12 }}>
+        <Figure label="Gasto" value={moneyText(b.spent)} testId="alert-spent" />
+        <Figure label="Orçamento" value={moneyText(b.limit)} testId="alert-limit" />
+        {exceeded
+          ? <Figure label="Passou" value={moneyText(b.over_by)} color={T.red} testId="alert-over" />
+          : <Figure label="Ainda cabe" value={moneyText(b.remaining)} color={T.green} testId="alert-remaining" />}
+      </div>
+      <div style={{ height: 8, borderRadius: 999, background: T.grayLight }}>
+        <div style={{ width: `${pct}%`, height: "100%", borderRadius: 999, background: tone.dot }} />
+      </div>
+      <div data-testid="alert-days" style={{ ...G, fontSize: 12, color: T.inkLight }}>
+        {b.per_day ? `${days} · cerca de ${moneyText(b.per_day)} por dia` : days}
+      </div>
+    </>
+  );
+}
+
+function TrendBody({ alert }) {
+  const t = alert.trend;
+  if (!t) return null;
+  const base = baselineText(t.baseline_months);
+  return (
+    <>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
+        <Figure label="Gasto no mês" value={moneyText(t.spent)} testId="alert-spent" />
+        <Figure label={base ? `Média de ${base}` : "Média"} value={moneyText(t.average)} testId="alert-average" />
+      </div>
+    </>
+  );
+}
+
+function IncomeBody({ alert }) {
+  const i = alert.income;
+  if (!i) return null;
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12 }}>
+      <Figure label="Renda mensal" value={moneyText(i.declared_monthly_income)} testId="alert-income" />
+      <Figure label="Gasto no mês" value={moneyText(i.spent)} testId="alert-spent" />
+      <Figure label="Passou" value={moneyText(i.over_by)} color={T.red} testId="alert-over" />
+    </div>
+  );
+}
+
+function ResultBody({ alert }) {
+  const r = alert.result;
+  if (!r) return null;
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12 }}>
+      <Figure label="Entrou" value={moneyText(r.income)} testId="alert-entrou" />
+      <Figure label="Saiu" value={moneyText(r.expenses)} testId="alert-saiu" />
+      <Figure label="Resultado" value={moneyText(r.result)} color={T.green} testId="alert-resultado" />
+    </div>
+  );
+}
+
+/** "Em dia": cada categoria com o gasto do mês e a média; tocar abre os lançamentos dela. */
+function OnTrackBody({ alert, month, onOpenCategory }) {
+  const base = baselineText(alert.on_track_baseline_months);
+  return (
+    <>
+      <div style={{ ...G, fontSize: 13, color: T.inkLight }}>
+        Gasto de {month} até hoje{base ? ` · média de ${base}` : ""}
+      </div>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        {alert.on_track_categories.map((row) => (
+          <li key={row.category.tag_id} style={{ borderTop: `1px solid ${T.grayLight}` }}>
+            <button
+              type="button"
+              data-testid="alert-ontrack-category"
+              onClick={() => onOpenCategory(row.category.tag_id)}
+              style={{ ...G, display: "flex", width: "100%", alignItems: "center", justifyContent: "space-between", gap: 12, padding: "10px 0", minHeight: 44, border: "none", background: "none", cursor: "pointer", fontSize: 14, color: T.ink, textAlign: "left" }}
+            >
+              <span>{row.category.name}</span>
+              <span>
+                <b style={{ ...MONEY }}>{moneyText(row.spent)}</b>
+                <span style={{ color: T.inkLight }}> · média {moneyText(row.average)}</span>
+              </span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/**
+ * Ações do detalhe de um aviso: um ARRAY, para entrarem mais botões sem mudar o desenho
+ * ("Ajustar orçamento" #377, "Ignorar este mês" #379, "Avisar se passar de R$ X por dia" #380).
+ * Cada item: `{ key, label, variant: "primary" | "secondary", onRun }`; a ordem do array é a da tela.
+ */
+export function alertActions(alert, { onOpenTransactions }) {
+  const actions = [];
+  const hasCategory = Boolean(alert.category) && ["budget_exceeded", "budget_near_limit", "category_above_average"].includes(alert.type);
+  if (hasCategory) {
+    actions.push({
+      key: "transactions",
+      label: `Ver lançamentos de ${alert.category.name}`,
+      variant: "secondary",
+      onRun: () => onOpenTransactions(alert.category.tag_id),
+    });
+  }
+  return actions;
+}
+
+function AlertActions({ actions }) {
+  if (actions.length === 0) return null;
+  return (
+    <div data-testid="alert-actions" style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: "auto", paddingTop: 8 }}>
+      {actions.map((a) => (
+        <button
+          key={a.key}
+          type="button"
+          onClick={a.onRun}
+          style={{ ...G, minHeight: 44, borderRadius: 10, padding: "0 14px", fontSize: 14, fontWeight: 700, cursor: "pointer", border: a.variant === "primary" ? "none" : `1px solid ${T.border}`, background: a.variant === "primary" ? T.ink : T.surface, color: a.variant === "primary" ? "#fff" : T.ink }}
+        >
+          {a.label}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function AlertDetail({ alert, month, onBack, onOpenTransactions }) {
+  const actions = alertActions(alert, { onOpenTransactions });
+  let body = null;
+  if (alert.type === "budget_exceeded" || alert.type === "budget_near_limit") body = <BudgetBody alert={alert} />;
+  else if (alert.type === "category_above_average") body = <TrendBody alert={alert} />;
+  else if (alert.type === "spending_above_income") body = <IncomeBody alert={alert} />;
+  else if (alert.type === "result_on_track") body = <ResultBody alert={alert} />;
+  else if (alert.type === "categories_on_track") body = <OnTrackBody alert={alert} month={month} onOpenCategory={onOpenTransactions} />;
+  return (
+    <div data-testid="alert-detail" style={{ display: "flex", flexDirection: "column", gap: 16, minHeight: "100%" }}>
+      <button
+        type="button"
+        onClick={onBack}
+        style={{ ...G, alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 4, minHeight: 44, padding: 0, border: "none", background: "none", cursor: "pointer", fontSize: 13, color: T.inkMid }}
+      >
+        <ChevronLeft size={16} aria-hidden /> Avisos
+      </button>
+      <LevelChip level={alert.level} wide />
+      <h3 style={{ ...G, margin: 0, fontSize: 20, fontWeight: 700, color: T.ink }}>
+        <Headline alert={alert} />
+      </h3>
+      {body}
+      <LargestTransactions items={alert.largest_transactions} />
+      <AlertActions actions={actions} />
+    </div>
+  );
+}
+
+/**
+ * Gaveta A: lista por nível → detalhe na MESMA gaveta. No computador é o painel lateral; no
+ * celular, a folha que sobe de baixo (`BottomSheet`). Esc fecha, o foco fica preso dentro e volta
+ * ao card ao fechar (as duas primitivas já cuidam disso).
+ *
+ * `alertId` = aviso aberto no detalhe (`null` = a lista).
+ */
+export function AlertsDrawer({ response, alertId, isMobile, onSelect, onClose, onNav }) {
+  const alerts = response.alerts;
+  const selected = alertId ? alerts.find((a) => a.id === alertId) ?? null : null;
+  const month = monthName(response.as_of_date);
+  const title = `Avisos de ${month}`;
+  const openTransactions = (tagId) => {
+    onNav("transactions", transactionsNavOpts(response, tagId));
+    onClose();
+  };
+  const content = selected
+    ? <AlertDetail alert={selected} month={month} onBack={() => onSelect(null)} onOpenTransactions={openTransactions} />
+    : <AlertsList alerts={alerts} onOpen={onSelect} />;
+  if (isMobile) {
+    return (
+      <BottomSheet title={title} testIdPrefix="alerts-sheet" trapFocus contentKey={selected?.id ?? "list"} onClose={onClose}>
+        {content}
+      </BottomSheet>
+    );
+  }
+  return (
+    <SideDrawer title={title} width={460} testId="alerts-drawer" view={selected?.id ?? "list"} onClose={onClose}>
+      {content}
+    </SideDrawer>
+  );
+}
