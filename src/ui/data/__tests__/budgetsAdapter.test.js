@@ -63,6 +63,7 @@ describe("budgetsAdapter", () => {
           categoryIconKey: "shopping-cart",
           emoji: "🛒",
           limite: 1200,
+          limiteBase: 1200,
           gasto: 1046,
           moeda: null,
           foraDoOrcamento: [],
@@ -128,5 +129,12 @@ describe("budgetsAdapter", () => {
     expect(parseBudgetAmountInput("1.234,56")).toBe(1234.56);
     expect(parseBudgetAmountInput("750")).toBe(750);
     expect(parseBudgetAmountInput("")).toBe(0);
+  });
+
+  it("limiteBase: o limite normal (base_amount) separado do efetivo do mês (amount)", () => {
+    const row = { id: "b1", tag_id: "t1", tag_name: "Lazer", amount: 300, spent_amount: 10, remaining_amount: 290, usage_percent: 3, status: "ok" };
+    const mapped = (extra) => mapBudgetsResponseToUi({ budgets: [{ ...row, ...extra }], summary: {} }).cats[0];
+    expect(mapped({ base_amount: 500 })).toMatchObject({ limite: 300, limiteBase: 500 });
+    expect(mapped({})).toMatchObject({ limite: 300, limiteBase: 300 });
   });
 });

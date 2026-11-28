@@ -161,6 +161,8 @@ export function mapBudgetToUi(budget) {
     categoryIconKey,
     emoji: meta.emoji,
     limite: toNum(budget.amount),
+    // Limite normal (sem o ajuste do mês); é o que a edição preenche e salva.
+    limiteBase: toNum(budget.base_amount ?? budget.amount),
     gasto: toNum(budget.spent_amount),
     // A moeda DO ORÇAMENTO. Ele tem a sua, e o consumo é medido nela — um
     // orçamento em euro com gasto em real não é um orçamento estourado, é outra

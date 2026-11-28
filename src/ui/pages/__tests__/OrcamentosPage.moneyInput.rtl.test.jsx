@@ -59,4 +59,17 @@ describe("orçamento em iene", () => {
     await user.click(screen.getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(updateBudget).toHaveBeenCalledWith("b1", { amount: 150000 }));
   });
+
+  it("com ajuste do mês, editar preenche e salva o limite NORMAL (base), não o efetivo", async () => {
+    cats[0].limite = 80000; // efetivo do mês
+    cats[0].limiteBase = 150000; // normal
+    const user = userEvent.setup();
+    render(<OrcamentosPage organizationId="org-1" dataMode="live" />);
+    await waitFor(() => expect(getOrganization).toHaveBeenCalled());
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Editar limite de Moradia" }));
+    expect(await screen.findByLabelText("Limite mensal")).toHaveValue("150.000");
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(updateBudget).toHaveBeenCalledWith("b1", { amount: 150000 }));
+  });
 });

@@ -167,15 +167,16 @@ export function OrcamentosPage({
     resetAddForm();
     setShowAdd(false);
     setEditCat(cat);
+    const editBase = cat.limiteBase ?? cat.limite;
     const raw =
-      typeof cat.limite === "number" && Number.isFinite(cat.limite)
+      typeof editBase === "number" && Number.isFinite(editBase)
         // Casas da moeda do orçamento (JPY/KRW: 0) — senão "150.000,00" num iene vira
         // valor inválido e o Salvar trava sem ninguém ter mexido.
-        ? cat.limite.toLocaleString("pt-BR", {
+        ? editBase.toLocaleString("pt-BR", {
             minimumFractionDigits: currencyInfo(cat.moeda || "BRL").decimalPlaces,
             maximumFractionDigits: currencyInfo(cat.moeda || "BRL").decimalPlaces,
           })
-        : String(cat.limite ?? "");
+        : String(editBase ?? "");
     setEditLimStr(raw);
     setShowEdit(true);
   };

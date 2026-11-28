@@ -10,6 +10,7 @@ import {
   alertHeadline,
   baselineText,
   groupByLevel,
+  isAllClear,
   monthName,
   positiveText,
   moneyRound,
@@ -288,7 +289,7 @@ export function AlertsDrawer({ response, alertId, isMobile, onSelect, onClose, o
   };
   const content = selected
     ? <AlertDetail alert={selected} month={month} onBack={() => onSelect(null)} onOpenTransactions={openTransactions} />
-    : <AlertsList alerts={alerts} onOpen={onSelect} positive={alerts.some((a) => a.level === "on_track") ? null : positiveText(response)} />;
+    : <AlertsList alerts={alerts} onOpen={onSelect} positive={isAllClear(response) && !alerts.some((a) => a.level === "on_track") ? positiveText(response) : null} />;
   if (isMobile) {
     return (
       <BottomSheet title={title} testIdPrefix="alerts-sheet" trapFocus contentKey={selected?.id ?? "list"} onClose={onClose}>

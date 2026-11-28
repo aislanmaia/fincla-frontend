@@ -34,7 +34,13 @@ export function AlertsBlock({ vm }) {
   const summary = allClear ? null : onTrackSummary(response.alerts);
   // Avisos de hoje: com período encerrado o ritmo do período não entra (só o que é de hoje).
   const rhythm = rhythmLine({ pace: periodHasToday ? pace : null, spent: exp, tone: paceTone, totalsKnown, fmtAbs });
-  const periodEnded = Boolean(appliedRange?.end) && appliedRange.end < todayYmd;
+  // Etiqueta sempre que o período não é o mês corrente em andamento (encerrado, futuro, vários meses).
+  const monthKey = (ymd) => String(ymd).slice(0, 7);
+  const isCurrentMonthRunning = Boolean(appliedRange?.start && appliedRange?.end)
+    && periodHasToday
+    && monthKey(appliedRange.start) === monthKey(todayYmd)
+    && monthKey(appliedRange.end) === monthKey(todayYmd);
+  const periodEnded = Boolean(appliedRange?.end) && !isCurrentMonthRunning;
 
   const open = () => {
     // Um aviso só (Urgente ou Atenção): a gaveta abre direto no detalhe dele.
