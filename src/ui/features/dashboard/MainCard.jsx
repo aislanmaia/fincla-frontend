@@ -130,15 +130,17 @@ function AccountsList({ vm }) {
 }
 
 /** Entrou · Saiu · Resultado do período — a única vez que aparecem na tela. */
-function PeriodStats({ vm }) {
-  const { fmtAbs, fmtSgn, inc, exp, balance, totalsKnown, periodHasToday, periodInOneMonth, statementMonth, kpiPeriodPhrase, isPeriodWithoutActivity } = vm;
+export function PeriodStats({ vm }) {
+  const { isMobile, fmtAbs, fmtSgn, inc, exp, balance, totalsKnown, periodHasToday, periodInOneMonth, statementMonth, kpiPeriodPhrase, isPeriodWithoutActivity } = vm;
   const monthLabel = `${statementMonth.charAt(0).toUpperCase()}${statementMonth.slice(1)}`;
   const heading = periodHasToday && periodInOneMonth ? `${monthLabel} até hoje` : kpiPeriodPhrase;
   const resultLabel = periodInOneMonth ? "Resultado do mês" : "Resultado do período";
   const stat = (label, value, color = T.ink, testId) => (
     <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-      <span style={{ ...G, fontSize: 13, color: T.inkLight }}>{label}</span>
-      <span data-testid={testId} style={{ ...MONEY, fontSize: 22, fontWeight: 600, color }}>{value}</span>
+      <span style={{ ...G, fontSize: isMobile ? 12 : 13, color: T.inkLight }}>{label}</span>
+      {/* Dinheiro nunca parte linha: "R$" numa linha e o número na outra lê como dois valores.
+          No celular o número encolhe (16px, como na prancha) em vez de quebrar. */}
+      <span data-testid={testId} style={{ ...MONEY, fontSize: isMobile ? 16 : 22, fontWeight: 600, color, whiteSpace: "nowrap" }}>{value}</span>
     </div>
   );
   return (
@@ -149,7 +151,7 @@ function PeriodStats({ vm }) {
           Ainda sem lançamentos neste período. Entradas e saídas aparecem aqui assim que você registrar.
         </div>
       ) : (
-        <div data-testid="dashboard-headline-resultado" style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12 }}>
+        <div data-testid="dashboard-headline-resultado" style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(3, auto)" : "repeat(3, minmax(0, 1fr))", justifyContent: isMobile ? "space-between" : undefined, gap: 12 }}>
           {stat("Entrou", totalsKnown ? fmtAbs(inc) : UNKNOWN_MONEY, T.ink, "overview-entrou")}
           {stat("Saiu", totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY, T.ink, "overview-saiu")}
           {stat(
