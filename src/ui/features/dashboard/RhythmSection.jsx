@@ -58,7 +58,7 @@ function RhythmLabels({ plan, width, height, tone, spentText, expectedText }) {
           <circle cx={fmtDot(expected.dot.x)} cy={fmtDot(expected.dot.y)} r={DOT_R - 1} fill="#fff" stroke="#9CA3AF" strokeWidth={1.5} data-testid="rhythm-dot-expected" />
           <g data-testid="rhythm-label-expected" data-placement={expected.placement} data-x={fmtDot(expected.box.x)} data-y={fmtDot(expected.box.y)}>
             <rect x={expected.box.x} y={expected.box.y} width={expected.box.w} height={expected.box.h} rx={expected.box.h / 2} fill={T.bg} stroke={T.border} />
-            <text x={expected.box.x + expected.box.w / 2} y={expected.box.y + expected.box.h / 2 + 3.5} textAnchor="middle" style={{ ...MONEY, fontSize: 10, fontWeight: 600 }} fill={T.inkMid}>{expectedText}</text>
+            <text x={expected.box.x + expected.box.w / 2} y={expected.box.y + expected.box.h / 2 + 3.5} textAnchor="middle" style={{ ...MONEY, fontSize: 11, fontWeight: 600 }} fill={T.inkMid}>{expectedText}</text>
           </g>
         </>
       ) : null}

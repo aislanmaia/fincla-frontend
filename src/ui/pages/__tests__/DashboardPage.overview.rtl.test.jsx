@@ -375,14 +375,14 @@ describe("card principal — veredito, Saldo total e cor", () => {
     expectCardPaint("amber");
   });
 
-  it("fatura que vence hoje com saldo positivo: etiqueta Urgente, mas o card segue o saldo (verde)", async () => {
+  it("fatura que vence hoje com saldo positivo: etiqueta Urgente e card âmbar (vermelho é só saldo negativo)", async () => {
     serve({
       cards: [{ id: 7, description: "Principal", currency: "BRL" }],
       invoices: { 7: { month: "2026-04", due_date: "2026-04-15", status: "closed", total_amount: { amount: "10.00", currency: "BRL" } } },
     });
     await renderDash();
     await waitFor(() => expect(screen.getByTestId("overview-verdict")).toHaveTextContent("Urgente"));
-    expectCardPaint("green");
+    expectCardPaint("amber");
   });
 
   it("o número grande tem o rótulo 'Saldo total', soma de N contas, e a lista das contas", async () => {
@@ -458,7 +458,7 @@ describe("card principal — veredito, Saldo total e cor", () => {
     });
     await renderDash();
     await waitFor(() => expect(stmtText()).toContain("vence hoje"));
-    expectCardPaint("green");
+    expectCardPaint("amber");
     // O pagamento tira o dinheiro da conta: o próximo GET /balances já vem negativo.
     Object.assign(api.state, accountsFor([["Conta corrente", -300], ["Poupança", 0]]));
     fireEvent.click(screen.getByTestId("overview-statement-action"));

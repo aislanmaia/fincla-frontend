@@ -6,7 +6,7 @@
  *
  * Três regras compartilhadas moram aqui, cada uma uma vez só:
  *  - o VEREDITO (Bom / Atenção / Urgente), derivado da frase escolhida e do saldo;
- *  - o TOM DO SALDO (cor do card): vermelho com saldo negativo, âmbar com Atenção, verde nos demais;
+ *  - o TOM DO SALDO (cor do card): vermelho com saldo negativo, âmbar com Atenção/Urgente, verde com Bom, neutro sem saldo conhecido;
  *  - o TOM DO RITMO (cor da barra "da sua renda"): `rhythmTone` e seus limites em `overviewThresholds.js`.
  */
 import { daysInclusive, parseLocalYmd } from "./dashboardDateRange.js";
@@ -247,15 +247,15 @@ export function overviewVerdict({ statement, balanceNegative, totalsKnown }) {
 export const VERDICT_LABEL = { good: "Bom", attention: "Atenção", urgent: "Urgente" };
 
 /**
- * Tom do saldo: a cor do card principal (degradê e etiqueta). Vermelho SÓ com Saldo total
- * negativo; âmbar com veredito Atenção; verde nos demais — inclusive Urgente por fatura que
- * vence hoje com saldo positivo (a etiqueta diz Urgente, a cor diz o saldo) e o período sem
- * lançamentos (épico #367, confirmado pelo Owner em 28/11). Veredito neutro (totais desconhecidos) fica neutro.
+ * Tom do saldo: a cor do card principal (degradê e etiqueta). Decisão do Owner (28/11, substitui a
+ * anterior): vermelho com Saldo total negativo; âmbar com veredito Atenção OU Urgente e saldo
+ * positivo (fatura que vence hoje, por exemplo); verde com Bom; neutro com saldo desconhecido
+ * (`balanceKnown: false`, inclusive lista de saldos vazia) ou veredito neutro.
  * @returns {"red" | "amber" | "green" | "neutral"}
  */
-export function balanceTone({ balanceNegative, verdict }) {
+export function balanceTone({ balanceNegative, verdict, balanceKnown = true }) {
   if (balanceNegative) return "red";
-  if (verdict === "attention") return "amber";
-  if (verdict === "neutral") return "neutral";
+  if (!balanceKnown || verdict === "neutral") return "neutral";
+  if (verdict === "attention" || verdict === "urgent") return "amber";
   return "green";
 }

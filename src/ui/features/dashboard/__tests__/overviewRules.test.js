@@ -334,8 +334,12 @@ describe("balanceTone — a cor do card", () => {
   it("verde nos demais, inclusive o período sem lançamentos", () => {
     expect(balanceTone({ balanceNegative: false, verdict: "good" })).toBe("green");
   });
-  it("Urgente por outro motivo (fatura que vence hoje) com saldo positivo NÃO é vermelho: vermelho é só saldo negativo", () => {
-    expect(balanceTone({ balanceNegative: false, verdict: "urgent" })).toBe("green");
+  it("Urgente por outro motivo (fatura que vence hoje) com saldo positivo é âmbar, não vermelho", () => {
+    expect(balanceTone({ balanceNegative: false, verdict: "urgent" })).toBe("amber");
+  });
+  it("saldo desconhecido (sem lista de saldos) fica neutro, mesmo com veredito Atenção ou Urgente", () => {
+    expect(balanceTone({ balanceNegative: false, verdict: "urgent", balanceKnown: false })).toBe("neutral");
+    expect(balanceTone({ balanceNegative: false, verdict: "attention", balanceKnown: false })).toBe("neutral");
   });
   it("veredito neutro (totais desconhecidos) não pinta de verde", () => {
     expect(balanceTone({ balanceNegative: false, verdict: "neutral" })).toBe("neutral");

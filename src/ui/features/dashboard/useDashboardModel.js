@@ -450,7 +450,7 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     budgetAlert: signals.budgetAlert,
   });
   const verdict = overviewVerdict({ statement, balanceNegative, totalsKnown: totalsKnown && accountBalances.list?.length > 0 });
-  const tone = balanceTone({ balanceNegative, verdict });
+  const tone = balanceTone({ balanceNegative, verdict, balanceKnown: accountBalances.list?.length > 0 });
   const greeting = greetingFor(now);
 
   const showEmptyState =
