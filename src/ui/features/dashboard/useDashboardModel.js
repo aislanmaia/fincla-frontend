@@ -7,15 +7,29 @@ import { getMoodActions, MOODS, moodGreeting, moodInsightBody, calcMood } from "
 import { useDashboardData } from "./useDashboardData.js";
 import { linearProjection, periodYardstick } from "./periodYardstick.js";
 import { pickCommittedExpenseForDashboard } from "./dashboardRecurringKpi.js";
-import { toAmount } from "../../../api/money";
+import { toAmount, toFiniteNumber } from "../../../api/money";
 import { getRecurringProjection } from "../../../api/recurringSeries";
 import { useReservedSummary } from "../goals/useReservedSummary.js";
+import { useAccountsData } from "../accounts/useAccountsData.js";
+import { useOverviewSignals } from "./useOverviewSignals.js";
+import {
+  balanceTone,
+  balancesByCurrency,
+  greetingFor,
+  hasNegativeBalance,
+  monthName,
+  overviewVerdict,
+  periodRhythm,
+  pickStatement,
+} from "./overviewRules.js";
+import { rhythmTone } from "./overviewThresholds.js";
 import { reserveView } from "../goals/goalReserve.js";
 import {
   formatDashboardKpiPeriodPhrase,
   formatDashboardRangeBadge,
   parseLocalYmd,
   rangeForDashboardPreset,
+  toIsoLocalDate,
 } from "./dashboardDateRange.js";
 import { getDashboardPeriodBootstrap, writeDashboardPeriodToStorage } from "./dashboardPeriodStorage.js";
 
@@ -811,6 +825,100 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     fmtSgn,
   ]);
 
+  // ── Card principal e frase do topo (#369) ─────────────────────────────────────────────
+  // "Hoje" é a data LOCAL. Tudo abaixo é regra pura (`overviewRules.js`); aqui só se liga
+  // cada entrada ao dado que a tela já carrega.
+  const now = new Date();
+  const todayYmd = toIsoLocalDate(now);
+  const signals = useOverviewSignals({
+    organizationId,
+    enabled: apiDataEnabled,
+    today: todayYmd,
+    refreshKey: transactionsRefreshToken,
+  });
+  const accountsData = useAccountsData({
+    organizationId,
+    enabled: apiDataEnabled,
+    refreshKey: transactionsRefreshToken,
+  });
+
+  /**
+   * Saldo total = soma das contas que entram no total (sem cartões), POR MOEDA — duas moedas
+   * nunca viram uma soma. A lista por conta é a fonte; se ela não chegar, o total do resumo
+   * (`getBalanceSummary`, na moeda base) segura o número principal.
+   */
+  const accountBalances = useMemo(() => {
+    const loaded = accountsData.hasLoaded && (accountsData.accounts || []).length > 0;
+    if (loaded) {
+      const included = accountsData.accounts.filter((a) => a.include_in_total);
+      return {
+        list: balancesByCurrency(included),
+        count: included.length,
+        rows: included.map((a) => ({
+          id: a.account_id ?? a.id,
+          name: a.name,
+          institution: a.institution || null,
+          currency: a.currency,
+          balance: a.balance,
+        })),
+      };
+    }
+    const total = dashboardData.balanceSummary?.total_available;
+    if (typeof total === "number" && baseCode) {
+      return {
+        list: [{ currency: baseCode, amount: total }],
+        count: dashboardData.balanceSummary?.account_count ?? 0,
+        rows: [],
+      };
+    }
+    return { list: null, count: dashboardData.balanceSummary?.account_count ?? 0, rows: [] };
+  }, [accountsData.hasLoaded, accountsData.accounts, dashboardData.balanceSummary, baseCode]);
+  const balanceNegative = hasNegativeBalance(accountBalances.list);
+
+  const monthlyIncome = toFiniteNumber(declaredMonthlyIncome);
+  const totalsKnown =
+    Boolean(summary) && summary.total_income != null && summary.total_expenses != null;
+  const periodStartDate = parseLocalYmd(appliedRange.start);
+  const periodEndDate = parseLocalYmd(appliedRange.end);
+  const periodHasToday = appliedRange.start <= todayYmd && todayYmd <= appliedRange.end;
+  const periodInOneMonth = Boolean(
+    periodStartDate &&
+      periodEndDate &&
+      periodStartDate.getFullYear() === periodEndDate.getFullYear() &&
+      periodStartDate.getMonth() === periodEndDate.getMonth(),
+  );
+  // Durante um carregamento o resumo ainda é do período anterior: não se mede o ritmo com ele.
+  const spentKnown = totalsKnown ? exp : null;
+  const pace = dashboardData.isLoading
+    ? null
+    : periodRhythm({
+        spent: spentKnown,
+        monthlyIncome,
+        rangeStart: appliedRange.start,
+        rangeEnd: appliedRange.end,
+        today: now,
+      });
+  // Tom do ritmo sobre a renda MENSAL do perfil (a do recorte, se parcial) — nunca sobre o envelope.
+  const paceTone = pace ? rhythmTone(spentKnown, pace.expected, pace.periodIncome) : null;
+  const statementMonth = monthName((periodHasToday ? now : periodStartDate ?? now).getMonth());
+  const wholeMoney = (v) => fmtAbs(Math.round(Math.abs(v))).replace(/[,.]00$/, "");
+  const statement = pickStatement({
+    fmt: { money: (v, currency) => fmtRowAbs(v, currency), whole: wholeMoney },
+    monthName: statementMonth,
+    noActivity: isPeriodWithoutActivity,
+    balances: accountBalances.list,
+    periodIncome: totalsKnown ? inc : null,
+    // Os sinais de hoje (receita, fatura, orçamento) valem em qualquer período; o "até hoje"
+    // do ritmo só tem sentido quando o período contém hoje (o resumo do mês encerrado é da #381).
+    incomeToday: signals.incomeToday,
+    pace: periodHasToday ? pace : null,
+    dueInvoice: signals.dueInvoice,
+    budgetAlert: signals.budgetAlert,
+  });
+  const verdict = overviewVerdict({ statement, balanceNegative, totalsKnown });
+  const tone = balanceTone({ balanceNegative, verdict });
+  const greeting = greetingFor(now);
+
   const showEmptyState =
     !organizationId ||
     (!dashboardData.isLoading &&
@@ -831,5 +939,8 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     committedToCome, usedAmt, barIsIncomeSplit, barTotal, compositionSlices,
     accountHeadline, balancesSlot, setBalancesSlot, MoodIcon, InsightIcon,
     expectedByNow, spentOfIncomePct, insightBody, kpiItems, balance, showEmptyState,
+    // #369
+    now, todayYmd, greeting, signals, accountBalances, balanceNegative, monthlyIncome, totalsKnown,
+    periodHasToday, periodInOneMonth, pace, paceTone, statement, verdict, tone, statementMonth,
   };
 }

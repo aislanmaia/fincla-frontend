@@ -50,6 +50,11 @@ const unavailable = () => HttpResponse.json({ detail: "fora do ar" }, { status: 
  * @param {object[]|null} [overrides.projection] `items` de `GET /recurring-series/projection`
  * @param {object|null} [overrides.reserved]  `GET /goals/reserved` (padrão: fora do ar)
  * @param {object[]} [overrides.accounts]     `GET /accounts`
+ * @param {object|null} [overrides.orgBalances] `GET /balances` (saldo por conta; padrão: fora do ar)
+ * @param {object[]} [overrides.alerts]       `alerts` de `GET /overview/alerts` (padrão: nenhum)
+ * @param {number} [overrides.incomeToday]    `total_income` do resumo de UM dia (a receita de hoje; padrão 0)
+ * @param {object[]} [overrides.cards]        `GET /credit-cards`
+ * @param {Object<string, object|null>} [overrides.invoices] fatura atual por id do cartão (`null` = sem fatura)
  * @param {number} [overrides.orgDelayMs]     atraso da moeda base da organização
  * @param {number} [overrides.delayMs]        atraso dos endpoints do período (carregando)
  * @param {object} [overrides.consolidation]  `consolidation` do resumo (base e cotações)
@@ -66,18 +71,34 @@ export function dashboardApi(overrides = {}) {
     projection: null,
     reserved: null,
     accounts: [],
+    orgBalances: null,
+    alerts: [],
+    incomeToday: 0,
+    cards: [],
+    invoices: {},
     delayMs: 0,
     orgDelayMs: 0,
     ...overrides,
   };
-  const calls = { projection: 0, summary: 0 };
+  const calls = { projection: 0, summary: 0, alerts: [], markPaid: [] };
 
   const handlers = [
     http.get("*/v1/organizations/:id", async ({ params }) => {
       if (state.orgDelayMs) await delay(state.orgDelayMs);
       return HttpResponse.json({ id: params.id, name: "Org", base_currency: state.baseCurrency });
     }),
-    http.get("*/v1/transactions/summary", async () => {
+    http.get("*/v1/transactions/summary", async ({ request }) => {
+      const q = new URL(request.url).searchParams;
+      // Resumo de UM dia (a receita de hoje que escolhe a frase do topo): não é o do período.
+      if (q.get("date_start") && q.get("date_start") === q.get("date_end")) {
+        return HttpResponse.json({
+          total_income: state.incomeToday,
+          total_expenses: 0,
+          total_refunds: 0,
+          balance: state.incomeToday,
+          total_transactions: state.incomeToday > 0 ? 1 : 0,
+        });
+      }
       calls.summary += 1;
       if (state.delayMs) await delay(state.delayMs);
       if (state.summary === null) return unavailable();
@@ -116,6 +137,28 @@ export function dashboardApi(overrides = {}) {
       if (state.delayMs) await delay(state.delayMs);
       return state.balanceSummary === null ? unavailable() : HttpResponse.json(state.balanceSummary);
     }),
+    http.get("*/v1/balances", () =>
+      state.orgBalances === null ? unavailable() : HttpResponse.json(state.orgBalances),
+    ),
+    http.get("*/v1/overview/alerts", ({ request }) => {
+      calls.alerts.push(Object.fromEntries(new URL(request.url).searchParams));
+      return HttpResponse.json({
+        organization_id: "org",
+        as_of_date: "2026-04-15",
+        period_start: "2026-04-01",
+        period_end: "2026-04-30",
+        days_remaining: 16,
+        alerts: state.alerts,
+      });
+    }),
+    http.get("*/v1/credit-cards/:id/invoices/current", ({ params }) =>
+      HttpResponse.json(state.invoices[params.id] ?? null),
+    ),
+    http.patch("*/v1/credit-cards/:id/invoices/:year/:month/mark-paid", ({ params }) => {
+      calls.markPaid.push({ cardId: params.id, year: params.year, month: params.month });
+      return HttpResponse.json({ status: "paid" });
+    }),
+    http.get("*/v1/credit-cards", () => HttpResponse.json(state.cards)),
     http.get("*/v1/goals/reserved", () =>
       state.reserved === null ? unavailable() : HttpResponse.json(state.reserved),
     ),
@@ -161,3 +204,36 @@ export function apiCategory({ id, name, total, color = "#EF4444" }) {
   return { tag_id: id, tag_name: name, tag_label: name, tag_color: color, total };
 }
 
+
+/** Aviso `budget_near_limit` no formato do contrato (`GET /v1/overview/alerts`). */
+export function apiBudgetNearLimit({ name = "Lazer", usage = 86, daysRemaining = 10 } = {}) {
+  const money = (amount) => ({ amount: amount.toFixed(2), currency: "BRL" });
+  return {
+    id: `budget_near_limit:${name}:BRL`,
+    level: "attention",
+    type: "budget_near_limit",
+    category: { tag_id: `tag-${name}`, name, color: "#4C9F70" },
+    budget: {
+      limit: money(600),
+      spent: money((600 * usage) / 100),
+      remaining: money(600 - (600 * usage) / 100),
+      over_by: null,
+      usage_percent: usage,
+      days_remaining: daysRemaining,
+      per_day: money(8),
+      average: null,
+    },
+  };
+}
+
+/** Conta de `GET /balances` (saldo por conta, com a moeda dobrada para dentro do valor). */
+export function apiAccountBalance({ id, name, balance, currency = "BRL", type = "checking", include = true }) {
+  return {
+    account_id: id,
+    name,
+    type,
+    initial_balance: { amount: "0.00", currency },
+    balance: { amount: String(balance), currency },
+    include_in_total: include,
+  };
+}

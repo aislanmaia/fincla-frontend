@@ -1,0 +1,511 @@
+/** @vitest-environment jsdom */
+
+import React from "react";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { setupServer } from "msw/node";
+import { DashboardPage } from "../DashboardPage.jsx";
+import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
+import {
+  FAKE_TODAY,
+  apiAccountBalance,
+  apiBudgetNearLimit,
+  balanceSummary,
+  dashboardApi,
+  defaultSummary,
+} from "../../../test/fakeDashboardApi.js";
+
+/**
+ * Card principal e topo da Visão Geral (#369), com a API dublada pela rede (MSW) e o hook de
+ * dados REAL. Relógio (só `Date`): 15/04/2026 10:00 — mês de 30 dias, dia 15, ou seja,
+ * metade do mês: com renda de R$ 4.800 o previsto até hoje é R$ 2.400.
+ */
+vi.mock("recharts", () => ({
+  ResponsiveContainer: ({ children }) => <div>{children}</div>,
+  CartesianGrid: () => null,
+  ComposedChart: ({ children }) => <div>{children}</div>,
+  Line: () => null,
+  ReferenceLine: () => null,
+  Tooltip: () => null,
+  XAxis: () => null,
+  YAxis: () => null,
+}));
+
+const server = setupServer();
+let api;
+
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+afterAll(() => server.close());
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(FAKE_TODAY);
+  localStorage.clear();
+});
+afterEach(() => {
+  server.resetHandlers();
+  cleanup();
+  vi.useRealTimers();
+});
+
+const RENDA = 4800;
+const PREVISTO_HOJE = 2400;
+
+/** Resumo do período já com o gasto escolhido (a conta do ritmo parte dele). */
+const summaryWith = ({ income = 1000, expenses = 400 } = {}) => ({
+  ...defaultSummary(),
+  total_income: income,
+  total_expenses: expenses,
+  balance: income - expenses,
+  total_transactions: 3,
+});
+
+/** Contas do card: `[nome, saldo, moeda?]` — a lista por conta (`GET /balances`) e os metadados (`GET /accounts`). */
+function accountsFor(list) {
+  return {
+    orgBalances: {
+      as_of: "2026-04-15T12:00:00",
+      total: { amount: String(list.reduce((s, [, b]) => s + b, 0)), currency: "BRL" },
+      accounts: list.map(([name, balance, currency = "BRL"], i) =>
+        apiAccountBalance({ id: `a${i}`, name, balance, currency }),
+      ),
+    },
+    accounts: list.map(([name], i) => ({ id: `a${i}`, name, type: "checking", institution: "Banco Principal", include_in_total: true })),
+  };
+}
+
+function serve(overrides = {}) {
+  api = dashboardApi({
+    summary: summaryWith(),
+    balanceSummary: balanceSummary(5000),
+    ...accountsFor([["Conta corrente", 4000], ["Poupança", 1000]]),
+    ...overrides,
+  });
+  server.resetHandlers(...api.handlers);
+  return api;
+}
+
+const onNav = vi.fn();
+const onNewTx = vi.fn();
+const baseProps = {
+  onNav,
+  stateCtrl: { mounted: true, isMobile: false },
+  dataMode: "live",
+  organizationId: "org-overview",
+  declaredMonthlyIncome: RENDA,
+  onNewTx,
+};
+
+async function renderDash(props = {}, user = { first_name: "Rafael" }) {
+  const view = render(
+    <FinclaPageContext.Provider value={{ pages: {}, user }}>
+      <DashboardPage {...baseProps} {...props} />
+    </FinclaPageContext.Provider>,
+  );
+  // O card só tem o saldo quando a lista por conta chegou.
+  await waitFor(() => {
+    expect(screen.queryByTestId("overview-accounts") ?? screen.queryByTestId("overview-balance-BRL")).toBeTruthy();
+    expect(screen.queryByText("Carregando resumo…")).toBeNull();
+  });
+  await waitFor(() => expect(api.calls.alerts.length).toBeGreaterThan(0));
+  // Deixa os sinais de hoje (fatura, receita) assentarem.
+  await new Promise((r) => setTimeout(r, 30));
+  return view;
+}
+
+beforeEach(() => {
+  onNav.mockClear();
+  onNewTx.mockClear();
+});
+
+const card = () => screen.getByTestId("dashboard-main-card");
+const statement = () => screen.getByTestId("overview-statement");
+const stmtText = () => statement().textContent.replace(/\s+/g, " ").trim();
+
+describe("topo da Visão Geral — saudação e frase do estado", () => {
+  it("a saudação, com o nome da pessoa, ocupa o lugar do título 'Visão Geral', com 'Início' pequeno acima", async () => {
+    serve();
+    await renderDash();
+    expect(screen.getByTestId("overview-greeting").textContent).toBe("Bom dia,");
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent("Bom dia, Rafael");
+    expect(screen.getByText("Início")).toBeInTheDocument();
+    expect(screen.queryByText("Visão")).toBeNull();
+  });
+
+  it("1 · conta negativa sem receita no mês: frase de urgência e botão Registrar receita", async () => {
+    serve({
+      summary: summaryWith({ income: 0, expenses: 512.4 }),
+      ...accountsFor([["Conta corrente", -2385.29], ["Poupança", 380]]),
+    });
+    await renderDash();
+    expect(stmtText()).toContain("Sua conta está no vermelho e ainda não entrou receita em abril.");
+    expect(within(statement()).getByText("no vermelho").tagName).toBe("B");
+    const action = screen.getByTestId("overview-statement-action");
+    expect(action).toHaveTextContent("Registrar receita");
+    expect(action.tagName).toBe("BUTTON");
+    fireEvent.click(action);
+    expect(onNewTx).toHaveBeenCalledWith({ tipo: "receita" });
+  });
+
+  it("2 · fatura vence hoje: frase com o valor em negrito e botão Marcar como paga, que grava a fatura certa", async () => {
+    serve({
+      cards: [{ id: 7, description: "Principal", brand: "Visa", last4: "4821", currency: "BRL" }],
+      invoices: { 7: { month: "2026-04", due_date: "2026-04-15", status: "closed", total_amount: { amount: "1638.25", currency: "BRL" } } },
+    });
+    await renderDash();
+    await waitFor(() => expect(stmtText()).toContain("A fatura do Principal (R$ 1.638,25) vence hoje."));
+    expect(within(statement()).getByText("R$ 1.638,25").tagName).toBe("B");
+    const action = screen.getByTestId("overview-statement-action");
+    expect(action).toHaveTextContent("Marcar como paga");
+    fireEvent.click(action);
+    await waitFor(() => expect(api.calls.markPaid).toEqual([{ cardId: "7", year: "2026", month: "4" }]));
+  });
+
+  it("fatura ainda aberta que vence hoje não oferece Marcar como paga", async () => {
+    serve({
+      cards: [{ id: 7, description: "Principal", currency: "BRL" }],
+      invoices: { 7: { month: "2026-04", due_date: "2026-04-15", status: "open", total_amount: { amount: "90.00", currency: "BRL" } } },
+    });
+    await renderDash();
+    await waitFor(() => expect(stmtText()).toContain("vence hoje"));
+    expect(screen.queryByRole("button", { name: "Marcar como paga" })).toBeNull();
+    expect(screen.getByTestId("overview-statement-action")).toHaveTextContent("Ver fatura →");
+  });
+
+  it("fatura paga ou que vence outro dia não vira frase", async () => {
+    serve({
+      cards: [{ id: 7, description: "Principal", currency: "BRL" }, { id: 8, description: "Loja", currency: "BRL" }],
+      invoices: {
+        7: { month: "2026-04", due_date: "2026-04-15", status: "paid", total_amount: { amount: "10.00", currency: "BRL" } },
+        8: { month: "2026-04", due_date: "2026-04-20", status: "closed", total_amount: { amount: "20.00", currency: "BRL" } },
+      },
+    });
+    await renderDash();
+    expect(screen.queryByText(/vence hoje/)).toBeNull();
+  });
+
+  it("3 · orçamento a 86%: atenção, categoria em negrito e link Ver Lazer → que abre as transações dela no mês", async () => {
+    serve({ alerts: [apiBudgetNearLimit({ name: "Lazer", usage: 86, daysRemaining: 10 })] });
+    await renderDash();
+    await waitFor(() => expect(stmtText()).toContain("Lazer já usou 86% do orçamento e faltam 10 dias."));
+    expect(within(statement()).getByText("Lazer").tagName).toBe("B");
+    const action = screen.getByTestId("overview-statement-action");
+    expect(action).toHaveTextContent("Ver Lazer →");
+    fireEvent.click(action);
+    expect(onNav).toHaveBeenCalledWith("transactions", { filterCat: "Lazer", txFrom: "2026-04-01", txTo: "2026-04-15" });
+    // A data do pedido de avisos é a LOCAL (não a do `toISOString`).
+    expect(api.calls.alerts[0].today).toBe("2026-04-15");
+  });
+
+  it("4 · gasto acima do previsto: 'R$ 640 a mais' e link Ver para onde foi →", async () => {
+    serve({ summary: summaryWith({ income: 5000, expenses: PREVISTO_HOJE + 640 }) });
+    await renderDash();
+    expect(stmtText()).toContain("Você gastou R$ 640 a mais que o previsto até hoje.");
+    expect(within(statement()).getByText("R$ 640 a mais").tagName).toBe("B");
+    fireEvent.click(screen.getByTestId("overview-statement-action"));
+    expect(onNav).toHaveBeenCalledWith("transactions", { txFrom: "2026-04-01", txTo: "2026-04-30" });
+  });
+
+  it("5 · entrou receita hoje e a conta voltou ao azul: frase boa e link Ver o que entrou →", async () => {
+    serve({
+      incomeToday: 6500,
+      summary: summaryWith({ income: 6500, expenses: 100 }),
+      ...accountsFor([["Conta corrente", 4114.71], ["Poupança", 380]]),
+    });
+    await renderDash();
+    await waitFor(() => expect(stmtText()).toContain("Entrou R$ 6.500,00 hoje e a conta voltou ao azul."));
+    fireEvent.click(screen.getByTestId("overview-statement-action"));
+    expect(onNav).toHaveBeenCalledWith("transactions", { txFrom: "2026-04-15", txTo: "2026-04-15" });
+  });
+
+  it("6 · mês tranquilo: 'R$ 613 a menos', sem ação", async () => {
+    serve({ summary: summaryWith({ income: 5000, expenses: PREVISTO_HOJE - 613 }) });
+    await renderDash();
+    expect(stmtText()).toBe("Abril segue tranquilo: você gastou R$ 613 a menos que o previsto até hoje.");
+    expect(screen.queryByTestId("overview-statement-action")).toBeNull();
+  });
+
+  it("7 · período sem lançamentos precede todas as outras linhas", async () => {
+    serve({
+      summary: { ...defaultSummary(), total_income: 0, total_expenses: 0, balance: 0, total_transactions: 0 },
+      alerts: [apiBudgetNearLimit()],
+    });
+    await renderDash();
+    expect(stmtText()).toBe("Abril começou com a conta no azul. Bom momento para registrar as primeiras contas do mês.");
+    expect(screen.queryByTestId("overview-statement-action")).toBeNull();
+  });
+
+  it("com dois estados ao mesmo tempo aparece o de cima da tabela: conta negativa + orçamento em 86%", async () => {
+    serve({
+      summary: summaryWith({ income: 0, expenses: 512.4 }),
+      ...accountsFor([["Conta corrente", -2385.29]]),
+      alerts: [apiBudgetNearLimit({ name: "Lazer", usage: 86 })],
+    });
+    await renderDash();
+    await waitFor(() => expect(api.calls.alerts.length).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(stmtText()).toContain("Sua conta está no vermelho");
+    expect(stmtText()).not.toContain("Lazer");
+  });
+
+  it("nenhuma linha se aplica: o topo tem só a saudação (a tela não inventa frase)", async () => {
+    serve({ summary: summaryWith({ income: 5000, expenses: PREVISTO_HOJE }) });
+    await renderDash();
+    expect(screen.queryByTestId("overview-statement")).toBeNull();
+  });
+
+  it("o texto só usa 'a menos/a mais que o previsto': sem 'renda declarada', 'esperado' nem 'ritmo linear'", async () => {
+    serve({ summary: summaryWith({ income: 5000, expenses: PREVISTO_HOJE + 640 }) });
+    const { container } = await renderDash();
+    const all = container.textContent;
+    expect(all).not.toMatch(/renda declarada/i);
+    expect(all).not.toMatch(/esperad/i);
+    expect(all).not.toMatch(/ritmo linear/i);
+    expect(all).not.toMatch(/Sereno/);
+  });
+
+  it("sem nome no perfil, a saudação vem sem vírgula", async () => {
+    serve();
+    await renderDash({}, { first_name: "" });
+    expect(screen.getByRole("heading", { level: 1 })).toHaveTextContent(/^Bom dia$/);
+  });
+});
+
+describe("card principal — veredito, Saldo total e cor", () => {
+  it("saldo negativo leva a etiqueta Urgente mesmo com o gasto abaixo do previsto", async () => {
+    serve({
+      summary: summaryWith({ income: 3000, expenses: PREVISTO_HOJE - 1000 }),
+      ...accountsFor([["Conta corrente", -50]]),
+    });
+    await renderDash();
+    expect(screen.getByTestId("overview-verdict")).toHaveTextContent("Urgente");
+    expect(card()).toHaveAttribute("data-tone", "red");
+    // O ritmo está bom e a barra diz isso: as duas coisas são verdade.
+    expect(screen.getByTestId("overview-income-fill")).toHaveAttribute("data-tone", "green");
+  });
+
+  it("'no vermelho' sem receita: o card fica vermelho e a barra verde", async () => {
+    serve({
+      summary: summaryWith({ income: 0, expenses: 512.4 }),
+      ...accountsFor([["Conta corrente", -2385.29], ["Poupança", 380]]),
+    });
+    await renderDash();
+    expect(card()).toHaveAttribute("data-tone", "red");
+    expect(screen.getByTestId("overview-income-fill")).toHaveAttribute("data-tone", "green");
+    expect(screen.getByTestId("overview-balance-BRL")).toHaveTextContent("−R$ 2.005,29");
+  });
+
+  it("gasto no ritmo, sem aviso: etiqueta Bom e card verde", async () => {
+    serve({ summary: summaryWith({ income: 5000, expenses: PREVISTO_HOJE - 613 }) });
+    await renderDash();
+    expect(screen.getByTestId("overview-verdict")).toHaveTextContent("Bom");
+    expect(card()).toHaveAttribute("data-tone", "green");
+  });
+
+  it("gasto acima do previsto: etiqueta Atenção e card âmbar", async () => {
+    serve({ summary: summaryWith({ income: 5000, expenses: PREVISTO_HOJE + 100 }) });
+    await renderDash();
+    expect(screen.getByTestId("overview-verdict")).toHaveTextContent("Atenção");
+    expect(card()).toHaveAttribute("data-tone", "amber");
+  });
+
+  it("fatura que vence hoje com saldo positivo: Urgente (vermelho)", async () => {
+    serve({
+      cards: [{ id: 7, description: "Principal", currency: "BRL" }],
+      invoices: { 7: { month: "2026-04", due_date: "2026-04-15", status: "closed", total_amount: { amount: "10.00", currency: "BRL" } } },
+    });
+    await renderDash();
+    await waitFor(() => expect(screen.getByTestId("overview-verdict")).toHaveTextContent("Urgente"));
+    expect(card()).toHaveAttribute("data-tone", "red");
+  });
+
+  it("o número grande tem o rótulo 'Saldo total', soma de N contas, e a lista das contas", async () => {
+    serve();
+    await renderDash();
+    const saldo = screen.getByTestId("dashboard-headline-saldo-conta");
+    expect(saldo).toHaveTextContent("Saldo total");
+    expect(screen.getByTestId("overview-balance-BRL")).toHaveTextContent("R$ 5.000,00");
+    expect(screen.getByTestId("overview-accounts-caption")).toHaveTextContent("Soma de 2 contas");
+    // Na ordem em que a API devolve: nome · banco à esquerda, saldo na moeda da conta à direita.
+    const rows = screen.getAllByTestId("overview-account-row").map((r) => [r.children[0].textContent, r.children[1].textContent]);
+    expect(rows).toEqual([
+      ["Conta corrente · Banco Principal", "R$ 4.000,00"],
+      ["Poupança · Banco Principal", "R$ 1.000,00"],
+    ]);
+  });
+
+  it("com duas moedas aparecem dois saldos, um por moeda, e nenhuma soma", async () => {
+    serve({
+      ...accountsFor([["Conta corrente", 2000], ["Conta nos EUA", 300, "USD"]]),
+      summary: summaryWith({ income: 5000, expenses: PREVISTO_HOJE - 613 }),
+    });
+    await renderDash();
+    expect(screen.getByTestId("overview-balance-BRL")).toHaveTextContent("R$ 2.000,00");
+    expect(screen.getByTestId("overview-balance-USD")).toHaveTextContent("US$ 300,00");
+    expect(screen.queryByText(/2\.300/)).toBeNull();
+    expect(screen.getByTestId("overview-accounts-caption")).toHaveTextContent("2 contas em 2 moedas");
+  });
+
+  it("uma conta negativa em outra moeda também leva a Urgente (as moedas não se compensam)", async () => {
+    serve({
+      ...accountsFor([["Conta corrente", 9000], ["Conta nos EUA", -20, "USD"]]),
+      summary: summaryWith({ income: 5000, expenses: PREVISTO_HOJE - 613 }),
+    });
+    await renderDash();
+    expect(screen.getByTestId("overview-verdict")).toHaveTextContent("Urgente");
+  });
+
+  it("sem a lista por conta, o total do resumo sustenta o número principal", async () => {
+    serve({ orgBalances: null, balanceSummary: balanceSummary(329.91) });
+    render(
+      <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
+        <DashboardPage {...baseProps} />
+      </FinclaPageContext.Provider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("overview-balance-BRL")).toHaveTextContent("329,91"));
+  });
+
+  it("saldo que não veio é '—', nunca zero", async () => {
+    serve({ orgBalances: null, balanceSummary: null });
+    render(
+      <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
+        <DashboardPage {...baseProps} />
+      </FinclaPageContext.Provider>,
+    );
+    await waitFor(() => expect(screen.getByTestId("dashboard-headline-saldo-conta")).toHaveTextContent("—"));
+    expect(screen.getByTestId("dashboard-headline-saldo-conta")).not.toHaveTextContent("R$ 0,00");
+  });
+});
+
+describe("card principal — Entrou · Saiu · Resultado e a barra da renda", () => {
+  it("Entrou, Saiu e Resultado aparecem uma vez só na tela, dentro do card", async () => {
+    serve({ summary: summaryWith({ income: 6500, expenses: 4420 }) });
+    await renderDash();
+    for (const label of ["Entrou", "Saiu", "Resultado do mês"]) {
+      expect(screen.getAllByText(label)).toHaveLength(1);
+    }
+    expect(screen.getByTestId("overview-entrou")).toHaveTextContent("R$ 6.500,00");
+    expect(screen.getByTestId("overview-saiu")).toHaveTextContent("R$ 4.420,00");
+    expect(screen.getByTestId("overview-resultado")).toHaveTextContent("+R$ 2.080,00");
+    expect(card().contains(screen.getByTestId("overview-entrou"))).toBe(true);
+    // A fileira de 4 cards de resumo saiu.
+    expect(screen.queryByTestId("dashboard-kpi-receitas")).toBeNull();
+    expect(screen.queryByTestId("dashboard-kpi-despesas")).toBeNull();
+  });
+
+  it("resultado negativo mostra o sinal e fica vermelho", async () => {
+    serve({ summary: summaryWith({ income: 1000, expenses: 2200 }) });
+    await renderDash();
+    expect(screen.getByTestId("overview-resultado")).toHaveTextContent("−R$ 1.200,00");
+  });
+
+  it("a barra diz 'R$ X de R$ <renda> da sua renda', com a marca do previsto até hoje no '?'", async () => {
+    serve({ summary: summaryWith({ income: 6500, expenses: 1200 }) });
+    await renderDash();
+    const bar = screen.getByTestId("overview-income-bar");
+    expect(bar.textContent.replace(/\s+/g, " ")).toContain("R$ 1.200,00 de R$ 4.800,00 da sua renda");
+    expect(screen.getByTestId("overview-income-fill").style.width).toBe("25%");
+    expect(screen.getByTestId("overview-income-mark").style.left).toBe("50%");
+    fireEvent.click(within(bar).getByRole("button", { name: "O que é a marca na barra" }));
+    expect(screen.getByRole("tooltip")).toHaveTextContent("quanto teria saído até hoje se você gastasse por igual todos os dias: R$ 2.400,00");
+  });
+
+  it.each([
+    ["abaixo do previsto", PREVISTO_HOJE - 600, "green"],
+    ["no previsto", PREVISTO_HOJE, "green"],
+    ["até 10 pontos acima (R$ 480 = 10%)", PREVISTO_HOJE + 480, "amber"],
+    ["além de 10 pontos (R$ 481)", PREVISTO_HOJE + 481, "red"],
+  ])("a barra segue o tom do ritmo: %s → %s", async (_label, expenses, tone) => {
+    serve({ summary: summaryWith({ income: 6500, expenses }) });
+    await renderDash();
+    expect(screen.getByTestId("overview-income-fill")).toHaveAttribute("data-tone", tone);
+  });
+
+  it("sem renda no perfil, a barra dá lugar ao convite 'Informe sua renda'", async () => {
+    serve();
+    await renderDash({ declaredMonthlyIncome: null });
+    expect(screen.queryByTestId("overview-income-bar")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Informe sua renda" }));
+    expect(onNav).toHaveBeenCalledWith("profile");
+  });
+
+  it("totais desconhecidos aparecem como '—' e levam a veredito neutro (sem etiqueta Bom)", async () => {
+    serve({ summary: { ...defaultSummary(), total_income: null, total_expenses: null, balance: null } });
+    await renderDash();
+    expect(screen.getByTestId("overview-entrou")).toHaveTextContent("—");
+    expect(screen.getByTestId("overview-saiu")).toHaveTextContent("—");
+    expect(screen.getByTestId("overview-resultado")).toHaveTextContent("—");
+    expect(screen.queryByTestId("overview-verdict")).toBeNull();
+    expect(card()).toHaveAttribute("data-tone", "neutral");
+    expect(screen.getByTestId("overview-income-bar").textContent).toContain("— de R$ 4.800,00 da sua renda");
+  });
+
+  it("período sem lançamentos: o card troca Entrou/Saiu pelo convite, na cor do saldo", async () => {
+    serve({ summary: { ...defaultSummary(), total_income: 0, total_expenses: 0, balance: 0, total_transactions: 0 } });
+    await renderDash();
+    expect(screen.getByTestId("overview-no-activity")).toBeInTheDocument();
+    expect(screen.queryByTestId("overview-entrou")).toBeNull();
+    expect(card()).toHaveAttribute("data-tone", "green");
+  });
+
+  it("o card termina com o link Projeção do mês → e não tem botões de ação no computador", async () => {
+    serve({
+      summary: summaryWith({ income: 0, expenses: 512.4 }),
+      ...accountsFor([["Conta corrente", -100]]),
+    });
+    await renderDash();
+    fireEvent.click(within(card()).getByRole("button", { name: "Projeção do mês →" }));
+    expect(onNav).toHaveBeenCalledWith("planning", { area: "simulator" });
+    // A ação do estado ("Registrar receita") está ao lado da frase, não no card.
+    expect(within(card()).queryByRole("button", { name: /Registrar receita/ })).toBeNull();
+    expect(screen.getByTestId("overview-statement-action")).toBeInTheDocument();
+  });
+
+  it("com o resumo fora do ar o card avisa, sem inventar valores", async () => {
+    serve({ summary: null });
+    render(
+      <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
+        <DashboardPage {...baseProps} />
+      </FinclaPageContext.Provider>,
+    );
+    // O resumo tenta de novo antes de desistir.
+    await screen.findByText("Dados do mês indisponíveis", {}, { timeout: 8000 });
+    expect(screen.queryByTestId("overview-entrou")).toBeNull();
+  }, 15000);
+});
+
+describe("celular — a frase sai e a ação vai para dentro do card", () => {
+  const mobile = { stateCtrl: { mounted: true, isMobile: true } };
+
+  it("a saudação vira o título grande (34 px), sem 'Início' e sem a frase", async () => {
+    serve({
+      summary: summaryWith({ income: 0, expenses: 512.4 }),
+      ...accountsFor([["Conta corrente", -100]]),
+    });
+    await renderDash(mobile);
+    expect(screen.getByTestId("overview-greeting").style.fontSize).toBe("34px");
+    expect(screen.queryByText("Início")).toBeNull();
+    expect(screen.queryByTestId("overview-statement")).toBeNull();
+  });
+
+  it("a ação do estado fica dentro do card e funciona", async () => {
+    serve({
+      summary: summaryWith({ income: 0, expenses: 512.4 }),
+      ...accountsFor([["Conta corrente", -100]]),
+    });
+    await renderDash(mobile);
+    const action = within(card()).getByTestId("overview-statement-action");
+    expect(action).toHaveTextContent("Registrar receita");
+    expect(action.style.minHeight).toBe("44px");
+    fireEvent.click(action);
+    expect(onNewTx).toHaveBeenCalledWith({ tipo: "receita" });
+    // Uma ação só na tela.
+    expect(screen.getAllByTestId("overview-statement-action")).toHaveLength(1);
+  });
+
+  it("sem ação no estado, o card não tem botão de ação", async () => {
+    serve({ summary: summaryWith({ income: 5000, expenses: PREVISTO_HOJE - 613 }) });
+    await renderDash(mobile);
+    expect(screen.queryByTestId("overview-statement-action")).toBeNull();
+  });
+});

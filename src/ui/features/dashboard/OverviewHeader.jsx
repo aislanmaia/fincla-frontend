@@ -1,0 +1,108 @@
+import React from "react";
+import { Breadcrumb } from "../../components/primitives";
+import { useFinclaPages } from "../../routing/finclaPageContext.jsx";
+import { T } from "../../tokens";
+import { G, S } from "../../typography";
+import { BALANCE_TONES } from "./overviewTones.js";
+import { useOverviewAction } from "./useOverviewAction.js";
+
+/**
+ * Botão de contorno (estado urgente) ou link "Ver … →" (os demais) da ação do estado.
+ * Compartilhado pelo topo (computador) e pelo card (celular).
+ */
+export function StatementAction({ action, tone, onRun, pending = false, fullWidth = false, testId = "overview-statement-action" }) {
+  if (!action) return null;
+  const colors = BALANCE_TONES[tone] ?? BALANCE_TONES.neutral;
+  if (action.style === "button") {
+    return (
+      <button
+        type="button"
+        data-testid={testId}
+        disabled={pending}
+        onClick={() => onRun(action)}
+        style={{
+          ...G,
+          display: "inline-flex",
+          alignItems: "center",
+          justifyContent: "center",
+          minHeight: fullWidth ? 44 : 32,
+          width: fullWidth ? "100%" : undefined,
+          padding: "0 12px",
+          border: `1px solid ${colors.strong}`,
+          borderRadius: 8,
+          background: "transparent",
+          color: colors.strong,
+          fontSize: 13,
+          fontWeight: 600,
+          cursor: pending ? "default" : "pointer",
+          opacity: pending ? 0.6 : 1,
+        }}
+      >
+        {pending ? "Salvando…" : action.label}
+      </button>
+    );
+  }
+  return (
+    <button
+      type="button"
+      data-testid={testId}
+      onClick={() => onRun(action)}
+      style={{
+        ...G,
+        minHeight: fullWidth ? 44 : undefined,
+        padding: 0,
+        border: "none",
+        background: "none",
+        color: T.blue,
+        fontSize: 13,
+        fontWeight: 600,
+        cursor: "pointer",
+      }}
+    >
+      {action.label}
+    </button>
+  );
+}
+
+/**
+ * Topo da Visão Geral. No computador: "Início" pequeno, a saudação no lugar do título, e
+ * abaixo uma frase do estado em cinza com só o dado principal em negrito na cor do estado;
+ * a ação fica ao lado da frase. No celular: só a saudação, em título grande (34 px) — a
+ * frase repetiria o card e a ação vai para dentro dele.
+ */
+export function OverviewHeader({ vm }) {
+  const { isMobile, greeting, statement, tone } = vm;
+  const user = useFinclaPages()?.user;
+  const firstName = user?.first_name || "";
+  const { run, pending, error } = useOverviewAction(vm);
+  const colors = BALANCE_TONES[tone] ?? BALANCE_TONES.neutral;
+
+  return (
+    <div style={{ position: "relative", zIndex: 1, paddingTop: 4 }}>
+      {isMobile ? null : <Breadcrumb label="Início" />}
+      <h1 style={{ margin: 0, lineHeight: 1.1, display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: 7 }}>
+        <span data-testid="overview-greeting" style={{ ...G, fontSize: isMobile ? 34 : 30, fontWeight: 800, color: T.ink, letterSpacing: "-0.025em" }}>
+          {firstName ? `${greeting},` : greeting}
+        </span>
+        {firstName ? <>{" "}<span style={{ ...S, fontSize: isMobile ? 36 : 32, color: T.ink }}>{firstName}</span></> : null}
+      </h1>
+      {isMobile || !statement ? null : (
+        <p data-testid="overview-statement" style={{ ...G, margin: "6px 0 0", fontSize: 16, lineHeight: 1.6, color: T.inkLight }}>
+          {statement.segments.map((s, i) =>
+            s.strong ? (
+              <b key={i} style={{ fontWeight: 600, color: colors.strong }}>{s.text}</b>
+            ) : (
+              <React.Fragment key={i}>{s.text}</React.Fragment>
+            ),
+          )}
+          {statement.action ? (
+            <span style={{ marginLeft: 10, verticalAlign: "middle" }}>
+              <StatementAction action={statement.action} tone={tone} onRun={run} pending={pending} />
+            </span>
+          ) : null}
+        </p>
+      )}
+      {error && !isMobile ? <div role="alert" style={{ ...G, fontSize: 12, color: T.red, marginTop: 4 }}>{error}</div> : null}
+    </div>
+  );
+}

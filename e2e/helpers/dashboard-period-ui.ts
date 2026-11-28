@@ -15,7 +15,7 @@ export async function waitForDashboardSummary(page: Page): Promise<void> {
     .catch(() => undefined);
 
   const alreadyLoadedPromise = expect(
-    page.getByTestId("dashboard-kpi-receitas").locator("> div").nth(1),
+    page.getByTestId("overview-entrou"),
   )
     .not.toHaveText("—", { timeout: 45_000 })
     .catch(() => undefined);
@@ -44,11 +44,12 @@ export async function selectDashboardPreset(
 export async function expectKpiCard(page: Page, titleRx: RegExp, value: string): Promise<void> {
   const src = titleRx.source;
   if (src.startsWith("^Receitas")) {
-    await expect(page.getByTestId("dashboard-kpi-receitas").locator("> div").nth(1)).toHaveText(value);
+    // A fileira de KPIs saiu (#369): "Entrou" e "Saiu" vivem dentro do card principal.
+    await expect(page.getByTestId("overview-entrou")).toHaveText(value);
     return;
   }
   if (src.startsWith("^Despesas")) {
-    await expect(page.getByTestId("dashboard-kpi-despesas").locator("> div").nth(1)).toHaveText(value);
+    await expect(page.getByTestId("overview-saiu")).toHaveText(value);
     return;
   }
   const title = page.getByText(titleRx).first();

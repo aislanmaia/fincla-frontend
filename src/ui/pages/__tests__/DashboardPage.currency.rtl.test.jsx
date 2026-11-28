@@ -115,8 +115,6 @@ describe("DashboardPage — valores na moeda base da organização (#310)", () =
     expect(screen.getAllByText("US$ 1.630,17").length).toBeGreaterThan(0); // receitas
     expect(screen.getByTestId("y-tick")).toHaveTextContent("US$2.0k");
     expect(screen.getByTestId("rhythm-tooltip")).toHaveTextContent("US$ 12,50");
-    // O valor do ritmo é dinheiro: casas da moeda, não um inteiro arredondado (QA BUG-04).
-    expect(container.textContent).toMatch(/US\$ [\d.]+,\d{2} (à frente|acima) do ritmo/);
     expect(container.textContent).not.toMatch(/R\$/);
   });
 
@@ -210,9 +208,9 @@ describe("DashboardPage — cada linha na moeda dela (BUG-05)", () => {
   });
 });
 
-/* QA display-and-pagination BUG-03/BUG-04: com 1.235 lançamentos e gastos acima do ritmo, a Visão Geral
-   escrevia "1235 lançamentos no período" e "R$ 1063 acima do ritmo" (sem milhar e sem centavos). */
-describe("DashboardPage — contagem com milhar e ritmo com as casas da moeda", () => {
+/* QA display-and-pagination BUG-04: valores do card com as casas da moeda (nunca um inteiro cru
+   como "R$ 1063") e o milhar do idioma, em qualquer moeda base. */
+describe("DashboardPage — valores do card com milhar e casas da moeda", () => {
   it.each([
     ["BRL", "R\\$"],
     ["USD", "US\\$"],
@@ -222,11 +220,9 @@ describe("DashboardPage — contagem com milhar e ritmo com as casas da moeda", 
       baseCurrency: code,
       summary: { ...defaultSummary(), total_income: 30000, total_expenses: 29876.54, balance: 123.46, total_transactions: 1235 },
     });
-    const { container } = renderDash();
-    await vi.waitFor(() => expect(container.textContent).toContain("1.235 lançamentos no período"));
-    expect(container.textContent).not.toMatch(/1235 lançamentos/);
-    await vi.waitFor(() => expect(container.textContent).toMatch(new RegExp(`${symbol} \\d{1,3}(\\.\\d{3})*,\\d{2} (à frente|acima) do ritmo`)));
-    // Nada de inteiro cru (o defeito): "R$ 1063 acima do ritmo".
-    expect(container.textContent).not.toMatch(/ \d{4,} (à frente|acima) do ritmo/);
+    renderDash();
+    await vi.waitFor(() => expect(screen.getByTestId("overview-saiu").textContent).toMatch(new RegExp(`^${symbol} 29\\.876,54$`)));
+    expect(screen.getByTestId("overview-entrou").textContent).toMatch(new RegExp(`^${symbol} 30\\.000,00$`));
+    expect(screen.getByTestId("overview-resultado").textContent).toMatch(new RegExp(`^\\+${symbol} 123,46$`));
   });
 });
