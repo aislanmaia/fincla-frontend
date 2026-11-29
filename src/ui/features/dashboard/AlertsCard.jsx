@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { SPACE, T } from "../../tokens";
 import { G } from "../../typography";
@@ -88,7 +88,7 @@ function AlertsSkeleton({ vm, phase }) {
  * O card em si não é um botão (nada interativo dentro de outro): o clique no espaço vazio é só do mouse, e o
  * teclado usa as linhas e o rodapé. Sem avisos o positivo é o conteúdo.
  */
-export function AlertsBlock({ vm, afterLines = null }) {
+export function AlertsBlock({ vm, afterLines = null, afterLineId = null, openRef = null }) {
   const response = vm.signals?.alertsResponse ?? null;
   const status = vm.sections?.alerts ?? "ready";
   const phase = useSkeletonGate(status === "loading", "alerts");
@@ -98,12 +98,12 @@ export function AlertsBlock({ vm, afterLines = null }) {
   return (
     <div style={{ minWidth: 0, minHeight: skeleton ? minHeight : undefined }}>
       {sentinel}
-      {skeleton ? <AlertsSkeleton vm={vm} phase={phase} /> : <AlertsLoaded vm={vm} response={response} enter={phase === "enter"} afterLines={afterLines} />}
+      {skeleton ? <AlertsSkeleton vm={vm} phase={phase} /> : <AlertsLoaded vm={vm} response={response} enter={phase === "enter"} afterLines={afterLines} afterLineId={afterLineId} openRef={openRef} />}
     </div>
   );
 }
 
-function AlertsLoaded({ vm, response, enter, afterLines }) {
+function AlertsLoaded({ vm, response, enter, afterLines, afterLineId, openRef }) {
   const { organizationId, isMobile, onNav, onNewTx, labelRange, todayYmd, periodHasToday, pace, exp, paceTone, totalsKnown, fmtAbs, monthlyIncome, baseCode, rhythmSafe } = vm;
   // Os rótulos do dado seguem o intervalo dos números em tela, não o do seletor.
   const appliedRange = labelRange ?? vm.appliedRange;
@@ -121,9 +121,22 @@ function AlertsLoaded({ vm, response, enter, afterLines }) {
   const periodEnded = Boolean(appliedRange?.end) && !isCurrentMonthRunning;
 
   const open = (alertId = null) => setDrawer({ open: true, alertId });
-  const { entries, hidden } = cardLineEntries(response, { rhythm, summary });
+  const { entries, hidden } = cardLineEntries(response, { rhythm, summary, priorityId: afterLineId });
   const single = entries.length === 1;
+  // A ação do estado (celular) vai logo abaixo da linha que resolve; sem essa linha, depois de todas.
+  const actionSlot = afterLines ? (
+    <div data-testid="alerts-after-lines" onClick={(e) => e.stopPropagation()} style={{ cursor: "default", padding: "10px 0" }}>{afterLines}</div>
+  ) : null;
+  const actionAfterEntry = afterLineId && entries.some((e) => e.alertId === afterLineId) ? afterLineId : null;
   const openCard = () => open(single ? entries[0].alertId : null);
+  // O card principal inteiro abre a gaveta pela mesma regra do "Ver detalhes" (o clique no card é tratado em MainCard).
+  const openCardRef = useRef(openCard);
+  openCardRef.current = openCard;
+  useEffect(() => {
+    if (!openRef) return undefined;
+    openRef.current = () => openCardRef.current();
+    return () => { openRef.current = null; };
+  }, [openRef]);
   // O formato da próxima visita: quantas linhas o card teve.
   useEffect(() => {
     if (organizationId && entries.length > 0) writeShape(organizationId, isMobile ? { alertLinesMobile: entries.length } : { alertLines: entries.length });
@@ -150,17 +163,20 @@ function AlertsLoaded({ vm, response, enter, afterLines }) {
         ) : null}
         <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {entries.map((entry) => (
-            <CardLine key={entry.alertId ?? entry.kind} alertId={entry.alertId} onOpenAlert={open}>
+            <React.Fragment key={entry.alertId ?? entry.kind}>
+            <CardLine alertId={entry.alertId} onOpenAlert={open}>
               <LevelChip level={entry.level} />
               {entry.kind === "rhythm" ? <Headline parts={rhythm.parts} /> : null}
               {entry.kind === "positive" ? <span data-testid="alerts-positive" style={{ ...G, fontSize: 14, color: T.ink }}>{positiveText(response)}</span> : null}
               {entry.kind === "alert" ? <Headline alert={entry.alert} /> : null}
               {entry.kind === "summary" ? <Headline parts={summary} /> : null}
             </CardLine>
+            {actionAfterEntry && entry.alertId === actionAfterEntry ? <li style={LINE_STYLE}>{actionSlot}</li> : null}
+            </React.Fragment>
           ))}
         </ul>
-        {/* Celular: a ação do estado, logo abaixo da última linha e antes do rodapé. */}
-        {afterLines ? <div data-testid="alerts-after-lines" onClick={(e) => e.stopPropagation()} style={{ cursor: "default", padding: "10px 0" }}>{afterLines}</div> : null}
+        {/* Celular: a ação do estado, logo abaixo da linha que resolve (sem ela, depois da última) e antes do rodapé. */}
+        {actionAfterEntry ? null : actionSlot}
         <div
           data-testid="alerts-footer"
           style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, paddingTop: isMobile ? 8 : 12, borderTop: `1px solid ${T.grayLight}` }}

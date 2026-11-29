@@ -228,6 +228,18 @@ describe("Faturas dos cartões (#374)", () => {
     expect(screen.queryByRole("link", { name: "Ver os outros cartões" })).toBeNull();
   });
 
+  it("fatura fechada: o celular mostra as duas ações, 'Marcar como paga' e 'Ver fatura', como o computador; a aberta só 'Ver fatura'", async () => {
+    serve();
+    render(<Harness isMobile />);
+    await screen.findByText("Faturas dos cartões");
+    await waitFor(() => expect(tabs().length).toBeGreaterThanOrEqual(3));
+    const buttons = () => within(detail()).getAllByRole("button").map((b) => b.textContent.trim());
+    // Viagem (fechada) abre primeiro: as duas, nesta ordem.
+    expect(buttons()).toEqual(["Marcar como paga", "Ver fatura"]);
+    fireEvent.click(tabs()[1]);
+    expect(buttons()).toEqual(["Ver fatura"]);
+  });
+
   it("sem nenhuma fatura com lançamentos o card não aparece, nem enquanto carrega", async () => {
     serve({ invoices: { 1: { current: null }, 2: { current: null }, 3: { current: null }, 4: { current: null } } });
     const { container } = render(<Harness />);

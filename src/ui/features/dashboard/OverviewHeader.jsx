@@ -141,7 +141,7 @@ export function OverviewHeader({ vm }) {
           </SkelPhase.Provider>
         )}
         {isMobile || loading || !statement ? null : (
-          <p data-testid="overview-statement" className={phase === "enter" ? "fincla-data-in" : undefined} style={{ ...G, margin: "6px 0 0", fontSize: 16, lineHeight: 1.6, color: T.inkLight }}>
+          <p data-testid="overview-statement" className={phase === "enter" ? "fincla-data-in" : undefined} style={{ ...G, ...vm.dimStyle, margin: "6px 0 0", fontSize: 16, lineHeight: 1.6, color: T.inkLight }}>
             {statement.segments.map((s, i) =>
               s.strong ? (
                 <b key={i} style={{ fontWeight: 600, color: colors.strong }}>{s.text}</b>

@@ -895,10 +895,13 @@ describe("card principal no celular: ordem e conteúdo da prancha (F-18, F-19)",
     expect(within(card()).queryByText(/Projeção do mês/)).toBeNull();
   });
 
-  it("a ordem é etiqueta, saldo, Entrou/Saiu/Resultado, barra, texto da renda, avisos, ação, Ver detalhes", async () => {
+  it("a ordem é etiqueta, saldo, Entrou/Saiu/Resultado, barra, texto da renda, avisos, ação logo abaixo do aviso que ela resolve, Ver detalhes", async () => {
     redAccounts();
     await renderDash(mobile);
     const lines = screen.getAllByTestId("alerts-line");
+    // BUG-02 (decisão 11): "Registrar receita" resolve o aviso "Nenhuma receita…" e fica colada nele, não depois de todas as linhas.
+    const resolved = lines.find((l) => l.textContent.includes("Nenhuma receita"));
+    expect(resolved.closest("li").nextElementSibling).toContainElement(screen.getByTestId("overview-statement-action"));
     const seq = [
       screen.getByTestId("overview-verdict"),
       screen.getByTestId("overview-balance-BRL"),
@@ -906,10 +909,10 @@ describe("card principal no celular: ordem e conteúdo da prancha (F-18, F-19)",
       screen.getByTestId("overview-income-track"),
       screen.getByTestId("overview-income-text"),
       lines[0],
-      lines[lines.length - 1],
+      resolved,
       screen.getByTestId("overview-statement-action"),
       within(card()).getByRole("button", { name: /^Ver (detalhes|todos os avisos)/ }),
-    ];
+    ].filter((el, i, all) => all.indexOf(el) === i);
     for (let i = 0; i < seq.length - 1; i += 1) expect([i, before(seq[i], seq[i + 1])]).toEqual([i, true]);
     expect(screen.getByTestId("overview-income-text").textContent.replace(/\s+/g, " ")).toContain("R$ 512,40 de R$ 4.800,00 da sua renda");
   });

@@ -5,9 +5,9 @@ import { T } from "../../tokens";
  * `strong` é o tom escuro do texto em negrito; `dot` e `chipBg`, os da etiqueta.
  */
 export const BALANCE_TONES = {
-  red: { gradient: "#FBE3E3", strong: "#B91C1C", chipBg: T.redLight, chipFg: "#B91C1C", dot: T.red },
-  amber: { gradient: "#FCEFD2", strong: "#92400E", chipBg: T.amberLight, chipFg: "#92400E", dot: T.amber },
-  green: { gradient: "#DDF3EA", strong: "#047857", chipBg: T.greenLight, chipFg: "#047857", dot: T.green },
+  red: { gradient: T.gradRed, strong: "#B91C1C", chipBg: T.redLight, chipFg: "#B91C1C", dot: T.red },
+  amber: { gradient: T.gradAmber, strong: "#92400E", chipBg: T.amberLight, chipFg: "#92400E", dot: T.amber },
+  green: { gradient: T.gradGreen, strong: "#047857", chipBg: T.greenLight, chipFg: "#047857", dot: T.green },
   neutral: { gradient: T.grayLight, strong: T.inkMid, chipBg: T.grayLight, chipFg: T.inkMid, dot: T.inkFaint },
 };
 

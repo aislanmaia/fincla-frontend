@@ -221,7 +221,7 @@ export function listGroups(response, { rhythm = null } = {}) {
  * Em dia é o fecho do card e não conta (a prancha mostra 3 avisos e ele por baixo).
  * @returns {{ entries: object[], hidden: object[] }}
  */
-export function cardLineEntries(response, { rhythm = null, summary = null } = {}) {
+export function cardLineEntries(response, { rhythm = null, summary = null, priorityId = null } = {}) {
   const all = [];
   if (rhythm) all.push({ kind: "rhythm", level: rhythm.level, alertId: RHYTHM_ID });
   if (isAllClear(response)) all.push({ kind: "positive", level: "on_track", alertId: positiveHasDetail(response) ? POSITIVE_ID : null });
@@ -230,18 +230,43 @@ export function cardLineEntries(response, { rhythm = null, summary = null } = {}
   const rank = (e) => LEVEL_ORDER.indexOf(e.level);
   // Ordenação ESTÁVEL: dentro do nível o ritmo vem primeiro e os avisos seguem a ordem do servidor.
   const sorted = all.map((e, i) => [e, i]).sort(([a, i], [b, j]) => rank(a) - rank(b) || i - j).map(([e]) => e);
+  // As linhas à vista: as primeiras do CARD_MAX_LINES. A prioritária (a que a ação do estado resolve) que cairia no "+N"
+  // toma o lugar da última delas; a ordem por nível não muda.
+  const countable = sorted.filter((e) => e.kind !== "summary");
+  const shown = new Set(countable.slice(0, CARD_MAX_LINES));
+  const priority = priorityId ? countable.find((e) => e.alertId === priorityId) : null;
+  if (priority && !shown.has(priority)) {
+    shown.delete([...shown].pop());
+    shown.add(priority);
+  }
   const entries = [];
   const hidden = [];
-  let lines = 0;
-  for (const e of sorted) {
-    if (e.kind === "summary" || lines < CARD_MAX_LINES) {
-      entries.push(e);
-      if (e.kind !== "summary") lines += 1;
-    } else {
-      hidden.push(e);
-    }
-  }
+  for (const e of sorted) (e.kind === "summary" || shown.has(e) ? entries : hidden).push(e);
   return { entries, hidden };
+}
+
+const BUDGET_TYPES = new Set(["budget_exceeded", "budget_near_limit"]);
+
+/**
+ * O aviso (linha do card) que a ação do estado resolve, ou `null` (a ação então fica no fim da coluna).
+ * "Registrar receita" → o aviso de falta de receita; "Marcar como paga" / "Ver fatura" → o aviso da fatura que vence hoje;
+ * "Ver <categoria>" → o aviso de orçamento dessa categoria.
+ */
+export function actionLineId(action, { alerts = null, dueInvoice = null } = {}) {
+  if (!action || !Array.isArray(alerts)) return null;
+  switch (action.kind) {
+    case "register-income":
+      return alerts.find((a) => a.type === "no_income")?.id ?? null;
+    case "mark-invoice-paid":
+    case "view-invoice": {
+      const id = dueInvoice?.entry ? `invoice-due-${dueInvoice.entry.cardId}` : null;
+      return id && alerts.some((a) => a.id === id) ? id : null;
+    }
+    case "view-category":
+      return alerts.find((a) => BUDGET_TYPES.has(a.type) && (action.categoryTagId ? a.category?.tag_id === action.categoryTagId : a.category?.name === action.categoryName))?.id ?? null;
+    default:
+      return null;
+  }
 }
 
 /** Opções do `onNav("transactions", …)`: categoria (por id) e o período do aviso. */

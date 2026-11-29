@@ -1,8 +1,9 @@
 import React from "react";
 import { ArrowRight } from "lucide-react";
-import { T } from "../../tokens";
-import { G, MONEY } from "../../typography";
+import { RADIUS, SPACE, T } from "../../tokens";
+import { G, MONEY, TYPE } from "../../typography";
 import { BALANCE_TONES } from "./overviewTones.js";
+import { roundWhole } from "./wholeMoney.js";
 import { ConversionReceipt } from "./MoneyBits.jsx";
 import { barLayout, daysLeftText, entriesText, growthRows, monthLabel, rhythmForecast } from "./overviewDetailFigures.js";
 import {
@@ -357,7 +358,12 @@ export function RhythmBody({ rhythm, alerts }) {
       </Figures>
       <ForecastChart series={d.series} forecast={forecast} spent={d.spent} periodIncome={d.periodIncome} elapsedDays={d.elapsedDays} periodDays={d.periodDays} startDay={startDayOf(d.range)} color={chartColor} currency={d.currency} />
       <ConversionReceipt testId="alert-receipt" text={d.receipt} />
-      {!green && forecast.target !== null ? (
+      {!green && roundWhole(forecast.overIncome) > 0 ? (
+        // O gasto de hoje já passou da renda: não existe meta que feche dentro dela; o aviso toma o lugar do bloco "Para fechar".
+        <div data-testid="alert-over-income" style={{ ...G, ...TYPE.rowText, background: T.grayLight, borderRadius: RADIUS.control, padding: `${SPACE[12]}px ${SPACE[14]}px`, color: T.redDeep }}>
+          Você já gastou <b style={MONEY}>{wholeIn(forecast.overIncome, d.currency)}</b> acima da sua renda deste {noun}. Daqui até o fim do {noun}, cada novo gasto aumenta essa diferença.
+        </div>
+      ) : !green && forecast.target !== null ? (
         <Section title="Para fechar dentro da renda" gap={10}>
           <div style={{ display: "flex", alignItems: "center", gap: 14, background: T.grayLight, borderRadius: 10, padding: "12px 14px" }}>
             <div data-testid="alert-per-day" style={{ display: "flex", flexDirection: "column" }}>

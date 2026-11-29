@@ -17,7 +17,7 @@ import { periodState } from "./dashboardPeriodNav.js";
 import { netSpent } from "./spendToDate.js";
 import { wholeText } from "./wholeMoney.js";
 import { useInvoicesOverview } from "./useInvoicesOverview.js";
-import { dueTodayInvoice } from "./invoicesView.js";
+import { cardProjection, dueTodayInvoice } from "./invoicesView.js";
 import {
   balanceTone,
   balancesByCurrency,
@@ -554,11 +554,29 @@ export function useDashboardModel({
   const tone = balanceTone({ balanceNegative, verdict, balanceKnown: accountBalances.list?.length > 0 });
   const greeting = greetingFor(now);
 
+  // Troca de período para um encerrado: o saldo do último dia ainda não chegou. Na MESMA organização, o que já estava
+  // na tela (Saldo total, contas, etiqueta, frase do topo) fica, esmaecido, até o novo chegar: nunca esqueleto (pacote 1).
+  const closingLoading = periodClosed && closing.status === "loading";
+  const liveOverview = {
+    accountBalances, statement, verdict, tone,
+    closedBalanceDate: periodClosed ? appliedRange.end : null,
+    closedChipLabel: periodClosed ? closedPeriodChipLabel(appliedRange) : null,
+    closedName: periodClosed ? closedPeriodName(appliedRange, todayYmd) : null,
+    periodClosed,
+    labelClosed: periodState(labelRange, todayYmd) === "encerrado",
+  };
+  const heldOverview = useRef({ orgId: null, value: null });
+  const holdingOverview = closingLoading && heldOverview.current.orgId === organizationId && heldOverview.current.value !== null;
+  if (!closingLoading) heldOverview.current = { orgId: organizationId, value: liveOverview };
+  const shown = holdingOverview ? heldOverview.current.value : liveOverview;
+  // Projeção do saldo depois de pagar o cartão: da MESMA leitura das faturas (pagar ou desfazer a muda na hora); não existe em período encerrado.
+  const cardProjectionValue = shown.periodClosed ? null : cardProjection(invoices.entries, shown.accountBalances?.list, baseCode);
+
   // ── Carregamento por seção: "loading" | "ready" | "error" ───────────────────────────
   const { parts } = dashboardData;
   const waiting = (!organizationId && !sessionSettled) || (apiDataEnabled && money.status === "loading");
   const part = (p) => (waiting ? "loading" : p);
-  const accountsPending = waiting || !apiDataEnabled || (apiDataEnabled && (!accountsData.hasLoaded || parts.balance === "loading" || !reservedLoaded || (periodClosed && closing.status === "loading")));
+  const accountsPending = waiting || !apiDataEnabled || (apiDataEnabled && (!accountsData.hasLoaded || parts.balance === "loading" || !reservedLoaded || (closingLoading && !holdingOverview)));
   const invoicesPending = apiDataEnabled && invoices.status === "loading";
   const signalsPending = waiting || !signals.loaded.alerts || !signals.loaded.incomeToday || invoicesPending;
   const stats = part(parts.summary);
@@ -586,7 +604,7 @@ export function useDashboardModel({
     },
   };
   // Atualização com dado já na tela (troca de período): esmaece em vez de esvaziar.
-  const isRefreshing = dashboardData.isLoading && dashboardData.hasLoaded && !dashboardData.silent;
+  const isRefreshing = (dashboardData.isLoading && dashboardData.hasLoaded && !dashboardData.silent) || holdingOverview;
   const dimStyle = {
     opacity: isRefreshing ? 0.55 : 1,
     transition: "opacity var(--mo-fast, 120ms) var(--mo-fast-ease, ease-out)",
@@ -605,11 +623,11 @@ export function useDashboardModel({
     mood, periodBadge, kpiPeriodPhrase,
     balance, shapeOrgId: organizationId ?? readStoredActiveOrg(), sections, sessionPending: !organizationId && !sessionSettled, retry, isRefreshing, dimStyle, labelRange,
     // #369
-    now, todayYmd, greeting, signals, invoices, dueInvoice, accountBalances, reloadAccounts: accountsData.reload, balanceNegative, monthlyIncome, totalsKnown,
-    periodHasToday, periodInOneMonth, pace, paceTone, statement, verdict, tone, statementMonth, openingBalance,
+    now, todayYmd, greeting, signals, invoices, dueInvoice, accountBalances: shown.accountBalances, cardProjection: cardProjectionValue, reloadAccounts: accountsData.reload, balanceNegative, monthlyIncome, totalsKnown,
+    periodHasToday, periodInOneMonth, pace, paceTone, statement: shown.statement, verdict: shown.verdict, tone: shown.tone, statementMonth, openingBalance,
     // #381
-    openingPending, periodClosed, labelClosed: periodState(labelRange, todayYmd) === "encerrado", closedBalanceDate: periodClosed ? appliedRange.end : null,
-    closedChipLabel: periodClosed ? closedPeriodChipLabel(appliedRange) : null,
-    closedName: periodClosed ? closedPeriodName(appliedRange, todayYmd) : null,
+    openingPending, periodClosed: shown.periodClosed, labelClosed: shown.labelClosed, closedBalanceDate: shown.closedBalanceDate,
+    closedChipLabel: shown.closedChipLabel,
+    closedName: shown.closedName,
   };
 }

@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Pencil, Pin, Plus } from "lucide-react";
 
-import { T } from "../tokens";
+import { T, TOUCH_TARGET } from "../tokens";
 import { plural } from "../plural.js";
 import { G } from "../typography";
 import { PageTitle } from "../components/primitives";
 import { KebabMenu } from "../components/KebabMenu.jsx";
 import { DragScrollTabs } from "../layouts/DragScrollTabs.jsx";
+import { useHasMobileChrome, useMobileMenu } from "../layouts/mobileChrome.js";
 import { shouldUseRealData } from "../dataMode.js";
 import { FC } from "../routing/searchContract.js";
 import { cardAllTransactionsPath } from "../routing/invoiceRoute.js";
@@ -187,30 +188,26 @@ export function CardHubPage({
     scroller?.scrollBy?.({ left: direction * step, behavior: "smooth" });
   };
 
-  // Mobile: a top bar, one row. The title on the left, the primary action ("Item") and a "⋮" menu with the rest
-  // on the right. Five labelled buttons wrapped under the title read as a form, not as an app.
+  // Mobile (final-decisoes 12): nada de "+" no topo. A ação de novo item e as demais ficam no "⋯" (alvo de 44 px), que
+  // também é registrado no topo nativo (aparece quando a barra compacta entra, ao rolar).
   const mobileMenuItems = [
+    selectedCard && onNewItem && { key: "new-item", label: "Novo item", onSelect: () => onNewItem(selectedCard.id) },
     canCreateCard && !hub.isLoading && !hub.error && { key: "create-card", label: "Novo cartão", onSelect: () => setDialog("create-card") },
     selectedCard && insights.length > 0 && { key: "insights", label: "Insights", badge: String(insights.length), onSelect: () => setDialog("insights") },
     selectedCard && { key: "edit-card", label: "Editar cartão", onSelect: () => setDialog("edit-card") },
     selectedCard?.public_id && { key: "commitments", label: "Parcelas & Compromissos", onSelect: openCommitments },
     selectedCard && { key: "notes", label: "Anotações", testId: "card-notes-open", onSelect: () => setDialog("notes") },
   ].filter(Boolean);
+  const nativeTop = useHasMobileChrome() && isMobile;
+  useMobileMenu(nativeTop ? mobileMenuItems.map((item) => ({ key: item.key, label: item.label, onRun: item.onSelect })) : null);
 
   const header = isMobile ? (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "nowrap", gap: 8, marginBottom: 12 }}>
       <div style={{ minWidth: 0 }}><PageTitle sans="Meus" serif="Cartões" /></div>
       <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-        {selectedCard && onNewItem && (
-          <button type="button" onClick={() => onNewItem(selectedCard.id)}
-            aria-label="Novo item" title="Novo item"
-            style={{ ...OUTLINE_BTN, background: T.green, border: "none", color: "#fff", width: 40, height: 40, padding: 0, justifyContent: "center" }}>
-            <Plus size={18} />
-          </button>
-        )}
         {mobileMenuItems.length > 0 && (
           <KebabMenu ariaLabel="Mais ações do cartão" items={mobileMenuItems} width={230} triggerTestId="card-hub-more" triggerDot={insights.length > 0}
-            triggerStyle={{ ...OUTLINE_BTN, width: 40, height: 40, minHeight: 40, padding: 0, justifyContent: "center", fontSize: 18, lineHeight: 1 }} />
+            triggerStyle={{ ...OUTLINE_BTN, width: TOUCH_TARGET, height: TOUCH_TARGET, minHeight: TOUCH_TARGET, padding: 0, justifyContent: "center", fontSize: 18, lineHeight: 1 }} />
         )}
       </div>
     </div>

@@ -142,15 +142,18 @@ describe("período passado: Saldo total do último dia", () => {
     expect(rowTexts()[0]).toContain("R$ 4.000,00");
   });
 
-  it("enquanto o saldo do dia não chega, não mostra o de hoje: esqueleto (travessão só se a leitura falhar)", async () => {
+  // Pacote 1 / ticket 14: na troca de período da MESMA organização o conteúdo anterior fica esmaecido (0,55) até o novo chegar;
+  // nunca esqueleto. O número de hoje fica na tela só como o "anterior" esmaecido, nunca como o saldo do período novo.
+  it("enquanto o saldo do dia não chega, o saldo anterior fica esmaecido (sem esqueleto) e some quando o do dia chega", async () => {
     serve({ orgBalancesAtDelayMs: 300 });
     await renderDash();
     fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
     await waitFor(() => expect(api.calls.orgBalancesAt).toContain(AT_MARCH_31));
-    expect(screen.queryByText("R$ 5.000,00")).toBeNull();
-    expect(screen.queryByTestId("overview-balance-BRL")).toBeNull();
-    expect(screen.getByTestId("dashboard-headline-saldo-conta").querySelector(".fincla-skel")).toBeTruthy();
+    expect(screen.getByTestId("overview-balance-BRL")).toHaveTextContent("R$ 5.000,00");
+    expect(screen.getByTestId("overview-card-left-column").style.opacity).toBe("0.55");
+    expect(screen.getByTestId("dashboard-headline-saldo-conta").querySelector(".fincla-skel")).toBeNull();
     await waitFor(() => expect(screen.getByTestId("overview-balance-BRL")).toHaveTextContent("R$ 3.310,00"));
+    expect(screen.getByTestId("overview-card-left-column").style.opacity).toBe("1");
   });
 
   it("se o saldo do dia falha, o card não afirma o de hoje nem zero", async () => {

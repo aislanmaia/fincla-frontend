@@ -3,6 +3,16 @@ import { barLayout, daysLeftText, entriesText, growthRows, monthLabel, rhythmFor
 
 const money = (amount, currency = "BRL") => ({ amount: String(amount), currency });
 
+describe("rhythmForecast — quanto já passou da renda (overIncome)", () => {
+  it.each([
+    [{ spent: 5140.4, periodIncome: 4500.1 }, 640.3],
+    [{ spent: 4500.1, periodIncome: 4500.1 }, 0],
+    [{ spent: 400, periodIncome: 4800 }, 0],
+  ])("%j → %d", (input, expected) => {
+    expect(rhythmForecast({ ...input, elapsedDays: 15, periodDays: 30 }).overIncome).toBeCloseTo(expected, 6);
+  });
+});
+
 describe("rhythmForecast — a previsão do mês (D)", () => {
   it("é o gasto ÷ dias passados × dias do período (média deste mês repetida até o fim)", () => {
     const f = rhythmForecast({ spent: 4770, periodIncome: 6500, elapsedDays: 20, periodDays: 30 });

@@ -36,6 +36,8 @@ export function rhythmForecast({ spent, periodIncome, elapsedDays, periodDays })
     // Verde: previsão e renda saem do mesmo `pace`; a sobra nunca é negativa (≤ R$ 0,50 de gasto sobre o previsto ainda é verde).
     surplus: Math.max(0, incomeRound - projectedRound),
     spentPerDay: spent / elapsedDays,
+    // Quanto o gasto até hoje já passou da renda do período (0 quando não passou).
+    overIncome: Math.max(0, spent - periodIncome),
     remainingDays,
     target: remainingDays > 0 && left > 0 ? left / remainingDays : null,
   };

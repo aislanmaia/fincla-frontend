@@ -4,12 +4,14 @@ import { SkelPhase, SkelText } from "../../components/Skeleton.jsx";
 import { fmtAbs as fmtAbsIn, fmtSgn as fmtSgnIn } from "../../formatters.js";
 import { UNKNOWN_MONEY } from "../../money/useBaseCurrencyMoney.js";
 import { GoalReserveBreakdown } from "../goals/GoalReserveBreakdown.jsx";
-import { T } from "../../tokens";
-import { G, MONEY } from "../../typography";
+import { SPACE, T, cardGradient } from "../../tokens";
+import { G, MONEY, TYPE } from "../../typography";
 import { VERDICT_LABEL } from "./overviewRules.js";
 import { closedBalanceCaptionDate } from "./closedPeriod.js";
+import { wholeText } from "./wholeMoney.js";
 import { BALANCE_TONES, RHYTHM_COLORS } from "./overviewTones.js";
 import { AlertsBlock } from "./AlertsCard.jsx";
+import { actionLineId } from "./overviewAlertsView.js";
 import { StatementAction } from "./OverviewHeader.jsx";
 import { ConversionReceipt, SideBySide } from "./MoneyBits.jsx";
 import { useOverviewAction } from "./useOverviewAction.js";
@@ -57,14 +59,14 @@ function VerdictChip({ verdict, tone, skeleton = false, closedLabel = null }) {
 }
 
 /** O "?" da barra: explica a marca de hoje. Abre ao passar o mouse, focar ou tocar. */
-function IncomeTip({ text, size = 20, touch = false }) {
+function IncomeTip({ text, size = 20, touch = false, label = "O que é a marca na barra", tipId = "overview-income-tip" }) {
   const [open, setOpen] = useState(false);
   return (
     <span style={{ position: "relative", display: "inline-flex" }}>
       <button
         type="button"
-        aria-label="O que é a marca na barra"
-        aria-describedby={open ? "overview-income-tip" : undefined}
+        aria-label={label}
+        aria-describedby={open ? tipId : undefined}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
         onMouseEnter={() => setOpen(true)}
@@ -78,7 +80,7 @@ function IncomeTip({ text, size = 20, touch = false }) {
       </button>
       {open ? (
         <span
-          id="overview-income-tip"
+          id={tipId}
           role="tooltip"
           style={{ ...G, position: "absolute", left: "50%", bottom: 28, transform: "translateX(-50%)", width: 260, padding: "10px 12px", borderRadius: 10, background: T.ink, color: T.darkText, fontSize: 12, lineHeight: 1.5, boxShadow: T.lg, zIndex: 5 }}
         >
@@ -117,6 +119,21 @@ function BalanceTotal({ vm, skeleton = false }) {
           {signed(amount, currency)}
         </div>
       ))}
+    </div>
+  );
+}
+
+/** Dinheiro redondo ("R$ 7.748"), com o sinal só quando negativo. */
+const wholeSigned = (amount, currency) => wholeText((v) => signed(v, currency), amount);
+
+/** "Projeção após pagar o cartão: R$ 7.748" logo abaixo do Saldo total, com o "?" que explica de onde vem. */
+function ProjectionLine({ projection, isMobile }) {
+  const { amount, payTotal, currency } = projection;
+  const tip = `O saldo é o dinheiro que está nas suas contas agora. A projeção desconta as compras no cartão que ainda vão sair da conta quando a fatura for paga (${wholeSigned(payTotal, currency)}).`;
+  return (
+    <div data-testid="overview-card-projection" style={{ ...G, ...(isMobile ? TYPE.support : TYPE.rowText), display: "flex", alignItems: "center", gap: SPACE[6], flexWrap: "wrap", color: T.inkMid }}>
+      <span>Projeção após pagar o cartão: <b data-testid="overview-card-projection-value" style={{ ...MONEY, color: amount < 0 ? T.red : T.ink }}>{wholeSigned(amount, currency)}</b></span>
+      <IncomeTip text={tip} size={isMobile ? 24 : 20} touch={isMobile} label="O que é a projeção após pagar o cartão" tipId="overview-projection-tip" />
     </div>
   );
 }
@@ -227,7 +244,13 @@ function OpeningBalance({ vm, skeleton = false }) {
       data-stale={openingBalance.stale ? "true" : undefined}
       style={{ ...G, fontSize: 13, color: T.inkLight, opacity: openingBalance.stale ? 0.5 : 1, transition: "opacity 0.2s" }}
     >
-      O período começou com saldo de <b style={{ color: opening < 0 ? T.red : T.ink }}>{signed(opening, baseCode)}</b>
+      {vm.cardProjection && !periodClosed ? (
+        <>
+          O período começou com <b style={{ color: opening < 0 ? T.red : T.ink }}>{wholeSigned(opening, baseCode)}</b>
+          {" · "}resultado <b data-testid="overview-opening-result" style={{ color: vm.balance < 0 ? T.red : T.ink }}>{wholeText((v) => (v === 0 ? fmtAbsIn(0, baseCode) : fmtSgnIn(v, baseCode)), vm.balance)}</b>
+          {" · "}projeção <b data-testid="overview-opening-projection" style={{ color: vm.cardProjection.amount < 0 ? T.red : T.ink }}>{wholeSigned(vm.cardProjection.amount, baseCode)}</b>
+        </>
+      ) : <>O período começou com saldo de <b style={{ color: opening < 0 ? T.red : T.ink }}>{signed(opening, baseCode)}</b></>}
       {periodClosed ? <> e terminou com <b style={{ color: list[0].amount < 0 ? T.red : T.ink }}>{signed(list[0].amount, baseCode)}</b></> : null}
     </div>
   );
@@ -420,10 +443,20 @@ export function MainCard({ vm }) {
   const anySkeleton = overviewGate.skeleton || balanceGate.skeleton || statsGate.skeleton || alertsGate.skeleton;
   const { sentinel, minHeight } = useSectionHeight(shapeOrg, `main${isMobile ? "-m" : ""}`, { skeleton: anySkeleton, hidden: [overviewGate, balanceGate, statsGate, alertsGate].every((g) => !g.skeleton || g.phase === "blank") });
   const alertsShown = Boolean(vm.signals?.alertsResponse);
+  // O card inteiro é clicável (só informa): tocar fora de um botão abre a gaveta de avisos pela regra do "Ver detalhes".
+  // Nada de botão dentro de botão: o clique é do contêiner e os botões internos mantêm a ação própria.
+  const openAlertsRef = useRef(null);
+  const cardClickable = alertsShown && vm.sections?.alerts !== "loading";
+  const onCardClick = (e) => {
+    // Clique que veio de um portal (a gaveta) não é do card: o React o repassa pela árvore, o DOM diz que está fora.
+    if (!openAlertsRef.current || !e.currentTarget.contains(e.target)) return;
+    if (e.target.closest?.("button, a, input, select, textarea, [role=tooltip], [data-testid=alerts-card], [data-testid=alerts-drawer]")) return;
+    openAlertsRef.current();
+  };
   const frameRef = useRef(null);
   const width = useMeasuredWidth(frameRef);
   const stacked = isMobile || (width > 0 && width < STACK_BELOW);
-  const gradient = tone === "neutral" || overviewGate.skeleton ? T.surface : `radial-gradient(${isMobile ? "120% 120%" : "120% 160%"} at 0% 0%, ${colors.gradient} 0%, ${T.surface} 55%)`;
+  const gradient = tone === "neutral" || overviewGate.skeleton ? T.surface : cardGradient(colors.gradient, isMobile);
 
   // No celular a frase do topo some e a ação do estado vem para cá, logo abaixo das linhas de
   // aviso (o aviso que ela resolve) e antes de "Ver detalhes". Clicar nela não abre a gaveta.
@@ -447,6 +480,7 @@ export function MainCard({ vm }) {
       ) : (
         <SkelPhase.Provider value={balanceGate.phase}>
           <BalanceTotal vm={vm} skeleton={balanceGate.skeleton} />
+          {!balanceGate.skeleton && vm.cardProjection ? <ProjectionLine projection={vm.cardProjection} isMobile={isMobile} /> : null}
           {isMobile ? (
             // Celular sem a lista de contas, mas o saldo de um período encerrado precisa dizer de que dia é.
             vm.closedBalanceDate && !balanceGate.skeleton ? (
@@ -461,11 +495,12 @@ export function MainCard({ vm }) {
   );
 
   return (
-    <div ref={frameRef} data-testid="overview-main-card-frame">
+    <div ref={frameRef} data-testid="overview-main-card-frame" onClick={onCardClick}>
       <Card
         data-testid="dashboard-main-card"
         data-tone={tone}
         style={{
+          cursor: cardClickable ? "pointer" : undefined,
           padding: isMobile ? 18 : "24px 28px",
           borderRadius: 16,
           boxShadow: "none", // a prancha não tem sombra nos cards da Visão Geral
@@ -481,7 +516,7 @@ export function MainCard({ vm }) {
         }}
       >
         {sentinel}
-        <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? 10 : 12, minWidth: 0 }}>
+        <div data-testid="overview-card-left-column" aria-busy={vm.isRefreshing ? "true" : undefined} style={{ ...vm.dimStyle, display: "flex", flexDirection: "column", gap: isMobile ? 10 : 12, minWidth: 0 }}>
           <div>
             <SkelPhase.Provider value={overviewGate.phase}>
               <VerdictChip verdict={verdict} tone={tone} skeleton={overviewGate.skeleton} closedLabel={vm.closedChipLabel} />
@@ -527,7 +562,7 @@ export function MainCard({ vm }) {
             {vm.isPeriodWithoutActivity || statsGate.skeleton ? null : <ConversionReceipt text={vm.periodMoney?.receipt} />}
             </SkelPhase.Provider>
           )}
-          <AlertsBlock vm={vm} afterLines={mobileAction} />
+          <AlertsBlock vm={vm} openRef={openAlertsRef} afterLines={mobileAction} afterLineId={isMobile ? actionLineId(statement?.action, { alerts: vm.signals?.alertsResponse?.alerts, dueInvoice: vm.dueInvoice }) : null} />
           {/* Sem o bloco de avisos (lento ou com erro) a ação não some: fica no fim da coluna. */}
           {alertsShown ? null : mobileAction}
         </div>

@@ -15,6 +15,8 @@ vi.mock("@tanstack/react-router", () => ({
 
 import { CardHubPage } from "../CardHubPage.jsx";
 import { T } from "../../tokens";
+import { MobileChromeContext, useMobileChromeStore } from "../../layouts/mobileChrome.js";
+import { MobileTopBar } from "../../layouts/MobileTopBar.jsx";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const server = setupServer();
@@ -865,14 +867,13 @@ describe("CardHubPage — navegação e atualização", () => {
 });
 
 describe("CardHubPage — barra do topo", () => {
-  it("mobile: título, Item e o menu ⋮ ficam na mesma linha; as demais ações moram no menu", async () => {
+  it("mobile: título e o menu ⋮ ficam na mesma linha, sem '+' no topo (decisão 12); as ações moram no menu", async () => {
     mockApi();
     const user = userEvent.setup();
     renderHub({ isMobile: true });
     await screen.findByTestId("hub-current-invoice");
     const more = screen.getByTestId("card-hub-more");
-    const item = screen.getByRole("button", { name: "Novo item" });
-    expect(more.parentElement).toBe(item.parentElement);
+    expect(screen.queryByRole("button", { name: "Novo item" })).toBeNull();
     expect(more.parentElement.parentElement).toHaveTextContent("Meus");
     expect(more.parentElement.parentElement.style.flexWrap).toBe("nowrap");
     for (const name of ["Editar cartão", "Parcelas & Compromissos", "Anotações"]) {
@@ -880,7 +881,7 @@ describe("CardHubPage — barra do topo", () => {
     }
     await user.click(more);
     expect(screen.getAllByRole("menuitem").map((entry) => entry.textContent)).toEqual(
-      expect.arrayContaining(["Novo cartão", "Editar cartão", "Parcelas & Compromissos", "Anotações"]),
+      expect.arrayContaining(["Novo item", "Novo cartão", "Editar cartão", "Parcelas & Compromissos", "Anotações"]),
     );
     await user.click(screen.getByRole("menuitem", { name: "Parcelas & Compromissos" }));
     expect(navigateMock).toHaveBeenCalledWith({ to: "/cards/$cardId/commitments", params: { cardId: publicIdFor(1) } });
@@ -904,6 +905,52 @@ describe("CardHubPage — barra do topo", () => {
     for (const name of ["Editar cartão", "Parcelas & Compromissos", "Anotações", "Novo item"]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
+  });
+});
+
+describe("CardHubPage — topo do celular sem '+' (decisão 12)", () => {
+  it("390: nenhum botão '+' no topo e o '⋯' da página tem alvo de 44×44", async () => {
+    mockApi();
+    renderHub({ isMobile: true });
+    const more = await screen.findByTestId("card-hub-more");
+    expect(more.style.width).toBe("44px");
+    expect(more.style.height).toBe("44px");
+    const row = more.parentElement.parentElement;
+    expect(within(row).queryByRole("button", { name: /novo item|\+/i })).toBeNull();
+    expect(row.querySelector("svg.lucide-plus")).toBeNull();
+  });
+
+  it("a tela registra as ações no '⋯' do topo, na ordem: Novo item, Novo cartão, Editar, Parcelas, Anotações", async () => {
+    mockApi();
+    const user = userEvent.setup();
+    const onNewItem = vi.fn();
+    function ShellWithSpy() {
+      const chrome = useMobileChromeStore();
+      return (
+        <MobileChromeContext.Provider value={chrome.api}>
+          <MobileTopBar config={{ kind: "inner", title: "Cartões", back: null }} scrollEl={null} menuActions={chrome.menu} />
+          <CardHubPage organizationId={ORG} dataMode="live" isMobile onNewItem={onNewItem} />
+        </MobileChromeContext.Provider>
+      );
+    }
+    render(<ShellWithSpy />);
+    await screen.findByTestId("hub-current-invoice");
+    const bar = screen.getByTestId("mobile-top-bar");
+    const trigger = within(bar).getByRole("button", { name: "Mais ações" });
+    expect(trigger.style.width).toBe("44px");
+    expect(trigger.style.height).toBe("44px");
+    await user.click(trigger);
+    expect(within(bar).getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Novo item", "Novo cartão", "Editar cartão", "Parcelas & Compromissos", "Anotações"]);
+    await user.click(within(bar).getByRole("menuitem", { name: "Novo item" }));
+    expect(onNewItem).toHaveBeenCalledWith(1);
+  });
+
+  it("no computador o topo do chrome não existe e os botões com texto continuam", async () => {
+    mockApi();
+    renderHub({ isMobile: false });
+    await screen.findByTestId("hub-current-invoice");
+    expect(screen.queryByTestId("mobile-top-bar")).toBeNull();
+    expect(screen.getByRole("button", { name: "Novo item" })).toBeInTheDocument();
   });
 });
 

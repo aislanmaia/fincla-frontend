@@ -121,6 +121,26 @@ export function totalText(entries) {
   return [...byCurrency].map(([cur, v]) => fmtAbs(v, cur)).join(" + ");
 }
 
+const toCents = (v) => Math.round(v * 100);
+
+/**
+ * Projeção do saldo depois de pagar o cartão: Saldo total − faturas ainda NÃO pagas (abertas ou fechadas, a vencer ou vencidas),
+ * das mesmas `entries` do card. Só existe com saldo conhecido numa moeda só (a base) e faturas numa moeda só (a base) com
+ * valor conhecido e total maior que zero; senão `null` (nunca zero). Em centavos inteiros, para não acumular erro.
+ * @returns {{ amount: number, payTotal: number, currency: string } | null}
+ */
+export function cardProjection(entries, balances, baseCode) {
+  if (!baseCode || !Array.isArray(balances) || balances.length !== 1 || balances[0].currency !== baseCode) return null;
+  const balance = balances[0].amount;
+  if (!Number.isFinite(balance)) return null;
+  const unpaid = (entries ?? []).filter((e) => e.status !== "paid");
+  if (unpaid.length === 0) return null;
+  if (unpaid.some((e) => !Number.isFinite(e.amount) || e.currency !== baseCode)) return null;
+  const payCents = unpaid.reduce((sum, e) => sum + toCents(e.amount), 0);
+  if (payCents <= 0) return null;
+  return { amount: (toCents(balance) - payCents) / 100, payTotal: payCents / 100, currency: baseCode };
+}
+
 /** Texto, chip e tom da fatura escolhida. */
 export function describeEntry(e, today) {
   const toDue = daysBetween(today, e.dueDate);

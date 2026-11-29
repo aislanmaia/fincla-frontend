@@ -404,6 +404,24 @@ describe("D · ritmo (qualquer cor)", () => {
     expect(within(detail).queryByText("Para fechar dentro da renda")).toBeNull();
   });
 
+  it("gasto do mês já acima da renda: no lugar de 'Para fechar dentro da renda', o aviso em vermelho com o quanto passou (gasto − renda, inteiro)", async () => {
+    serve({ alerts: [], summary: summaryWith({ expenses: 5440.4 }) });
+    await renderDash();
+    const detail = await openLine("Gastou");
+    const over = within(detail).getByTestId("alert-over-income");
+    expect(norm(over)).toBe("Você já gastou R$ 640 acima da sua renda deste mês. Daqui até o fim do mês, cada novo gasto aumenta essa diferença.");
+    expect(over.style.color).toBe("rgb(185, 28, 28)");
+    expect(within(detail).queryByText("Para fechar dentro da renda")).toBeNull();
+    expect(within(detail).queryByTestId("alert-per-day")).toBeNull();
+    // gasto abaixo da renda: o bloco de sempre, sem o aviso
+    cleanup();
+    serve({ alerts: [], summary: summaryWith({ expenses: 3600 }) });
+    await renderDash();
+    const normal = await openLine("Gastou");
+    expect(within(normal).queryByTestId("alert-over-income")).toBeNull();
+    expect(within(normal).getByText("Para fechar dentro da renda")).toBeInTheDocument();
+  });
+
   it("'Onde mais cresceu': as categorias que passaram da média, a maior alta primeiro; some quando nada cresceu", async () => {
     serve({ summary: summaryWith({ expenses: 3600 }), alerts: [ALIMENTACAO, DELIVERY, EM_DIA] });
     await renderDash();

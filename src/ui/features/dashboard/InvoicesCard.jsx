@@ -69,7 +69,7 @@ export function InvoiceDetail({ entry, today, mobile = false, invoices, onNav, s
     </div>
   );
   const action = paid ? (
-    <button type="button" disabled={busy} onClick={() => invoices.undoPaid(entry)} style={{ ...G, height: 40, padding: "0 14px", borderRadius: 10, border: `1px solid ${T.border}`, background: T.surface, color: T.ink, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
+    <button type="button" disabled={busy} onClick={async () => { if (await invoices.undoPaid(entry)) invoices.onPaidChanged?.(); }} style={{ ...G, height: 40, padding: "0 14px", borderRadius: 10, border: `1px solid ${T.border}`, background: T.surface, color: T.ink, fontSize: 13, fontWeight: 600, cursor: "pointer" }}>
       Desfazer pagamento
     </button>
   ) : canMarkPaid(entry) ? (
@@ -99,7 +99,7 @@ export function InvoiceDetail({ entry, today, mobile = false, invoices, onNav, s
         {bar}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 10, minHeight: 40 }}>
           <span style={{ ...G, fontSize: 12, color: T.inkGhost }}>{limitText}</span>
-          {action ?? link}
+          <span style={{ display: "flex", gap: SPACE[12], alignItems: "center" }}>{action}{link}</span>
         </div>
         {error}
       </div>
