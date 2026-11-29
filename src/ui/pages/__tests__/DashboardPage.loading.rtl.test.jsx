@@ -720,15 +720,18 @@ describe("150 ms e 300 ms na TELA, em todas as seções (cético M26–M28)", ()
     mo.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["data-phase"], childList: true });
     await waitFor(() => expect(tVisible).not.toBeNull(), { timeout: 3000 });
     mo.disconnect();
+    // Amostra a tela a cada 25 ms depois de o dado chegar. Cada amostra com menos de 250 ms desde que o cinza apareceu
+    // TEM de ter o esqueleto (mínimo de 300 ms). Amostras atrasadas por travada do jsdom (> 250 ms) não valem.
+    const samples = [];
+    const iv = setInterval(() => samples.push({ t: performance.now() - tVisible, ...visibleSkel() }), 25);
     gate.resolve();
-    // O dado chega em dezenas de ms; o esqueleto tem de ficar até tVisible + 300. Confere aos +180 (margem de 120 ms).
-    const wait = tVisible + 180 - performance.now();
-    if (wait > 0) {
-      await settle(wait);
-      const mid = visibleSkel();
-      expect(mid.recent).toBeGreaterThan(0);
-      expect(mid.where).toBeGreaterThan(0);
-      expect(mid.main).toBeGreaterThan(0);
+    await settle(330);
+    clearInterval(iv);
+    const inWindow = samples.filter((x) => x.t < 250);
+    for (const x of inWindow) {
+      expect(x.recent).toBeGreaterThan(0);
+      expect(x.where).toBeGreaterThan(0);
+      expect(x.main).toBeGreaterThan(0);
     }
     await settle(900);
     expect(visibleSkel()).toEqual({ main: 0, recent: 0, where: 0, rhythm: 0 });
