@@ -61,6 +61,9 @@ const unavailable = () => HttpResponse.json({ detail: "fora do ar" }, { status: 
  * @param {Object<string, object|null>} [overrides.invoices] fatura atual por id do cartão (`null` = sem fatura)
  * @param {number} [overrides.orgDelayMs]     atraso da moeda base da organização
  * @param {number} [overrides.delayMs]        atraso dos endpoints do período (carregando)
+ * @param {object} [overrides.balanceAt]      `GET /balances/summary?at_date=…`: mapa data → resumo (ou `"fail"`); data fora do mapa = fora do ar
+ * @param {number} [overrides.balanceAtDelayMs] atraso do saldo numa data
+ * @param {"fail"|number} [overrides.alertsMode] `/overview/alerts`: `"fail"` = 500; número = atraso em ms
  * @param {object} [overrides.consolidation]  `consolidation` do resumo (base e cotações)
  */
 export function dashboardApi(overrides = {}) {
@@ -86,9 +89,12 @@ export function dashboardApi(overrides = {}) {
     closedInvoices: {},
     delayMs: 0,
     orgDelayMs: 0,
+    balanceAt: {},
+    balanceAtDelayMs: 0,
+    alertsMode: null,
     ...overrides,
   };
-  const calls = { projection: 0, projectionParams: [], summary: 0, alerts: [], budgets: [], markPaid: [], paidDates: [], unmarkPaid: [] };
+  const calls = { projection: 0, projectionParams: [], summary: 0, alerts: [], budgets: [], markPaid: [], paidDates: [], unmarkPaid: [], balanceAt: [] };
 
   const handlers = [
     http.get("*/v1/organizations/:id", async ({ params }) => {
@@ -142,16 +148,25 @@ export function dashboardApi(overrides = {}) {
         summary: { total_monthly_expense: 200, total_monthly_income: 0 },
       });
     }),
-    http.get("*/v1/balances/summary", async () => {
+    http.get("*/v1/balances/summary", async ({ request }) => {
+      const at = new URL(request.url).searchParams.get("at_date");
+      if (at) {
+        calls.balanceAt.push(at);
+        if (state.balanceAtDelayMs) await delay(state.balanceAtDelayMs);
+        const found = state.balanceAt[at];
+        return !found || found === "fail" ? unavailable() : HttpResponse.json(found);
+      }
       if (state.delayMs) await delay(state.delayMs);
       return state.balanceSummary === null ? unavailable() : HttpResponse.json(state.balanceSummary);
     }),
     http.get("*/v1/balances", () =>
       state.orgBalances === null ? unavailable() : HttpResponse.json(state.orgBalances),
     ),
-    http.get("*/v1/overview/alerts", ({ request }) => {
+    http.get("*/v1/overview/alerts", async ({ request }) => {
       const query = Object.fromEntries(new URL(request.url).searchParams);
       calls.alerts.push(query);
+      if (state.alertsMode === "fail") return HttpResponse.json({ detail: "erro" }, { status: 500 });
+      if (typeof state.alertsMode === "number") await delay(state.alertsMode);
       // "Hoje" vem do `today` enviado (data local): o mês, o fim dele e os dias que restam (sem contar hoje).
       const today = query.today ?? "2026-04-15";
       const [y, m, d] = today.split("-").map(Number);

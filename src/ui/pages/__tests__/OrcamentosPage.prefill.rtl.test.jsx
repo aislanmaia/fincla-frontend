@@ -33,7 +33,7 @@ describe("Orçamentos — criação aberta com a categoria do aviso", () => {
     page();
     expect(await screen.findByText("Selecione a categoria")).toBeInTheDocument();
     expect(await screen.findByText(/Limite mensal — Alimentação/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Limite mensal")).toBeInTheDocument();
+    expect(screen.getByLabelText("Limite mensal")).toHaveValue("1200"); // o limite sugerido da categoria
     const search = navigateMock.mock.calls[0][0].search({ fc_add: "1", fc_category: "t-food", x: 1 });
     expect(search).toEqual({ x: 1 });
   });

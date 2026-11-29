@@ -197,13 +197,14 @@ export function TrendBody({ alert, month }) {
   const average = Number(t.average?.amount);
   const currency = t.spent?.currency;
   const diff = Number.isFinite(spent) && Number.isFinite(average) ? spent - average : null;
-  const months = Array.isArray(t.baseline_totals) ? t.baseline_totals : [];
+  // Cronológico por MÊS ("2026-08"): a ordem em que a API manda não é confiada.
+  const months = Array.isArray(t.baseline_totals) ? [...t.baseline_totals].sort((a, b) => String(a.month).localeCompare(String(b.month))) : [];
   const items = [
     ...months.map((m) => ({ key: m.month, label: monthLabel(m.month), value: Number(m.total?.amount), text: moneyRound(m.total), current: false })),
     { key: "now", label: month, value: spent, text: moneyRound(t.spent), current: true },
   ];
   const base = baselineText(t.baseline_months);
-  const details = t.top_details ?? [];
+  const details = (t.top_details ?? []).slice(0, 3); // até 3 (a API já corta; o FE não passa disso)
   return (
     <>
       <Figures columns={3}>

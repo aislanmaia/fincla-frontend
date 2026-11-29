@@ -8,6 +8,8 @@ import { HttpResponse, http } from "msw";
 import { DashboardPage } from "../DashboardPage.jsx";
 import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
 import { FAKE_TODAY, apiAccountBalance, balanceSummary, dashboardApi, defaultSummary } from "../../../test/fakeDashboardApi.js";
+import { T } from "../../tokens";
+import { BALANCE_TONES } from "../../features/dashboard/overviewTones.js";
 import contract from "../../../api/__fixtures__/overview_alerts.example.json";
 
 /**
@@ -48,6 +50,7 @@ const [DELIVERY, LAZER, ALIMENTACAO, RESULTADO, EM_DIA] = contract.overview_aler
 const MONTH_RESULT = contract.overview_alerts.month_result;
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const inCurrency = (x, code) => JSON.parse(JSON.stringify(x).replaceAll('"BRL"', `"${code}"`));
+const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return `rgb(${n >> 16}, ${(n >> 8) & 255}, ${n & 255})`; };
 const norm = (el) => el.textContent.replace(/\s+/g, " ").trim();
 
 const summaryWith = ({ income = 1000, expenses = 400 } = {}) => ({ ...defaultSummary(), total_income: income, total_expenses: expenses, balance: income - expenses, total_transactions: 3 });
@@ -59,6 +62,7 @@ const budgetRow = (tag, name, spent, limit) => ({
   remaining_amount: { amount: String(limit - spent), currency: "BRL" }, usage_percent: (spent / limit) * 100, status: "ok",
   created_at: "2026-01-01T00:00:00", updated_at: "2026-01-01T00:00:00", start_date: null, end_date: null,
 });
+const budgetRowIn = (currency, tag, name, spent, limit) => ({ ...budgetRow(tag, name, spent, limit), amount: { amount: String(limit), currency }, base_amount: { amount: String(limit), currency }, spent_amount: { amount: String(spent), currency }, remaining_amount: { amount: String(limit - spent), currency } });
 const budgetsBody = (rows) => ({ budgets: rows, summary: { total_budgeted: 0, total_spent: 0, total_remaining: 0, budgets_exceeded: 0, budgets_warning: 0, budgets_ok: rows.length } });
 
 function serve(overrides = {}) {
@@ -166,6 +170,29 @@ describe("A · categoria em alta", () => {
   });
 });
 
+describe("A · ordem e limite", () => {
+  it("'Mês a mês' ordena por MÊS (não confia na ordem da API nem ordena por valor)", async () => {
+    const baguncado = clone(ALIMENTACAO);
+    const t = baguncado.trend.baseline_totals;
+    t[0].total.amount = "330.00"; t[1].total.amount = "270.00"; t[2].total.amount = "300.00"; // ago 330, set 270, out 300
+    baguncado.trend.baseline_totals = [t[2], t[0], t[1]]; // vem fora de ordem: out, ago, set
+    serve({ alerts: [baguncado] });
+    await renderDash({ declaredMonthlyIncome: null });
+    const detail = await openLine("Alimentação subiu 38%");
+    expect(within(detail).getAllByTestId("alert-month-bar").map(norm)).toEqual(["R$ 330ago", "R$ 270set", "R$ 300out", "R$ 414abr"]);
+  });
+
+  it("'Onde subiu' mostra no máximo 3, mesmo que a API mande 4", async () => {
+    const quatro = clone(ALIMENTACAO);
+    const d = quatro.trend.top_details[0];
+    quatro.trend.top_details = [1, 2, 3, 4].map((i) => ({ ...d, tag_id: `d${i}`, name: `Sub ${i}`, increase: { amount: String(100 - i), currency: "BRL" } }));
+    serve({ alerts: [quatro] });
+    await renderDash({ declaredMonthlyIncome: null });
+    const detail = await openLine("Alimentação subiu 38%");
+    expect(within(detail).getAllByTestId("alert-top-detail").map(norm)).toEqual(["Sub 1+R$ 99", "Sub 2+R$ 98", "Sub 3+R$ 97"]);
+  });
+});
+
 describe("A · 'Criar orçamento' usa o critério da tela de Orçamentos", () => {
   it("orçamento INATIVO da categoria também conta como 'já tem': o botão não aparece", async () => {
     const inativo = { ...budgetRow(ALIMENTACAO.category.tag_id, "Alimentação", 0, 500), is_active: false };
@@ -232,6 +259,20 @@ describe("B · orçamento apertado", () => {
     expect(within(detail).getAllByTestId("alert-largest-tx").map(norm)).toEqual(["Show · 14 novR$ 180,00", "Bar · 9 novR$ 126,00", "Cinema · 3 novR$ 64,00"]);
     await waitFor(() => expect(buttons(detail)).toEqual(["Avisos", "Ajustar orçamento", "Ver lançamentos de Lazer"]));
     expect(within(detail).getByTestId("alert-note")).toHaveTextContent("Sua média dos últimos 3 meses é R$ 577.");
+  });
+});
+
+describe("B · 'por dia' vem da API e divide pelos dias SEM hoje", () => {
+  it("restam R$ 90 em 10 dias: 'cerca de R$ 9 por dia' (com 11 dias daria R$ 8)", async () => {
+    const noventa = clone(LAZER);
+    noventa.budget.remaining = { amount: "90.00", currency: "BRL" };
+    noventa.budget.spent = { amount: "510.00", currency: "BRL" };
+    noventa.budget.per_day = { amount: "9.00", currency: "BRL" };
+    noventa.budget.days_remaining = 10;
+    serve({ alerts: [noventa] });
+    await renderDash({ declaredMonthlyIncome: null });
+    const detail = await openLine("Lazer em 86%");
+    expect(within(detail).getByTestId("alert-days")).toHaveTextContent("faltam 10 dias · cerca de R$ 9 por dia");
   });
 });
 
@@ -333,6 +374,20 @@ describe("D · ritmo (qualquer cor)", () => {
     expect(norm(within(detail).getByTestId("alert-forecast").parentElement)).toBe(`Previsão do mês${forecast}`);
     expect(norm(within(detail).getByTestId("alert-income").parentElement)).toBe("Sua rendaR$ 4.800");
     expect(norm(within(detail).getByTestId("alert-diff").parentElement)).toBe(`${diffLabel}${diff}`);
+    // A cor segue o tom: o número (Diferença/Sobra) na versão escura e o gráfico na cor do ponto.
+    const deep = { red: T.redDeep, amber: T.amberDeep, green: T.greenDeep }[_tone];
+    expect(within(detail).getByTestId("alert-diff").style.color).toBe(rgb(deep));
+    expect(within(detail).getByTestId("alert-forecast-solid")).toHaveAttribute("stroke", BALANCE_TONES[_tone].dot);
+    expect(within(detail).getByTestId("alert-forecast-dot")).toHaveAttribute("fill", BALANCE_TONES[_tone].dot);
+  });
+
+  it("âmbar na tela (hook real): gasto 2.600 → 'Para fechar dentro da renda', por dia R$ 173 e meta (4.800 − 2.600) ÷ 15 = R$ 147", async () => {
+    serve({ alerts: [], summary: summaryWith({ expenses: 2600 }) });
+    await renderDash();
+    const detail = await openLine("Gastou");
+    expect(within(detail).getByText("Para fechar dentro da renda")).toBeInTheDocument();
+    expect(norm(within(detail).getByTestId("alert-per-day"))).toBe("Gasto por dia hojeR$ 173");
+    expect(norm(within(detail).getByTestId("alert-target"))).toBe("Meta até o dia 30R$ 147");
   });
 
   it("'Para fechar dentro da renda' (gasto por dia hoje → meta) só no âmbar e no vermelho", async () => {
@@ -365,6 +420,15 @@ describe("D · ritmo (qualquer cor)", () => {
     expect(buttons(detail)).toContain("Ver lançamentos do período");
   });
 
+  it("'Onde mais cresceu' também traz categoria 'em dia' que passou da média", async () => {
+    const emDia = clone(EM_DIA);
+    emDia.on_track_categories[0].spent = { amount: "1900.00", currency: "BRL" }; // Moradia: média 1.800
+    serve({ summary: summaryWith({ expenses: 3600 }), alerts: [emDia] });
+    await renderDash();
+    const detail = await openLine("Gastou");
+    expect(within(detail).getAllByTestId("alert-growth").map(norm)).toEqual(["Moradia+R$ 100 vs média"]);
+  });
+
   it("o gráfico traz a renda, o hoje e a previsão tracejada; nota 'média diária deste mês, repetida até o fim'", async () => {
     serve({ alerts: [], summary: summaryWith({ expenses: 3600 }) });
     await renderDash();
@@ -381,11 +445,19 @@ describe("D · ritmo (qualquer cor)", () => {
 
   it("o gráfico desenha a curva REAL do gasto acumulado (a série do ritmo) e a previsão tracejada a partir de hoje", async () => {
     const tx = (id, value, date) => ({ id, description: `d${id}`, type: "expense", value, date, status: "confirmed", recurring: false });
-    serve({ alerts: [], summary: summaryWith({ expenses: 3600 }), transactions: [tx(1, 1000, "2026-04-02"), tx(2, 1600, "2026-04-09"), tx(3, 1000, "2026-04-14")] });
+    serve({ alerts: [], summary: summaryWith({ expenses: 3600 }), transactions: [tx(1, 1000, "2026-04-02"), tx(2, 2600, "2026-04-09")] });
     await renderDash();
     const detail = await openLine("Gastou");
     // 15 dias até hoje: um ponto por dia, não uma reta de 2 pontos.
     expect(within(detail).getByTestId("alert-forecast-solid")).toHaveAttribute("data-points", "15");
+    // A FORMA: zero no dia 1 (linha de base), patamar de R$ 1.000 entre os dias 2 e 8, e o total no dia 15 (o ponto de hoje).
+    const ys = within(detail).getByTestId("alert-forecast-solid").getAttribute("d").split(/ ?[ML]/).filter(Boolean).map((p) => Number(p.trim().split(" ")[1]));
+    expect(ys).toHaveLength(15);
+    expect(ys[0]).toBe(130);
+    expect(new Set(ys.slice(1, 8)).size).toBe(1);
+    expect(ys[1]).toBeLessThan(130);
+    expect(ys[8]).toBeLessThan(ys[7]);
+    expect(ys[14]).toBeCloseTo(Number(within(detail).getByTestId("alert-forecast-dot").getAttribute("cy")), 1);
     expect(within(detail).getByTestId("alert-forecast-dashed")).toBeInTheDocument();
   });
 
@@ -481,11 +553,16 @@ describe("D · mesmos números da barra 'da sua renda'", () => {
 describe("moeda base da organização", () => {
   it("organização em USD: A, B, C e D saem em US$, nenhum R$ na tela", async () => {
     const alerts = [inCurrency(DELIVERY, "USD"), inCurrency(LAZER, "USD"), inCurrency(ALIMENTACAO, "USD")];
-    serve({ baseCurrency: "USD", alerts, monthResult: inCurrency(MONTH_RESULT, "USD"), summary: summaryWith({ expenses: 3600 }), budgets: () => budgetsBody([]) });
+    serve({ baseCurrency: "USD", alerts, monthResult: inCurrency(MONTH_RESULT, "USD"), summary: summaryWith({ expenses: 3600 }), budgets: (today) => budgetsBody([budgetRowIn("USD", LAZER.category.tag_id, "Lazer", { "2026-01": 540, "2026-02": 610, "2026-03": 580 }[String(today).slice(0, 7)] ?? 0, 600)]) });
     await renderDash();
     for (const text of ["Gastou", "Alimentação subiu", "Lazer em", "Delivery passou"]) {
       const detail = await openLine(text);
       await waitFor(() => expect(buttons(detail).length).toBeGreaterThan(1));
+      if (text === "Lazer em") {
+        await within(detail).findByText("Seus últimos meses em Lazer");
+        expect(within(detail).getAllByTestId("alert-month-bar").map(norm)).toEqual(["US$ 540jan", "US$ 610fev", "US$ 580mar", "US$ 516abr"]);
+        expect(within(detail).getByTestId("alert-month-line")).toHaveTextContent("orçamento US$ 600");
+      }
       expect(detail.textContent).toMatch(/US\$/);
       expect(detail.textContent).not.toMatch(/R\$/);
       fireEvent.click(within(detail).getByRole("button", { name: "Avisos" }));

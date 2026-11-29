@@ -79,6 +79,14 @@ describe("growthRows — 'Onde mais cresceu' (D)", () => {
     expect(rows).toHaveLength(1);
   });
 
+  it("categoria 'em dia' que passou da média também cresce; a mesma tag num aviso e em dia fica com a MAIOR alta", () => {
+    const onTrack = [{ category: { tag_id: "m", name: "Moradia" }, spent: money(1900), average: money(1800) }];
+    expect(growthRows([], onTrack, "BRL")).toEqual([{ tagId: "m", name: "Moradia", increase: 100, currency: "BRL" }]);
+    const dup = growthRows([trendAlert("m", "Moradia", 2000, 1800)], onTrack, "BRL");
+    expect(dup).toHaveLength(1);
+    expect(dup[0].increase).toBe(200);
+  });
+
   it("sem nenhuma alta: lista vazia (a seção some)", () => {
     expect(growthRows([trendAlert("a", "Lazer", 90, 100)], [{ category: { tag_id: "z", name: "Moradia" }, spent: money(100), average: money(100) }], "BRL")).toEqual([]);
   });

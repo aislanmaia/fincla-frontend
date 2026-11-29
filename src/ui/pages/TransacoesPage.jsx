@@ -2005,7 +2005,9 @@ function TransacoesPageBody({
       if (shouldUseRealData) {
         if (categoryTagsData.isLoading) return;
         const known = (categoryTagsData.categories ?? []).map((c) => c.id);
-        filter.setCats(parts.filter((id) => known.includes(id)));
+        const found = parts.filter((id) => known.includes(id));
+        // Nenhuma do link está no catálogo: o link é ignorado (sem filtro de categoria) e a URL é limpa.
+        if (found.length > 0) filter.setCats(found);
       } else {
         filter.setCats(parts);
       }

@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { Card } from "../../components/primitives";
 import { fmtAbs as fmtAbsIn, fmtSgn as fmtSgnIn } from "../../formatters.js";
 import { UNKNOWN_MONEY } from "../../money/useBaseCurrencyMoney.js";
@@ -11,6 +11,7 @@ import { AlertsBlock } from "./AlertsCard.jsx";
 import { StatementAction } from "./OverviewHeader.jsx";
 import { useOverviewAction } from "./useOverviewAction.js";
 
+const LABEL_MOBILE_SIZE = 11;
 const LABEL = { ...G, fontSize: 12, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: T.inkLight };
 
 /** Saldo com o sinal visível quando negativo (`fmtAbs` esconderia o menos). */
@@ -35,7 +36,7 @@ function VerdictChip({ verdict, tone }) {
 }
 
 /** O "?" da barra: explica a marca de hoje. Abre ao passar o mouse, focar ou tocar. */
-function IncomeTip({ text }) {
+function IncomeTip({ text, size = 20 }) {
   const [open, setOpen] = useState(false);
   return (
     <span style={{ position: "relative", display: "inline-flex" }}>
@@ -49,7 +50,7 @@ function IncomeTip({ text }) {
         onMouseLeave={() => setOpen(false)}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        style={{ ...G, width: 20, height: 20, padding: 0, border: `1px solid ${T.borderHov}`, borderRadius: "50%", background: "none", color: T.inkLight, fontSize: 11, fontWeight: 700, cursor: "help" }}
+        style={{ ...G, width: size, height: size, padding: 0, border: `1px solid ${T.borderHov}`, borderRadius: "50%", background: "none", color: T.inkLight, fontSize: 11, fontWeight: 700, cursor: "help" }}
       >
         ?
       </button>
@@ -70,7 +71,7 @@ function IncomeTip({ text }) {
 function BalanceTotal({ vm }) {
   const { accountBalances, isMobile } = vm;
   const list = accountBalances.list;
-  const size = isMobile ? "2.6rem" : "3.25rem";
+  const size = isMobile ? "40px" : "52px";
   if (!list || list.length === 0) {
     return <div style={{ ...MONEY, fontWeight: 600, fontSize: size, lineHeight: 1, letterSpacing: "-0.03em", color: T.ink }}>{UNKNOWN_MONEY}</div>;
   }
@@ -90,6 +91,14 @@ function BalanceTotal({ vm }) {
   );
 }
 
+/** Paleta do quadradinho de cada conta (a API ainda não guarda cor da conta): a cor sai do id, estável. */
+const ACCOUNT_SWATCHES = [T.purple, T.blue, T.green, T.amber, T.blueBar, T.purpleBar];
+const swatchFor = (id) => {
+  let h = 0;
+  for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return ACCOUNT_SWATCHES[h % ACCOUNT_SWATCHES.length];
+};
+
 function AccountRow({ account, last }) {
   const negative = typeof account.balance === "number" && account.balance < 0;
   return (
@@ -97,6 +106,7 @@ function AccountRow({ account, last }) {
       data-testid="overview-account-row"
       style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderTop: `1px solid ${T.grayLight}`, borderBottom: last ? `1px solid ${T.grayLight}` : undefined }}
     >
+      <span data-testid="overview-account-swatch" aria-hidden style={{ flex: "0 0 8px", width: 8, height: 8, borderRadius: 2, background: swatchFor(account.id) }} />
       <span style={{ ...G, flex: 1, minWidth: 0, fontSize: 14, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
         {account.name}
         {account.institution ? <span style={{ color: T.inkGhost }}> · {account.institution}</span> : null}
@@ -129,14 +139,38 @@ function AccountsList({ vm }) {
   );
 }
 
+/**
+ * "O período começou com saldo de …": o saldo REAL no dia anterior ao início (`openingBalance`,
+ * `GET /balances/summary?at_date=`), no mesmo critério do Saldo total. Só com uma moeda que é a
+ * base (o resumo vem na base), totais conhecidos e período que inclui hoje. Enquanto o saldo da
+ * nova data não chega, a linha não aparece (nunca mostra o número do período anterior).
+ */
+function OpeningBalance({ vm }) {
+  const { accountBalances, totalsKnown, periodHasToday, isPeriodWithoutActivity, openingBalance, baseCode, dashboardData } = vm;
+  const list = accountBalances.list;
+  if (!periodHasToday || !totalsKnown || isPeriodWithoutActivity || dashboardData?.isLoading) return null;
+  if (openingBalance?.status !== "ready" || typeof openingBalance.amount !== "number") return null;
+  if (!list || list.length !== 1 || !baseCode || list[0].currency !== baseCode) return null;
+  const opening = openingBalance.amount;
+  return (
+    <div
+      data-testid="overview-opening-balance"
+      data-stale={openingBalance.stale ? "true" : undefined}
+      style={{ ...G, fontSize: 13, color: T.inkLight, opacity: openingBalance.stale ? 0.5 : 1, transition: "opacity 0.2s" }}
+    >
+      O período começou com saldo de <b style={{ color: opening < 0 ? T.red : T.ink }}>{signed(opening, baseCode)}</b>
+    </div>
+  );
+}
+
 /** Entrou · Saiu · Resultado do período — a única vez que aparecem na tela. */
 export function PeriodStats({ vm }) {
   const { isMobile, fmtAbs, fmtSgn, inc, exp, balance, totalsKnown, periodHasToday, periodInOneMonth, statementMonth, kpiPeriodPhrase, isPeriodWithoutActivity } = vm;
   const monthLabel = `${statementMonth.charAt(0).toUpperCase()}${statementMonth.slice(1)}`;
   const heading = periodHasToday && periodInOneMonth ? `${monthLabel} até hoje` : kpiPeriodPhrase;
-  const resultLabel = periodInOneMonth ? "Resultado do mês" : "Resultado do período";
+  const resultLabel = isMobile ? "Resultado" : periodInOneMonth ? "Resultado do mês" : "Resultado do período";
   const stat = (label, value, color = T.ink, testId) => (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? 2 : 4, minWidth: 0 }}>
       <span style={{ ...G, fontSize: isMobile ? 12 : 13, color: T.inkLight }}>{label}</span>
       {/* Dinheiro nunca parte linha: "R$" numa linha e o número na outra lê como dois valores.
           No celular o número encolhe (16px, como na prancha) em vez de quebrar. */}
@@ -145,13 +179,13 @@ export function PeriodStats({ vm }) {
   );
   return (
     <>
-      <div style={LABEL}>{heading}</div>
+      {isMobile ? null : <div style={LABEL}>{heading}</div>}
       {isPeriodWithoutActivity ? (
         <div data-testid="overview-no-activity" style={{ ...G, fontSize: 14, lineHeight: 1.5, color: T.inkLight }}>
           Ainda sem lançamentos neste período. Entradas e saídas aparecem aqui assim que você registrar.
         </div>
       ) : (
-        <div data-testid="dashboard-headline-resultado" style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(3, auto)" : "repeat(3, minmax(0, 1fr))", justifyContent: isMobile ? "space-between" : undefined, gap: 12 }}>
+        <div data-testid="dashboard-headline-resultado" style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(3, auto)" : "repeat(3, minmax(0, 1fr))", justifyContent: isMobile ? "space-between" : undefined, gap: isMobile ? 8 : 12, ...(isMobile ? { paddingTop: 10, borderTop: `1px solid ${T.grayLight}` } : null) }}>
           {stat("Entrou", totalsKnown ? fmtAbs(inc) : UNKNOWN_MONEY, T.ink, "overview-entrou")}
           {stat("Saiu", totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY, T.ink, "overview-saiu")}
           {stat(
@@ -172,7 +206,7 @@ export function PeriodStats({ vm }) {
  * até hoje. Sem renda no perfil, o convite para informá-la.
  */
 function IncomeBar({ vm }) {
-  const { fmtAbs, exp, totalsKnown, monthlyIncome, pace, paceTone, periodInOneMonth, onNav } = vm;
+  const { fmtAbs, exp, totalsKnown, monthlyIncome, pace, paceTone, periodInOneMonth, onNav, isMobile } = vm;
   if (monthlyIncome === null || monthlyIncome <= 0) {
     return (
       <div data-testid="overview-income-invite" style={{ ...G, fontSize: 14, color: T.inkMid }}>
@@ -195,24 +229,28 @@ function IncomeBar({ vm }) {
   const tip = pace
     ? `Renda é o valor mensal que você informou no perfil. A marca na barra mostra quanto teria saído até hoje se você gastasse por igual todos os dias: ${fmtAbs(pace.expected)}.`
     : "Renda é o valor mensal que você informou no perfil.";
+  const text = (
+    <div data-testid="overview-income-text" style={{ ...G, display: "flex", alignItems: "center", gap: 6, fontSize: isMobile ? 13 : 14, color: T.inkMid, flexWrap: "wrap" }}>
+      <span>
+        <b style={{ color: T.ink, ...MONEY }}>{totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY}</b> de <span style={MONEY}>{fmtAbs(periodIncome)}</span> da sua renda
+      </span>
+      <IncomeTip text={tip} size={isMobile ? 24 : 20} />
+    </div>
+  );
   return (
-    <div data-testid="overview-income-bar" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={{ ...G, display: "flex", alignItems: "center", gap: 6, fontSize: 14, color: T.inkMid, flexWrap: "wrap" }}>
-        <span>
-          <b style={{ color: T.ink, ...MONEY }}>{totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY}</b> de <span style={MONEY}>{fmtAbs(periodIncome)}</span> da sua renda
-        </span>
-        <IncomeTip text={tip} />
-      </div>
-      <div style={{ position: "relative", height: 10, borderRadius: 999, background: T.grayLight }}>
+    <div data-testid="overview-income-bar" style={{ display: "flex", flexDirection: "column", gap: isMobile ? 10 : 8 }}>
+      {isMobile ? null : text}
+      <div data-testid="overview-income-track" style={{ position: "relative", height: isMobile ? 8 : 10, borderRadius: 999, background: T.grayLight, marginTop: isMobile ? 4 : 0 }}>
         <div
           data-testid="overview-income-fill"
           data-tone={paceTone ?? "none"}
           style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${fillPct}%`, borderRadius: 999, background: paceTone ? RHYTHM_COLORS[paceTone] : T.inkFaint, transition: "width 0.6s" }}
         />
         {markPct === null ? null : (
-          <div data-testid="overview-income-mark" aria-hidden style={{ position: "absolute", left: `${markPct}%`, top: -4, width: 2, height: 18, background: T.ink }} />
+          <div data-testid="overview-income-mark" aria-hidden style={{ position: "absolute", left: `${markPct}%`, top: -4, width: 2, height: isMobile ? 16 : 18, background: T.ink }} />
         )}
       </div>
+      {isMobile ? text : null}
     </div>
   );
 }
@@ -220,68 +258,106 @@ function IncomeBar({ vm }) {
 /**
  * Seção "card principal": veredito, Saldo total, contas e Entrou · Saiu · Resultado, com o
  * degradê do TOM DO SALDO. Sem botões de ação no computador (a ação vive ao lado da frase do
- * topo); no celular a ação do estado entra aqui, no fim do card.
+ * topo); no celular a ação do estado entra aqui, logo abaixo do aviso que ela resolve.
  */
+/** Largura mínima de cada coluna do card; abaixo de duas delas (+ vão e margens) o card empilha. */
+const STACK_BELOW = 724;
+
+/** Largura do card medida no navegador; 0 enquanto não se sabe (então fica lado a lado). */
+function useMeasuredWidth(ref) {
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const read = () => setWidth(el.offsetWidth || 0);
+    read();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+  return width;
+}
+
 export function MainCard({ vm }) {
   const { isMobile, tone, verdict, statement, reserve, onNav, apiFailedNoSummary } = vm;
   const colors = BALANCE_TONES[tone] ?? BALANCE_TONES.neutral;
   const { run, pending, error } = useOverviewAction(vm);
-  const gradient = tone === "neutral" ? T.surface : `radial-gradient(120% 160% at 0% 0%, ${colors.gradient} 0%, ${T.surface} 55%)`;
+  const alertsShown = Boolean(vm.signals?.alertsResponse);
+  const frameRef = useRef(null);
+  const width = useMeasuredWidth(frameRef);
+  const stacked = isMobile || (width > 0 && width < STACK_BELOW);
+  const gradient = tone === "neutral" ? T.surface : `radial-gradient(${isMobile ? "120% 120%" : "120% 160%"} at 0% 0%, ${colors.gradient} 0%, ${T.surface} 55%)`;
+
+  // No celular a frase do topo some e a ação do estado vem para cá, logo abaixo das linhas de
+  // aviso (o aviso que ela resolve) e antes de "Ver detalhes". Clicar nela não abre a gaveta.
+  const mobileAction = isMobile && statement?.action ? (
+    <div data-testid="overview-mobile-action" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <StatementAction action={statement.action} tone={tone} onRun={run} pending={pending} fullWidth />
+      {error ? <div role="alert" style={{ ...G, fontSize: 12, color: T.red }}>{error}</div> : null}
+    </div>
+  ) : null;
+
+  const balanceBlock = (
+    <div data-testid="dashboard-headline-saldo-conta" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+      <div style={isMobile ? { ...LABEL, fontSize: LABEL_MOBILE_SIZE } : LABEL}>Saldo total</div>
+      <BalanceTotal vm={vm} />
+      {isMobile ? null : <AccountsList vm={vm} />}
+    </div>
+  );
 
   return (
-    <Card
-      data-testid="dashboard-main-card"
-      data-tone={tone}
-      style={{
-        padding: isMobile ? 16 : "24px 28px",
-        borderRadius: 16,
-        background: gradient,
-        display: "grid",
-        gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fit, minmax(320px, 1fr))",
-        gap: isMobile ? 18 : 28,
-        position: "relative",
-        zIndex: 1,
-      }}
-    >
-      <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
-        <div><VerdictChip verdict={verdict} tone={tone} /></div>
-        <div data-testid="dashboard-headline-saldo-conta" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-          <div style={LABEL}>Saldo total</div>
-          <BalanceTotal vm={vm} />
-          <AccountsList vm={vm} />
+    <div ref={frameRef} data-testid="overview-main-card-frame">
+      <Card
+        data-testid="dashboard-main-card"
+        data-tone={tone}
+        style={{
+          padding: isMobile ? 18 : "24px 28px",
+          borderRadius: 16,
+          background: gradient,
+          display: "grid",
+          gridTemplateColumns: stacked ? "1fr" : "1fr 1fr",
+          gap: isMobile ? 10 : 28,
+          position: "relative",
+          zIndex: 1,
+        }}
+      >
+        <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? 10 : 12, minWidth: 0 }}>
+          <div><VerdictChip verdict={verdict} tone={tone} /></div>
+          {balanceBlock}
+          <GoalReserveBreakdown view={reserve} />
+          {isMobile ? null : (
+            <button
+              type="button"
+              onClick={() => onNav("planning", { area: "simulator" })}
+              style={{ ...G, alignSelf: "flex-start", marginTop: 4, padding: 0, border: "none", background: "none", color: T.blue, fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+            >
+              Projeção do mês →
+            </button>
+          )}
         </div>
-        <GoalReserveBreakdown view={reserve} />
-        <button
-          type="button"
-          onClick={() => onNav("planning", { area: "simulator" })}
-          style={{ ...G, alignSelf: "flex-start", marginTop: 4, padding: 0, border: "none", background: "none", color: T.blue, fontSize: 13, fontWeight: 600, cursor: "pointer" }}
-        >
-          Projeção do mês →
-        </button>
-      </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0, borderLeft: isMobile ? "none" : `1px solid ${T.border}`, paddingLeft: isMobile ? 0 : 28, borderTop: isMobile ? `1px solid ${T.border}` : "none", paddingTop: isMobile ? 14 : 0 }}>
-        {apiFailedNoSummary ? (
-          <div role="status" style={{ ...G, fontSize: 14, lineHeight: 1.55, color: T.inkMid }}>
-            <b style={{ color: T.ink }}>Dados do mês indisponíveis</b>
-            <div>Não foi possível buscar o resumo na API. Verifique a conexão ou tente de novo em instantes.</div>
-          </div>
-        ) : (
-          <>
-            <PeriodStats vm={vm} />
-            <IncomeBar vm={vm} />
-          </>
-        )}
-        <AlertsBlock vm={vm} />
-        {/* No celular a frase do topo some e a ação do estado vem para cá, logo abaixo dos
-            avisos (o aviso que ela resolve). */}
-        {isMobile && statement?.action ? (
-          <div data-testid="overview-mobile-action" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <StatementAction action={statement.action} tone={tone} onRun={run} pending={pending} fullWidth />
-            {error ? <div role="alert" style={{ ...G, fontSize: 12, color: T.red }}>{error}</div> : null}
-          </div>
-        ) : null}
-      </div>
-    </Card>
+        <div
+          data-testid="overview-card-right-column"
+          style={{ display: "flex", flexDirection: "column", gap: isMobile ? 10 : 14, minWidth: 0, borderLeft: stacked ? "none" : `1px solid ${T.border}`, paddingLeft: stacked ? 0 : 28 }}
+        >
+          {apiFailedNoSummary ? (
+            <div role="status" style={{ ...G, fontSize: 14, lineHeight: 1.55, color: T.inkMid }}>
+              <b style={{ color: T.ink }}>Dados do mês indisponíveis</b>
+              <div>Não foi possível buscar o resumo na API. Verifique a conexão ou tente de novo em instantes.</div>
+            </div>
+          ) : (
+            <>
+              <PeriodStats vm={vm} />
+              {isMobile ? null : <OpeningBalance vm={vm} />}
+              <IncomeBar vm={vm} />
+            </>
+          )}
+          <AlertsBlock vm={vm} afterLines={mobileAction} />
+          {/* Sem o bloco de avisos (lento ou com erro) a ação não some: fica no fim da coluna. */}
+          {alertsShown ? null : mobileAction}
+        </div>
+      </Card>
+    </div>
   );
 }

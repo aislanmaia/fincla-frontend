@@ -151,4 +151,15 @@ describe("<TransacoesPage> — 'Ver lançamentos' da Visão Geral (BUG-01)", () 
     const q = await settledQuery();
     expect([].concat(q.category ?? [], q.tag_id ?? [])).toEqual([`${LEISURE_ID},Transporte`]);
   });
+
+  it("várias categorias e NENHUMA no catálogo: o link é ignorado, sem filtro de categoria, e a URL é limpa", async () => {
+    mockSearch = { fc_category: "9b1c2d3e-0000-4000-8000-00000000dead,9b1c2d3e-0000-4000-8000-00000000beef", ...period };
+    renderPage();
+    await waitFor(() => expect(getCategoryCatalogMock).toHaveBeenCalled());
+    await waitFor(() => expect(mockSearch.fc_category).toBeUndefined());
+    await new Promise((r) => setTimeout(r, 100));
+    const q = listTransactionsMock.mock.calls.at(-1)[0];
+    expect(q.category).toBeUndefined();
+    expect(q.tag_id).toBeUndefined();
+  });
 });

@@ -46,6 +46,12 @@ describe("searchContract", () => {
     expect(out[FC.CATEGORY]).toBe("a,b");
   });
 
+  it("mergeNavSearch para Planejamento: 'Criar orçamento' leva fc_add e a categoria", () => {
+    const out = mergeNavSearch({}, "planning", { area: "budgets", autoOpenAdd: true, filterCat: "t1" });
+    expect(out[FC.ADD]).toBe("1");
+    expect(out[FC.CATEGORY]).toBe("t1");
+  });
+
   it("mergeNavSearch define simulação com autoOpenModal + autoTipo", () => {
     const out = mergeNavSearch(
       { token: "x" },
