@@ -76,8 +76,8 @@ export function fmtAxisBR(v, symbol) {
 export function planXTicks({ count, today, todayIsNow, pxPerDay }) {
   const base = [...new Set([1, Math.round(count / 2), count])];
   if (!todayIsNow) return base;
-  const half = (label) => String(label).length * 3.4;
-  const GAP = 6;
+  const half = (label) => String(label).length * 3;
+  const GAP = 4;
   const fits = (t) => Math.abs(t - today) * pxPerDay >= half("hoje") + half(t) + GAP;
   const ticks = base.filter((t) => t !== today && fits(t));
   ticks.push(today);

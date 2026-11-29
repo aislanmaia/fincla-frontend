@@ -245,7 +245,7 @@ describe("planXTicks — eixo X (1, meio, hoje, fim)", () => {
     expect(planXTicks({ count: 30, today: 28, todayIsNow: true, pxPerDay: 19 })).toEqual([1, 15, 28, 30]);
   });
   it("sem espaço (celular), o hoje vence o fim; o meio cede primeiro", () => {
-    expect(planXTicks({ count: 30, today: 28, todayIsNow: true, pxPerDay: 11 })).toEqual([1, 15, 28]);
+    expect(planXTicks({ count: 30, today: 28, todayIsNow: true, pxPerDay: 9 })).toEqual([1, 15, 28]);
     expect(planXTicks({ count: 30, today: 29, todayIsNow: true, pxPerDay: 19 })).toEqual([1, 15, 29]);
   });
   it("hoje coincide com o meio: o hoje ocupa o lugar dele", () => {
