@@ -166,8 +166,11 @@ async function renderDash(extra = {}) {
 const norm = (el) => el.textContent.replace(/\s+/g, " ").trim();
 const cardLines = () => screen.getAllByTestId("alerts-line").map(norm);
 
+// Tocar na linha do aviso no card abre o detalhe dele ("Ver detalhes" abre a lista).
+const openLazer = () => fireEvent.click(screen.getByText(/Lazer em/, { selector: "[data-testid=alerts-line] *" }));
+
 async function openAdjust() {
-  fireEvent.click(screen.getByTestId("alerts-card"));
+  openLazer();
   const drawerOrSheet = await screen.findByTestId("alert-detail");
   fireEvent.click(await within(drawerOrSheet).findByRole("button", { name: "Ajustar orçamento" }));
   return screen.findByRole("dialog", { name: ADJUST });
@@ -320,7 +323,7 @@ describe("Ajustar orçamento a partir do aviso", () => {
   it("sem orçamento da categoria (ou com a leitura fora do ar) o botão não aparece", async () => {
     serve({ budgets: "none" });
     await renderDash();
-    fireEvent.click(screen.getByTestId("alerts-card"));
+    openLazer();
     const detail = await screen.findByTestId("alert-detail");
     await within(detail).findByRole("button", { name: "Ver lançamentos de Lazer" });
     await new Promise((r) => setTimeout(r, 0));
@@ -328,7 +331,7 @@ describe("Ajustar orçamento a partir do aviso", () => {
     cleanup();
     serve({ budgets: "down" });
     await renderDash();
-    fireEvent.click(screen.getByTestId("alerts-card"));
+    openLazer();
     const detail2 = await screen.findByTestId("alert-detail");
     await within(detail2).findByRole("button", { name: "Ver lançamentos de Lazer" });
     await new Promise((r) => setTimeout(r, 0));
@@ -338,7 +341,7 @@ describe("Ajustar orçamento a partir do aviso", () => {
   it("as ações só aparecem quando a leitura dos orçamentos termina, juntas e na ordem (nada se desloca depois)", async () => {
     serve({ budgetsDelayMs: 150 });
     await renderDash();
-    fireEvent.click(screen.getByTestId("alerts-card"));
+    openLazer();
     const detail = await screen.findByTestId("alert-detail");
     expect(within(detail).queryByTestId("alert-actions")).toBeNull();
     expect(within(detail).queryByRole("button", { name: /Ver lançamentos/ })).toBeNull();
@@ -349,7 +352,7 @@ describe("Ajustar orçamento a partir do aviso", () => {
   it("'Ajustar orçamento' vem antes de 'Ver lançamentos' no detalhe", async () => {
     serve();
     await renderDash();
-    fireEvent.click(screen.getByTestId("alerts-card"));
+    openLazer();
     const detail = await screen.findByTestId("alert-detail");
     await within(detail).findByRole("button", { name: "Ajustar orçamento" });
     const actions = within(within(detail).getByTestId("alert-actions")).getAllByRole("button").map(norm);
