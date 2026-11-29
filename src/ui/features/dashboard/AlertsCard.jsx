@@ -105,7 +105,7 @@ export function AlertsBlock({ vm, afterLines = null }) {
         {afterLines ? <div data-testid="alerts-after-lines" onClick={(e) => e.stopPropagation()} style={{ cursor: "default", padding: "10px 0" }}>{afterLines}</div> : null}
         <div
           data-testid="alerts-footer"
-          style={{ display: "flex", justifyContent: isMobile ? "flex-end" : "space-between", alignItems: "center", gap: 12, paddingTop: isMobile ? 8 : 12, borderTop: `1px solid ${T.grayLight}` }}
+          style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, paddingTop: isMobile ? 8 : 12, borderTop: `1px solid ${T.grayLight}` }}
         >
           <span data-testid="alerts-more" style={{ ...G, fontSize: 12, color: T.inkGhost }}>{hiddenText(hidden)}</span>
           <button

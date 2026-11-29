@@ -92,7 +92,7 @@ function BalanceTotal({ vm }) {
 }
 
 /** Paleta do quadradinho de cada conta (a API ainda não guarda cor da conta): a cor sai do id, estável. */
-const ACCOUNT_SWATCHES = [T.purple, T.blue, T.green, T.amber, "#DB2777", "#0891B2"];
+const ACCOUNT_SWATCHES = [T.purple, T.blue, T.green, T.amber, T.blueBar, T.purpleBar];
 const swatchFor = (id) => {
   let h = 0;
   for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
@@ -140,18 +140,21 @@ function AccountsList({ vm }) {
 }
 
 /**
- * "O período começou com saldo de …": o saldo de hoje menos o resultado do período. Só com uma
- * moeda, totais conhecidos e período que inclui hoje (o período encerrado é da #381).
+ * "O período começou com saldo de …": o saldo REAL no dia anterior ao início (`openingBalance`,
+ * `GET /balances/summary?at_date=`), no mesmo critério do Saldo total. Só com uma moeda que é a
+ * base (o resumo vem na base), totais conhecidos e período que inclui hoje. Enquanto o saldo da
+ * nova data não chega, a linha não aparece (nunca mostra o número do período anterior).
  */
 function OpeningBalance({ vm }) {
-  const { accountBalances, totalsKnown, balance, periodHasToday, isPeriodWithoutActivity } = vm;
+  const { accountBalances, totalsKnown, periodHasToday, isPeriodWithoutActivity, openingBalance, baseCode, dashboardData } = vm;
   const list = accountBalances.list;
-  if (!periodHasToday || !totalsKnown || isPeriodWithoutActivity || !list || list.length !== 1) return null;
-  const { currency, amount } = list[0];
-  const opening = Math.round((amount - balance) * 100) / 100;
+  if (!periodHasToday || !totalsKnown || isPeriodWithoutActivity || dashboardData?.isLoading) return null;
+  if (openingBalance?.status !== "ready" || typeof openingBalance.amount !== "number") return null;
+  if (!list || list.length !== 1 || !baseCode || list[0].currency !== baseCode) return null;
+  const opening = openingBalance.amount;
   return (
     <div data-testid="overview-opening-balance" style={{ ...G, fontSize: 13, color: T.inkLight }}>
-      O período começou com saldo de <b style={{ color: opening < 0 ? T.red : T.ink }}>{signed(opening, currency)}</b>
+      O período começou com saldo de <b style={{ color: opening < 0 ? T.red : T.ink }}>{signed(opening, baseCode)}</b>
     </div>
   );
 }
@@ -276,6 +279,7 @@ export function MainCard({ vm }) {
   const { isMobile, tone, verdict, statement, reserve, onNav, apiFailedNoSummary } = vm;
   const colors = BALANCE_TONES[tone] ?? BALANCE_TONES.neutral;
   const { run, pending, error } = useOverviewAction(vm);
+  const alertsShown = Boolean(vm.signals?.alertsResponse);
   const frameRef = useRef(null);
   const width = useMeasuredWidth(frameRef);
   const stacked = isMobile || (width > 0 && width < STACK_BELOW);
@@ -346,6 +350,8 @@ export function MainCard({ vm }) {
             </>
           )}
           <AlertsBlock vm={vm} afterLines={mobileAction} />
+          {/* Sem o bloco de avisos (lento ou com erro) a ação não some: fica no fim da coluna. */}
+          {alertsShown ? null : mobileAction}
         </div>
       </Card>
     </div>

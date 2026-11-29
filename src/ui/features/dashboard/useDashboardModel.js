@@ -10,6 +10,7 @@ import { getRecurringProjection } from "../../../api/recurringSeries";
 import { useReservedSummary } from "../goals/useReservedSummary.js";
 import { useAccountsData } from "../accounts/useAccountsData.js";
 import { useOverviewSignals } from "./useOverviewSignals.js";
+import { useOpeningBalance } from "./useOpeningBalance.js";
 import {
   balanceTone,
   balancesByCurrency,
@@ -414,6 +415,8 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
   const periodStartDate = parseLocalYmd(appliedRange.start);
   const periodEndDate = parseLocalYmd(appliedRange.end);
   const periodHasToday = appliedRange.start <= todayYmd && todayYmd <= appliedRange.end;
+  // Saldo real no dia anterior ao início (só para o período que contém hoje; o encerrado é da #381).
+  const openingBalance = useOpeningBalance({ organizationId, enabled: apiDataEnabled && periodHasToday, periodStart: appliedRange.start, refreshKey: transactionsRefreshToken });
   const periodInOneMonth = Boolean(
     periodStartDate &&
       periodEndDate &&
@@ -473,6 +476,6 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     balance, showEmptyState,
     // #369
     now, todayYmd, greeting, signals, accountBalances, reloadAccounts: accountsData.reload, balanceNegative, monthlyIncome, totalsKnown,
-    periodHasToday, periodInOneMonth, pace, paceTone, statement, verdict, tone, statementMonth,
+    periodHasToday, periodInOneMonth, pace, paceTone, statement, verdict, tone, statementMonth, openingBalance,
   };
 }

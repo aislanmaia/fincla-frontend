@@ -2,7 +2,7 @@
 
 import React from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setupServer } from "msw/node";
 import { delay, http, HttpResponse } from "msw";
 import { DashboardPage } from "../DashboardPage.jsx";
@@ -680,36 +680,106 @@ describe("celular — a frase sai e a ação vai para dentro do card", () => {
 /* ---- Pacote 6 (fidelidade do card principal): F-13, F-14, F-17, F-18, F-19 ---- */
 const before = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
 
-describe("card principal: saldo de abertura e lista de contas (F-13, F-14)", () => {
-  it("mostra 'O período começou com saldo de …' entre Entrou/Saiu/Resultado e a barra", async () => {
+/** Saldo de HOJE (accountsFor) + o saldo real no dia anterior ao início do período (31/03 → 15/04 é abril). */
+const AT_MARCH_31 = "2026-03-31";
+
+describe("card principal: saldo de abertura vem do saldo real do dia anterior (F-13)", () => {
+  const opening = () => screen.queryByTestId("overview-opening-balance");
+
+  it("pede o saldo em 31/03 e mostra esse valor, não a conta 'saldo de hoje menos resultado'", async () => {
+    // Hoje 5.000; o resumo traz uma compra de cartão com fatura aberta e um lançamento futuro
+    // (entrou 1.500, saiu 900): a conta antiga daria 5.000 − 600 = 4.400. O saldo real era outro.
+    serve({ summary: summaryWith({ income: 1500, expenses: 900 }), balanceAt: { [AT_MARCH_31]: balanceSummary(3777.55) } });
+    await renderDash();
+    await waitFor(() => expect(opening()).toBeTruthy());
+    expect(api.calls.balanceAt).toEqual([AT_MARCH_31]);
+    expect(opening().textContent).toBe("O período começou com saldo de R$ 3.777,55");
+    expect(opening().textContent).not.toContain("4.400");
+    expect(before(screen.getByTestId("dashboard-headline-resultado"), opening())).toBe(true);
+    expect(before(opening(), screen.getByTestId("overview-income-bar"))).toBe(true);
+  });
+
+  it("saldo negativo aparece com o sinal e em vermelho", async () => {
     serve({
       summary: summaryWith({ income: 0, expenses: 512.4 }),
       ...accountsFor([["Conta corrente", -2385.29], ["Poupança", 380]]),
+      balanceAt: { [AT_MARCH_31]: balanceSummary(-1492.89) },
     });
     await renderDash();
-    const line = screen.getByTestId("overview-opening-balance");
-    expect(line.textContent).toBe("O período começou com saldo de −R$ 1.492,89");
-    expect(within(line).getByText("−R$ 1.492,89").tagName).toBe("B");
-    expect(before(screen.getByTestId("dashboard-headline-resultado"), line)).toBe(true);
-    expect(before(line, screen.getByTestId("overview-income-bar"))).toBe(true);
+    await waitFor(() => expect(opening()).toBeTruthy());
+    expect(opening().textContent).toBe("O período começou com saldo de −R$ 1.492,89");
+    expect(within(opening()).getByText("−R$ 1.492,89")).toHaveStyle({ color: T.red });
   });
 
-  it("saldo de abertura positivo: saldo de hoje menos o resultado do período", async () => {
-    serve({ summary: summaryWith({ income: 1000, expenses: 400 }) });
+  it("some quando o saldo da data não chega (erro)", async () => {
+    serve({ balanceAt: { [AT_MARCH_31]: "fail" } });
     await renderDash();
-    expect(screen.getByTestId("overview-opening-balance").textContent).toBe("O período começou com saldo de R$ 4.400,00");
+    await waitFor(() => expect(api.calls.balanceAt.length).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(opening()).toBeNull();
   });
 
-  it("não inventa a linha com duas moedas, nem com totais desconhecidos, nem no celular", async () => {
-    serve({ ...accountsFor([["Conta corrente", 2000], ["Conta nos EUA", 300, "USD"]]) });
-    const { unmount } = await renderDash();
-    expect(screen.queryByTestId("overview-opening-balance")).toBeNull();
-    unmount();
-    serve();
+  it("some com duas moedas", async () => {
+    serve({ ...accountsFor([["Conta corrente", 2000], ["Conta nos EUA", 300, "USD"]]), balanceAt: { [AT_MARCH_31]: balanceSummary(1000) } });
+    await renderDash();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(opening()).toBeNull();
+  });
+
+  it("some com uma moeda só diferente da base", async () => {
+    serve({ ...accountsFor([["Conta nos EUA", 300, "USD"]]), balanceAt: { [AT_MARCH_31]: balanceSummary(1000) } });
+    await renderDash();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(opening()).toBeNull();
+  });
+
+  it("some com totais do período desconhecidos", async () => {
+    serve({ summary: null, balanceAt: { [AT_MARCH_31]: balanceSummary(1000) } });
+    await renderDash();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(opening()).toBeNull();
+  });
+
+  it("some no período sem lançamentos", async () => {
+    serve({ summary: { ...summaryWith({ income: 0, expenses: 0 }), total_transactions: 0 }, balanceAt: { [AT_MARCH_31]: balanceSummary(1000) } });
+    await renderDash();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(opening()).toBeNull();
+  });
+
+  it("some em período encerrado (é da #381)", async () => {
+    serve({ balanceAt: { [AT_MARCH_31]: balanceSummary(1000), "2026-02-28": balanceSummary(900) } });
+    await renderDash();
+    await waitFor(() => expect(opening()).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
+    await waitFor(() => expect(opening()).toBeNull());
+  });
+
+  it("na troca de período a linha antiga some até o novo saldo chegar", async () => {
+    serve({ balanceAt: { [AT_MARCH_31]: balanceSummary(1000), "2026-04-09": balanceSummary(2222.22) } });
+    await renderDash();
+    await waitFor(() => expect(opening()).toBeTruthy());
+    api.state.balanceAtDelayMs = 300;
+    fireEvent.click(screen.getByRole("button", { name: /^Trocar período/ }));
+    fireEvent.click(screen.getByRole("tab", { name: "Personalizado" }));
+    fireEvent.click(document.querySelector('[data-ymd="2026-04-10"]'));
+    fireEvent.click(document.querySelector('[data-ymd="2026-04-15"]'));
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: /^Trocar período/ })).toHaveTextContent("10/04 – 15/04"));
+    await waitFor(() => expect(api.calls.balanceAt).toContain("2026-04-09"));
+    expect(opening()).toBeNull();
+    await waitFor(() => expect(opening()?.textContent).toBe("O período começou com saldo de R$ 2.222,22"));
+  });
+
+  it("não aparece no celular", async () => {
+    serve({ balanceAt: { [AT_MARCH_31]: balanceSummary(1000) } });
     await renderDash({ stateCtrl: { mounted: true, isMobile: true } });
-    expect(screen.queryByTestId("overview-opening-balance")).toBeNull();
+    await new Promise((r) => setTimeout(r, 50));
+    expect(opening()).toBeNull();
   });
+});
 
+describe("card principal: quadradinho de cor da conta (F-14)", () => {
   it("cada conta tem o quadradinho de cor, estável entre renderizações e uma cor por conta", async () => {
     serve();
     const first = await renderDash();
@@ -727,6 +797,35 @@ describe("card principal: saldo de abertura e lista de contas (F-13, F-14)", () 
     serve();
     await renderDash();
     expect(colors()).toEqual(a);
+  });
+
+  it("a cor segue a conta (id), não a posição: inverter a ordem mantém a cor de cada uma", async () => {
+    const withIds = (rows) => ({
+      orgBalances: {
+        as_of: "2026-04-15T12:00:00",
+        total: { amount: "5000", currency: "BRL" },
+        accounts: rows.map(([id, , balance]) => apiAccountBalance({ id, name: id.replace("id-", ""), balance, currency: "BRL" })),
+      },
+      accounts: rows.map(([id, name]) => ({ id, name, type: "checking", institution: "Banco Principal", include_in_total: true })),
+    });
+    const colorsByName = () => Object.fromEntries(screen.getAllByTestId("overview-account-row").map((r) => [r.children[1].textContent.split(" · ")[0], r.children[0].style.background]));
+    serve(withIds([["id-Conta corrente", "Conta corrente", 4000], ["id-Poupança", "Poupança", 1000]]));
+    const first = await renderDash();
+    const original = colorsByName();
+    expect(Object.keys(original)).toEqual(["Conta corrente", "Poupança"]);
+    first.unmount();
+    serve(withIds([["id-Poupança", "Poupança", 1000], ["id-Conta corrente", "Conta corrente", 4000]]));
+    await renderDash();
+    const reversed = colorsByName();
+    expect(Object.keys(reversed)).toEqual(["Poupança", "Conta corrente"]);
+    expect(reversed).toEqual(original);
+  });
+
+  it("as cores vêm dos tokens", async () => {
+    serve();
+    await renderDash();
+    const allowed = [T.purple, T.blue, T.green, T.amber, T.blueBar, T.purpleBar].map((c) => asStored("background", c));
+    for (const sw of screen.getAllByTestId("overview-account-swatch")) expect(allowed).toContain(sw.style.background);
   });
 });
 
@@ -788,11 +887,11 @@ describe("card principal no celular: ordem e conteúdo da prancha (F-18, F-19)",
     expect(card().textContent).toContain("Abril até hoje");
   });
 
-  it("rodapé dos avisos como na prancha do celular: à direita, borda superior e 8 px acima do texto", async () => {
+  it("rodapé dos avisos no celular: space-between como a FinalAvisos, borda superior e 8 px", async () => {
     redAccounts();
     await renderDash(mobile);
     const footer = screen.getByTestId("alerts-footer");
-    expect(footer).toHaveStyle({ justifyContent: "flex-end", paddingTop: "8px", borderTop: `1px solid ${T.grayLight}` });
+    expect(footer).toHaveStyle({ justifyContent: "space-between", paddingTop: "8px", borderTop: `1px solid ${T.grayLight}` });
     const link = within(footer).getByRole("button", { name: /^Ver (detalhes|todos os avisos)/ });
     expect(link).toHaveStyle({ fontSize: "13px", fontWeight: "600" });
   });
@@ -804,6 +903,43 @@ describe("card principal no celular: ordem e conteúdo da prancha (F-18, F-19)",
     expect(footer).toHaveStyle({ justifyContent: "space-between", paddingTop: "12px", borderTop: `1px solid ${T.grayLight}` });
     expect(before(screen.getByTestId("alerts-more"), within(footer).getByRole("button"))).toBe(true);
     expect(screen.getByTestId("alerts-more")).toHaveStyle({ fontSize: "12px", color: T.inkGhost });
+  });
+
+  it("avisos com erro (500): a ação do estado continua no card, uma vez só, no fim da coluna", async () => {
+    serve({
+      summary: summaryWith({ income: 0, expenses: 512.4 }),
+      ...accountsFor([["Conta corrente", -2385.29], ["Poupança", 380]]),
+      alertsMode: "fail",
+    });
+    await renderDash(mobile);
+    expect(screen.queryByTestId("alerts-card")).toBeNull();
+    const action = screen.getAllByTestId("overview-statement-action");
+    expect(action).toHaveLength(1);
+    expect(card().contains(action[0])).toBe(true);
+    expect(before(screen.getByTestId("overview-income-text"), action[0])).toBe(true);
+    fireEvent.click(action[0]);
+    expect(onNewTx).toHaveBeenCalledWith({ tipo: "receita" });
+  });
+
+  it("avisos lentos: a ação já está no card antes deles chegarem e passa para baixo das linhas quando chegam", async () => {
+    serve({
+      summary: summaryWith({ income: 0, expenses: 512.4 }),
+      ...accountsFor([["Conta corrente", -2385.29], ["Poupança", 380]]),
+      alertsMode: 1500,
+    });
+    render(
+      <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
+        <DashboardPage {...baseProps} {...mobile} />
+      </FinclaPageContext.Provider>,
+    );
+    await waitFor(() => expect(screen.queryByTestId("overview-balance-BRL")).toBeTruthy());
+    await waitFor(() => expect(screen.queryByTestId("overview-statement-action")).toBeTruthy());
+    expect(screen.queryByTestId("alerts-card")).toBeNull();
+    expect(screen.getAllByTestId("overview-statement-action")).toHaveLength(1);
+    expect(card().contains(screen.getByTestId("overview-statement-action"))).toBe(true);
+    await screen.findByTestId("alerts-card", {}, { timeout: 3000 });
+    await waitFor(() => expect(screen.getByTestId("alerts-card").contains(screen.getByTestId("overview-statement-action"))).toBe(true));
+    expect(screen.getAllByTestId("overview-statement-action")).toHaveLength(1);
   });
 
   it("tocar na ação não abre a gaveta de avisos", async () => {
@@ -825,11 +961,18 @@ describe("card principal no celular: ordem e conteúdo da prancha (F-18, F-19)",
 
 describe("card principal: linha entre as colunas só quando elas estão lado a lado (F-17)", () => {
   const widthOf = new Map();
+  const roInstances = [];
   let origRO;
   let origOffset;
   beforeEach(() => {
     origRO = globalThis.ResizeObserver;
-    globalThis.ResizeObserver = class { observe() {} disconnect() {} unobserve() {} };
+    roInstances.length = 0;
+    globalThis.ResizeObserver = class {
+      constructor(cb) { this.cb = cb; this.disconnected = false; roInstances.push(this); }
+      observe() {}
+      unobserve() {}
+      disconnect() { this.disconnected = true; }
+    };
     origOffset = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetWidth");
     Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
       configurable: true,
@@ -860,5 +1003,21 @@ describe("card principal: linha entre as colunas só quando elas estão lado a l
     expect(card().style.gridTemplateColumns).toBe("1fr 1fr");
     expect(divider().style.borderLeft).toContain("1px solid");
     expect(divider().style.paddingLeft).toBe("28px");
+  });
+
+  it("o aviso de redimensionamento de 1100 para 600 px empilha as colunas; ao desmontar, desconecta", async () => {
+    widthOf.set("card", 1100);
+    serve();
+    const view = await renderDash();
+    expect(card().style.gridTemplateColumns).toBe("1fr 1fr");
+    const observers = roInstances.filter((r) => !r.disconnected);
+    expect(observers.length).toBeGreaterThan(0);
+    widthOf.set("card", 600);
+    act(() => observers.forEach((r) => r.cb([])));
+    expect(card().style.gridTemplateColumns).toBe("1fr");
+    expect(divider().style.borderLeft).not.toContain("1px solid");
+    expect(observers.some((r) => r.disconnected)).toBe(false);
+    view.unmount();
+    expect(observers.every((r) => r.disconnected)).toBe(true);
   });
 });
