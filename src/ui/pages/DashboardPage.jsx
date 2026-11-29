@@ -7,7 +7,8 @@ import { RhythmSection } from "../features/dashboard/RhythmSection.jsx";
 import { WhereItWentSection } from "../features/dashboard/WhereItWentSection.jsx";
 import { RecentTransactionsSection } from "../features/dashboard/RecentTransactionsSection.jsx";
 import { InvoicesSection } from "../features/dashboard/InvoicesSection.jsx";
-import { UpcomingSection } from "../features/dashboard/UpcomingSection.jsx";
+import { UpcomingCard } from "../features/dashboard/UpcomingCard.jsx";
+import { useUpcomingRecurrences } from "../features/dashboard/useUpcomingRecurrences.js";
 import { DashboardEmptyState } from "../features/dashboard/DashboardEmptyState.jsx";
 
 /**
@@ -29,6 +30,7 @@ export function DashboardPage({
   transactionsRefreshToken = 0,
 }) {
   const { mounted, isMobile } = stateCtrl;
+  const upcoming = useUpcomingRecurrences({ organizationId, refreshKey: transactionsRefreshToken });
   const model = useDashboardModel({ organizationId, declaredMonthlyIncome, transactionsRefreshToken });
 
   const anim = (d = 0) => ({
@@ -58,9 +60,10 @@ export function DashboardPage({
 
       <InvoicesSection vm={vm} />
 
-      <div style={{ ...anim(0.18), display: "grid", gridTemplateColumns: twoCols, gap: 14, position: "relative", zIndex: 1 }}>
+      {/* Sem nada a vencer o card não existe e a grade não reserva a coluna dele (nem o vão). */}
+      <div data-testid="dashboard-bottom-grid" style={{ ...anim(0.18), display: "grid", gridTemplateColumns: upcoming.hasContent ? twoCols : "1fr", gap: 14, position: "relative", zIndex: 1 }}>
         <RecentTransactionsSection vm={vm} />
-        <UpcomingSection vm={vm} />
+        <UpcomingCard vm={vm} upcoming={upcoming} />
       </div>
     </div>
   );

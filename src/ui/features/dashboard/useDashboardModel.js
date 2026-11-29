@@ -1,11 +1,10 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fmtAbs as fmtAbsIn, fmtSgn as fmtSgnIn } from "../../formatters.js";
-import { sumByCurrency } from "../consultant/consultantCurrency.js";
 import { UNKNOWN_MONEY, useBaseCurrencyMoney } from "../../money/useBaseCurrencyMoney.js";
 import { MOODS, calcMood } from "../moodV4";
 import { useDashboardData } from "./useDashboardData.js";
 import { linearProjection, periodYardstick } from "./periodYardstick.js";
-import { toAmount, toFiniteNumber } from "../../../api/money";
+import { toFiniteNumber } from "../../../api/money";
 import { getRecurringProjection } from "../../../api/recurringSeries";
 import { useReservedSummary } from "../goals/useReservedSummary.js";
 import { useAccountsData } from "../accounts/useAccountsData.js";
@@ -136,38 +135,7 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
   const recentTransactions = dashboardData.transactions;
   const categoryData = dashboardData.categories;
   const rhythmData = dashboardData.rhythmChart;
-  const upcomingDebits = dashboardData.upcomingDebits;
-  /**
-   * Total dos próximos débitos, somado com guarda explícita.
-   *
-   * A versão anterior era `reduce((s, d) => s + d.value, 0)` direto no JSX. Com
-   * `value` chegando como string do backend (`Decimal` → `"120.00"`), a soma
-   * CONCATENAVA: `0 + "120.00"` → `"0120.00"`, o item seguinte virava
-   * `"0120.00310.00"`, e `fmtAbs` devolvia NaN na tela. Os itens da lista
-   * continuavam certos, porque `Math.abs("120.00")` funciona por coerção — só o
-   * total denunciava (#88).
-   *
-   * A conversão de verdade acontece na fronteira da API (`src/api/money.ts`).
-   * `toAmount` aqui é segunda linha de defesa — e é o MESMO `toAmount` da fronteira,
-   * de propósito: uma regra de coerção só. Hand-rollar `Number(x) || 0` criava duas
-   * regras para o mesmo conceito, que divergem em casos como `true`.
-   *
-   * Vale registrar a assimetria: `toFiniteNumber` devolve `null` para nunca inventar
-   * zero, e aqui o zero volta. É deliberado — num SOMATÓRIO, ausência que vira NaN
-   * apaga o total inteiro, enquanto ausência que vira zero erra só a própria parcela.
-   * O contrário do que vale num saldo, onde zero é afirmação e ausência não é.
-   *
-   * Total por moeda (`sumByCurrency`): um débito de US$ 20 e outro de R$ 100 não
-   * somam "R$ 120,00". Débito sem moeda declarada conta como a base — então "BRL"
-   * e "sem moeda" caem na MESMA pilha. A base sai primeiro. `null` (base ainda
-   * não conhecida e há débito sem moeda) → travessão.
-   */
   const baseCode = money.currency ?? null;
-  const upcomingDebitsTotals = useMemo(() => {
-    const totals = sumByCurrency(upcomingDebits, (d) => toAmount(d?.value), (d) => d?.currency ?? baseCode);
-    if (!totals) return null;
-    return totals.sort((a, b) => (a.currency === baseCode ? -1 : b.currency === baseCode ? 1 : 0));
-  }, [upcomingDebits, baseCode]);
   const {
     dim,
     today: calendarDay,
@@ -465,7 +433,7 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     apiDataEnabled, money, fmtAbs, fmtSgn, fmtK, fmtRowAbs, fmtRowSgn,
     periodPreset, setPeriodPreset, customStart, customEnd, onCustomDatesChange, appliedRange,
     dashboardData, reserve, recentTransactions, categoryData,
-    upcomingDebits, upcomingDebitsTotals, baseCode,
+    baseCode,
     dim, calendarDay, showTodayMarker, refLabel, progressSuffix,
     summary, inc, exp, bal, txCount, apiFailedNoSummary, isPeriodWithoutActivity,
     showNeutralLiveHero, refetch, envelope, measuresAgainstDeclared,

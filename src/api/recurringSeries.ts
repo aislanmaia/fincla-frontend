@@ -3,7 +3,7 @@ import apiClient from './client';
 // Este módulo normalizava a LISTA e o resumo, mas devolvia cru os cinco endpoints
 // de série individual — normalização parcial é pior que nenhuma, porque parece
 // coberta. O `value` de série migrou no lote de movimento (fincla-api#131).
-import { toCurrency, toFiniteNumber, unwrapMoney } from './money';
+import { isCanonicalMoney, toCurrency, toFiniteNumber, unwrapMoney } from './money';
 import type {
   RecurringSeries,
   RecurringSeriesCurrencyTotals,
@@ -120,6 +120,8 @@ export interface RecurringProjectionItem {
   series_id: string;
   date: string; // YYYY-MM-DD
   value: number;
+  /** Moeda da conta da série (a API entrega `value` como `{amount, currency}`); `null` se a resposta veio sem moeda. */
+  value_currency?: string | null;
   type: 'income' | 'expense';
   description: string;
   category: string;
@@ -148,7 +150,12 @@ export const getRecurringProjection = async (
   const raw = response.data as unknown as { items?: Array<Record<string, unknown>> };
   return {
     items: Array.isArray(raw?.items)
-      ? raw.items.map((i) => ({ ...i, value: toFiniteNumber(i?.value) }))
+      ? raw.items.map((i) => ({
+          ...i,
+          // Lido ANTES de o valor virar número: a moeda só existe na forma canônica.
+          value_currency: isCanonicalMoney(i?.value) ? i.value.currency : null,
+          value: toFiniteNumber(i?.value),
+        }))
       : [],
   } as RecurringProjectionResponse;
 };

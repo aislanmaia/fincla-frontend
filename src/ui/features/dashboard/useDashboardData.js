@@ -46,7 +46,6 @@ const EMPTY_STATE = {
     progressSuffix: "",
     rhythmMode: "daily",
   },
-  upcomingDebits: [],
   /** Resumo das séries recorrentes ativas (`GET /recurring-series?is_active=true`). */
   recurringSummary: null,
   /** Projeção no intervalo do dashboard (`GET /transactions/summary` → `recurring_in_period`). */
@@ -90,8 +89,7 @@ function dayIndexInRange(isoDate, rangeStart, dayCount) {
  * só o de categoria — pegar o primeiro tag de `Object.values(tags).flat()[0]`
  * cegamente e aplicar o tradutor de CATEGORIA nele traduz o que não é
  * categoria (ex.: primeiro grupo é "detalhe", mostra o slug cru como
- * categoria no dashboard). Mesmo defeito já corrigido em `mapUpcomingDebits`
- * via `firstCategoryTagFromSeries` (achado 4, issue #100) — aqui reaproveita
+ * categoria no dashboard). Aqui reaproveita
  * `pickCategoryTagFromApiTransaction`, que já resolve a tag de categoria de
  * verdade (por grupo/`tag_type`, sem fallback pra tag arbitrária de outro
  * grupo — achado 1 da rodada 3 de review), com o mesmo fallback pra
@@ -643,77 +641,6 @@ function buildRhythmWeekly(
   };
 }
 
-function startOfToday() {
-  const t = new Date();
-  t.setHours(0, 0, 0, 0);
-  return t;
-}
-
-/**
- * `r.tags` traz qualquer tipo de tag anexada à série (categoria/detalhe/
- * contexto/local...), não só a de categoria — pegar `tags?.[0]` cegamente e
- * aplicar o tradutor de CATEGORIA nela traduz o que não é categoria. Mesmo
- * padrão de `firstCategoryTag` em `recurringSeriesAdapter.js`.
- */
-function firstCategoryTagFromSeries(tags) {
-  if (!tags?.length) return null;
-  const typeName = (t) => (t.tag_type?.name || "").toLowerCase();
-  return tags.find((t) => typeName(t) === "categoria" || typeName(t) === "category") ?? null;
-}
-
-/**
- * @param {unknown} recurringResponse
- * @param {number} horizonDays
- */
-export function mapUpcomingDebits(recurringResponse, horizonDays = 14) {
-  const list = recurringResponse?.series ?? [];
-  const start = startOfToday();
-  const end = new Date(start);
-  end.setDate(end.getDate() + horizonDays);
-
-  return list
-    .filter((r) => r.type === "expense" && r.is_active !== false)
-    .map((r) => {
-      const occ = new Date(`${String(r.next_occurrence).slice(0, 10)}T12:00:00`);
-      return { r, occ };
-    })
-    .filter(
-      ({ occ }) =>
-        !Number.isNaN(occ.getTime()) && occ >= start && occ <= end,
-    )
-    .sort((a, b) => a.occ - b.occ)
-    .map(({ r, occ }) => {
-      const daysLeft = Math.max(
-        0,
-        Math.ceil((occ - start) / 86400000),
-      );
-      const tag = firstCategoryTagFromSeries(r.tags);
-      return {
-        id: r.id,
-        name: r.description,
-        value: r.value,
-        currency: r.value_currency ?? null,
-        day: occ.getDate(),
-        monthShort: occ
-          .toLocaleDateString("pt-BR", { month: "short" })
-          .replace(".", ""),
-        // `tag.name` vem cru do seed (`Food & Groceries`...); traduz antes de
-        // exibir. Sem tag de categoria (ou sem tags), mantém o fallback
-        // original — nunca mostra o literal "Categoria".
-        cat: tag
-          ? categoryLabelPtForTag(tag)
-          : r.category?.trim()
-            ? categoryLabelPtForTag({ name: r.category.trim() })
-            : "Recorrente",
-        daysLeft,
-        dateLabel: occ.toLocaleDateString("pt-BR", {
-          day: "2-digit",
-          month: "2-digit",
-        }),
-      };
-    });
-}
-
 export function useDashboardData({
   organizationId,
   enabled = true,
@@ -837,7 +764,6 @@ export function useDashboardData({
             progressSuffix: "",
             rhythmMode: "daily",
           },
-          upcomingDebits: [],
           recurringSummary: null,
           recurringInPeriod: null,
         });
@@ -903,7 +829,6 @@ export function useDashboardData({
           progressSuffix: rhythm.progressSuffix,
           rhythmMode: rhythm.rhythmMode,
         },
-        upcomingDebits: recurring ? mapUpcomingDebits(recurring) : [],
         recurringSummary: recurring?.summary ?? null,
         balanceSummary,
         recurringInPeriod: summary?.recurring_in_period ?? null,
