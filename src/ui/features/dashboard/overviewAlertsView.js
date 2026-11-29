@@ -1,6 +1,7 @@
 import { fmtAbs, fmtSgn } from "../../formatters.js";
 import { invoiceAlerts } from "./invoicesView.js";
 import { consolidationReceipt } from "../accounts/accountMeta.js";
+import { filterConsolidation } from "./periodMoney.js";
 
 /**
  * Apresentação dos avisos de hoje (`GET /v1/overview/alerts`, #376). Só texto e agrupamento:
@@ -34,6 +35,17 @@ const percentText = (value) => (Number.isFinite(value) ? `${Math.round(value)}%`
 /** O recibo da conversão que produziu os números do aviso (`null` se nada foi convertido). */
 export const alertReceipt = (alert) => consolidationReceipt(alert?.consolidation);
 
+/** As moedas com despesa em `month_result_by_currency` (`null` se a resposta não traz a quebra). */
+function expenseCurrenciesOf(byCurrency) {
+  if (!Array.isArray(byCurrency) || byCurrency.length === 0) return null;
+  const out = new Set();
+  for (const e of byCurrency) {
+    const currency = e?.expenses?.currency;
+    if (currency && num(e.expenses) > 0) out.add(currency);
+  }
+  return out;
+}
+
 const MONEY_ALERT_TYPES = new Set(["result_on_track", "spending_above_income", "budget_exceeded"]);
 
 /**
@@ -46,11 +58,14 @@ export function withMoneyContext(response) {
   if (!response) return response;
   const consolidation = response.consolidation ?? null;
   if (!consolidation) return response;
+  // O gasto só foi convertido nas moedas em que houve despesa: o aviso de renda cita só esses pares.
+  const spent = expenseCurrenciesOf(response.month_result_by_currency);
+  const expenseConsolidation = spent ? filterConsolidation(consolidation, spent) : consolidation;
   return {
     ...response,
     alerts: (response.alerts ?? []).map((a) =>
       MONEY_ALERT_TYPES.has(a.type)
-        ? { ...a, consolidation: a.consolidation ?? consolidation }
+        ? { ...a, consolidation: a.consolidation ?? consolidation, expense_consolidation: a.expense_consolidation ?? expenseConsolidation }
         : a,
     ),
     month_result: response.month_result ? { ...response.month_result, consolidation } : response.month_result,

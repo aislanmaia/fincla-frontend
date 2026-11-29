@@ -244,7 +244,8 @@ export function IncomeBody({ alert }) {
         <Figure label="Gasto no mês" value={moneyRound(i.spent)} testId="alert-spent" />
         <Figure label="Passou" value={moneyRound(i.over_by)} color={T.red} testId="alert-over" />
       </Figures>
-      <ConversionReceipt testId="alert-receipt" text={alertReceipt(alert)} />
+      {/* O gasto só foi convertido nas moedas com despesa: um euro só na receita não entra no recibo daqui. */}
+      <ConversionReceipt testId="alert-receipt" text={alertReceipt({ consolidation: alert.expense_consolidation ?? alert.consolidation })} />
     </>
   );
 }

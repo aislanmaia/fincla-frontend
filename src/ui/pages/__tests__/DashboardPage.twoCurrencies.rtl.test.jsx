@@ -333,6 +333,20 @@ describe("avisos com duas moedas (fixture do contrato 12b)", () => {
     expect(within(detail).getByTestId("alert-receipt")).toHaveTextContent(FIXTURE_RECEIPT);
   });
 
+  it("detalhe de renda: um euro só na receita não entra no recibo; resultado e efeito do C seguem com o recibo completo", async () => {
+    const EUR_CONS = { target_currency: "BRL", rates: [...QUOTED.consolidation.rates, { base: "EUR", quote: "BRL", rate: "6.0000000000", quoted_on: "2026-11-20" }], unavailable: null };
+    const byCurrency = [...QUOTED.month_result_by_currency, figures(100, 0, 100, "EUR")];
+    const resultado = contract.overview_alerts.alerts.find((a) => a.type === "result_on_track");
+    serve({ alerts: [...QUOTED.alerts, resultado], monthResult: QUOTED.month_result, alertsExtra: { consolidation: EUR_CONS, month_result_by_currency: byCurrency } });
+    await renderDash();
+    const income = await openByText("Gastos passaram");
+    expect(within(income).getByTestId("alert-receipt")).toHaveTextContent("1 USD = R$ 5,00 (20/11)");
+    expect(within(income).getByTestId("alert-receipt")).not.toHaveTextContent("EUR");
+    fireEvent.click(within(income).getByRole("button", { name: "Avisos" }));
+    const result = await openByText("Resultado do mês");
+    expect(within(result).getByTestId("alert-receipt")).toHaveTextContent("1 USD = R$ 5,00 (20/11) · 1 EUR = R$ 6,00 (20/11)");
+  });
+
   it("resultado convertido: ResultBody leva o recibo da resposta", async () => {
     const resultado = contract.overview_alerts.alerts.find((a) => a.type === "result_on_track");
     serve({ alerts: [resultado], monthResult: QUOTED.month_result, alertsExtra: extra(QUOTED) });
