@@ -40,7 +40,7 @@ function MoreTab({ current, onOpen }) {
   );
 }
 
-function MoreSheet({ page, user, onNav, onClose }) {
+function MoreSheet({ page, user, hasPersonalArea, onNav, onClose }) {
   const go = (id) => { onClose(); onNav(id); };
   return (
     <BottomSheet native title="Mais" testIdPrefix="more-sheet" trapFocus onClose={onClose}>
@@ -57,7 +57,7 @@ function MoreSheet({ page, user, onNav, onClose }) {
         ))}
       </ul>
       <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
-        <AccountAreaSwitcher current="personal" user={user} onNavigate={onClose} />
+        <AccountAreaSwitcher current="personal" user={user} hasPersonalArea={hasPersonalArea} onNavigate={onClose} />
         <button type="button" onClick={() => go("__logout__")}
           style={{ ...G, display: "flex", alignItems: "center", gap: 12, minHeight: 52, padding: 0, border: "none", background: "none", cursor: "pointer", fontSize: 16, color: T.red }}>
           <LogOut size={20} aria-hidden="true" />
@@ -73,7 +73,7 @@ const BAR_BASE = { position: "relative", flex: "none", zIndex: 40, boxSizing: "b
 /**
  * `selectionActions` (modo de seleção): a barra dá lugar às ações da seleção, `[{ key, label, onRun, danger? }]`.
  */
-export function BottomTabBar({ page, onNav, onNew, user = null, selectionActions = null }) {
+export function BottomTabBar({ page, onNav, onNew, user = null, hasPersonalArea, selectionActions = null }) {
   const [moreOpen, setMoreOpen] = useState(false);
   if (selectionActions?.length) {
     return (
@@ -100,7 +100,7 @@ export function BottomTabBar({ page, onNav, onNew, user = null, selectionActions
         <Tab id="planning" page={page} onNav={onNav} />
         <MoreTab current={MORE_ITEMS.some((i) => i.id === page)} onOpen={() => setMoreOpen(true)} />
       </nav>
-      {moreOpen ? <MoreSheet page={page} user={user} onNav={onNav} onClose={() => setMoreOpen(false)} /> : null}
+      {moreOpen ? <MoreSheet page={page} user={user} hasPersonalArea={hasPersonalArea} onNav={onNav} onClose={() => setMoreOpen(false)} /> : null}
     </>
   );
 }

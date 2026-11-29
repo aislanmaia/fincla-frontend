@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { consultantAreaDecision, hasConsultantArea } from "../consultantAccess.js";
+import { consultantAreaDecision, hasConsultantArea, personalAreaDecision } from "../consultantAccess.js";
 
 // Consultor de verdade: o backend disse `is_consultant` (carteira ou plano pago)
 // E a assinatura ativa libera as capacidades.
@@ -89,5 +89,33 @@ describe("hasConsultantArea (redirect de login + switcher)", () => {
     // silêncio. Se o backend disse `false`, é o backend novo respondendo, e
     // ignorar isso reabriria o bug de produção com o deploy já feito.
     expect(hasConsultantArea(betaClient)).toBe(false);
+  });
+});
+
+describe("personalAreaDecision — consultor sem conta pessoal não fica no app pessoal", () => {
+  // `consultant` e `plainOwner` vêm do topo do arquivo.
+  it("leave: consultor sem conta pessoal numa tela do app pessoal", () => {
+    expect(personalAreaDecision("/dashboard", consultant, false)).toBe("leave");
+    expect(personalAreaDecision("/transactions/12", consultant, false)).toBe("leave");
+    expect(personalAreaDecision("/profile/categories", consultant, false)).toBe("leave");
+  });
+
+  it("stay: consultor que também tem conta pessoal", () => {
+    expect(personalAreaDecision("/dashboard", consultant, true)).toBe("stay");
+  });
+
+  it("stay: quem não é consultor, mesmo sem org (onboarding/fallbacks do app)", () => {
+    expect(personalAreaDecision("/dashboard", plainOwner, false)).toBe("stay");
+  });
+
+  it("stay: fora do app pessoal (painel do consultor, raiz, checkout)", () => {
+    expect(personalAreaDecision("/consultant", consultant, false)).toBe("stay");
+    expect(personalAreaDecision("/", consultant, false)).toBe("stay");
+    expect(personalAreaDecision("/access", consultant, false)).toBe("stay");
+  });
+
+  it("stay: a assinatura é da conta — o consultor a gerencia em /profile/billing", () => {
+    expect(personalAreaDecision("/profile/billing", consultant, false)).toBe("stay");
+    expect(personalAreaDecision("/profile/billing/return", consultant, false)).toBe("stay");
   });
 });

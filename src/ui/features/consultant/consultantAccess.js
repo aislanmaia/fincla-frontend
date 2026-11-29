@@ -1,4 +1,4 @@
-import { firstPathSegment } from "../../routing/appSegments.js";
+import { firstPathSegment, isAuthRouteSegment } from "../../routing/appSegments.js";
 import { useEntitlement } from "../entitlements/useEntitlement.js";
 
 export const CONSULTANT_SEGMENT = "consultant";
@@ -62,4 +62,24 @@ export function hasConsultantArea(user) {
   // entrar num painel cujos endpoints devolvem 403 — tela cheia de erro em vez
   // do aviso de cobrança.
   return isConsultant(user) && useEntitlement(CONSULTANT_FEATURE, user);
+}
+
+/**
+ * O consultor pode ficar nesta tela do app pessoal ("Minha conta")?
+ *
+ * - `"stay"` — segue o fluxo normal.
+ * - `"leave"` — é consultor, não tem conta pessoal (nenhuma org fora da
+ *   carteira; ver `personalOrganizations`) e abriu uma tela do app pessoal por
+ *   link, favorito ou digitando a URL: manda para `/consultant`. Sem isto, a tela
+ *   abriria sem organização ativa.
+ *
+ * A assinatura (`/profile/billing` e o retorno do checkout em
+ * `/profile/billing/return`) fica de fora: ela é da CONTA, não de uma
+ * organização, e o consultor gerencia a dele por ali.
+ */
+export function personalAreaDecision(pathname, user, hasPersonalArea) {
+  if (hasPersonalArea || !hasConsultantArea(user)) return "stay";
+  if (!isAuthRouteSegment(firstPathSegment(pathname))) return "stay";
+  if (/^\/profile\/billing(\/|$)/.test(String(pathname))) return "stay";
+  return "leave";
 }

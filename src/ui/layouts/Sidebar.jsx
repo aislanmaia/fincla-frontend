@@ -35,7 +35,7 @@ export const SIDEBAR_NAV = [
   { id: "profile", label: "Perfil", Icon: Settings },
 ];
 
-function SidebarInner({ page, onNav, user }) {
+function SidebarInner({ page, onNav, user, hasPersonalArea }) {
   return (
     <div
       style={{
@@ -151,7 +151,7 @@ function SidebarInner({ page, onNav, user }) {
       </nav>
 
       <div style={{ padding: "10px 12px 14px", borderTop: `1px solid ${T.border}`, display: "flex", flexDirection: "column", gap: 8 }}>
-        <AccountAreaSwitcher current="personal" user={user} />
+        <AccountAreaSwitcher current="personal" user={user} hasPersonalArea={hasPersonalArea} />
         <div
           role="presentation"
           style={{
@@ -277,6 +277,6 @@ function SidebarInner({ page, onNav, user }) {
 }
 
 /** Barra lateral do computador. No celular a navegação é a barra de baixo (`BottomTabBar`). */
-export function Sidebar({ page, onNav, user }) {
-  return <SidebarInner page={page} onNav={onNav} user={user} />;
+export function Sidebar({ page, onNav, user, hasPersonalArea }) {
+  return <SidebarInner page={page} onNav={onNav} user={user} hasPersonalArea={hasPersonalArea} />;
 }

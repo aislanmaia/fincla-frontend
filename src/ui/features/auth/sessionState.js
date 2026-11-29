@@ -1,4 +1,5 @@
 import { checkoutPersona } from "./checkoutIdentity.js";
+import { personalOrganizations } from "./personalOrganizations.js";
 
 export function isOnboardingRequired(session) {
   if (!session.isAuthenticated || session.isBootstrapping) return false;
@@ -7,8 +8,11 @@ export function isOnboardingRequired(session) {
 }
 
 export function buildSessionAfterOnboarding({ currentSession, onboardingResult }) {
-  const organizations = onboardingResult.organizations?.length
-    ? onboardingResult.organizations
+  // Mesmo filtro do bootstrap: vínculo de consultor (org de cliente) nunca entra
+  // na lista do app pessoal. A org recém-criada no onboarding é do usuário.
+  const personal = personalOrganizations(onboardingResult.organizations);
+  const organizations = personal.length
+    ? personal
     : [{ organization: onboardingResult.organization }];
 
   return {

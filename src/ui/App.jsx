@@ -88,7 +88,7 @@ import { NovaTransacaoModal } from "./features/novaTransacao/NovaTransacaoModal.
 import { useTransactionModalController } from "./features/novaTransacao/useTransactionModalController.js";
 
 import { finclaMainOutletRemountKey, firstPathSegment, isAuthRouteSegment } from "./routing/appSegments.js";
-import { consultantAreaDecision } from "./features/consultant/consultantAccess.js";
+import { consultantAreaDecision, personalAreaDecision } from "./features/consultant/consultantAccess.js";
 import { useFinclaDocumentTitle } from "./routing/useFinclaDocumentTitle.js";
 import { FC, FC_MODAL } from "./routing/searchContract.js";
 import { FinclaPageContext } from "./routing/finclaPageContext.jsx";
@@ -299,6 +299,19 @@ export default function App() {
       navigate({ to: "/", replace: true });
     }
   }, [session.isAuthenticated, session.user, pathname, navigate]);
+
+  // "Minha conta" existe? A sessão já descartou os vínculos de consultor (orgs de
+  // cliente), então qualquer org que sobrou é do próprio usuário.
+  const hasPersonalArea = session.organizations.length > 0;
+
+  // Consultor sem conta pessoal que abre uma tela do app pessoal (link antigo,
+  // favorito) volta para o painel dele — nunca para a org de um cliente.
+  useEffect(() => {
+    if (!session.isAuthenticated || session.isBootstrapping) return;
+    if (personalAreaDecision(pathname, session.user, hasPersonalArea) === "leave") {
+      navigate({ to: "/consultant", replace: true });
+    }
+  }, [session.isAuthenticated, session.isBootstrapping, session.user, hasPersonalArea, pathname, navigate]);
 
   useEffect(() => {
     if (!activeOrganization) return;
@@ -647,22 +660,26 @@ export default function App() {
     return (
       <>
         <AnimStyles/>
-        <FinclaPageContext.Provider value={{ pages, user: session.user }}>
+        <FinclaPageContext.Provider value={{ pages, user: session.user, hasPersonalArea }}>
           <Outlet />
         </FinclaPageContext.Provider>
       </>
     );
   }
 
+  // Consultor sem conta pessoal numa tela do app pessoal: o efeito acima o manda
+  // para /consultant; não desenhar o shell pessoal (sem org) nesse meio-tempo.
+  if (personalAreaDecision(pathname, session.user, hasPersonalArea) === "leave") return null;
+
   return (
     <>
     <AnimStyles/>
-    <FinclaPageContext.Provider value={{ pages, user: session.user }}>
+    <FinclaPageContext.Provider value={{ pages, user: session.user, hasPersonalArea }}>
     <MobileChromeContext.Provider value={chrome.api}>
     {/* Shell: ocupa exatamente a viewport e não rola — quem rola é a região
         de conteúdo abaixo. Reset, scrollbars e inputs vivem em `app-shell.css`. */}
     <div style={{ ...G, display:"flex", height:"100dvh", background:T.bg, overflow:"hidden" }}>
-      {isMobile ? null : <Sidebar page={activeSegment} onNav={navTo} user={session.user} />}
+      {isMobile ? null : <Sidebar page={activeSegment} onNav={navTo} user={session.user} hasPersonalArea={hasPersonalArea} />}
       <div style={{ flex:1, display:"flex", flexDirection:"column", overflow:"hidden", position:"relative" }}>
         {isMobile ? (
           <MobileTopBar config={topResolved} scrollEl={chrome.scroller ?? mainEl} menuActions={chrome.menu} selection={chrome.selection} />
@@ -730,6 +747,7 @@ export default function App() {
             onNav={navTo}
             onNew={() => (activeSegment === "transactions" && txAccountScope ? openNewTxFromTransactions() : onNewTransaction(calDay))}
             user={session.user}
+            hasPersonalArea={hasPersonalArea}
             selectionActions={chrome.selection?.actions}
           />
         ) : null}

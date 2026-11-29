@@ -36,7 +36,7 @@ function ComingSoonPill({ active }) {
  *   já é navegável.
  * - `onClose` (opcional) renderiza o "X" do drawer mobile.
  */
-export function ConsultantSidebar({ pathname, onNav, user, onClose }) {
+export function ConsultantSidebar({ pathname, onNav, user, hasPersonalArea, onClose }) {
   return (
     <div
       style={{
@@ -182,7 +182,7 @@ export function ConsultantSidebar({ pathname, onNav, user, onClose }) {
 
       {/* Rodapé — consultor */}
       <div style={{ padding: "10px 12px 14px", borderTop: `1px solid ${T.border}`, display: "flex", flexDirection: "column", gap: 8 }}>
-        <AccountAreaSwitcher current="consultant" user={user} onNavigate={onClose} />
+        <AccountAreaSwitcher current="consultant" user={user} hasPersonalArea={hasPersonalArea} onNavigate={onClose} />
         <button
           type="button"
           onClick={() => onNav("/consultant/profile")}
