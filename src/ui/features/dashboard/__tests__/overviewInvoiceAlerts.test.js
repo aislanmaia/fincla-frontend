@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { headlineText, withInvoiceAlerts } from "../overviewAlertsView.js";
 
-const entry = (over) => ({ cardId: 1, name: "Principal", status: "closed", isOverdue: false, dueDate: "2026-12-02", amount: 312.9, currency: "BRL", ...over });
+const entry = (over) => ({ cardId: 1, name: "Principal •• 4821", shortName: over?.name ?? "Principal", status: "closed", isOverdue: false, dueDate: "2026-12-02", amount: 312.9, currency: "BRL", ...over });
 const server = () => ({
   period_start: "2026-11-01", period_end: "2026-11-30",
   counts: { urgent: 1, attention: 1, on_track: 1 },
@@ -40,5 +40,17 @@ describe("aviso de fatura na lista dos avisos de hoje (#374)", () => {
   it("1 dia fica no singular", () => {
     const out = withInvoiceAlerts(server(), [entry({ dueDate: "2026-11-28" })], "2026-11-27");
     expect(headlineText(out.alerts[1])).toBe("Fatura do Principal vence em 1 dia");
+  });
+
+  it("fatura ABERTA não gera aviso (ainda não fechou e não dá para pagar), mesmo vencendo em 5 dias", () => {
+    const out = withInvoiceAlerts(server(), [entry({ status: "open" })], "2026-11-27");
+    expect(out.alerts.map((a) => a.id)).toEqual(["u1", "a1", "o1"]);
+    expect(out.counts).toEqual({ urgent: 1, attention: 1, on_track: 1 });
+  });
+
+  it("fatura vencida (is_overdue) gera aviso mesmo com status aberta no servidor", () => {
+    const out = withInvoiceAlerts(server(), [entry({ status: "open", isOverdue: true, dueDate: "2026-11-20" })], "2026-11-27");
+    expect(out.alerts[0].id).toBe("invoice-due-1");
+    expect(out.alerts[0].level).toBe("urgent");
   });
 });

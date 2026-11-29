@@ -3,7 +3,7 @@
 import React from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { InvoicesCard } from "../InvoicesCard.jsx";
 import { useInvoicesOverview } from "../useInvoicesOverview.js";
@@ -59,6 +59,7 @@ const baseInvoices = () => ({
 });
 
 const calls = [];
+const paidBodies = [];
 function serve({ cards = CARDS, invoices = baseInvoices() } = {}) {
   calls.length = 0;
   server.use(
@@ -66,8 +67,9 @@ function serve({ cards = CARDS, invoices = baseInvoices() } = {}) {
     http.get("*/v1/credit-cards/:id/invoices/current", ({ params }) => HttpResponse.json(invoices[params.id]?.current ?? null)),
     http.get("*/v1/credit-cards/:id/invoices/:y/:m", ({ params }) =>
       HttpResponse.json(invoices[params.id]?.[`${params.y}-${String(params.m).padStart(2, "0")}`] ?? null)),
-    http.patch("*/v1/credit-cards/:id/invoices/:y/:m/mark-paid", ({ params }) => {
+    http.patch("*/v1/credit-cards/:id/invoices/:y/:m/mark-paid", async ({ params, request }) => {
       calls.push(`mark-paid ${params.id} ${params.y}-${params.m}`);
+      paidBodies.push(await request.json());
       return HttpResponse.json({ card_id: Number(params.id), year: Number(params.y), month: Number(params.m), status: "paid", paid_date: TODAY });
     }),
     http.patch("*/v1/credit-cards/:id/invoices/:y/:m/unmark-paid", ({ params }) => {
@@ -79,8 +81,10 @@ function serve({ cards = CARDS, invoices = baseInvoices() } = {}) {
 
 const onNav = vi.fn();
 const onChanged = vi.fn();
-function Harness({ isMobile = false }) {
-  const invoices = useInvoicesOverview({ organizationId: ORG, enabled: true, today: TODAY, refreshKey: 0 });
+const renders = [];
+function Harness({ isMobile = false, org = ORG }) {
+  const invoices = useInvoicesOverview({ organizationId: org, enabled: true, today: TODAY, refreshKey: 0 });
+  renders.push({ org, names: invoices.entries.map((e) => e.name) });
   return <InvoicesCard vm={{ invoices, isMobile, todayYmd: TODAY, onNav, onInvoicePaidChanged: onChanged }} />;
 }
 const tabs = () => screen.getAllByRole("tab");
@@ -225,6 +229,55 @@ describe("Faturas dos cartões (#374)", () => {
     expect(container).toBeEmptyDOMElement();
     await waitFor(() => expect(container.ownerDocument.defaultView).toBeTruthy());
     await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByText("Faturas dos cartões")).toBeNull();
+  });
+
+  it("marcar como paga manda a data de HOJE (local) como data do pagamento", async () => {
+    paidBodies.length = 0;
+    serve();
+    render(<Harness />);
+    await screen.findByText("Faturas dos cartões");
+    await waitFor(() => expect(tabs()).toHaveLength(3));
+    fireEvent.click(within(detail()).getByRole("button", { name: "Marcar como paga" }));
+    await waitFor(() => expect(calls).toEqual(["mark-paid 1 2026-11"]));
+    expect(paidBodies).toEqual([{ paid_date: TODAY }]);
+  });
+
+  it("trocar de organização com resposta lenta: nenhuma fatura da anterior aparece, nem quando ela chega atrasada", async () => {
+    const ORG_B = "22222222-2222-4222-8222-222222222222";
+    const slowA = () => http.get("*/v1/credit-cards", async ({ request }) => {
+      const org = new URL(request.url).searchParams.get("organization_id");
+      if (org === ORG) { await delay(500); return HttpResponse.json([CARDS[0]]); }
+      return HttpResponse.json([card({ id: 9, description: "Outra", last4: "0009", color: "#0F766E" })]);
+    });
+    serve();
+    server.use(
+      slowA(),
+      http.get("*/v1/credit-cards/9/invoices/current", () => HttpResponse.json(invoice({ month: "2026-12", total: "77.00", due: "2026-12-09", closing: "2026-11-30" }))),
+    );
+    const { rerender } = render(<Harness org={ORG} />);
+    rerender(<Harness org={ORG_B} />);
+    await waitFor(() => expect(tabNames()).toEqual(["Outra •• 0009 R$ 77,00"]));
+    await new Promise((r) => setTimeout(r, 700));
+    expect(tabNames()).toEqual(["Outra •• 0009 R$ 77,00"]);
+    expect(screen.queryByText(/Viagem/)).toBeNull();
+  });
+
+  it("ao trocar de organização, enquanto a nova carrega não sobra fatura da anterior (card some)", async () => {
+    const ORG_B = "22222222-2222-4222-8222-222222222222";
+    serve();
+    server.use(http.get("*/v1/credit-cards", async ({ request }) => {
+      const org = new URL(request.url).searchParams.get("organization_id");
+      if (org === ORG_B) { await delay(400); return HttpResponse.json([]); }
+      return HttpResponse.json(CARDS);
+    }));
+    renders.length = 0;
+    const { rerender } = render(<Harness org={ORG} />);
+    await waitFor(() => expect(tabs()).toHaveLength(3));
+    rerender(<Harness org={ORG_B} />);
+    // Nem no primeiro render depois da troca: a chave org|dia vem junto do dado e é conferida no render.
+    expect(renders.filter((r) => r.org === ORG_B).every((r) => r.names.length === 0)).toBe(true);
+    expect(screen.queryAllByRole("tab")).toHaveLength(0);
     expect(screen.queryByText("Faturas dos cartões")).toBeNull();
   });
 });

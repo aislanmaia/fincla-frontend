@@ -11,6 +11,7 @@ import { useReservedSummary } from "../goals/useReservedSummary.js";
 import { useAccountsData } from "../accounts/useAccountsData.js";
 import { useOverviewSignals } from "./useOverviewSignals.js";
 import { useInvoicesOverview } from "./useInvoicesOverview.js";
+import { dueTodayInvoice } from "./invoicesView.js";
 import {
   balanceTone,
   balancesByCurrency,
@@ -371,6 +372,8 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     refreshKey: transactionsRefreshToken,
     invoiceEntries: invoices.entries,
   });
+  // A fatura que vence hoje (frase e ação do topo) sai das MESMAS entradas do card e dos avisos.
+  const dueInvoice = useMemo(() => dueTodayInvoice(invoices.entries, todayYmd), [invoices.entries, todayYmd]);
   const accountsData = useAccountsData({
     organizationId,
     enabled: apiDataEnabled,
@@ -450,7 +453,7 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     // do ritmo só tem sentido quando o período contém hoje (o resumo do mês encerrado é da #381).
     incomeToday: signals.incomeToday,
     pace: periodHasToday ? pace : null,
-    dueInvoice: signals.dueInvoice,
+    dueInvoice,
     budgetAlert: signals.budgetAlert,
   });
   const verdict = overviewVerdict({ statement, balanceNegative, totalsKnown: totalsKnown && accountBalances.list?.length > 0 });
@@ -476,7 +479,7 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     mood, periodBadge, kpiPeriodPhrase,
     balance, showEmptyState,
     // #369
-    now, todayYmd, greeting, signals, invoices, accountBalances, reloadAccounts: accountsData.reload, balanceNegative, monthlyIncome, totalsKnown,
+    now, todayYmd, greeting, signals, invoices, dueInvoice, accountBalances, reloadAccounts: accountsData.reload, balanceNegative, monthlyIncome, totalsKnown,
     periodHasToday, periodInOneMonth, pace, paceTone, statement, verdict, tone, statementMonth,
   };
 }

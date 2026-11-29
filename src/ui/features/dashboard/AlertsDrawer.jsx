@@ -426,7 +426,7 @@ export function AlertsDrawer({ response, organizationId = null, alertId, isMobil
   // Fatura paga AGORA no detalhe: o aviso some da lista, mas o detalhe fica (com "Desfazer pagamento") até a pessoa sair.
   if (!selected && alertId?.startsWith("invoice-due-")) {
     const paid = invoices?.entries?.find((e) => `invoice-due-${e.cardId}` === alertId && e.status === "paid");
-    if (paid) selected = { id: alertId, type: "invoice_due", level: "on_track", parts: [{ text: `Fatura do ${paid.name} ` }, { text: "paga", bold: true }], invoice: { card_id: paid.cardId } };
+    if (paid) selected = { id: alertId, type: "invoice_due", level: "on_track", parts: [{ text: `Fatura do ${paid.shortName} ` }, { text: "paga", bold: true }], invoice: { card_id: paid.cardId } };
   }
   const month = monthName(response.as_of_date);
   const title = `Avisos de ${month}`;

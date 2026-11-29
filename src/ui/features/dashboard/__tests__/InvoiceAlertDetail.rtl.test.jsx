@@ -73,9 +73,9 @@ function Harness() {
 }
 const norm = (el) => el.textContent.replace(/\s+/g, " ").trim();
 // A frase vem em pedaços (o prazo em negrito): procura pela linha inteira.
-const findRow = async () => {
-  await waitFor(() => expect(screen.getAllByTestId("alerts-row").some((r) => norm(r).endsWith("Fatura do Viagem •• 1093 vence em 5 dias"))).toBe(true));
-  return screen.getAllByTestId("alerts-row").find((r) => norm(r).endsWith("Fatura do Viagem •• 1093 vence em 5 dias"));
+const findRow = async (text = "Fatura do Viagem vence em 5 dias") => {
+  await waitFor(() => expect(screen.getAllByTestId("alerts-row").some((r) => norm(r).endsWith(text))).toBe(true));
+  return screen.getAllByTestId("alerts-row").find((r) => norm(r).endsWith(text));
 };
 
 describe("detalhe do aviso de fatura na gaveta (#374)", () => {
@@ -121,13 +121,13 @@ describe("detalhe do aviso de fatura na gaveta (#374)", () => {
     expect(onNav).toHaveBeenCalledWith("cards", { path: "/cards/00000000-0000-4000-8000-000000000001/invoices/2026/11" });
   });
 
-  it("fatura aberta (vence em até 7 dias) não oferece 'Marcar como paga'", async () => {
-    serve(closed({ status: "open" }));
+  it("fatura vencida: o detalhe mostra 'Vencida' e oferece pagar", async () => {
+    serve(closed({ is_overdue: true, due_date: "2026-11-20" }));
     render(<Harness />);
-    fireEvent.click(await findRow());
+    fireEvent.click(await findRow("Fatura do Viagem venceu há 7 dias"));
     const d = await screen.findByTestId("alert-detail");
-    expect(within(d).queryByRole("button", { name: "Marcar como paga" })).toBeNull();
-    expect(within(d).getByRole("button", { name: "Ver fatura" })).toBeInTheDocument();
-    expect(norm(within(d).getByTestId("invoice-amount"))).toBe("R$ 312,90");
+    expect(within(d).getByText("Vencida")).toBeInTheDocument();
+    expect(within(d).getByText("venceu 20 nov")).toBeInTheDocument();
+    expect(within(d).getByRole("button", { name: "Marcar como paga" })).toBeInTheDocument();
   });
 });

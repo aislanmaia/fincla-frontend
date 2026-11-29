@@ -33,6 +33,10 @@ export function shortDate(v) {
 }
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
+/** Nome curto (avisos e frase do topo): "Principal". Sem descrição, marca e final: "Visa ••4821". */
+export const cardShortName = (card) =>
+  card.description || [card.brand, card.last4 ? `••${card.last4}` : ""].filter(Boolean).join(" ") || "Cartão";
+
 export const cardName = (card) => {
   const tail = card.last4 ? `•• ${card.last4}` : "";
   const base = card.description || card.brand || "Cartão";
@@ -62,6 +66,7 @@ export function buildEntries(reads) {
       cardId: card.id,
       publicId: card.public_id ?? null,
       name: cardName(card),
+      shortName: cardShortName(card),
       color: card.color || FALLBACK_COLORS[i % FALLBACK_COLORS.length],
       currency: card.currency ?? inv.currency ?? null,
       year,
@@ -106,7 +111,7 @@ export function describeEntry(e, today) {
     status = e.paidDate ? `Paga em ${shortDate(e.paidDate)}` : "Paga";
   } else if (e.isOverdue || (toDue != null && toDue < 0)) {
     chip = { text: "Vencida", tone: "red" };
-    status = e.status === "closed" ? `Fechada em ${shortDate(e.closingDate)}` : "Vencida";
+    status = e.status === "closed" && e.closingDate ? `Fechada em ${shortDate(e.closingDate)}` : "Vencida";
     dueLabel = `venceu ${shortDate(e.dueDate)}`;
   } else if (e.status === "closed") {
     const text = toDue === 0 ? "Vence hoje" : toDue == null ? "Fechada" : `Vence em ${plural(toDue, "dia", "dias")}`;
@@ -120,19 +125,31 @@ export function describeEntry(e, today) {
   return { chip, status, dueLabel };
 }
 
-/** Avisos de hoje: uma linha por fatura não paga que vence em até 7 dias ou já venceu. */
+/**
+ * Avisos de hoje: uma linha por fatura FECHADA ou VENCIDA, não paga, que vence em até 7 dias ou já
+ * venceu. Fatura aberta não gera aviso: ainda não fechou e não dá para pagar.
+ */
 export function invoiceAlerts(entries, today) {
   return entries
-    .filter((e) => e.status !== "paid")
+    .filter(canMarkPaid)
     .map((e) => ({ e, days: daysBetween(today, e.dueDate) }))
     .filter(({ days }) => days != null && days <= DUE_WARNING_DAYS)
     .map(({ e, days }) => ({
       id: `invoice-due-${e.cardId}`,
       type: "invoice_due",
       level: days <= 0 ? "urgent" : "attention",
-      invoice: { card_id: e.cardId, card_name: e.name, due_date: e.dueDate, days_until_due: days, amount: e.amount, currency: e.currency },
+      invoice: { card_id: e.cardId, card_name: e.shortName, due_date: e.dueDate, days_until_due: days, amount: e.amount, currency: e.currency },
     }));
 }
 
 /** Opções do `onNav("cards", …)` que abrem a fatura DAQUELE cartão; sem o id público, o hub. */
 export const invoiceNavOpts = (e) => (e.publicId ? { path: invoiceDashboardPath(e.publicId, e.year, e.month) } : {});
+
+/**
+ * A fatura que vence HOJE e ainda não foi paga (a frase e a ação do topo da Visão Geral). Sai das mesmas
+ * entradas do card e dos avisos: pagar ou desfazer em qualquer lugar muda os três ao mesmo tempo.
+ */
+export function dueTodayInvoice(entries, today) {
+  const e = (entries ?? []).find((x) => x.status !== "paid" && x.dueDate === today);
+  return e ? { cardId: e.cardId, cardName: e.shortName, amount: e.amount, currency: e.currency, status: e.status, year: e.year, month: e.month, entry: e } : null;
+}

@@ -22,6 +22,13 @@ import { mergeNavSearch } from "./searchContract.js";
  */
 export const LEGACY_PLANNING_TARGETS = { goals: "goals", budgets: "budgets", simulation: "simulator" };
 
+/**
+ * `/cards/<segmentos simples>`: só letras, números e hífen, sem `..`, `//`, `%` nem query. Tudo o mais cai no hub.
+ * (O destino sai do app; um caminho "livre" abriria qualquer rota, ex.: `/cards/../profile`.)
+ */
+const CARDS_SUBPATH = /^\/cards(\/[A-Za-z0-9-]+)+$/;
+const isCardsSubpath = (path) => typeof path === "string" && CARDS_SUBPATH.test(path);
+
 export function useNavTo({ session, setCenarioId, onSignOutReset }) {
   const navigate = useNavigate();
   return useCallback(
@@ -50,7 +57,7 @@ export function useNavTo({ session, setCenarioId, onSignOutReset }) {
             : target === "planning" && isPlanningArea(opts.area)
               ? `/planning/${opts.area}`
               // `path` só vale dentro de Cartões: a fatura de um cartão (`/cards/:id/invoices/:ano/:mês`).
-              : target === "cards" && typeof opts.path === "string" && opts.path.startsWith("/cards/")
+              : target === "cards" && isCardsSubpath(opts.path)
                 ? opts.path
                 : `/${target}`;
         navigate({
