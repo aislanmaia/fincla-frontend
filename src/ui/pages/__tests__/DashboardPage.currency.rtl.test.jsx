@@ -103,10 +103,13 @@ function renderDash(props = {}) {
   );
 }
 
+/** O padrão do vi.waitFor é 1 s: com vários vitest em paralelo a Visão Geral inteira leva mais e o teste via "—" (carregando). */
+const waitUnderLoad = (fn) => vi.waitFor(fn, { timeout: 10000 });
+
 describe("DashboardPage — valores na moeda base da organização (#310)", () => {
   it("base USD: o headline e todo o resto saem em US$, nenhum R$ na tela", async () => {
     const { container } = renderDash();
-    await vi.waitFor(() =>
+    await waitUnderLoad(() =>
       expect(screen.getByTestId("dashboard-headline-saldo-conta")).toHaveTextContent("US$ 5.092,19"),
     );
 
@@ -122,7 +125,7 @@ describe("DashboardPage — valores na moeda base da organização (#310)", () =
   it("base EUR: escreve €", async () => {
     api.state.baseCurrency = "EUR";
     const { container } = renderDash();
-    await vi.waitFor(() =>
+    await waitUnderLoad(() =>
       expect(screen.getByTestId("dashboard-headline-saldo-conta")).toHaveTextContent("€ 5.092,19"),
     );
     expect(container.textContent).not.toMatch(/R\$/);
@@ -131,7 +134,7 @@ describe("DashboardPage — valores na moeda base da organização (#310)", () =
   it("base BRL: a saída continua byte a byte a de antes", async () => {
     api.state.baseCurrency = "BRL";
     renderDash();
-    await vi.waitFor(() =>
+    await waitUnderLoad(() =>
       expect(screen.getByTestId("dashboard-headline-saldo-conta")).toHaveTextContent("R$ 5.092,19"),
     );
     expect(screen.getByTestId("y-tick")).toHaveTextContent("R$ 0|2 mil");
@@ -143,7 +146,7 @@ describe("DashboardPage — valores na moeda base da organização (#310)", () =
     const { container } = renderDash();
     expect(screen.getByTestId("dashboard-headline-saldo-conta")).toHaveTextContent("—");
     expect(container.textContent).not.toMatch(/R\$/);
-    await vi.waitFor(() =>
+    await waitUnderLoad(() =>
       expect(screen.getByTestId("dashboard-headline-saldo-conta")).toHaveTextContent("US$ 5.092,19"),
     );
   });
@@ -172,7 +175,7 @@ describe("DashboardPage — cada linha na moeda dela (BUG-05)", () => {
       ],
     });
     const { container } = renderDash();
-    await vi.waitFor(() =>
+    await waitUnderLoad(() =>
       expect(screen.getByTestId("dashboard-headline-saldo-conta")).toHaveTextContent("R$ 5.092,19"),
     );
     await vi.waitFor(() => expect(container.textContent).toContain("R$ 100,00 + US$ 20,00"));
@@ -222,11 +225,11 @@ describe("DashboardPage — valores do card com milhar e casas da moeda", () => 
       summary: { ...defaultSummary(), total_income: 30000, total_expenses: 29876.54, balance: 123.46, total_transactions: 1235 },
     });
     renderDash();
-    await vi.waitFor(() => expect(screen.getByTestId("overview-saiu").textContent).toMatch(new RegExp(`^${symbol} 29\\.876,54$`)));
+    await waitUnderLoad(() => expect(screen.getByTestId("overview-saiu").textContent).toMatch(new RegExp(`^${symbol} 29\\.876,54$`)));
     expect(screen.getByTestId("overview-entrou").textContent).toMatch(new RegExp(`^${symbol} 30\\.000,00$`));
     expect(screen.getByTestId("overview-resultado").textContent).toMatch(new RegExp(`^\\+${symbol} 123,46$`));
     // O balão do gráfico escreve o valor arredondado para o inteiro, com o símbolo da moeda base (F-30 / #372).
-    await vi.waitFor(() => expect(screen.getByTestId("rhythm-label-spent").textContent).toMatch(new RegExp(`^Gasto ${symbol} \\d{1,3}(\\.\\d{3})*$`)));
+    await waitUnderLoad(() => expect(screen.getByTestId("rhythm-label-spent").textContent).toMatch(new RegExp(`^Gasto ${symbol} \\d{1,3}(\\.\\d{3})*$`)));
     expect(screen.getByTestId("rhythm-label-spent").textContent).not.toMatch(/ \d{4,}$/);
   });
 });

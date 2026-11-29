@@ -113,11 +113,11 @@ export function WhereItWentSection({ vm }) {
       data-testid="where-it-went"
       style={{ padding: isMobile ? "16px 18px" : "20px 22px", display: "flex", flexDirection: "column", gap: isMobile ? 12 : 14, borderRadius: 16 }}
     >
-      <div data-testid="where-header" style={{ ...G, display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
-        <h2 style={{ margin: 0, fontSize: isMobile ? 15 : 16, fontWeight: 600, color: T.ink }}>Para onde foi</h2>
+      <div data-testid="where-header" style={{ ...G, display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline", gap: "4px 12px" }}>
+        <h2 style={{ margin: 0, fontSize: isMobile ? 15 : 16, fontWeight: 600, color: T.ink, whiteSpace: "nowrap" }}>Para onde foi</h2>
         <span style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
           {totalLabel && (
-            <span data-testid="where-total" style={{ ...MONEY, fontSize: 13, color: "#4B5563" }}>{totalLabel}</span>
+            <span data-testid="where-total" style={{ ...MONEY, fontSize: 13, color: "#4B5563", whiteSpace: "nowrap" }}>{totalLabel}</span>
           )}
           {categoryData.length > 0 && (
             <button
