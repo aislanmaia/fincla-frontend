@@ -94,6 +94,9 @@ describe("troca de período: Saldo total, etiqueta e frase do topo (pacote 1)", 
     expect(dimmed(screen.getByTestId("overview-verdict"))).toBe(true);
     expect(screen.getByTestId("overview-statement").textContent).toBe(phraseBefore);
     expect(dimmed(screen.getByTestId("overview-statement"))).toBe(true);
+    // BUG-05: a opacidade fica no contêiner, nunca no <p> da animação de entrada (fill both prende a opacidade em 1 no navegador).
+    expect(screen.getByTestId("overview-statement").style.opacity).toBe("");
+    expect(screen.getByTestId("overview-statement-dim").style.opacity).toBe("0.55");
     expect(skeletons()).toHaveLength(0);
     release();
   });

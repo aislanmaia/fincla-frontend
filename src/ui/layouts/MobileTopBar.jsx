@@ -8,7 +8,7 @@ import { G } from "../typography";
 export const TOP_SAFE_AREA = "max(47px, env(safe-area-inset-top, 0px))";
 export const TOP_BAR_ROW = 44;
 /** Rolagem a partir da qual o título grande da tela "virou" a barra compacta. */
-const COMPACT_AFTER_PX = 40;
+export const COMPACT_AFTER_PX = 40;
 
 const textButton = { ...G, height: TOP_BAR_ROW, minWidth: 44, padding: "0 12px", border: 0, background: "transparent", cursor: "pointer", fontSize: 17, fontWeight: 500, color: T.ink };
 

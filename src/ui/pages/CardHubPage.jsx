@@ -9,6 +9,7 @@ import { PageTitle } from "../components/primitives";
 import { KebabMenu } from "../components/KebabMenu.jsx";
 import { DragScrollTabs } from "../layouts/DragScrollTabs.jsx";
 import { useHasMobileChrome, useMobileMenu } from "../layouts/mobileChrome.js";
+import { COMPACT_AFTER_PX } from "../layouts/MobileTopBar.jsx";
 import { shouldUseRealData } from "../dataMode.js";
 import { FC } from "../routing/searchContract.js";
 import { cardAllTransactionsPath } from "../routing/invoiceRoute.js";
@@ -200,12 +201,23 @@ export function CardHubPage({
   ].filter(Boolean);
   const nativeTop = useHasMobileChrome() && isMobile;
   useMobileMenu(nativeTop ? mobileMenuItems.map((item) => ({ key: item.key, label: item.label, onRun: item.onSelect })) : null);
+  // UM menu "⋯" por vez: no alto da tela é o da página (a barra compacta ainda está escondida); ao rolar a barra entra com o dela e este sai.
+  const headerRef = useRef(null);
+  const [pageScrolled, setPageScrolled] = useState(false);
+  useEffect(() => {
+    const scroller = nativeTop ? headerRef.current?.closest("main") : null;
+    if (!scroller) { setPageScrolled(false); return undefined; }
+    const read = () => setPageScrolled(scroller.scrollTop > COMPACT_AFTER_PX);
+    read();
+    scroller.addEventListener("scroll", read, { passive: true });
+    return () => scroller.removeEventListener("scroll", read);
+  }, [nativeTop]);
 
   const header = isMobile ? (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "nowrap", gap: 8, marginBottom: 12 }}>
+    <div ref={headerRef} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "nowrap", gap: 8, marginBottom: 12 }}>
       <div style={{ minWidth: 0 }}><PageTitle sans="Meus" serif="Cartões" /></div>
       <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-        {mobileMenuItems.length > 0 && (
+        {mobileMenuItems.length > 0 && !(nativeTop && pageScrolled) && (
           <KebabMenu ariaLabel="Mais ações do cartão" items={mobileMenuItems} width={230} triggerTestId="card-hub-more" triggerDot={insights.length > 0}
             triggerStyle={{ ...OUTLINE_BTN, width: TOUCH_TARGET, height: TOUCH_TARGET, minHeight: TOUCH_TARGET, padding: 0, justifyContent: "center", fontSize: 18, lineHeight: 1 }} />
         )}

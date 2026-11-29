@@ -945,6 +945,37 @@ describe("CardHubPage — topo do celular sem '+' (decisão 12)", () => {
     expect(onNewItem).toHaveBeenCalledWith(1);
   });
 
+  it("390: exatamente UM menu '⋯' no topo por vez (44×44), com 'Novo item' e as ações de sempre; ao rolar ele passa para a barra", async () => {
+    mockApi();
+    function Shell() {
+      const chrome = useMobileChromeStore();
+      const [el, setEl] = React.useState(null);
+      return (
+        <MobileChromeContext.Provider value={chrome.api}>
+          <MobileTopBar config={{ kind: "main", title: "Cartões" }} scrollEl={el} menuActions={chrome.menu} />
+          <main ref={setEl} data-testid="shell-main"><CardHubPage organizationId={ORG} dataMode="live" isMobile onNewItem={vi.fn()} /></main>
+        </MobileChromeContext.Provider>
+      );
+    }
+    const user = userEvent.setup();
+    render(<Shell />);
+    await screen.findByTestId("hub-current-invoice");
+    const menus = () => screen.getAllByRole("button", { name: /Mais ações/ });
+    expect(menus()).toHaveLength(1);
+    expect(menus()[0]).toBe(screen.getByTestId("card-hub-more"));
+    expect(menus()[0].style.width).toBe("44px");
+    expect(menus()[0].style.height).toBe("44px");
+    // Rolou além da barra compacta: o da página sai e o da barra entra, ainda um só.
+    const main = screen.getByTestId("shell-main");
+    main.scrollTop = 120;
+    fireEvent.scroll(main);
+    await waitFor(() => expect(screen.queryByTestId("card-hub-more")).toBeNull());
+    expect(menus()).toHaveLength(1);
+    expect(menus()[0].style.width).toBe("44px");
+    await user.click(menus()[0]);
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Novo item", "Novo cartão", "Editar cartão", "Parcelas & Compromissos", "Anotações"]);
+  });
+
   it("no computador o topo do chrome não existe e os botões com texto continuam", async () => {
     mockApi();
     renderHub({ isMobile: false });

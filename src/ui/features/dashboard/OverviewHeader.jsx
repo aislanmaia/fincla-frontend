@@ -140,21 +140,24 @@ export function OverviewHeader({ vm }) {
             </p>
           </SkelPhase.Provider>
         )}
+        {/* O esmaecer da troca de período fica num contêiner: a animação de entrada (`fincla-data-in`, fill both) do <p> prenderia a opacidade em 1 por cima do inline. */}
         {isMobile || loading || !statement ? null : (
-          <p data-testid="overview-statement" className={phase === "enter" ? "fincla-data-in" : undefined} style={{ ...G, ...vm.dimStyle, margin: "6px 0 0", fontSize: 16, lineHeight: 1.6, color: T.inkLight }}>
-            {statement.segments.map((s, i) =>
-              s.strong ? (
-                <b key={i} style={{ fontWeight: 600, color: colors.strong }}>{s.text}</b>
-              ) : (
-                <React.Fragment key={i}>{s.text}</React.Fragment>
-              ),
-            )}
-            {statement.action ? (
-              <span style={{ marginLeft: 10, verticalAlign: "middle" }}>
-                <StatementAction action={statement.action} tone={tone} onRun={run} pending={pending} />
-              </span>
-            ) : null}
-          </p>
+          <div data-testid="overview-statement-dim" style={vm.dimStyle}>
+            <p data-testid="overview-statement" className={phase === "enter" ? "fincla-data-in" : undefined} style={{ ...G, margin: "6px 0 0", fontSize: 16, lineHeight: 1.6, color: T.inkLight }}>
+              {statement.segments.map((s, i) =>
+                s.strong ? (
+                  <b key={i} style={{ fontWeight: 600, color: colors.strong }}>{s.text}</b>
+                ) : (
+                  <React.Fragment key={i}>{s.text}</React.Fragment>
+                ),
+              )}
+              {statement.action ? (
+                <span style={{ marginLeft: 10, verticalAlign: "middle" }}>
+                  <StatementAction action={statement.action} tone={tone} onRun={run} pending={pending} />
+                </span>
+              ) : null}
+            </p>
+          </div>
         )}
         {/* A frase sai do gasto convertido: sem o recibo ao lado ela afirmaria um número sem origem. */}
         {isMobile || !CONVERTED_STATEMENTS.has(statement?.id) ? null : (
