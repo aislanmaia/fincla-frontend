@@ -20,7 +20,7 @@ describe("gridStyles", () => {
     expect(g.root.gridTemplateColumns).toBe("minmax(0, 1fr)");
     expect(g.col.display).toBe("contents");
     expect(CELLS.slice().sort((a, b) => g.cell(a).order - g.cell(b).order)).toEqual([
-      "rhythm", "recent", "where", "invoices", "upcoming",
+      "invoices", "where", "recent", "rhythm", "upcoming",
     ]);
   });
 

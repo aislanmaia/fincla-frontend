@@ -22,7 +22,7 @@ export function bandForWidth(width) {
   return "one";
 }
 
-const ONE_ORDER = { rhythm: 1, recent: 2, where: 3, invoices: 4, upcoming: 5 };
+const ONE_ORDER = { invoices: 1, where: 2, recent: 3, rhythm: 4, upcoming: 5 }; // prancha do celular: faturas, para onde foi, transações; os demais depois
 const WIDE_TOP = {
   rhythm: { gridColumn: "1 / 9", gridRow: "1" },
   where: { gridColumn: "9 / 13", gridRow: "1" },
