@@ -70,7 +70,7 @@ function IncomeTip({ text }) {
 function BalanceTotal({ vm }) {
   const { accountBalances, isMobile } = vm;
   const list = accountBalances.list;
-  const size = isMobile ? "2.6rem" : "3.25rem";
+  const size = isMobile ? "40px" : "52px";
   if (!list || list.length === 0) {
     return <div style={{ ...MONEY, fontWeight: 600, fontSize: size, lineHeight: 1, letterSpacing: "-0.03em", color: T.ink }}>{UNKNOWN_MONEY}</div>;
   }
