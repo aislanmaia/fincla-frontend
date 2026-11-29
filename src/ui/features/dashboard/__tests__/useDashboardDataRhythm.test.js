@@ -28,3 +28,23 @@ describe("buildRhythmChart — moedas (#331)", () => {
     expect(series).toEqual([]);
   });
 });
+
+describe("buildRhythmChart — centavos preservados (F-44)", () => {
+  it("diário: o ponto de hoje é o total do período com centavos", () => {
+    const { series } = buildRhythmChart(
+      [exp("2026-10-01", 1000, "BRL"), exp("2026-10-02", 730.25, "BRL")],
+      { total_expenses: 1730.25, total_income: 5000 }, "2026-10-01", "2026-10-31", "BRL", [],
+    );
+    expect(series[1].real).toBe(1730.25);
+  });
+
+  it("semanal (período longo): também sem arredondar para o real", () => {
+    const { rhythmMode, series } = buildRhythmChart(
+      [exp("2026-01-05", 1000, "BRL"), exp("2026-03-02", 730.25, "BRL")],
+      { total_expenses: 1730.25, total_income: 9000 }, "2026-01-01", "2026-04-30", "BRL", [],
+    );
+    expect(rhythmMode).toBe("weekly");
+    const reals = series.map((p) => p.real).filter((v) => v != null);
+    expect(reals.at(-1)).toBe(1730.25);
+  });
+});

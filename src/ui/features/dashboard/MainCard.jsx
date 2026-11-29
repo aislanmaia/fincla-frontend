@@ -265,7 +265,7 @@ export function PeriodStats({ vm, skeleton = false, enter = false }) {
  * até hoje. Sem renda no perfil, o convite para informá-la.
  */
 function IncomeBar({ vm, skeleton = false, enter = false }) {
-  const { fmtAbs, exp, totalsKnown, monthlyIncome, pace, paceTone, periodInOneMonth, onNav, isMobile } = vm;
+  const { fmtAbs, exp, totalsKnown, monthlyIncome, pace, paceTone, periodInOneMonth, onNav, isMobile, isPeriodWithoutActivity } = vm;
   // Sessão ainda carregando: a renda declarada não chegou, então nem o convite nem a barra se sabem — esqueleto da barra.
   const skelBar = (
     <div data-testid="overview-income-skeleton" style={{ display: "flex", flexDirection: "column", gap: isMobile ? 10 : 8 }}>
@@ -301,6 +301,8 @@ function IncomeBar({ vm, skeleton = false, enter = false }) {
   }
   // A régua é mensal: um período que cruza meses não tem renda definida.
   if (!periodInOneMonth) return null;
+  // Sem lançamentos a barra "0 de renda" compararia um gasto que não existe (#383); o convite acima fica.
+  if (isPeriodWithoutActivity) return null;
   if (skeleton) return skelBar;
   const periodIncome = pace?.periodIncome ?? monthlyIncome;
   const fillPct = pace && totalsKnown ? Math.min(100, Math.max(0, (exp / periodIncome) * 100)) : 0;

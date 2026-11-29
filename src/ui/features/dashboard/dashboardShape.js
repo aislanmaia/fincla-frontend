@@ -7,7 +7,7 @@ export const DEFAULT_SHAPE = Object.freeze({
   accounts: 1,
   alertLines: 3,
   whereRows: 5,
-  recentRows: 5,
+  recentRows: 4,
   upcomingRows: 2,
   /** Faturas dos cartões (0 = a pessoa não tem: nada é reservado). */
   invoiceRows: 0,

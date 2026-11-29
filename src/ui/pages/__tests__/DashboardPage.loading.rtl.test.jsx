@@ -504,7 +504,7 @@ describe("formato guardado só com o dado pronto (r1-5)", () => {
     renderLogged();
     await waitFor(() => expect(screen.getByTestId("overview-saiu")).toHaveTextContent("400"), { timeout: 5000 });
     await settle(400);
-    expect(readShape("org-load").recentRows).toBe(5); // padrão: nada gravado enquanto carrega
+    expect(readShape("org-load").recentRows).toBe(4); // padrão: nada gravado enquanto carrega
     tx.resolve();
     await screen.findAllByTestId("recent-tx-row");
     await waitFor(() => expect(readShape("org-load").recentRows).toBe(2));

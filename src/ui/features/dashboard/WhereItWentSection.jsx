@@ -36,6 +36,7 @@ function isSingleCalendarMonth(range) {
   return range.start.slice(0, 7) === range.end.slice(0, 7) && range.start.endsWith("-01");
 }
 
+<<<<<<< HEAD
 /** Valor inteiro ("R$ 333"), como na grade do celular. */
 function roundedMoney(c, fmtRowAbs) {
   if (c.value == null) return c.byCurrency ? fmtTotals(c.byCurrency, fmtRowAbs) : fmtRowAbs(null);
@@ -73,6 +74,8 @@ function MobileSummarySkeleton({ rows }) {
   );
 }
 
+=======
+>>>>>>> feat/visao-geral
 function CategoryRow({ c, share, limit, fmtRowAbs }) {
   const pct = share != null ? Math.round(share * 100) : null;
   // Limite só para linha com número, na mesma moeda do orçamento.
@@ -80,9 +83,9 @@ function CategoryRow({ c, share, limit, fmtRowAbs }) {
   return (
     <div data-testid="where-row" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
       <div style={{ ...G, display: "flex", justifyContent: "space-between", gap: 8, fontSize: 14, color: T.ink }}>
-        <span>{c.name}</span>
+        <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span>
         {" "}
-        <span style={{ ...MONEY, textAlign: "right" }}>
+        <span style={{ ...MONEY, textAlign: "right", whiteSpace: "nowrap", flex: "none" }}>
           <b style={{ fontWeight: 700 }}>
             {c.value == null && c.byCurrency ? fmtTotals(c.byCurrency, fmtRowAbs) : fmtRowAbs(c.value, c.currency)}
           </b>
@@ -99,32 +102,6 @@ function CategoryRow({ c, share, limit, fmtRowAbs }) {
         )}
       </div>
     </div>
-  );
-}
-
-/** Celular: barra empilhada com as fatias e grade de 2 colunas (cor, nome, valor inteiro). */
-function MobileSummary({ rows, shareOf, fmtRowAbs }) {
-  const segs = rows.filter((c) => shareOf(c) != null);
-  return (
-    <>
-      {segs.length > 0 && (
-        <div data-testid="where-stack" style={{ display: "flex", height: 10, borderRadius: 999, overflow: "hidden", gap: 2 }}>
-          {segs.map((c) => (
-            <div key={c.tagId || c.name} data-testid="where-stack-seg" style={{ width: `${shareOf(c) * 100}%`, background: c.color }} />
-          ))}
-        </div>
-      )}
-      <div data-testid="where-chips" style={{ ...G, display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "8px 12px", fontSize: 13, color: T.ink }}>
-        {rows.map((c) => (
-          <div key={c.tagId || c.name} data-testid="where-chip" style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-            <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: c.color, flex: "none" }} />
-            <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span>
-            {" "}
-            <b style={{ ...MONEY, fontWeight: 700 }}>{roundedMoney(c, fmtRowAbs)}</b>
-          </div>
-        ))}
-      </div>
-    </>
   );
 }
 
@@ -172,10 +149,14 @@ export function WhereItWentSection({ vm }) {
       <div data-testid="where-header" style={{ ...G, display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
         <h2 style={{ margin: 0, fontSize: isMobile ? 15 : 16, fontWeight: 600, color: T.ink }}>Para onde foi</h2>
         <span style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
+<<<<<<< HEAD
           {!isMobile && skeleton && (
             <SkelPhase.Provider value={phase}><span style={{ ...MONEY, fontSize: 13 }}><SkelText sample="0.000,00 no mês" /></span></SkelPhase.Provider>
           )}
           {!isMobile && !skeleton && totalLabel && (
+=======
+          {totalLabel && (
+>>>>>>> feat/visao-geral
             <span data-testid="where-total" style={{ ...MONEY, fontSize: 13, color: "#4B5563" }}>{totalLabel}</span>
           )}
           {!skeleton && categoryData.length > 0 && (
@@ -204,10 +185,13 @@ export function WhereItWentSection({ vm }) {
           onPrimary={onNewTx}
           primaryVariant="redLight"
         />
+<<<<<<< HEAD
       ) : isMobile ? (
         <div className={phase === "enter" ? "fincla-data-in" : undefined} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
           <MobileSummary rows={visible} shareOf={shareOf} fmtRowAbs={fmtRowAbs} />
         </div>
+=======
+>>>>>>> feat/visao-geral
       ) : (
         <div className={phase === "enter" ? "fincla-data-in" : undefined} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           {renderRows(visible)}

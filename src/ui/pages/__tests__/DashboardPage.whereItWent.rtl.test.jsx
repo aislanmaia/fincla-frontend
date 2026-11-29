@@ -189,31 +189,25 @@ describe("Para onde foi", () => {
     expect(card.textContent).toContain("US$");
   });
 
-  it("celular: 'Detalhes' no cabeçalho, barra empilhada, grade de 2 colunas com valor arredondado e sem %", async () => {
+  it("F-33: no celular cada categoria é a mesma linha do computador (valor com centavos e fatia), sem barra empilhada nem grade", async () => {
     serve({ categories: CATEGORIES });
     await renderDash(MOBILE);
     const card = screen.getByTestId("where-it-went");
-    await waitFor(() => expect(within(card).getAllByTestId("where-chip")).toHaveLength(4));
-    expect(within(card).getAllByTestId("where-chip").map(norm)).toEqual([
-      "Alimentação R$ 333",
-      "Lazer e entretenimento R$ 86",
-      "Saúde R$ 55",
-      "Transporte R$ 39",
+    await waitFor(() => expect(within(card).getAllByTestId("where-row")).toHaveLength(4));
+    expect(rowTexts(card)).toEqual([
+      "Alimentação R$ 333,10 · 65%",
+      "Lazer e entretenimento R$ 86,00 · 17%",
+      "Saúde R$ 54,80 · 11%",
+      "Transporte R$ 38,50 · 8%",
     ]);
-    const segs = within(card).getAllByTestId("where-stack-seg");
-
-    expect(segs.map((e) => Math.round(parseFloat(e.style.width)))).toEqual([65, 17, 11, 8]);
-    expect(within(card).getByTestId("where-stack").style.height).toBe("10px");
-    expect(within(card).getByTestId("where-chips").style.gridTemplateColumns).toContain("repeat(2");
-    expect(card.textContent).not.toContain("%");
-    expect(within(card).queryAllByTestId("where-row")).toHaveLength(0);
+    expect(within(card).queryByTestId("where-stack")).toBeNull();
+    expect(within(card).queryByTestId("where-chips")).toBeNull();
+    expect(norm(within(card).getByTestId("where-total"))).toBe("R$ 512,40 no mês");
+    expect(within(card).getByTestId("where-header")).toContainElement(within(card).getByRole("button", { name: "Detalhes" }));
 
     fireEvent.click(within(card).getByRole("button", { name: "Detalhes" }));
-    const sheet = await screen.findByTestId("where-details-backdrop");
-    expect(sheet).toBeInTheDocument();
-    const rows = screen.getAllByTestId("where-row").map(norm);
-    expect(rows[0]).toBe("Alimentação R$ 333,10 · 65%");
-    expect(rows).toHaveLength(4);
+    expect(await screen.findByTestId("where-details-backdrop")).toBeInTheDocument();
+    expect(screen.getAllByTestId("where-row")).toHaveLength(8); // 4 no card + 4 na folha
   });
 
   it("'Detalhes' fica no cabeçalho, ao lado do total", async () => {
@@ -244,7 +238,83 @@ describe("Para onde foi", () => {
   });
 });
 
+const RGB_INK_GHOST = "rgb(100, 110, 124)"; // #646E7C
+const RGB_GRAY_LIGHT = "rgb(243, 244, 246)"; // #F3F4F6
+
 describe("Últimas transações", () => {
+  it.each([
+    ["computador", false, { section: "8px 0px 4px", head: "12px 22px 8px", title: "16px", row: "12px 22px", avatar: "34px", radius: "10px", initial: "13px", gap: "12px" }],
+    ["celular", true, { section: "6px 0px", head: "10px 18px 6px", title: "15px", row: "10px 18px", avatar: "32px", radius: "9px", initial: "12px", gap: "12px" }],
+  ])("medidas da prancha no %s", async (_n, mobile, m) => {
+    serve({ transactions: [apiTransaction({ id: "t1", description: "Farmácia", value: 54.8, date: "2026-04-10", category: "Saúde" })] });
+    render(<DashboardPage {...props} stateCtrl={{ mounted: true, isMobile: mobile }} />);
+    const card = await screen.findByTestId("recent-transactions");
+    const row = (await within(card).findAllByTestId("recent-tx-row"))[0];
+    expect(card.style.padding).toBe(m.section);
+    const head = within(card).getByTestId("recent-tx-header");
+    expect(head.style.padding).toBe(m.head);
+    expect(head.style.borderBottom).toBe("");
+    expect(within(head).getByRole("heading", { name: "Últimas transações" }).style.fontSize).toBe(m.title);
+    expect(row.style.padding).toBe(m.row);
+    expect(row.style.gap).toBe(m.gap);
+    expect(row.style.borderTop).toBe(`1px solid ${RGB_GRAY_LIGHT}`);
+    const badge = within(row).getByTestId("recent-tx-badge");
+    expect(badge.style.width).toBe(m.avatar);
+    expect(badge.style.height).toBe(m.avatar);
+    expect(badge.style.borderRadius).toBe(m.radius);
+    expect(badge.style.fontSize).toBe(m.initial);
+    expect(badge.style.fontWeight).toBe("700");
+    expect(within(row).getByTestId("recent-tx-desc").style.fontSize).toBe("14px");
+    expect(within(row).getByTestId("recent-tx-desc").style.fontWeight).toBe("600");
+    expect(within(row).getByTestId("recent-tx-meta").style.fontSize).toBe("12px");
+    expect(within(row).getByTestId("recent-tx-meta").style.color).toBe(RGB_INK_GHOST);
+    expect(within(row).getByTestId("recent-tx-amount").style.fontSize).toBe("14px");
+    expect(within(row).getByTestId("recent-tx-amount").style.fontWeight).toBe("600");
+  });
+
+  it.each(["America/Sao_Paulo", "UTC"])("a data não anda um dia com o fuso %s (data pura e data e hora sem fuso, como a API manda)", async (tz) => {
+    const before = process.env.TZ;
+    process.env.TZ = tz;
+    try {
+      serve({
+        transactions: [
+          apiTransaction({ id: "t1", description: "Pura", value: 10, date: "2026-04-10", category: "Saúde" }),
+          apiTransaction({ id: "t2", description: "Naive", value: 20, date: "2026-04-09T00:00:00", category: "Saúde" }),
+          apiTransaction({ id: "t3", description: "Noite", value: 30, date: "2026-04-08T23:30:00", category: "Saúde" }),
+        ],
+      });
+      render(<DashboardPage {...props} />);
+      const card = await screen.findByTestId("recent-transactions");
+      await waitFor(() => expect(within(card).getAllByTestId("recent-tx-row")).toHaveLength(3));
+      expect(within(card).getAllByTestId("recent-tx-meta").map(norm)).toEqual(["Saúde · 10 abr", "Saúde · 9 abr", "Saúde · 8 abr"]);
+    } finally {
+      if (before === undefined) delete process.env.TZ; else process.env.TZ = before;
+    }
+  });
+
+  it("F-34: mostra 4 linhas, na ordem da API, com a data por extenso curto ('10 abr')", async () => {
+    serve({
+      transactions: [
+        apiTransaction({ id: "t1", description: "Farmácia", value: 54.8, date: "2026-04-10", category: "Saúde" }),
+        apiTransaction({ id: "t2", description: "Padaria", value: 23.8, date: "2026-04-09", category: "Alimentação" }),
+        apiTransaction({ id: "t3", description: "Bar", value: 86, date: "2026-04-08", category: "Lazer" }),
+        apiTransaction({ id: "t4", description: "Uber", value: 38.5, date: "2026-04-02", category: "Transporte" }),
+        apiTransaction({ id: "t5", description: "Cinema", value: 40, date: "2026-04-01", category: "Lazer" }),
+      ],
+    });
+    render(<DashboardPage {...props} />);
+    const card = await screen.findByTestId("recent-transactions");
+    await waitFor(() => expect(within(card).getAllByTestId("recent-tx-row")).toHaveLength(4));
+    const rows = within(card).getAllByTestId("recent-tx-row").map(norm);
+    expect(rows).toEqual([
+      "SFarmácia Saúde · 10 abr−R$ 54,80",
+      "APadaria Alimentação · 9 abr−R$ 23,80",
+      "LBar Lazer · 8 abr−R$ 86,00",
+      "TUber Transporte · 2 abr−R$ 38,50",
+    ]);
+    expect(card.textContent).not.toContain("Cinema");
+  });
+
   it("o ícone tem a MESMA cor da linha da categoria em 'Para onde foi'", async () => {
     serve({
       transactions: [
