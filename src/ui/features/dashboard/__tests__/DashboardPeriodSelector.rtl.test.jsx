@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DashboardPeriodSelector } from "../DashboardPeriodSelector.jsx";
@@ -29,6 +30,13 @@ function setup(over = {}) {
 
 const trigger = () => screen.getByRole("button", { name: /Trocar período/ });
 
+describe("DashboardPeriodSelector accessible name", () => {
+  it("the trigger name carries the shortcut, the exact days and the state, not only 'Trocar período'", () => {
+    setup();
+    expect(screen.getByRole("button", { name: "Trocar período: Este mês, 01/11 – 28/11 · em andamento" })).toBeTruthy();
+  });
+});
+
 describe("DashboardPeriodSelector trigger (the badge)", () => {
   it("shows the shortcut name and the exact days with the state", () => {
     setup();
@@ -56,7 +64,7 @@ describe("DashboardPeriodSelector trigger (the badge)", () => {
   });
 
   it("names the current month cut at today after the arrows ('Novembro', not 'Este mês')", () => {
-    setup({ presetId: "personalizado", customStart: "2026-11-01", customEnd: "2026-11-28" });
+    setup({ presetId: "personalizado", customStart: "2026-11-01", customEnd: "2026-11-30" });
     expect(trigger()).toHaveTextContent("Novembro");
     expect(trigger()).toHaveTextContent("01/11 – 28/11 · em andamento");
   });
@@ -89,7 +97,7 @@ describe("DashboardPeriodSelector arrows", () => {
     const { onPresetChange, onCustomDatesChange } = setup({ presetId: "mes_passado" });
     fireEvent.click(screen.getByRole("button", { name: /Próximo período/ }));
     expect(onPresetChange).toHaveBeenCalledWith("personalizado");
-    expect(onCustomDatesChange).toHaveBeenCalledWith({ start: "2026-11-01", end: "2026-11-28" });
+    expect(onCustomDatesChange).toHaveBeenCalledWith({ start: "2026-11-01", end: "2026-11-30" });
   });
 
   it("walks a 19-day custom range 19 days back", () => {
@@ -141,18 +149,22 @@ describe("DashboardPeriodSelector panel", () => {
     expect(screen.queryByDisplayValue("30/11/2026")).toBeNull();
   });
 
-  describe("Personalizado calendar (first tap = start, second = end, future days off)", () => {
+  describe("Personalizado (draft until Aplicar)", () => {
     const openCustom = (over = {}) => {
       const r = setup({ presetId: "personalizado", customStart: "2026-09-12", customEnd: "2026-09-30", ...over });
       fireEvent.click(trigger());
       return r;
     };
-    const day = (ymd) => screen.getByRole("button", { name: new RegExp(`^${ymd}`) });
+    const day = (ymd) => document.querySelector(`[data-ymd="${ymd}"]`);
+    const start = () => screen.getByLabelText("Data inicial");
+    const end = () => screen.getByLabelText("Data final");
+    const footer = () => screen.getByTestId("period-footer");
+    const apply = () => screen.getByRole("button", { name: "Aplicar" });
 
     it("shows the month of the range with typed fields for both ends", () => {
       openCustom();
-      expect(screen.getByLabelText("Data inicial")).toHaveValue("12/09/2026");
-      expect(screen.getByLabelText("Data final")).toHaveValue("30/09/2026");
+      expect(start()).toHaveValue("12/09/2026");
+      expect(end()).toHaveValue("30/09/2026");
       expect(day("2026-09-12")).toBeTruthy();
     });
 
@@ -160,14 +172,11 @@ describe("DashboardPeriodSelector panel", () => {
       openCustom();
       expect(screen.getByTestId("period-calendar-title")).toHaveTextContent("setembro de 2026");
       expect(screen.getByTestId("period-calendar-weekdays").textContent).toBe("STQQSSD");
-      // 01/09/2026 é terça: a segunda célula da primeira semana (a primeira é vazia).
       const cells = [...screen.getByTestId("period-calendar-days").children];
       expect(cells[0].textContent).toBe("");
       expect(cells[1]).toBe(day("2026-09-01"));
-      // número puro, sem as marcas "de" / "até"
       expect(day("2026-09-12").textContent).toBe("12");
       expect(day("2026-09-30").textContent).toBe("30");
-      // início e fim em azul cheio com o canto arredondado só do lado de fora; o meio em azul claro
       expect(day("2026-09-12").style.background).toBe("rgb(37, 99, 235)");
       expect(day("2026-09-12").style.borderRadius).toBe("8px 0px 0px 8px");
       expect(day("2026-09-30").style.background).toBe("rgb(37, 99, 235)");
@@ -176,42 +185,136 @@ describe("DashboardPeriodSelector panel", () => {
       expect(day("2026-09-05").style.background).toBe("transparent");
     });
 
-    it("the first tap only marks the start; the second closes the range", () => {
+    it("announces each day in full and hides the one-letter weekday row from screen readers", () => {
+      openCustom();
+      expect(day("2026-09-12")).toHaveAttribute("aria-label", expect.stringMatching(/^12 de setembro de 2026/));
+      expect(screen.getByRole("button", { name: /^1 de setembro de 2026/ })).toBe(day("2026-09-01"));
+      expect(screen.getByTestId("period-calendar-weekdays")).toHaveAttribute("aria-hidden", "true");
+      expect(screen.getByTestId("period-calendar-weekday-names")).toHaveTextContent("segunda-feira");
+    });
+
+    it("taps change only the draft: the footer follows it, nothing is applied until Aplicar", () => {
       const { onPresetChange, onCustomDatesChange } = openCustom();
       fireEvent.click(day("2026-09-03"));
-      expect(onCustomDatesChange).not.toHaveBeenCalled();
-      expect(screen.getByLabelText("Data inicial")).toHaveValue("03/09/2026");
+      expect(start()).toHaveValue("03/09/2026");
+      expect(end()).toHaveValue("");
       fireEvent.click(day("2026-09-10"));
+      expect(footer()).toHaveTextContent("8 dias · encerrado · saldo em 10/09");
+      expect(onPresetChange).not.toHaveBeenCalled();
+      expect(onCustomDatesChange).not.toHaveBeenCalled();
+      fireEvent.click(apply());
       expect(onPresetChange).toHaveBeenCalledWith("personalizado");
       expect(onCustomDatesChange).toHaveBeenCalledWith({ start: "2026-09-03", end: "2026-09-10" });
+      expect(screen.queryByRole("tab", { name: "Predefinido" })).toBeNull();
+    });
+
+    it("Aplicar stays off until there is a start and an end", () => {
+      openCustom();
+      expect(apply()).toBeEnabled();
+      fireEvent.click(day("2026-09-03"));
+      expect(apply()).toBeDisabled();
+      fireEvent.click(day("2026-09-10"));
+      expect(apply()).toBeEnabled();
+    });
+
+    it("Aplicar with nothing changed only closes: 'Este mês' does not turn into a fixed range", () => {
+      const { onPresetChange, onCustomDatesChange } = setup();
+      fireEvent.click(trigger());
+      fireEvent.click(screen.getByRole("tab", { name: "Personalizado" }));
+      fireEvent.click(apply());
+      expect(onPresetChange).not.toHaveBeenCalled();
+      expect(onCustomDatesChange).not.toHaveBeenCalled();
+      expect(screen.queryByRole("tab", { name: "Predefinido" })).toBeNull();
     });
 
     it("a second tap before the first swaps them", () => {
       const { onCustomDatesChange } = openCustom();
       fireEvent.click(day("2026-09-20"));
       fireEvent.click(day("2026-09-05"));
+      fireEvent.click(apply());
       expect(onCustomDatesChange).toHaveBeenCalledWith({ start: "2026-09-05", end: "2026-09-20" });
     });
 
+    it("closing without Aplicar drops the draft", () => {
+      const { onPresetChange, onCustomDatesChange } = openCustom();
+      fireEvent.click(day("2026-09-03"));
+      fireEvent.click(day("2026-09-10"));
+      fireEvent.keyDown(window, { key: "Escape" });
+      expect(screen.queryByRole("tab", { name: "Predefinido" })).toBeNull();
+      expect(onPresetChange).not.toHaveBeenCalled();
+      expect(onCustomDatesChange).not.toHaveBeenCalled();
+      fireEvent.click(trigger());
+      expect(start()).toHaveValue("12/09/2026");
+      expect(end()).toHaveValue("30/09/2026");
+    });
+
     it("turns future days off", () => {
-      const { onCustomDatesChange } = openCustom({ customStart: "2026-11-10", customEnd: "2026-11-20" });
+      openCustom({ customStart: "2026-11-10", customEnd: "2026-11-20" });
       expect(day("2026-11-28")).toHaveAttribute("aria-disabled", "false");
       expect(day("2026-11-29")).toHaveAttribute("aria-disabled", "true");
       fireEvent.click(day("2026-11-29"));
-      expect(onCustomDatesChange).not.toHaveBeenCalled();
+      expect(end()).toHaveValue("20/11/2026");
     });
 
-    it("commits a typed date on Enter and refuses a future one", () => {
+    it("a typed date also goes to the draft only; a future or impossible one is refused", () => {
       const { onCustomDatesChange } = openCustom();
-      const end = screen.getByLabelText("Data final");
-      fireEvent.change(end, { target: { value: "20/09/2026" } });
-      fireEvent.keyDown(end, { key: "Enter" });
-      expect(onCustomDatesChange).toHaveBeenLastCalledWith({ start: "2026-09-12", end: "2026-09-20" });
-      onCustomDatesChange.mockClear();
-      fireEvent.change(end, { target: { value: "05/12/2026" } });
-      fireEvent.keyDown(end, { key: "Enter" });
+      fireEvent.change(end(), { target: { value: "20/09/2026" } });
+      fireEvent.keyDown(end(), { key: "Enter" });
       expect(onCustomDatesChange).not.toHaveBeenCalled();
-      expect(end).toHaveAttribute("aria-invalid", "true");
+      expect(footer()).toHaveTextContent("9 dias · encerrado · saldo em 20/09");
+      fireEvent.change(end(), { target: { value: "05/12/2026" } });
+      fireEvent.keyDown(end(), { key: "Enter" });
+      expect(end()).toHaveAttribute("aria-invalid", "true");
+      fireEvent.change(end(), { target: { value: "31/02/2026" } });
+      fireEvent.keyDown(end(), { key: "Enter" });
+      expect(end()).toHaveAttribute("aria-invalid", "true");
+      expect(footer()).toHaveTextContent("9 dias · encerrado · saldo em 20/09");
+      fireEvent.click(apply());
+      expect(onCustomDatesChange).toHaveBeenCalledWith({ start: "2026-09-12", end: "2026-09-20" });
+    });
+
+    it("an empty end field that nobody typed in is not shown as an error", () => {
+      openCustom();
+      fireEvent.click(day("2026-09-03"));
+      expect(end()).toHaveValue("");
+      expect(end()).not.toHaveAttribute("aria-invalid");
+    });
+
+    it("typing the start date and pressing Tab leaves the focus on 'Data final'", async () => {
+      const user = userEvent.setup();
+      openCustom();
+      await user.clear(start());
+      await user.type(start(), "05/09/2026");
+      await user.tab();
+      expect(document.activeElement).toBe(end());
+      expect(start()).toHaveValue("05/09/2026");
+      expect(footer()).toHaveTextContent("26 dias · encerrado · saldo em 30/09");
+    });
+
+    it("arrow keys move the focus over the days, across months, and stop at today", async () => {
+      const user = userEvent.setup();
+      openCustom();
+      day("2026-09-12").focus();
+      await user.keyboard("{ArrowRight}");
+      expect(document.activeElement).toBe(day("2026-09-13"));
+      await user.keyboard("{ArrowDown}");
+      expect(document.activeElement).toBe(day("2026-09-20"));
+      await user.keyboard("{ArrowLeft}{ArrowUp}");
+      expect(document.activeElement).toBe(day("2026-09-12"));
+      day("2026-09-30").focus();
+      await user.keyboard("{ArrowRight}");
+      expect(screen.getByTestId("period-calendar-title")).toHaveTextContent("outubro de 2026");
+      expect(document.activeElement).toBe(day("2026-10-01"));
+    });
+
+    it("the keyboard cannot go past today", async () => {
+      const user = userEvent.setup();
+      openCustom({ customStart: "2026-11-10", customEnd: "2026-11-28" });
+      day("2026-11-28").focus();
+      await user.keyboard("{ArrowRight}");
+      expect(document.activeElement).toBe(day("2026-11-28"));
+      await user.keyboard("{ArrowDown}");
+      expect(document.activeElement).toBe(day("2026-11-28"));
     });
   });
 });

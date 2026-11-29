@@ -126,8 +126,17 @@ export function periodLabelFor(presetId, range, todayYmd) {
   return "Período…";
 }
 
-/** Escolher pelas setas sempre dá um intervalo livre: "Este mês" só existe como atalho escolhido. */
-export function selectionForRange(range) {
+/**
+ * Escolher pelas setas sempre dá um intervalo livre ("Este mês" só existe como atalho escolhido).
+ * Chegar ao mês corrente (cortado em hoje) vale como o mês INTEIRO: grava-se o último dia do mês,
+ * e o corte em hoje fica só no que se mostra; amanhã o mesmo registro já vai até o novo hoje e a
+ * consulta é a mesma do atalho "Este mês".
+ */
+export function selectionForRange(range, todayYmd) {
+  const thisMonthStart = `${todayYmd.slice(0, 7)}-01`;
+  if (range.start === thisMonthStart && range.end === todayYmd) {
+    return { presetId: "personalizado", start: range.start, end: toIsoLocalDate(lastDayOfMonth(range.start)) };
+  }
   return { presetId: "personalizado", start: range.start, end: range.end };
 }
 

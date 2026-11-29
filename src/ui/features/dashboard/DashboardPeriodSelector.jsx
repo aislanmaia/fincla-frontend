@@ -12,7 +12,6 @@ import {
 import {
   formatPeriodBadge,
   formatPeriodDates,
-  periodFooterText,
   periodLabelFor,
   presetDisplayRange,
   selectionForRange,
@@ -80,10 +79,11 @@ export function DashboardPeriodSelector({
   const maxYmd = todayYmd ?? todayLocalYmd();
   // O que a pessoa vê: o intervalo cortado em hoje. A janela de DADOS do atalho continua a de
   // `rangeForDashboardPreset` (o ritmo precisa do mês inteiro); isto é só o selo e as setas.
+  const custom = normalizeCustomRange(customStart, customEnd);
   const applied =
-    presetId === "personalizado"
-      ? normalizeCustomRange(customStart, customEnd) ?? presetDisplayRange("este_mes", maxYmd)
-      : presetDisplayRange(presetId, maxYmd);
+    presetId === "personalizado" && custom
+      ? { start: custom.start, end: custom.end > maxYmd ? maxYmd : custom.end }
+      : presetDisplayRange(presetId === "personalizado" ? "este_mes" : presetId, maxYmd);
 
   const rangeBadge = formatPeriodBadge(applied, maxYmd);
   const titleLine = periodLabelFor(presetId, applied, maxYmd);
@@ -92,7 +92,7 @@ export function DashboardPeriodSelector({
   const goToPeriod = (dir) => {
     const next = shiftPeriod(applied, dir, maxYmd);
     if (!next) return;
-    const sel = selectionForRange(next);
+    const sel = selectionForRange(next, maxYmd);
     onPresetChange(sel.presetId);
     onCustomDatesChange({ start: sel.start, end: sel.end });
     setPanelOpen(false);
@@ -159,9 +159,6 @@ export function DashboardPeriodSelector({
     if (!panelOpen) return;
     const onDoc = (e) => {
       const t = e.target;
-      if (t && typeof t.closest === "function") {
-        if (t.closest("[data-fincla-locale-calendar-popover]")) return;
-      }
       if (wrapRef.current?.contains(e.target)) return;
       if (panelRootRef.current?.contains(e.target)) return;
       setPanelOpen(false);
@@ -334,50 +331,16 @@ export function DashboardPeriodSelector({
         Defina o primeiro e o último dia. KPIs, ritmo e categorias usam esse intervalo.
       </p>
       <PeriodRangePicker
-        key={`${applied.start}|${applied.end}`}
         start={applied.start}
         end={applied.end}
-        maxYmd={maxYmd}
-        onChange={({ start, end }) => {
+        todayYmd={maxYmd}
+        onApply={({ start, end }) => {
           onPresetChange("personalizado");
           onCustomDatesChange({ start, end });
+          setPanelOpen(false);
         }}
+        onClose={() => setPanelOpen(false)}
       />
-      <div
-        style={{
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "space-between",
-          gap: 8,
-          paddingTop: 8,
-          borderTop: `1px solid ${T.grayLight}`,
-          fontSize: 12,
-          color: T.inkMid,
-        }}
-      >
-        <span data-testid="period-footer" style={G}>
-          {periodFooterText(applied, maxYmd)}
-        </span>
-        <button
-          type="button"
-          onClick={() => setPanelOpen(false)}
-          style={{
-            ...G,
-            height: 36,
-            padding: "0 14px",
-            border: "none",
-            borderRadius: 9,
-            background: T.ink,
-            color: "#fff",
-            fontSize: 13,
-            fontWeight: 600,
-            cursor: "pointer",
-            WebkitTapHighlightColor: "transparent",
-          }}
-        >
-          Aplicar
-        </button>
-      </div>
     </div>
   );
 
@@ -513,7 +476,7 @@ export function DashboardPeriodSelector({
       ) : null}
       <button
         type="button"
-        aria-label={withArrows ? "Trocar período" : undefined}
+        aria-label={withArrows ? `Trocar período: ${titleLine}, ${rangeBadge}` : undefined}
         aria-expanded={panelOpen}
         aria-haspopup="dialog"
         onClick={() => setPanelOpen((o) => !o)}

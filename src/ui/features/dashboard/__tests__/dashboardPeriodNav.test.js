@@ -109,13 +109,48 @@ describe("periodLabelFor", () => {
 });
 
 describe("selectionForRange", () => {
-  it("never turns a range back into a shortcut: arrows always land on a custom range", () => {
-    expect(selectionForRange({ start: "2026-11-01", end: "2026-11-28" })).toEqual({
-      presetId: "personalizado", start: "2026-11-01", end: "2026-11-28",
+  it("lands on the current month as the WHOLE month, so the next day still reads 'em andamento' to the new today", () => {
+    expect(selectionForRange({ start: "2026-11-01", end: "2026-11-28" }, TODAY)).toEqual({
+      presetId: "personalizado", start: "2026-11-01", end: "2026-11-30",
     });
-    expect(selectionForRange({ start: "2026-09-01", end: "2026-09-30" })).toEqual({
+  });
+  it("keeps every other range as it came", () => {
+    expect(selectionForRange({ start: "2026-09-01", end: "2026-09-30" }, TODAY)).toEqual({
       presetId: "personalizado", start: "2026-09-01", end: "2026-09-30",
     });
+    expect(selectionForRange({ start: "2026-11-10", end: "2026-11-28" }, TODAY)).toEqual({
+      presetId: "personalizado", start: "2026-11-10", end: "2026-11-28",
+    });
+  });
+});
+
+describe("calendar edges of shiftPeriod", () => {
+  it("February 2028 has 29 days; 2027 has 28", () => {
+    expect(shiftPeriod({ start: "2028-03-01", end: "2028-03-31" }, -1, "2028-06-15")).toEqual({ start: "2028-02-01", end: "2028-02-29" });
+    expect(shiftPeriod({ start: "2027-03-01", end: "2027-03-31" }, -1, "2027-06-15")).toEqual({ start: "2027-02-01", end: "2027-02-28" });
+    expect(shiftPeriod({ start: "2028-01-01", end: "2028-01-31" }, 1, "2028-06-15")).toEqual({ start: "2028-02-01", end: "2028-02-29" });
+  });
+  it("walks January back to December of the year before, and December forward to January", () => {
+    expect(shiftPeriod({ start: "2027-01-01", end: "2027-01-31" }, -1, "2027-06-15")).toEqual({ start: "2026-12-01", end: "2026-12-31" });
+    expect(shiftPeriod({ start: "2026-12-01", end: "2026-12-31" }, 1, "2027-06-15")).toEqual({ start: "2027-01-01", end: "2027-01-31" });
+  });
+});
+
+describe("today is the 1st (the new month has a single day)", () => {
+  const FIRST = "2026-12-01";
+  it("'Este mês' shows one day, in progress, with today's balance", () => {
+    const r = presetDisplayRange("este_mes", FIRST);
+    expect(r).toEqual({ start: "2026-12-01", end: "2026-12-01" });
+    expect(formatPeriodBadge(r, FIRST)).toBe("01/12 – 01/12 · em andamento");
+    expect(periodFooterText(r, FIRST)).toBe("1 dia · em andamento · saldo de hoje");
+  });
+  it("the previous month is the whole of November and there is no next one", () => {
+    expect(shiftPeriod({ start: "2026-12-01", end: "2026-12-01" }, -1, FIRST)).toEqual({ start: "2026-11-01", end: "2026-11-30" });
+    expect(shiftPeriod({ start: "2026-12-01", end: "2026-12-01" }, 1, FIRST)).toBeNull();
+  });
+  it("a next range that starts exactly today is allowed (whole month, and days)", () => {
+    expect(shiftPeriod({ start: "2026-11-01", end: "2026-11-30" }, 1, FIRST)).toEqual({ start: "2026-12-01", end: "2026-12-01" });
+    expect(shiftPeriod({ start: "2026-11-20", end: "2026-11-30" }, 1, FIRST)).toEqual({ start: "2026-12-01", end: "2026-12-01" });
   });
 });
 

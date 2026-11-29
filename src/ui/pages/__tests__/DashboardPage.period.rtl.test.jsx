@@ -87,14 +87,14 @@ async function renderDash(props = {}) {
   return view;
 }
 
-const trigger = () => screen.getByRole("button", { name: "Trocar período" });
+const trigger = () => screen.getByRole("button", { name: /^Trocar período/ });
 
 describe("seletor de período na Visão Geral", () => {
   it("fica no cabeçalho, junto da saudação, e a frase de legenda saiu", async () => {
     await renderDash();
     const header = screen.getByTestId("overview-header");
     expect(within(header).getByTestId("overview-greeting")).toBeTruthy();
-    expect(within(header).getByRole("button", { name: "Trocar período" })).toBeTruthy();
+    expect(within(header).getByRole("button", { name: /^Trocar período/ })).toBeTruthy();
     expect(screen.queryByText(/Os cards abaixo usam o período escolhido/)).toBeNull();
   });
 
@@ -118,7 +118,7 @@ describe("seletor de período na Visão Geral", () => {
     expect(trigger()).toHaveTextContent("01/03 – 31/03 · encerrado");
   });
 
-  it("› de volta ao mês corrente: o rótulo vira o nome do mês e a consulta vai só até hoje", async () => {
+  it("› de volta ao mês corrente = o mês inteiro: rótulo 'Abril', selo cortado em hoje, consulta igual à do 'Este mês'", async () => {
     await renderDash();
     fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
     await waitFor(() => expect(trigger()).toHaveTextContent("Março"));
@@ -126,7 +126,58 @@ describe("seletor de período na Visão Geral", () => {
     await waitFor(() => expect(trigger()).toHaveTextContent("Abril"));
     expect(trigger()).not.toHaveTextContent("Este mês");
     expect(trigger()).toHaveTextContent("01/04 – 15/04 · em andamento");
-    await waitFor(() => expect(summaryRequests.at(-1)).toEqual(["2026-04-01", "2026-04-15"]));
+    await waitFor(() => expect(summaryRequests.at(-1)).toEqual(["2026-04-01", "2026-04-30"]));
     expect(screen.getByRole("button", { name: /Próximo período/ })).toBeDisabled();
+  });
+
+  it("no dia seguinte o mês corrente escolhido pelas setas continua 'Abril' e agora vai até o dia 16", async () => {
+    const first = await renderDash();
+    fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
+    await waitFor(() => expect(trigger()).toHaveTextContent("Março"));
+    fireEvent.click(screen.getByRole("button", { name: "Próximo período" }));
+    await waitFor(() => expect(trigger()).toHaveTextContent("Abril"));
+    first.unmount();
+    vi.setSystemTime(new Date(2026, 3, 16, 10, 0, 0));
+    summaryRequests = [];
+    await renderDash();
+    expect(trigger()).toHaveTextContent("Abril");
+    expect(trigger()).toHaveTextContent("01/04 – 16/04 · em andamento");
+    await waitFor(() => expect(summaryRequests.at(-1)).toEqual(["2026-04-01", "2026-04-30"]));
+  });
+
+  it("o Personalizado só muda a tela no Aplicar", async () => {
+    await renderDash();
+    fireEvent.click(trigger());
+    fireEvent.click(screen.getByRole("tab", { name: "Personalizado" }));
+    const before = summaryRequests.length;
+    fireEvent.click(document.querySelector('[data-ymd="2026-04-03"]'));
+    fireEvent.click(document.querySelector('[data-ymd="2026-04-09"]'));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(summaryRequests.length).toBe(before);
+    expect(trigger()).toHaveTextContent("Este mês");
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar" }));
+    await waitFor(() => expect(summaryRequests.at(-1)).toEqual(["2026-04-03", "2026-04-09"]));
+    expect(trigger()).toHaveTextContent("Período…");
+    expect(trigger()).toHaveTextContent("03/04 – 09/04 · encerrado");
+  });
+
+  it("cada organização guarda o próprio período ao trocar de organização", async () => {
+    const view = await renderDash({ organizationId: "org-a" });
+    fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
+    await waitFor(() => expect(trigger()).toHaveTextContent("Março"));
+    const wrap = (id) => (
+      <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
+        <DashboardPage {...baseProps} organizationId={id} />
+      </FinclaPageContext.Provider>
+    );
+    view.rerender(wrap("org-b"));
+    await waitFor(() => expect(trigger()).toHaveTextContent("Este mês"));
+    fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
+    fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
+    await waitFor(() => expect(trigger()).toHaveTextContent("Fevereiro"));
+    view.rerender(wrap("org-a"));
+    await waitFor(() => expect(trigger()).toHaveTextContent("Março"));
+    view.rerender(wrap("org-b"));
+    await waitFor(() => expect(trigger()).toHaveTextContent("Fevereiro"));
   });
 });
