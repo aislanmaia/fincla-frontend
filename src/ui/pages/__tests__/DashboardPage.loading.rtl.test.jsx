@@ -860,3 +860,30 @@ describe("hook de dados: troca de organização sem desmontar (cético M31)", ()
     }
   });
 });
+
+describe("troca de organização na mesma instância (pacote 12)", () => {
+  it("A → B com resposta lenta: em NENHUM render de B aparece número ou texto de A", async () => {
+    serve();
+    const tree = (org) => (
+      <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
+        <DashboardPage {...baseProps} organizationId={org} />
+      </FinclaPageContext.Provider>
+    );
+    const view = render(tree("org-a"));
+    await waitFor(() => expect(screen.getByTestId("overview-saiu")).toHaveTextContent("400"), { timeout: 5000 });
+    await settle(200);
+    const saiuA = screen.getByTestId("overview-saiu").textContent;
+    expect(saiuA).toMatch(/\d/);
+    const seen = [];
+    const obs = new MutationObserver(() => seen.push(document.body.textContent));
+    obs.observe(document.body, { subtree: true, childList: true, characterData: true });
+    serve({ summary: SUMMARY_OTHER, gate: deferred().promise });
+    view.rerender(tree("org-b"));
+    seen.push(document.body.textContent);
+    await settle(300);
+    seen.push(document.body.textContent);
+    obs.disconnect();
+    expect(screen.queryByTestId("overview-saiu")).toBeNull();
+    expect(seen.filter((t) => t.includes(saiuA))).toEqual([]);
+  }, 20000);
+});

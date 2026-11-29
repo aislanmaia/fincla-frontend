@@ -732,7 +732,8 @@ export function useDashboardData({
     orgRef.current = organizationId;
 
     setState((current) => {
-      const base = orgChanged || current.orgId !== organizationId ? { ...EMPTY_STATE, orgId: organizationId } : current;
+      // Outra organização: vale o cache da nova (se houver), senão esqueleto; nada da anterior.
+      const base = orgChanged || current.orgId !== organizationId ? initialState(organizationId, true, start, end, refreshKey, baseCurrency) : current;
       const sameRange = base.dataRange?.start === start && base.dataRange?.end === end;
       return {
         ...base,
@@ -957,7 +958,7 @@ export function useDashboardData({
 
   // Troca de organização sem desmontar: no quadro da troca o estado ainda é o da anterior. Nada dela passa adiante.
   const foreign = Boolean(enabled && organizationId && state.orgId !== organizationId);
-  const view = foreign ? { ...EMPTY_STATE, orgId: organizationId, isLoading: true } : state;
+  const view = foreign ? initialState(organizationId, enabled, dateStart, dateEnd, refreshKey, baseCurrency) : state;
 
   const hasRealData = useMemo(() => {
     return Boolean(view.summary);
