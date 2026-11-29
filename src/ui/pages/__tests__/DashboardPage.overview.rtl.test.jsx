@@ -615,6 +615,16 @@ describe("card principal — Entrou · Saiu · Resultado e a barra da renda", ()
     expectCardPaint("green");
   });
 
+  it("#383: mês sem lançamentos não mostra a barra da renda nem a linha do ritmo", async () => {
+    serve({ summary: { ...defaultSummary(), total_income: 0, total_expenses: 0, balance: 0, total_transactions: 0 } });
+    await renderDash();
+    expect(screen.getByTestId("overview-no-activity")).toBeInTheDocument();
+    expect(screen.queryByTestId("overview-income-bar")).toBeNull();
+    expect(screen.queryByTestId("overview-income-fill")).toBeNull();
+    expect(card().textContent).not.toMatch(/da sua renda/);
+    expect(card().textContent).not.toMatch(/a menos que o previsto|a mais que o previsto/);
+  });
+
   it("o card termina com o link Projeção do mês → e não tem botões de ação no computador", async () => {
     serve({
       summary: summaryWith({ income: 0, expenses: 512.4 }),

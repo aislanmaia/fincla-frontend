@@ -422,7 +422,8 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
   );
   // Durante um carregamento o resumo ainda é do período anterior: não se mede o ritmo com ele.
   const spentKnown = totalsKnown ? exp : null;
-  const pace = dashboardData.isLoading
+  // Sem nenhum lançamento não há gasto para comparar com o previsto (#383): sem ritmo, sem tom.
+  const pace = dashboardData.isLoading || isPeriodWithoutActivity
     ? null
     : periodRhythm({
         spent: spentKnown,

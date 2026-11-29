@@ -172,7 +172,9 @@ export function PeriodStats({ vm }) {
  * até hoje. Sem renda no perfil, o convite para informá-la.
  */
 function IncomeBar({ vm }) {
-  const { fmtAbs, exp, totalsKnown, monthlyIncome, pace, paceTone, periodInOneMonth, onNav } = vm;
+  const { fmtAbs, exp, totalsKnown, monthlyIncome, pace, paceTone, periodInOneMonth, onNav, isPeriodWithoutActivity } = vm;
+  // Período sem lançamentos: a barra "0 de renda" compararia um gasto que não existe (#383).
+  if (isPeriodWithoutActivity) return null;
   if (monthlyIncome === null || monthlyIncome <= 0) {
     return (
       <div data-testid="overview-income-invite" style={{ ...G, fontSize: 14, color: T.inkMid }}>

@@ -68,6 +68,22 @@ export function fmtAxisBR(v, symbol) {
   return String(Math.round(n));
 }
 
+/**
+ * Marcas do eixo X: 1, meio e fim, mais o "hoje" quando ele vale. O "hoje" tem prioridade:
+ * qualquer outra marca cuja caixa de texto encostaria nele (em pixels, não em dias) sai.
+ * Assim o fim (30) continua no eixo com hoje a 2 dias dele, e só cai quando não cabe.
+ */
+export function planXTicks({ count, today, todayIsNow, pxPerDay }) {
+  const base = [...new Set([1, Math.round(count / 2), count])];
+  if (!todayIsNow) return base;
+  const half = (label) => String(label).length * 3.4;
+  const GAP = 6;
+  const fits = (t) => Math.abs(t - today) * pxPerDay >= half("hoje") + half(t) + GAP;
+  const ticks = base.filter((t) => t !== today && fits(t));
+  ticks.push(today);
+  return ticks.sort((a, b) => a - b);
+}
+
 /* ---------- geometria ---------- */
 
 function segmentHitsRect(a, b, r) {

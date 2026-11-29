@@ -53,13 +53,17 @@ const EMPTY_STATE = {
   recurringInPeriod: null,
 };
 
+/** Quantas linhas "Últimas transações" mostra (prancha: 4, em qualquer largura). */
+const RECENT_ROWS = 4;
+const SHORT_MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+/** "2 nov": dia sem zero e mês abreviado, como na prancha. Data pura (AAAA-MM-DD) não passa por fuso. */
 function formatShortDate(value) {
+  const ymd = typeof value === "string" ? /^(\d{4})-(\d{2})-(\d{2})/.exec(value) : null;
+  if (ymd && value.length === 10) return `${Number(ymd[3])} ${SHORT_MONTHS[Number(ymd[2]) - 1]}`;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-  });
+  return `${date.getDate()} ${SHORT_MONTHS[date.getMonth()]}`;
 }
 
 function transactionDayKey(isoDate) {
@@ -481,14 +485,17 @@ function buildRhythmDaily(transactions, summary, startD, D, todayStartMs) {
     1,
   );
 
+  // Centavos preservados: o ponto de hoje tem de ser o mesmo número do card ("Saiu"), e o
+  // arredondamento para o real fica só na hora de escrever o rótulo.
+  const cents = (v) => Math.round(v * 100) / 100;
   const scaledReal = (i) => {
     if (todayIdx < 0 || i > todayIdx) return null;
     const raw = rawCum[i] ?? 0;
-    if (atToday > 0) return Math.round(raw * (targetExpenses / atToday));
+    if (atToday > 0) return cents(raw * (targetExpenses / atToday));
     if (todayIdx >= 0 && targetExpenses > 0) {
-      return Math.round(targetExpenses * ((i + 1) / (todayIdx + 1)));
+      return cents(targetExpenses * ((i + 1) / (todayIdx + 1)));
     }
-    return Math.round(raw);
+    return cents(raw);
   };
 
   const series = [];
@@ -862,7 +869,7 @@ export function useDashboardData({
           summary?.consolidation?.target_currency ?? categoriesResponse.consolidation?.target_currency ?? null,
         rates: [...(summary?.consolidation?.rates ?? []), ...(categoriesResponse.consolidation?.rates ?? [])],
       };
-      const recent = rawTx.slice(0, 5).map(mapTransaction);
+      const recent = rawTx.slice(0, RECENT_ROWS).map(mapTransaction);
       const rhythm = buildRhythmChart(
         rawTx,
         summary,

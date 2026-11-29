@@ -4,7 +4,7 @@ import { CartesianGrid, ComposedChart, Line, ReferenceLine, Tooltip, XAxis, YAxi
 import { RhythmTooltipV4 } from "../moodV4";
 import { T } from "../../tokens";
 import { G, MONEY } from "../../typography";
-import { CHART, DOT_R, expectedByIncome, fmtAxisBR, planRhythmChart } from "./rhythmChartLayout.js";
+import { CHART, DOT_R, expectedByIncome, fmtAxisBR, planRhythmChart, planXTicks } from "./rhythmChartLayout.js";
 import { daysInclusive, parseLocalYmd } from "./dashboardDateRange.js";
 
 /** Cor da linha/bolinha e do balão (mais escuro, para o texto branco) por tom do ritmo. */
@@ -36,6 +36,9 @@ function useElementWidth() {
   }, []);
   return [ref, width];
 }
+
+/** "R$ 2.464" a partir de "R$ 2.464,40": inteiro arredondado, sem ",00" nem centavos. */
+const wholeMoney = (fmt, v) => fmt(Math.round(v)).replace(/[,.]00$/, "");
 
 const fmtDot = (n) => Math.round(n * 10) / 10;
 
@@ -84,16 +87,16 @@ function RhythmChart({ vm, tone, expectedSeries }) {
   const idx = Math.min(Math.max(day, 1), N) - 1;
   const spentV = spentSeries[idx];
   const expectedV = expectedSeries[idx];
-  const spentText = spentV == null ? "" : `Gasto ${fmtAbs(spentV)}`;
-  const expectedText = expectedV == null ? "" : `Previsto ${fmtAbs(expectedV)}`;
+  // Rótulos em reais inteiros, como na prancha ("Gasto R$ 512"); o centavo fica no card e no aria-label.
+  const spentText = spentV == null ? "" : `Gasto ${wholeMoney(fmtAbs, spentV)}`;
+  const expectedText = expectedV == null ? "" : `Previsto ${wholeMoney(fmtAbs, expectedV)}`;
   const plan = planRhythmChart({ width, height, day: idx + 1, spentSeries, expectedSeries, spentText, expectedText });
   const data = rhythmSafe.map((p, i) => ({ dia: p.dia, dayLabel: p.dayLabel, real: spentSeries[i], proj: expectedSeries[i] }));
   const todayIsNow = showTodayMarker && refLabel === "Hoje";
   const todayTick = idx + 1;
-  // 1, meio, hoje e fim; o meio (e qualquer número colado no "hoje") cede lugar a ele.
-  const xTicks = [...new Set([1, Math.round(N / 2), N])].filter((t) => !todayIsNow || t === todayTick || Math.abs(t - todayTick) > 2);
-  if (todayIsNow && !xTicks.includes(todayTick)) xTicks.push(todayTick);
-  xTicks.sort((a, b) => a - b);
+  // 1, meio, hoje e fim; o que encostaria no "hoje" cede lugar a ele.
+  const plotWidth = width - plan.margins.left - plan.margins.right - CHART.yAxisWidth;
+  const xTicks = planXTicks({ count: N, today: todayTick, todayIsNow, pxPerDay: plotWidth / Math.max(N - 1, 1) });
   const verdict = expectedV == null
     ? "sem renda cadastrada para prever"
     : spentV < expectedV ? "abaixo do previsto" : spentV > expectedV ? "acima do previsto" : "no previsto";
