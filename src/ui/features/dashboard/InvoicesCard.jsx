@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { SkelBlock, SkelPhase, SkelText } from "../../components/Skeleton.jsx";
-import { T } from "../../tokens";
+import { SPACE, T } from "../../tokens";
+import { TYPE } from "../../typography";
 import { G, MONEY } from "../../typography";
 import { canMarkPaid, describeEntry, invoiceNavOpts, money, totalText } from "./invoicesView.js";
 import { readShape } from "./dashboardShape.js";
@@ -26,17 +27,18 @@ function Tab({ entry, selected, onPick, mobile }) {
       onClick={onPick}
       style={{
         ...G, flex: mobile ? "none" : undefined, display: "flex", flexDirection: "column", alignItems: "flex-start",
-        justifyContent: mobile ? "center" : undefined, gap: mobile ? 1 : 2, minHeight: mobile ? 48 : 52, padding: pad,
+        justifyContent: mobile ? "center" : undefined, gap: mobile ? 1 : SPACE[2], minHeight: mobile ? 48 : 52, padding: pad,
         border: selected ? `2px solid ${T.ink}` : `1px solid ${T.border}`, borderRadius: 12,
         background: selected ? T.bg : T.surface, color: T.ink, cursor: "pointer", textAlign: "left",
         whiteSpace: mobile ? "nowrap" : undefined, minWidth: 0,
       }}
     >
+      {/* tokens-ok: rótulo do chip no computador, medida da prancha de tela inteira (ESCALA E18: 11, ícone a 5) */}
       <span style={{ display: "flex", alignItems: "center", gap: mobile ? 6 : 5, fontSize: mobile ? 12 : 11, fontWeight: selected || !mobile ? 600 : 500, color: selected ? T.ink : T.inkMid, maxWidth: "100%" }}>
         <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: entry.color, flexShrink: 0 }} />
         <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.name}</span>
       </span>
-      <span style={{ ...MONEY, fontSize: mobile ? 14 : 13, fontWeight: 600, lineHeight: mobile ? 1.2 : undefined, whiteSpace: "nowrap" }}>{money(entry.amount, entry.currency)}</span>
+      <span style={{ ...MONEY, ...(mobile ? { fontSize: 14, fontWeight: 600, lineHeight: 1.2 } : { fontSize: TYPE.chipValue.fontSize, fontWeight: TYPE.chipValue.fontWeight }), whiteSpace: "nowrap" }}>{money(entry.amount, entry.currency)}</span>
     </button>
   );
 }

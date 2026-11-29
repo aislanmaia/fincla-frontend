@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { BottomSheet } from "../../components/BottomSheet.jsx";
 import { SideDrawer } from "../../components/SideDrawer.jsx";
-import { T } from "../../tokens";
+import { SPACE, T } from "../../tokens";
 import { InvoiceDetail } from "./InvoicesCard.jsx";
 import { AdjustBudgetDialog } from "./AdjustBudgetDialog.jsx";
 import { useCategoryBudgetsState } from "./useCategoryBudgets.js";
@@ -49,7 +49,8 @@ export function Headline({ alert, parts = null, fontSize = 14 }) {
 }
 
 // Na folha do celular a prancha usa 11 e 6 px de respiro em cima (a gaveta do computador, 12).
-const SHEET_GROUP_HEADING = { ...G, margin: 0, paddingTop: 6, fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: T.inkLight };
+// tokens-ok: rótulo de grupo da folha do celular, medida da prancha FinalMobile (11/700, 0,06em; não há papel em TYPE)
+const SHEET_GROUP_HEADING = { ...G, margin: 0, paddingTop: SPACE[6], fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: T.inkLight };
 const GROUP_HEADING = { ...G, margin: 0, fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: T.inkLight };
 
 /**

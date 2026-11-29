@@ -73,6 +73,7 @@ function IncomeTip({ text, size = 20, touch = false }) {
         onBlur={() => setOpen(false)}
         style={{ ...G, width: size, height: size, padding: 0, border: `1px solid ${T.borderHov}`, borderRadius: "50%", background: "none", color: T.inkLight, fontSize: 11, fontWeight: 700, cursor: "help", ...(touch ? { position: "relative", ...touchBox(size), border: "none" } : null) }}
       >
+        {/* tokens-ok: círculo do "?" (24 px da prancha) desenhado dentro da caixa de toque de 44 px */}
         {touch ? <span aria-hidden="true" style={{ position: "absolute", left: "50%", top: "50%", width: size, height: size, marginLeft: -size / 2, marginTop: -size / 2, boxSizing: "border-box", border: `1px solid ${T.borderHov}`, borderRadius: "50%", display: "grid", placeItems: "center" }}>?</span> : "?"}
       </button>
       {open ? (

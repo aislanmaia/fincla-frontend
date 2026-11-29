@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { T } from "../../tokens";
+import { SPACE, T } from "../../tokens";
 import { G } from "../../typography";
 import { SkelBlock, SkelPhase, SkelText } from "../../components/Skeleton.jsx";
 import { AlertsDrawer, Headline, LevelChip } from "./AlertsDrawer.jsx";
@@ -21,7 +21,7 @@ import {
 // de toque (`.fincla-press`) é só o fundo da própria caixa (o raio da classe é zerado aqui): a caixa não muda.
 const LINE_STYLE = {};
 const LINE_BUTTON_STYLE = {
-  ...G, display: "flex", alignItems: "center", gap: 10, boxSizing: "content-box", minHeight: 44, width: "100%", margin: 0, padding: 0,
+  ...G, display: "flex", alignItems: "center", gap: SPACE[10], boxSizing: "content-box", minHeight: 44, width: "100%", margin: 0, padding: 0,
   border: "none", borderTop: `1px solid ${T.grayLight}`, borderRadius: 0, cursor: "pointer", textAlign: "left", color: "inherit", fontSize: "inherit",
 };
 
