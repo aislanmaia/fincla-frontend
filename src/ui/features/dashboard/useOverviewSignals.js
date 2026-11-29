@@ -1,8 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { listCreditCards, getCurrentCreditCardInvoice, getCreditCardInvoice } from "../../../api/creditCards";
 import { getOverviewAlerts, pickBudgetNearLimit } from "../../../api/overviewAlerts";
 import { getTransactionsSummary } from "../../../api/transactions";
 import { BUDGETS_CHANGED_EVENT } from "../../../api/budgets";
+import { withInvoiceAlerts } from "./overviewAlertsView.js";
 
 const EMPTY = { budgetAlert: null, alertsResponse: null, incomeToday: null, dueInvoice: null };
 
@@ -18,7 +19,7 @@ const EMPTY = { budgetAlert: null, alertsResponse: null, incomeToday: null, dueI
  *
  * `today` é a data LOCAL ("YYYY-MM-DD"); `refreshKey` sobe a cada transação salva.
  */
-export function useOverviewSignals({ organizationId, enabled = true, today, refreshKey = 0 }) {
+export function useOverviewSignals({ organizationId, enabled = true, today, refreshKey = 0, invoiceEntries = null }) {
   const [state, setState] = useState(EMPTY);
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
@@ -102,5 +103,10 @@ export function useOverviewSignals({ organizationId, enabled = true, today, refr
     return () => window.removeEventListener(BUDGETS_CHANGED_EVENT, reload);
   }, [reload]);
 
-  return { ...state, reload };
+  // "Fatura do X vence em N dias" (#374): montado aqui a partir das faturas do card, na mesma lista.
+  const alertsResponse = useMemo(
+    () => withInvoiceAlerts(state.alertsResponse, invoiceEntries, today),
+    [state.alertsResponse, invoiceEntries, today],
+  );
+  return { ...state, alertsResponse, reload };
 }

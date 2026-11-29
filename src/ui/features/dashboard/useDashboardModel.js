@@ -10,6 +10,7 @@ import { getRecurringProjection } from "../../../api/recurringSeries";
 import { useReservedSummary } from "../goals/useReservedSummary.js";
 import { useAccountsData } from "../accounts/useAccountsData.js";
 import { useOverviewSignals } from "./useOverviewSignals.js";
+import { useInvoicesOverview } from "./useInvoicesOverview.js";
 import {
   balanceTone,
   balancesByCurrency,
@@ -361,11 +362,14 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
   // cada entrada ao dado que a tela já carrega.
   const now = new Date();
   const todayYmd = toIsoLocalDate(now);
+  // Faturas a pagar (#374): o card e o aviso "fatura vence" leem a mesma leitura.
+  const invoices = useInvoicesOverview({ organizationId, enabled: apiDataEnabled, today: todayYmd, refreshKey: transactionsRefreshToken });
   const signals = useOverviewSignals({
     organizationId,
     enabled: apiDataEnabled,
     today: todayYmd,
     refreshKey: transactionsRefreshToken,
+    invoiceEntries: invoices.entries,
   });
   const accountsData = useAccountsData({
     organizationId,
@@ -472,7 +476,7 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     mood, periodBadge, kpiPeriodPhrase,
     balance, showEmptyState,
     // #369
-    now, todayYmd, greeting, signals, accountBalances, reloadAccounts: accountsData.reload, balanceNegative, monthlyIncome, totalsKnown,
+    now, todayYmd, greeting, signals, invoices, accountBalances, reloadAccounts: accountsData.reload, balanceNegative, monthlyIncome, totalsKnown,
     periodHasToday, periodInOneMonth, pace, paceTone, statement, verdict, tone, statementMonth,
   };
 }

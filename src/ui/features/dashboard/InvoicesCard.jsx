@@ -127,7 +127,8 @@ export function InvoicesCard({ vm }) {
   const total = totalText(entries);
   const visible = isMobile ? entries : entries.slice(0, DESKTOP_MAX);
   const hidden = isMobile ? 0 : entries.length - visible.length;
-  const inv = { ...invoices, onPaidChanged: onInvoicePaidChanged };
+  const onPaidChanged = onInvoicePaidChanged ?? (() => { vm.refetch?.(); vm.reloadAccounts?.(); });
+  const inv = { ...invoices, onPaidChanged };
   const pick = (e) => () => setSelectedId(e.cardId);
 
   return (
