@@ -181,7 +181,6 @@ export default function App() {
   const goBack = useCallback((to) => navigate({ to }), [navigate]);
   useEdgeSwipeBack(() => goBack(topConfig.back.to), isMobile && topConfig.kind === "inner");
 
-  const [sidebarOpen, setSidebarOpen] = useState(false);
   const [transactionsListVersion, setTransactionsListVersion] = useState(0);
   const bumpTransactionsList = useCallback(() => {
     setTransactionsListVersion((n) => n + 1);
@@ -645,21 +644,13 @@ export default function App() {
     {/* Shell: ocupa exatamente a viewport e não rola — quem rola é a região
         de conteúdo abaixo. Reset, scrollbars e inputs vivem em `app-shell.css`. */}
     <div style={{ ...G, display:"flex", height:"100dvh", background:T.bg, overflow:"hidden" }}>
-      <Sidebar
-        page={activeSegment} onNav={navTo}
-        isMobile={isMobile}
-        open={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        user={session.user}
-      />
+      {isMobile ? null : <Sidebar page={activeSegment} onNav={navTo} user={session.user} />}
       <div style={{ flex:1, display:"flex", flexDirection:"column", overflow:"hidden", position:"relative" }}>
         {isMobile ? (
           <MobileTopBar config={topConfig} scrollEl={mainEl} onBack={goBack} menuActions={chrome.menu} selection={chrome.selection} />
         ) : (
           <Topbar
             onNew={() => (activeSegment === "transactions" && txAccountScope ? openNewTxFromTransactions() : onNewTransaction(calDay))}
-            isMobile={isMobile}
-            onMenuOpen={() => setSidebarOpen(true)}
             onNav={navTo}
             page={activeSegment}
             user={session.user}

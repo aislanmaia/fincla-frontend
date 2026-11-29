@@ -208,7 +208,6 @@ export function BottomSheet({
         if (prefersReducedMotion()) {
           el.style.transition = "opacity 120ms ease-out";
           el.style.opacity = "0";
-          el.style.transform = "translateY(105%)";
         } else {
           el.style.transition = `transform ${SHEET_SLIDE_MS}ms ${SHEET_EASE}`;
           el.style.transform = "translateY(105%)";

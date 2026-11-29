@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from "react";
-import { Menu, Search, Plus, Bell, ChevronRight } from "lucide-react";
+import { Search, Plus, Bell, ChevronRight } from "lucide-react";
 import { T } from "../tokens";
 import { G } from "../typography";
 import {
@@ -54,7 +54,8 @@ function NotificationsBell() {
   );
 }
 
-export function Topbar({ onNew, isMobile, onMenuOpen, onNav, page: _page, user }) {
+/** Topo do computador. No celular o topo é o `MobileTopBar`. */
+export function Topbar({ onNew, onNav, page: _page, user }) {
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQ, setCmdQ] = useState("");
   const cmdRef = useRef(null);
@@ -104,28 +105,11 @@ export function Topbar({ onNew, isMobile, onMenuOpen, onNav, page: _page, user }
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          padding: isMobile ? "0 16px" : "0 28px",
+          padding: "0 28px",
           flexShrink: 0,
         }}
       >
         <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-          {isMobile && (
-            <button
-              onClick={onMenuOpen}
-              style={{
-                background: "none",
-                border: `1px solid ${T.border}`,
-                borderRadius: 8,
-                padding: "7px 8px",
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-              }}
-            >
-              <Menu size={15} color={T.ink} />
-            </button>
-          )}
-          {!isMobile && (
             <button
               onClick={() => {
                 setCmdOpen(true);
@@ -166,7 +150,6 @@ export function Topbar({ onNew, isMobile, onMenuOpen, onNav, page: _page, user }
                 ⌘K
               </span>
             </button>
-          )}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <button
@@ -180,7 +163,7 @@ export function Topbar({ onNew, isMobile, onMenuOpen, onNav, page: _page, user }
               color: "#fff",
               border: "none",
               borderRadius: 9,
-              padding: isMobile ? "8px 10px" : "9px 16px",
+              padding: "9px 16px",
               fontSize: 13,
               fontWeight: 700,
               cursor: "pointer",
@@ -188,7 +171,7 @@ export function Topbar({ onNew, isMobile, onMenuOpen, onNav, page: _page, user }
             onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.88")}
             onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
           >
-            <Plus size={13} strokeWidth={2.5} /> {isMobile ? "Transação" : "Nova transação"}
+            <Plus size={13} strokeWidth={2.5} /> Nova transação
           </button>
           {/* NotificationsBell fica fora daqui de propósito — ver comentário na definição do componente acima. */}
           <button

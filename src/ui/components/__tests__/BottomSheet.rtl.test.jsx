@@ -103,6 +103,22 @@ describe("<BottomSheet> gestures (P5)", () => {
   });
 });
 
+describe("<BottomSheet> reduced motion", () => {
+  afterEach(() => { delete window.matchMedia; });
+  it("a flick dismiss only fades: the sheet is not thrown off-screen (no displacement)", () => {
+    window.matchMedia = () => ({ matches: true });
+    const { onClose, sheet } = setup();
+    fireEvent.touchStart(screen.getByText("Período"), touch(100));
+    act(() => { vi.advanceTimersByTime(100); });
+    fireEvent.touchMove(document, touch(140));
+    fireEvent.touchEnd(document, touch(140));
+    expect(sheet.style.opacity).toBe("0");
+    expect(sheet.style.transform).not.toBe("translateY(105%)");
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
 describe("<BottomSheet> sizes", () => {
   it("tall fills the screen minus the 47 px top of the device (P8)", () => {
     const { sheet } = setup({ tall: true });
