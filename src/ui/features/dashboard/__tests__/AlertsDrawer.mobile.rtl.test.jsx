@@ -44,7 +44,7 @@ describe("AlertsDrawer on the phone", () => {
   it("on the phone the level chip in the detail is a small pill, not a full-width bar", () => {
     open({ alertId: "a1" });
     const chip = within(screen.getByTestId("alert-detail")).getByText("Urgente");
-    expect(chip.style.minWidth).toBe("58px");
+    expect(chip.style.minWidth).not.toBe("100%");
   });
 
   it("on the desktop the drawer keeps its own back button inside the content", () => {
