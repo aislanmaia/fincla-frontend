@@ -10,7 +10,7 @@ const e2eReady = Boolean(
 
 test.skip(!e2eReady, "Defina TEST_RESET_SECRET, E2E_TEST_OWNER_EMAIL e E2E_TEST_OWNER_PASSWORD.");
 
-/** Nome único para localizar linhas e o card Próximos Débitos */
+/** Nome único para localizar linhas e o card Próximos 14 dias */
 const REC_DESCRIPTION = "E2E Playwright — assinatura teste";
 
 async function openNovaRecorrenciaModal(page: Page) {

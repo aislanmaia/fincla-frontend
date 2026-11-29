@@ -9,7 +9,6 @@ import {
   FAKE_TODAY,
   defaultSummary,
   apiCategory,
-  apiSeries,
   dashboardApi,
 } from "../../../test/fakeDashboardApi.js";
 
@@ -108,35 +107,6 @@ describe("DashboardPage (RTL)", () => {
 });
 
 /**
- * O sintoma que abriu a #88 — "Total · próx. 14 dias" imprimindo R$ NaN — não tinha
- * teste de renderização em lugar nenhum: o fixture fixava `upcomingDebits: []`, e a
- * soma dava zero com ou sem a correção. Uma revisão provou por mutação que reverter
- * o `reduce` mantinha tudo verde.
- *
- * Este caso alimenta os débitos com `value` em STRING, que é como a API entrega
- * (`Decimal`), e prova que o total sai somado — não concatenado.
- */
-describe("DashboardPage — Total dos Próximos Débitos", () => {
-  it("soma os valores em vez de concatenar", async () => {
-    serve({
-      recurringSeries: [
-        apiSeries({ id: "d1", description: "Internet", value: "120.00", next_occurrence: "2026-04-20", category: "Serviços" }),
-        apiSeries({ id: "d2", description: "Energia", value: "310.50", next_occurrence: "2026-04-22", category: "Moradia" }),
-      ],
-    });
-    await renderDash({ organizationId: "org-debitos" });
-    const total = (await screen.findByText(/Total · próx\. 14 dias/i)).parentElement;
-    await waitFor(() => expect(total.textContent).toContain("R$ 430,50"));
-    expect(total.textContent).not.toMatch(/NaN/);
-    // Os dois débitos aparecem, o mais próximo em destaque (ordem por data).
-    const card = total.parentElement;
-    expect(card.textContent.indexOf("Internet")).toBeLessThan(card.textContent.indexOf("Energia"));
-    expect(card).toHaveTextContent("R$ 120,00");
-    expect(card).toHaveTextContent("R$ 310,50");
-  });
-});
-
-/**
  * Issue #87 — no celular o card não pode estourar a largura da tela (scroll horizontal é
  * proibido pelo shell). O card principal vira uma coluna só e cada filho pode encolher
  * (`minWidth: 0`); jsdom não faz layout, então a prova é o que o próprio componente escreveu.
@@ -207,14 +177,16 @@ describe("DashboardPage — gráfico de ritmo e barra antes de a receita do mês
 });
 
 describe("DashboardPage — recarrega a projeção de recorrências depois de uma transação (#264)", () => {
-  it("o token de transação salva relê a projeção", async () => {
+  it("o token de transação salva relê a projeção do PERÍODO (a do card de 14 dias tem o próprio teste)", async () => {
     api.state.projection = [];
     const props = { ...baseProps, organizationId: "org-refresh" };
+    // A projeção do período vai até o fim de abril; a do card "Próximos 14 dias", até 29/04.
+    const periodCalls = () => api.calls.projectionParams.filter((p) => p.date_end === "2026-04-30").length;
     const { rerender } = render(<DashboardPage {...props} transactionsRefreshToken={0} />);
-    await waitFor(() => expect(api.calls.projection).toBeGreaterThan(0));
-    const before = api.calls.projection;
+    await waitFor(() => expect(periodCalls()).toBeGreaterThan(0));
+    await loaded();
+    const before = periodCalls();
     rerender(<DashboardPage {...props} transactionsRefreshToken={1} />);
-    await waitFor(() => expect(api.calls.projection).toBeGreaterThan(before));
+    await waitFor(() => expect(periodCalls()).toBeGreaterThan(before));
   });
 });
-
