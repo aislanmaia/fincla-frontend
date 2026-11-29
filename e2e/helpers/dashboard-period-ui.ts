@@ -68,8 +68,10 @@ export function ymdToBrInput(ymd: string): string {
 }
 
 /**
- * Aba Personalizado: preenche data inicial e final (Enter confirma) e espera o summary.
- * Não fecha o painel — o caller pode dar Escape ou clicar fora.
+ * Aba Personalizado: preenche o RASCUNHO (data inicial e final, Enter confirma cada campo) e
+ * clica em "Aplicar" — só então a Visão Geral consulta o intervalo (#370). O painel fecha sozinho.
+ * Ordem dos campos: início em 2000 (nunca passa do fim), depois o fim, depois o início de verdade,
+ * porque uma ponta digitada que cruza a outra faz as duas trocarem de lugar.
  */
 export async function fillDashboardCustomRange(
   page: Page,
@@ -78,20 +80,29 @@ export async function fillDashboardCustomRange(
 ): Promise<void> {
   await page.getByRole("tab", { name: "Personalizado" }).click();
 
-  const ini = page.getByText("Data inicial", { exact: true }).locator("..");
-  const fim = page.getByText("Data final", { exact: true }).locator("..");
+  const startInput = page.getByLabel("Data inicial", { exact: true });
+  const endInput = page.getByLabel("Data final", { exact: true });
 
-  const startInput = ini.locator('input[placeholder="dd/mm/aaaa"]');
-  const endInput = fim.locator('input[placeholder="dd/mm/aaaa"]');
+  for (const [input, ymd] of [
+    [startInput, "2000-01-01"],
+    [endInput, endYmd],
+    [startInput, startYmd],
+  ] as const) {
+    await input.click();
+    await input.fill(ymdToBrInput(ymd));
+    await input.press("Enter");
+  }
 
-  await startInput.click();
-  await startInput.fill(ymdToBrInput(startYmd));
-  await startInput.press("Enter");
+  const apply = page.getByRole("button", { name: "Aplicar", exact: true });
+  await expect(apply).toBeEnabled();
+  await apply.click();
+  await waitForDashboardSummary(page);
+}
 
-  await endInput.click();
-  await endInput.fill(ymdToBrInput(endYmd));
-  await endInput.press("Enter");
-
+/** Seta ‹ (-1) ou › (+1) ao lado do selo: pula um período do mesmo tamanho, sem abrir o painel. */
+export async function shiftDashboardPeriod(page: Page, dir: -1 | 1): Promise<void> {
+  const name = dir < 0 ? "Período anterior" : "Próximo período";
+  await page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
   await waitForDashboardSummary(page);
 }
 
