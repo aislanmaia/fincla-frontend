@@ -2,9 +2,9 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { readHeight, widthBucket, writeHeight } from "./dashboardShape.js";
 
 const MORPH_MIN_MS = 240;
-const MORPH_MAX_MS = 900;
-/** Velocidade média máxima (px/ms): com a curva do PLANO o pico é ≈ 3× a média; 0,13 px/ms mantém o pico em ~6,5 px por quadro (medido: limite de 8). */
-const MORPH_PX_PER_MS = 0.13;
+const MORPH_MAX_MS = 1000;
+/** Velocidade média máxima (px/ms): com a curva do PLANO o pico é ≈ 3× a média; 0,09 px/ms mantém o pico abaixo de 8 px por quadro (medido). */
+const MORPH_PX_PER_MS = 0.09;
 /** A curva do PLANO (`--mo-panel-ease`), a mesma de gavetas e folhas. */
 const MORPH_EASE = "cubic-bezier(.32,.72,0,1)";
 
@@ -23,7 +23,7 @@ const prefersReducedMotion = () =>
  * Altura de uma seção entre o esqueleto e o dado:
  *  1. lembra a altura FINAL medida (por organização e largura de tela) e o esqueleto seguinte usa como mínimo;
  *  2. sem medida guardada, quando o dado chega maior ou menor que o esqueleto, a altura do contêiner anima do
- *     tamanho do esqueleto ao real (240 ms; mais devagar quanto maior a diferença, até 700 ms, para nenhum quadro andar mais que 8 px) (o que está abaixo desliza em vez de pular); com reduced-motion, sem animação.
+ *     tamanho do esqueleto ao real (240 ms; mais devagar quanto maior a diferença, até 1000 ms, para nenhum quadro andar mais que 8 px) (o que está abaixo desliza em vez de pular); com reduced-motion, sem animação.
  * `sentinel` vai dentro do Card (`display: none`); o Card é o pai dele. `skeleton` = a seção está desenhando o esqueleto.
  */
 export function useSectionHeight(orgId, name, { skeleton, hidden = false }) {

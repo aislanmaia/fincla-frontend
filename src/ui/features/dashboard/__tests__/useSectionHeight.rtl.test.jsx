@@ -32,22 +32,22 @@ function Box({ skeleton, h, hidden = false }) {
 }
 
 describe("useSectionHeight: do tamanho do esqueleto ao tamanho real, sem salto", () => {
-  it("anima a altura do contêiner de 293 px (esqueleto) a 350 px (real) em 438 ms (0,13 px/ms) e solta o estilo no fim", () => {
+  it("anima a altura do contêiner de 293 px (esqueleto) a 350 px (real) em 633 ms (0,09 px/ms) e solta o estilo no fim", () => {
     const { rerender, getByTestId } = render(<Box skeleton h={293} />);
     rerender(<Box skeleton={false} h={350} />);
     const box = getByTestId("box");
-    // 57 px de diferença: a duração acompanha a diferença (≈ 0,13 px/ms) para nenhum quadro andar mais que 8 px
-    expect(box.style.transition).toContain("height 438ms");
+    // 57 px de diferença: a duração acompanha a diferença (≈ 0,09 px/ms) para nenhum quadro andar mais que 8 px
+    expect(box.style.transition).toContain("height 633ms");
     expect(box.style.transition).toContain("cubic-bezier(.32,.72,0,1)");
     expect(box.style.height).toBe("350px");
     expect(box.style.overflow).toBe("hidden");
-    act(() => { vi.advanceTimersByTime(800); });
+    act(() => { vi.advanceTimersByTime(1200); });
     expect(box.style.height).toBe("");
     expect(box.style.transition).toBe("");
     expect(box.style.overflow).toBe("");
   });
 
-  it("diferença pequena: 240 ms; diferença grande: mais devagar, no máximo 700 ms", () => {
+  it("diferença pequena: 240 ms; diferença grande: mais devagar, no máximo 1000 ms", () => {
     const run = (from, to) => {
       cleanup();
       clearMorphMemory();
@@ -56,8 +56,8 @@ describe("useSectionHeight: do tamanho do esqueleto ao tamanho real, sem salto",
       return r.getByTestId("box").style.transition;
     };
     expect(run(300, 320)).toContain("height 240ms");
-    expect(run(300, 370)).toContain("height 538ms");
-    expect(run(100, 900)).toContain("height 900ms");
+    expect(run(300, 370)).toContain("height 778ms");
+    expect(run(100, 900)).toContain("height 1000ms");
   });
 
   it("começa do tamanho do esqueleto: a altura inicial escrita é a do esqueleto", () => {
@@ -93,12 +93,12 @@ describe("useSectionHeight: do tamanho do esqueleto ao tamanho real, sem salto",
 
   it("dois deslizes ao mesmo tempo somam: o segundo é mais lento para o que está abaixo não andar o dobro", () => {
     const a = render(<Box skeleton h={300} />);
-    a.rerender(<Box skeleton={false} h={374} />); // 74 px: 569 ms
+    a.rerender(<Box skeleton={false} h={374} />); // 74 px: 822 ms
     const b = render(<Box skeleton h={293} />);
-    b.rerender(<Box skeleton={false} h={350} />); // 57 px + 74 em curso: 1008 ms, no teto de 900
+    b.rerender(<Box skeleton={false} h={350} />); // 57 px + 74 em curso: 1455 ms, no teto de 1000
     const boxes = document.querySelectorAll("[data-testid=box]");
-    expect(boxes[0].style.transition).toContain("height 569ms");
-    expect(boxes[1].style.transition).toContain("height 900ms");
+    expect(boxes[0].style.transition).toContain("height 822ms");
+    expect(boxes[1].style.transition).toContain("height 1000ms");
   });
 
   it("esqueleto já com a medida certa: nada a animar", () => {
@@ -110,7 +110,7 @@ describe("useSectionHeight: do tamanho do esqueleto ao tamanho real, sem salto",
   it("guarda a altura final medida, por largura, e o esqueleto seguinte usa essa altura como mínimo", () => {
     const { rerender, getByTestId, unmount } = render(<Box skeleton h={293} />);
     rerender(<Box skeleton={false} h={350} />);
-    act(() => { vi.advanceTimersByTime(800); });
+    act(() => { vi.advanceTimersByTime(1200); });
     expect(readHeight("o1", `box:${widthBucket()}`)).toBe(350);
     unmount();
     render(<Box skeleton h={100} />);
