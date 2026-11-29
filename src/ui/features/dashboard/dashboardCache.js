@@ -9,6 +9,7 @@ let cachedOrg = null;
 let currency = null;
 let accounts = null;
 let budgets = null;
+let reserved; // undefined = nunca lida; null = lida e sem reserva (ou falhou)
 
 function scope(orgId) {
   if (cachedOrg !== orgId) {
@@ -17,6 +18,7 @@ function scope(orgId) {
     currency = null;
     accounts = null;
     budgets = null;
+    reserved = undefined;
     cachedOrg = orgId;
   }
 }
@@ -77,7 +79,19 @@ export function writeCachedBudgets(orgId, map) {
   scope(orgId);
   budgets = map;
 }
+/** Reserva das metas da última leitura (`undefined` = nunca lida): ao voltar à tela o saldo não espera por ela. */
+export function readCachedReserved(orgId) {
+  if (!orgId) return undefined;
+  scope(orgId);
+  return reserved;
+}
+export function writeCachedReserved(orgId, value) {
+  if (!orgId) return;
+  scope(orgId);
+  reserved = value;
+}
 export function clearDashboardCache() {
+  reserved = undefined;
   budgets = null;
   accounts = null;
   currency = null;

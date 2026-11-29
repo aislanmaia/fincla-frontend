@@ -63,7 +63,7 @@ export function readHeight(orgId, key) {
 }
 
 export function writeHeight(orgId, key, px) {
-  if (!orgId || !(px > 0)) return;
+  if (!orgId || !(px >= 0)) return;
   try {
     const all = JSON.parse(window.localStorage.getItem(heightKey(orgId)) || "{}") || {};
     if (all[key] === px) return;

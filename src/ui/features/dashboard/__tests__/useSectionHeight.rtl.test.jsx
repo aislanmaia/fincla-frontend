@@ -22,8 +22,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function Box({ skeleton, h, hidden = false }) {
-  const { sentinel, minHeight } = useSectionHeight("o1", "box", { skeleton, hidden });
+function Box({ skeleton, h, hidden = false, name = "box" }) {
+  const { sentinel, minHeight } = useSectionHeight("o1", name, { skeleton, hidden });
   return (
     <div data-testid="box" data-h={h} style={{ minHeight: skeleton ? minHeight : undefined }}>
       {sentinel}
@@ -89,6 +89,14 @@ describe("useSectionHeight: do tamanho do esqueleto ao tamanho real, sem salto",
     const { rerender, getByTestId } = render(<Box skeleton hidden h={293} />);
     rerender(<Box skeleton={false} h={350} />);
     expect(getByTestId("box").style.height).toBe("");
+  });
+
+  it("esqueleto oculto, mas com OUTRA seção já visível: o que está embaixo seria empurrado, então desliza", () => {
+    render(<Box skeleton={false} h={200} name="above" />); // outra seção já mostra conteúdo
+    const b = render(<Box skeleton hidden h={293} name="below" />);
+    b.rerender(<Box skeleton={false} h={350} name="below" />);
+    const boxes = document.querySelectorAll("[data-testid=box]");
+    expect(boxes[1].style.transition).toContain("height 633ms");
   });
 
   it("dois deslizes ao mesmo tempo somam: o segundo é mais lento para o que está abaixo não andar o dobro", () => {

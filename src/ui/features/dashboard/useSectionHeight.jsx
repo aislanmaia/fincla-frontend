@@ -11,9 +11,13 @@ const MORPH_EASE = "cubic-bezier(.32,.72,0,1)";
 /** Deslizes em andamento (fim e diferença): o que se soma ao mesmo tempo anda mais rápido, então a duração conta a soma. */
 const inFlight = [];
 
+/** Seções que estão aparecendo agora (esqueleto visível ou conteúdo): se uma delas está embaixo, o que cresce em cima a empurra. */
+const visibleSections = new Set();
+
 /** Só para testes. */
 export function clearMorphMemory() {
   inFlight.length = 0;
+  visibleSections.clear();
 }
 
 const prefersReducedMotion = () =>
@@ -35,6 +39,7 @@ export function useSectionHeight(orgId, name, { skeleton, hidden = false }) {
   const wasVisible = useRef(false); // o esqueleto chegou a aparecer? (em 'blank' nada se vê, então nada precisa deslizar)
   const morphing = useRef(false);
   const timer = useRef(null);
+  const idRef = useRef(Symbol(name));
   const lastWritten = useRef(0);
 
   const persist = (el) => {
@@ -56,7 +61,8 @@ export function useSectionHeight(orgId, name, { skeleton, hidden = false }) {
     }
     if (wasSkeleton.current) {
       wasSkeleton.current = false;
-      const visible = wasVisible.current;
+      const othersVisible = [...visibleSections].some((id) => id !== idRef.current);
+      const visible = wasVisible.current || othersVisible;
       wasVisible.current = false;
       const natural = el.getBoundingClientRect().height;
       const from = lastSkeletonH.current;
@@ -97,7 +103,20 @@ export function useSectionHeight(orgId, name, { skeleton, hidden = false }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [orgId, key]);
 
-  useEffect(() => () => timer.current && window.clearTimeout(timer.current), []);
+  // Registro de quem aparece: esqueleto visível ou conteúdo.
+  useEffect(() => {
+    const id = idRef.current;
+    if (!skeleton || !hidden) visibleSections.add(id);
+    else visibleSections.delete(id);
+    return undefined;
+  }, [skeleton, hidden]);
+  useEffect(() => {
+    const id = idRef.current;
+    return () => {
+      visibleSections.delete(id);
+      if (timer.current) window.clearTimeout(timer.current);
+    };
+  }, []);
 
   const sentinel = <span ref={ref} hidden aria-hidden="true" style={{ minWidth: 0 }} />;
   return { sentinel, minHeight: minHeight || undefined };

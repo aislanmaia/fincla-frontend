@@ -8,6 +8,7 @@ import { DashboardPage } from "../DashboardPage.jsx";
 import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
 import { useDashboardData } from "../../features/dashboard/useDashboardData.js";
 import { clearDashboardCache } from "../../features/dashboard/dashboardCache.js";
+import { widthBucket, writeHeight } from "../../features/dashboard/dashboardShape.js";
 import {
   FAKE_TODAY,
   apiAccountBalance,
@@ -311,4 +312,60 @@ describe("Tentar de novo: só a parte que falhou", () => {
     expect(screen.queryByTestId("alerts-skeleton")).toBeNull();
     expect(screen.queryByTestId("where-it-went-skeleton")).toBeNull();
   }, 40000);
+});
+
+describe("reserva das metas atrasada", () => {
+  it("o Saldo total fica em esqueleto até a reserva chegar: a divisão não entra depois e empurra o card", async () => {
+    const reserved = deferred();
+    serve({
+      gates: { reserved: reserved.promise },
+      balanceSummary: balanceSummary(5000, { consolidation: { target_currency: "BRL", rates: [], unavailable: null } }),
+      reserved: {
+        totals: [{ currency: "BRL", amount: 400 }],
+        by_account: [{ account_id: "a1", currency: "BRL", amount: 400 }],
+        by_goal: [{ goal_id: "g1", name: "Viagem", currency: "BRL", amount: 400 }],
+      },
+    });
+    renderLogged();
+    await waitFor(() => expect(screen.getByTestId("overview-saiu")).toHaveTextContent("400"), { timeout: 5000 });
+    await settle(500);
+    const saldo = screen.getByTestId("dashboard-headline-saldo-conta");
+    expect(saldo).toHaveAttribute("aria-busy", "true");
+    expect(screen.queryByTestId("overview-balance-BRL")).toBeNull();
+    expect(screen.queryByTestId("goal-reserve-breakdown")).toBeNull();
+    reserved.resolve();
+    await screen.findByTestId("goal-reserve-breakdown");
+    expect(screen.getByTestId("dashboard-headline-saldo-conta")).not.toHaveAttribute("aria-busy");
+    expect(screen.getByTestId("overview-balance-BRL")).toBeTruthy();
+  });
+});
+
+describe("espaço da reserva das metas no esqueleto", () => {
+  it("com a altura da divisão guardada, o esqueleto reserva o mesmo espaço; ao chegar, o espaço dá lugar à divisão", async () => {
+    writeHeight("org-load", `reserve:${widthBucket()}`, 90);
+    const reserved = deferred();
+    serve({
+      gates: { reserved: reserved.promise },
+      balanceSummary: balanceSummary(5000, { consolidation: { target_currency: "BRL", rates: [], unavailable: null } }),
+      reserved: {
+        totals: [{ currency: "BRL", amount: 400 }],
+        by_account: [{ account_id: "a1", currency: "BRL", amount: 400 }],
+        by_goal: [{ goal_id: "g1", name: "Viagem", currency: "BRL", amount: 400 }],
+      },
+    });
+    renderLogged();
+    await waitFor(() => expect(screen.getByTestId("overview-saiu")).toHaveTextContent("400"), { timeout: 5000 });
+    const hole = screen.getByTestId("goal-reserve-placeholder");
+    expect(hole.style.height).toBe("90px");
+    reserved.resolve();
+    await screen.findByTestId("goal-reserve-breakdown");
+    expect(screen.queryByTestId("goal-reserve-placeholder")).toBeNull();
+  });
+
+  it("sem altura guardada (nunca houve divisão), não reserva espaço nenhum", async () => {
+    serve({ gate: undefined });
+    renderLogged();
+    await waitFor(() => expect(screen.getByTestId("overview-saiu")).toHaveTextContent("400"), { timeout: 5000 });
+    expect(screen.queryByTestId("goal-reserve-placeholder")).toBeNull();
+  });
 });

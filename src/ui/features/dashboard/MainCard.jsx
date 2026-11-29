@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Card } from "../../components/primitives";
 import { SkelPhase, SkelText } from "../../components/Skeleton.jsx";
 import { fmtAbs as fmtAbsIn, fmtSgn as fmtSgnIn } from "../../formatters.js";
@@ -11,7 +11,7 @@ import { BALANCE_TONES, RHYTHM_COLORS } from "./overviewTones.js";
 import { AlertsBlock } from "./AlertsCard.jsx";
 import { StatementAction } from "./OverviewHeader.jsx";
 import { useOverviewAction } from "./useOverviewAction.js";
-import { readShape, writeShape } from "./dashboardShape.js";
+import { readHeight, readShape, widthBucket, writeHeight, writeShape } from "./dashboardShape.js";
 import { useSkeletonGate } from "./useSkeletonGate.js";
 import { useSectionHeight } from "./useSectionHeight.jsx";
 
@@ -299,6 +299,19 @@ export function MainCard({ vm }) {
   const balanceGate = useLoadingPhase(vm, "balance");
   const statsGate = useLoadingPhase(vm, "stats");
   const alertsGate = useLoadingPhase(vm, "alerts");
+  // A divisão "disponível × reservado" só existe para quem tem metas: o esqueleto reserva o espaço dela quando
+  // na última visita (nesta largura) ela existia, e a medida é guardada a cada leitura.
+  const shapeOrg = vm.shapeOrgId ?? vm.organizationId;
+  const reserveKey = `reserve:${widthBucket()}`;
+  const reserveH = useMemo(() => readHeight(shapeOrg, reserveKey), [shapeOrg, reserveKey]);
+  const reserveRef = useRef(null);
+  useLayoutEffect(() => {
+    const el = reserveRef.current?.querySelector?.("[data-testid=goal-reserve-breakdown]");
+    if (balanceGate.skeleton || !shapeOrg) return;
+    // marginTop de 10 px faz parte do espaço que ela ocupa
+    if (el) writeHeight(shapeOrg, reserveKey, Math.round(el.getBoundingClientRect().height) + 10);
+    else if (reserve === null || reserve === undefined) writeHeight(shapeOrg, reserveKey, 0);
+  });
   const anySkeleton = overviewGate.skeleton || balanceGate.skeleton || statsGate.skeleton || alertsGate.skeleton;
   const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? vm.organizationId, `main${isMobile ? "-m" : ""}`, { skeleton: anySkeleton, hidden: [overviewGate, balanceGate, statsGate, alertsGate].every((g) => !g.skeleton || g.phase === "blank") });
   const gradient = tone === "neutral" || overviewGate.skeleton ? T.surface : `radial-gradient(120% 160% at 0% 0%, ${colors.gradient} 0%, ${T.surface} 55%)`;
@@ -338,7 +351,13 @@ export function MainCard({ vm }) {
             <AccountsList vm={vm} skeleton={balanceGate.skeleton} />
           </SkelPhase.Provider>
         </div>
-        <GoalReserveBreakdown view={reserve} />
+        <div ref={reserveRef} style={{ display: "contents" }}>
+          {balanceGate.skeleton && reserveH > 0 ? (
+            <div data-testid="goal-reserve-placeholder" aria-hidden="true" style={{ height: reserveH }} />
+          ) : (
+            <GoalReserveBreakdown view={reserve} />
+          )}
+        </div>
         <button
           type="button"
           onClick={() => onNav("planning", { area: "simulator" })}

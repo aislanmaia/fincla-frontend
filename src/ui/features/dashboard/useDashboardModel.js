@@ -2,13 +2,13 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { fmtAbs as fmtAbsIn, fmtSgn as fmtSgnIn } from "../../formatters.js";
 import { sumByCurrency } from "../consultant/consultantCurrency.js";
 import { UNKNOWN_MONEY, baseMoneyFormatters, useBaseCurrencyMoney } from "../../money/useBaseCurrencyMoney.js";
-import { readCachedAccounts, readCachedBaseCurrency, writeCachedAccounts, writeCachedBaseCurrency } from "./dashboardCache.js";
+import { readCachedAccounts, readCachedBaseCurrency, readCachedReserved, writeCachedAccounts, writeCachedBaseCurrency, writeCachedReserved } from "./dashboardCache.js";
 import { MOODS, calcMood } from "../moodV4";
 import { useDashboardData } from "./useDashboardData.js";
 import { linearProjection, periodYardstick } from "./periodYardstick.js";
 import { toAmount, toFiniteNumber } from "../../../api/money";
 import { getRecurringProjection } from "../../../api/recurringSeries";
-import { useReservedSummary } from "../goals/useReservedSummary.js";
+import { useReservedSummaryState } from "../goals/useReservedSummary.js";
 import { useAccountsData } from "../accounts/useAccountsData.js";
 import { useOverviewSignals } from "./useOverviewSignals.js";
 import {
@@ -156,7 +156,14 @@ export function useDashboardModel({
     refreshKey: transactionsRefreshToken,
   });
   // O que está reservado nas metas sai do que dá para gastar (Owner, 2026-11-05).
-  const reservedSummary = useReservedSummary({ organizationId, enabled: apiDataEnabled, refreshKey: transactionsRefreshToken });
+  const liveReserved = useReservedSummaryState({ organizationId, enabled: apiDataEnabled, refreshKey: transactionsRefreshToken });
+  // Ao voltar à tela vale a reserva da última leitura (ou a certeza de que não havia) até a nova chegar.
+  const cachedReserved = apiDataEnabled && !liveReserved.loaded ? readCachedReserved(organizationId) : undefined;
+  const reservedSummary = cachedReserved !== undefined ? cachedReserved : liveReserved.data;
+  const reservedLoaded = liveReserved.loaded || cachedReserved !== undefined;
+  useEffect(() => {
+    if (apiDataEnabled && liveReserved.loaded) writeCachedReserved(organizationId, liveReserved.data);
+  }, [apiDataEnabled, organizationId, liveReserved.loaded, liveReserved.data]);
   const reserve = useMemo(
     () => reserveView(dashboardData.balanceSummary, reservedSummary?.summary, reservedSummary?.includedAccountIds),
     [dashboardData.balanceSummary, reservedSummary],
@@ -510,7 +517,7 @@ export function useDashboardModel({
   const { parts } = dashboardData;
   const waiting = (!organizationId && !sessionSettled) || (apiDataEnabled && money.status === "loading");
   const part = (p) => (waiting ? "loading" : p);
-  const accountsPending = waiting || (apiDataEnabled && (!accountsData.hasLoaded || parts.balance === "loading"));
+  const accountsPending = waiting || (apiDataEnabled && (!accountsData.hasLoaded || parts.balance === "loading" || !reservedLoaded));
   const signalsPending = waiting || !signals.loaded.alerts || !signals.loaded.incomeToday || !signals.loaded.dueInvoice;
   const stats = part(parts.summary);
   const sections = {

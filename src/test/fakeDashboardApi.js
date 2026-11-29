@@ -61,7 +61,7 @@ const unavailable = () => HttpResponse.json({ detail: "fora do ar" }, { status: 
  * @param {number} [overrides.delayMs]        atraso dos endpoints do período (carregando)
  * @param {Promise} [overrides.gate]          promessa que segura TODAS as respostas até ser resolvida (carregamento adiado, sem relógio)
  * @param {Object<string, Promise>} [overrides.gates] idem por endpoint: summary, transactions, categories, recurring,
- *   balance, alerts, org, accounts, cards (o teste resolve cada uma quando quiser)
+ *   balance, alerts, org, accounts, cards, reserved (o teste resolve cada uma quando quiser)
  * @param {Object<string, object>} [overrides.summaryByStart] resumo por `date_start` (troca de período)
  * @param {object} [overrides.consolidation]  `consolidation` do resumo (base e cotações)
  */
@@ -192,9 +192,10 @@ export function dashboardApi(overrides = {}) {
       await hold("cards");
       return HttpResponse.json(state.cards);
     }),
-    http.get("*/v1/goals/reserved", () =>
-      state.reserved === null ? unavailable() : HttpResponse.json(state.reserved),
-    ),
+    http.get("*/v1/goals/reserved", async () => {
+      await hold("reserved");
+      return state.reserved === null ? unavailable() : HttpResponse.json(state.reserved);
+    }),
     http.get("*/v1/accounts", () => HttpResponse.json(state.accounts)),
     // Saldo por conta etc.: fora do escopo — falham como a rede falharia.
     http.get("*", () => unavailable()),
