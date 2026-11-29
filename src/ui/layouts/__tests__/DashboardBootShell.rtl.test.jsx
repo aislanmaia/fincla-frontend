@@ -49,11 +49,17 @@ describe("casca da sessão na Visão Geral", () => {
   it("sem formato guardado (1ª visita), a frase do topo já reserva a linha dela no computador: ela quase sempre existe", () => {
     render(<DashboardBootShell isMobile={false} />);
     expect(screen.getByTestId("overview-statement-skeleton")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Notificações" })).toBeTruthy(); // a barra do computador está aqui (e no celular não)
+    expect(screen.queryByTestId("mobile-top-bar")).toBeNull();
   });
 
   it("no celular não há sidebar fixa, e o esqueleto continua", () => {
     render(<DashboardBootShell isMobile />);
     expect(screen.queryByRole("button", { name: /Relatórios/ })).toBeNull();
+    // o topo do celular é a barra nativa "Início" (título grande da tela, barra compacta ao rolar), nunca a do computador
+    const top = screen.getByTestId("mobile-top-bar");
+    expect(top.textContent).toContain("Início");
+    expect(screen.queryByRole("button", { name: "Notificações" })).toBeNull();
     // a barra de baixo do celular já está no lugar (o app real a mostra)
     expect(screen.getByRole("button", { name: /Início/ })).toBeTruthy();
     // o botão de ação do estado entra no fim do card: o esqueleto já reserva a linha dele (era +48 px na 1ª visita)

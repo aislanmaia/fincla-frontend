@@ -7,6 +7,8 @@ import { DashboardPage } from "../pages/DashboardPage.jsx";
 import { Sidebar } from "./Sidebar.jsx";
 import { Topbar } from "./Topbar.jsx";
 import { BottomTabBar } from "./BottomTabBar.jsx";
+import { MobileTopBar } from "./MobileTopBar.jsx";
+import { mobileTopConfig } from "./mobileRoutes.js";
 import { mainScrollStyle } from "./mainScroll.js";
 import { markBootHandoff } from "./bootRoute.js";
 
@@ -29,7 +31,7 @@ export function DashboardBootShell({ isMobile }) {
         <div data-testid="dashboard-boot-shell" style={{ ...G, display: "flex", height: "100dvh", background: T.bg, overflow: "hidden" }}>
           {isMobile ? null : <Sidebar page="dashboard" onNav={noop} user={null} />}
           <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
-            {isMobile ? null : <Topbar onNew={noop} onNav={noop} page="dashboard" user={null} />}
+            {isMobile ? <MobileTopBar config={mobileTopConfig("/")} scrollEl={null} /> : <Topbar onNew={noop} onNav={noop} page="dashboard" user={null} />}
             <div className="fincla-scroll" style={mainScrollStyle({ selfScrolling: false, ledger: false, fillsHeight: false, isMobile, mobileTop: isMobile ? "large" : null })}>
               <DashboardPage
                 onNav={noop}
