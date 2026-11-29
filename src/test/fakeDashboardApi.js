@@ -88,7 +88,7 @@ export function dashboardApi(overrides = {}) {
     orgDelayMs: 0,
     ...overrides,
   };
-  const calls = { projection: 0, summary: 0, alerts: [], markPaid: [] };
+  const calls = { projection: 0, projectionParams: [], summary: 0, alerts: [], markPaid: [] };
   /** Segura a resposta enquanto o teste não resolver `gate` (todas) ou `gates[nome]` (a deste endpoint). */
   const hold = async (name) => {
     if (state.gate) await state.gate;
@@ -139,8 +139,9 @@ export function dashboardApi(overrides = {}) {
         ...(state.consolidation ? { consolidation: state.consolidation } : {}),
       });
     }),
-    http.get("*/v1/recurring-series/projection", () => {
+    http.get("*/v1/recurring-series/projection", ({ request }) => {
       calls.projection += 1;
+      calls.projectionParams.push(Object.fromEntries(new URL(request.url).searchParams));
       return state.projection === null ? unavailable() : HttpResponse.json({ items: state.projection });
     }),
     http.get("*/v1/recurring-series", async () => {
