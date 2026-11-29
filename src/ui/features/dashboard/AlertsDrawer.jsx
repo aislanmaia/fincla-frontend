@@ -282,7 +282,7 @@ function AlertDetail({ alert, month, actionsReady, onAdjustBudget, onBack, onOpe
           <ChevronLeft size={16} aria-hidden /> Avisos
         </button>
       ) : null}
-      <LevelChip level={alert.level} wide />
+      <LevelChip level={alert.level} wide={showBack} />
       <h3 style={{ ...G, margin: 0, fontSize: 20, fontWeight: 700, color: T.ink }}>
         <Headline alert={alert} />
       </h3>

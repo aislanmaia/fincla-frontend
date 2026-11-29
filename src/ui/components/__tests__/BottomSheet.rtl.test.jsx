@@ -135,6 +135,12 @@ describe("<BottomSheet> native header variants", () => {
     expect(screen.queryByTestId("t-handle")).toBeNull();
   });
 
+  it("with `back`, the content starts below the bar's line (12 px of air), not glued to it", () => {
+    setup({ title: "Aviso", back: { label: "Avisos", onClick: vi.fn() } });
+    const body = screen.getByRole("button", { name: "dentro" }).parentElement;
+    expect(body.style.paddingTop).toBe("12px");
+  });
+
   it("with `back`, the title bar still drags the sheet down", () => {
     const { onClose } = setup({ title: "Aviso", back: { label: "Avisos", onClick: vi.fn() } });
     fireEvent.touchStart(screen.getByRole("heading", { name: "Aviso" }), touch(100));

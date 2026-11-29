@@ -41,6 +41,12 @@ describe("AlertsDrawer on the phone", () => {
     expect(within(sheet).queryByRole("button", { name: "Fechar" })).toBeNull();
   });
 
+  it("on the phone the level chip in the detail is a small pill, not a full-width bar", () => {
+    open({ alertId: "a1" });
+    const chip = within(screen.getByTestId("alert-detail")).getByText("Urgente");
+    expect(chip.style.minWidth).toBe("58px");
+  });
+
   it("on the desktop the drawer keeps its own back button inside the content", () => {
     open({ isMobile: false, alertId: "a1" });
     expect(screen.getByTestId("alert-detail")).toBeTruthy();

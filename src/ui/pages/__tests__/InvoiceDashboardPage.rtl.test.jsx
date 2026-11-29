@@ -16,6 +16,8 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 import { InvoiceDashboardPage } from "../InvoiceDashboardPage.jsx";
+import { MobileTopBar } from "../../layouts/MobileTopBar.jsx";
+import { MobileChromeContext, useMobileChromeStore } from "../../layouts/mobileChrome.js";
 import { InvoiceSummaryTiles, useInvoiceBudgetContext } from "../../features/invoiceDashboard/InvoiceBottomSections.jsx";
 import { SpendingPace } from "../../features/invoiceDashboard/SpendingPace.jsx";
 import { Headline } from "../../features/invoiceDashboard/InvoiceDetailBody.jsx";
@@ -243,6 +245,30 @@ describe("InvoiceDashboardPage — card da fatura", () => {
     mockApi();
     renderPage({ isMobile, onReconcileInvoice: vi.fn() });
     expect((await screen.findByRole("button", { name: "Conciliar fatura" })).style.minHeight).toBe(height);
+  });
+
+  // Celular com o topo nativo (final-topo-celular 3): "‹ Cartões" e o "⋯" são do topo; a trilha da página não existe.
+  it("no celular com o topo nativo: sem trilha 'Cartões ·' na página e 'Conciliar fatura' vai para o ⋯", async () => {
+    mockApi();
+    const user = userEvent.setup();
+    const onReconcileInvoice = vi.fn();
+    function Shell() {
+      const chrome = useMobileChromeStore();
+      return (
+        <MobileChromeContext.Provider value={chrome.api}>
+          <MobileTopBar config={{ kind: "inner", title: "Fatura", back: { label: "Cartões", to: "/cards" } }} scrollEl={null} onBack={vi.fn()} menuActions={chrome.menu} />
+          <InvoiceDashboardPage organizationId={ORG} dataMode="live" isMobile onReconcileInvoice={onReconcileInvoice} />
+        </MobileChromeContext.Provider>
+      );
+    }
+    render(<Shell />);
+    await screen.findByTestId("card-name-label");
+    const page = screen.getByTestId("card-name-label").parentElement;
+    expect(within(page).queryByRole("button", { name: /Cartões/ })).toBeNull();
+    expect(within(page).queryByRole("button", { name: "Conciliar fatura" })).toBeNull();
+    await user.click(screen.getByRole("button", { name: "Mais ações" }));
+    await user.click(screen.getByRole("menuitem", { name: "Conciliar fatura" }));
+    expect(onReconcileInvoice).toHaveBeenCalledWith(CARD_PUBLIC_ID);
   });
 
   it("segue a hierarquia da Direção C com resumos fundamentados e filtro por modalidade", async () => {
