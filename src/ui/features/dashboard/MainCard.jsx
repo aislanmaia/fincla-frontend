@@ -490,7 +490,7 @@ export function MainCard({ vm }) {
           )}
           <AlertsBlock vm={vm} afterLines={mobileAction} />
           {/* Sem o bloco de avisos (lento ou com erro) a ação não some: fica no fim da coluna. */}
-          {alertsGate.skeleton || alertsShown ? null : mobileAction}
+          {alertsShown ? null : mobileAction}
         </div>
       </Card>
     </div>

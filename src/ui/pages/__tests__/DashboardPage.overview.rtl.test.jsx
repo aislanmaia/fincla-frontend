@@ -504,15 +504,16 @@ describe("card principal — veredito, Saldo total e cor", () => {
     await waitFor(() => expect(screen.getByTestId("overview-balance-BRL")).toHaveTextContent("329,91"));
   });
 
-  it("saldo que não veio é '—', nunca zero", async () => {
+  it("saldo que não veio: erro no Saldo total com 'Tentar de novo' (pacote 1) — nunca zero, nunca esqueleto eterno", async () => {
     serve({ orgBalances: null, balanceSummary: null, summary: summaryWith({ income: 5000, expenses: PREVISTO_HOJE - 613 }) });
     render(
       <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
         <DashboardPage {...baseProps} />
       </FinclaPageContext.Provider>,
     );
-    await waitFor(() => expect(screen.getByTestId("dashboard-headline-saldo-conta")).toHaveTextContent("—"));
+    await waitFor(() => expect(within(screen.getByTestId("dashboard-headline-saldo-conta")).getByTestId("section-error")).toBeTruthy(), { timeout: 8000 });
     expect(screen.getByTestId("dashboard-headline-saldo-conta")).not.toHaveTextContent("R$ 0,00");
+    expect(within(screen.getByTestId("dashboard-headline-saldo-conta")).getByRole("button", { name: "Tentar de novo" })).toBeTruthy();
     // Saldo desconhecido não é "Bom": sem etiqueta e card neutro, mesmo com o gasto abaixo do previsto.
     await waitFor(() => expect(screen.getByTestId("overview-entrou")).not.toHaveTextContent("—"));
     expect(screen.queryByTestId("overview-verdict")).toBeNull();
@@ -949,7 +950,7 @@ describe("card principal no celular: ordem e conteúdo da prancha (F-18, F-19)",
     expect(onNewTx).toHaveBeenCalledWith({ tipo: "receita" });
   });
 
-  it("avisos lentos: a ação já está no card antes deles chegarem e passa para baixo das linhas quando chegam", async () => {
+  it("avisos lentos: a ação (que depende deles) espera com o resto da frase — o esqueleto reserva o lugar — e chega DENTRO do bloco de avisos, uma vez só", async () => {
     serve({
       summary: summaryWith({ income: 0, expenses: 512.4 }),
       ...accountsFor([["Conta corrente", -2385.29], ["Poupança", 380]]),
@@ -960,12 +961,11 @@ describe("card principal no celular: ordem e conteúdo da prancha (F-18, F-19)",
         <DashboardPage {...baseProps} {...mobile} />
       </FinclaPageContext.Provider>,
     );
-    await waitFor(() => expect(screen.queryByTestId("overview-balance-BRL")).toBeTruthy());
-    await waitFor(() => expect(screen.queryByTestId("overview-statement-action")).toBeTruthy());
+    await waitFor(() => expect(screen.queryByTestId("overview-saiu")).toBeTruthy(), { timeout: 8000 });
+    // a frase e o botão dependem do que os avisos dizem: não se mostra um e troca depois
     expect(screen.queryByTestId("alerts-card")).toBeNull();
-    expect(screen.getAllByTestId("overview-statement-action")).toHaveLength(1);
-    expect(card().contains(screen.getByTestId("overview-statement-action"))).toBe(true);
-    await screen.findByTestId("alerts-card", {}, { timeout: 3000 });
+    expect(screen.queryByTestId("overview-statement-action")).toBeNull();
+    await screen.findByTestId("alerts-card", {}, { timeout: 5000 });
     await waitFor(() => expect(screen.getByTestId("alerts-card").contains(screen.getByTestId("overview-statement-action"))).toBe(true));
     expect(screen.getAllByTestId("overview-statement-action")).toHaveLength(1);
   });

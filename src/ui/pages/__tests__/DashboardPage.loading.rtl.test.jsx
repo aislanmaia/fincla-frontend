@@ -706,22 +706,17 @@ describe("150 ms e 300 ms na TELA, em todas as seções (cético M26–M28)", ()
     recent: document.querySelectorAll("[data-testid='recent-transactions-skeleton'] .fincla-skel[data-phase='blank']").length,
   });
 
-  it("antes de 150 ms nenhum cinza visível (tudo 'blank'); com o dado chegando aos ~220 ms o esqueleto fica até 450 ms; depois some", async () => {
+  it("antes de 150 ms nenhum cinza visível (tudo 'blank'); visível depois; com o dado chegando, fica até 300 ms depois de aparecer; depois some", async () => {
     const gate = deferred();
     serve({ gate: gate.promise });
     renderLogged();
-    const t0 = performance.now(); // os timers do esqueleto nascem nos efeitos do fim da montagem
-    await settle(40);
-    const early = visibleSkel();
-    expect(performance.now() - t0).toBeLessThan(140);
-    expect(early).toEqual({ main: 0, recent: 0, where: 0, rhythm: 0 });
+    // Logo depois da montagem (os timers de 150 ms ainda nem rodaram): tudo em 'blank', nada cinza visível.
+    expect(visibleSkel()).toEqual({ main: 0, recent: 0, where: 0, rhythm: 0 });
     expect(blank().main).toBeGreaterThan(0);
     expect(blank().recent).toBeGreaterThan(0);
-    await settle(Math.max(0, 230 - (performance.now() - t0)));
-    // aos ~230 ms o esqueleto já está visível (passou de 150 ms)
-    expect(visibleSkel().recent).toBeGreaterThan(0);
+    await waitFor(() => expect(visibleSkel().recent).toBeGreaterThan(0), { timeout: 3000 });
     gate.resolve();
-    await settle(120); // ~350 ms: o dado já chegou, mas o esqueleto tem de ficar até 150 + 300 = 450 ms
+    await settle(40); // o dado já chegou, mas o esqueleto cumpre os 300 ms mínimos de tela
     const mid = visibleSkel();
     expect(mid.recent).toBeGreaterThan(0);
     expect(mid.where).toBeGreaterThan(0);

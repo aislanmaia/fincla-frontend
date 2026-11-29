@@ -62,7 +62,7 @@ function AlertsSkeleton({ vm, phase }) {
             </li>
           ))}
         </ul>
-        {vm.isMobile && readShape(vm.shapeOrgId ?? vm.organizationId).hasAction ? (
+        {vm.isMobile && vm.sections?.overview === "loading" && readShape(vm.shapeOrgId ?? vm.organizationId).hasAction ? (
           <div data-testid="overview-mobile-action-skeleton" aria-hidden="true" style={{ padding: "10px 0" }}><SkelBlock height={44} radius={8} /></div>
         ) : null}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, paddingTop: vm.isMobile ? 8 : 12, borderTop: `1px solid ${T.grayLight}` }}>

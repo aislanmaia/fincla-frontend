@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { listCreditCards, getCurrentCreditCardInvoice, getCreditCardInvoice, markInvoicePaid, unmarkInvoicePaid } from "../../../api/creditCards";
 import { buildEntries, buildRows } from "./invoicesView.js";
+import { readCachedInvoices, writeCachedInvoices } from "./dashboardCache.js";
 
 const NO_ENTRIES = [];
 const LOADING = { status: "loading", entries: NO_ENTRIES, rows: NO_ENTRIES, failedCards: 0 };
@@ -19,7 +20,11 @@ export function useInvoicesOverview({ organizationId, enabled = true, today, ref
   const key = live ? `${organizationId}|${today}` : null;
   // O dado carrega a chave de quem o leu e a chave é conferida NO RENDER: com outra organização (ou outro
   // dia) o que estava em tela não aparece nem por um quadro (padrão do `useCardHubData`).
-  const [stored, setStored] = useState({ key: null, ...LOADING });
+  const [stored, setStored] = useState(() => {
+    // Ao voltar à tela valem as faturas da última leitura (mesmo dia, mesma versão) até a nova chegar.
+    const cached = live ? readCachedInvoices(organizationId, today, refreshKey) : null;
+    return cached ? { key, ...cached } : { key: null, ...LOADING };
+  });
   const state = !live ? IDLE : stored.key === key ? stored : LOADING;
   // "Ocupado" e erro da ação também são DESTA chave org|dia: ao trocar, somem (e uma resposta atrasada da
   // anterior não os escreve).
@@ -35,7 +40,11 @@ export function useInvoicesOverview({ organizationId, enabled = true, today, ref
     let cancelled = false;
     const [ty, tm] = today.split("-").map(Number);
     const prev = tm === 1 ? { y: ty - 1, m: 12 } : { y: ty, m: tm - 1 };
-    const done = (next) => { if (!cancelled) setStored({ key, ...next }); };
+    const done = (next) => {
+      if (cancelled) return;
+      setStored({ key, ...next });
+      if (next.status === "ready") writeCachedInvoices(organizationId, today, { status: "ready", entries: next.entries, rows: next.rows, failedCards: next.failedCards }, refreshKey, organizationId);
+    };
 
     (async () => {
       let cards;

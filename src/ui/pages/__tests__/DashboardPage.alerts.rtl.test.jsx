@@ -624,11 +624,12 @@ describe("aviso de fatura e fonte única das faturas (#374)", () => {
     await new Promise((r) => setTimeout(r, 150));
     expect(screen.queryByText("Nada pede atenção hoje")).toBeNull();
     expect(screen.queryByTestId("alerts-card")).toBeNull();
-    expect(screen.getByTestId("alerts-loading")).toBeInTheDocument();
+    // o esqueleto padrão de carregamento (pacote 1) ocupa o lugar enquanto as faturas não chegam
+    expect(screen.getByTestId("alerts-skeleton")).toHaveAttribute("aria-busy", "true");
     await screen.findByTestId("alerts-card");
     expect(screen.queryByText("Nada pede atenção hoje")).toBeNull();
     expect(invoiceLine()).toEqual(["AtençãoFatura do Principal vence em 5 dias"]);
-    expect(screen.queryByTestId("alerts-loading")).toBeNull();
+    expect(screen.queryByTestId("alerts-skeleton")).toBeNull();
   });
 
   it("se as faturas falham, o bloco aparece mesmo assim (só sem o aviso de fatura)", async () => {

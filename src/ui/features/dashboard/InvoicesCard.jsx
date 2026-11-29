@@ -3,6 +3,7 @@ import { SkelBlock, SkelPhase, SkelText } from "../../components/Skeleton.jsx";
 import { T } from "../../tokens";
 import { G, MONEY } from "../../typography";
 import { canMarkPaid, describeEntry, invoiceNavOpts, money, totalText } from "./invoicesView.js";
+import { readShape } from "./dashboardShape.js";
 import { useSectionHeight } from "./useSectionHeight.jsx";
 import { useSkeletonGate } from "./useSkeletonGate.js";
 
@@ -131,7 +132,8 @@ export function InvoicesCard({ vm }) {
   const entries = invoices?.entries ?? [];
   // Carregando (o espaço já foi reservado pela página porque na última visita havia faturas): esqueleto com a
   // mesma moldura, o mesmo título e a altura guardada; em erro ou sem faturas o card não existe.
-  const loading = invoices?.status === "loading";
+  const expectsInvoices = readShape(vm.shapeOrgId ?? vm.organizationId).invoiceRows > 0;
+  const loading = invoices?.status === "loading" && expectsInvoices;
   const phase = useSkeletonGate(loading, "invoices");
   const skeleton = loading || phase === "blank" || phase === "skeleton";
   const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? vm.organizationId, `invoices${isMobile ? "-m" : ""}`, { skeleton, hidden: phase === "blank", morph: false });

@@ -15,7 +15,7 @@ import { clearShapeStorage } from "./dashboardShape.js";
 const data = new Map();
 const signals = new Map();
 let cachedOrg = null;
-const slots = { currency: null, accounts: null, budgets: null, reserved: null, upcoming: null };
+const slots = { currency: null, accounts: null, budgets: null, reserved: null, upcoming: null, invoices: null };
 
 function scope(orgId) {
   if (cachedOrg !== orgId) {
@@ -91,6 +91,13 @@ export const readCachedUpcoming = (orgId, today, token) => {
   return v && v.today === today ? v.rows : null;
 };
 export const writeCachedUpcoming = (orgId, today, rows, token = 0, dataOrgId = orgId) => writeSlot("upcoming", orgId, dataOrgId, token, { today, rows });
+
+/** Faturas dos cartões da última leitura (do mesmo dia e da mesma versão): o card e os avisos voltam sem esqueleto. */
+export const readCachedInvoices = (orgId, today, token) => {
+  const v = readSlot("invoices", orgId, token);
+  return v && v.today === today ? v.state : null;
+};
+export const writeCachedInvoices = (orgId, today, state, token = 0, dataOrgId = orgId) => writeSlot("invoices", orgId, dataOrgId, token, { today, state });
 
 export function clearDashboardCache() {
   data.clear();
