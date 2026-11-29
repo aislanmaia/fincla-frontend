@@ -32,7 +32,7 @@ function Box({ skeleton, h, hidden = false, name = "box", morph = true }) {
 }
 
 describe("useSectionHeight: do tamanho do esqueleto ao tamanho real, sem salto", () => {
-  it("anima a altura do contêiner de 293 px (esqueleto) a 350 px (real) em 633 ms (1,5 ms por px) e solta o estilo no fim", () => {
+  it("anima a altura do contêiner de 293 px (esqueleto) a 350 px (real) em 286 ms (200 ms + 1,5 ms por px) e solta o estilo no fim", () => {
     const { rerender, getByTestId } = render(<Box skeleton h={293} />);
     rerender(<Box skeleton={false} h={350} />);
     const box = getByTestId("box");
@@ -186,5 +186,22 @@ describe("largura da chave", () => {
   it("390 px e 430 px não dividem a mesma altura guardada", () => {
     const at = (w) => { Object.defineProperty(window, "innerWidth", { configurable: true, value: w }); return widthBucket(); };
     expect(at(390)).not.toBe(at(430));
+  });
+
+  it("a janela mudou de largura sem novo render: o observador guarda a altura na chave da largura de AGORA", () => {
+    const real = window.ResizeObserver;
+    let notify = () => {};
+    window.ResizeObserver = class { constructor(cb) { notify = cb; } observe() {} disconnect() {} };
+    const setWidth = (w) => { Object.defineProperty(window, "innerWidth", { configurable: true, value: w }); return widthBucket(); };
+    try {
+      const w1 = setWidth(1000);
+      render(<Box skeleton={false} h={200} />);
+      const w2 = setWidth(500);
+      act(() => notify([]));
+      expect(readHeight("o1", `box:${w2}`)).toBe(200);
+      expect(readHeight("o1", `box:${w1}`)).not.toBe(200 + 1); // (a chave antiga não é a que recebe a medida nova)
+    } finally {
+      window.ResizeObserver = real;
+    }
   });
 });

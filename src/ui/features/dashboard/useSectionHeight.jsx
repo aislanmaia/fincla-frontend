@@ -38,20 +38,22 @@ export function useSectionHeight(orgId, name, { skeleton, hidden = false, morph 
   const key = `${name}:${widthBucket()}`;
   const minHeight = useMemo(() => readHeight(orgId, key), [orgId, key]);
   const live = useRef({});
-  live.current = { orgId, key, skeleton, hidden, morph };
+  live.current = { orgId, key, name, skeleton, hidden, morph };
   const lastSkeletonH = useRef(0);
   const wasSkeleton = useRef(skeleton);
   const wasVisible = useRef(false); // o esqueleto chegou a aparecer? (em 'blank' nada se vê, então nada precisa deslizar)
   const morphing = useRef(false);
   const timer = useRef(null);
-  const lastWritten = useRef(0);
+  const lastWritten = useRef("");
   const idRef = useRef(Symbol(name));
 
   const persist = (el) => {
-    const { orgId: o, key: k } = live.current;
+    // A largura vale no instante da medida (o observador roda depois de a janela mudar, sem novo render).
+    const { orgId: o, name: n } = live.current;
+    const k = `${n}:${widthBucket()}`;
     const h = Math.round(el.getBoundingClientRect().height);
-    if (o && h > 0 && h !== lastWritten.current) {
-      lastWritten.current = h;
+    if (o && h > 0 && `${k}|${h}` !== lastWritten.current) {
+      lastWritten.current = `${k}|${h}`;
       writeHeight(o, k, h);
     }
   };
