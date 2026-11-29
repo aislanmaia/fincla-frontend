@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, it, expect, vi } 
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setupServer } from "msw/node";
 import { DashboardPage } from "../DashboardPage.jsx";
+import contract from "../../../api/__fixtures__/overview_alerts.example.json";
 import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
 import {
   FAKE_TODAY,
@@ -305,83 +306,68 @@ describe("sem cotação: tom neutro, nada afirmado", () => {
   });
 });
 
-/* Avisos de resultado e de renda (API 12b): `month_result` convertido + `consolidation`, ou `null` +
-   `month_result_by_currency`. Contrato novo OPCIONAL: sem esses campos nada muda. */
-describe("avisos com duas moedas", () => {
-  const RESULT_ALERT = { id: "result_on_track", level: "on_track", type: "result_on_track", category: null, budget: null, trend: null, income: null, on_track_categories: [], on_track_baseline_months: [], largest_transactions: [] };
+/* Avisos de resultado e de renda (API 12b), com o formato REAL da fixture do contrato: com cotação,
+   `month_result` convertido + `consolidation` (o recibo); sem cotação `month_result` é null, vem
+   `month_result_by_currency` e os avisos de dinheiro NÃO disparam. Contrato novo OPCIONAL. */
+describe("avisos com duas moedas (fixture do contrato 12b)", () => {
+  const QUOTED = contract.two_currency_alerts;
+  const UNQUOTED = contract.two_currency_unquoted_alerts;
+  const FIXTURE_RECEIPT = "Convertido com 1 USD = R$ 5,00 (20/11)";
   const figures = (inc, exp, res, cur) => ({ income: money(inc, cur), expenses: money(exp, cur), result: money(res, cur) });
-  /** Abre a lista completa da gaveta ("Ver todos os avisos") e devolve a linha que contém o texto. */
-  const listRow = async (text) => {
+  const extra = (r) => ({ consolidation: r.consolidation, month_result_by_currency: r.month_result_by_currency });
+
+  /** Abre a lista completa da gaveta e a linha que contém o texto. */
+  const openByText = async (text) => {
     fireEvent.click(screen.getByRole("button", { name: /Ver todos os avisos|Ver detalhes/ }));
     const drawer = await screen.findByTestId("alerts-drawer");
-    const matches = within(drawer).getAllByText((_, el) => el.children.length === 0 && el.textContent.includes(text) || (el.tagName === "SPAN" && el.textContent.includes(text)));
-    return matches[0].closest("button, [role=button], li") ?? matches[0];
-  };
-  const openByText = async (text) => {
-    fireEvent.click(await listRow(text));
+    const spans = within(drawer).getAllByText((_, el) => el.tagName === "SPAN" && el.textContent.includes(text));
+    fireEvent.click(spans[0].closest("button, [role=button], li") ?? spans[0]);
     return screen.findByTestId("alert-detail");
   };
 
+  it("gasto acima da renda (só com total convertido): IncomeBody leva o recibo da resposta", async () => {
+    serve({ alerts: QUOTED.alerts, monthResult: QUOTED.month_result, alertsExtra: extra(QUOTED) });
+    await renderDash();
+    const detail = await openByText("Gastos passaram");
+    expect(within(detail).getByTestId("alert-over")).toHaveTextContent("R$ 500");
+    expect(within(detail).getByTestId("alert-receipt")).toHaveTextContent(FIXTURE_RECEIPT);
+  });
+
   it("resultado convertido: ResultBody leva o recibo da resposta", async () => {
-    serve({
-      alerts: [{ ...RESULT_ALERT, result: figures(9200, 4236, 4964, "BRL") }],
-      monthResult: figures(9200, 4236, 4964, "BRL"),
-      alertsExtra: { consolidation: CONSOLIDATION },
-    });
+    const resultado = contract.overview_alerts.alerts.find((a) => a.type === "result_on_track");
+    serve({ alerts: [resultado], monthResult: QUOTED.month_result, alertsExtra: extra(QUOTED) });
     await renderDash();
     const detail = await openByText("Resultado do mês");
-    expect(within(detail).getByTestId("alert-resultado")).toHaveTextContent("R$ 4.964");
-    expect(within(detail).getByTestId("alert-receipt")).toHaveTextContent(RECIBO);
+    expect(within(detail).getByTestId("alert-resultado")).toHaveTextContent("R$ 2.080");
+    expect(within(detail).getByTestId("alert-receipt")).toHaveTextContent(FIXTURE_RECEIPT);
+  });
+
+  it("C, efeito no mês: o resultado de hoje convertido leva o recibo", async () => {
+    const lazer = { id: "budget_exceeded:Lazer:BRL", level: "urgent", type: "budget_exceeded", category: { tag_id: "t1", name: "Lazer", color: null }, budget: { limit: money(300, "BRL"), spent: money(440, "BRL"), remaining: money(-140, "BRL"), over_by: money(140, "BRL"), usage_percent: 146, days_remaining: 10, per_day: null, average: null, transaction_count: 3, result_without_overage: money(-4360, "BRL") } };
+    serve({ alerts: [lazer], monthResult: QUOTED.month_result, alertsExtra: extra(QUOTED) });
+    await renderDash();
+    const detail = await openByText("Lazer passou");
+    expect(within(detail).getByTestId("alert-effect-today")).toHaveTextContent("−R$ 4.500,00");
+    expect(within(detail).getByTestId("alert-receipt")).toHaveTextContent(FIXTURE_RECEIPT);
+  });
+
+  it("sem cotação (exemplo do contrato): nenhum aviso de dinheiro, nenhum recibo, nenhum zero", async () => {
+    serve({ alerts: UNQUOTED.alerts, monthResult: UNQUOTED.month_result, alertsExtra: extra(UNQUOTED) });
+    await renderDash();
+    fireEvent.click(screen.getByRole("button", { name: /Ver todos os avisos|Ver detalhes/ }));
+    const drawer = await screen.findByTestId("alerts-drawer");
+    expect(drawer).not.toHaveTextContent("Resultado do mês");
+    expect(drawer).not.toHaveTextContent("Gastos passaram");
+    expect(within(drawer).queryByTestId("alert-receipt")).toBeNull();
+    expect(drawer).not.toHaveTextContent("R$ 0");
   });
 
   it("uma moeda só (contrato atual, sem consolidation): nada muda e não há recibo", async () => {
-    serve({ alerts: [{ ...RESULT_ALERT, result: figures(6500, 4420, 2080, "BRL") }], monthResult: figures(6500, 4420, 2080, "BRL") });
+    const resultado = contract.overview_alerts.alerts.find((a) => a.type === "result_on_track");
+    serve({ alerts: [resultado], monthResult: contract.overview_alerts.month_result });
     await renderDash();
     const detail = await openByText("Resultado do mês");
     expect(within(detail).getByTestId("alert-resultado")).toHaveTextContent("R$ 2.080");
     expect(within(detail).queryByTestId("alert-receipt")).toBeNull();
-  });
-
-  it("sem cotação: a linha e o detalhe mostram as moedas lado a lado, nunca só a base", async () => {
-    serve({
-      alerts: [{ ...RESULT_ALERT, result: null }],
-      monthResult: null,
-      alertsExtra: {
-        consolidation: SEM_COTACAO,
-        month_result_by_currency: [figures(4800, 3136, 1664, "BRL"), figures(800, 200, 600, "USD")],
-      },
-    });
-    await renderDash();
-    expect(norm(await listRow("Resultado do mês"))).toContain("Resultado do mês R$ 1.664 + US$ 600");
-    fireEvent.click(await listRow("Resultado do mês"));
-    const detail = await screen.findByTestId("alert-detail");
-    expect(within(detail).getByTestId("alert-entrou")).toHaveTextContent("R$ 4.800 + US$ 800");
-    expect(within(detail).getByTestId("alert-saiu")).toHaveTextContent("R$ 3.136 + US$ 200");
-    expect(within(detail).getByTestId("alert-resultado")).toHaveTextContent("R$ 1.664 + US$ 600");
-    expect(within(detail).queryByTestId("alert-receipt")).toBeNull();
-    expect(detail).not.toHaveTextContent("R$ 0");
-  });
-
-  it("gasto acima da renda (só com total convertido): IncomeBody leva o recibo", async () => {
-    serve({
-      alerts: [{ id: "spending_above_income", level: "urgent", type: "spending_above_income", category: null, budget: null, income: { declared_monthly_income: money(4000, "BRL"), spent: money(4236, "BRL"), over_by: money(236, "BRL") } }],
-      alertsExtra: { consolidation: CONSOLIDATION },
-    });
-    await renderDash();
-    const detail = await openByText("Gastos passaram");
-    expect(within(detail).getByTestId("alert-over")).toHaveTextContent("R$ 236");
-    expect(within(detail).getByTestId("alert-receipt")).toHaveTextContent(RECIBO);
-  });
-
-  it("C, efeito no mês: o resultado de hoje convertido leva o recibo", async () => {
-    serve({
-      alerts: [{ id: "budget_exceeded:Lazer:BRL", level: "urgent", type: "budget_exceeded", category: { tag_id: "t1", name: "Lazer", color: null }, budget: { limit: money(300, "BRL"), spent: money(440, "BRL"), remaining: money(-140, "BRL"), over_by: money(140, "BRL"), usage_percent: 146, days_remaining: 10, per_day: null, average: null, transaction_count: 3, result_without_overage: money(5104, "BRL") } }],
-      monthResult: figures(9200, 4236, 4964, "BRL"),
-      alertsExtra: { consolidation: CONSOLIDATION },
-    });
-    await renderDash();
-    const detail = await openByText("Lazer passou");
-    expect(within(detail).getByTestId("alert-effect-today")).toHaveTextContent("+R$ 4.964,00");
-    expect(within(detail).getByTestId("alert-receipt")).toHaveTextContent(RECIBO);
   });
 });

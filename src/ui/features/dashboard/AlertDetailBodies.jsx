@@ -10,8 +10,6 @@ import {
   moneyRound,
   moneySigned,
   alertReceipt,
-  resultsByCurrency,
-  sideBySideWhole,
   moneyText,
   shortDate,
   signedWhole,
@@ -253,18 +251,7 @@ export function IncomeBody({ alert }) {
 
 export function ResultBody({ alert }) {
   const r = alert.result;
-  if (!r) {
-    // Sem cotação: cada moeda ao lado da outra (nunca só a base, nunca zero).
-    const split = resultsByCurrency(alert.result_by_currency);
-    if (split.length < 2) return null;
-    return (
-      <Figures columns={3}>
-        <Figure label="Entrou" value={sideBySideWhole(split, (i) => i.income)} testId="alert-entrou" />
-        <Figure label="Saiu" value={sideBySideWhole(split, (i) => i.expenses)} testId="alert-saiu" />
-        <Figure label="Resultado" value={sideBySideWhole(split, (i) => i.result, { signed: true })} color={T.ink} testId="alert-resultado" />
-      </Figures>
-    );
-  }
+  if (!r) return null;
   return (
     <>
       <Figures columns={3}>

@@ -31,48 +31,26 @@ export const wholeIn = (value, currency) => (Number.isFinite(value) && currency 
 export const moneySigned = (money) => (money && Number.isFinite(num(money)) ? fmtSgn(num(money), money.currency) : ABSENT);
 const percentText = (value) => (Number.isFinite(value) ? `${Math.round(value)}%` : ABSENT);
 
-/**
- * Moedas lado a lado (API 12b, sem cotação): `month_result_by_currency` = uma entrada por moeda, cada uma com
- * `income`, `expenses` e `result` (dinheiro canônico). `[]` se vier ausente ou malformado.
- * @returns {{ currency: string, income: number, expenses: number, result: number }[]}
- */
-export function resultsByCurrency(list) {
-  if (!Array.isArray(list)) return [];
-  const out = [];
-  for (const e of list) {
-    const income = num(e?.income);
-    const expenses = num(e?.expenses);
-    const result = num(e?.result);
-    const currency = e?.result?.currency;
-    if (!currency || ![income, expenses, result].every(Number.isFinite)) return [];
-    out.push({ currency, income, expenses, result });
-  }
-  return out;
-}
-
-/** "R$ 1.664 + US$ 600": cada moeda escrita pelo seu símbolo, redondas, unidas por " + " (nunca somadas). */
-export const sideBySideWhole = (items, pick, { signed = false } = {}) =>
-  items.map((i) => (signed && pick(i) < 0 ? signedWhole(pick(i), i.currency) : wholeIn(pick(i), i.currency))).join(" + ");
-
 /** O recibo da conversão que produziu os números do aviso (`null` se nada foi convertido). */
 export const alertReceipt = (alert) => consolidationReceipt(alert?.consolidation);
 
 const MONEY_ALERT_TYPES = new Set(["result_on_track", "spending_above_income", "budget_exceeded"]);
 
 /**
- * Leva para dentro de cada aviso de dinheiro o que a resposta traz FORA dele (API 12b): o recibo (`consolidation`)
- * e as moedas lado a lado (`month_result_by_currency`). Contrato opcional: sem esses campos a resposta sai como veio.
+ * Leva para dentro de cada aviso de dinheiro o recibo que a resposta traz FORA dele (`consolidation`, API 12b).
+ * Sem cotação a API não dispara `result_on_track` nem `spending_above_income` (e manda `month_result: null` com
+ * `month_result_by_currency`), então não há aviso para escrever lado a lado. Contrato opcional: sem o campo a
+ * resposta sai como veio.
  */
 export function withMoneyContext(response) {
   if (!response) return response;
   const consolidation = response.consolidation ?? null;
-  const byCurrency = response.month_result_by_currency ?? null;
-  if (!consolidation && !byCurrency) return response;
+  if (!consolidation) return response;
   return {
     ...response,
     alerts: (response.alerts ?? []).map((a) =>
       MONEY_ALERT_TYPES.has(a.type)
-        ? { ...a, consolidation: a.consolidation ?? consolidation, result_by_currency: a.result_by_currency ?? byCurrency }
+        ? { ...a, consolidation: a.consolidation ?? consolidation }
         : a,
     ),
     month_result: response.month_result ? { ...response.month_result, consolidation } : response.month_result,
@@ -145,9 +123,6 @@ export function alertHeadline(alert) {
       return [{ text: "Nenhuma receita neste mês até agora" }];
     case "result_on_track": {
       const r = alert.result?.result;
-      // Sem total convertido (sem cotação) as moedas ficam lado a lado; nunca só a fatia da base.
-      const split = r ? [] : resultsByCurrency(alert.result_by_currency);
-      if (split.length > 1) return [{ text: "Resultado do mês " }, { text: sideBySideWhole(split, (i) => i.result, { signed: true }), bold: true }];
       return [{ text: "Resultado do mês " }, { text: r && Number.isFinite(num(r)) ? fmtSgn(Math.round(num(r)), r.currency).replace(/,0+$/, "") : ABSENT, bold: true }];
     }
     case "categories_on_track": {
