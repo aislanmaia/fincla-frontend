@@ -44,10 +44,13 @@ function useDialogKeys(ref, onEscape) {
   }, [ref]);
 }
 
-/** Texto do campo para um valor, nas casas da moeda ("600,00"; iene: "150.000"). */
+/** Texto do campo para um valor: inteiro sem centavos ("600"), com centavos só quando houver ("577,50"). */
 function amountText(value, currency) {
   const places = currency ? currencyInfo(currency).decimalPlaces : 2;
-  return Number(value).toLocaleString("pt-BR", { minimumFractionDigits: places, maximumFractionDigits: places });
+  const n = Number(value);
+  const whole = Math.round(n * 100) % 100 === 0;
+  const digits = whole ? 0 : places;
+  return n.toLocaleString("pt-BR", { minimumFractionDigits: digits, maximumFractionDigits: digits });
 }
 
 /**

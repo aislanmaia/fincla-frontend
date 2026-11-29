@@ -182,7 +182,7 @@ describe("Ajustar orçamento a partir do aviso", () => {
     const dialog = await openAdjust();
     expect(norm(dialog)).toContain("Hoje: R$ 600 por mês · gasto em abril: R$ 516");
     expect(within(dialog).getByRole("button", { name: "Sua média: R$ 577" })).toBeInTheDocument();
-    expect(within(dialog).getByLabelText("Novo limite mensal")).toHaveValue("600,00");
+    expect(within(dialog).getByLabelText("Novo limite mensal")).toHaveValue("600");
     expect(within(dialog).getByRole("button", { name: "Salvar" })).toBeEnabled();
     expect(within(dialog).getAllByRole("radio").map((r) => r.closest("label").textContent)).toEqual(["Só abril", "Abril em diante"]);
     expect(within(dialog).getByRole("radio", { name: "Só abril" })).toBeChecked();
@@ -226,10 +226,25 @@ describe("Ajustar orçamento a partir do aviso", () => {
     await renderDash();
     const dialog = await openAdjust();
     fireEvent.click(within(dialog).getByRole("button", { name: "Sua média: R$ 577" }));
-    expect(within(dialog).getByLabelText("Novo limite mensal")).toHaveValue("577,00");
+    expect(within(dialog).getByLabelText("Novo limite mensal")).toHaveValue("577");
     fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: ADJUST })).toBeNull());
     expect(log.filter((l) => l.call === "PUT month-limit").map((l) => l.body)).toEqual([{ amount: 577 }]);
+  });
+
+  it("média com centavos preenche com centavos ('577,50') e o PUT sai com 577.5", async () => {
+    const { log } = serve();
+    server.use(http.get("*/v1/overview/alerts", () => HttpResponse.json({
+      organization_id: "org", as_of_date: "2026-04-15", period_start: "2026-04-01", period_end: "2026-04-30", days_remaining: 16,
+      alerts: [{ ...LAZER, budget: { ...LAZER.budget, average: money(577.5) } }], counts: { urgent: 0, attention: 1, on_track: 0 }, highest_budget_usage_percent: 86,
+    })));
+    await renderDash();
+    const dialog = await openAdjust();
+    fireEvent.click(within(dialog).getByRole("button", { name: /Sua média/ }));
+    expect(within(dialog).getByLabelText("Novo limite mensal")).toHaveValue("577,50");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: ADJUST })).toBeNull());
+    expect(log.filter((l) => l.call === "PUT month-limit").map((l) => l.body)).toEqual([{ amount: 577.5 }]);
   });
 
   it("sem média no aviso a pílula não aparece", async () => {
@@ -366,7 +381,7 @@ describe("ajuste do mês já ativo e 'daqui em diante'", () => {
     const { log, state } = serve({ activeMonthLimit: 400 });
     await renderDash();
     const dialog = await openAdjust();
-    expect(within(dialog).getByLabelText("Novo limite mensal")).toHaveValue("400,00");
+    expect(within(dialog).getByLabelText("Novo limite mensal")).toHaveValue("400");
     writeLimit(dialog, "600");
     fireEvent.click(within(dialog).getByRole("radio", { name: "Abril em diante" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
