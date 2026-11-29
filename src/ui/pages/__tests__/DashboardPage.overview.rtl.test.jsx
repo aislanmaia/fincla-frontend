@@ -625,6 +625,15 @@ describe("card principal — Entrou · Saiu · Resultado e a barra da renda", ()
     expect(card().textContent).not.toMatch(/a menos que o previsto|a mais que o previsto/);
   });
 
+  it("#383: sem renda no perfil, o convite 'Informe sua renda' continua no mês sem lançamentos; barra e ritmo não", async () => {
+    serve({ summary: { ...defaultSummary(), total_income: 0, total_expenses: 0, balance: 0, total_transactions: 0 } });
+    await renderDash({ declaredMonthlyIncome: null });
+    expect(screen.getByTestId("overview-no-activity")).toBeInTheDocument();
+    expect(screen.getByTestId("overview-income-invite")).toHaveTextContent("Informe sua renda");
+    expect(screen.queryByTestId("overview-income-bar")).toBeNull();
+    expect(card().textContent).not.toMatch(/a menos que o previsto|a mais que o previsto/);
+  });
+
   it("o card termina com o link Projeção do mês → e não tem botões de ação no computador", async () => {
     serve({
       summary: summaryWith({ income: 0, expenses: 512.4 }),

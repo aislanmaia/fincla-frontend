@@ -8,11 +8,13 @@ import { G, MONEY } from "../../typography";
 /** Seção "últimas transações". */
 export function RecentTransactionsSection({ vm }) {
   const { fmtRowSgn, recentTransactions, isMobile, onNav, onNewTx } = vm;
+  const sideX = isMobile ? 18 : 22;
+  const avatar = isMobile ? 32 : 34;
   return (
-    <Card data-testid="recent-transactions" style={{ overflow: "hidden" }}>
-      <div style={{ padding: "16px 20px 12px", display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: `1px solid ${T.border}` }}>
-        <span style={{ ...G, fontSize: 14, fontWeight: 700, color: T.ink }}>Últimas transações</span>
-        <button onClick={() => onNav("transactions")} style={{ ...G, display: "flex", alignItems: "center", gap: 4, background: "none", border: "none", fontSize: 12, fontWeight: 600, color: T.blue, cursor: "pointer" }}>
+    <Card data-testid="recent-transactions" style={{ overflow: "hidden", padding: isMobile ? "6px 0" : "8px 0 4px", borderRadius: 16 }}>
+      <div data-testid="recent-tx-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: isMobile ? "10px 18px 6px" : "12px 22px 8px" }}>
+        <h2 style={{ ...G, margin: 0, fontSize: isMobile ? 15 : 16, fontWeight: 600, color: T.ink }}>Últimas transações</h2>
+        <button type="button" onClick={() => onNav("transactions")} style={{ ...G, background: "none", border: "none", padding: 0, fontSize: 13, fontWeight: 600, color: T.blue, cursor: "pointer" }}>
           Ver todas
         </button>
       </div>
@@ -27,25 +29,25 @@ export function RecentTransactionsSection({ vm }) {
           onSecondary={() => onNav("transactions")}
         />
       ) : (
-        recentTransactions.map((t, i) => (
-          <div key={t.id} data-testid="recent-tx-row" style={{ display: "flex", alignItems: "center", gap: isMobile ? 8 : 12, padding: isMobile ? "10px 14px" : "12px 20px", borderBottom: i < recentTransactions.length - 1 ? `1px solid ${T.border}` : "none", transition: "background 0.1s" }} onMouseEnter={(e) => (e.currentTarget.style.background = T.surfaceHov)} onMouseLeave={(e) => (e.currentTarget.style.background = "")}>
+        recentTransactions.map((t) => (
+          <div key={t.id} data-testid="recent-tx-row" style={{ display: "flex", alignItems: "center", gap: 12, padding: `${isMobile ? 10 : 12}px ${sideX}px`, borderTop: `1px solid ${T.grayLight}`, minHeight: isMobile ? 44 : undefined, transition: "background 0.1s" }} onMouseEnter={(e) => (e.currentTarget.style.background = T.surfaceHov)} onMouseLeave={(e) => (e.currentTarget.style.background = "")}>
             <div
               data-testid="recent-tx-badge"
               aria-hidden="true"
-              style={{ ...G, position: "relative", width: 34, height: 34, borderRadius: 10, display: "grid", placeItems: "center", flexShrink: 0, overflow: "hidden", fontSize: 13, fontWeight: 700, color: t.catColor }}
+              style={{ ...G, position: "relative", width: avatar, height: avatar, borderRadius: isMobile ? 9 : 10, display: "grid", placeItems: "center", flexShrink: 0, overflow: "hidden", fontSize: isMobile ? 12 : 13, fontWeight: 700, color: t.catColor }}
             >
               {/* Fundo = a própria cor com transparência: vale para qualquer formato de cor, não só #RRGGBB. */}
               <span style={{ position: "absolute", inset: 0, background: t.catColor, opacity: 0.12 }} />
               <span style={{ position: "relative" }}>{t.catInitial}</span>
             </div>
-            <div style={{ flex: 1 }}>
-              <div style={{ ...G, fontSize: 13, fontWeight: 600, color: T.ink, display: "flex", alignItems: "center", gap: 6 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div data-testid="recent-tx-desc" style={{ ...G, fontSize: 14, fontWeight: 600, color: T.ink, display: "flex", alignItems: "center", gap: 6 }}>
                 {t.desc} {t.rec && <Repeat size={10} color={T.blue} />}
                 {t.status === "pendente" && <Badge color={T.amber} bg={T.amberLight}>Pendente</Badge>}
               </div>
-              <div style={{ ...G, fontSize: 11, color: T.inkMid, marginTop: 1 }}>{t.cat} · {t.date}</div>
+              <div data-testid="recent-tx-meta" style={{ ...G, fontSize: 12, color: T.inkGhost }}>{t.cat} · {t.date}</div>
             </div>
-            <div style={{ ...MONEY, fontSize: 14, fontWeight: 700, color: t.val > 0 ? T.green : T.ink }}>
+            <div data-testid="recent-tx-amount" style={{ ...MONEY, fontSize: 14, fontWeight: 600, color: t.val > 0 ? T.green : T.ink }}>
               {fmtRowSgn(t.val, t.currency)}
             </div>
           </div>

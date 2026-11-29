@@ -52,6 +52,9 @@ const EMPTY_STATE = {
   recurringInPeriod: null,
 };
 
+/** Centavos preservados (sem arredondar para o real). */
+const cents = (v) => Math.round(v * 100) / 100;
+
 /** Quantas linhas "Últimas transações" mostra (prancha: 4, em qualquer largura). */
 const RECENT_ROWS = 4;
 const SHORT_MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -485,7 +488,6 @@ function buildRhythmDaily(transactions, summary, startD, D, todayStartMs) {
 
   // Centavos preservados: o ponto de hoje tem de ser o mesmo número do card ("Saiu"), e o
   // arredondamento para o real fica só na hora de escrever o rótulo.
-  const cents = (v) => Math.round(v * 100) / 100;
   const scaledReal = (i) => {
     if (todayIdx < 0 || i > todayIdx) return null;
     const raw = rawCum[i] ?? 0;
@@ -588,11 +590,11 @@ function buildRhythmWeekly(
   const scaledRealBucket = (b) => {
     if (todayBucket < 0 || b > todayBucket) return null;
     const raw = rawCum[b] ?? 0;
-    if (atToday > 0) return Math.round(raw * (targetExpenses / atToday));
+    if (atToday > 0) return cents(raw * (targetExpenses / atToday));
     if (todayBucket >= 0 && targetExpenses > 0) {
-      return Math.round(targetExpenses * ((b + 1) / (todayBucket + 1)));
+      return cents(targetExpenses * ((b + 1) / (todayBucket + 1)));
     }
-    return Math.round(raw);
+    return cents(raw);
   };
 
   const series = [];

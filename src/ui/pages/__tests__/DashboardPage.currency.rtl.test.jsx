@@ -114,7 +114,7 @@ describe("DashboardPage — valores na moeda base da organização (#310)", () =
     expect(screen.getAllByText("US$ 1.630,17").length).toBeGreaterThan(0); // receitas
     expect(screen.getByTestId("y-tick")).toHaveTextContent("US$ 0|2 mil");
     expect(screen.getByTestId("rhythm-tooltip")).toHaveTextContent("US$ 12,50");
-    // O valor do ritmo é dinheiro: casas da moeda, não um inteiro arredondado (QA BUG-04).
+    // O balão do ritmo escreve reais inteiros, como a prancha (F-30), na moeda e no agrupamento da base; os centavos ficam no card e no aria-label do gráfico.
     expect(screen.getByTestId("rhythm-label-spent").textContent).toMatch(/^Gasto US\$ \d{1,3}(\.\d{3})*$/);
     expect(container.textContent).not.toMatch(/R\$/);
   });
@@ -225,7 +225,7 @@ describe("DashboardPage — valores do card com milhar e casas da moeda", () => 
     await vi.waitFor(() => expect(screen.getByTestId("overview-saiu").textContent).toMatch(new RegExp(`^${symbol} 29\\.876,54$`)));
     expect(screen.getByTestId("overview-entrou").textContent).toMatch(new RegExp(`^${symbol} 30\\.000,00$`));
     expect(screen.getByTestId("overview-resultado").textContent).toMatch(new RegExp(`^\\+${symbol} 123,46$`));
-    // O balão do gráfico também escreve as casas da moeda, sem inteiro cru (#372).
+    // O balão do gráfico escreve o valor arredondado para o inteiro, com o símbolo da moeda base (F-30 / #372).
     await vi.waitFor(() => expect(screen.getByTestId("rhythm-label-spent").textContent).toMatch(new RegExp(`^Gasto ${symbol} \\d{1,3}(\\.\\d{3})*$`)));
     expect(screen.getByTestId("rhythm-label-spent").textContent).not.toMatch(/ \d{4,}$/);
   });

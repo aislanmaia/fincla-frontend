@@ -254,4 +254,12 @@ describe("planXTicks — eixo X (1, meio, hoje, fim)", () => {
   it("sem marca de hoje: 1, meio e fim", () => {
     expect(planXTicks({ count: 30, today: 28, todayIsNow: false, pxPerDay: 19 })).toEqual([1, 15, 30]);
   });
+  it("hoje = dia 1: o hoje ocupa o 1, e o fim fica (mês de 31 e de 28 dias)", () => {
+    expect(planXTicks({ count: 31, today: 1, todayIsNow: true, pxPerDay: 19 })).toEqual([1, 16, 31]);
+    expect(planXTicks({ count: 28, today: 1, todayIsNow: true, pxPerDay: 19 })).toEqual([1, 14, 28]);
+  });
+  it("hoje = último dia: o hoje ocupa o fim", () => {
+    expect(planXTicks({ count: 31, today: 31, todayIsNow: true, pxPerDay: 19 })).toEqual([1, 16, 31]);
+    expect(planXTicks({ count: 28, today: 28, todayIsNow: true, pxPerDay: 19 })).toEqual([1, 14, 28]);
+  });
 });

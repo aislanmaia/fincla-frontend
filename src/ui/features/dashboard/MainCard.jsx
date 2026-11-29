@@ -173,8 +173,6 @@ export function PeriodStats({ vm }) {
  */
 function IncomeBar({ vm }) {
   const { fmtAbs, exp, totalsKnown, monthlyIncome, pace, paceTone, periodInOneMonth, onNav, isPeriodWithoutActivity } = vm;
-  // Período sem lançamentos: a barra "0 de renda" compararia um gasto que não existe (#383).
-  if (isPeriodWithoutActivity) return null;
   if (monthlyIncome === null || monthlyIncome <= 0) {
     return (
       <div data-testid="overview-income-invite" style={{ ...G, fontSize: 14, color: T.inkMid }}>
@@ -191,6 +189,8 @@ function IncomeBar({ vm }) {
   }
   // A régua é mensal: um período que cruza meses não tem renda definida.
   if (!periodInOneMonth) return null;
+  // Sem lançamentos a barra "0 de renda" compararia um gasto que não existe (#383); o convite acima fica.
+  if (isPeriodWithoutActivity) return null;
   const periodIncome = pace?.periodIncome ?? monthlyIncome;
   const fillPct = pace && totalsKnown ? Math.min(100, Math.max(0, (exp / periodIncome) * 100)) : 0;
   const markPct = pace ? Math.min(100, Math.max(0, (pace.expected / pace.periodIncome) * 100)) : null;

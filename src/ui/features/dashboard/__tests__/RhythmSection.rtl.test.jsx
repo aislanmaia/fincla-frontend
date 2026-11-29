@@ -121,6 +121,15 @@ describe("RhythmSection — gráfico de ritmo", () => {
     expect(screen.getByTestId("rhythm-label-expected")).toHaveTextContent(/^Previsto R\$ 2\.400$/);
   });
 
+  it.each([
+    [2464.5, "Gasto R$ 2.465"],
+    [2464.49, "Gasto R$ 2.464"],
+    [999.5, "Gasto R$ 1.000"],
+  ])("F-30: arredondamento no ,5 (R$ %s)", async (spent, text) => {
+    await renderDash(spent);
+    expect(screen.getByTestId("rhythm-label-spent").textContent).toBe(text);
+  });
+
   it("F-44: o gasto do gráfico guarda os centavos do card (R$ 1.730,25), não um inteiro arredondado", async () => {
     await renderDash(1730.25);
     expect(screen.getByTestId("rhythm-chart")).toHaveAttribute("aria-label", expect.stringContaining("R$ 1.730,25"));
