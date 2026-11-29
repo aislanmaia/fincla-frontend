@@ -112,6 +112,11 @@ export function isAllClear(response) {
  * Linha positiva do card sem avisos. Só afirma "abaixo de 70%" quando o dado prova;
  * sem orçamentos (`null`) ou com uso entre 70% e o limite de atenção, fica o texto neutro.
  */
+export function positiveHasDetail(response) {
+  const highest = response?.highest_budget_usage_percent;
+  return typeof highest === "number" && highest < 70;
+}
+
 export function positiveText(response) {
   const highest = response?.highest_budget_usage_percent;
   if (typeof highest === "number" && highest < 70) return "Todos os orçamentos abaixo de 70%";
@@ -125,6 +130,51 @@ export function groupByLevel(alerts) {
     heading: LEVEL_HEADING[level],
     items: (alerts ?? []).filter((a) => a.level === level),
   })).filter((g) => g.items.length > 0);
+}
+
+/** Ids das linhas que não são um aviso do servidor (o detalhe delas é montado no FE). */
+export const RHYTHM_ID = "rhythm";
+export const POSITIVE_ID = "positive";
+export const SUMMARY_ID = "ontrack_summary";
+
+/**
+ * A lista da gaveta (final-avisos: "Todos os avisos por nível"). Mostra TUDO o que o card mostra, e toda linha
+ * com detalhe é tocável:
+ * - a linha do ritmo (`rhythm`, do card) vai primeiro no nível dela (`alertId: "rhythm"`);
+ * - sem Urgente nem Atenção, o positivo do card ("Todos os orçamentos abaixo de 70%") entra no Em dia
+ *   (`alertId: "positive"`; o neutro "Nada pede atenção hoje" não tem o que mostrar: `alertId: null`);
+ * - o "Em dia" só aparece quando tem item (nada de grupo vazio).
+ * Dentro de cada nível a ordem é a do servidor. Cada item: `{ key, level, alertId, alert?, parts? }`.
+ */
+export function listGroups(response, { rhythm = null } = {}) {
+  const alerts = response?.alerts ?? [];
+  return LEVEL_ORDER.map((level) => {
+    const items = [];
+    if (rhythm && rhythm.level === level) items.push({ key: RHYTHM_ID, level, alertId: RHYTHM_ID, parts: rhythm.parts });
+    if (level === "on_track" && isAllClear(response)) {
+      items.push({ key: POSITIVE_ID, level, alertId: positiveHasDetail(response) ? POSITIVE_ID : null, parts: [{ text: positiveText(response) }] });
+    }
+    for (const alert of alerts) if (alert.level === level) items.push({ key: alert.id, level, alertId: alert.id, alert });
+    return { level, heading: LEVEL_HEADING[level], items };
+  }).filter((g) => g.items.length > 0);
+}
+
+/**
+ * As linhas do card, da MAIS grave para a menos grave (prancha "Um aviso": Urgente → Atenção → Bom): o ritmo entra na
+ * posição do nível dele, antes dos avisos do mesmo nível; o positivo e o resumo do Em dia (nível Bom) vêm por último.
+ * Cada entrada: `{ kind: "rhythm" | "positive" | "alert" | "summary", level, alertId, alert? }`, e `alertId` é o detalhe
+ * que a linha abre (`null` = não tem detalhe). `shown` = os avisos de Urgente/Atenção que cabem no card;
+ * `summary` = as partes da linha "N pontos em dia" (ou `null`).
+ */
+export function cardLineEntries(response, { rhythm = null, shown = [], summary = null } = {}) {
+  const entries = [];
+  if (rhythm) entries.push({ kind: "rhythm", level: rhythm.level, alertId: RHYTHM_ID });
+  if (isAllClear(response)) entries.push({ kind: "positive", level: "on_track", alertId: positiveHasDetail(response) ? POSITIVE_ID : null });
+  for (const alert of shown) entries.push({ kind: "alert", level: alert.level, alertId: alert.id, alert });
+  if (summary) entries.push({ kind: "summary", level: "on_track", alertId: SUMMARY_ID });
+  const rank = (e) => LEVEL_ORDER.indexOf(e.level);
+  // Ordenação ESTÁVEL: dentro do nível o ritmo vem primeiro e os avisos seguem a ordem do servidor.
+  return entries.map((e, i) => [e, i]).sort(([a, i], [b, j]) => rank(a) - rank(b) || i - j).map(([e]) => e);
 }
 
 /** Opções do `onNav("transactions", …)`: categoria (por id) e o período do aviso. */
@@ -168,15 +218,18 @@ const RHYTHM_LEVEL = { green: "on_track", amber: "attention", red: "urgent" };
  * Vem do ritmo da tela (não do endpoint) e a etiqueta segue o TOM DO RITMO. Sem renda ou sem
  * valores, `null`: a linha não aparece.
  */
-export function rhythmLine({ pace, spent, tone, totalsKnown, fmtAbs: fmt }) {
+export function rhythmLine({ pace, spent, tone, totalsKnown, fmtAbs: fmt, monthlyIncome = null, range = null }) {
   if (!pace || !totalsKnown || !tone || !Number.isFinite(pace.diff) || !Number.isFinite(spent)) return null;
   // A diferença já arredondada por `periodRhythm`: a frase do topo, a cor e esta linha leem o mesmo número.
   const diff = pace.diff;
   return {
     level: RHYTHM_LEVEL[tone],
+    id: RHYTHM_ID,
+    // Os números do detalhe vêm do MESMO `pace` que a barra "da sua renda" usa: nada é recalculado.
+    detail: { spent, expected: pace.expected, diff, points: pace.points, monthlyIncome, elapsedDays: pace.elapsedDays, periodDays: pace.periodDays, range },
     parts: [
       { text: "Gastou " },
-      { text: fmt(Math.abs(diff)), bold: true },
+      { text: fmt(Math.abs(diff)).replace(/,0+$/, ""), bold: true },
       { text: ` a ${diff <= 0 ? "menos" : "mais"} que o previsto até hoje` },
     ],
   };
