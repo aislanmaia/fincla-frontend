@@ -1,5 +1,7 @@
 import { fmtAbs, fmtSgn } from "../../formatters.js";
 import { invoiceAlerts } from "./invoicesView.js";
+import { consolidationReceipt } from "../accounts/accountMeta.js";
+import { filterConsolidation } from "./periodMoney.js";
 
 /**
  * Apresentação dos avisos de hoje (`GET /v1/overview/alerts`, #376). Só texto e agrupamento:
@@ -29,6 +31,46 @@ export const wholeIn = (value, currency) => (Number.isFinite(value) && currency 
 /** Com centavos e com sinal ("+R$ 2.220,00"), de um dinheiro do contrato. */
 export const moneySigned = (money) => (money && Number.isFinite(num(money)) ? fmtSgn(num(money), money.currency) : ABSENT);
 const percentText = (value) => (Number.isFinite(value) ? `${Math.round(value)}%` : ABSENT);
+
+/** O recibo da conversão que produziu os números do aviso (`null` se nada foi convertido). */
+export const alertReceipt = (alert) => consolidationReceipt(alert?.consolidation);
+
+/** As moedas com despesa em `month_result_by_currency` (`null` se a resposta não traz a quebra). */
+function expenseCurrenciesOf(byCurrency) {
+  if (!Array.isArray(byCurrency) || byCurrency.length === 0) return null;
+  const out = new Set();
+  for (const e of byCurrency) {
+    const currency = e?.expenses?.currency;
+    if (currency && num(e.expenses) > 0) out.add(currency);
+  }
+  return out;
+}
+
+const MONEY_ALERT_TYPES = new Set(["result_on_track", "spending_above_income", "budget_exceeded"]);
+
+/**
+ * Leva para dentro de cada aviso de dinheiro o recibo que a resposta traz FORA dele (`consolidation`, API 12b).
+ * Sem cotação a API não dispara `result_on_track` nem `spending_above_income` (e manda `month_result: null` com
+ * `month_result_by_currency`), então não há aviso para escrever lado a lado. Contrato opcional: sem o campo a
+ * resposta sai como veio.
+ */
+export function withMoneyContext(response) {
+  if (!response) return response;
+  const consolidation = response.consolidation ?? null;
+  if (!consolidation) return response;
+  // O gasto só foi convertido nas moedas em que houve despesa: o aviso de renda cita só esses pares.
+  const spent = expenseCurrenciesOf(response.month_result_by_currency);
+  const expenseConsolidation = spent ? filterConsolidation(consolidation, spent) : consolidation;
+  return {
+    ...response,
+    alerts: (response.alerts ?? []).map((a) =>
+      MONEY_ALERT_TYPES.has(a.type)
+        ? { ...a, consolidation: a.consolidation ?? consolidation, expense_consolidation: a.expense_consolidation ?? expenseConsolidation }
+        : a,
+    ),
+    month_result: response.month_result ? { ...response.month_result, consolidation } : response.month_result,
+  };
+}
 
 /** "2026-11-20" → { y, m, d } (sem `Date`: nada de fuso). */
 function parseYmd(value) {
@@ -255,7 +297,7 @@ export function rhythmDetailTitle(tone, fullMonth = true) {
  * valores, `null`: a linha não aparece. `currency` = a moeda base da organização (os números do
  * detalhe nunca assumem "R$").
  */
-export function rhythmLine({ pace, spent, tone, totalsKnown, fmtAbs: fmt, monthlyIncome = null, range = null, currency = null, series = null }) {
+export function rhythmLine({ pace, spent, tone, totalsKnown, fmtAbs: fmt, monthlyIncome = null, range = null, currency = null, series = null, receipt = null }) {
   if (!pace || !totalsKnown || !tone || !Number.isFinite(pace.diff) || !Number.isFinite(spent)) return null;
   // A diferença já arredondada por `periodRhythm`: a frase do topo, a cor e esta linha leem o mesmo número.
   const diff = pace.diff;
@@ -268,6 +310,8 @@ export function rhythmLine({ pace, spent, tone, totalsKnown, fmtAbs: fmt, monthl
     detail: {
       spent, expected: pace.expected, diff, points: pace.points, monthlyIncome, periodIncome: pace.periodIncome,
       elapsedDays: pace.elapsedDays, periodDays: pace.periodDays, range, currency, tone, fullMonth, series,
+      // Previsão e diferença saem de um gasto convertido: o detalhe leva a cotação e a data que o produziram.
+      receipt,
     },
     // O título de 20 px do detalhe (D) é outro texto: a linha do card só diz quanto passou do previsto.
     detailParts: [{ text: rhythmDetailTitle(tone, fullMonth) }],

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getBalanceSummary } from "../../../api/balances";
 import { linearProjection } from "./periodYardstick.js";
 import { convertToBase, expensesInBase } from "../../money/convertToBase.js";
+import { filterConsolidation, mergeConsolidations } from "./periodMoney.js";
 import {
   fetchAllTransactionsPages,
   formatDashboardApiError,
@@ -34,6 +35,9 @@ const EMPTY_STATE = {
   isLoading: false,
   error: "",
   summary: null,
+  /** Recibo das cotações usadas nas somas por categoria (resumo + `by-category`, sem par repetido). */
+  consolidation: null,
+  categoriesConsolidation: null,
   balanceSummary: null,
   transactions: [],
   categories: [],
@@ -255,7 +259,8 @@ export function resolveRowMoney(parts, target, rates) {
       }
       sum += converted;
     }
-    if (ok) return { value: Math.round(sum * 100) / 100, currency: target, byCurrency: null };
+    // `converted`: alguma parte vinha de outra moeda — o número só vale com o recibo.
+    if (ok) return { value: Math.round(sum * 100) / 100, currency: target, byCurrency: null, converted: list.some((p) => p.currency !== target) };
   }
   if (list.length === 1) return { value: list[0].amount, currency: list[0].currency, byCurrency: null };
   const byCurrency = list.sort((a, b) =>
@@ -280,6 +285,8 @@ export function buildDashboardCategoryRows(
   apiCategories,
   baseCurrency = null,
   rates = null,
+  /** Cotações do recibo de `/analytics/by-category` (marca como convertido o total que a própria API converteu). */
+  consolidationRates = null,
 ) {
   const fromTx = aggregateExpenseCategoriesFromTransactions(rawTx, baseCurrency);
   const apiList = apiCategories ?? [];
@@ -328,6 +335,8 @@ export function buildDashboardCategoryRows(
           total: c.total,
           // Total da API: já na base (ou `null`, sem cotação).
           parts: new Map([[baseCurrency, c.total]]),
+          // Com cotação usada (`rates` não vazio) o total da API É uma conversão: só vale com o recibo.
+          convertedByApi: (consolidationRates ?? []).length > 0,
         }));
 
   return sourceRows
@@ -335,7 +344,7 @@ export function buildDashboardCategoryRows(
     .map((r) =>
       r.total === null
         ? { ...r, money: { value: null, currency: baseCurrency, byCurrency: null } }
-        : { ...r, money: resolveRowMoney(r.parts, baseCurrency, rates) },
+        : { ...r, money: r.convertedByApi ? { value: r.total, currency: baseCurrency, byCurrency: null, converted: true } : resolveRowMoney(r.parts, baseCurrency, rates) },
     )
     // Valores conhecidos primeiro, do maior; os sem número honesto depois.
     .sort((a, b) => (b.money.value ?? -1) - (a.money.value ?? -1))
@@ -370,11 +379,12 @@ export function buildDashboardCategoryRows(
         },
         row.money.currency,
         row.money.byCurrency,
+        { converted: Boolean(row.money.converted), parts: [...row.parts.entries()].map(([currency, amount]) => ({ currency, amount })) },
       );
     });
 }
 
-export function mapCategory(category, currency = null, byCurrency = null) {
+export function mapCategory(category, currency = null, byCurrency = null, extra = {}) {
   return {
     tagId: category.tag_id,
     // Repassa `is_default` (achado 1, rodada 4 de review #100) — sem ele, a
@@ -392,6 +402,10 @@ export function mapCategory(category, currency = null, byCurrency = null) {
     currency,
     /** Com `value: null`: as somas por moeda, para mostrar lado a lado. */
     byCurrency,
+    /** `value` soma moedas diferentes pela cotação do recibo (sem o recibo ele não pode aparecer). */
+    converted: Boolean(extra.converted),
+    /** A soma por moeda, sem conversão (de onde sai o total lado a lado quando falta cotação). */
+    parts: extra.parts ?? null,
     color: pickCategoryColor(category),
   };
 }
@@ -754,6 +768,8 @@ export function useDashboardData({
           isLoading: false,
           error: formatDashboardApiError(summaryRes.reason),
           summary: null,
+          consolidation: null,
+          categoriesConsolidation: null,
           balanceSummary: null,
           transactions: [],
           categories: [],
@@ -814,12 +830,26 @@ export function useDashboardData({
         categoriesResponse.categories,
         consolidation?.target_currency ?? null,
         consolidation?.rates ?? null,
+        categoriesResponse.consolidation?.rates ?? null,
       );
+      // O recibo de "Para onde foi" é o da conversão que produziu AQUELES números: com linhas somadas das
+      // transações, as cotações do resumo (as primeiras do `consolidation` fundido) só para as moedas presentes;
+      // com linhas que a própria API converteu (`by-category`), o recibo dessa resposta.
+      const txRowCurrencies = new Set(
+        categories.filter((c) => c.converted).flatMap((c) => (c.parts ?? []).map((p) => p.currency)).filter((cur) => cur && cur !== consolidation.target_currency),
+      );
+      const categoriesConsolidation = !categories.some((c) => c.converted)
+        ? null
+        : txRowCurrencies.size > 0
+          ? filterConsolidation(mergeConsolidations(summary?.consolidation, categoriesResponse.consolidation), txRowCurrencies)
+          : categoriesResponse.consolidation ?? null;
 
       setState({
         isLoading: false,
         error: "",
         summary,
+        consolidation: mergeConsolidations(summary?.consolidation, categoriesResponse.consolidation),
+        categoriesConsolidation,
         transactions: recent,
         categories,
         rhythmChart: rhythm.series,

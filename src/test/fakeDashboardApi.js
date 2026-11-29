@@ -67,6 +67,8 @@ const unavailable = () => HttpResponse.json({ detail: "fora do ar" }, { status: 
  * @param {number} [overrides.orgBalancesAtDelayMs] atraso do saldo por conta numa data
  * @param {"fail"|number} [overrides.alertsMode] `/overview/alerts`: `"fail"` = 500; número = atraso em ms
  * @param {object} [overrides.consolidation]  `consolidation` do resumo (base e cotações)
+ * @param {object} [overrides.categoriesConsolidation]  `consolidation` de `/analytics/by-category` (padrão: o mesmo do resumo)
+ * @param {object} [overrides.alertsExtra]    campos extras do corpo de `GET /overview/alerts`
  */
 export function dashboardApi(overrides = {}) {
   const state = {
@@ -137,7 +139,7 @@ export function dashboardApi(overrides = {}) {
       const isPrev = new URL(request.url).searchParams.get("date_start") !== DEFAULT_PERIOD.start_date;
       return HttpResponse.json({
         categories: isPrev ? state.prevCategories : state.categories,
-        ...(state.consolidation ? { consolidation: state.consolidation } : {}),
+        ...(state.categoriesConsolidation ?? state.consolidation ? { consolidation: state.categoriesConsolidation ?? state.consolidation } : {}),
       });
     }),
     http.get("*/v1/recurring-series/projection", ({ request }) => {
@@ -197,6 +199,8 @@ export function dashboardApi(overrides = {}) {
         },
         highest_budget_usage_percent: state.highestBudgetUsage,
         month_result: state.monthResult,
+        // Campos extras do contrato (ex.: `consolidation`, `month_result_by_currency` da API multi-moeda).
+        ...(state.alertsExtra ?? {}),
       });
     }),
     http.get("*/v1/budgets", ({ request }) => {
