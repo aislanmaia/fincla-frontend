@@ -50,30 +50,30 @@ function serve(overrides = {}) {
   server.resetHandlers(...api.handlers);
 }
 
-async function renderDash(income = 4800) {
+async function renderDash(income = 4800, isMobile = false) {
   onNav.mockClear();
   render(
     <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
-      <DashboardPage onNav={onNav} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId="org-card-click" declaredMonthlyIncome={income} onNewTx={vi.fn()} />
+      <DashboardPage onNav={onNav} stateCtrl={{ mounted: true, isMobile }} dataMode="live" organizationId="org-card-click" declaredMonthlyIncome={income} onNewTx={vi.fn()} />
     </FinclaPageContext.Provider>,
   );
   await screen.findByTestId("alerts-card");
 }
 
 describe("card principal clicável inteiro", () => {
-  it("2 avisos ou mais: tocar no saldo, em Entrou/Saiu/Resultado ou na barra abre a LISTA; o cursor é pointer", async () => {
+  it.each([
+    ["saldo", "overview-balance-BRL"],
+    ["Entrou", "overview-entrou"],
+    ["barra da renda", "overview-income-track"],
+  ])("2 avisos ou mais: tocar em %s abre a LISTA; o cursor é pointer", async (_, testId) => {
     serve({ alerts: [DELIVERY, LAZER] });
     await renderDash();
     expect(screen.getByTestId("dashboard-main-card")).toHaveStyle({ cursor: "pointer" });
-    for (const target of [screen.getByTestId("overview-balance-BRL"), screen.getByTestId("overview-entrou"), screen.getByTestId("overview-income-track")]) {
-      fireEvent.click(target);
-      const drawer = await screen.findByTestId("alerts-drawer");
-      expect(within(drawer).getAllByTestId("alerts-row").length).toBeGreaterThan(1);
-      expect(screen.queryByTestId("alert-detail")).toBeNull();
-      fireEvent.keyDown(document, { key: "Escape" });
-      await waitForGone();
-    }
-  }, 30000);
+    fireEvent.click(screen.getByTestId(testId));
+    const drawer = await screen.findByTestId("alerts-drawer");
+    expect(within(drawer).getAllByTestId("alerts-row").length).toBeGreaterThan(1);
+    expect(screen.queryByTestId("alert-detail")).toBeNull();
+  });
 
   it("1 aviso só: tocar no saldo abre o detalhe direto", async () => {
     serve({ alerts: [LAZER] });
@@ -92,14 +92,28 @@ describe("card principal clicável inteiro", () => {
     expect(screen.queryByTestId("alerts-drawer")).toBeNull();
   });
 
+  it("o clique no texto da dica (tooltip) não abre a gaveta", async () => {
+    serve({ alerts: [DELIVERY, LAZER] });
+    await renderDash();
+    fireEvent.click(screen.getByRole("button", { name: "O que é a marca na barra" }));
+    fireEvent.click(await screen.findByRole("tooltip"));
+    expect(screen.queryByTestId("alerts-drawer")).toBeNull();
+  });
+
+  it("toque dentro da folha do celular (portal) não mexe na gaveta: o detalhe aberto continua o detalhe", async () => {
+    serve({ alerts: [DELIVERY, LAZER] });
+    await renderDash(4800, true);
+    fireEvent.click(screen.getByTestId("overview-balance-BRL"));
+    fireEvent.click((await screen.findAllByTestId("alerts-row"))[0]);
+    const detail = await screen.findByTestId("alert-detail");
+    fireEvent.click(within(detail).getAllByRole("heading")[0]);
+    expect(screen.getByTestId("alert-detail")).toBeInTheDocument();
+    expect(screen.queryAllByTestId("alerts-row")).toHaveLength(0);
+  });
+
   it("não há botão dentro de botão no card", async () => {
     serve({ alerts: [DELIVERY, LAZER] });
     await renderDash();
     expect(screen.getByTestId("dashboard-main-card").querySelectorAll("button button")).toHaveLength(0);
   });
 });
-
-async function waitForGone() {
-  const { waitFor } = await import("@testing-library/react");
-  await waitFor(() => expect(screen.queryByTestId("alerts-drawer")).toBeNull());
-}

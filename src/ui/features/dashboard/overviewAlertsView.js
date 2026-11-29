@@ -262,6 +262,8 @@ export function actionLineId(action, { alerts = null, dueInvoice = null } = {}) 
       const id = dueInvoice?.entry ? `invoice-due-${dueInvoice.entry.cardId}` : null;
       return id && alerts.some((a) => a.id === id) ? id : null;
     }
+    case "see-where-it-went":
+      return RHYTHM_ID;
     case "view-category":
       return alerts.find((a) => BUDGET_TYPES.has(a.type) && (action.categoryTagId ? a.category?.tag_id === action.categoryTagId : a.category?.name === action.categoryName))?.id ?? null;
     default:

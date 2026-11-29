@@ -570,7 +570,7 @@ export function useDashboardModel({
   if (!closingLoading) heldOverview.current = { orgId: organizationId, value: liveOverview };
   const shown = holdingOverview ? heldOverview.current.value : liveOverview;
   // Projeção do saldo depois de pagar o cartão: da MESMA leitura das faturas (pagar ou desfazer a muda na hora); não existe em período encerrado.
-  const cardProjectionValue = shown.periodClosed ? null : cardProjection(invoices.entries, shown.accountBalances?.list, baseCode);
+  const cardProjectionValue = shown.periodClosed ? null : cardProjection(invoices.rows, shown.accountBalances?.list, baseCode, invoices.failedCards);
 
   // ── Carregamento por seção: "loading" | "ready" | "error" ───────────────────────────
   const { parts } = dashboardData;

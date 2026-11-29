@@ -149,6 +149,27 @@ describe("Projeção após pagar o cartão", () => {
     await waitFor(() => expect(norm(projection())).toBe("Projeção após pagar o cartão: R$ 3.362?"));
   });
 
+  it("um cartão com uma fechada (1.638,25) e uma aberta (500): desconta as duas; pagar a fechada deixa só os 500", async () => {
+    serve({ invoices: { 7: { month: "2026-05", due_date: "2026-05-10", closing_date: "2026-05-01", status: "open", is_overdue: false, paid_date: null, total_amount: { amount: "500.00", currency: "BRL" } } } });
+    await renderDash();
+    await waitFor(() => expect(norm(projection())).toBe("Projeção após pagar o cartão: R$ 2.862?"));
+    const tip = async () => { const b = within(projection()).getByRole("button", { name: "O que é a projeção após pagar o cartão" }); fireEvent.click(b); const t = (await screen.findByRole("tooltip")).textContent; fireEvent.click(b); return t; };
+    expect(await tip()).toContain("(R$ 2.138)");
+    fireEvent.click(within(screen.getByTestId("invoices-card")).getByRole("button", { name: "Marcar como paga" }));
+    await waitFor(() => expect(screen.getByTestId("overview-balance-BRL")).toHaveTextContent("R$ 3.361,75"));
+    await waitFor(async () => expect(await tip()).toContain("(R$ 500)"));
+    expect(norm(projection())).toBe("Projeção após pagar o cartão: R$ 2.862?");
+  });
+
+  it("um cartão que não pôde ser lido: a projeção fica desconhecida e a linha não aparece", async () => {
+    serve({ cards: [card(7), card(8, "BRL", "Outro")], closedInvoices: { 7: { "2026-04": invoice("1638.25") } } });
+    server.use(http.get("*/v1/credit-cards/8/invoices/*", () => HttpResponse.json({ detail: "x" }, { status: 500 })));
+    await renderDash();
+    await waitFor(() => expect(screen.getByTestId("invoices-card")).toBeTruthy());
+    await new Promise((r) => setTimeout(r, 800));
+    expect(projection()).toBeNull();
+  }, 20000);
+
   it("período encerrado: não há projeção", async () => {
     serve({ orgBalancesAt: {} });
     await renderDash();

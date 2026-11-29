@@ -125,11 +125,13 @@ const toCents = (v) => Math.round(v * 100);
 
 /**
  * Projeção do saldo depois de pagar o cartão: Saldo total − faturas ainda NÃO pagas (abertas ou fechadas, a vencer ou vencidas),
- * das mesmas `entries` do card. Só existe com saldo conhecido numa moeda só (a base) e faturas numa moeda só (a base) com
+ * de TODAS as faturas lidas (`rows`, de todos os cartões). Só existe com saldo conhecido numa moeda só (a base) e faturas numa moeda só (a base) com
  * valor conhecido e total maior que zero; senão `null` (nunca zero). Em centavos inteiros, para não acumular erro.
  * @returns {{ amount: number, payTotal: number, currency: string } | null}
  */
-export function cardProjection(entries, balances, baseCode) {
+export function cardProjection(entries, balances, baseCode, failedCards = 0) {
+  // Um cartão que não pôde ser lido deixa o total a pagar desconhecido: sem projeção (nunca um total parcial).
+  if (failedCards > 0) return null;
   if (!baseCode || !Array.isArray(balances) || balances.length !== 1 || balances[0].currency !== baseCode) return null;
   const balance = balances[0].amount;
   if (!Number.isFinite(balance)) return null;

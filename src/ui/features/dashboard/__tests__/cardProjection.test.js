@@ -22,6 +22,11 @@ describe("cardProjection: saldo total − faturas ainda não pagas", () => {
     expect(cardProjection([inv(900)], [{ currency: "BRL", amount: 500 }], "BRL").amount).toBe(-400);
   });
 
+  it("um cartão que falhou na leitura deixa o total desconhecido: sem projeção, mesmo com as outras faturas lidas", () => {
+    expect(cardProjection([inv(100)], BALANCES, "BRL", 1)).toBeNull();
+    expect(cardProjection([inv(100)], BALANCES, "BRL", 0)).not.toBeNull();
+  });
+
   it.each([
     ["sem fatura", [], BALANCES, "BRL"],
     ["tudo pago (nada a pagar)", [inv(100, { status: "paid" })], BALANCES, "BRL"],

@@ -49,6 +49,7 @@ describe("actionLineId: qual aviso cada ação resolve", () => {
     [{ kind: "register-income" }, {}, "no-income"],
     [{ kind: "mark-invoice-paid" }, { dueInvoice: { entry: { cardId: 7 } } }, "invoice-due-7"],
     [{ kind: "view-invoice" }, { dueInvoice: { entry: { cardId: 7 } } }, "invoice-due-7"],
+    [{ kind: "see-where-it-went" }, {}, "rhythm"],
     [{ kind: "view-category", categoryTagId: "tag-t1", categoryName: "t1" }, {}, "t1"],
     [{ kind: "view-category", categoryTagId: "tag-u1", categoryName: "u1" }, {}, "u1"],
   ])("%j → %s", (action, ctx, expected) => {
