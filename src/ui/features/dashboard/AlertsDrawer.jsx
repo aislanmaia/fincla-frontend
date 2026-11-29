@@ -245,7 +245,7 @@ function RhythmBody({ rhythm }) {
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
         <Figure label="Gasto até hoje" value={wholeMoney(d.spent)} testId="alert-spent" />
         <Figure label="Previsto até hoje" value={wholeMoney(d.expected)} testId="alert-expected" />
-        <Figure label={d.diff > 0 ? "A mais" : "A menos"} value={`${sign}${wholeMoney(Math.abs(d.diff))}`} color={tone.strong} testId="alert-diff" />
+        <Figure label="Diferença" value={`${sign}${wholeMoney(Math.abs(d.diff))}`} color={tone.strong} testId="alert-diff" />
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
         <div style={{ height: 10, borderRadius: 999, background: T.grayLight }}>
