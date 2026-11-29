@@ -1,18 +1,19 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
 import { T } from "../../tokens";
 import { G } from "../../typography";
-import { setBudgetMonthLimit, updateBudget } from "../../../api/budgets";
+import { BottomSheet } from "../../components/BottomSheet.jsx";
+import { deleteBudgetMonthLimit, notifyBudgetsChanged, setBudgetMonthLimit, updateBudget } from "../../../api/budgets";
 import { parseBudgetAmountInput } from "../../data/budgetsAdapter.js";
 import { currencyInfo } from "../../money/currencyRegistry.js";
 import { monthName, moneyRound } from "./overviewAlertsView.js";
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
+const cents = (n) => Math.round(Number(n) * 100);
 
 /**
- * Esc e Tab da janela são tratados NA JANELA (fase de captura), antes da gaveta que está por baixo:
- * assim Esc fecha só esta decisão e o Tab não escapa para a gaveta.
+ * Esc e Tab da janela (computador) são tratados NA JANELA (fase de captura), antes da gaveta que está
+ * por baixo: assim Esc fecha só esta decisão e o Tab não escapa para a gaveta.
  */
 function useDialogKeys(ref, onEscape) {
   const escRef = useRef(onEscape);
@@ -64,26 +65,36 @@ export function budgetSuggestions(budget) {
 }
 
 /**
- * "Ajustar orçamento" (#377): decisão com o limite de hoje, o gasto do mês, a média, o novo limite e
- * "vale para". No computador é janela no meio da tela; no celular, folha de baixo com teclado numérico.
- * Salvar: "só este mês" = limite do mês (PUT); "daqui em diante" = novo limite normal (PATCH).
- * Os avisos se atualizam sozinhos (as chamadas avisam a tela, que relê os avisos).
+ * O que gravar, na ordem. "Só este mês" = PUT do mês. "Daqui em diante" = limite normal novo:
+ * valor DIFERENTE do normal → PATCH (o servidor apaga junto o ajuste do mês corrente e dos futuros);
+ * valor IGUAL ao normal o servidor NÃO considera limite novo e preserva o ajuste, então, havendo ajuste
+ * neste mês, só o DELETE do ajuste devolve o limite normal.
  */
-export function AdjustBudgetDialog({ alert, budgetId, organizationId, asOfDate, isMobile, onClose }) {
+export function planBudgetSave({ scope, value, baseAmount, hasMonthLimit }) {
+  if (scope === "month") return ["put-month"];
+  if (hasMonthLimit && cents(value) === cents(baseAmount)) return ["delete-month"];
+  return ["patch"];
+}
+
+/**
+ * "Ajustar orçamento" (#377): decisão com o limite de hoje, o gasto do mês, o novo limite (já com o
+ * limite atual) e "vale para". No computador é janela no meio da tela; no celular, a folha nativa
+ * (puxador, título, "Fechar"). Os avisos se atualizam sozinhos: as chamadas avisam a tela.
+ */
+export function AdjustBudgetDialog({ alert, budget, organizationId, asOfDate, isMobile, onClose }) {
   const b = alert.budget;
   const month = monthName(asOfDate);
-  const monthKey = String(asOfDate).slice(0, 7);
+  const today = String(asOfDate).slice(0, 10);
+  const monthKey = today.slice(0, 7);
   const currency = b.limit?.currency ?? null;
+  const hasMonthLimit = budget.monthLimit?.month === monthKey;
   const [text, setText] = useState(() => (b.limit && Number.isFinite(Number(b.limit.amount)) ? amountText(b.limit.amount, currency) : ""));
-  const suggestions = budgetSuggestions(b);
   const [scope, setScope] = useState("month");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const ref = useRef(null);
   const inputRef = useRef(null);
-  useDialogKeys(ref, () => { if (!saving) onClose(); });
-  useEffect(() => { inputRef.current?.focus(); inputRef.current?.select(); }, []);
-
+  const suggestions = budgetSuggestions(b);
   const value = parseBudgetAmountInput(text, currency);
   const canSave = value > 0 && !saving;
 
@@ -92,104 +103,145 @@ export function AdjustBudgetDialog({ alert, budgetId, organizationId, asOfDate, 
     setSaving(true);
     setError(null);
     try {
-      if (scope === "month") await setBudgetMonthLimit(budgetId, organizationId, monthKey, value);
-      else await updateBudget(budgetId, organizationId, { amount: value }, String(asOfDate).slice(0, 10));
+      for (const step of planBudgetSave({ scope, value, baseAmount: budget.baseAmount, hasMonthLimit })) {
+        if (step === "put-month") await setBudgetMonthLimit(budget.id, organizationId, monthKey, value);
+        else if (step === "delete-month") await deleteBudgetMonthLimit(budget.id, organizationId, monthKey);
+        else await updateBudget(budget.id, organizationId, { amount: value }, today);
+      }
       onClose();
     } catch {
       setError("Não foi possível salvar. Tente de novo.");
       setSaving(false);
+      // O que foi gravado antes do erro conta: relê para o card refletir o estado real.
+      notifyBudgetsChanged();
     }
   };
 
   const monthLabel = `Só ${month}`;
-  const onwardLabel = isMobile ? "Daqui em diante" : `${capitalize(month)} em diante`;
-  const radio = (key, label) => (
-    <label key={key} style={{ ...G, display: "flex", alignItems: "center", gap: 10, minHeight: 44, fontSize: 14, color: T.ink, cursor: "pointer" }}>
-      <input type="radio" name="adjust-scope" checked={scope === key} onChange={() => setScope(key)} />
-      {label}
-    </label>
-  );
+  const onwardLabel = isMobile ? "Daqui em diante" : `${month[0].toUpperCase()}${month.slice(1)} em diante`;
   const symbol = currency ? currencyInfo(currency).symbol : "";
   const hoje = isMobile ? `Hoje: ${moneyRound(b.limit)}` : `Hoje: ${moneyRound(b.limit)} por mês`;
+  const title = `Ajustar orçamento de ${alert.category.name}`;
+  const fieldH = isMobile ? 52 : 48;
+  const fieldFont = isMobile ? 22 : 20;
 
-  const panel = (
-    <div
-      ref={ref}
-      role="dialog"
-      aria-modal="true"
-      aria-label={`Ajustar orçamento de ${alert.category.name}`}
-      style={isMobile
-        ? { background: T.surface, borderRadius: "16px 16px 0 0", padding: 20, display: "flex", flexDirection: "column", gap: 14, width: "100%", boxSizing: "border-box" }
-        : { background: T.surface, borderRadius: 14, padding: 24, display: "flex", flexDirection: "column", gap: 14, width: 420, maxWidth: "92vw", boxSizing: "border-box" }}
-    >
-      <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12 }}>
-        <h3 style={{ ...G, margin: 0, fontSize: 18, fontWeight: 700, color: T.ink }}>Ajustar orçamento de {alert.category.name}</h3>
-        {isMobile ? (
-          <button type="button" aria-label="Fechar" onClick={onClose} disabled={saving} style={{ minWidth: 44, minHeight: 44, border: "none", background: "none", cursor: "pointer", color: T.inkMid }}>
-            <X size={18} aria-hidden />
-          </button>
-        ) : null}
-      </div>
-      <div style={{ ...G, fontSize: 13, color: T.inkMid }}>{hoje} · gasto em {month}: {moneyRound(b.spent)}</div>
-      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <label htmlFor="adjust-budget-amount" style={{ ...G, fontSize: 13, fontWeight: 600, color: T.ink }}>Novo limite mensal</label>
-        <div style={{ display: "flex", alignItems: "center", gap: 8, height: 48, boxSizing: "border-box", padding: "0 14px", border: `2px solid ${T.ink}`, borderRadius: 10 }}>
-          <span style={{ ...G, fontSize: 20, fontWeight: 600, color: T.inkGhost }}>{symbol}</span>
-          <input
-            id="adjust-budget-amount"
-            ref={inputRef}
-            type="text"
-            inputMode="decimal"
-            autoComplete="off"
-            value={text}
-            onChange={(e) => setText(e.target.value)}
-            onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(); } }}
-            style={{ ...G, flex: 1, minWidth: 0, width: "100%", border: "none", outline: "none", fontSize: 20, fontWeight: 600, background: "transparent", color: T.ink }}
-          />
-        </div>
-        {suggestions.length > 0 ? (
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {suggestions.map((sg) => (
-              <button
-                key={sg.key}
-                type="button"
-                onClick={() => setText(amountText(sg.amount, currency))}
-                style={{ ...G, height: 36, padding: "0 12px", border: `1px solid ${T.border}`, borderRadius: 999, background: T.surface, fontSize: 13, fontWeight: 500, color: T.ink, cursor: "pointer" }}
-              >
-                {sg.label}
-              </button>
-            ))}
-          </div>
-        ) : null}
-      </div>
-      <fieldset style={{ border: "none", margin: 0, padding: 0 }}>
-        <legend style={{ ...G, fontSize: 13, fontWeight: 600, color: T.ink, padding: 0, marginBottom: 8 }}>Vale para</legend>
-        {radio("month", monthLabel)}
-        {radio("onward", onwardLabel)}
-      </fieldset>
-      {error ? <div role="alert" style={{ ...G, fontSize: 13, color: T.red }}>{error}</div> : null}
-      <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-        {isMobile ? null : (
-          <button type="button" onClick={onClose} disabled={saving} style={{ ...G, height: 44, borderRadius: 10, padding: "0 16px", fontSize: 14, fontWeight: 600, cursor: "pointer", border: `1px solid ${T.border}`, background: T.surface, color: T.ink }}>
-            Cancelar
-          </button>
-        )}
-        <button type="button" onClick={save} disabled={!canSave} style={{ ...G, height: 44, borderRadius: 10, padding: "0 16px", fontSize: 14, fontWeight: 600, cursor: canSave ? "pointer" : "default", border: "none", background: T.ink, color: "#fff", opacity: canSave ? 1 : 0.5, flex: isMobile ? 1 : "none" }}>
-          Salvar
-        </button>
+  useEffect(() => { inputRef.current?.focus(); inputRef.current?.select(); }, []);
+
+  const field = (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <label htmlFor="adjust-budget-amount" style={{ ...G, fontSize: 13, fontWeight: 600, color: T.ink }}>Novo limite mensal</label>
+      <div style={{ display: "flex", alignItems: "center", gap: 8, height: fieldH, boxSizing: "border-box", padding: "0 14px", border: `2px solid ${T.ink}`, borderRadius: isMobile ? 12 : 10 }}>
+        <span style={{ ...G, fontSize: fieldFont, fontWeight: 600, color: T.inkGhost }}>{symbol}</span>
+        <input
+          id="adjust-budget-amount"
+          ref={inputRef}
+          type="text"
+          inputMode="decimal"
+          autoComplete="off"
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); save(); } }}
+          style={{ ...G, flex: 1, minWidth: 0, width: "100%", border: "none", outline: "none", fontSize: fieldFont, fontWeight: 600, background: "transparent", color: T.ink }}
+        />
       </div>
     </div>
   );
+  const pills = suggestions.length > 0 ? (
+    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+      {suggestions.map((sg) => (
+        <button
+          key={sg.key}
+          type="button"
+          onClick={() => setText(amountText(sg.amount, currency))}
+          style={{ ...G, height: isMobile ? 40 : 36, padding: "0 12px", border: `1px solid ${T.border}`, borderRadius: 999, background: T.surface, fontSize: 13, fontWeight: 500, color: T.ink, cursor: "pointer" }}
+        >
+          {sg.label}
+        </button>
+      ))}
+    </div>
+  ) : null;
+  const errorLine = error ? <div role="alert" style={{ ...G, fontSize: 13, color: T.red }}>{error}</div> : null;
 
+  if (isMobile) {
+    const segment = (key, label) => (
+      <button
+        key={key}
+        type="button"
+        aria-pressed={scope === key}
+        onClick={() => setScope(key)}
+        style={{ ...G, height: 44, border: "none", cursor: "pointer", fontSize: 14, fontWeight: 600, background: scope === key ? T.ink : T.surface, color: scope === key ? "#fff" : T.ink }}
+      >
+        {label}
+      </button>
+    );
+    return (
+      <BottomSheet title={title} closeLabel="Fechar" testIdPrefix="adjust-sheet" trapFocus native sheetHeight="62dvh" dismissible={!saving} onClose={onClose}>
+        <div style={{ display: "flex", flexDirection: "column", gap: 12, flex: 1, minHeight: 0 }}>
+          <span style={{ ...G, marginTop: 0, fontSize: 13, color: T.inkLight, textAlign: "center" }}>{hoje} · gasto em {month}: {moneyRound(b.spent)}</span>
+          {field}
+          {pills}
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", border: `1px solid ${T.border}`, borderRadius: 12, overflow: "hidden" }}>
+            {segment("month", monthLabel)}
+            {segment("onward", onwardLabel)}
+          </div>
+          {errorLine}
+          <button
+            type="button"
+            onClick={save}
+            disabled={!canSave}
+            style={{ ...G, height: 48, border: "none", borderRadius: 12, background: T.ink, color: "#fff", fontSize: 15, fontWeight: 600, marginTop: "auto", cursor: canSave ? "pointer" : "default", opacity: canSave ? 1 : 0.5 }}
+          >
+            Salvar
+          </button>
+        </div>
+      </BottomSheet>
+    );
+  }
+
+  return <DesktopDialog title={title} saving={saving} onClose={onClose} dialogRef={ref}>
+    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      <h2 style={{ ...G, margin: 0, fontSize: 20, fontWeight: 700, color: T.ink }}>{title}</h2>
+      <span style={{ ...G, fontSize: 13, color: T.inkLight }}>{hoje} · gasto em {month}: {moneyRound(b.spent)}</span>
+    </div>
+    {field}
+    {pills}
+    <fieldset style={{ margin: 0, padding: 0, border: 0, display: "flex", flexDirection: "column", gap: 8 }}>
+      <legend style={{ ...G, fontSize: 13, fontWeight: 600, color: T.ink, padding: 0, marginBottom: 8 }}>Vale para</legend>
+      {[["month", monthLabel], ["onward", onwardLabel]].map(([key, label]) => (
+        <label key={key} style={{ ...G, display: "flex", alignItems: "center", gap: 8, fontSize: 14, color: T.ink, cursor: "pointer" }}>
+          <input type="radio" name="adjust-scope" checked={scope === key} onChange={() => setScope(key)} />
+          {label}
+        </label>
+      ))}
+    </fieldset>
+    {errorLine}
+    <div style={{ display: "flex", gap: 10, justifyContent: "flex-end" }}>
+      <button type="button" onClick={onClose} disabled={saving} style={{ ...G, height: 44, borderRadius: 10, padding: "0 16px", fontSize: 14, fontWeight: 600, cursor: "pointer", border: `1px solid ${T.border}`, background: T.surface, color: T.ink }}>
+        Cancelar
+      </button>
+      <button type="button" onClick={save} disabled={!canSave} style={{ ...G, height: 44, borderRadius: 10, padding: "0 16px", fontSize: 14, fontWeight: 600, cursor: canSave ? "pointer" : "default", border: "none", background: T.ink, color: "#fff", opacity: canSave ? 1 : 0.5 }}>
+        Salvar
+      </button>
+    </div>
+  </DesktopDialog>;
+}
+
+/** Janela do computador (prancha: 460, raio 18, padding 26/28, espaço 18, borda e sombra). */
+function DesktopDialog({ title, saving, onClose, dialogRef, children }) {
+  useDialogKeys(dialogRef, () => { if (!saving) onClose(); });
   return createPortal(
-    <div style={{ position: "fixed", inset: 0, zIndex: 80, display: "flex", flexDirection: "column", justifyContent: isMobile ? "flex-end" : "center", alignItems: isMobile ? "stretch" : "center" }}>
+    <div style={{ position: "fixed", inset: 0, zIndex: 80, display: "flex", justifyContent: "center", alignItems: "center" }}>
       <div aria-hidden onClick={() => { if (!saving) onClose(); }} style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.4)" }} />
-      <div style={{ position: "relative", display: "flex", justifyContent: "center", width: isMobile ? "100%" : "auto" }}>{panel}</div>
+      <div
+        ref={dialogRef}
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        style={{ position: "relative", width: 460, maxWidth: "92vw", boxSizing: "border-box", background: T.surface, border: `1px solid ${T.border}`, borderRadius: 18, boxShadow: "0 16px 48px rgba(0,0,0,0.12)", padding: "26px 28px", display: "flex", flexDirection: "column", gap: 18 }}
+      >
+        {children}
+      </div>
     </div>,
     document.body,
   );
-}
-
-function capitalize(s) {
-  return s ? s[0].toUpperCase() + s.slice(1) : s;
 }

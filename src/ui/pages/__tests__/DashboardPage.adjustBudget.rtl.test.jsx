@@ -3,7 +3,7 @@
 import React from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
-import { http, HttpResponse } from "msw";
+import { delay, http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { DashboardPage } from "../DashboardPage.jsx";
 import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
@@ -80,8 +80,9 @@ function budgetRow(state) {
 }
 
 /** Limite do Lazer R$ 600; `put`/`patch` registram o que chegou, na ordem. */
-function serve({ budgets = "ok", putStatus = 200, patchStatus = 200 } = {}) {
-  const state = { limit: 600, base: 600, monthLimit: null };
+function serve({ budgets = "ok", putStatus = 200, patchStatus = 200, deleteStatus = 204, activeMonthLimit = null, budgetsDelayMs = 0 } = {}) {
+  // `activeMonthLimit`: o orçamento já começa com um ajuste do mês (limite normal 600).
+  const state = { limit: activeMonthLimit ?? 600, base: 600, monthLimit: activeMonthLimit };
   const log = [];
   const api = dashboardApi({
     summary: { ...defaultSummary(), total_income: 1000, total_expenses: 400, balance: 600, total_transactions: 3 },
@@ -109,7 +110,9 @@ function serve({ budgets = "ok", putStatus = 200, patchStatus = 200 } = {}) {
         highest_budget_usage_percent: alert.budget.usage_percent,
       });
     }),
-    http.get("*/v1/budgets", () => {
+    http.get("*/v1/budgets", async ({ request }) => {
+      if (budgetsDelayMs) await delay(budgetsDelayMs);
+      log.push({ call: "GET budgets", today: new URL(request.url).searchParams.get("today") });
       if (budgets === "down") return HttpResponse.json({ detail: "fora do ar" }, { status: 503 });
       const rows = budgets === "none" ? [] : [budgetRow(state)];
       return HttpResponse.json({ budgets: rows, summary: { total_budgeted: 0, total_spent: 0, total_remaining: 0, budgets_exceeded: 0, budgets_warning: 0, budgets_ok: 0 } });
@@ -126,12 +129,25 @@ function serve({ budgets = "ok", putStatus = 200, patchStatus = 200 } = {}) {
     http.patch("*/v1/budgets/:id", async ({ request, params }) => {
       const body = await request.json();
       const org = new URL(request.url).searchParams.get("organization_id");
-      log.push({ call: "PATCH budget", id: params.id, org, body });
+      log.push({ call: "PATCH budget", id: params.id, org, body, today: new URL(request.url).searchParams.get("today") });
       if (patchStatus !== 200) return HttpResponse.json({ detail: "falhou" }, { status: patchStatus });
-      state.base = Number(body.amount);
-      state.limit = Number(body.amount);
-      state.monthLimit = null;
+      // Regra do contrato (budget_service.update): só um valor DIFERENTE do normal é "limite novo" e
+      // apaga o ajuste do mês; reenviar o mesmo valor preserva o ajuste.
+      if (Number(body.amount) !== state.base) {
+        state.base = Number(body.amount);
+        state.limit = Number(body.amount);
+        state.monthLimit = null;
+      }
       return HttpResponse.json(budgetRow(state));
+    }),
+    http.delete("*/v1/budgets/:id/month-limits/:month", ({ request, params }) => {
+      const org = new URL(request.url).searchParams.get("organization_id");
+      log.push({ call: "DELETE month-limit", id: params.id, month: params.month, org });
+      if (deleteStatus !== 204) return HttpResponse.json({ detail: "falhou" }, { status: deleteStatus });
+      if (state.monthLimit === null) return HttpResponse.json({ detail: "sem ajuste" }, { status: 404 });
+      state.monthLimit = null;
+      state.limit = state.base;
+      return new HttpResponse(null, { status: 204 });
     }),
     ...api.handlers,
   );
@@ -182,7 +198,7 @@ describe("Ajustar orçamento a partir do aviso", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: ADJUST })).toBeNull());
     await waitFor(() => expect(cardLines()).toContain("AtençãoLazer em 74% do orçamento"));
     expect(screen.getByTestId("alert-limit")).toHaveTextContent("R$ 700");
-    const writes = log.filter((l) => l.call !== "GET alerts" && l.call !== undefined);
+    const writes = log.filter((l) => !String(l.call).startsWith("GET"));
     expect(writes).toEqual([{ call: "PUT month-limit", id: "b-lazer", month: "2026-04", org: "org-adjust", body: { amount: 700 } }]);
     // A leitura dos avisos veio DEPOIS da gravação.
     const putAt = log.findIndex((l) => l.call === "PUT month-limit");
@@ -199,7 +215,9 @@ describe("Ajustar orçamento a partir do aviso", () => {
     await waitFor(() => expect(screen.queryByRole("dialog", { name: ADJUST })).toBeNull());
     await waitFor(() => expect(screen.getByTestId("alert-limit")).toHaveTextContent("R$ 751"));
     expect(log.filter((l) => l.call === "PUT month-limit")).toEqual([]);
-    expect(log.filter((l) => l.call === "PATCH budget")).toEqual([{ call: "PATCH budget", id: "b-lazer", org: "org-adjust", body: { amount: 750.5 } }]);
+    expect(log.filter((l) => l.call === "PATCH budget")).toEqual([{ call: "PATCH budget", id: "b-lazer", org: "org-adjust", body: { amount: 750.5 }, today: "2026-04-15" }]);
+    // O orçamento é lido com a data LOCAL de hoje (a mesma do aviso).
+    expect(log.some((l) => l.call === "GET budgets" && l.today === "2026-04-15")).toBe(true);
     expect(state.base).toBe(750.5);
   });
 
@@ -302,6 +320,17 @@ describe("Ajustar orçamento a partir do aviso", () => {
     expect(within(detail2).queryByRole("button", { name: "Ajustar orçamento" })).toBeNull();
   });
 
+  it("as ações só aparecem quando a leitura dos orçamentos termina, juntas e na ordem (nada se desloca depois)", async () => {
+    serve({ budgetsDelayMs: 150 });
+    await renderDash();
+    fireEvent.click(screen.getByTestId("alerts-card"));
+    const detail = await screen.findByTestId("alert-detail");
+    expect(within(detail).queryByTestId("alert-actions")).toBeNull();
+    expect(within(detail).queryByRole("button", { name: /Ver lançamentos/ })).toBeNull();
+    const actions = await within(detail).findByTestId("alert-actions");
+    expect(within(actions).getAllByRole("button").map(norm)).toEqual(["Ajustar orçamento", "Ver lançamentos de Lazer"]);
+  });
+
   it("'Ajustar orçamento' vem antes de 'Ver lançamentos' no detalhe", async () => {
     serve();
     await renderDash();
@@ -317,13 +346,123 @@ describe("Ajustar orçamento a partir do aviso", () => {
     await renderDash({ stateCtrl: { mounted: true, isMobile: true } });
     const dialog = await openAdjust();
     expect(norm(dialog)).toContain("Hoje: R$ 600 · gasto em abril: R$ 516");
-    expect(within(dialog).getAllByRole("radio").map((r) => r.closest("label").textContent)).toEqual(["Só abril", "Daqui em diante"]);
+    expect(within(dialog).queryByText("Vale para")).toBeNull();
+    expect(within(dialog).getAllByRole("button", { pressed: true }).map(norm)).toEqual(["Só abril"]);
+    expect(within(dialog).getByRole("button", { name: "Daqui em diante", pressed: false })).toBeInTheDocument();
     const field = within(dialog).getByLabelText("Novo limite mensal");
     expect(field).toHaveAttribute("inputmode", "decimal");
     writeLimit(dialog, "800");
-    fireEvent.click(within(dialog).getByRole("radio", { name: "Daqui em diante" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Daqui em diante" }));
     fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
     await waitFor(() => expect(screen.queryByRole("dialog", { name: ADJUST })).toBeNull());
     expect(log.filter((l) => l.call === "PATCH budget").map((l) => l.body)).toEqual([{ amount: 800 }]);
+  });
+});
+
+describe("ajuste do mês já ativo e 'daqui em diante'", () => {
+  const monthLimits = (log) => log.filter((l) => /month-limit|PATCH/.test(l.call)).map((l) => `${l.call} ${l.month ?? ""} ${l.body ? JSON.stringify(l.body) : ""}`.trim());
+
+  it("ajuste ativo + 'daqui em diante' com o valor NORMAL: só apaga o ajuste (DELETE), sem PATCH, e o limite volta ao normal", async () => {
+    const { log, state } = serve({ activeMonthLimit: 400 });
+    await renderDash();
+    const dialog = await openAdjust();
+    expect(within(dialog).getByLabelText("Novo limite mensal")).toHaveValue("400,00");
+    writeLimit(dialog, "600");
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Abril em diante" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: ADJUST })).toBeNull());
+    expect(monthLimits(log)).toEqual(["DELETE month-limit 2026-04"]);
+    expect(state.limit).toBe(600);
+    expect(state.monthLimit).toBeNull();
+    await waitFor(() => expect(screen.getByTestId("alert-limit")).toHaveTextContent("R$ 600"));
+  });
+
+  it("ajuste ativo + 'daqui em diante' com valor DIFERENTE: um PATCH (o servidor apaga o ajuste junto)", async () => {
+    const { log, state } = serve({ activeMonthLimit: 400 });
+    await renderDash();
+    const dialog = await openAdjust();
+    writeLimit(dialog, "900");
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Abril em diante" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: ADJUST })).toBeNull());
+    expect(monthLimits(log)).toEqual(['PATCH budget  {"amount":900}']);
+    expect(state).toMatchObject({ base: 900, limit: 900, monthLimit: null });
+  });
+
+  it("sem ajuste ativo o 'daqui em diante' nunca chama DELETE", async () => {
+    const { log } = serve();
+    await renderDash();
+    const dialog = await openAdjust();
+    writeLimit(dialog, "600");
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Abril em diante" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: ADJUST })).toBeNull());
+    expect(log.some((l) => l.call === "DELETE month-limit")).toBe(false);
+  });
+
+  it("se o DELETE falha, a janela fica aberta com o erro e o card segue no estado real (ajuste ainda valendo)", async () => {
+    const { log, state } = serve({ activeMonthLimit: 400, deleteStatus: 500 });
+    await renderDash();
+    const dialog = await openAdjust();
+    writeLimit(dialog, "600");
+    fireEvent.click(within(dialog).getByRole("radio", { name: "Abril em diante" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent("Não foi possível salvar. Tente de novo.");
+    expect(screen.getByRole("dialog", { name: ADJUST })).toBeInTheDocument();
+    expect(state.monthLimit).toBe(400);
+    // O estado real foi relido depois do erro.
+    const deleteAt = log.findIndex((l) => l.call === "DELETE month-limit");
+    expect(log.slice(deleteAt + 1).some((l) => l.call === "GET alerts")).toBe(true);
+  });
+});
+
+describe("período de outro mês", () => {
+  it("com o seletor em março, o ajuste 'só este mês' é do mês do aviso (abril): PUT .../2026-04 e rótulo 'Só abril'", async () => {
+    localStorage.setItem(
+      "fincla.dashboard.period.v1",
+      JSON.stringify({ version: 1, orgs: { "org-adjust": { presetId: "mes_passado", customStart: "2026-03-01", customEnd: "2026-03-31" } } }),
+    );
+    const { log } = serve();
+    await renderDash();
+    const dialog = await openAdjust();
+    expect(within(dialog).getByRole("radio", { name: "Só abril" })).toBeChecked();
+    writeLimit(dialog, "650");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: ADJUST })).toBeNull());
+    expect(log.filter((l) => l.call === "PUT month-limit").map((l) => [l.month, l.body])).toEqual([["2026-04", { amount: 650 }]]);
+  });
+});
+
+describe("teclado da janela", () => {
+  it("Tab no último controle volta ao primeiro, e Shift+Tab no primeiro vai ao último", async () => {
+    serve();
+    await renderDash();
+    const dialog = await openAdjust();
+    const salvar = within(dialog).getByRole("button", { name: "Salvar" });
+    const campo = within(dialog).getByLabelText("Novo limite mensal");
+    salvar.focus();
+    fireEvent.keyDown(salvar, { key: "Tab" });
+    expect(campo).toHaveFocus();
+    fireEvent.keyDown(campo, { key: "Tab", shiftKey: true });
+    expect(salvar).toHaveFocus();
+  });
+
+  it("Tab com o foco fora da janela traz o foco para dentro", async () => {
+    serve();
+    await renderDash();
+    const dialog = await openAdjust();
+    document.body.focus();
+    fireEvent.keyDown(document.body, { key: "Tab" });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+
+  it("no celular, Esc fecha só a folha de ajuste (depois da animação) e a gaveta continua", async () => {
+    const { log } = serve();
+    await renderDash({ stateCtrl: { mounted: true, isMobile: true } });
+    await openAdjust();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: ADJUST })).toBeNull(), { timeout: 2000 });
+    expect(screen.getByTestId("alert-detail")).toBeInTheDocument();
+    expect(log.some((l) => l.call === "PUT month-limit" || l.call === "PATCH budget")).toBe(false);
   });
 });

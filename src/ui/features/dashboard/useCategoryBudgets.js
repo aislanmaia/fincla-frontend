@@ -16,19 +16,26 @@ export function isCurrentCalendarMonth(range, today = new Date()) {
 }
 
 /**
- * Limite mensal por categoria: `Map<tagId, { amount, currency, id }>`.
- * Falha ou período fora do mês corrente = mapa vazio (nenhum limite inventado).
+ * Limite mensal por categoria: `Map<tagId, { amount, currency, id, baseAmount, monthLimit }>`.
+ * `amount` = limite efetivo do mês; `baseAmount` = o normal; `monthLimit` = `{ month, amount }` do
+ * ajuste do mês (ou `null`). Falha ou período fora do mês corrente = mapa vazio (nenhum limite inventado).
+ *
+ * `loaded` fica `true` quando a primeira leitura terminou (com sucesso ou não): quem mostra ações
+ * que dependem do orçamento espera por ele para não ver botões entrando depois. `today` (data local)
+ * é o mês de referência da leitura.
  */
-export function useCategoryBudgets({ organizationId, enabled }) {
+export function useCategoryBudgetsState({ organizationId, enabled, today }) {
   const [limits, setLimits] = useState(() => new Map());
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     if (!organizationId || !enabled) {
       setLimits(new Map());
+      setLoaded(false);
       return undefined;
     }
     let cancelled = false;
     const load = () => {
-      listBudgets(organizationId, "monthly", true)
+      listBudgets(organizationId, "monthly", true, today)
         .then((res) => {
           if (cancelled) return;
           const next = new Map();
@@ -36,12 +43,22 @@ export function useCategoryBudgets({ organizationId, enabled }) {
             const amount = Number(b.amount);
             if (b.is_active === false || b.period_type !== "monthly" || !b.tag_id) continue;
             if (!Number.isFinite(amount) || amount <= 0) continue;
-            next.set(String(b.tag_id), { amount, currency: b.currency ?? null, id: b.id ?? null });
+            const base = Number(b.base_amount ?? b.amount);
+            next.set(String(b.tag_id), {
+              amount,
+              currency: b.currency ?? null,
+              id: b.id ?? null,
+              baseAmount: Number.isFinite(base) ? base : amount,
+              monthLimit: b.month_limit ? { month: b.month_limit.month, amount: Number(b.month_limit.amount) } : null,
+            });
           }
           setLimits(next);
+          setLoaded(true);
         })
         .catch(() => {
-          if (!cancelled) setLimits(new Map());
+          if (cancelled) return;
+          setLimits(new Map());
+          setLoaded(true);
         });
     };
     load();
@@ -50,6 +67,10 @@ export function useCategoryBudgets({ organizationId, enabled }) {
       cancelled = true;
       window.removeEventListener(BUDGETS_CHANGED_EVENT, load);
     };
-  }, [organizationId, enabled]);
-  return limits;
+  }, [organizationId, enabled, today]);
+  return { limits, loaded };
+}
+
+export function useCategoryBudgets(args) {
+  return useCategoryBudgetsState(args).limits;
 }
