@@ -380,8 +380,8 @@ describe("período passado: a frase nunca usa o resumo de outro período ou orga
     fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
     await waitFor(() => expect(api.calls.orgBalancesAt).toContain(AT_MARCH_31));
     const seen = [];
-    const t0 = Date.now();
-    while (Date.now() - t0 < 700) {
+    // `Date` está congelado pelo relógio do teste: conta as voltas em vez de medir o tempo.
+    for (let i = 0; i < 70; i++) {
       seen.push(stmtOrNull());
       await new Promise((r) => setTimeout(r, 10));
     }
@@ -404,8 +404,8 @@ describe("período passado: a frase nunca usa o resumo de outro período ou orga
     api.state.summary = { ...defaultSummary(), total_income: 4800, total_expenses: 4187, balance: 613, total_transactions: 9 };
     view.rerender(wrap("org-other"));
     const seen = [];
-    const t0 = Date.now();
-    while (Date.now() - t0 < 700) {
+    // `Date` está congelado pelo relógio do teste: conta as voltas em vez de medir o tempo.
+    for (let i = 0; i < 70; i++) {
       seen.push(stmtOrNull());
       await new Promise((r) => setTimeout(r, 10));
     }
