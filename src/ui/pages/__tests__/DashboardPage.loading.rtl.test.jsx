@@ -12,6 +12,7 @@ import { widthBucket, writeHeight } from "../../features/dashboard/dashboardShap
 import {
   FAKE_TODAY,
   apiAccountBalance,
+  apiBudgetNearLimit,
   apiCategory,
   apiSeries,
   apiTransaction,
@@ -801,5 +802,72 @@ describe("altura guardada aplicada na tela (cético M34, M35)", () => {
     await settle(100);
     expect(screen.getByTestId("recent-transactions-skeleton").style.minHeight).toBe("420px");
     expect(screen.getByTestId("where-it-went-skeleton").style.minHeight).toBe("380px");
+  });
+});
+
+describe("cada cache isolado por organização, valor a valor (cético M29)", () => {
+  const CASES = [
+    ["org", "moeda base da A (R$)", /R\$/],
+    ["accounts", "conta da A", /Banco Zeta/],
+    ["reserved", "reserva da A", /Viagem Zeta/],
+    ["alerts", "aviso da A", /Lazer Zeta/],
+    ["none", "controle: nada adiado", /Banco Zeta|Viagem Zeta|Lazer Zeta/],
+  ];
+  it.each(CASES)("B com '%s' adiado: nada da A aparece (%s)", async (gateName, _label, forbidden) => {
+    const { http, HttpResponse } = await import("msw");
+    const baseA = {
+      baseCurrency: "BRL",
+      accounts: [{ id: "a1", name: "Banco Zeta", type: "checking", institution: "Zeta", include_in_total: true }],
+      orgBalances: { as_of: "2026-04-15T12:00:00", total: { amount: "5000", currency: "BRL" }, accounts: [apiAccountBalance({ id: "a1", name: "Banco Zeta", balance: 5000 })] },
+      balanceSummary: balanceSummary(5000, { consolidation: { target_currency: "BRL", rates: [], unavailable: null } }),
+      reserved: { totals: [{ currency: "BRL", amount: 400 }], by_account: [{ account_id: "a1", currency: "BRL", amount: 400 }], by_goal: [{ goal_id: "g1", name: "Viagem Zeta", currency: "BRL", amount: 400 }] },
+      alerts: [apiBudgetNearLimit({ name: "Lazer Zeta", usage: 86 })],
+    };
+    serve(baseA);
+    const a = renderLogged({ organizationId: "org-a" });
+    await waitFor(() => expect(screen.getByTestId("overview-saiu")).toHaveTextContent("400"), { timeout: 5000 });
+    await screen.findByTestId("goal-reserve-breakdown", {}, { timeout: 5000 });
+    await screen.findByTestId("alerts-card", {}, { timeout: 5000 });
+    await settle(400);
+    a.view.unmount();
+
+    // B: só uma leitura adiada; todo o resto responde logo, em USD e sem nada em comum com a A
+    serve({ baseCurrency: "USD", gates: gateName === "none" ? {} : { [gateName]: deferred().promise }, balanceSummary: balanceSummary(1, { consolidation: { target_currency: "USD", rates: [], unavailable: null } }), reserved: null, alerts: [] });
+    renderLogged({ organizationId: "org-b" });
+    // O que a B responde já chegou e o mínimo do esqueleto passou: se a tela mostra algo da A, é vazamento do cache.
+    if (gateName === "org") await settle(1500);
+    else {
+      await waitFor(() => expect(screen.getByTestId("overview-saiu")).toBeTruthy(), { timeout: 10000 });
+      await settle(800);
+    }
+    expect(document.body.textContent).not.toMatch(forbidden);
+  }, 30000);
+});
+
+describe("hook de dados: troca de organização sem desmontar (cético M31)", () => {
+  it("no primeiro render com a organização nova nada da anterior (resumo, transações, partes prontas) passa adiante", async () => {
+    serve();
+    const seen = [];
+    const { rerender } = renderHook(
+      (p) => {
+        const d = useDashboardData(p);
+        seen.push({ org: p.organizationId, summary: d.summary, tx: d.transactions.length, parts: { ...d.parts } });
+        return d;
+      },
+      { initialProps: { organizationId: "org-a", dateStart: "2026-04-01", dateEnd: "2026-04-30" } },
+    );
+    await waitFor(() => expect(seen.some((x) => x.org === "org-a" && x.summary)).toBe(true), { timeout: 5000 });
+    await settle(200);
+    serve({ summary: SUMMARY_OTHER, gate: deferred().promise });
+    const mark = seen.length;
+    rerender({ organizationId: "org-b", dateStart: "2026-04-01", dateEnd: "2026-04-30" });
+    await settle(200);
+    const after = seen.slice(mark).filter((x) => x.org === "org-b");
+    expect(after.length).toBeGreaterThan(0);
+    for (const x of after) {
+      expect(x.summary).toBeNull();
+      expect(x.tx).toBe(0);
+      expect(Object.values(x.parts).every((v) => v === "loading")).toBe(true);
+    }
   });
 });
