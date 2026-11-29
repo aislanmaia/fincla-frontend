@@ -2,11 +2,14 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { readHeight, widthBucket, writeHeight } from "./dashboardShape.js";
 
 const MORPH_MIN_MS = 240;
-const MORPH_MAX_MS = 1000;
-/** Velocidade média máxima (px/ms): com a curva do PLANO o pico é ≈ 3× a média; 0,09 px/ms mantém o pico abaixo de 8 px por quadro (medido). */
-const MORPH_PX_PER_MS = 0.09;
-/** A curva do PLANO (`--mo-panel-ease`), a mesma de gavetas e folhas. */
-const MORPH_EASE = "cubic-bezier(.32,.72,0,1)";
+const MORPH_MAX_MS = 900;
+/** Velocidade média (px/ms): com esta curva o pico é ≈ 2× a média; 0,11 px/ms mantém o pico abaixo de 8 px por quadro (medido). */
+const MORPH_PX_PER_MS = 0.11;
+/**
+ * Curva suave nas duas pontas (a do PLANO, `.32,.72,0,1`, é tão rápida no começo que um deslize de 57 px passava de
+ * 11 px por quadro; esta fica abaixo de 8 — medido).
+ */
+const MORPH_EASE = "cubic-bezier(.4,0,.2,1)";
 
 /** Deslizes em andamento (fim e diferença): o que se soma ao mesmo tempo anda mais rápido, então a duração conta a soma. */
 const inFlight = [];
@@ -27,7 +30,7 @@ const prefersReducedMotion = () =>
  * Altura de uma seção entre o esqueleto e o dado:
  *  1. lembra a altura FINAL medida (por organização e largura de tela) e o esqueleto seguinte usa como mínimo;
  *  2. sem medida guardada, quando o dado chega maior ou menor que o esqueleto, a altura do contêiner anima do
- *     tamanho do esqueleto ao real (240 ms; mais devagar quanto maior a diferença, até 1000 ms, para nenhum quadro andar mais que 8 px) (o que está abaixo desliza em vez de pular); com reduced-motion, sem animação.
+ *     tamanho do esqueleto ao real (240 ms; mais devagar quanto maior a diferença, até 900 ms, para nenhum quadro andar mais que 8 px) (o que está abaixo desliza em vez de pular); com reduced-motion, sem animação.
  * `sentinel` vai dentro do Card (`display: none`); o Card é o pai dele. `skeleton` = a seção está desenhando o esqueleto.
  */
 export function useSectionHeight(orgId, name, { skeleton, hidden = false }) {
