@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { Search, Plus, Bell, ChevronRight } from "lucide-react";
 import { T } from "../tokens";
+import { DESKTOP_PAD_X, DESKTOP_TOPBAR_HEIGHT } from "./mainScroll.js";
 import { G } from "../typography";
 import {
   getDisplayName,
@@ -99,13 +100,14 @@ export function Topbar({ onNew, onNav, page: _page, user }) {
     <>
       <div
         style={{
-          height: 56,
+          height: DESKTOP_TOPBAR_HEIGHT,
+          boxSizing: "border-box",
           borderBottom: `1px solid ${T.border}`,
           background: T.surface,
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          padding: "0 28px",
+          padding: `0 ${DESKTOP_PAD_X}px`,
           flexShrink: 0,
         }}
       >

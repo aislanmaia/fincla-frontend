@@ -52,7 +52,10 @@ function SidebarInner({ page, onNav, user }) {
     >
       <div
         style={{
-          padding: "18px 14px 14px",
+          height: 64,
+          boxSizing: "border-box",
+          flexShrink: 0,
+          padding: "0 20px",
           borderBottom: `1px solid ${T.border}`,
           display: "flex",
           alignItems: "center",
