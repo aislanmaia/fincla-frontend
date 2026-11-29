@@ -52,37 +52,59 @@ export function pickInvoice(invoices) {
   return open[0] ?? null;
 }
 
+/** Uma linha (fatura de um cartão) no formato que o card, os avisos e o topo leem. */
+function toEntry(card, inv, i, duplicated) {
+  const [year, month] = String(inv.month).split("-").map(Number);
+  const name = cardName(card);
+  return {
+    cardId: card.id,
+    publicId: card.public_id ?? null,
+    name,
+    // Dois cartões com a mesma descrição: o nome curto ganha o final, senão o aviso não diz de qual é.
+    shortName: duplicated ? name : cardShortName(card),
+    color: card.color || FALLBACK_COLORS[i % FALLBACK_COLORS.length],
+    currency: card.currency ?? inv.currency ?? null,
+    year,
+    month,
+    status: inv.status,
+    isOverdue: Boolean(inv.is_overdue),
+    dueDate: inv.due_date,
+    closingDate: inv.closing_date ?? null,
+    paidDate: inv.paid_date ?? null,
+    amount: num(inv.total_amount),
+    hasLimit: card.credit_limit != null,
+    usagePercent: num(card.limit_usage_percent),
+    availableLimit: num(card.available_limit),
+  };
+}
+
+const duplicatedShortNames = (reads) => {
+  const counts = new Map();
+  reads.forEach(({ card }) => counts.set(cardShortName(card), (counts.get(cardShortName(card)) ?? 0) + 1));
+  return (card) => counts.get(cardShortName(card)) > 1;
+};
+const byDue = (a, b) => a.dueDate.localeCompare(b.dueDate) || a.name.localeCompare(b.name);
+
 /**
  * Uma entrada do card por cartão que tem fatura a pagar, na ordem do vencimento mais próximo.
  * `reads` = [{ card, invoices: [...] }]; fatura vazia/ausente já vem filtrada (null).
  */
 export function buildEntries(reads) {
+  const dup = duplicatedShortNames(reads);
   const entries = [];
   reads.forEach(({ card, invoices }, i) => {
     const inv = pickInvoice(invoices);
-    if (!inv) return;
-    const [year, month] = String(inv.month).split("-").map(Number);
-    entries.push({
-      cardId: card.id,
-      publicId: card.public_id ?? null,
-      name: cardName(card),
-      shortName: cardShortName(card),
-      color: card.color || FALLBACK_COLORS[i % FALLBACK_COLORS.length],
-      currency: card.currency ?? inv.currency ?? null,
-      year,
-      month,
-      status: inv.status,
-      isOverdue: Boolean(inv.is_overdue),
-      dueDate: inv.due_date,
-      closingDate: inv.closing_date ?? null,
-      paidDate: inv.paid_date ?? null,
-      amount: num(inv.total_amount),
-      hasLimit: card.credit_limit != null,
-      usagePercent: num(card.limit_usage_percent),
-      availableLimit: num(card.available_limit),
-    });
+    if (inv) entries.push(toEntry(card, inv, i, dup(card)));
   });
-  return entries.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.name.localeCompare(b.name));
+  return entries.sort(byDue);
+}
+
+/** TODAS as faturas lidas (não só a que cada cartão mostra): é nelas que se procura a que vence hoje. */
+export function buildRows(reads) {
+  const dup = duplicatedShortNames(reads);
+  const rows = [];
+  reads.forEach(({ card, invoices }, i) => (invoices ?? []).forEach((inv) => inv?.due_date && rows.push(toEntry(card, inv, i, dup(card)))));
+  return rows.sort(byDue);
 }
 
 export const canMarkPaid = (e) => e.status !== "paid" && (e.status === "closed" || e.isOverdue);
@@ -146,8 +168,8 @@ export function invoiceAlerts(entries, today) {
 export const invoiceNavOpts = (e) => (e.publicId ? { path: invoiceDashboardPath(e.publicId, e.year, e.month) } : {});
 
 /**
- * A fatura que vence HOJE e ainda não foi paga (a frase e a ação do topo da Visão Geral). Sai das mesmas
- * entradas do card e dos avisos: pagar ou desfazer em qualquer lugar muda os três ao mesmo tempo.
+ * A fatura que vence HOJE e ainda não foi paga (a frase e a ação do topo da Visão Geral), entre TODAS as lidas
+ * (`rows`), mesmo que o cartão mostre outra, mais antiga. Vem da mesma leitura do card e dos avisos: pagar ou desfazer em qualquer lugar muda os três ao mesmo tempo.
  */
 export function dueTodayInvoice(entries, today) {
   const e = (entries ?? []).find((x) => x.status !== "paid" && x.dueDate === today);

@@ -674,4 +674,55 @@ describe("aviso de fatura e fonte única das faturas (#374)", () => {
     fireEvent.click(await within(screen.getByTestId("alert-detail")).findByRole("button", { name: "Desfazer pagamento" }));
     await waitFor(() => expect(stmt()).toContain("vence hoje"));
   });
+
+  it("a frase do topo acha a fatura que vence HOJE mesmo quando o cartão mostra outra, vencida e mais antiga", async () => {
+    serve({
+      cards: [PRINCIPAL],
+      invoices: { 7: { month: "2026-05", due_date: "2026-05-05", closing_date: "2026-05-10", status: "open", is_overdue: false, total_amount: { amount: "50.00", currency: "BRL" } } },
+      closedInvoices: { 7: {
+        "2026-03": { month: "2026-03", due_date: "2026-04-05", closing_date: "2026-03-10", status: "closed", is_overdue: true, paid_date: null, total_amount: { amount: "700.00", currency: "BRL" } },
+        "2026-04": { month: "2026-04", due_date: "2026-04-15", closing_date: "2026-04-10", status: "closed", is_overdue: false, paid_date: null, total_amount: { amount: "20.00", currency: "BRL" } },
+      } },
+      alerts: [],
+    });
+    await renderDash();
+    await waitFor(() => expect(stmt()).toContain("A fatura do Principal (R$ 20,00) vence hoje."));
+    fireEvent.click(screen.getByTestId("overview-statement-action"));
+    await waitFor(() => expect(api.calls.markPaid).toEqual([{ cardId: "7", year: "2026", month: "4" }]));
+  });
+
+  it("se pagar pelo topo falha, o erro aparece num lugar só (no topo), não também no card de faturas", async () => {
+    serve(withInvoice("2026-04-15", { alerts: [] }));
+    server.use(http.patch("*/v1/credit-cards/:id/invoices/:y/:m/mark-paid", () => HttpResponse.json({ detail: "x" }, { status: 500 })));
+    await renderDash();
+    await waitFor(() => expect(stmt()).toContain("vence hoje"));
+    fireEvent.click(screen.getByTestId("overview-statement-action"));
+    await screen.findByText(/Não foi possível marcar a fatura como paga/);
+    expect(screen.getAllByText(/Não foi possível marcar a fatura como paga/)).toHaveLength(1);
+    expect(within(faturasCard()).queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("célula de faturas na página (#374)", () => {
+  it("com a API devolvendo nenhum cartão, nenhuma célula de faturas aparece", async () => {
+    serve({ cards: [] });
+    await renderDash();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(screen.queryByTestId("invoices-slot")).toBeNull();
+    expect(screen.queryByTestId("invoices-card")).toBeNull();
+  });
+
+  it("cartões só com fatura vazia no ciclo também não ocupam célula", async () => {
+    serve({ cards: [{ id: 7, description: "Principal", brand: "Visa", last4: "4821", currency: "BRL" }] });
+    await renderDash();
+    await new Promise((r) => setTimeout(r, 100));
+    expect(screen.queryByTestId("invoices-slot")).toBeNull();
+  });
+
+  it("com fatura a mostrar a célula existe e traz o card", async () => {
+    serve({ cards: [{ id: 7, description: "Principal", brand: "Visa", last4: "4821", currency: "BRL" }], closedInvoices: { 7: { "2026-04": { month: "2026-04", due_date: "2026-04-20", closing_date: "2026-04-10", status: "closed", total_amount: { amount: "10.00", currency: "BRL" } } } } });
+    await renderDash();
+    const slot = await screen.findByTestId("invoices-slot");
+    expect(within(slot).getByTestId("invoices-card")).toBeInTheDocument();
+  });
 });

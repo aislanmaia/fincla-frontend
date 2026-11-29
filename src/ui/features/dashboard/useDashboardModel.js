@@ -341,7 +341,7 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     invoiceEntries: invoices.entries,
   });
   // A fatura que vence hoje (frase e ação do topo) sai das MESMAS entradas do card e dos avisos.
-  const dueInvoice = useMemo(() => dueTodayInvoice(invoices.entries, todayYmd), [invoices.entries, todayYmd]);
+  const dueInvoice = useMemo(() => dueTodayInvoice(invoices.rows, todayYmd), [invoices.rows, todayYmd]);
   const accountsData = useAccountsData({
     organizationId,
     enabled: apiDataEnabled,

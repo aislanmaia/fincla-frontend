@@ -280,4 +280,22 @@ describe("Faturas dos cartões (#374)", () => {
     expect(screen.queryAllByRole("tab")).toHaveLength(0);
     expect(screen.queryByText("Faturas dos cartões")).toBeNull();
   });
+
+  it("ao trocar a chave org|dia, o erro e o 'ocupado' da ação anterior são limpos", async () => {
+    const ORG_B = "22222222-2222-4222-8222-222222222222";
+    serve();
+    server.use(http.patch("*/v1/credit-cards/:id/invoices/:y/:m/mark-paid", async () => { await delay(300); return HttpResponse.json({ detail: "x" }, { status: 500 }); }));
+    const { rerender } = render(<Harness org={ORG} />);
+    await waitFor(() => expect(tabs()).toHaveLength(3));
+    fireEvent.click(within(detail()).getByRole("button", { name: "Marcar como paga" }));
+    await waitFor(() => expect(within(detail()).getByRole("button", { name: "Marcar como paga" })).toBeDisabled());
+    // Outra organização com um cartão de MESMO id: o botão dela não pode herdar o "ocupado" de lá.
+    rerender(<Harness org={ORG_B} />);
+    await waitFor(() => expect(tabs()).toHaveLength(3));
+    expect(within(detail()).getByRole("button", { name: "Marcar como paga" })).not.toBeDisabled();
+    // A resposta atrasada (erro) da organização anterior não vira erro na tela da nova.
+    await new Promise((r) => setTimeout(r, 450));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(within(detail()).getByRole("button", { name: "Marcar como paga" })).not.toBeDisabled();
+  });
 });

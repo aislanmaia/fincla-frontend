@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { listCreditCards, getCurrentCreditCardInvoice, getCreditCardInvoice, markInvoicePaid, unmarkInvoicePaid } from "../../../api/creditCards";
-import { buildEntries } from "./invoicesView.js";
+import { buildEntries, buildRows } from "./invoicesView.js";
 
 const NO_ENTRIES = [];
-const LOADING = { status: "loading", entries: NO_ENTRIES, failedCards: 0 };
-const IDLE = { status: "idle", entries: NO_ENTRIES, failedCards: 0 };
+const LOADING = { status: "loading", entries: NO_ENTRIES, rows: NO_ENTRIES, failedCards: 0 };
+const IDLE = { status: "idle", entries: NO_ENTRIES, rows: NO_ENTRIES, failedCards: 0 };
 
 /**
  * Faturas a pagar de cada cartão (Visão Geral, #374). Independente do período do seletor.
@@ -21,8 +21,12 @@ export function useInvoicesOverview({ organizationId, enabled = true, today, ref
   // dia) o que estava em tela não aparece nem por um quadro (padrão do `useCardHubData`).
   const [stored, setStored] = useState({ key: null, ...LOADING });
   const state = !live ? IDLE : stored.key === key ? stored : LOADING;
-  const [busyId, setBusyId] = useState(null);
-  const [actionError, setActionError] = useState(null);
+  // "Ocupado" e erro da ação também são DESTA chave org|dia: ao trocar, somem (e uma resposta atrasada da
+  // anterior não os escreve).
+  const [action, setAction] = useState({ key: null, busyId: null, error: null });
+  const busyId = action.key === key ? action.busyId : null;
+  const actionError = action.key === key ? action.error : null;
+  const setAct = useCallback((forKey, changes) => setAction((a) => (a.key === forKey || changes.reset ? { key: forKey, busyId: null, error: null, ...changes, reset: undefined } : a)), []);
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
 
@@ -38,7 +42,7 @@ export function useInvoicesOverview({ organizationId, enabled = true, today, ref
       try {
         cards = (await listCreditCards(organizationId)) || [];
       } catch {
-        done({ status: "error", entries: NO_ENTRIES, failedCards: 0 });
+        done({ status: "error", entries: NO_ENTRIES, rows: NO_ENTRIES, failedCards: 0 });
         return;
       }
       let failedCards = 0;
@@ -59,46 +63,45 @@ export function useInvoicesOverview({ organizationId, enabled = true, today, ref
           }
         }),
       );
-      done({ status: "ready", entries: buildEntries(reads), failedCards });
+      done({ status: "ready", entries: buildEntries(reads), rows: buildRows(reads), failedCards });
     })();
     return () => {
       cancelled = true;
     };
   }, [live, key, organizationId, today, refreshKey, version]);
 
-  const patch = useCallback((cardId, changes) => {
-    setStored((s) => (s.key === key ? { ...s, entries: s.entries.map((e) => (e.cardId === cardId ? { ...e, ...changes } : e)) } : s));
+  const patch = useCallback((match, changes) => {
+    const apply = (e) => (e.cardId === match.cardId && e.year === match.year && e.month === match.month ? { ...e, ...changes } : e);
+    setStored((s) => (s.key === key ? { ...s, entries: s.entries.map(apply), rows: s.rows.map(apply) } : s));
   }, [key]);
 
-  const markPaid = useCallback(async (entry) => {
-    setBusyId(entry.cardId);
-    setActionError(null);
+  /** `reportError: false` = quem chamou mostra a falha no seu lugar (o topo); o card não repete. */
+  const markPaid = useCallback(async (entry, { reportError = true } = {}) => {
+    setAct(key, { reset: true, busyId: entry.cardId });
     try {
       const res = await markInvoicePaid(entry.cardId, entry.year, entry.month, organizationId, today);
-      patch(entry.cardId, { status: "paid", paidDate: res?.paid_date ?? today, wasStatus: entry.status });
+      patch(entry, { status: "paid", paidDate: res?.paid_date ?? today, wasStatus: entry.status });
+      setAct(key, { busyId: null });
       return true;
     } catch {
-      setActionError("Não foi possível marcar a fatura como paga. Tente de novo.");
+      setAct(key, { busyId: null, error: reportError ? "Não foi possível marcar a fatura como paga. Tente de novo." : null });
       return false;
-    } finally {
-      setBusyId(null);
     }
-  }, [organizationId, patch, today]);
+  }, [key, organizationId, patch, setAct, today]);
 
   const undoPaid = useCallback(async (entry) => {
-    setBusyId(entry.cardId);
-    setActionError(null);
+    setAct(key, { reset: true, busyId: entry.cardId });
     try {
-      await unmarkInvoicePaid(entry.cardId, entry.year, entry.month, organizationId, today);
-      patch(entry.cardId, { status: entry.wasStatus ?? "closed", paidDate: null });
+      await unmarkInvoicePaid(entry.cardId, entry.year, entry.month, organizationId);
+      patch(entry, { status: entry.wasStatus ?? "closed", paidDate: null });
+      setAct(key, { busyId: null });
       return true;
     } catch {
-      setActionError("Não foi possível desfazer o pagamento. Tente de novo.");
+      setAct(key, { busyId: null, error: "Não foi possível desfazer o pagamento. Tente de novo." });
       return false;
-    } finally {
-      setBusyId(null);
     }
-  }, [organizationId, patch]);
+  }, [key, organizationId, patch, setAct]);
 
-  return { ...state, busyId, actionError, markPaid, undoPaid, reload };
+  const hasContent = state.status === "ready" && state.entries.length > 0;
+  return { ...state, hasContent, busyId, actionError, markPaid, undoPaid, reload };
 }

@@ -20,6 +20,15 @@ describe("buildEntries", () => {
   });
 });
 
+describe("nomes repetidos", () => {
+  it("dois cartões com a mesma descrição ganham o final do cartão no nome curto; descrições únicas ficam como estão", () => {
+    const other = { ...card, id: 2, last4: "2222" };
+    const third = { ...card, id: 3, description: "Loja", last4: "3333" };
+    const reads = [card, other, third].map((c) => ({ card: c, invoices: [inv({})] }));
+    expect(buildEntries(reads).map((e) => e.shortName)).toEqual(["Loja", "Viagem •• 1093", "Viagem •• 2222"]);
+  });
+});
+
 describe("describeEntry", () => {
   const entry = (over) => buildEntries([{ card, invoices: [inv(over)] }])[0];
   it("vencida sem data de fechamento diz só 'Vencida', sem 'Fechada em' vazio", () => {
