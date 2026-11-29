@@ -216,6 +216,11 @@ describe("Faturas dos cartões (#374)", () => {
     fireEvent.click(screen.getByRole("link", { name: "Ver os outros cartões" }));
     expect(onNav).toHaveBeenCalledWith("cards");
     expect(screen.getByRole("link", { name: "Ver os outros cartões" })).toHaveTextContent("+1");
+    // Prancha: o "+N" tem a mesma altura dos chips (52) e a coluna de 44 px com gap 6; com 60 ele esticava a fileira inteira.
+    const more = screen.getByRole("link", { name: "Ver os outros cartões" });
+    expect(more.style.minHeight).toBe("52px");
+    expect(more.parentElement.style.gridTemplateColumns).toMatch(/ 44px$/);
+    expect(more.parentElement.style.gap).toBe("6px");
     unmount();
     render(<Harness isMobile />);
     await screen.findByText("Faturas dos cartões");

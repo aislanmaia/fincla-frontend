@@ -190,13 +190,13 @@ export function InvoicesCard({ vm }) {
           {visible.map((e) => <Tab key={e.cardId} entry={e} mobile selected={e.cardId === selected.cardId} onPick={pick(e)} />)}
         </div>
       ) : (
-        <div role="tablist" aria-label="Cartões" style={{ display: "grid", gridTemplateColumns: `repeat(${DESKTOP_MAX}, minmax(0, 1fr))${hidden ? " 56px" : ""}`, gap: 8 }}>
+        <div role="tablist" aria-label="Cartões" style={{ display: "grid", gridTemplateColumns: `repeat(${DESKTOP_MAX}, minmax(0, 1fr))${hidden ? " 44px" : ""}`, gap: 6 }}>
           {visible.map((e) => <Tab key={e.cardId} entry={e} selected={e.cardId === selected.cardId} onPick={pick(e)} />)}
           {hidden > 0 ? (
             <a
               href="/cards" role="link" aria-label="Ver os outros cartões"
               onClick={(ev) => { ev.preventDefault(); onNav("cards"); }}
-              style={{ ...G, display: "flex", alignItems: "center", justifyContent: "center", minHeight: 60, border: `1px dashed ${T.borderHov}`, borderRadius: 12, fontSize: 14, fontWeight: 600, color: T.inkMid, textDecoration: "none" }}
+              style={{ ...G, display: "flex", alignItems: "center", justifyContent: "center", minHeight: 52, border: `1px dashed ${T.borderHov}`, borderRadius: 12, fontSize: 13, fontWeight: 600, color: T.inkMid, textDecoration: "none" }}
             >
               +{hidden}
             </a>
