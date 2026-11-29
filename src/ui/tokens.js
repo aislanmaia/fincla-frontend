@@ -76,8 +76,8 @@ export const T = {
 /** Escala de espaçamento da Visão Geral (px). Use `SPACE[10]`. 18 e 22 não existem: viram 20 (22 só em `CARD_PAD`). */
 export const SPACE = Object.freeze({ 2: 2, 4: 4, 6: 6, 8: 8, 10: 10, 12: 12, 14: 14, 16: 16, 20: 20, 24: 24, 28: 28 });
 
-/** Padding de card da Visão Geral: comum (computador / celular) e card principal. */
-export const CARD_PAD = Object.freeze({ desktop: "20px 22px", mobile: "14px 16px", main: "24px 28px" });
+/** Padding de card da Visão Geral: comum (computador / celular) e card principal (computador / celular). */
+export const CARD_PAD = Object.freeze({ desktop: "20px 22px", mobile: "14px 16px", main: "24px 28px", mainMobile: "18px" });
 
 /** Raios por papel. `drawer` e `sheet` são strings de 4 cantos. */
 export const RADIUS = Object.freeze({
@@ -101,7 +101,7 @@ export const BAR_H = Object.freeze({ invoice: 6, category: 8, income: 10, income
 export const BAR_TODAY_MARK = Object.freeze({ width: 2, height: 16, top: -4 });
 
 /** Medidas fixas de componentes da Visão Geral (px), da prancha inteira (E18, E20). */
-export const SIZE = Object.freeze({ cardChipHeight: 52, periodTriggerWidth: 250, periodTriggerHeight: 48, tipWidth: 260 });
+export const SIZE = Object.freeze({ cardChipHeight: 52, cardChipHeightMobile: 48, periodTriggerWidth: 250, periodTriggerHeight: 48, tipWidth: 260 });
 
 /**
  * Degradê radial do card principal. `tone` = `T.gradRed|gradAmber|gradGreen`.

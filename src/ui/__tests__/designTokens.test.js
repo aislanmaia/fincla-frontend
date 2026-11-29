@@ -106,8 +106,8 @@ describe("escalas numéricas", () => {
     expect(Object.values(tokens.SPACE)).toEqual([2, 4, 6, 8, 10, 12, 14, 16, 20, 24, 28]);
   });
 
-  it("CARD_PAD: 20x22 no computador, 14x16 no celular, 24x28 no card principal", () => {
-    expect(tokens.CARD_PAD).toEqual({ desktop: "20px 22px", mobile: "14px 16px", main: "24px 28px" });
+  it("CARD_PAD: 20x22 no computador, 14x16 no celular, 24x28 no card principal (18 no celular)", () => {
+    expect(tokens.CARD_PAD).toEqual({ desktop: "20px 22px", mobile: "14px 16px", main: "24px 28px", mainMobile: "18px" });
   });
 
   it("RADIUS por papel", () => {
@@ -131,8 +131,8 @@ describe("escalas numéricas", () => {
     expect(tokens.BAR_TODAY_MARK).toEqual({ width: 2, height: 16, top: -4 });
   });
 
-  it("SIZE: chip de cartão 52, gatilho do período 250x48, dica 260", () => {
-    expect(tokens.SIZE).toEqual({ cardChipHeight: 52, periodTriggerWidth: 250, periodTriggerHeight: 48, tipWidth: 260 });
+  it("SIZE: chip de cartão 52 (48 no celular), gatilho do período 250x48, dica 260", () => {
+    expect(tokens.SIZE).toEqual({ cardChipHeight: 52, cardChipHeightMobile: 48, periodTriggerWidth: 250, periodTriggerHeight: 48, tipWidth: 260 });
   });
 
   it("os objetos novos são congelados", () => {
@@ -189,8 +189,7 @@ describe("TYPE: estilos tipográficos por papel (E3)", () => {
       link: { ...FONT, fontSize: 13, fontWeight: 600, lineHeight: 1.5 },
       verdict: { ...FONT, fontSize: 11, fontWeight: 700, lineHeight: 1.5, letterSpacing: "0.02em" },
       stateTag: { ...FONT, fontSize: 12, fontWeight: 700, lineHeight: 1.5 },
-      groupLabel: { ...FONT, fontSize: 12, fontWeight: 700, lineHeight: 1.5, letterSpacing: "0.06em", textTransform: "uppercase" },
-      groupLabelMobile: { ...FONT, fontSize: 11, fontWeight: 700, lineHeight: 1.5, letterSpacing: "0.06em", textTransform: "uppercase" },
+      groupLabel: { ...FONT, fontSize: 12, fontWeight: 700, lineHeight: 1.5, textTransform: "uppercase" },
       tip: { ...FONT, fontSize: 12, fontWeight: 400, lineHeight: 1.5 },
       bubble: { ...FONT, fontSize: 12, fontWeight: 600, lineHeight: 1.5 },
       bubbleForecast: { ...FONT, fontSize: 11, fontWeight: 500, lineHeight: 1.5 },
