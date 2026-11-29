@@ -16,7 +16,7 @@ describe("mainScrollStyle", () => {
     expect(s.display).toBe("flex");
     expect(s.flexDirection).toBe("column");
     expect(s.overflowY).toBe("auto");
-    expect(s.padding).toBe("20px 28px 40px");
+    expect(s.padding).toBe("20px 32px 40px");
   });
 
   it("demais telas do computador: como sempre (bloco que rola, sem flex)", () => {

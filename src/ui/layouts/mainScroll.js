@@ -19,6 +19,6 @@ export function mainScrollStyle({ selfScrolling, ledger, fillsHeight, isMobile }
     flexDirection: column ? "column" : undefined,
     padding: selfScrolling
       ? (ledger ? 0 : "14px 14px 0")
-      : isMobile ? "14px 14px 40px" : "20px 28px 40px",
+      : isMobile ? "14px 14px 40px" : "20px 32px 40px",
   };
 }

@@ -10,7 +10,7 @@ export function UpcomingSection({ vm }) {
   return (
     <Card style={{ padding: 16 }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
-        <div style={{ ...G, fontSize: 13, fontWeight: 700, color: T.ink }}>Próximos Débitos</div>
+        <div style={{ ...G, fontSize: 16, fontWeight: 600, color: T.ink }}>Próximos Débitos</div>
         <Badge color={T.inkMid} bg={T.grayLight}>próx. 14 dias</Badge>
       </div>
 

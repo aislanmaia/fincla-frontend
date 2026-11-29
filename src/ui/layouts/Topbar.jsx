@@ -98,13 +98,14 @@ export function Topbar({ onNew, isMobile, onMenuOpen, onNav, page: _page, user }
     <>
       <div
         style={{
-          height: 56,
+          height: isMobile ? 56 : 64,
+          boxSizing: "border-box",
           borderBottom: `1px solid ${T.border}`,
           background: T.surface,
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          padding: isMobile ? "0 16px" : "0 28px",
+          padding: isMobile ? "0 16px" : "0 32px",
           flexShrink: 0,
         }}
       >

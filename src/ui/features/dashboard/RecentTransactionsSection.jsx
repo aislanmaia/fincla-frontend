@@ -11,7 +11,7 @@ export function RecentTransactionsSection({ vm }) {
   return (
     <Card data-testid="recent-transactions" style={{ overflow: "hidden" }}>
       <div style={{ padding: "16px 20px 12px", display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: `1px solid ${T.border}` }}>
-        <span style={{ ...G, fontSize: 14, fontWeight: 700, color: T.ink }}>Últimas transações</span>
+        <span style={{ ...G, fontSize: 16, fontWeight: 600, color: T.ink }}>Últimas transações</span>
         <button onClick={() => onNav("transactions")} style={{ ...G, display: "flex", alignItems: "center", gap: 4, background: "none", border: "none", fontSize: 12, fontWeight: 600, color: T.blue, cursor: "pointer" }}>
           Ver todas
         </button>

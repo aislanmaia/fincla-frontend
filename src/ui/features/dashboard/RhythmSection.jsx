@@ -133,7 +133,7 @@ export function RhythmSection({ vm }) {
     <Card style={{ padding: "20px 20px 14px", display: "flex", flexDirection: "column", minHeight: 0 }}>
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 10 }}>
         <div>
-          <div style={{ ...G, fontSize: 14, fontWeight: 700, color: T.ink }}>Ritmo de Gastos</div>
+          <div style={{ ...G, fontSize: 16, fontWeight: 600, color: T.ink }}>Ritmo de gastos</div>
           <div style={{ ...G, fontSize: 11, color: T.inkLight, marginTop: 2 }}>Gasto acumulado no mês contra o previsto pela sua renda.</div>
         </div>
         <button type="button" onClick={() => onNav?.("rhythm")} style={{ ...G, background: "none", border: "none", padding: 0, fontSize: 12, fontWeight: 600, color: T.blue, cursor: "pointer", whiteSpace: "nowrap" }}>
