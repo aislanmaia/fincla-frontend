@@ -8,10 +8,11 @@ const DESKTOP_LIMIT = 3;
 const MOBILE_LIMIT = 2;
 const LINK = { ...G, background: "none", border: "none", padding: 0, fontSize: 13, fontWeight: 600, color: T.blue, cursor: "pointer", textAlign: "left" };
 
+/* O protótipo mede 44px de conteúdo + 1px de borda por linha (content-box): 45px no total. */
 /** Linha do desktop: dia grande + mês curto, nome, valor (prancha "Próximos 14 dias"). */
 function DesktopRow({ row, fmt }) {
   return (
-    <div data-testid="upcoming-row" style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 44, borderTop: `1px solid ${T.grayLight}` }}>
+    <div data-testid="upcoming-row" style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 45, borderTop: `1px solid ${T.grayLight}` }}>
       <span style={{ flex: "0 0 44px", display: "flex", flexDirection: "column", alignItems: "center", lineHeight: 1.1 }}>
         <b style={{ ...MONEY, fontSize: 15 }}>{row.day}</b>
         <span style={{ ...G, fontSize: 11, color: T.inkGhost }}>{row.monthShort}</span>
@@ -25,7 +26,7 @@ function DesktopRow({ row, fmt }) {
 /** Linha do celular: "1 dez" numa linha só. */
 function MobileRow({ row, fmt }) {
   return (
-    <div data-testid="upcoming-row" style={{ ...G, display: "flex", alignItems: "center", gap: 10, minHeight: 44, borderTop: `1px solid ${T.grayLight}`, fontSize: 14, color: T.ink }}>
+    <div data-testid="upcoming-row" style={{ ...G, display: "flex", alignItems: "center", gap: 10, minHeight: 45, borderTop: `1px solid ${T.grayLight}`, fontSize: 14, color: T.ink }}>
       <span style={{ flex: "0 0 48px", fontSize: 12, color: T.inkLight }}>{row.day} {row.monthShort}</span>
       <span style={{ flex: 1, minWidth: 0 }}>{row.name}</span>
       <b style={{ ...MONEY, whiteSpace: "nowrap" }}>{fmt(row.value, row.currency)}</b>
@@ -89,7 +90,7 @@ export function UpcomingCard({ upcoming, vm }) {
       {shown.map((r) => (
         <Row key={r.key} row={r} fmt={fmtRowAbs} />
       ))}
-      <div style={{ display: "flex", alignItems: "center", minHeight: isMobile ? 40 : undefined, padding: isMobile ? 0 : "10px 0", borderTop: `1px solid ${T.grayLight}` }}>
+      <div style={{ display: "flex", alignItems: "center", minHeight: isMobile ? 41 : undefined, padding: isMobile ? 0 : "10px 0", borderTop: `1px solid ${T.grayLight}` }}>
         {hidden > 0 ? (
           <button type="button" style={LINK} onClick={() => setExpanded(true)}>Ver mais {hidden}</button>
         ) : (
