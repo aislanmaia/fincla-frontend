@@ -125,8 +125,24 @@ export interface OverviewAlertsResponse {
   counts?: { urgent: number; attention: number; on_track: number };
   /** `null` = não há orçamentos. */
   highest_budget_usage_percent?: number | null;
-  /** Resultado do mês até hoje na moeda base, positivo ou não; `null` = não se sabe. */
+  /**
+   * Resultado do mês até hoje na moeda base, CONVERTIDO (o recibo está em `consolidation`); `null` quando falta
+   * cotação (aí `month_result_by_currency` responde) ou não se sabe.
+   */
   month_result?: OverviewResultFigures | null;
+  /** O resultado de cada moeda, SEM conversão (uma entrada por moeda; `[]` com uma moeda só). Opcional. */
+  month_result_by_currency?: OverviewResultFigures[];
+  /**
+   * O recibo da conversão que produziu `month_result` e os avisos de dinheiro (`result_on_track`,
+   * `spending_above_income`, efeito do excedente): taxa e data. `null`/`rates: []` = nada convertido. Opcional.
+   */
+  consolidation?: OverviewConsolidation | null;
+}
+
+export interface OverviewConsolidation {
+  target_currency: string;
+  rates: { base: string; quote: string; rate: string; quoted_on: string }[];
+  unavailable: string | null;
 }
 
 export const getOverviewAlerts = async (

@@ -5,7 +5,11 @@ import { T } from "../../tokens";
 import { G, S } from "../../typography";
 import { BALANCE_TONES } from "./overviewTones.js";
 import { useOverviewAction } from "./useOverviewAction.js";
+import { ConversionReceipt } from "./MoneyBits.jsx";
 import { DashboardPeriodSelector } from "./DashboardPeriodSelector.jsx";
+
+/** As frases que comparam o gasto do período (convertido, em duas moedas) com o previsto. */
+const CONVERTED_STATEMENTS = new Set(["above-forecast", "calm-month"]);
 
 /**
  * Botão de contorno (estado urgente) ou link "Ver … →" (os demais) da ação do estado.
@@ -76,7 +80,8 @@ export function OverviewHeader({ vm }) {
   const user = useFinclaPages()?.user;
   const firstName = user?.first_name || "";
   const { run, pending, error } = useOverviewAction(vm);
-  const colors = BALANCE_TONES[tone] ?? BALANCE_TONES.neutral;
+  // A frase do período encerrado leva o negrito no tom do RITMO (`strongTone`); as demais, no do saldo.
+  const colors = BALANCE_TONES[statement?.strongTone ?? tone] ?? BALANCE_TONES.neutral;
 
   const periodSelector = (
     <DashboardPeriodSelector
@@ -128,6 +133,10 @@ export function OverviewHeader({ vm }) {
               </span>
             ) : null}
           </p>
+        )}
+        {/* A frase sai do gasto convertido: sem o recibo ao lado ela afirmaria um número sem origem. */}
+        {isMobile || !CONVERTED_STATEMENTS.has(statement?.id) ? null : (
+          <ConversionReceipt testId="overview-statement-receipt" text={vm.periodMoney?.expenseReceipt} style={{ marginTop: 2 }} />
         )}
         {error && !isMobile ? <div role="alert" style={{ ...G, fontSize: 12, color: T.red, marginTop: 4 }}>{error}</div> : null}
       </div>

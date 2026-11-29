@@ -68,7 +68,7 @@ export function AlertsBlock({ vm, afterLines = null }) {
   const hidden = actionable.slice(CARD_MAX_LINES);
   const summary = allClear ? null : onTrackSummary(response.alerts);
   // Avisos de hoje: com período encerrado o ritmo do período não entra (só o que é de hoje).
-  const rhythm = rhythmLine({ pace: periodHasToday ? pace : null, spent: exp, tone: paceTone, totalsKnown, fmtAbs, monthlyIncome, range: appliedRange, currency: baseCode, series: rhythmSafe });
+  const rhythm = rhythmLine({ pace: periodHasToday ? pace : null, spent: exp, tone: paceTone, totalsKnown, fmtAbs, monthlyIncome, range: appliedRange, currency: baseCode, series: rhythmSafe, receipt: vm.periodMoney?.expenseReceipt ?? null });
   // Etiqueta sempre que o período não é o mês corrente em andamento (encerrado, futuro, vários meses).
   const monthKey = (ymd) => String(ymd).slice(0, 7);
   const isCurrentMonthRunning = Boolean(appliedRange?.start && appliedRange?.end)
@@ -90,8 +90,12 @@ export function AlertsBlock({ vm, afterLines = null }) {
         style={{ display: "flex", flexDirection: "column", gap: 0, cursor: "pointer", minWidth: 0 }}
       >
         {periodEnded ? (
-          <div style={{ marginBottom: 6 }}>
-            <span data-testid="alerts-today-label" style={{ ...G, fontSize: 11, fontWeight: 700, color: T.inkMid, background: T.grayLight, borderRadius: 999, padding: "2px 8px" }}>
+          // Período encerrado: "AVISOS" + a etiqueta preta "hoje, DD/MM" (os avisos são de hoje, não do período).
+          <div style={{ display: "flex", alignItems: "center", gap: 8, paddingBottom: 6 }}>
+            <span data-testid="alerts-section-label" style={{ ...G, fontSize: 12, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: T.inkLight }}>
+              Avisos
+            </span>
+            <span data-testid="alerts-today-label" style={{ ...G, fontSize: 11, fontWeight: 700, color: T.surface, background: T.ink, borderRadius: 999, padding: "2px 8px" }}>
               {todayLabel(response.as_of_date)}
             </span>
           </div>

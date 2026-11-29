@@ -6,9 +6,11 @@ import { GoalReserveBreakdown } from "../goals/GoalReserveBreakdown.jsx";
 import { T } from "../../tokens";
 import { G, MONEY } from "../../typography";
 import { VERDICT_LABEL } from "./overviewRules.js";
+import { closedBalanceCaptionDate } from "./closedPeriod.js";
 import { BALANCE_TONES, RHYTHM_COLORS } from "./overviewTones.js";
 import { AlertsBlock } from "./AlertsCard.jsx";
 import { StatementAction } from "./OverviewHeader.jsx";
+import { ConversionReceipt, SideBySide } from "./MoneyBits.jsx";
 import { useOverviewAction } from "./useOverviewAction.js";
 
 const LABEL_MOBILE_SIZE = 11;
@@ -19,9 +21,12 @@ const signed = (amount, currency) => (amount < 0 ? fmtSgnIn(amount, currency) : 
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-/** Etiqueta do veredito (Bom / Atenção / Urgente). Veredito neutro não tem etiqueta. */
-function VerdictChip({ verdict, tone }) {
-  const label = VERDICT_LABEL[verdict];
+/**
+ * Etiqueta do veredito (Bom / Atenção / Urgente). Veredito neutro não tem etiqueta. Num período
+ * encerrado (`closedLabel`) ela diz "Mês encerrado" / "Período encerrado", na cor do saldo.
+ */
+function VerdictChip({ verdict, tone, closedLabel = null }) {
+  const label = closedLabel ?? VERDICT_LABEL[verdict];
   if (!label) return null;
   const colors = BALANCE_TONES[tone];
   return (
@@ -125,7 +130,11 @@ function AccountsList({ vm }) {
   const currencies = list?.length ?? 0;
   let caption = null;
   if (count > 0) {
-    caption = currencies > 1 ? `${plural(count, "conta", "contas")} em ${currencies} moedas` : `Soma de ${plural(count, "conta", "contas")}`;
+    const sum = currencies > 1 ? `${plural(count, "conta", "contas")} em ${currencies} moedas` : `Soma de ${plural(count, "conta", "contas")}`;
+    // Período encerrado: a data do saldo vem logo abaixo do número ("em 31/10, último dia do período · soma de 2 contas").
+    caption = vm.closedBalanceDate
+      ? `em ${closedBalanceCaptionDate(vm.closedBalanceDate, vm.todayYmd)}, último dia do período · ${sum.charAt(0).toLowerCase()}${sum.slice(1)}`
+      : sum;
   }
   return (
     <>
@@ -143,12 +152,13 @@ function AccountsList({ vm }) {
  * "O período começou com saldo de …": o saldo REAL no dia anterior ao início (`openingBalance`,
  * `GET /balances/summary?at_date=`), no mesmo critério do Saldo total. Só com uma moeda que é a
  * base (o resumo vem na base), totais conhecidos e período que inclui hoje. Enquanto o saldo da
- * nova data não chega, a linha não aparece (nunca mostra o número do período anterior).
+ * nova data não chega, a linha não aparece (nunca mostra o número do período anterior). Num período
+ * encerrado ela fecha com "e terminou com" o saldo do último dia (o Saldo total do card).
  */
 function OpeningBalance({ vm }) {
-  const { accountBalances, totalsKnown, periodHasToday, isPeriodWithoutActivity, openingBalance, baseCode, dashboardData } = vm;
+  const { accountBalances, totalsKnown, periodHasToday, periodClosed, isPeriodWithoutActivity, openingBalance, baseCode, dashboardData } = vm;
   const list = accountBalances.list;
-  if (!periodHasToday || !totalsKnown || isPeriodWithoutActivity || dashboardData?.isLoading) return null;
+  if (!(periodHasToday || periodClosed) || !totalsKnown || isPeriodWithoutActivity || dashboardData?.isLoading) return null;
   if (openingBalance?.status !== "ready" || typeof openingBalance.amount !== "number") return null;
   if (!list || list.length !== 1 || !baseCode || list[0].currency !== baseCode) return null;
   const opening = openingBalance.amount;
@@ -159,6 +169,7 @@ function OpeningBalance({ vm }) {
       style={{ ...G, fontSize: 13, color: T.inkLight, opacity: openingBalance.stale ? 0.5 : 1, transition: "opacity 0.2s" }}
     >
       O período começou com saldo de <b style={{ color: opening < 0 ? T.red : T.ink }}>{signed(opening, baseCode)}</b>
+      {periodClosed ? <> e terminou com <b style={{ color: list[0].amount < 0 ? T.red : T.ink }}>{signed(list[0].amount, baseCode)}</b></> : null}
     </div>
   );
 }
@@ -166,15 +177,17 @@ function OpeningBalance({ vm }) {
 /** Entrou · Saiu · Resultado do período — a única vez que aparecem na tela. */
 export function PeriodStats({ vm }) {
   const { isMobile, fmtAbs, fmtSgn, inc, exp, balance, totalsKnown, periodHasToday, periodInOneMonth, statementMonth, kpiPeriodPhrase, isPeriodWithoutActivity } = vm;
+  // Sem cotação o total não existe: cada moeda é escrita ao lado da outra, nunca zero nem só a base.
+  const split = !totalsKnown ? vm.periodMoney?.split ?? null : null;
   const monthLabel = `${statementMonth.charAt(0).toUpperCase()}${statementMonth.slice(1)}`;
-  const heading = periodHasToday && periodInOneMonth ? `${monthLabel} até hoje` : kpiPeriodPhrase;
+  const heading = vm.periodClosed ? vm.closedName : periodHasToday && periodInOneMonth ? `${monthLabel} até hoje` : kpiPeriodPhrase;
   const resultLabel = isMobile ? "Resultado" : periodInOneMonth ? "Resultado do mês" : "Resultado do período";
-  const stat = (label, value, color = T.ink, testId) => (
+  const stat = (label, value, color = T.ink, testId, wide = false) => (
     <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? 2 : 4, minWidth: 0 }}>
       <span style={{ ...G, fontSize: isMobile ? 12 : 13, color: T.inkLight }}>{label}</span>
       {/* Dinheiro nunca parte linha: "R$" numa linha e o número na outra lê como dois valores.
           No celular o número encolhe (16px, como na prancha) em vez de quebrar. */}
-      <span data-testid={testId} style={{ ...MONEY, fontSize: isMobile ? 16 : 22, fontWeight: 600, color, whiteSpace: "nowrap" }}>{value}</span>
+      <span data-testid={testId} style={{ ...MONEY, fontSize: wide ? (isMobile ? 14 : 17) : isMobile ? 16 : 22, fontWeight: 600, color, whiteSpace: wide ? "normal" : "nowrap" }}>{value}</span>
     </div>
   );
   return (
@@ -182,20 +195,27 @@ export function PeriodStats({ vm }) {
       {isMobile ? null : <div style={LABEL}>{heading}</div>}
       {isPeriodWithoutActivity ? (
         <div data-testid="overview-no-activity" style={{ ...G, fontSize: 14, lineHeight: 1.5, color: T.inkLight }}>
-          Ainda sem lançamentos neste período. Entradas e saídas aparecem aqui assim que você registrar.
+          {vm.periodClosed ? "Nenhum lançamento neste período." : "Ainda sem lançamentos neste período. Entradas e saídas aparecem aqui assim que você registrar."}
         </div>
       ) : (
         <div data-testid="dashboard-headline-resultado" style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(3, auto)" : "repeat(3, minmax(0, 1fr))", justifyContent: isMobile ? "space-between" : undefined, gap: isMobile ? 8 : 12, ...(isMobile ? { paddingTop: 10, borderTop: `1px solid ${T.grayLight}` } : null) }}>
-          {stat("Entrou", totalsKnown ? fmtAbs(inc) : UNKNOWN_MONEY, T.ink, "overview-entrou")}
-          {stat("Saiu", totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY, T.ink, "overview-saiu")}
+          {stat("Entrou", split ? <SideBySide items={split} format={(r) => fmtAbsIn(r.income, r.currency)} /> : totalsKnown ? fmtAbs(inc) : UNKNOWN_MONEY, T.ink, "overview-entrou", Boolean(split))}
+          {stat("Saiu", split ? <SideBySide items={split} format={(r) => fmtAbsIn(r.expenses, r.currency)} /> : totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY, T.ink, "overview-saiu", Boolean(split))}
           {stat(
             resultLabel,
-            !totalsKnown ? UNKNOWN_MONEY : balance === 0 ? fmtAbs(0) : fmtSgn(balance),
+            split ? <SideBySide items={split} format={(r) => signed(r.result, r.currency)} /> : !totalsKnown ? UNKNOWN_MONEY : balance === 0 ? fmtAbs(0) : fmtSgn(balance),
             totalsKnown && balance < 0 ? T.red : T.ink,
             "overview-resultado",
+            Boolean(split),
           )}
         </div>
       )}
+      {split && !isPeriodWithoutActivity ? (
+        <ConversionReceipt
+          testId="overview-split-note"
+          text="Não deu para converter as moedas agora: cada uma aparece separada, sem somar."
+        />
+      ) : null}
     </>
   );
 }
@@ -207,6 +227,7 @@ export function PeriodStats({ vm }) {
  */
 function IncomeBar({ vm }) {
   const { fmtAbs, exp, totalsKnown, monthlyIncome, pace, paceTone, periodInOneMonth, onNav, isMobile, isPeriodWithoutActivity } = vm;
+  const split = !totalsKnown ? vm.periodMoney?.split ?? null : null;
   if (monthlyIncome === null || monthlyIncome <= 0) {
     return (
       <div data-testid="overview-income-invite" style={{ ...G, fontSize: 14, color: T.inkMid }}>
@@ -228,13 +249,14 @@ function IncomeBar({ vm }) {
   const periodIncome = pace?.periodIncome ?? monthlyIncome;
   const fillPct = pace && totalsKnown ? Math.min(100, Math.max(0, (exp / periodIncome) * 100)) : 0;
   const markPct = pace ? Math.min(100, Math.max(0, (pace.expected / pace.periodIncome) * 100)) : null;
-  const tip = pace
+  // O "previsto até hoje" da marca só vale para o período em andamento; no encerrado fica a definição da renda.
+  const tip = pace && !vm.periodClosed
     ? `Renda é o valor mensal que você informou no perfil. A marca na barra mostra quanto teria saído até hoje se você gastasse por igual todos os dias: ${fmtAbs(pace.expected)}.`
     : "Renda é o valor mensal que você informou no perfil.";
   const text = (
     <div data-testid="overview-income-text" style={{ ...G, display: "flex", alignItems: "center", gap: 6, fontSize: isMobile ? 13 : 14, color: T.inkMid, flexWrap: "wrap" }}>
       <span>
-        <b style={{ color: T.ink, ...MONEY }}>{totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY}</b> de <span style={MONEY}>{fmtAbs(periodIncome)}</span> da sua renda
+        <b style={{ color: T.ink, ...MONEY }}>{split ? <SideBySide items={split} format={(r) => fmtAbsIn(r.expenses, r.currency)} /> : totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY}</b> de <span style={MONEY}>{fmtAbs(periodIncome)}</span> da sua renda
       </span>
       <IncomeTip text={tip} size={isMobile ? 24 : 20} />
     </div>
@@ -304,7 +326,14 @@ export function MainCard({ vm }) {
     <div data-testid="dashboard-headline-saldo-conta" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={isMobile ? { ...LABEL, fontSize: LABEL_MOBILE_SIZE } : LABEL}>Saldo total</div>
       <BalanceTotal vm={vm} />
-      {isMobile ? null : <AccountsList vm={vm} />}
+      {isMobile ? (
+        // Celular sem a lista de contas, mas o saldo de um período encerrado precisa dizer de que dia é.
+        vm.closedBalanceDate ? (
+          <div data-testid="overview-closed-date" style={{ ...G, fontSize: 12, color: T.inkLight }}>
+            em {closedBalanceCaptionDate(vm.closedBalanceDate, vm.todayYmd)}, último dia do período
+          </div>
+        ) : null
+      ) : <AccountsList vm={vm} />}
     </div>
   );
 
@@ -325,9 +354,9 @@ export function MainCard({ vm }) {
         }}
       >
         <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? 10 : 12, minWidth: 0 }}>
-          <div><VerdictChip verdict={verdict} tone={tone} /></div>
+          <div><VerdictChip verdict={verdict} tone={tone} closedLabel={vm.closedChipLabel} /></div>
           {balanceBlock}
-          <GoalReserveBreakdown view={reserve} />
+          {vm.periodClosed ? null : <GoalReserveBreakdown view={reserve} />}
           {isMobile ? null : (
             <button
               type="button"
@@ -353,6 +382,8 @@ export function MainCard({ vm }) {
               <PeriodStats vm={vm} />
               {isMobile ? null : <OpeningBalance vm={vm} />}
               <IncomeBar vm={vm} />
+              {/* Um recibo cobre Entrou, Saiu, Resultado e a barra: todos saem do mesmo total convertido. */}
+              {vm.isPeriodWithoutActivity ? null : <ConversionReceipt text={vm.periodMoney?.receipt} />}
             </>
           )}
           <AlertsBlock vm={vm} afterLines={mobileAction} />
