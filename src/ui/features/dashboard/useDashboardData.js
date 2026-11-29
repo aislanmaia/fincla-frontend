@@ -806,6 +806,8 @@ export function useDashboardData({
         };
       }
       if (summary) patch.consolidation = mergeConsolidations(summary.consolidation, catsResp?.consolidation);
+      // O novo resumo chegou e as categorias do período novo ainda não: o recibo velho não fica ao lado de valor novo.
+      if (summary && !catsResp) patch.categoriesConsolidation = null;
       if (summary && rawTx && catsResp) {
         patch.categories = buildDashboardCategoryRows(
           rawTx, start, end, catsResp.categories,
