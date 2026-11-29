@@ -4,6 +4,7 @@ import { getBalanceSummary } from "../../../api/balances";
 import { linearProjection } from "./periodYardstick.js";
 import { convertToBase, expensesInBase } from "../../money/convertToBase.js";
 import { filterConsolidation, mergeConsolidations } from "./periodMoney.js";
+import { upToTodayRange } from "./spendToDate.js";
 import {
   fetchAllTransactionsPages,
   formatDashboardApiError,
@@ -16,6 +17,7 @@ import {
   resolveCategoryColorForTag,
 } from "../../data/categoryLabels.js";
 import {
+  ymdFromAnyDateInput,
   expandExpenseTxToAttributedParts,
   pickCategoryTagFromApiTransaction,
   pickDisplayAmount,
@@ -62,6 +64,11 @@ const EMPTY_STATE = {
   dataRange: null,
   error: "",
   summary: null,
+  /**
+   * O resumo do recorte "início do período → hoje" (`{ upTo, summary }`), só quando hoje está dentro do período
+   * e antes do fim: a base de todo número "até hoje" (`spendToDate.js`). `null` = o resumo do período já é "até hoje".
+   */
+  summaryUpTo: null,
   /** Recibo das cotações usadas nas somas por categoria (resumo + `by-category`, sem par repetido). */
   consolidation: null,
   categoriesConsolidation: null,
@@ -447,7 +454,7 @@ const RITMO_VAZIO = {
  * estrangeiras entram convertidas pelas taxas do mesmo total (`expensesInBase`).
  * Sem taxa → a curva não é desenhada.
  */
-export function buildRhythmChart(transactions, summary, rangeStartYmd, rangeEndYmd, baseCurrency = null, rates = null) {
+export function buildRhythmChart(transactions, summary, rangeStartYmd, rangeEndYmd, baseCurrency = null, rates = null, upToSummary = null) {
   const startD = parseLocalYmd(rangeStartYmd);
   const endD = parseLocalYmd(rangeEndYmd);
   if (!startD || !endD) return { ...RITMO_VAZIO };
@@ -465,8 +472,14 @@ export function buildRhythmChart(transactions, summary, rangeStartYmd, rangeEndY
   if (summary && (summary.total_expenses == null || summary.total_income == null)) {
     return { ...RITMO_VAZIO };
   }
+  // A curva é o gasto ATÉ HOJE (líquido de estorno), a regra única da tela (`spendToDate.js`): a escala é o
+  // resumo do recorte "início → hoje" quando o período ainda não acabou; senão, o do período.
+  const scaleSummary = upToSummary ?? summary;
+  if (scaleSummary && scaleSummary.total_expenses == null) return { ...RITMO_VAZIO };
   const expenses = expensesInBase(transactions, baseCurrency, rates, pickDisplayAmount);
   if (expenses === null) return { ...RITMO_VAZIO };
+  const refunds = refundsInBase(transactions, baseCurrency, rates);
+  if (refunds === null) return { ...RITMO_VAZIO };
 
   const D = daysInclusive(startD, endD);
   const now = new Date();
@@ -477,7 +490,7 @@ export function buildRhythmChart(transactions, summary, rangeStartYmd, rangeEndY
   ).getTime();
 
   if (D <= RHYTHM_MAX_DAILY_POINTS) {
-    return buildRhythmDaily(expenses, summary, startD, D, todayStartMs);
+    return buildRhythmDaily(expenses, summary, startD, D, todayStartMs, scaleSummary, refunds);
   }
   return buildRhythmWeekly(
     expenses,
@@ -486,11 +499,61 @@ export function buildRhythmChart(transactions, summary, rangeStartYmd, rangeEndY
     endD,
     D,
     todayStartMs,
+    scaleSummary,
+    refunds,
   );
 }
 
-function buildRhythmDaily(transactions, summary, startD, D, todayStartMs) {
+/**
+ * Os estornos do período na moeda base, `{ date, amount }` cada um no SEU dia. Estorno em outra moeda sem
+ * cotação: `null` (como as despesas, a curva não se desenha com um número que não se sabe).
+ */
+function refundsInBase(transactions, target, rates) {
+  const out = [];
+  for (const tx of transactions ?? []) {
+    if (tx?.type !== "refund") continue;
+    const amount = tx.value_currency && target && tx.value_currency !== target
+      ? convertToBase(pickDisplayAmount(tx), tx.value_currency, target, rates)
+      : pickDisplayAmount(tx);
+    if (amount == null || !Number.isFinite(amount)) return null;
+    const date = ymdFromAnyDateInput(tx.date) || String(tx.date ?? "").slice(0, 10);
+    if (date) out.push({ date, amount });
+  }
+  return out;
+}
+
+/**
+ * A curva "gasto líquido": o bruto acumulado (escalado ao total até hoje) menos o estorno acumulado (escalado
+ * ao total de estornos até hoje), nunca abaixo de zero. `rawCum`/`refundCum` são acumulados por posição.
+ */
+function netCurve({ rawCum, refundCum, upTo, scaleSummary }) {
+  if (upTo < 0) return () => null;
+  const targetGross = scaleSummary?.total_expenses ?? 0;
+  const targetRefunds = Number(scaleSummary?.total_refunds) > 0 ? Number(scaleSummary.total_refunds) : 0;
+  const grossAtToday = rawCum[upTo] ?? 0;
+  const refundAtToday = refundCum[upTo] ?? 0;
+  const gross = (i) => {
+    const raw = rawCum[i] ?? 0;
+    if (grossAtToday > 0) return raw * (targetGross / grossAtToday);
+    if (targetGross > 0) return targetGross * ((i + 1) / (upTo + 1));
+    return raw;
+  };
+  const refund = (i) => {
+    if (targetRefunds <= 0) return 0;
+    if (refundAtToday > 0) return (refundCum[i] ?? 0) * (targetRefunds / refundAtToday);
+    // O servidor diz que há estorno e nenhum chegou na lista: ele só pode aparecer no ponto de hoje.
+    return i === upTo ? targetRefunds : 0;
+  };
+  return (i) => (i > upTo ? null : cents(Math.max(0, gross(i) - refund(i))));
+}
+
+function buildRhythmDaily(transactions, summary, startD, D, todayStartMs, scaleSummary, refunds) {
   const daily = Array(D).fill(0);
+  const dailyRefund = Array(D).fill(0);
+  for (const { date, amount } of refunds) {
+    const idx = dayIndexInRange(date, startD, D);
+    if (idx >= 0) dailyRefund[idx] += amount;
+  }
   for (const tx of transactions) {
     if (tx.type !== "expense") continue;
     for (const { date, amount } of expandExpenseTxToAttributedParts(tx)) {
@@ -500,10 +563,14 @@ function buildRhythmDaily(transactions, summary, startD, D, todayStartMs) {
   }
 
   const rawCum = [];
+  const refundCum = [];
   let acc = 0;
+  let accRefund = 0;
   for (let i = 0; i < D; i++) {
     acc += daily[i];
+    accRefund += dailyRefund[i];
     rawCum.push(acc);
+    refundCum.push(accRefund);
   }
 
   let todayIdx = -1;
@@ -513,8 +580,6 @@ function buildRhythmDaily(transactions, summary, startD, D, todayStartMs) {
     else break;
   }
 
-  const targetExpenses = summary?.total_expenses ?? 0;
-  const atToday = todayIdx >= 0 ? rawCum[todayIdx] : 0;
   const envelope = Math.max(
     summary?.total_income ?? 0,
     summary?.total_expenses ?? 0,
@@ -523,15 +588,7 @@ function buildRhythmDaily(transactions, summary, startD, D, todayStartMs) {
 
   // Centavos preservados: o ponto de hoje tem de ser o mesmo número do card ("Saiu"), e o
   // arredondamento para o real fica só na hora de escrever o rótulo.
-  const scaledReal = (i) => {
-    if (todayIdx < 0 || i > todayIdx) return null;
-    const raw = rawCum[i] ?? 0;
-    if (atToday > 0) return cents(raw * (targetExpenses / atToday));
-    if (todayIdx >= 0 && targetExpenses > 0) {
-      return cents(targetExpenses * ((i + 1) / (todayIdx + 1)));
-    }
-    return cents(raw);
-  };
+  const scaledReal = netCurve({ rawCum, refundCum, upTo: todayIdx, scaleSummary });
 
   const series = [];
   for (let i = 0; i < D; i++) {
@@ -585,26 +642,12 @@ function buildRhythmWeekly(
   endD,
   D,
   todayStartMs,
+  scaleSummary,
+  refunds,
 ) {
   const nB = Math.ceil(D / 7);
   const bucketSum = Array(nB).fill(0);
-
-  for (const tx of transactions) {
-    if (tx.type !== "expense") continue;
-    for (const { date, amount } of expandExpenseTxToAttributedParts(tx)) {
-      const idx = dayIndexInRange(date, startD, D);
-      if (idx < 0) continue;
-      const b = Math.floor(idx / 7);
-      bucketSum[b] += amount;
-    }
-  }
-
-  const rawCum = [];
-  let acc = 0;
-  for (let b = 0; b < nB; b++) {
-    acc += bucketSum[b];
-    rawCum.push(acc);
-  }
+  const bucketRefund = Array(nB).fill(0);
 
   let todayIdx = -1;
   for (let i = 0; i < D; i++) {
@@ -614,23 +657,39 @@ function buildRhythmWeekly(
   }
   const todayBucket = todayIdx >= 0 ? Math.floor(todayIdx / 7) : -1;
 
-  const targetExpenses = summary?.total_expenses ?? 0;
-  const atToday = todayBucket >= 0 ? rawCum[todayBucket] : 0;
+  // Só entra o que tem data até hoje: a semana de hoje não leva os dias que ainda não chegaram.
+  for (const tx of transactions) {
+    if (tx.type !== "expense") continue;
+    for (const { date, amount } of expandExpenseTxToAttributedParts(tx)) {
+      const idx = dayIndexInRange(date, startD, D);
+      if (idx < 0 || idx > todayIdx) continue;
+      bucketSum[Math.floor(idx / 7)] += amount;
+    }
+  }
+  for (const { date, amount } of refunds) {
+    const idx = dayIndexInRange(date, startD, D);
+    if (idx < 0 || idx > todayIdx) continue;
+    bucketRefund[Math.floor(idx / 7)] += amount;
+  }
+
+  const rawCum = [];
+  const refundCum = [];
+  let acc = 0;
+  let accRefund = 0;
+  for (let b = 0; b < nB; b++) {
+    acc += bucketSum[b];
+    accRefund += bucketRefund[b];
+    rawCum.push(acc);
+    refundCum.push(accRefund);
+  }
+
   const envelope = Math.max(
     summary?.total_income ?? 0,
     summary?.total_expenses ?? 0,
     1,
   );
 
-  const scaledRealBucket = (b) => {
-    if (todayBucket < 0 || b > todayBucket) return null;
-    const raw = rawCum[b] ?? 0;
-    if (atToday > 0) return cents(raw * (targetExpenses / atToday));
-    if (todayBucket >= 0 && targetExpenses > 0) {
-      return cents(targetExpenses * ((b + 1) / (todayBucket + 1)));
-    }
-    return cents(raw);
-  };
+  const scaledRealBucket = netCurve({ rawCum, refundCum, upTo: todayBucket, scaleSummary });
 
   const series = [];
   for (let b = 0; b < nB; b++) {
@@ -679,14 +738,17 @@ function buildRhythmWeekly(
 }
 
 const DATA_KEYS = [
-  "summary", "balanceSummary", "transactions", "categories", "rhythmChart", "rhythmMeta",
+  "summary", "summaryUpTo", "balanceSummary", "transactions", "categories", "rhythmChart", "rhythmMeta",
   "recurringSummary", "recurringInPeriod", "dataRange", "consolidation", "categoriesConsolidation",
 ];
 
-function initialState(organizationId, enabled, dateStart, dateEnd, refreshKey, baseCurrency) {
+function initialState(organizationId, enabled, dateStart, dateEnd, refreshKey, baseCurrency, today = toIsoLocalDate(new Date())) {
   if (!enabled || !organizationId || !dateStart || !dateEnd) return EMPTY_STATE;
   const cached = readDashboardCache(organizationId, dateStart, dateEnd);
-  if (cached) {
+  // O "até hoje" guardado é de OUTRO dia (a tela ficou fechada de ontem para hoje): o dado todo é velho.
+  const upTo = upToTodayRange({ start: dateStart, end: dateEnd }, today);
+  const cacheUsable = cached && (cached.fields?.summaryUpTo?.upTo ?? null) === (upTo?.end ?? null);
+  if (cacheUsable) {
     // Dado de antes de uma transação salva (token diferente) ou de outra moeda base NÃO é "atual": aparece
     // esmaecido e com aria-busy, como qualquer recarga, e não em silêncio.
     const sameToken = cached.token === refreshKey;
@@ -716,8 +778,10 @@ export function useDashboardData({
   refreshKey = 0,
   /** Moeda base lida agora (`null` = ainda não chegou). Diferente da do cache = o cache é de outra moeda. */
   baseCurrency = null,
+  /** Hoje (data local, AAAA-MM-DD): o corte do "até hoje". A virada do dia refaz a leitura. */
+  today = toIsoLocalDate(new Date()),
 }) {
-  const [state, setState] = useState(() => initialState(organizationId, enabled, dateStart, dateEnd, refreshKey, baseCurrency));
+  const [state, setState] = useState(() => initialState(organizationId, enabled, dateStart, dateEnd, refreshKey, baseCurrency, today));
   const [fetchTick, setFetchTick] = useState(0);
   const autoRetryTimeoutRef = useRef(null);
   const orgRef = useRef(organizationId);
@@ -745,13 +809,14 @@ export function useDashboardData({
     const start = dateStart;
     const end = dateEnd;
     const token = refreshKey;
+    const upTo = upToTodayRange({ start, end }, today);
     // Outra organização: nada da anterior fica na tela.
     const orgChanged = orgRef.current !== organizationId;
     orgRef.current = organizationId;
 
     setState((current) => {
       // Outra organização: vale o cache da nova (se houver), senão esqueleto; nada da anterior.
-      const base = orgChanged || current.orgId !== organizationId ? initialState(organizationId, true, start, end, refreshKey, baseCurrency) : current;
+      const base = orgChanged || current.orgId !== organizationId ? initialState(organizationId, true, start, end, refreshKey, baseCurrency, today) : current;
       const sameRange = base.dataRange?.start === start && base.dataRange?.end === end;
       return {
         ...base,
@@ -778,7 +843,7 @@ export function useDashboardData({
       return run(1);
     };
 
-    const acc = { summary: undefined, rawTx: undefined, catsResp: undefined, summaryFailed: false, catsFailed: false };
+    const acc = { summary: undefined, summaryUpTo: undefined, rawTx: undefined, catsResp: undefined, summaryFailed: false, catsFailed: false };
     let pending = PART_KEYS.length;
     const settle = () => {
       pending -= 1;
@@ -791,7 +856,7 @@ export function useDashboardData({
     const derive = () => {
       const patch = {};
       const partPatch = {};
-      const { summary, rawTx, catsResp } = acc;
+      const { summary, summaryUpTo, rawTx, catsResp } = acc;
       const consolidation = summary
         ? {
             target_currency: summary?.consolidation?.target_currency ?? catsResp?.consolidation?.target_currency ?? null,
@@ -799,7 +864,7 @@ export function useDashboardData({
           }
         : null;
       if (summary && rawTx) {
-        const rhythm = buildRhythmChart(rawTx, summary, start, end, consolidation?.target_currency ?? null, consolidation?.rates ?? null);
+        const rhythm = buildRhythmChart(rawTx, summary, start, end, consolidation?.target_currency ?? null, consolidation?.rates ?? null, summaryUpTo ?? null);
         patch.rhythmChart = rhythm.series;
         patch.rhythmMeta = {
           dim: rhythm.dim,
@@ -840,14 +905,19 @@ export function useDashboardData({
       setState((s) => ({ ...s, ...patch, parts: { ...s.parts, ...partPatch } }));
     };
 
+    // O resumo do período e o do recorte "até hoje" chegam juntos: nunca um número de cada regra na tela.
     fetchWithRetry(() =>
-      getTransactionsSummary({ organization_id: organizationId, date_start: start, date_end: end }),
+      Promise.all([
+        getTransactionsSummary({ organization_id: organizationId, date_start: start, date_end: end }),
+        upTo ? getTransactionsSummary({ organization_id: organizationId, date_start: upTo.start, date_end: upTo.end }) : null,
+      ]),
     )
-      .then((summary) => {
+      .then(([summary, summaryUpTo]) => {
         acc.summary = summary;
+        acc.summaryUpTo = summaryUpTo;
         const { patch, partPatch } = derive();
         apply(
-          { summary, recurringInPeriod: summary?.recurring_in_period ?? null, dataRange: { start, end }, error: "", ...patch },
+          { summary, summaryUpTo: summaryUpTo ? { upTo: upTo.end, summary: summaryUpTo } : null, recurringInPeriod: summary?.recurring_in_period ?? null, dataRange: { start, end }, error: "", ...patch },
           { summary: "ready", ...partPatch },
         );
       })
@@ -964,7 +1034,7 @@ export function useDashboardData({
         autoRetryTimeoutRef.current = null;
       }
     };
-  }, [enabled, organizationId, fetchTick, refreshKey, dateStart, dateEnd]);
+  }, [enabled, organizationId, fetchTick, refreshKey, dateStart, dateEnd, today]);
 
   // Última leitura completa e sem falha vira o "ao voltar" desta organização e período — gravada com a
   // organização de onde ela veio, com a versão (token) e a moeda base em que foi lida.
@@ -972,7 +1042,7 @@ export function useDashboardData({
     if (state.isLoading || state.error || !state.dataRange || !organizationId) return;
     if (state.orgId !== organizationId) return;
     if (!PART_KEYS.every((k) => state.parts[k] === "ready")) return;
-    if (state.readToken === null) return; // recarga incompleta: o que já estava guardado continua marcado como velho // recarga incompleta: o que já estava guardado continua marcado como velho
+    if (state.readToken === null) return; // recarga incompleta: o que já estava guardado continua marcado como velho
     const fields = {};
     for (const k of DATA_KEYS) fields[k] = state[k];
     writeDashboardCache(
@@ -993,7 +1063,7 @@ export function useDashboardData({
 
   // Troca de organização sem desmontar: no quadro da troca o estado ainda é o da anterior. Nada dela passa adiante.
   const foreign = Boolean(enabled && organizationId && state.orgId !== organizationId);
-  const view = foreign ? initialState(organizationId, enabled, dateStart, dateEnd, refreshKey, baseCurrency) : state;
+  const view = foreign ? initialState(organizationId, enabled, dateStart, dateEnd, refreshKey, baseCurrency, today) : state;
 
   const hasRealData = useMemo(() => {
     return Boolean(view.summary);
@@ -1002,6 +1072,8 @@ export function useDashboardData({
   return {
     ...view,
     hasRealData,
+    /** O resumo de TODO número "até hoje": o do recorte início → hoje quando há, senão o do período (`spendToDate.js`). */
+    spendSummary: view.summaryUpTo?.summary ?? view.summary,
     refetch,
     refetchPart,
     rangeStart: dateStart ?? null,

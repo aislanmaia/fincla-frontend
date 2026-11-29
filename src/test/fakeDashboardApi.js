@@ -42,6 +42,7 @@ const unavailable = () => HttpResponse.json({ detail: "fora do ar" }, { status: 
  * @param {object} [overrides]
  * @param {string} [overrides.baseCurrency]   moeda base da organização
  * @param {object|null} [overrides.summary]   `GET /transactions/summary` (`null` = fora do ar)
+ * @param {object} [overrides.summaryUpTo]   `GET /transactions/summary` do recorte início → hoje (`date_end` = 15/04): o gasto ATÉ HOJE; padrão = o do período
  * @param {object|null} [overrides.balanceSummary]   `GET /balances/summary` (padrão: fora do ar)
  * @param {object[]} [overrides.transactions] linhas de `GET /transactions`
  * @param {object[]} [overrides.categories]   `categories` de `GET /analytics/by-category` (período atual)
@@ -104,7 +105,7 @@ export function dashboardApi(overrides = {}) {
     alertsMode: null,
     ...overrides,
   };
-  const calls = { projection: 0, projectionParams: [], summary: 0, transactions: 0, byCategory: 0, recurring: 0, balance: 0, alerts: [], budgets: [], markPaid: [], paidDates: [], unmarkPaid: [], balanceAt: [], orgBalancesAt: [] };
+  const calls = { summaryUpTo: 0, projection: 0, projectionParams: [], summary: 0, transactions: 0, byCategory: 0, recurring: 0, balance: 0, alerts: [], budgets: [], markPaid: [], paidDates: [], unmarkPaid: [], balanceAt: [], orgBalancesAt: [] };
 
   /** Segura a resposta enquanto o teste não resolver `gate` (todas) ou `gates[nome]` (a deste endpoint). */
   const hold = async (name) => {
@@ -129,6 +130,12 @@ export function dashboardApi(overrides = {}) {
           balance: state.incomeToday,
           total_transactions: state.incomeToday > 0 ? 1 : 0,
         });
+      }
+      // O resumo do recorte "início → hoje" (`spendToDate.js`): o padrão é o mesmo corpo do período.
+      if (q.get("date_end") === "2026-04-15" && state.summaryUpTo) {
+        calls.summaryUpTo += 1;
+        await hold("summary");
+        return HttpResponse.json(state.consolidation ? { ...state.summaryUpTo, consolidation: state.consolidation } : state.summaryUpTo);
       }
       calls.summary += 1;
       await hold("summary");
