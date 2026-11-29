@@ -111,6 +111,7 @@ function BalanceTotal({ vm, skeleton = false }) {
         <div
           key={currency}
           data-testid={`overview-balance-${currency}`}
+          // tokens-ok: valor herói, line-height 1 da prancha (52 / 40 px); não há papel em TYPE
           style={{ ...MONEY, fontWeight: 600, fontSize: rowSize, lineHeight: 1, letterSpacing: "-0.03em", color: amount < 0 ? T.red : T.ink }}
         >
           {signed(amount, currency)}

@@ -8,10 +8,12 @@ import { delay, http, HttpResponse } from "msw";
 import { DashboardPage } from "../DashboardPage.jsx";
 import { BALANCE_TONES, RHYTHM_COLORS } from "../../features/dashboard/overviewTones.js";
 import { T } from "../../tokens";
+import { writeDashboardCache } from "../../features/dashboard/dashboardCache.js";
 import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
 import {
   FAKE_TODAY,
   apiAccountBalance,
+  apiTransaction,
   apiBudgetNearLimit,
   balanceSummary,
   dashboardApi,
@@ -192,3 +194,49 @@ describe("Visão Geral — 'não entrou receita' e virada do dia", () => {
     await waitFor(() => expect(api.calls.summaryRanges.some(([a, b]) => a === "2026-05-01" && b === "2026-05-31")).toBe(true));
   });
 });
+
+describe("Visão Geral — gráfico e cache ligados ao resumo 'até hoje'", () => {
+  const full = { ...defaultSummary(), total_income: 5000, total_expenses: 2700, total_refunds: 0, balance: 2300, total_transactions: 4 };
+  const upTo = { ...defaultSummary(), total_income: 200, total_expenses: 1500, total_refunds: 0, balance: -1300, total_transactions: 3 };
+  const accounts = {
+    balanceSummary: balanceSummary(5000),
+    orgBalances: { as_of: "2026-04-15T12:00:00", total: { amount: "5000", currency: "BRL" }, accounts: [apiAccountBalance({ id: "a0", name: "Conta", balance: 5000 })] },
+    accounts: [{ id: "a0", name: "Conta", type: "checking", institution: "Banco", include_in_total: true }],
+  };
+
+  it("o ponto de hoje do gráfico é R$ 1.500 (com a parcela de R$ 1.200 em 25/04 de fora), não R$ 2.700", async () => {
+    api = dashboardApi({
+      summary: full, summaryUpTo: upTo, ...accounts,
+      transactions: [
+        apiTransaction({ id: 1, description: "Mercado", value: 500, date: "2026-04-02" }),
+        apiTransaction({ id: 2, description: "Aluguel", value: 1000, date: "2026-04-08" }),
+        apiTransaction({ id: 3, description: "Parcela", value: 1200, date: "2026-04-25" }),
+      ],
+    });
+    server.resetHandlers(...api.handlers);
+    await renderDash();
+    await waitFor(() => expect(screen.getByTestId("rhythm-label-spent")).toHaveTextContent("Gasto R$ 1.500"));
+  });
+
+  // O cache de ontem traz o "até hoje" de ontem: não pode aparecer hoje, nem por um quadro.
+  it("cache gravado ontem: o 'até hoje' de ontem não é mostrado; vale a leitura de hoje", async () => {
+    const yesterdayUpTo = { ...upTo, total_expenses: 999, balance: -799 };
+    writeDashboardCache("org-overview", "2026-04-01", "2026-04-30", {
+      fields: { summary: full, summaryUpTo: { upTo: "2026-04-14", summary: yesterdayUpTo }, dataRange: { start: "2026-04-01", end: "2026-04-30" } },
+      token: 0, currency: "BRL",
+    });
+    let release;
+    api = dashboardApi({ summary: full, summaryUpTo: upTo, ...accounts, gates: { summary: new Promise((r) => { release = r; }) } });
+    server.resetHandlers(...api.handlers);
+    render(
+      <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
+        <DashboardPage {...baseProps} />
+      </FinclaPageContext.Provider>,
+    );
+    await waitFor(() => expect(api.calls.alerts.length).toBeGreaterThan(0));
+    expect(document.body.textContent).not.toContain("999,00");
+    release();
+    await waitFor(() => expect(screen.getByTestId("overview-saiu")).toHaveTextContent("R$ 1.500,00"));
+  });
+});
+

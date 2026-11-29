@@ -146,6 +146,8 @@ describe("carregando: nunca 'sem dados'", () => {
     expect(screen.getByTestId("dashboard-page")).toBeTruthy();
     expect(screen.queryByTestId("dashboard-empty-state")).toBeNull();
     expect(screen.getByTestId("recent-transactions-skeleton")).toHaveAttribute("aria-busy", "true");
+    // O "Saldo total" é pendente (esqueleto), nunca "—" nem texto de vazio.
+    expect(violations()).toEqual([]);
   });
 
   it("a moeda base ainda não chegou: valores são esqueleto, não travessão, MESMO depois de os dados chegarem e o esqueleto cumprir 150 + 300 ms", async () => {
