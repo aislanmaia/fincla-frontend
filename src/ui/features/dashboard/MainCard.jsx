@@ -313,7 +313,14 @@ export function MainCard({ vm }) {
     <div data-testid="dashboard-headline-saldo-conta" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
       <div style={isMobile ? { ...LABEL, fontSize: LABEL_MOBILE_SIZE } : LABEL}>Saldo total</div>
       <BalanceTotal vm={vm} />
-      {isMobile ? null : <AccountsList vm={vm} />}
+      {isMobile ? (
+        // Celular sem a lista de contas, mas o saldo de um período encerrado precisa dizer de que dia é.
+        vm.closedBalanceDate ? (
+          <div data-testid="overview-closed-date" style={{ ...G, fontSize: 12, color: T.inkLight }}>
+            em {closedBalanceCaptionDate(vm.closedBalanceDate, vm.todayYmd)}, último dia do período
+          </div>
+        ) : null
+      ) : <AccountsList vm={vm} />}
     </div>
   );
 

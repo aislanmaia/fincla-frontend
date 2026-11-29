@@ -178,6 +178,25 @@ describe("período passado: Saldo total do último dia", () => {
   });
 });
 
+describe("período passado no celular", () => {
+  it("o saldo diz de que dia é (sem a lista de contas), a etiqueta diz 'Mês encerrado' e não há ação no card", async () => {
+    serve();
+    render(
+      <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
+        <DashboardPage {...props} stateCtrl={{ mounted: true, isMobile: true }} />
+      </FinclaPageContext.Provider>,
+    );
+    await waitFor(() => expect(screen.queryByTestId("overview-balance-BRL")).toBeTruthy());
+    expect(screen.queryByTestId("overview-closed-date")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
+    await waitFor(() => expect(screen.getByTestId("overview-balance-BRL")).toHaveTextContent("R$ 3.310,00"));
+    expect(screen.getByTestId("overview-closed-date")).toHaveTextContent("em 31/03, último dia do período");
+    expect(screen.queryByTestId("overview-accounts")).toBeNull();
+    expect(screen.getByTestId("overview-verdict")).toHaveTextContent("Mês encerrado");
+    expect(screen.queryByTestId("overview-mobile-action")).toBeNull();
+  });
+});
+
 describe("período passado: bloco de valores", () => {
   it("etiqueta 'Mês encerrado' no lugar do veredito, título do mês e começo e fim do período", async () => {
     serve();
