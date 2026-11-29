@@ -54,6 +54,12 @@ export function AlertsBlock({ vm }) {
   const { organizationId, signals, isMobile, onNav, onNewTx, appliedRange, todayYmd, periodHasToday, pace, exp, paceTone, totalsKnown, fmtAbs, monthlyIncome, baseCode, rhythmSafe } = vm;
   const response = signals?.alertsResponse ?? null;
   const [drawer, setDrawer] = useState({ open: false, alertId: null });
+  // Espera as faturas: o aviso de fatura entra na MESMA lista, e mostrar antes "Nada pede atenção hoje"
+  // seria afirmar o que ainda não se sabe. Falha (`error`) não trava: o bloco aparece sem o aviso de fatura.
+  // TODO(pacote 1): trocar por o esqueleto padrão de carregamento quando existir no feat/visao-geral.
+  if (response && vm.invoices?.status === "loading") {
+    return <div data-testid="alerts-loading" role="status" aria-busy="true" aria-label="Carregando avisos" style={{ minHeight: 96 }} />;
+  }
   if (!response) return null;
 
   const allClear = isAllClear(response);
@@ -121,6 +127,9 @@ export function AlertsBlock({ vm }) {
           isMobile={isMobile}
           rhythm={rhythm}
           onNewTx={onNewTx}
+          invoices={vm.invoices}
+          todayYmd={todayYmd}
+          onInvoicePaidChanged={() => { vm.refetch?.(); vm.reloadAccounts?.(); }}
           onSelect={(alertId) => setDrawer({ open: true, alertId })}
           onClose={() => setDrawer({ open: false, alertId: null })}
           onNav={onNav}

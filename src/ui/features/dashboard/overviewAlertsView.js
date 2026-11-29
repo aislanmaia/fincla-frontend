@@ -1,4 +1,5 @@
 import { fmtAbs, fmtSgn } from "../../formatters.js";
+import { invoiceAlerts } from "./invoicesView.js";
 
 /**
  * Apresentação dos avisos de hoje (`GET /v1/overview/alerts`, #376). Só texto e agrupamento:
@@ -101,6 +102,11 @@ export function alertHeadline(alert) {
       const list = alert.on_track_categories;
       if (!Array.isArray(list)) return [{ text: "Categorias no nível de sempre" }];
       return [{ text: plural(list.length, "categoria", "categorias"), bold: true }, { text: " no nível de sempre" }];
+    }
+    case "invoice_due": {
+      const { card_name: name, days_until_due: days } = alert.invoice;
+      const when = days < 0 ? `venceu há ${plural(-days, "dia", "dias")}` : days === 0 ? "vence hoje" : `vence em ${plural(days, "dia", "dias")}`;
+      return [{ text: `Fatura do ${name} ` }, { text: when, bold: true }];
     }
     default:
       return [{ text: "Aviso" }];
@@ -271,4 +277,27 @@ export function rhythmLine({ pace, spent, tone, totalsKnown, fmtAbs: fmt, monthl
       { text: ` a ${diff <= 0 ? "menos" : "mais"} que o previsto até hoje` },
     ],
   };
+}
+
+/**
+ * Acrescenta à resposta do servidor os avisos de fatura que vence (#374), montados no FE a partir
+ * das faturas do card. Cada um entra antes do primeiro aviso do servidor do mesmo nível ou de nível
+ * menos grave; a ordem do servidor não muda. Sem resposta, `null` (o card de avisos não existe sem ela).
+ */
+export function withInvoiceAlerts(response, entries, today) {
+  if (!response) return response;
+  const extra = invoiceAlerts(entries ?? [], today);
+  if (extra.length === 0) return response;
+  const rank = (a) => LEVEL_ORDER.indexOf(a.level);
+  const alerts = [...(response.alerts ?? [])];
+  const counts = response.counts ? { ...response.counts } : null;
+  LEVEL_ORDER.forEach((level, r) => {
+    const group = extra.filter((a) => a.level === level);
+    if (group.length === 0) return;
+    let at = alerts.findIndex((a) => rank(a) >= r);
+    if (at < 0) at = alerts.length;
+    alerts.splice(at, 0, ...group);
+    if (counts) counts[level] = (counts[level] ?? 0) + group.length;
+  });
+  return { ...response, alerts, ...(counts ? { counts } : {}) };
 }

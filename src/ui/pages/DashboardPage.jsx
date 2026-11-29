@@ -6,7 +6,7 @@ import { OverviewHeader } from "../features/dashboard/OverviewHeader.jsx";
 import { RhythmSection } from "../features/dashboard/RhythmSection.jsx";
 import { WhereItWentSection } from "../features/dashboard/WhereItWentSection.jsx";
 import { RecentTransactionsSection } from "../features/dashboard/RecentTransactionsSection.jsx";
-import { InvoicesSection } from "../features/dashboard/InvoicesSection.jsx";
+import { InvoicesCard } from "../features/dashboard/InvoicesCard.jsx";
 import { UpcomingCard } from "../features/dashboard/UpcomingCard.jsx";
 import { useUpcomingRecurrences } from "../features/dashboard/useUpcomingRecurrences.js";
 import { DashboardEmptyState } from "../features/dashboard/DashboardEmptyState.jsx";
@@ -58,7 +58,12 @@ export function DashboardPage({
         <WhereItWentSection vm={vm} />
       </div>
 
-      <InvoicesSection vm={vm} />
+      {/* Sem faturas a mostrar o card não existe: nenhuma célula, nenhum vão. */}
+      {model.invoices.hasContent ? (
+        <div data-testid="invoices-slot">
+          <InvoicesCard vm={vm} />
+        </div>
+      ) : null}
 
       {/* Sem nada a vencer o card não existe e a grade não reserva a coluna dele (nem o vão). */}
       <div data-testid="dashboard-bottom-grid" style={{ ...anim(0.18), display: "grid", gridTemplateColumns: upcoming.hasContent ? twoCols : "1fr", gap: 14, position: "relative", zIndex: 1 }}>
