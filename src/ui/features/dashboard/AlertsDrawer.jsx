@@ -210,7 +210,7 @@ function OnTrackBody({ alert, isMobile, onOpenCategory }) {
             type="button"
             data-testid="alert-ontrack-category"
             onClick={() => onOpenCategory(row.category.tag_id)}
-            style={{ ...G, display: "flex", width: "100%", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "8px 0", minHeight: isMobile ? 44 : 36, border: "none", background: "none", cursor: "pointer", fontSize: 14, color: T.ink, textAlign: "left" }}
+            style={{ ...G, display: "flex", width: "100%", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "8px 0", minHeight: isMobile ? 44 : undefined, border: "none", background: "none", cursor: "pointer", fontSize: 14, color: T.ink, textAlign: "left" }}
           >
             <span>{row.category.name}</span>
             <span>
@@ -282,11 +282,11 @@ function AlertDetail({ alert, month, isMobile, actionsReady, onAdjustBudget, onR
     body = <OnTrackBody alert={alert} isMobile={isMobile} onOpenCategory={onOpenTransactions} />;
   }
   return (
-    <div data-testid="alert-detail" style={{ display: "flex", flexDirection: "column", gap: 18, minHeight: "100%" }}>
+    <div data-testid="alert-detail" style={{ display: "flex", flexDirection: "column", gap: 18, flex: "1 0 auto" }}>
       <button
         type="button"
         onClick={onBack}
-        style={{ ...G, alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 4, minHeight: isMobile ? 44 : 20, padding: 0, border: "none", background: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: T.inkMid }}
+        style={{ ...G, alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 4, minHeight: isMobile ? 44 : undefined, padding: 0, border: "none", background: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: T.inkMid }}
       >
         <ChevronLeft size={16} strokeWidth={2.2} aria-hidden /> Avisos
       </button>

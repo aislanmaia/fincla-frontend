@@ -28,6 +28,8 @@ import { G } from "../typography";
  * pedem a saída, que dura 200 ms e só então chama `onClose` (por TIMER, nunca por `onTransitionEnd`, que não é
  * garantido). Quem fecha para navegar chama o próprio `onClose` direto: animar a saída sobre a troca de tela é ruído.
  *
+ * `exitAnimation={false}` fecha na hora: para quando o `onClose` não desmonta o painel (ex.: "voltar" de uma prévia).
+ *
  * `appearance="card"` é a gaveta de cartão da prancha de avisos: borda, cantos de 16 px à esquerda, sombra, título
  * de 20 px com `subtitle` logo abaixo e o ✕ num quadrado de 40 px com borda. `hideHeader` tira o topo (o detalhe
  * traz o próprio "‹ Avisos"); o diálogo segue com nome pelo `ariaLabel`.
@@ -48,6 +50,7 @@ export function SideDrawer({
   appearance = "plain",
   subtitle = null,
   hideHeader = false,
+  exitAnimation = true,
   children,
 }) {
   const panelRef = useRef(null);
@@ -57,13 +60,24 @@ export function SideDrawer({
   const timerRef = useRef(null);
   const onCloseRef = useRef(onClose);
   onCloseRef.current = onClose;
+  const exitAnimationRef = useRef(exitAnimation);
+  exitAnimationRef.current = exitAnimation;
   useFocusTrap(panelRef, true);
 
   const requestClose = useCallback(() => {
     if (closingRef.current) return;
+    if (!exitAnimationRef.current) {
+      onCloseRef.current();
+      return;
+    }
     closingRef.current = true;
     setClosing(true);
-    timerRef.current = window.setTimeout(() => onCloseRef.current(), EXIT_MS);
+    timerRef.current = window.setTimeout(() => {
+      onCloseRef.current();
+      // Se quem chama não desmontou o painel (ex.: voltar da prévia), ele volta ao estado aberto.
+      closingRef.current = false;
+      setClosing(false);
+    }, EXIT_MS);
   }, []);
   useEffect(() => () => window.clearTimeout(timerRef.current), []);
 
@@ -129,7 +143,7 @@ export function SideDrawer({
           >
             <div style={{ flex: 1, minWidth: 0 }}>
               <h2 style={{ ...G, margin: 0, fontSize: 20, fontWeight: 700, color: T.ink }}>{title}</h2>
-              {subtitle ? <span style={{ ...G, display: "block", fontSize: 13, color: T.inkLight }}>{subtitle}</span> : null}
+              {subtitle ? <span style={{ ...G, display: "block", fontSize: 13, lineHeight: "19px", color: T.inkLight }}>{subtitle}</span> : null}
             </div>
             <button
               type="button"

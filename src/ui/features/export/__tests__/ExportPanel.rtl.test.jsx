@@ -276,8 +276,11 @@ describe("<ExportPanel>", () => {
 
   it("Esc, ✕ e Cancelar fecham", async () => {
     const { onClose, panel } = renderPanel();
+    // Esc e ✕ saem com a animação de 200 ms (o onClose vem depois); Cancelar fecha na hora.
     await userEvent.keyboard("{Escape}");
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     await userEvent.click(within(panel).getByRole("button", { name: "Fechar" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(2));
     await userEvent.click(within(panel).getByRole("button", { name: "Cancelar" }));
     expect(onClose).toHaveBeenCalledTimes(3);
   });
@@ -491,7 +494,7 @@ describe("<ExportPanel> — modo celular: tela cheia e prévia em tela cheia (#5
     expect(within(panel).getByRole("button", { name: "XLSX" })).toHaveAttribute("aria-pressed", "true");
 
     await user.keyboard("{Escape}");
-    expect(onClose).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
   });
 
   it("o ✕ da prévia volta ao painel, não fecha a exportação", async () => {

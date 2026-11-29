@@ -112,3 +112,23 @@ describe("SideDrawer — troca de visão", () => {
     expect(body.scrollTop).toBe(0);
   });
 });
+
+describe("SideDrawer — onClose que não desmonta (voltar de uma prévia)", () => {
+  it("com exitAnimation=false fecha na hora, sem marcar 'closing'", () => {
+    const onClose = open({ exitAnimation: false });
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("drawer-backdrop")).toHaveAttribute("data-state", "open");
+  });
+
+  it("se o painel segue montado depois do onClose, volta ao estado 'open' e pode fechar de novo", () => {
+    vi.useFakeTimers();
+    const onClose = open();
+    fireEvent.keyDown(document, { key: "Escape" });
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(screen.getByTestId("drawer-backdrop")).toHaveAttribute("data-state", "open");
+    fireEvent.keyDown(document, { key: "Escape" });
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});
