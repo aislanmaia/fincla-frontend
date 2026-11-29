@@ -1,12 +1,12 @@
-import { useCallback, useEffect, useRef, useState } from "react";
-import { listCreditCards, getCurrentCreditCardInvoice, getCreditCardInvoice } from "../../../api/creditCards";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getOverviewAlerts, pickBudgetNearLimit } from "../../../api/overviewAlerts";
 import { getTransactionsSummary } from "../../../api/transactions";
 import { BUDGETS_CHANGED_EVENT } from "../../../api/budgets";
 import { readSignalsCache, writeSignalsCache } from "./dashboardCache.js";
+import { withInvoiceAlerts } from "./overviewAlertsView.js";
 
-const NOT_LOADED = { alerts: false, incomeToday: false, dueInvoice: false };
-const EMPTY = { orgId: null, budgetAlert: null, alertsResponse: null, incomeToday: null, dueInvoice: null, loaded: NOT_LOADED };
+const NOT_LOADED = { alerts: false, incomeToday: false };
+const EMPTY = { orgId: null, budgetAlert: null, alertsResponse: null, incomeToday: null, loaded: NOT_LOADED };
 
 /**
  * Os sinais "de hoje" que escolhem a frase do topo da Visão Geral. São independentes
@@ -16,13 +16,15 @@ const EMPTY = { orgId: null, budgetAlert: null, alertsResponse: null, incomeToda
  *  - `budgetAlert`: aviso "orçamento ≥ 80%" (`GET /v1/overview/alerts`);
  *  - `alertsResponse`: a resposta inteira desse endpoint (o card de avisos, #376), na ordem do servidor;
  *  - `incomeToday`: receita que entrou hoje (resumo de transações do dia), `null` se não leu;
- *  - `dueInvoice`: fatura atual de algum cartão que vence hoje e ainda não foi paga.
- *  - `loaded`: `{ alerts, incomeToday, dueInvoice }` — cada sinal chega sozinho; `false` = ainda não
+ *  - `loaded`: `{ alerts, incomeToday }` — cada sinal chega sozinho; `false` = ainda não
  *    chegou (a tela mostra esqueleto), `true` com valor `null` = chegou e não há (ou falhou).
+ *
+ * As FATURAS não são lidas aqui: vêm de `useInvoicesOverview` (fonte única) via `invoiceEntries`, que entram
+ * na lista de avisos; a frase do topo lê a fatura que vence hoje das mesmas entradas.
  *
  * `today` é a data LOCAL ("YYYY-MM-DD"); `refreshKey` sobe a cada transação salva.
  */
-export function useOverviewSignals({ organizationId, enabled = true, today, refreshKey = 0 }) {
+export function useOverviewSignals({ organizationId, enabled = true, today, refreshKey = 0, invoiceEntries = null }) {
   const [state, setState] = useState(() => {
     const cached = enabled && organizationId && today ? readSignalsCache(organizationId, today, refreshKey) : null;
     return cached ?? EMPTY;
@@ -54,40 +56,7 @@ export function useOverviewSignals({ organizationId, enabled = true, today, refr
         (s) => (typeof s?.total_income === "number" ? s.total_income : null),
       );
 
-    const readDueInvoice = async () => {
-      const cards = await listCreditCards(organizationId);
-      // A fatura "atual" é a ABERTA; a que vence hoje costuma ser a FECHADA (mês do fechamento
-      // = o de hoje ou o anterior). Lê as três e procura qualquer não paga que vence hoje.
-      const [ty, tm] = today.split("-").map(Number);
-      const prev = tm === 1 ? { y: ty - 1, m: 12 } : { y: ty, m: tm - 1 };
-      const safe = (promise, c) => promise.then((inv) => ({ card: c, invoice: inv })).catch(() => ({ card: c, invoice: null }));
-      const invoices = (
-        await Promise.all(
-          (cards || []).flatMap((c) => [
-            safe(getCurrentCreditCardInvoice(c.id, organizationId, { emptyAsNull: true }), c),
-            safe(getCreditCardInvoice(c.id, ty, tm, organizationId, { emptyAsNull: true }), c),
-            safe(getCreditCardInvoice(c.id, prev.y, prev.m, organizationId, { emptyAsNull: true }), c),
-          ]),
-        )
-      );
-      const due = invoices.find(
-        (row) => row.invoice && row.invoice.due_date === today && row.invoice.status !== "paid",
-      );
-      if (!due) return null;
-      const { card, invoice } = due;
-      const [invYear, invMonth] = String(invoice.month).split("-").map(Number);
-      return {
-        cardId: card.id,
-        cardName: card.description || [card.brand, card.last4 ? `••${card.last4}` : ""].filter(Boolean).join(" "),
-        amount: invoice.total_amount,
-        currency: card.currency ?? null,
-        status: invoice.status,
-        year: invYear,
-        month: invMonth,
-      };
-    };
-
-    // Cada sinal entra na tela quando chega: a fatura (3 leituras por cartão) não segura os avisos.
+    // Cada sinal entra na tela quando chega.
     readAlerts().then(
       (res) => !cancelled && setState((s) => ({ ...s, orgId: organizationId, budgetAlert: pickBudgetNearLimit(res), alertsResponse: res, loaded: { ...s.loaded, alerts: true } })),
       () => !cancelled && setState((s) => ({ ...s, orgId: organizationId, budgetAlert: null, alertsResponse: null, loaded: { ...s.loaded, alerts: true } })),
@@ -96,10 +65,6 @@ export function useOverviewSignals({ organizationId, enabled = true, today, refr
       (v) => !cancelled && setState((s) => ({ ...s, orgId: organizationId, incomeToday: v, loaded: { ...s.loaded, incomeToday: true } })),
       () => !cancelled && setState((s) => ({ ...s, orgId: organizationId, incomeToday: null, loaded: { ...s.loaded, incomeToday: true } })),
     );
-    readDueInvoice().then(
-      (v) => !cancelled && setState((s) => ({ ...s, orgId: organizationId, dueInvoice: v, loaded: { ...s.loaded, dueInvoice: true } })),
-      () => !cancelled && setState((s) => ({ ...s, orgId: organizationId, dueInvoice: null, loaded: { ...s.loaded, dueInvoice: true } })),
-    );
     return () => {
       cancelled = true;
     };
@@ -107,7 +72,7 @@ export function useOverviewSignals({ organizationId, enabled = true, today, refr
 
   // Tudo que chegou vira o "ao voltar" desta organização e deste dia.
   useEffect(() => {
-    if (organizationId && today && state.loaded.alerts && state.loaded.incomeToday && state.loaded.dueInvoice) {
+    if (organizationId && today && state.loaded.alerts && state.loaded.incomeToday) {
       writeSignalsCache(organizationId, today, state, refreshKey, state.orgId);
     }
   }, [state, organizationId, today, refreshKey]);
@@ -118,5 +83,10 @@ export function useOverviewSignals({ organizationId, enabled = true, today, refr
     return () => window.removeEventListener(BUDGETS_CHANGED_EVENT, reload);
   }, [reload]);
 
-  return { ...state, reload };
+  // "Fatura do X vence em N dias" (#374): montado aqui a partir das faturas do card, na mesma lista.
+  const alertsResponse = useMemo(
+    () => withInvoiceAlerts(state.alertsResponse, invoiceEntries, today),
+    [state.alertsResponse, invoiceEntries, today],
+  );
+  return { ...state, alertsResponse, reload };
 }

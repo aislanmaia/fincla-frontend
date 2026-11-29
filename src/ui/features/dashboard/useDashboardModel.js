@@ -10,6 +10,9 @@ import { getRecurringProjection } from "../../../api/recurringSeries";
 import { useReservedSummaryState } from "../goals/useReservedSummary.js";
 import { useAccountsData } from "../accounts/useAccountsData.js";
 import { useOverviewSignals } from "./useOverviewSignals.js";
+import { useOpeningBalance } from "./useOpeningBalance.js";
+import { useInvoicesOverview } from "./useInvoicesOverview.js";
+import { dueTodayInvoice } from "./invoicesView.js";
 import {
   balanceTone,
   balancesByCurrency,
@@ -53,6 +56,7 @@ export function useDashboardModel({
   transactionsRefreshToken = 0,
   /** A sessão já terminou de carregar? Antes disso, sem organização NÃO é "sem organização". */
   sessionSettled = true,
+  isMobile = false,
 }) {
   const apiDataEnabled = Boolean(organizationId);
   /**
@@ -372,12 +376,17 @@ export function useDashboardModel({
   // cada entrada ao dado que a tela já carrega.
   const now = new Date();
   const todayYmd = toIsoLocalDate(now);
+  // Faturas a pagar (#374): o card e o aviso "fatura vence" leem a mesma leitura.
+  const invoices = useInvoicesOverview({ organizationId, enabled: apiDataEnabled, today: todayYmd, refreshKey: transactionsRefreshToken });
   const signals = useOverviewSignals({
     organizationId,
     enabled: apiDataEnabled,
     today: todayYmd,
     refreshKey: transactionsRefreshToken,
+    invoiceEntries: invoices.entries,
   });
+  // A fatura que vence hoje (frase e ação do topo) sai das MESMAS entradas do card e dos avisos.
+  const dueInvoice = useMemo(() => dueTodayInvoice(invoices.rows, todayYmd), [invoices.rows, todayYmd]);
   const liveAccounts = useAccountsData({
     organizationId,
     enabled: apiDataEnabled,
@@ -434,6 +443,11 @@ export function useDashboardModel({
   const periodStartDate = parseLocalYmd(labelRange.start);
   const periodEndDate = parseLocalYmd(labelRange.end);
   const periodHasToday = labelRange.start <= todayYmd && todayYmd <= labelRange.end;
+  // Saldo real no dia anterior ao início: só onde a linha aparece (computador, período que contém
+  // hoje, uma moeda só e ela é a base). Fora disso nem se busca (o encerrado é da #381).
+  const openingList = accountBalances.list;
+  const openingWanted = apiDataEnabled && accountsData.hasLoaded && !isMobile && periodHasToday && openingList?.length === 1 && Boolean(baseCode) && openingList[0].currency === baseCode;
+  const openingBalance = useOpeningBalance({ organizationId, enabled: openingWanted, periodStart: labelRange.start, refreshKey: transactionsRefreshToken });
   const periodInOneMonth = Boolean(
     periodStartDate &&
       periodEndDate &&
@@ -467,7 +481,7 @@ export function useDashboardModel({
     // do ritmo só tem sentido quando o período contém hoje (o resumo do mês encerrado é da #381).
     incomeToday: signals.incomeToday,
     pace: periodHasToday ? pace : null,
-    dueInvoice: signals.dueInvoice,
+    dueInvoice,
     budgetAlert: signals.budgetAlert,
   });
   const verdict = overviewVerdict({ statement, balanceNegative, totalsKnown: totalsKnown && accountBalances.list?.length > 0 });
@@ -487,14 +501,15 @@ export function useDashboardModel({
   const waiting = (!organizationId && !sessionSettled) || (apiDataEnabled && money.status === "loading");
   const part = (p) => (waiting ? "loading" : p);
   const accountsPending = waiting || (apiDataEnabled && (!accountsData.hasLoaded || parts.balance === "loading" || !reservedLoaded));
-  const signalsPending = waiting || !signals.loaded.alerts || !signals.loaded.incomeToday || !signals.loaded.dueInvoice;
+  const invoicesPending = apiDataEnabled && invoices.status === "loading";
+  const signalsPending = waiting || !signals.loaded.alerts || !signals.loaded.incomeToday || invoicesPending;
   const stats = part(parts.summary);
   const sections = {
     stats,
     // Sem a lista de contas e sem o resumo do saldo não há saldo conhecido: erro com "Tentar de novo", nunca "R$ 0,00".
     balance: accountsPending ? "loading" : parts.balance === "error" && !(accountsData.accounts || []).length ? "error" : "ready",
     // A linha do ritmo do card usa o resumo do período: sem ele a linha entraria depois e empurraria o resto.
-    alerts: waiting || !signals.loaded.alerts || stats === "loading" ? "loading" : "ready",
+    alerts: waiting || !signals.loaded.alerts || stats === "loading" || invoicesPending ? "loading" : "ready",
     // Veredito e frase do topo juntam resumo, contas e todos os sinais de hoje.
     overview: stats === "loading" || accountsPending || signalsPending ? "loading" : "ready",
     rhythm: combine(stats, part(parts.transactions)),
@@ -532,7 +547,7 @@ export function useDashboardModel({
     mood, periodBadge, kpiPeriodPhrase,
     balance, showEmptyState, shapeOrgId: organizationId ?? readStoredActiveOrg(), sections, sessionPending: !organizationId && !sessionSettled, retry, isRefreshing, dimStyle, labelRange,
     // #369
-    now, todayYmd, greeting, signals, accountBalances, reloadAccounts: accountsData.reload, balanceNegative, monthlyIncome, totalsKnown,
-    periodHasToday, periodInOneMonth, pace, paceTone, statement, verdict, tone, statementMonth,
+    now, todayYmd, greeting, signals, invoices, dueInvoice, accountBalances, reloadAccounts: accountsData.reload, balanceNegative, monthlyIncome, totalsKnown,
+    periodHasToday, periodInOneMonth, pace, paceTone, statement, verdict, tone, statementMonth, openingBalance,
   };
 }

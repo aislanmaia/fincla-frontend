@@ -2,7 +2,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { T } from "../../tokens";
 import { G } from "../../typography";
-import { SkelPhase, SkelText } from "../../components/Skeleton.jsx";
+import { SkelBlock, SkelPhase, SkelText } from "../../components/Skeleton.jsx";
 import { AlertsDrawer, Headline, LevelChip } from "./AlertsDrawer.jsx";
 import { readShape, writeShape } from "./dashboardShape.js";
 import { useSectionHeight } from "./useSectionHeight.jsx";
@@ -51,7 +51,7 @@ function AlertsSkeleton({ vm, phase }) {
   const rows = useMemo(() => Math.max(1, readShape(vm.shapeOrgId ?? vm.organizationId).alertLines), [vm.shapeOrgId, vm.organizationId]);
   return (
     <SkelPhase.Provider value={phase}>
-      <div data-testid="alerts-skeleton" aria-busy="true" style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
+      <div data-testid="alerts-skeleton" aria-busy="true" style={{ display: "flex", flexDirection: "column", gap: 0, minWidth: 0 }}>
         <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {Array.from({ length: rows }, (_, i) => (
             <li key={i} style={LINE_STYLE}>
@@ -62,7 +62,10 @@ function AlertsSkeleton({ vm, phase }) {
             </li>
           ))}
         </ul>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+        {vm.isMobile && readShape(vm.shapeOrgId ?? vm.organizationId).hasAction ? (
+          <div data-testid="overview-mobile-action-skeleton" aria-hidden="true" style={{ padding: "10px 0" }}><SkelBlock height={44} radius={8} /></div>
+        ) : null}
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, paddingTop: vm.isMobile ? 8 : 12, borderTop: `1px solid ${T.grayLight}` }}>
           <span style={{ ...G, fontSize: 12 }}>{"\u00A0"}</span>
           <span style={{ ...G, display: "inline-flex", alignItems: "center", gap: 2, margin: "0 -8px 0 0", padding: "4px 8px", fontSize: 13, fontWeight: 600 }}>
             <SkelText sample="Ver todos os avisos" /><span style={{ width: 14, height: 14 }} />
@@ -81,7 +84,7 @@ function AlertsSkeleton({ vm, phase }) {
  * O card em si não é um botão (nada interativo dentro de outro): o clique no espaço vazio é só do mouse, e o
  * teclado usa as linhas e o rodapé. Sem avisos o positivo é o conteúdo.
  */
-export function AlertsBlock({ vm }) {
+export function AlertsBlock({ vm, afterLines = null }) {
   const response = vm.signals?.alertsResponse ?? null;
   const status = vm.sections?.alerts ?? "ready";
   const phase = useSkeletonGate(status === "loading", "alerts");
@@ -91,13 +94,13 @@ export function AlertsBlock({ vm }) {
   return (
     <div style={{ minWidth: 0, minHeight: skeleton ? minHeight : undefined }}>
       {sentinel}
-      {skeleton ? <AlertsSkeleton vm={vm} phase={phase} /> : <AlertsLoaded vm={vm} response={response} enter={phase === "enter"} />}
+      {skeleton ? <AlertsSkeleton vm={vm} phase={phase} /> : <AlertsLoaded vm={vm} response={response} enter={phase === "enter"} afterLines={afterLines} />}
     </div>
   );
 }
 
-function AlertsLoaded({ vm, response, enter }) {
-  const { organizationId, isMobile, onNav, onNewTx, labelRange, todayYmd, periodHasToday, pace, exp, paceTone, totalsKnown, fmtAbs, monthlyIncome } = vm;
+function AlertsLoaded({ vm, response, enter, afterLines }) {
+  const { organizationId, isMobile, onNav, onNewTx, labelRange, todayYmd, periodHasToday, pace, exp, paceTone, totalsKnown, fmtAbs, monthlyIncome, baseCode, rhythmSafe } = vm;
   // Os rótulos do dado seguem o intervalo dos números em tela, não o do seletor.
   const appliedRange = labelRange ?? vm.appliedRange;
   const [drawer, setDrawer] = useState({ open: false, alertId: null });
@@ -107,7 +110,7 @@ function AlertsLoaded({ vm, response, enter }) {
   const hidden = actionable.slice(CARD_MAX_LINES);
   const summary = allClear ? null : onTrackSummary(response.alerts);
   // Avisos de hoje: com período encerrado o ritmo do período não entra (só o que é de hoje).
-  const rhythm = rhythmLine({ pace: periodHasToday ? pace : null, spent: exp, tone: paceTone, totalsKnown, fmtAbs, monthlyIncome, range: appliedRange });
+  const rhythm = rhythmLine({ pace: periodHasToday ? pace : null, spent: exp, tone: paceTone, totalsKnown, fmtAbs, monthlyIncome, range: appliedRange, currency: baseCode, series: rhythmSafe });
   // Etiqueta sempre que o período não é o mês corrente em andamento (encerrado, futuro, vários meses).
   const monthKey = (ymd) => String(ymd).slice(0, 7);
   const isCurrentMonthRunning = Boolean(appliedRange?.start && appliedRange?.end)
@@ -131,10 +134,10 @@ function AlertsLoaded({ vm, response, enter }) {
         data-testid="alerts-card"
         className={enter ? "fincla-data-in" : undefined}
         onClick={openCard}
-        style={{ display: "flex", flexDirection: "column", gap: 6, cursor: "pointer", minWidth: 0 }}
+        style={{ display: "flex", flexDirection: "column", gap: 0, cursor: "pointer", minWidth: 0 }}
       >
         {periodEnded ? (
-          <div>
+          <div style={{ marginBottom: 6 }}>
             <span data-testid="alerts-today-label" style={{ ...G, fontSize: 11, fontWeight: 700, color: T.inkMid, background: T.grayLight, borderRadius: 999, padding: "2px 8px" }}>
               {todayLabel(response.as_of_date)}
             </span>
@@ -151,8 +154,13 @@ function AlertsLoaded({ vm, response, enter }) {
             </CardLine>
           ))}
         </ul>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-          <span data-testid="alerts-more" style={{ ...G, fontSize: 12, color: T.inkLight }}>{hiddenText(hidden)}</span>
+        {/* Celular: a ação do estado, logo abaixo da última linha e antes do rodapé. */}
+        {afterLines ? <div data-testid="alerts-after-lines" onClick={(e) => e.stopPropagation()} style={{ cursor: "default", padding: "10px 0" }}>{afterLines}</div> : null}
+        <div
+          data-testid="alerts-footer"
+          style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, paddingTop: isMobile ? 8 : 12, borderTop: `1px solid ${T.grayLight}` }}
+        >
+          <span data-testid="alerts-more" style={{ ...G, fontSize: 12, color: T.inkGhost }}>{hiddenText(hidden)}</span>
           <button
             type="button"
             className="fincla-press"
@@ -171,6 +179,9 @@ function AlertsLoaded({ vm, response, enter }) {
           isMobile={isMobile}
           rhythm={rhythm}
           onNewTx={onNewTx}
+          invoices={vm.invoices}
+          todayYmd={todayYmd}
+          onInvoicePaidChanged={() => { vm.refetch?.(); vm.reloadAccounts?.(); }}
           onSelect={(alertId) => setDrawer({ open: true, alertId })}
           onClose={() => setDrawer({ open: false, alertId: null })}
           onNav={onNav}

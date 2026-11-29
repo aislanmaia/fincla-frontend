@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Card } from "../../components/primitives";
-import { SkelBlock, SkelPhase, SkelText } from "../../components/Skeleton.jsx";
+import { SkelPhase, SkelText } from "../../components/Skeleton.jsx";
 import { fmtAbs as fmtAbsIn, fmtSgn as fmtSgnIn } from "../../formatters.js";
 import { UNKNOWN_MONEY } from "../../money/useBaseCurrencyMoney.js";
 import { GoalReserveBreakdown } from "../goals/GoalReserveBreakdown.jsx";
@@ -12,11 +12,11 @@ import { AlertsBlock } from "./AlertsCard.jsx";
 import { StatementAction } from "./OverviewHeader.jsx";
 import { useOverviewAction } from "./useOverviewAction.js";
 import { readHeight, readShape, widthBucket, writeHeight, writeShape } from "./dashboardShape.js";
-import { useSkeletonGate } from "./useSkeletonGate.js";
-import { useSectionHeight } from "./useSectionHeight.jsx";
 import { SectionError } from "./SectionError.jsx";
+import { useSectionHeight } from "./useSectionHeight.jsx";
+import { useSkeletonGate } from "./useSkeletonGate.js";
 
-/** Status de uma parte do card: o esqueleto fica até o dado chegar (e ao menos 300 ms depois de visível). */
+/** Fase de uma parte do card: o esqueleto fica até o dado chegar (e ao menos 300 ms depois de visível). */
 function useLoadingPhase(vm, key) {
   const status = vm.sections?.[key] ?? "ready";
   const phase = useSkeletonGate(status === "loading", `main-${key}`);
@@ -24,7 +24,7 @@ function useLoadingPhase(vm, key) {
   return { skeleton, phase, enter: phase === "enter", error: status === "error" && !skeleton };
 }
 
-
+const LABEL_MOBILE_SIZE = 11;
 const LABEL = { ...G, fontSize: 12, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: T.inkLight };
 
 /** Saldo com o sinal visível quando negativo (`fmtAbs` esconderia o menos). */
@@ -54,7 +54,7 @@ function VerdictChip({ verdict, tone, skeleton = false }) {
 }
 
 /** O "?" da barra: explica a marca de hoje. Abre ao passar o mouse, focar ou tocar. */
-function IncomeTip({ text }) {
+function IncomeTip({ text, size = 20 }) {
   const [open, setOpen] = useState(false);
   return (
     <span style={{ position: "relative", display: "inline-flex" }}>
@@ -68,7 +68,7 @@ function IncomeTip({ text }) {
         onMouseLeave={() => setOpen(false)}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        style={{ ...G, width: 20, height: 20, padding: 0, border: `1px solid ${T.borderHov}`, borderRadius: "50%", background: "none", color: T.inkLight, fontSize: 11, fontWeight: 700, cursor: "help" }}
+        style={{ ...G, width: size, height: size, padding: 0, border: `1px solid ${T.borderHov}`, borderRadius: "50%", background: "none", color: T.inkLight, fontSize: 11, fontWeight: 700, cursor: "help" }}
       >
         ?
       </button>
@@ -89,7 +89,7 @@ function IncomeTip({ text }) {
 function BalanceTotal({ vm, skeleton = false }) {
   const { accountBalances, isMobile } = vm;
   const list = accountBalances.list;
-  const size = isMobile ? "2.6rem" : "3.25rem";
+  const size = isMobile ? "40px" : "52px";
   if (skeleton) {
     return (
       <div style={{ ...MONEY, fontWeight: 600, fontSize: size, lineHeight: 1, letterSpacing: "-0.03em" }}>
@@ -116,10 +116,19 @@ function BalanceTotal({ vm, skeleton = false }) {
   );
 }
 
+/** Paleta do quadradinho de cada conta (a API ainda não guarda cor da conta): a cor sai do id, estável. */
+const ACCOUNT_SWATCHES = [T.purple, T.blue, T.green, T.amber, T.blueBar, T.purpleBar];
+const swatchFor = (id) => {
+  let h = 0;
+  for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
+  return ACCOUNT_SWATCHES[h % ACCOUNT_SWATCHES.length];
+};
+
 function AccountRow({ account, last, skeleton = false }) {
   if (skeleton) {
     return (
       <li style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderTop: `1px solid ${T.grayLight}`, borderBottom: last ? `1px solid ${T.grayLight}` : undefined }}>
+        <span aria-hidden style={{ flex: "0 0 8px", width: 8, height: 8 }} />
         <span style={{ ...G, flex: 1, minWidth: 0, fontSize: 14 }}><SkelText sample="Conta corrente · Banco" /></span>
         <span style={{ ...MONEY, fontSize: 14, fontWeight: 600 }}><SkelText sample="0.000,00" /></span>
       </li>
@@ -131,6 +140,7 @@ function AccountRow({ account, last, skeleton = false }) {
       data-testid="overview-account-row"
       style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderTop: `1px solid ${T.grayLight}`, borderBottom: last ? `1px solid ${T.grayLight}` : undefined }}
     >
+      <span data-testid="overview-account-swatch" aria-hidden style={{ flex: "0 0 8px", width: 8, height: 8, borderRadius: 2, background: swatchFor(account.id) }} />
       <span style={{ ...G, flex: 1, minWidth: 0, fontSize: 14, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
         {account.name}
         {account.institution ? <span style={{ color: T.inkGhost }}> · {account.institution}</span> : null}
@@ -145,7 +155,8 @@ function AccountRow({ account, last, skeleton = false }) {
 /** "Soma de N contas" e a lista das contas que entram no total. */
 function AccountsList({ vm, skeleton = false }) {
   const { accountBalances } = vm;
-  const shapeRows = useMemo(() => readShape(vm.shapeOrgId ?? vm.organizationId).accounts, [vm.shapeOrgId, vm.organizationId]);  if (skeleton) {
+  const shapeRows = useMemo(() => readShape(vm.shapeOrgId ?? vm.organizationId).accounts, [vm.shapeOrgId, vm.organizationId]);
+  if (skeleton) {
     return (
       <>
         <div style={{ ...G, fontSize: 13 }}><SkelText sample="Soma de 2 contas" /></div>
@@ -175,15 +186,50 @@ function AccountsList({ vm, skeleton = false }) {
   );
 }
 
+/**
+ * "O período começou com saldo de …": o saldo REAL no dia anterior ao início (`openingBalance`,
+ * `GET /balances/summary?at_date=`), no mesmo critério do Saldo total. Só com uma moeda que é a
+ * base (o resumo vem na base), totais conhecidos e período que inclui hoje. Enquanto o saldo da
+ * nova data não chega, a linha não aparece (nunca mostra o número do período anterior).
+ */
+/** A linha aparece? (o mesmo critério para desenhá-la e para guardar, no formato, que ela existe) */
+function openingVisible(vm) {
+  const { accountBalances, totalsKnown, periodHasToday, isPeriodWithoutActivity, openingBalance, baseCode } = vm;
+  const list = accountBalances.list;
+  if (!periodHasToday || !totalsKnown || isPeriodWithoutActivity || vm.sections?.stats === "loading") return false;
+  if (openingBalance?.status !== "ready" || typeof openingBalance.amount !== "number") return false;
+  return Boolean(list && list.length === 1 && baseCode && list[0].currency === baseCode);
+}
+
+function OpeningBalance({ vm, skeleton = false }) {
+  const { openingBalance, baseCode } = vm;
+  if (skeleton) {
+    return (
+      <div style={{ ...G, fontSize: 13 }}><SkelText sample="O período começou com saldo de 0.000,00" /></div>
+    );
+  }
+  if (!openingVisible(vm)) return null;
+  const opening = openingBalance.amount;
+  return (
+    <div
+      data-testid="overview-opening-balance"
+      data-stale={openingBalance.stale ? "true" : undefined}
+      style={{ ...G, fontSize: 13, color: T.inkLight, opacity: openingBalance.stale ? 0.5 : 1, transition: "opacity 0.2s" }}
+    >
+      O período começou com saldo de <b style={{ color: opening < 0 ? T.red : T.ink }}>{signed(opening, baseCode)}</b>
+    </div>
+  );
+}
+
 /** Entrou · Saiu · Resultado do período — a única vez que aparecem na tela. */
 export function PeriodStats({ vm, skeleton = false, enter = false }) {
   const { isMobile, fmtAbs, fmtSgn, inc, exp, balance, totalsKnown, periodHasToday, periodInOneMonth, statementMonth, kpiPeriodPhrase, isPeriodWithoutActivity } = vm;
   const monthLabel = `${statementMonth.charAt(0).toUpperCase()}${statementMonth.slice(1)}`;
   const heading = periodHasToday && periodInOneMonth ? `${monthLabel} até hoje` : kpiPeriodPhrase;
-  const resultLabel = periodInOneMonth ? "Resultado do mês" : "Resultado do período";
+  const resultLabel = isMobile ? "Resultado" : periodInOneMonth ? "Resultado do mês" : "Resultado do período";
   const SKEL_VALUE = <SkelText sample="0.000,00" />;
   const stat = (label, value, color = T.ink, testId) => (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
+    <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? 2 : 4, minWidth: 0 }}>
       <span style={{ ...G, fontSize: isMobile ? 12 : 13, color: T.inkLight }}>{label}</span>
       {/* Dinheiro nunca parte linha: "R$" numa linha e o número na outra lê como dois valores.
           No celular o número encolhe (16px, como na prancha) em vez de quebrar. */}
@@ -192,13 +238,13 @@ export function PeriodStats({ vm, skeleton = false, enter = false }) {
   );
   return (
     <>
-      <div className={enter ? "fincla-data-in" : undefined} style={LABEL}>{skeleton ? <SkelText sample="Novembro até hoje" /> : heading}</div>
+      {isMobile ? null : <div className={enter ? "fincla-data-in" : undefined} style={LABEL}>{skeleton ? <SkelText sample="Novembro até hoje" /> : heading}</div>}
       {isPeriodWithoutActivity && !skeleton ? (
         <div data-testid="overview-no-activity" style={{ ...G, fontSize: 14, lineHeight: 1.5, color: T.inkLight }}>
           Ainda sem lançamentos neste período. Entradas e saídas aparecem aqui assim que você registrar.
         </div>
       ) : (
-        <div data-testid="dashboard-headline-resultado" className={enter ? "fincla-data-in" : undefined} style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(3, auto)" : "repeat(3, minmax(0, 1fr))", justifyContent: isMobile ? "space-between" : undefined, gap: 12 }}>
+        <div data-testid="dashboard-headline-resultado" className={enter ? "fincla-data-in" : undefined} style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(3, auto)" : "repeat(3, minmax(0, 1fr))", justifyContent: isMobile ? "space-between" : undefined, gap: isMobile ? 8 : 12, ...(isMobile ? { paddingTop: 10, borderTop: `1px solid ${T.grayLight}` } : null) }}>
           {stat("Entrou", totalsKnown ? fmtAbs(inc) : UNKNOWN_MONEY, T.ink, "overview-entrou")}
           {stat("Saiu", totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY, T.ink, "overview-saiu")}
           {stat(
@@ -219,19 +265,26 @@ export function PeriodStats({ vm, skeleton = false, enter = false }) {
  * até hoje. Sem renda no perfil, o convite para informá-la.
  */
 function IncomeBar({ vm, skeleton = false, enter = false }) {
-  const { fmtAbs, exp, totalsKnown, monthlyIncome, pace, paceTone, periodInOneMonth, onNav } = vm;
+  const { fmtAbs, exp, totalsKnown, monthlyIncome, pace, paceTone, periodInOneMonth, onNav, isMobile } = vm;
   // Sessão ainda carregando: a renda declarada não chegou, então nem o convite nem a barra se sabem — esqueleto da barra.
-  if (skeleton && vm.sessionPending) {
-    return (
-      <div data-testid="overview-income-skeleton" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+  const skelBar = (
+    <div data-testid="overview-income-skeleton" style={{ display: "flex", flexDirection: "column", gap: isMobile ? 10 : 8 }}>
+      {isMobile ? null : (
         <div style={{ ...G, display: "flex", alignItems: "center", gap: 6, fontSize: 14, flexWrap: "wrap" }}>
           <span><SkelText sample="0.000,00 de 0.000,00 da sua renda" /></span>
           <span style={{ width: 20, height: 20 }} />
         </div>
-        <div style={{ position: "relative", height: 10, borderRadius: 999, background: T.grayLight }} />
-      </div>
-    );
-  }
+      )}
+      <div style={{ position: "relative", height: isMobile ? 8 : 10, borderRadius: 999, background: T.grayLight, marginTop: isMobile ? 4 : 0 }} />
+      {isMobile ? (
+        <div style={{ ...G, display: "flex", alignItems: "center", gap: 6, fontSize: 13, flexWrap: "wrap" }}>
+          <span><SkelText sample="0.000,00 de 0.000,00 da sua renda" /></span>
+          <span style={{ width: 24, height: 24 }} />
+        </div>
+      ) : null}
+    </div>
+  );
+  if (skeleton && vm.sessionPending) return skelBar;
   if (monthlyIncome === null || monthlyIncome <= 0) {
     return (
       <div data-testid="overview-income-invite" style={{ ...G, fontSize: 14, color: T.inkMid }}>
@@ -248,43 +301,36 @@ function IncomeBar({ vm, skeleton = false, enter = false }) {
   }
   // A régua é mensal: um período que cruza meses não tem renda definida.
   if (!periodInOneMonth) return null;
-  if (skeleton) {
-    return (
-      <div data-testid="overview-income-skeleton" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <div style={{ ...G, display: "flex", alignItems: "center", gap: 6, fontSize: 14, flexWrap: "wrap" }}>
-          <span><SkelText sample="0.000,00 de 0.000,00 da sua renda" /></span>
-          <span style={{ width: 20, height: 20 }} />
-        </div>
-        <div style={{ position: "relative", height: 10, borderRadius: 999, background: T.grayLight }} />
-      </div>
-    );
-  }
+  if (skeleton) return skelBar;
   const periodIncome = pace?.periodIncome ?? monthlyIncome;
   const fillPct = pace && totalsKnown ? Math.min(100, Math.max(0, (exp / periodIncome) * 100)) : 0;
   const markPct = pace ? Math.min(100, Math.max(0, (pace.expected / pace.periodIncome) * 100)) : null;
   const tip = pace
     ? `Renda é o valor mensal que você informou no perfil. A marca na barra mostra quanto teria saído até hoje se você gastasse por igual todos os dias: ${fmtAbs(pace.expected)}.`
     : "Renda é o valor mensal que você informou no perfil.";
+  const text = (
+    <div data-testid="overview-income-text" style={{ ...G, display: "flex", alignItems: "center", gap: 6, fontSize: isMobile ? 13 : 14, color: T.inkMid, flexWrap: "wrap" }}>
+      <span>
+        <b style={{ color: T.ink, ...MONEY }}>{totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY}</b> de <span style={MONEY}>{fmtAbs(periodIncome)}</span> da sua renda
+      </span>
+      <IncomeTip text={tip} size={isMobile ? 24 : 20} />
+    </div>
+  );
   return (
-    <div data-testid="overview-income-bar" className={enter ? "fincla-data-in" : undefined} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={{ ...G, display: "flex", alignItems: "center", gap: 6, fontSize: 14, color: T.inkMid, flexWrap: "wrap" }}>
-        <span>
-          <b style={{ color: T.ink, ...MONEY }}>{totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY}</b> de <span style={MONEY}>{fmtAbs(periodIncome)}</span> da sua renda
-        </span>
-        <IncomeTip text={tip} />
-      </div>
-      <div style={{ position: "relative", height: 10, borderRadius: 999, background: T.grayLight }}>
+    <div data-testid="overview-income-bar" className={enter ? "fincla-data-in" : undefined} style={{ display: "flex", flexDirection: "column", gap: isMobile ? 10 : 8 }}>
+      {isMobile ? null : text}
+      <div data-testid="overview-income-track" style={{ position: "relative", height: isMobile ? 8 : 10, borderRadius: 999, background: T.grayLight, marginTop: isMobile ? 4 : 0 }}>
         <div
-          className="fincla-income-fill"
           className="fincla-income-fill"
           data-testid="overview-income-fill"
           data-tone={paceTone ?? "none"}
           style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${fillPct}%`, borderRadius: 999, background: paceTone ? RHYTHM_COLORS[paceTone] : T.inkFaint, transition: "width var(--mo-panel, 300ms) var(--mo-panel-ease, ease), background-color var(--mo-fast, 120ms) var(--mo-fast-ease, ease-out)" }}
         />
         {markPct === null ? null : (
-          <div className="fincla-income-mark" data-testid="overview-income-mark" aria-hidden style={{ position: "absolute", left: `${markPct}%`, top: -4, width: 2, height: 18, background: T.ink, transition: "left var(--mo-panel, 300ms) var(--mo-panel-ease, ease)" }} />
+          <div className="fincla-income-mark" data-testid="overview-income-mark" aria-hidden style={{ position: "absolute", left: `${markPct}%`, top: -4, width: 2, height: isMobile ? 16 : 18, background: T.ink, transition: "left var(--mo-panel, 300ms) var(--mo-panel-ease, ease)" }} />
         )}
       </div>
+      {isMobile ? text : null}
     </div>
   );
 }
@@ -292,8 +338,27 @@ function IncomeBar({ vm, skeleton = false, enter = false }) {
 /**
  * Seção "card principal": veredito, Saldo total, contas e Entrou · Saiu · Resultado, com o
  * degradê do TOM DO SALDO. Sem botões de ação no computador (a ação vive ao lado da frase do
- * topo); no celular a ação do estado entra aqui, no fim do card.
+ * topo); no celular a ação do estado entra aqui, logo abaixo do aviso que ela resolve.
  */
+/** Largura mínima de cada coluna do card; abaixo de duas delas (+ vão e margens) o card empilha. */
+const STACK_BELOW = 724;
+
+/** Largura do card medida no navegador; 0 enquanto não se sabe (então fica lado a lado). */
+function useMeasuredWidth(ref) {
+  const [width, setWidth] = useState(0);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const read = () => setWidth(el.offsetWidth || 0);
+    read();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(read);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+  return width;
+}
+
 export function MainCard({ vm }) {
   const { isMobile, tone, verdict, statement, reserve, onNav, apiFailedNoSummary } = vm;
   const colors = BALANCE_TONES[tone] ?? BALANCE_TONES.neutral;
@@ -315,99 +380,119 @@ export function MainCard({ vm }) {
     if (el) writeHeight(shapeOrg, reserveKey, Math.round(el.getBoundingClientRect().height) + 10);
     else if (reserve === null || reserve === undefined) writeHeight(shapeOrg, reserveKey, 0);
   });
+  // O formato da próxima visita: o botão de ação do estado (celular) e a linha "O período começou com saldo".
   const orgForShape = vm.organizationId;
   const hasAction = Boolean(isMobile && statement?.action);
+  const hasOpening = !isMobile && openingVisible(vm);
   useEffect(() => {
     if (orgForShape && isMobile && !overviewGate.skeleton) writeShape(orgForShape, { hasAction });
   }, [orgForShape, isMobile, overviewGate.skeleton, hasAction]);
+  useEffect(() => {
+    if (orgForShape && !isMobile && !statsGate.skeleton) writeShape(orgForShape, { hasOpening });
+  }, [orgForShape, isMobile, statsGate.skeleton, hasOpening]);
   const anySkeleton = overviewGate.skeleton || balanceGate.skeleton || statsGate.skeleton || alertsGate.skeleton;
-  const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? vm.organizationId, `main${isMobile ? "-m" : ""}`, { skeleton: anySkeleton, hidden: [overviewGate, balanceGate, statsGate, alertsGate].every((g) => !g.skeleton || g.phase === "blank") });
-  const gradient = tone === "neutral" || overviewGate.skeleton ? T.surface : `radial-gradient(120% 160% at 0% 0%, ${colors.gradient} 0%, ${T.surface} 55%)`;
+  const { sentinel, minHeight } = useSectionHeight(shapeOrg, `main${isMobile ? "-m" : ""}`, { skeleton: anySkeleton, hidden: [overviewGate, balanceGate, statsGate, alertsGate].every((g) => !g.skeleton || g.phase === "blank") });
+  const alertsShown = Boolean(vm.signals?.alertsResponse);
+  const frameRef = useRef(null);
+  const width = useMeasuredWidth(frameRef);
+  const stacked = isMobile || (width > 0 && width < STACK_BELOW);
+  const gradient = tone === "neutral" || overviewGate.skeleton ? T.surface : `radial-gradient(${isMobile ? "120% 120%" : "120% 160%"} at 0% 0%, ${colors.gradient} 0%, ${T.surface} 55%)`;
+
+  // No celular a frase do topo some e a ação do estado vem para cá, logo abaixo das linhas de
+  // aviso (o aviso que ela resolve) e antes de "Ver detalhes". Clicar nela não abre a gaveta.
+  const mobileAction = isMobile && !overviewGate.skeleton && statement?.action ? (
+    <div data-testid="overview-mobile-action" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <StatementAction action={statement.action} tone={tone} onRun={run} pending={pending} fullWidth />
+      {error ? <div role="alert" style={{ ...G, fontSize: 12, color: T.red }}>{error}</div> : null}
+    </div>
+  ) : null;
+
+  const balanceBlock = (
+    <div
+      data-testid="dashboard-headline-saldo-conta"
+      aria-busy={balanceGate.skeleton ? "true" : undefined}
+      className={balanceGate.enter ? "fincla-data-in" : undefined}
+      style={{ display: "flex", flexDirection: "column", gap: 10 }}
+    >
+      <div style={isMobile ? { ...LABEL, fontSize: LABEL_MOBILE_SIZE } : LABEL}>Saldo total</div>
+      {balanceGate.error ? (
+        <SectionError text="Não foi possível carregar o saldo." onRetry={vm.retry?.balance} minHeight={48} />
+      ) : (
+        <SkelPhase.Provider value={balanceGate.phase}>
+          <BalanceTotal vm={vm} skeleton={balanceGate.skeleton} />
+          {isMobile ? null : <AccountsList vm={vm} skeleton={balanceGate.skeleton} />}
+        </SkelPhase.Provider>
+      )}
+    </div>
+  );
 
   return (
-    <Card
-      data-testid="dashboard-main-card"
-      data-tone={tone}
-      style={{
-        padding: isMobile ? 16 : "24px 28px",
-        borderRadius: 16,
-        background: gradient,
-        display: "grid",
-        gridTemplateColumns: isMobile ? "1fr" : "repeat(auto-fit, minmax(320px, 1fr))",
-        gap: isMobile ? 18 : 28,
-        position: "relative",
-        zIndex: 1,
-        minHeight: anySkeleton ? minHeight : undefined,
-        // A sobra do minHeight fica embaixo: sem isto as linhas da grade esticam (no celular, a coluna de baixo desce ao chegar o dado).
-        alignContent: "start",
-      }}
-    >
-      {sentinel}
-      <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
-        <div>
-          <SkelPhase.Provider value={overviewGate.phase}>
-            <VerdictChip verdict={verdict} tone={tone} skeleton={overviewGate.skeleton} />
-          </SkelPhase.Provider>
+    <div ref={frameRef} data-testid="overview-main-card-frame">
+      <Card
+        data-testid="dashboard-main-card"
+        data-tone={tone}
+        style={{
+          padding: isMobile ? 18 : "24px 28px",
+          borderRadius: 16,
+          background: gradient,
+          display: "grid",
+          gridTemplateColumns: stacked ? "1fr" : "1fr 1fr",
+          gap: isMobile ? 10 : 28,
+          position: "relative",
+          zIndex: 1,
+          minHeight: anySkeleton ? minHeight : undefined,
+          // A sobra do minHeight fica embaixo: sem isto as linhas da grade esticam (no celular, a coluna de baixo desce ao chegar o dado).
+          alignContent: "start",
+        }}
+      >
+        {sentinel}
+        <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? 10 : 12, minWidth: 0 }}>
+          <div>
+            <SkelPhase.Provider value={overviewGate.phase}>
+              <VerdictChip verdict={verdict} tone={tone} skeleton={overviewGate.skeleton} />
+            </SkelPhase.Provider>
+          </div>
+          {balanceBlock}
+          <div ref={reserveRef} style={{ display: "contents" }}>
+            {balanceGate.skeleton && reserveH > 0 ? (
+              <div data-testid="goal-reserve-placeholder" aria-hidden="true" style={{ height: reserveH }} />
+            ) : (
+              <GoalReserveBreakdown view={reserve} />
+            )}
+          </div>
+          {isMobile ? null : (
+            <button
+              type="button"
+              onClick={() => onNav("planning", { area: "simulator" })}
+              style={{ ...G, alignSelf: "flex-start", marginTop: 4, padding: 0, border: "none", background: "none", color: T.blue, fontSize: 13, fontWeight: 600, cursor: "pointer" }}
+            >
+              Projeção do mês →
+            </button>
+          )}
         </div>
+
         <div
-          data-testid="dashboard-headline-saldo-conta"
-          aria-busy={balanceGate.skeleton ? "true" : undefined}
-          className={balanceGate.enter ? "fincla-data-in" : undefined}
-          style={{ display: "flex", flexDirection: "column", gap: 10 }}
+          data-testid="overview-card-right-column"
+          aria-busy={vm.isRefreshing ? "true" : undefined}
+          style={{ ...vm.dimStyle, display: "flex", flexDirection: "column", gap: isMobile ? 10 : 14, minWidth: 0, borderLeft: stacked ? "none" : `1px solid ${T.border}`, paddingLeft: stacked ? 0 : 28 }}
         >
-          <div style={LABEL}>Saldo total</div>
-          {balanceGate.error ? (
-            <SectionError text="Não foi possível carregar o saldo." onRetry={vm.retry?.balance} minHeight={48} />
+          {apiFailedNoSummary ? (
+            <div role="status" style={{ ...G, fontSize: 14, lineHeight: 1.55, color: T.inkMid }}>
+              <b style={{ color: T.ink }}>Dados do mês indisponíveis</b>
+              <div>Não foi possível buscar o resumo na API. Verifique a conexão ou tente de novo em instantes.</div>
+            </div>
           ) : (
-            <SkelPhase.Provider value={balanceGate.phase}>
-              <BalanceTotal vm={vm} skeleton={balanceGate.skeleton} />
-              <AccountsList vm={vm} skeleton={balanceGate.skeleton} />
+            <SkelPhase.Provider value={statsGate.phase}>
+              <PeriodStats vm={vm} skeleton={statsGate.skeleton} enter={statsGate.enter} />
+              {isMobile || (statsGate.skeleton && !readShape(shapeOrg).hasOpening) ? null : <OpeningBalance vm={vm} skeleton={statsGate.skeleton} />}
+              <IncomeBar vm={vm} skeleton={statsGate.skeleton} enter={statsGate.enter} />
             </SkelPhase.Provider>
           )}
+          <AlertsBlock vm={vm} afterLines={mobileAction} />
+          {/* Sem o bloco de avisos (lento ou com erro) a ação não some: fica no fim da coluna. */}
+          {alertsGate.skeleton || alertsShown ? null : mobileAction}
         </div>
-        <div ref={reserveRef} style={{ display: "contents" }}>
-          {balanceGate.skeleton && reserveH > 0 ? (
-            <div data-testid="goal-reserve-placeholder" aria-hidden="true" style={{ height: reserveH }} />
-          ) : (
-            <GoalReserveBreakdown view={reserve} />
-          )}
-        </div>
-        <button
-          type="button"
-          onClick={() => onNav("planning", { area: "simulator" })}
-          style={{ ...G, alignSelf: "flex-start", marginTop: 4, padding: 0, border: "none", background: "none", color: T.blue, fontSize: 13, fontWeight: 600, cursor: "pointer" }}
-        >
-          Projeção do mês →
-        </button>
-      </div>
-
-      <div data-testid="main-card-period" aria-busy={vm.isRefreshing ? "true" : undefined} style={{ ...vm.dimStyle, display: "flex", flexDirection: "column", gap: 14, minWidth: 0, borderLeft: isMobile ? "none" : `1px solid ${T.border}`, paddingLeft: isMobile ? 0 : 28, borderTop: isMobile ? `1px solid ${T.border}` : "none", paddingTop: isMobile ? 14 : 0 }}>
-        {apiFailedNoSummary ? (
-          <div role="status" style={{ ...G, fontSize: 14, lineHeight: 1.55, color: T.inkMid }}>
-            <b style={{ color: T.ink }}>Dados do mês indisponíveis</b>
-            <div>Não foi possível buscar o resumo na API. Verifique a conexão ou tente de novo em instantes.</div>
-          </div>
-        ) : (
-          <SkelPhase.Provider value={statsGate.phase}>
-            <PeriodStats vm={vm} skeleton={statsGate.skeleton} enter={statsGate.enter} />
-            <IncomeBar vm={vm} skeleton={statsGate.skeleton} enter={statsGate.enter} />
-          </SkelPhase.Provider>
-        )}
-        <AlertsBlock vm={vm} />
-        {/* No celular a frase do topo some e a ação do estado vem para cá, logo abaixo dos
-            avisos (o aviso que ela resolve). */}
-        {isMobile && overviewGate.skeleton && readShape(vm.shapeOrgId ?? vm.organizationId).hasAction ? (
-          <SkelPhase.Provider value={overviewGate.phase}>
-            <div data-testid="overview-mobile-action-skeleton" aria-hidden="true"><SkelBlock height={44} radius={8} /></div>
-          </SkelPhase.Provider>
-        ) : null}
-        {isMobile && !overviewGate.skeleton && statement?.action ? (
-          <div data-testid="overview-mobile-action" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-            <StatementAction action={statement.action} tone={tone} onRun={run} pending={pending} fullWidth />
-            {error ? <div role="alert" style={{ ...G, fontSize: 12, color: T.red }}>{error}</div> : null}
-          </div>
-        ) : null}
-      </div>
-    </Card>
+      </Card>
+    </div>
   );
 }

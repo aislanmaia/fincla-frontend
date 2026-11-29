@@ -1,4 +1,5 @@
 import { fmtAbs, fmtSgn } from "../../formatters.js";
+import { invoiceAlerts } from "./invoicesView.js";
 
 /**
  * Apresentação dos avisos de hoje (`GET /v1/overview/alerts`, #376). Só texto e agrupamento:
@@ -21,6 +22,12 @@ const ABSENT = "—";
 export const moneyText = (money) => (money && Number.isFinite(num(money)) ? fmtAbs(num(money), money.currency) : ABSENT);
 /** Valor redondo ("R$ 516"): manchetes e números do detalhe. Moeda de 0 casas já sai redonda. */
 export const moneyRound = (money) => (money && Number.isFinite(num(money)) ? fmtAbs(Math.round(num(money)), money.currency).replace(/,0+$/, "") : ABSENT);
+/** Valor redondo COM sinal ("+R$ 340", "−R$ 12"), a partir de um número já na moeda `currency`. */
+export const signedWhole = (value, currency) => (Number.isFinite(value) && currency ? fmtSgn(Math.round(value), currency).replace(/,0+$/, "") : ABSENT);
+/** Valor redondo SEM sinal a partir de um número e da moeda base ("R$ 7.200"). */
+export const wholeIn = (value, currency) => (Number.isFinite(value) && currency ? fmtAbs(Math.round(value), currency).replace(/,0+$/, "") : ABSENT);
+/** Com centavos e com sinal ("+R$ 2.220,00"), de um dinheiro do contrato. */
+export const moneySigned = (money) => (money && Number.isFinite(num(money)) ? fmtSgn(num(money), money.currency) : ABSENT);
 const percentText = (value) => (Number.isFinite(value) ? `${Math.round(value)}%` : ABSENT);
 
 /** "2026-11-20" → { y, m, d } (sem `Date`: nada de fuso). */
@@ -55,6 +62,19 @@ export function baselineText(months) {
   return names.length === 1 ? names[0] : `${names[0]} a ${names[names.length - 1]}`;
 }
 
+/** ["2026-08","2026-09","2026-10"] → "agosto a outubro" (as notas de cálculo escrevem o mês por extenso). */
+export function baselineLongText(months) {
+  if (!months?.length) return "";
+  const names = months.map((m) => MONTHS_LONG[Number(String(m).slice(5, 7)) - 1]).filter(Boolean);
+  if (names.length === 0) return "";
+  return names.length === 1 ? names[0] : `${names[0]} a ${names[names.length - 1]}`;
+}
+
+/** "2026-11-20" → 20. */
+export function dayOfMonth(ymd) {
+  return parseYmd(ymd)?.d ?? null;
+}
+
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /**
@@ -82,6 +102,11 @@ export function alertHeadline(alert) {
       const list = alert.on_track_categories;
       if (!Array.isArray(list)) return [{ text: "Categorias no nível de sempre" }];
       return [{ text: plural(list.length, "categoria", "categorias"), bold: true }, { text: " no nível de sempre" }];
+    }
+    case "invoice_due": {
+      const { card_name: name, days_until_due: days } = alert.invoice;
+      const when = days < 0 ? `venceu há ${plural(-days, "dia", "dias")}` : days === 0 ? "vence hoje" : `vence em ${plural(days, "dia", "dias")}`;
+      return [{ text: `Fatura do ${name} ` }, { text: when, bold: true }];
     }
     default:
       return [{ text: "Aviso" }];
@@ -207,24 +232,72 @@ export function hiddenText(hiddenAlerts) {
 
 const RHYTHM_LEVEL = { green: "on_track", amber: "attention", red: "urgent" };
 
+/** "2026-04-11" → 30 (dias do mês dessa data); `null` se a data não vale. */
+function daysInMonthOf(ymd) {
+  const p = parseYmd(ymd);
+  return p ? new Date(p.y, p.m, 0).getDate() : null;
+}
+
+/**
+ * Título do detalhe do ritmo (D), pela cor do ritmo. Verde e vermelho falam do FECHAMENTO (renda × previsão); o
+ * âmbar fala do que já aconteceu ("acima do previsto até hoje"). Recorte menor que o mês: "Período", não "Mês".
+ */
+export function rhythmDetailTitle(tone, fullMonth = true) {
+  const subject = fullMonth ? "Mês" : "Período";
+  if (tone === "green") return `${subject} deve fechar dentro da renda`;
+  if (tone === "amber") return "Gasto acima do previsto até hoje";
+  return `${subject} deve fechar acima da renda`;
+}
+
 /**
  * A linha do ritmo ("Gastou R$ X a menos/mais que o previsto até hoje"), primeira da lista.
  * Vem do ritmo da tela (não do endpoint) e a etiqueta segue o TOM DO RITMO. Sem renda ou sem
- * valores, `null`: a linha não aparece.
+ * valores, `null`: a linha não aparece. `currency` = a moeda base da organização (os números do
+ * detalhe nunca assumem "R$").
  */
-export function rhythmLine({ pace, spent, tone, totalsKnown, fmtAbs: fmt, monthlyIncome = null, range = null }) {
+export function rhythmLine({ pace, spent, tone, totalsKnown, fmtAbs: fmt, monthlyIncome = null, range = null, currency = null, series = null }) {
   if (!pace || !totalsKnown || !tone || !Number.isFinite(pace.diff) || !Number.isFinite(spent)) return null;
   // A diferença já arredondada por `periodRhythm`: a frase do topo, a cor e esta linha leem o mesmo número.
   const diff = pace.diff;
+  const monthDays = range?.start ? daysInMonthOf(range.start) : null;
+  const fullMonth = monthDays === null || pace.periodDays === monthDays;
   return {
     level: RHYTHM_LEVEL[tone],
     id: RHYTHM_ID,
     // Os números do detalhe vêm do MESMO `pace` que a barra "da sua renda" usa: nada é recalculado.
-    detail: { spent, expected: pace.expected, diff, points: pace.points, monthlyIncome, elapsedDays: pace.elapsedDays, periodDays: pace.periodDays, range },
+    detail: {
+      spent, expected: pace.expected, diff, points: pace.points, monthlyIncome, periodIncome: pace.periodIncome,
+      elapsedDays: pace.elapsedDays, periodDays: pace.periodDays, range, currency, tone, fullMonth, series,
+    },
+    // O título de 20 px do detalhe (D) é outro texto: a linha do card só diz quanto passou do previsto.
+    detailParts: [{ text: rhythmDetailTitle(tone, fullMonth) }],
     parts: [
       { text: "Gastou " },
       { text: fmt(Math.abs(diff)).replace(/,0+$/, ""), bold: true },
       { text: ` a ${diff <= 0 ? "menos" : "mais"} que o previsto até hoje` },
     ],
   };
+}
+
+/**
+ * Acrescenta à resposta do servidor os avisos de fatura que vence (#374), montados no FE a partir
+ * das faturas do card. Cada um entra antes do primeiro aviso do servidor do mesmo nível ou de nível
+ * menos grave; a ordem do servidor não muda. Sem resposta, `null` (o card de avisos não existe sem ela).
+ */
+export function withInvoiceAlerts(response, entries, today) {
+  if (!response) return response;
+  const extra = invoiceAlerts(entries ?? [], today);
+  if (extra.length === 0) return response;
+  const rank = (a) => LEVEL_ORDER.indexOf(a.level);
+  const alerts = [...(response.alerts ?? [])];
+  const counts = response.counts ? { ...response.counts } : null;
+  LEVEL_ORDER.forEach((level, r) => {
+    const group = extra.filter((a) => a.level === level);
+    if (group.length === 0) return;
+    let at = alerts.findIndex((a) => rank(a) >= r);
+    if (at < 0) at = alerts.length;
+    alerts.splice(at, 0, ...group);
+    if (counts) counts[level] = (counts[level] ?? 0) + group.length;
+  });
+  return { ...response, alerts, ...(counts ? { counts } : {}) };
 }

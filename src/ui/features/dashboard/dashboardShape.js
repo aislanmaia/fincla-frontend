@@ -9,6 +9,8 @@ export const DEFAULT_SHAPE = Object.freeze({
   whereRows: 5,
   recentRows: 5,
   upcomingRows: 2,
+  /** Faturas dos cartões (0 = a pessoa não tem: nada é reservado). */
+  invoiceRows: 0,
   hasStatement: true,
   /** No celular o botão de ação do estado entra no fim do card (44 px + vão). */
   hasAction: true,
