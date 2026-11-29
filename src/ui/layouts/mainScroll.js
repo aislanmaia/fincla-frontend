@@ -8,7 +8,20 @@
  *   computador): a região vira coluna flex que CONTINUA rolando, para o aviso de acesso ficar em cima
  *   e a página crescer só até o que sobra depois dele (G3 achado 9).
  */
-export function mainScrollStyle({ selfScrolling, ledger, fillsHeight, isMobile }) {
+/** Topo do aparelho que fica livre (final-decisoes 12) e a barra compacta de 44 px; ver `MobileTopBar`. */
+const SAFE = "max(47px, env(safe-area-inset-top, 0px))";
+
+/**
+ * `mobileTop` (celular): "large" = tela principal, o título grande começa logo abaixo da área segura;
+ * "compact" = a barra de 44 px está sempre ali (tela de dentro, tela que rola sozinha), o conteúdo começa abaixo dela.
+ */
+function mobilePadding({ selfScrolling, ledger, mobileTop }) {
+  if (mobileTop === "large") return `calc(${SAFE} + 4px) 14px 40px`;
+  if (selfScrolling) return ledger ? `calc(${SAFE} + 44px) 0 0` : `calc(${SAFE} + 44px + 14px) 14px 0`;
+  return `calc(${SAFE} + 44px + 14px) 14px 40px`;
+}
+
+export function mainScrollStyle({ selfScrolling, ledger, fillsHeight, isMobile, mobileTop = null }) {
   const column = selfScrolling || fillsHeight;
   return {
     flex: 1,
@@ -17,7 +30,9 @@ export function mainScrollStyle({ selfScrolling, ledger, fillsHeight, isMobile }
     overflowX: selfScrolling ? "clip" : "hidden",
     display: column ? "flex" : undefined,
     flexDirection: column ? "column" : undefined,
-    padding: selfScrolling
+    padding: isMobile && mobileTop
+      ? mobilePadding({ selfScrolling, ledger, mobileTop })
+      : selfScrolling
       ? (ledger ? 0 : "14px 14px 0")
       : isMobile ? "14px 14px 40px" : "20px 28px 40px",
   };

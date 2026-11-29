@@ -13,6 +13,11 @@ import { G, S } from "./typography";
 import { PageEnter } from "./components/primitives";
 import { Sidebar } from "./layouts/Sidebar.jsx";
 import { Topbar } from "./layouts/Topbar.jsx";
+import { MobileTopBar } from "./layouts/MobileTopBar.jsx";
+import { BottomTabBar } from "./layouts/BottomTabBar.jsx";
+import { MobileChromeContext, useMobileChromeStore } from "./layouts/mobileChrome.js";
+import { mobileTopConfig } from "./layouts/mobileRoutes.js";
+import { useEdgeSwipeBack } from "./layouts/useEdgeSwipeBack.js";
 
 import { MOODS, calcMood } from "./features/moodV4";
 import { MiniChecklist, StatePanelV4 } from "./features/shellExtras.jsx";
@@ -167,6 +172,14 @@ export default function App() {
   const selfScrollingScreen = isMobile && (activeSegment === "transactions" || ledgerScreen);
   // A tela inicial do Conciliar extrato no computador ocupa a altura que sobra (área de soltar grande).
   const fillsHeight = !selfScrollingScreen && fillsAvailableHeight(pathname, isMobile);
+
+  // Celular (final-topo-celular): topo nativo + barra de baixo. As telas pedem seleção e "⋯" pelo contexto.
+  const chrome = useMobileChromeStore();
+  const [mainEl, setMainEl] = useState(null);
+  const topConfig = useMemo(() => mobileTopConfig(pathname), [pathname]);
+  const mobileTop = !isMobile ? null : topConfig.kind === "inner" || selfScrollingScreen || chrome.selection ? "compact" : "large";
+  const goBack = useCallback((to) => navigate({ to }), [navigate]);
+  useEdgeSwipeBack(() => goBack(topConfig.back.to), isMobile && topConfig.kind === "inner");
 
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [transactionsListVersion, setTransactionsListVersion] = useState(0);
@@ -628,6 +641,7 @@ export default function App() {
     <>
     <AnimStyles/>
     <FinclaPageContext.Provider value={{ pages, user: session.user }}>
+    <MobileChromeContext.Provider value={chrome.api}>
     {/* Shell: ocupa exatamente a viewport e não rola — quem rola é a região
         de conteúdo abaixo. Reset, scrollbars e inputs vivem em `app-shell.css`. */}
     <div style={{ ...G, display:"flex", height:"100dvh", background:T.bg, overflow:"hidden" }}>
@@ -638,19 +652,23 @@ export default function App() {
         onClose={() => setSidebarOpen(false)}
         user={session.user}
       />
-      <div style={{ flex:1, display:"flex", flexDirection:"column", overflow:"hidden" }}>
-        <Topbar
-          onNew={() => (activeSegment === "transactions" && txAccountScope ? openNewTxFromTransactions() : onNewTransaction(calDay))}
-          isMobile={isMobile}
-          onMenuOpen={() => setSidebarOpen(true)}
-          onNav={navTo}
-          page={activeSegment}
-          user={session.user}
-        />
+      <div style={{ flex:1, display:"flex", flexDirection:"column", overflow:"hidden", position:"relative" }}>
+        {isMobile ? (
+          <MobileTopBar config={topConfig} scrollEl={mainEl} onBack={goBack} menuActions={chrome.menu} selection={chrome.selection} />
+        ) : (
+          <Topbar
+            onNew={() => (activeSegment === "transactions" && txAccountScope ? openNewTxFromTransactions() : onNewTransaction(calDay))}
+            isMobile={isMobile}
+            onMenuOpen={() => setSidebarOpen(true)}
+            onNav={navTo}
+            page={activeSegment}
+            user={session.user}
+          />
+        )}
 
 
         {/* Mood top border on dashboard */}
-        {activeSegment === "dashboard" && mood.topBorder !== "transparent" && (
+        {!isMobile && activeSegment === "dashboard" && mood.topBorder !== "transparent" && (
           <div style={{ height:2, background:mood.topBorder, transition:"background 0.18s", flexShrink:0 }} />
         )}
 
@@ -671,8 +689,9 @@ export default function App() {
             de fato rola. As demais telas seguem com o scroll do shell. */}
         <div
           data-fincla-main-scroll
+          ref={setMainEl}
           className={selfScrollingScreen ? undefined : "fincla-scroll"}
-          style={mainScrollStyle({ selfScrolling: selfScrollingScreen, ledger: ledgerScreen, fillsHeight, isMobile })}>
+          style={mainScrollStyle({ selfScrolling: selfScrollingScreen, ledger: ledgerScreen, fillsHeight, isMobile, mobileTop })}>
           <AccessNotice user={session.user} />
           {activeSegment === "dashboard" && onboardingWarnings.length > 0 && (
             <div style={{ display:"flex", alignItems:"flex-start", gap:10, background:T.amberLight, border:`1px solid ${T.amberBorder}`, borderRadius:11, padding:"12px 14px", marginBottom:14 }}>
@@ -701,9 +720,19 @@ export default function App() {
           )}
           <ErrorBoundary key={finclaMainOutletRemountKey(pathname)}><PageEnter key={finclaMainOutletRemountKey(pathname)} fill={selfScrollingScreen} fillMin={fillsHeight}><Outlet /></PageEnter></ErrorBoundary>
         </div>
+        {isMobile ? (
+          <BottomTabBar
+            page={activeSegment}
+            onNav={navTo}
+            onNew={() => (activeSegment === "transactions" && txAccountScope ? openNewTxFromTransactions() : onNewTransaction(calDay))}
+            user={session.user}
+            selectionActions={chrome.selection?.actions}
+          />
+        ) : null}
       </div>
       <NovaTransacaoModal open={txModalOpen} onClose={closeTxModal} onTransactionSaved={bumpTransactionsList} novaRecorrencia={novaRecorrenciaModal} preConfig={modalPreConfig} isMobile={isMobile} organizationId={session.activeOrgId} dataMode={dataMode} />
     </div>
+    </MobileChromeContext.Provider>
     </FinclaPageContext.Provider>
     </>
   );

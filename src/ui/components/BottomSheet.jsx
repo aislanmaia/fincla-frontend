@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
 
 import { T } from "../tokens";
 import { G } from "../typography";
@@ -60,6 +60,13 @@ export function BottomSheet({
   sheetHeight = null,
   /** `true` = a folha cresce até a tela toda (menos os 47 px do topo): o detalhe de um aviso. A mudança de altura anima. */
   tall = false,
+  /** Só com `native`: frase centralizada sob o título (ex.: "Toque num aviso para ver o detalhe"). */
+  subtitle = null,
+  /**
+   * Só com `native`: troca o "Fechar" por "‹ <label>" à esquerda (barra de navegação de uma tela de dentro,
+   * ex.: o detalhe de um aviso, "‹ Avisos | Aviso"), sem puxador e com linha fina embaixo.
+   */
+  back = null,
 }) {
   const dismissibleRef = useRef(dismissible);
   dismissibleRef.current = dismissible;
@@ -230,21 +237,33 @@ export function BottomSheet({
           boxShadow: "0 -8px 32px rgba(0,0,0,0.14)" }}>
         {/* Área de arrasto: o puxador E a faixa do título (menos os botões). */}
         <div data-testid={`${testIdPrefix}-drag-zone`} onTouchStart={onDragStart} style={{ touchAction: "none", cursor: "grab", flex: "none" }}>
-          <div data-testid={`${testIdPrefix}-handle`} aria-hidden="true"
-            style={{ padding: native ? "10px 0 0" : "12px 0 6px", display: "flex", justifyContent: "center" }}>
-            {native
-              ? <div style={{ width: 36, height: 5, borderRadius: 3, background: T.borderHov }} />
-              : <div style={{ width: 36, height: 4, borderRadius: 99, background: "rgba(0,0,0,0.18)" }} />}
-          </div>
-          {native ? (
-            <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", margin: "0 8px" }}>
-              <span />
-              <h2 style={{ ...G, margin: 0, fontSize: 17, fontWeight: 600, textAlign: "center", color: T.ink }}>{title}</h2>
-              <button type="button" onClick={requestClose}
-                style={{ ...G, justifySelf: "end", height: 44, padding: "0 12px", border: "none", background: "transparent", cursor: "pointer", fontSize: 17, fontWeight: 500, color: T.ink }}>
-                {closeLabel}
-              </button>
+          {back && native ? <div style={{ height: 8 }} /> : (
+            <div data-testid={`${testIdPrefix}-handle`} aria-hidden="true"
+              style={{ padding: native ? "10px 0 0" : "12px 0 6px", display: "flex", justifyContent: "center" }}>
+              {native
+                ? <div style={{ width: 36, height: 5, borderRadius: 3, background: T.borderHov }} />
+                : <div style={{ width: 36, height: 4, borderRadius: 99, background: "rgba(0,0,0,0.18)" }} />}
             </div>
+          )}
+          {native ? (
+            <>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", margin: "0 8px", ...(back ? { borderBottom: `1px solid ${T.border}`, paddingBottom: 4 } : {}) }}>
+                {back ? (
+                  <button type="button" onClick={back.onClick}
+                    style={{ ...G, justifySelf: "start", display: "inline-flex", alignItems: "center", gap: 6, minWidth: 44, height: 44, padding: "0 8px", border: "none", background: "transparent", cursor: "pointer", fontSize: 17, fontWeight: 500, color: T.ink }}>
+                    <ChevronLeft size={22} aria-hidden="true" />{back.label}
+                  </button>
+                ) : <span />}
+                <h2 style={{ ...G, margin: 0, fontSize: 17, fontWeight: 600, textAlign: "center", color: T.ink }}>{title}</h2>
+                {back ? <span /> : (
+                  <button type="button" onClick={requestClose}
+                    style={{ ...G, justifySelf: "end", height: 44, padding: "0 12px", border: "none", background: "transparent", cursor: "pointer", fontSize: 17, fontWeight: 500, color: T.ink }}>
+                    {closeLabel}
+                  </button>
+                )}
+              </div>
+              {subtitle ? <div style={{ ...G, textAlign: "center", fontSize: 13, color: T.inkLight, padding: "2px 20px 8px" }}>{subtitle}</div> : null}
+            </>
           ) : (
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "2px 18px 10px", borderBottom: `1px solid ${T.border}` }}>
               <div style={{ ...G, fontSize: 15, fontWeight: 800, color: T.ink }}>{title}</div>

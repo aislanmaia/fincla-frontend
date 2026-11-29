@@ -93,6 +93,7 @@ import { listCreditCards } from "../../api/creditCards";
 import { listOrgBalanceAdjustments } from "../../api/balanceAdjustments";
 import { anchorCovering, latestAnchorByAccount } from "../features/accounts/balanceAnchors.js";
 import { transactionAccountLabel } from "../features/transactions/shared/transactionAccountLabel.js";
+import { useHasMobileChrome, useMobileSelection } from "../layouts/mobileChrome.js";
 import { BulkActionsToolbar, RowCheckbox, SelectionCount, bulkButton } from "../features/selection/BulkSelection.jsx";
 import { BulkMoveDialog } from "../features/transactions/bulkMove/BulkMoveDialog.jsx";
 import { mergeTransferRows, transfersToRows } from "../features/transactions/transferRows.js";
@@ -2939,6 +2940,17 @@ function TransacoesPageBody({
     () => (organizationId ? buildTransactionsSummaryQuery({ organizationId, ...transactionsFilters }) : null),
     [organizationId, transactionsFilters],
   );
+  // Celular: "Cancelar · N selecionados · Concluir" no topo e as ações no lugar da barra de baixo (final-topo-celular 4).
+  const shellDrawsSelection = useHasMobileChrome() && isMobile;
+  useMobileSelection(shellDrawsSelection && selectionEnabled ? {
+    count: bulkSelectedRows.length,
+    onCancel: () => setBulkSelected([]),
+    onDone: () => setBulkSelected([]),
+    actions: [
+      ...(bulkMoveEnabled ? [{ key: "move", label: "Mover para conta…", onRun: () => setBulkMoveRows(bulkSelectedRows) }] : []),
+      ...(exportFilterParams ? [{ key: "export", label: "Exportar seleção", onRun: openSelectionExport }] : []),
+    ],
+  } : null);
   /* O período recorta sempre (mesmo o padrão, que não acende chip), então o arquivo o diz sempre — nas DATAS que o
      pedido leva, com ano: o arquivo é lido depois e fora da tela, onde "Este mês" não diz nada (QA BUG-04).
      As etiquetas saem numa linha só, com o modo (todas × qualquer) no texto do painel de Tags (QA BUG-01). */
@@ -3762,7 +3774,7 @@ function TransacoesPageBody({
         compact={isMobile}
       />
       {/* Seleção em lote (#281): mesmo contador e mesma barra dos Lançamentos do cartão. */}
-      {selectionEnabled && bulkSelectedRows.length > 0 ? (
+      {selectionEnabled && bulkSelectedRows.length > 0 && !shellDrawsSelection ? (
         <div data-testid="bulk-selection-bar" style={{ ...G, display: "flex", alignItems: "center", flexWrap: "wrap", gap: "6px 10px",
           padding: isMobile ? "8px 12px" : "8px 16px", borderBottom: `1px solid ${T.border}`, fontSize: 12, fontWeight: 700 }}>
           <SelectionCount count={bulkSelectedRows.length} />

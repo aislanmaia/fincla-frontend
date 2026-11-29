@@ -115,3 +115,33 @@ describe("<BottomSheet> sizes", () => {
     expect(sheet.style.height).toBe("");
   });
 });
+
+describe("<BottomSheet> native header variants", () => {
+  it("subtitle sits centered under the title", () => {
+    setup({ subtitle: "Toque num aviso" });
+    expect(screen.getByText("Toque num aviso").style.textAlign).toBe("center");
+  });
+
+  it("with `back`: '‹ label' on the left runs onClick, the title stays centered, there is no Fechar and no handle", () => {
+    const onClick = vi.fn();
+    const { onClose } = setup({ title: "Aviso", back: { label: "Avisos", onClick } });
+    const back = screen.getByRole("button", { name: /Avisos/ });
+    expect(back.style.height).toBe("44px");
+    fireEvent.click(back);
+    expect(onClick).toHaveBeenCalledTimes(1);
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("heading", { name: "Aviso" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Fechar" })).toBeNull();
+    expect(screen.queryByTestId("t-handle")).toBeNull();
+  });
+
+  it("with `back`, the title bar still drags the sheet down", () => {
+    const { onClose } = setup({ title: "Aviso", back: { label: "Avisos", onClick: vi.fn() } });
+    fireEvent.touchStart(screen.getByRole("heading", { name: "Aviso" }), touch(100));
+    act(() => { vi.advanceTimersByTime(100); });
+    fireEvent.touchMove(document, touch(200));
+    fireEvent.touchEnd(document, touch(200));
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});

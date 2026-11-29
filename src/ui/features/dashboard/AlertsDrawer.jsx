@@ -43,10 +43,10 @@ export function Headline({ alert, parts = null }) {
 }
 
 /** Lista por nível: linhas sem botões (a linha inteira é o toque que abre o detalhe). */
-function AlertsList({ alerts, onOpen, positive }) {
+function AlertsList({ alerts, onOpen, positive, showHint = true }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
-      <div style={{ ...G, fontSize: 13, color: T.inkLight }}>Toque num aviso para ver o detalhe</div>
+      {showHint ? <div style={{ ...G, fontSize: 13, color: T.inkLight }}>Toque num aviso para ver o detalhe</div> : null}
       {positive ? (
         <section aria-label="Em dia" data-testid="alerts-group-on_track">
           <h3 style={{ ...G, margin: "0 0 4px", fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: T.inkLight }}>Em dia</h3>
@@ -263,7 +263,7 @@ function AlertActions({ actions }) {
   );
 }
 
-function AlertDetail({ alert, month, actionsReady, onAdjustBudget, onBack, onOpenTransactions }) {
+function AlertDetail({ alert, month, actionsReady, onAdjustBudget, onBack, onOpenTransactions, showBack = true }) {
   const actions = alertActions(alert, { onOpenTransactions, onAdjustBudget });
   let body = null;
   if (alert.type === "budget_exceeded" || alert.type === "budget_near_limit") body = <BudgetBody alert={alert} />;
@@ -273,13 +273,15 @@ function AlertDetail({ alert, month, actionsReady, onAdjustBudget, onBack, onOpe
   else if (alert.type === "categories_on_track") body = <OnTrackBody alert={alert} month={month} onOpenCategory={onOpenTransactions} />;
   return (
     <div data-testid="alert-detail" style={{ display: "flex", flexDirection: "column", gap: 16, minHeight: "100%" }}>
-      <button
-        type="button"
-        onClick={onBack}
-        style={{ ...G, alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 4, minHeight: 44, padding: 0, border: "none", background: "none", cursor: "pointer", fontSize: 13, color: T.inkMid }}
-      >
-        <ChevronLeft size={16} aria-hidden /> Avisos
-      </button>
+      {showBack ? (
+        <button
+          type="button"
+          onClick={onBack}
+          style={{ ...G, alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 4, minHeight: 44, padding: 0, border: "none", background: "none", cursor: "pointer", fontSize: 13, color: T.inkMid }}
+        >
+          <ChevronLeft size={16} aria-hidden /> Avisos
+        </button>
+      ) : null}
       <LevelChip level={alert.level} wide />
       <h3 style={{ ...G, margin: 0, fontSize: 20, fontWeight: 700, color: T.ink }}>
         <Headline alert={alert} />
@@ -319,8 +321,8 @@ export function AlertsDrawer({ response, organizationId = null, alertId, isMobil
   const canAdjust = Boolean(budgetRef?.id);
   const actionsReady = !isBudgetAlert || !organizationId || loaded;
   const content = selected
-    ? <AlertDetail alert={selected} month={month} actionsReady={actionsReady} onAdjustBudget={canAdjust ? () => setAdjusting(true) : null} onBack={() => onSelect(null)} onOpenTransactions={openTransactions} />
-    : <AlertsList alerts={alerts} onOpen={onSelect} positive={isAllClear(response) && !alerts.some((a) => a.level === "on_track") ? positiveText(response) : null} />;
+    ? <AlertDetail alert={selected} month={month} actionsReady={actionsReady} onAdjustBudget={canAdjust ? () => setAdjusting(true) : null} onBack={() => onSelect(null)} onOpenTransactions={openTransactions} showBack={!isMobile} />
+    : <AlertsList alerts={alerts} onOpen={onSelect} showHint={!isMobile} positive={isAllClear(response) && !alerts.some((a) => a.level === "on_track") ? positiveText(response) : null} />;
   const dialog = adjusting && canAdjust ? (
     <AdjustBudgetDialog
       alert={selected}
@@ -335,7 +337,10 @@ export function AlertsDrawer({ response, organizationId = null, alertId, isMobil
     // Com a folha de ajuste aberta, a de avisos não fecha nem prende o foco (a de cima é quem responde).
     return (
       <>
-        <BottomSheet title={title} testIdPrefix="alerts-sheet" trapFocus={!dialog} dismissible={!dialog} contentKey={selected?.id ?? "list"} onClose={onClose}>
+        <BottomSheet native tall={Boolean(selected)} title={selected ? "Aviso" : title} ariaLabel={title}
+          subtitle={selected ? null : "Toque num aviso para ver o detalhe"}
+          back={selected ? { label: "Avisos", onClick: () => onSelect(null) } : null}
+          testIdPrefix="alerts-sheet" trapFocus={!dialog} dismissible={!dialog} contentKey={selected?.id ?? "list"} onClose={onClose}>
           {content}
         </BottomSheet>
         {dialog}

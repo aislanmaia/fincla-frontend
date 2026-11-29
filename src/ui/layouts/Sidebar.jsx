@@ -21,7 +21,7 @@ import {
   getPlanBadge,
 } from "../features/auth/userDisplay.js";
 
-const NAV = [
+export const SIDEBAR_NAV = [
   { sec: "PRINCIPAL" },
   { id: "dashboard", label: "Visão Geral", Icon: LayoutDashboard },
   { id: "transactions", label: "Transações", Icon: ArrowLeftRight },
@@ -97,7 +97,7 @@ function SidebarInner({ page, onNav, onClose, user }) {
       </div>
 
       <nav className="fincla-scroll" style={{ flex: 1, minHeight: 0, padding: "6px 8px", overflowY: "auto" }}>
-        {NAV.map((item, i) => {
+        {SIDEBAR_NAV.map((item, i) => {
           if (item.sec) {
             return (
               <div

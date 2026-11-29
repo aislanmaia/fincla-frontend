@@ -35,6 +35,17 @@ describe("mainScrollStyle", () => {
     expect(mainScrollStyle({ selfScrolling: false, ledger: false, fillsHeight: false, isMobile: true }).padding).toBe("14px 14px 40px");
   });
 
+  it("celular: o topo do conteúdo desce a área segura (47 px) e, nas telas de dentro, a barra de 44 px", () => {
+    const main = mainScrollStyle({ selfScrolling: false, ledger: false, fillsHeight: false, isMobile: true, mobileTop: "large" });
+    expect(main.padding).toBe("calc(max(47px, env(safe-area-inset-top, 0px)) + 4px) 14px 40px");
+    const inner = mainScrollStyle({ selfScrolling: false, ledger: false, fillsHeight: false, isMobile: true, mobileTop: "compact" });
+    expect(inner.padding).toBe("calc(max(47px, env(safe-area-inset-top, 0px)) + 44px + 14px) 14px 40px");
+    const own = mainScrollStyle({ selfScrolling: true, ledger: false, fillsHeight: false, isMobile: true, mobileTop: "compact" });
+    expect(own.padding).toBe("calc(max(47px, env(safe-area-inset-top, 0px)) + 44px + 14px) 14px 0");
+    const ledger = mainScrollStyle({ selfScrolling: true, ledger: true, fillsHeight: false, isMobile: true, mobileTop: "compact" });
+    expect(ledger.padding).toBe("calc(max(47px, env(safe-area-inset-top, 0px)) + 44px) 0 0");
+  });
+
   it("o App usa este estilo e liga a tela à página que estica (fillMin)", () => {
     const app = fs.readFileSync(path.resolve(__dirname, "..", "..", "App.jsx"), "utf8");
     expect(app).toMatch(/style=\{mainScrollStyle\(\{[^}]*fillsHeight[^}]*\}\)\}/);
