@@ -166,6 +166,17 @@ describe("A · categoria em alta", () => {
   });
 });
 
+describe("A · 'Criar orçamento' usa o critério da tela de Orçamentos", () => {
+  it("orçamento INATIVO da categoria também conta como 'já tem': o botão não aparece", async () => {
+    const inativo = { ...budgetRow(ALIMENTACAO.category.tag_id, "Alimentação", 0, 500), is_active: false };
+    serve({ budgets: () => budgetsBody([inativo]) });
+    await renderDash();
+    const detail = await openLine("Alimentação subiu 38%");
+    await waitFor(() => expect(buttons(detail)).toContain("Ver lançamentos de Alimentação"));
+    expect(within(detail).queryByRole("button", { name: /Criar orçamento/ })).toBeNull();
+  });
+});
+
 describe("B · orçamento apertado", () => {
   const history = (today) => {
     const spentByMonth = { "2026-01": 540, "2026-02": 610, "2026-03": 580, "2026-04": 516 };
@@ -204,12 +215,12 @@ describe("B · orçamento apertado", () => {
     expect(api.calls.budgets).toEqual(expect.arrayContaining(["2026-01-01", "2026-02-01", "2026-03-01"]));
   });
 
-  it("sem o histórico dos orçamentos (a API falhou), a seção some e o resto do detalhe fica", async () => {
+  it("sem o histórico dos orçamentos (a API falhou) a seção diz isso, com 'Tentar de novo', e o resto do detalhe fica", async () => {
     serve();
     await renderDash();
     const detail = await openLine("Lazer em 86%");
-    await waitFor(() => expect(api.calls.budgets.length).toBeGreaterThan(0));
-    expect(within(detail).queryByText(/Seus últimos meses/)).toBeNull();
+    expect(await within(detail).findByText("Não foi possível carregar os últimos meses.")).toBeInTheDocument();
+    expect(within(detail).queryByTestId("alert-month-bar")).toBeNull();
     expect(within(detail).getByTestId("alert-spent")).toHaveTextContent("R$ 516");
   });
 
@@ -221,6 +232,44 @@ describe("B · orçamento apertado", () => {
     expect(within(detail).getAllByTestId("alert-largest-tx").map(norm)).toEqual(["Show · 14 novR$ 180,00", "Bar · 9 novR$ 126,00", "Cinema · 3 novR$ 64,00"]);
     await waitFor(() => expect(buttons(detail)).toEqual(["Avisos", "Ajustar orçamento", "Ver lançamentos de Lazer"]));
     expect(within(detail).getByTestId("alert-note")).toHaveTextContent("Sua média dos últimos 3 meses é R$ 577.");
+  });
+});
+
+describe("B · histórico dos meses (leitura única e erro visível)", () => {
+  const spentBy = { "2026-01": 540, "2026-02": 610, "2026-03": 580, "2026-04": 516 };
+  const body = (today) => budgetsBody([budgetRow(LAZER.category.tag_id, "Lazer", spentBy[String(today).slice(0, 7)] ?? 0, 600)]);
+
+  it("voltar à lista e reabrir o mesmo aviso NÃO repete a leitura dos meses", async () => {
+    serve({ budgets: body });
+    await renderDash();
+    let detail = await openLine("Lazer em 86%");
+    await within(detail).findByText("Seus últimos meses em Lazer");
+    fireEvent.click(within(detail).getByRole("button", { name: "Avisos" }));
+    const rows = await screen.findAllByTestId("alerts-row");
+    fireEvent.click(rows.find((r) => norm(r).includes("Lazer em 86%")));
+    detail = await screen.findByTestId("alert-detail");
+    await within(detail).findByText("Seus últimos meses em Lazer");
+    for (const month of ["2026-01-01", "2026-02-01", "2026-03-01"]) {
+      expect(api.calls.budgets.filter((t) => t === month)).toHaveLength(1);
+    }
+  });
+
+  it("se um mês falhar, a seção mostra o erro com 'Tentar de novo' (nada some calado) e a nova tentativa completa o gráfico", async () => {
+    let broken = true;
+    serve({ budgets: body });
+    server.use(http.get("*/v1/budgets", ({ request }) => {
+      const today = new URL(request.url).searchParams.get("today");
+      if (broken && today === "2026-02-01") return HttpResponse.json({ detail: "x" }, { status: 503 });
+      return HttpResponse.json(body(today));
+    }));
+    await renderDash();
+    const detail = await openLine("Lazer em 86%");
+    expect(await within(detail).findByText("Não foi possível carregar os últimos meses.")).toBeInTheDocument();
+    expect(within(detail).queryByTestId("alert-month-bar")).toBeNull();
+    broken = false;
+    fireEvent.click(within(detail).getByRole("button", { name: "Tentar de novo" }));
+    await waitFor(() => expect(within(detail).getAllByTestId("alert-month-bar")).toHaveLength(4));
+    expect(within(detail).queryByText("Não foi possível carregar os últimos meses.")).toBeNull();
   });
 });
 
@@ -338,6 +387,18 @@ describe("D · ritmo (qualquer cor)", () => {
     // 15 dias até hoje: um ponto por dia, não uma reta de 2 pontos.
     expect(within(detail).getByTestId("alert-forecast-solid")).toHaveAttribute("data-points", "15");
     expect(within(detail).getByTestId("alert-forecast-dashed")).toBeInTheDocument();
+  });
+
+  it("com estorno, o fim da curva coincide com o ponto de hoje (a série é escalada pelo gasto LÍQUIDO)", async () => {
+    const tx = (id, value, date) => ({ id, description: `d${id}`, type: "expense", value, date, status: "confirmed", recurring: false });
+    // Bruto 4.200, estornos 600 → gasto líquido 3.600 (o do `pace`, da barra e do ponto).
+    serve({ alerts: [], summary: { ...summaryWith({ expenses: 4200 }), total_refunds: 600 }, transactions: [tx(1, 1200, "2026-04-02"), tx(2, 1800, "2026-04-09"), tx(3, 1200, "2026-04-14")] });
+    await renderDash();
+    const detail = await openLine("Gastou");
+    const path = within(detail).getByTestId("alert-forecast-solid").getAttribute("d");
+    const last = path.split(" L").pop().trim().split(" ");
+    const cy = Number(within(detail).getByTestId("alert-forecast-dot").getAttribute("cy"));
+    expect(Number(last[1])).toBeCloseTo(cy, 1);
   });
 
   it("limite do verde: gasto = previsto ± R$ 0,50 continua verde e a Sobra nunca é negativa", async () => {

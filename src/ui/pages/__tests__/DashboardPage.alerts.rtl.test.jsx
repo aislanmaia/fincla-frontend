@@ -289,7 +289,8 @@ describe("gaveta A", () => {
       "Bar · 9 novR$ 126,00",
       "Cinema · 3 novR$ 64,00",
     ]);
-    expect(within(detail).getAllByRole("button").map(norm)).toEqual(["Avisos", "Ver lançamentos de Lazer"]);
+    expect(within(detail).getAllByRole("button").map(norm)).toEqual(["Avisos", "Tentar de novo", "Ver lançamentos de Lazer"]);
+    // (o "Tentar de novo" é do histórico dos meses: a API de orçamentos está fora do ar neste teste.)
     // A mesma gaveta: continua um só diálogo.
     expect(screen.getAllByRole("dialog")).toHaveLength(1);
   });

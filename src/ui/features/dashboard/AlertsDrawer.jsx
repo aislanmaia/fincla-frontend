@@ -8,7 +8,7 @@ import { useCategoryBudgetsState } from "./useCategoryBudgets.js";
 import { G, MONEY } from "../../typography";
 import { BALANCE_TONES } from "./overviewTones.js";
 import { BudgetBody, BudgetHistory, IncomeBody, LEVEL_TONE, LargestTransactions, OverageEffect, ResultBody, RhythmBody, TrendBody } from "./AlertDetailBodies.jsx";
-import { useBudgetHistory } from "./useBudgetHistory.js";
+import { useBudgetHistory, useBudgetedTagIds } from "./useBudgetHistory.js";
 import { growthRows, monthLabel } from "./overviewDetailFigures.js";
 import {
   LEVEL_CHIP,
@@ -370,18 +370,21 @@ export function AlertsDrawer({ response, organizationId = null, alertId, isMobil
   // ponta); as ações esperam essa leitura terminar para entrarem todas de uma vez, na ordem da prancha.
   const isBudgetAlert = Boolean(selected) && (selected.type === "budget_exceeded" || selected.type === "budget_near_limit") && Boolean(selected.category);
   const isTrendAlert = Boolean(selected) && selected.type === "category_above_average" && Boolean(selected.category);
-  const { limits, loaded, failed, retry } = useCategoryBudgetsState({ organizationId, enabled: Boolean(organizationId) && (isBudgetAlert || isTrendAlert || selected?.type === "positive_budgets"), today: String(response.as_of_date ?? "").slice(0, 10) || undefined });
+  const { limits, loaded, failed, retry } = useCategoryBudgetsState({ organizationId, enabled: Boolean(organizationId) && (isBudgetAlert || selected?.type === "positive_budgets"), today: String(response.as_of_date ?? "").slice(0, 10) || undefined });
   // "Seus últimos meses em X" (só o aviso de orçamento apertado): 3 leituras, e a seção some se faltarem.
+  const historyCache = useRef(new Map());
   const history = useBudgetHistory({
     organizationId,
     tagId: selected?.category?.tag_id,
     asOfDate: response.as_of_date,
     enabled: Boolean(organizationId) && selected?.type === "budget_near_limit" && Boolean(selected.budget),
+    cache: historyCache.current,
   });
+  const budgeted = useBudgetedTagIds({ organizationId, enabled: isTrendAlert });
   const budgetRef = isBudgetAlert ? limits.get(String(selected.category.tag_id)) ?? null : null;
   const canAdjust = Boolean(budgetRef?.id);
-  const actionsReady = !(isBudgetAlert || isTrendAlert) || !organizationId || loaded;
-  const canCreateBudget = isTrendAlert && Boolean(organizationId) && loaded && !failed && !limits.has(String(selected.category.tag_id));
+  const actionsReady = !organizationId || (isBudgetAlert ? loaded : true) && (isTrendAlert ? budgeted.loaded : true);
+  const canCreateBudget = isTrendAlert && Boolean(organizationId) && budgeted.loaded && !budgeted.failed && !budgeted.tagIds.has(String(selected.category.tag_id));
   const viewKey = selected?.id ?? "list";
   // Direção da troca lista ↔ detalhe (P3): decidida NA troca e guardada, para um re-render no meio do
   // deslize (a leitura dos orçamentos chegando) não cortar a animação. No primeiro render não há direção:

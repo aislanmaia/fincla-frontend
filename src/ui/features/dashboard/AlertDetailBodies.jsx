@@ -141,7 +141,21 @@ export function BudgetBody({ alert }) {
 /** B: "Seus últimos meses em X": os 3 anteriores (pela regra do orçamento) + o mês atual; some sem histórico. */
 export function BudgetHistory({ alert, history, month }) {
   const b = alert.budget;
-  if (!b || !history.loaded || history.rows.length === 0) return null;
+  if (!b || !history.loaded) return null;
+  // Falha de qualquer mês NÃO some calada: erro com nova tentativa.
+  if (history.failed) {
+    return (
+      <Section title={`Seus últimos meses em ${alert.category.name}`} gap={10}>
+        <div role="alert" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 10 }}>
+          <span style={{ ...G, fontSize: 14, color: T.ink }}>Não foi possível carregar os últimos meses.</span>
+          <button type="button" onClick={history.retry} style={{ ...G, minHeight: 44, borderRadius: 10, padding: "0 14px", fontSize: 14, fontWeight: 600, cursor: "pointer", border: `1px solid ${T.border}`, background: T.surface, color: T.ink }}>
+            Tentar de novo
+          </button>
+        </div>
+      </Section>
+    );
+  }
+  if (history.rows.length === 0) return null;
   const currency = b.spent.currency;
   const text = (value) => moneyRound({ amount: String(value), currency });
   const items = [
@@ -254,9 +268,14 @@ const r1 = (n) => Math.round(n * 100) / 100;
 function ForecastChart({ series, forecast, spent, periodIncome, elapsedDays, periodDays, startDay, color, currency }) {
   // A curva REAL: o gasto acumulado dia a dia até hoje (a mesma série do gráfico de ritmo). Sem série diária do
   // período, cai na reta da média diária.
-  const real = Array.isArray(series) && series.length === periodDays
+  const daily = Array.isArray(series) && series.length === periodDays
     ? series.filter((p) => p.dia >= 1 && p.dia <= elapsedDays && Number.isFinite(p.real))
     : [];
+  // A série do gráfico de ritmo é escalada pelo gasto BRUTO; o ponto de hoje, a previsão e a barra usam o LÍQUIDO
+  // (descontados os estornos). Reescala pela razão para o fim da curva cair no ponto de hoje.
+  const atToday = daily.find((p) => p.dia === elapsedDays)?.real;
+  const factor = Number.isFinite(atToday) && atToday > 0 ? spent / atToday : null;
+  const real = factor === null ? [] : daily.map((p) => ({ dia: p.dia, real: p.real * factor }));
   const useReal = real.length >= 2;
   const max = Math.max(forecast.projected, periodIncome, spent, ...(useReal ? real.map((p) => p.real) : []), 1);
   const y = (v) => r1(BASE_Y - (v / max) * (BASE_Y - TOP_Y));
@@ -281,7 +300,7 @@ function ForecastChart({ series, forecast, spent, periodIncome, elapsedDays, per
       {elapsedDays < periodDays ? (
         <path data-testid="alert-forecast-dashed" d={`M${xToday} ${yToday} L${X1} ${y(forecast.projected)}`} fill="none" stroke={color} strokeWidth={2} strokeDasharray="5 5" />
       ) : null}
-      <circle cx={xToday} cy={yToday} r={4.5} fill={color} stroke={T.surface} strokeWidth={2} />
+      <circle data-testid="alert-forecast-dot" cx={xToday} cy={yToday} r={4.5} fill={color} stroke={T.surface} strokeWidth={2} />
       <g fontFamily="Geist, system-ui, sans-serif" fontSize={11} fill={T.inkLight}>
         <text x={X0} y={146}>{`dia ${startDay}`}</text>
         <text x={xToday} y={146} textAnchor="middle" fontWeight={600} fill={T.ink}>hoje</text>

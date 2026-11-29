@@ -129,4 +129,26 @@ describe("<TransacoesPage> — 'Ver lançamentos' da Visão Geral (BUG-01)", () 
     expect([...q.category].sort()).toEqual(["leisure_entertainment", "transport"]);
     expect(q).toMatchObject({ date_start: "2026-11-01", date_end: "2026-11-28" });
   });
+
+  it("várias categorias: parte que não está no catálogo é descartada (nada cru vai para o filtro)", async () => {
+    mockSearch = { fc_category: `${LEISURE_ID},9b1c2d3e-0000-4000-8000-00000000dead`, ...period };
+    renderPage();
+    const q = await settledQuery();
+    expect(q.category).toEqual(["leisure_entertainment"]);
+    expect(q.tag_id).toBeUndefined();
+  });
+
+  it("nome único COM vírgula não é separado: segue o caminho antigo por nome", async () => {
+    mockSearch = { fc_category: "Casa, mercado e feira", ...period };
+    renderPage();
+    const q = await settledQuery();
+    expect([].concat(q.category ?? q.tag_id)).toEqual(["Casa, mercado e feira"]);
+  });
+
+  it("só separa por vírgula quando TODAS as partes são ids: id + nome fica como um valor só", async () => {
+    mockSearch = { fc_category: `${LEISURE_ID},Transporte`, ...period };
+    renderPage();
+    const q = await settledQuery();
+    expect([].concat(q.category ?? [], q.tag_id ?? [])).toEqual([`${LEISURE_ID},Transporte`]);
+  });
 });

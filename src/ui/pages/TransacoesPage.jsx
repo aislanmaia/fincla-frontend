@@ -97,7 +97,7 @@ import { BulkActionsToolbar, RowCheckbox, SelectionCount, bulkButton } from "../
 import { BulkMoveDialog } from "../features/transactions/bulkMove/BulkMoveDialog.jsx";
 import { mergeTransferRows, transfersToRows } from "../features/transactions/transferRows.js";
 import { listTransfers } from "../../api/transfers";
-import { buildTransactionsSummaryQuery, transactionsDateRangeFor } from "../data/transactionsAdapter.js";
+import { buildTransactionsSummaryQuery, isUuidString, transactionsDateRangeFor } from "../data/transactionsAdapter.js";
 import {
   filtersToLegacyParams,
   matchesValueRange,
@@ -1997,21 +1997,34 @@ function TransacoesPageBody({
         },
       });
 
-    // O link profundo leva UMA categoria ou VÁRIAS, separadas por vírgula (ids de tag não têm vírgula): o filtro
-    // de categorias das Transações já é múltiplo.
+    // O link profundo leva UMA categoria (nome ou id) ou VÁRIAS ids de tag separados por vírgula. Só separa quando TODAS as
+    // partes são ids (um nome pode ter vírgula); parte que não está no catálogo é descartada: nada cru vai para o filtro.
     const parts = slug.split(",").map((p) => p.trim()).filter(Boolean);
+    const multi = parts.length > 1 && parts.every(isUuidString);
+    if (multi) {
+      if (shouldUseRealData) {
+        if (categoryTagsData.isLoading) return;
+        const known = (categoryTagsData.categories ?? []).map((c) => c.id);
+        filter.setCats(parts.filter((id) => known.includes(id)));
+      } else {
+        filter.setCats(parts);
+      }
+      setFiltersOpen(false);
+      strip();
+      return;
+    }
     if (shouldUseRealData) {
       if (categoryTagsData.isLoading) return;
       const list = categoryTagsData.categories ?? [];
       if (list.length) {
-        const resolved = parts.map((part) => list.find((c) => c.id === part)?.id ?? list.find((c) => c.labelPt === part)?.id ?? part);
-        filter.setCats(resolved);
+        const hit = list.find((c) => c.id === slug) ?? list.find((c) => c.labelPt === slug);
+        filter.setCats([hit ? hit.id : slug]);
         setFiltersOpen(false);
         strip();
         return;
       }
     }
-    filter.setCats(parts);
+    filter.setCats([slug]);
     setFiltersOpen(false);
     strip();
     // eslint-disable-next-line react-hooks/exhaustive-deps

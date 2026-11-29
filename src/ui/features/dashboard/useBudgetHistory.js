@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { listBudgets } from "../../../api/budgets";
 
 /** Os `count` meses ANTERIORES ao de `asOfDate` ("2026-11-20"), do mais antigo ao mais recente: ["2026-08-01", ...]. */
@@ -18,33 +18,64 @@ export function previousMonthStarts(asOfDate, count = 3) {
 
 /**
  * "Seus últimos meses em X" (detalhe B): o gasto de cada um dos 3 meses anteriores pela REGRA DO ORÇAMENTO
- * (a mesma do "Gasto" do aviso), lido de `GET /v1/budgets?today=<mês>`. Mês em que o orçamento não existia
- * (ou a leitura falhou) não vira barra: nada de zero inventado. `rows` = `[{ month: "2026-08", spent }]`.
+ * (a mesma do "Gasto" do aviso), lido de `GET /v1/budgets?today=<mês>`. `cache` (um `Map` que mora enquanto a gaveta
+ * está aberta) guarda a resposta de cada org + mês: voltar à lista e abrir outro aviso não repete a leitura.
+ * Mês em que o orçamento não existia não vira barra (nada de zero inventado). Se QUALQUER mês falhar: `failed`
+ * (a tela mostra o erro) e `retry` lê de novo só os que faltam. `rows` = `[{ month: "2026-08", spent }]`.
  */
-export function useBudgetHistory({ organizationId, tagId, asOfDate, enabled }) {
-  const [state, setState] = useState({ rows: [], loaded: false });
+export function useBudgetHistory({ organizationId, tagId, asOfDate, enabled, cache }) {
+  const [state, setState] = useState({ rows: [], loaded: false, failed: false });
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => setAttempt((n) => n + 1), []);
   useEffect(() => {
     const months = previousMonthStarts(asOfDate);
     if (!enabled || !organizationId || !tagId || months.length === 0) {
-      setState({ rows: [], loaded: false });
+      setState({ rows: [], loaded: false, failed: false });
       return undefined;
     }
     let cancelled = false;
-    setState({ rows: [], loaded: false });
+    setState({ rows: [], loaded: false, failed: false });
     Promise.all(
-      months.map((start) =>
-        listBudgets(organizationId, "monthly", true, start)
-          .then((res) => {
-            const row = (res.budgets ?? []).find((b) => String(b.tag_id) === String(tagId) && b.period_type === "monthly");
-            const spent = row ? Number(row.spent_amount) : NaN;
-            return Number.isFinite(spent) ? { month: start.slice(0, 7), spent } : null;
-          })
-          .catch(() => null),
-      ),
-    ).then((rows) => {
-      if (!cancelled) setState({ rows: rows.filter(Boolean), loaded: true });
+      months.map(async (start) => {
+        const key = `${organizationId}|${start}`;
+        let list = cache?.get(key);
+        if (!list) {
+          try {
+            list = (await listBudgets(organizationId, "monthly", true, start)).budgets ?? [];
+          } catch {
+            return { start, failed: true };
+          }
+          cache?.set(key, list);
+        }
+        const row = list.find((b) => String(b.tag_id) === String(tagId) && b.period_type === "monthly");
+        const spent = row ? Number(row.spent_amount) : NaN;
+        return { start, row: Number.isFinite(spent) ? { month: start.slice(0, 7), spent } : null };
+      }),
+    ).then((results) => {
+      if (cancelled) return;
+      setState({ rows: results.map((r) => r.row).filter(Boolean), loaded: true, failed: results.some((r) => r.failed) });
     });
     return () => { cancelled = true; };
-  }, [organizationId, tagId, asOfDate, enabled]);
+  }, [organizationId, tagId, asOfDate, enabled, cache, attempt]);
+  return { ...state, retry };
+}
+
+/**
+ * "Tem orçamento": o MESMO critério da tela de Orçamentos (qualquer orçamento da categoria, inclusive inativo),
+ * lido pela mesma chamada (`GET /v1/budgets` sem filtros). `tagIds` = `Set` de ids de tag; `failed` = não deu para saber.
+ */
+export function useBudgetedTagIds({ organizationId, enabled }) {
+  const [state, setState] = useState({ tagIds: new Set(), loaded: false, failed: false });
+  useEffect(() => {
+    if (!enabled || !organizationId) {
+      setState({ tagIds: new Set(), loaded: false, failed: false });
+      return undefined;
+    }
+    let cancelled = false;
+    listBudgets(organizationId)
+      .then((res) => { if (!cancelled) setState({ tagIds: new Set((res.budgets ?? []).map((b) => String(b.tag_id))), loaded: true, failed: false }); })
+      .catch(() => { if (!cancelled) setState({ tagIds: new Set(), loaded: true, failed: true }); });
+    return () => { cancelled = true; };
+  }, [organizationId, enabled]);
   return state;
 }
