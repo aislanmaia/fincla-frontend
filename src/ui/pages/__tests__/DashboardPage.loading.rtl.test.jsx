@@ -710,6 +710,9 @@ describe("150 ms e 300 ms na TELA, em todas as seções (cético M26–M28)", ()
     const gate = deferred();
     serve({ gate: gate.promise });
     renderLogged();
+    // O dado é liberado cedo (aos ~60 ms): chega depois de o cinza aparecer (150 ms) e antes de 450 ms — a janela em que
+    // só o mínimo de 300 ms segura o esqueleto.
+    setTimeout(() => gate.resolve(), 60);
     // Logo depois da montagem (os timers de 150 ms ainda nem rodaram): tudo em 'blank', nada cinza visível.
     expect(visibleSkel()).toEqual({ main: 0, recent: 0, where: 0, rhythm: 0 });
     expect(blank().main).toBeGreaterThan(0);
@@ -720,18 +723,20 @@ describe("150 ms e 300 ms na TELA, em todas as seções (cético M26–M28)", ()
     mo.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["data-phase"], childList: true });
     await waitFor(() => expect(tVisible).not.toBeNull(), { timeout: 3000 });
     mo.disconnect();
-    // Amostra a tela a cada 25 ms depois de o dado chegar. Cada amostra com menos de 250 ms desde que o cinza apareceu
-    // TEM de ter o esqueleto (mínimo de 300 ms). Amostras atrasadas por travada do jsdom (> 250 ms) não valem.
-    const samples = [];
-    const iv = setInterval(() => samples.push({ t: performance.now() - tVisible, ...visibleSkel() }), 25);
-    gate.resolve();
-    await settle(330);
-    clearInterval(iv);
-    const inWindow = samples.filter((x) => x.t < 250);
-    for (const x of inWindow) {
-      expect(x.recent).toBeGreaterThan(0);
-      expect(x.where).toBeGreaterThan(0);
-      expect(x.main).toBeGreaterThan(0);
+    // O instante em que CADA seção troca o cinza pelo dado (observador de DOM: a troca é o próprio evento, sem amostragem).
+    // O mínimo de 300 ms vale a partir de quando o cinza apareceu: nenhuma troca antes de tVisible + 290 ms.
+    const flip = {};
+    const watch = new MutationObserver(() => {
+      const now = performance.now();
+      const v = visibleSkel();
+      for (const k of ["main", "recent", "where"]) if (flip[k] === undefined && v[k] === 0) flip[k] = now - tVisible;
+    });
+    watch.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["data-phase"], childList: true });
+    await settle(1200);
+    watch.disconnect();
+    for (const k of ["main", "recent", "where"]) {
+      expect(flip[k]).toBeDefined();
+      expect(flip[k]).toBeGreaterThanOrEqual(290);
     }
     await settle(900);
     expect(visibleSkel()).toEqual({ main: 0, recent: 0, where: 0, rhythm: 0 });
