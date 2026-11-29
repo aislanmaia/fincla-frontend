@@ -93,15 +93,13 @@ describe("<Topbar>", () => {
     expect(document.querySelector("svg.lucide-bell")).not.toBeInTheDocument();
   });
 
-  it("desktop: faixa branca de 64px com borda embaixo (decisão 13); celular segue com 56", () => {
-    const { container, rerender } = render(
-      <Topbar onNew={vi.fn()} isMobile={false} onMenuOpen={vi.fn()} onNav={vi.fn()} page="dashboard" user={{ email: "a@x.com" }} />,
+  it("desktop: faixa branca de 64px com borda embaixo (decisão 13); não tem variante de celular (o topo do celular é o MobileTopBar)", () => {
+    const { container } = render(
+      <Topbar onNew={vi.fn()} onMenuOpen={vi.fn()} onNav={vi.fn()} page="dashboard" user={{ email: "a@x.com" }} />,
     );
     const bar = container.firstChild;
     expect(bar.style.height).toBe("64px");
     expect(bar.style.boxSizing).toBe("border-box");
     expect(bar.style.borderBottom).toContain("1px solid");
-    rerender(<Topbar onNew={vi.fn()} isMobile onMenuOpen={vi.fn()} onNav={vi.fn()} page="dashboard" user={{ email: "a@x.com" }} />);
-    expect(container.firstChild.style.height).toBe("56px");
   });
 });

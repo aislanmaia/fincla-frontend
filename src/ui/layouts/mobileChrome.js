@@ -1,0 +1,109 @@
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+
+/**
+ * O que uma tela pode pedir ao topo e à barra de baixo do celular:
+ * - `selection`: modo de seleção ("Cancelar · N selecionados · Concluir" no topo e as ações da
+ *   seleção no lugar da barra de baixo): `{ count, onCancel, onDone, actions }`;
+ * - `menu`: as ações do "⋯" de uma tela de dentro: `[{ key, label, onRun }]`;
+ * - `top`: o título do centro e o "voltar" da tela (`{ title, back: { label, run } }`), que valem mais que os da rota;
+ * - `scroller`: o elemento em que a tela rola (a lista), no lugar do `main` do shell.
+ * A tela registra com os hooks abaixo e o registro some quando ela sai.
+ */
+export const MobileChromeContext = createContext(null);
+
+/** O estado vive em quem desenha o topo e a barra de baixo (o `App`); as telas só o alimentam pelos hooks. */
+export function useMobileChromeStore() {
+  const [selection, setSelection] = useState(null);
+  const [menu, setMenu] = useState(null);
+  const [top, setTop] = useState(null);
+  const [scroller, setScroller] = useState(null);
+  const api = useMemo(() => ({ setSelection, setMenu, setTop, setScroller }), []);
+  return { selection, menu, top, scroller, api };
+}
+
+/** Registra o modo de seleção enquanto `selection` não for `null`. Sem o provider, não faz nada. */
+export function useMobileSelection(selection) {
+  const ctx = useContext(MobileChromeContext);
+  const setSelection = ctx?.setSelection;
+  // Os callbacks mudam a cada render; o contexto só precisa ser reescrito quando a contagem muda.
+  const latest = useRef(selection);
+  latest.current = selection;
+  const count = selection?.count ?? 0;
+  const active = Boolean(selection) && count > 0;
+  useEffect(() => {
+    if (!setSelection) return undefined;
+    if (!active) { setSelection(null); return undefined; }
+    setSelection({
+      count,
+      onCancel: () => latest.current?.onCancel?.(),
+      onDone: () => latest.current?.onDone?.(),
+      actions: (latest.current?.actions ?? []).map((a, i) => ({ ...a, onRun: () => latest.current?.actions?.[i]?.onRun?.() })),
+    });
+    return () => setSelection(null);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [setSelection, active, count, (selection?.actions ?? []).map((a) => a.key).join("|")]);
+}
+
+/** Registra as ações do "⋯" de uma tela de dentro. */
+export function useMobileMenu(actions) {
+  const ctx = useContext(MobileChromeContext);
+  const setMenu = ctx?.setMenu;
+  const latest = useRef(actions);
+  latest.current = actions;
+  const key = (actions ?? []).map((a) => `${a.key}:${a.label}`).join("|");
+  useEffect(() => {
+    if (!setMenu) return undefined;
+    if (!key) { setMenu(null); return undefined; }
+    setMenu((latest.current ?? []).map((a, i) => ({ ...a, onRun: () => latest.current?.[i]?.onRun?.() })));
+    return () => setMenu(null);
+  }, [setMenu, key]);
+}
+
+/** `true` quando o shell do celular (App) está desenhando a seleção; sem ele (testes de tela isolada) a tela mantém a dela. */
+export function useHasMobileChrome() {
+  return Boolean(useContext(MobileChromeContext));
+}
+
+/**
+ * Registra o título do centro e o "voltar" da tela de dentro. O `run` é a MESMA função do voltar da página:
+ * o topo e o deslizar da borda levam ao mesmo destino que ela.
+ */
+export function useMobileTop(top) {
+  const setTop = useContext(MobileChromeContext)?.setTop;
+  const latest = useRef(top);
+  latest.current = top;
+  const title = top?.title ?? null;
+  const label = top?.back?.label ?? null;
+  useEffect(() => {
+    if (!setTop) return undefined;
+    setTop({
+      title,
+      back: label ? { label, run: () => latest.current?.back?.run?.() } : null,
+    });
+    return () => setTop(null);
+  }, [setTop, title, label]);
+}
+
+/**
+ * Registra o elemento em que a tela rola (a lista); o topo observa este no lugar do `main`. Confere a cada render:
+ * a lista pode montar depois da tela (carregando).
+ */
+export function useMobileScroller(ref) {
+  const setScroller = useContext(MobileChromeContext)?.setScroller;
+  const registered = useRef(null);
+  useEffect(() => {
+    if (!setScroller) return;
+    const el = ref.current ?? null;
+    if (el !== registered.current) { registered.current = el; setScroller(el); }
+  });
+  useEffect(() => {
+    if (!setScroller) return undefined;
+    return () => { registered.current = null; setScroller(null); };
+  }, [setScroller]);
+}
+
+/** O que o topo mostra: título e voltar da tela (se registrou) por cima dos da rota. `goTo({ to, search })` navega. */
+export function resolveMobileTop(config, top, goTo) {
+  const back = top?.back ?? (config.back ? { label: config.back.label, run: () => goTo(config.back) } : null);
+  return { ...config, title: top?.title ?? config.title, back };
+}

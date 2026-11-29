@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { Calendar, Check, ChevronDown } from "lucide-react";
 import { T } from "../../tokens";
 import { G } from "../../typography";
+import { BottomSheet } from "../../components/BottomSheet.jsx";
 import { PeriodRangePicker } from "./PeriodRangePicker.jsx";
 import { todayLocalYmd } from "../../data/transactionsAdapter.js";
 import {
@@ -73,6 +74,7 @@ export function DashboardPeriodSelector({
   const [panelOpen, setPanelOpen] = useState(false);
   const [menuTab, setMenuTab] = useState("predefinido");
   const wrapRef = useRef(null);
+  const triggerRef = useRef(null);
   const panelRootRef = useRef(null);
   const [popoverPos, setPopoverPos] = useState({ top: 0, left: 0, width: POPOVER_W, above: false });
 
@@ -147,16 +149,18 @@ export function DashboardPeriodSelector({
   }, [panelOpen, isMobile, updatePopoverPos]);
 
   useEffect(() => {
-    if (!panelOpen) return;
+    // No celular o Esc é da folha (`BottomSheet`), que fecha com a saída animada.
+    if (!panelOpen || isMobile) return;
     const onKey = (e) => {
       if (e.key === "Escape") setPanelOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [panelOpen]);
+  }, [panelOpen, isMobile]);
 
   useEffect(() => {
-    if (!panelOpen) return;
+    // No celular o fundo é o da folha (o toque no puxador não é "fora").
+    if (!panelOpen || isMobile) return;
     const onDoc = (e) => {
       const t = e.target;
       if (wrapRef.current?.contains(e.target)) return;
@@ -169,7 +173,18 @@ export function DashboardPeriodSelector({
       document.removeEventListener("mousedown", onDoc);
       document.removeEventListener("touchstart", onDoc);
     };
-  }, [panelOpen]);
+  }, [panelOpen, isMobile]);
+
+  // Computador: o foco entra no painel ao abrir (na aba ativa) e volta ao gatilho ao fechar.
+  // No celular quem faz isso é o `BottomSheet`. O gatilho é guardado por ref: o Safari não focaliza o botão no clique.
+  useEffect(() => {
+    if (!panelOpen || isMobile) return undefined;
+    panelRootRef.current?.querySelector('[role="tab"][aria-selected="true"]')?.focus({ preventScroll: true });
+    const trigger = triggerRef.current;
+    return () => {
+      if (trigger && document.contains(trigger)) trigger.focus({ preventScroll: true });
+    };
+  }, [panelOpen, isMobile]);
 
   const applyPreset = (id) => {
     onPresetChange(id);
@@ -353,64 +368,17 @@ export function DashboardPeriodSelector({
   );
 
   const panelContent = isMobile ? (
-    // A folha do celular é da #378/pacote 11: ela troca só este invólucro por `BottomSheet`
-    // (título "Período", "Fechar", puxador); o conteúdo é `panelBody`, o mesmo do computador.
-    <div
-      ref={panelRootRef}
-      style={{
-        position: "fixed",
-        left: 0,
-        right: 0,
-        bottom: 0,
-        zIndex: 9600,
-        maxHeight: "min(90dvh, 720px)",
-        display: "flex",
-        flexDirection: "column",
-        gap: 8,
-        background: T.surface,
-        borderTopLeftRadius: 20,
-        borderTopRightRadius: 20,
-        boxShadow: "0 -8px 40px rgba(15,15,13,0.18)",
-        padding: "8px 16px max(16px, env(safe-area-inset-bottom, 0px))",
-        overflowY: "auto",
-        boxSizing: "border-box",
-      }}
-    >
-      <div
-        style={{ width: 36, height: 5, borderRadius: 99, background: T.borderHov, alignSelf: "center", flexShrink: 0 }}
-        aria-hidden
-      />
-      <div
-        style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", margin: "0 -12px", flexShrink: 0 }}
-      >
-        <span />
-        <div style={{ ...G, fontSize: 17, fontWeight: 600, color: T.ink }}>Período</div>
-        <button
-          type="button"
-          onClick={() => setPanelOpen(false)}
-          style={{
-            ...G,
-            justifySelf: "end",
-            height: 44,
-            padding: "0 12px",
-            border: "none",
-            background: "transparent",
-            fontSize: 17,
-            fontWeight: 500,
-            color: T.ink,
-            cursor: "pointer",
-            WebkitTapHighlightColor: "transparent",
-          }}
-        >
-          Fechar
-        </button>
-      </div>
-      {panelBody}
-    </div>
+    // A folha do celular é a primitiva `BottomSheet` (puxador, título no centro, "Fechar", arrastar para baixo);
+    // o conteúdo é `panelBody`, o mesmo do computador. Escolher um atalho fecha na hora: a escolha é o retorno.
+    <BottomSheet native title="Período" testIdPrefix="period-sheet" trapFocus returnFocusTo={triggerRef.current} onClose={() => setPanelOpen(false)}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>{panelBody}</div>
+    </BottomSheet>
   ) : (
     <div
       ref={panelRootRef}
       className="fincla-popover"
+      role="dialog"
+      aria-label="Período"
       style={{
         position: "fixed",
         top: popoverPos.top,
@@ -435,16 +403,15 @@ export function DashboardPeriodSelector({
     </div>
   );
 
-  const overlay = panelOpen
+  const overlay = panelOpen && !isMobile
     ? createPortal(
         <div
-          className={isMobile ? undefined : "fincla-popover-backdrop"}
+          className="fincla-popover-backdrop"
           style={{
             position: "fixed",
             inset: 0,
             zIndex: 9450,
-            background: isMobile ? "rgba(15,15,13,0.45)" : "rgba(15,15,13,0.12)",
-            backdropFilter: isMobile ? "blur(2px)" : "none",
+            background: "rgba(15,15,13,0.12)",
           }}
           aria-hidden
           onClick={() => setPanelOpen(false)}
@@ -453,7 +420,7 @@ export function DashboardPeriodSelector({
       )
     : null;
 
-  const floatingPanel = panelOpen ? createPortal(panelContent, document.body) : null;
+  const floatingPanel = panelOpen ? (isMobile ? panelContent : createPortal(panelContent, document.body)) : null;
 
   const arrowSize = isMobile ? 44 : 40;
   const withArrows = showArrows && !compact;
@@ -475,6 +442,7 @@ export function DashboardPeriodSelector({
         <ArrowButton label="Período anterior" glyph="‹" size={arrowSize} onClick={() => goToPeriod(-1)} />
       ) : null}
       <button
+        ref={triggerRef}
         type="button"
         aria-label={withArrows ? `Trocar período: ${titleLine}, ${rangeBadge}` : undefined}
         aria-expanded={panelOpen}

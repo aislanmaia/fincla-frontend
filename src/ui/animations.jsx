@@ -230,6 +230,14 @@ export const ANIM_CSS = `
     from { transform: translateY(0);    opacity: 1;   }
     to   { transform: translateY(100%); opacity: 0;   }
   }
+  /* Folha de baixo (BottomSheet): entra e sai SÓLIDA pela borda, sem fade. O \`sheetUp/sheetDown\` acima
+     (com opacidade) segue valendo para quem já o usa. */
+  @keyframes finclaSheetIn  { from { transform: translateY(100%); } }
+  @keyframes finclaSheetOut { to   { transform: translateY(100%); } }
+  @media (prefers-reduced-motion: reduce) {
+    .fincla-sheet { animation-name: fadeIn !important; }
+    .fincla-sheet[data-closing="animated"] { animation-name: backdropOut !important; }
+  }
   @keyframes backdropIn {
     from { opacity: 0; }
     to   { opacity: 1; }

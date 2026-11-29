@@ -299,13 +299,15 @@ function AlertDetail({ alert, alerts, month, asOfDate, monthResult, isMobile, ac
   }
   return (
     <div data-testid="alert-detail" style={{ display: "flex", flexDirection: "column", gap: 18, flex: "1 0 auto" }}>
-      <button
-        type="button"
-        onClick={onBack}
-        style={{ ...G, alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 4, minHeight: isMobile ? 44 : undefined, padding: 0, border: "none", background: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: T.inkMid }}
-      >
-        <ChevronLeft size={16} strokeWidth={2.2} aria-hidden /> Avisos
-      </button>
+      {isMobile ? null : (
+        <button
+          type="button"
+          onClick={onBack}
+          style={{ ...G, alignSelf: "flex-start", display: "inline-flex", alignItems: "center", gap: 4, padding: 0, border: "none", background: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: T.inkMid }}
+        >
+          <ChevronLeft size={16} strokeWidth={2.2} aria-hidden /> Avisos
+        </button>
+      )}
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <div style={{ alignSelf: "flex-start", display: "flex" }}><LevelChip level={alert.level} /></div>
         <h3 style={{ ...G, margin: 0, fontSize: 20, fontWeight: 700, color: T.ink }}>
@@ -412,7 +414,7 @@ export function AlertsDrawer({ response, organizationId = null, alertId, isMobil
   if (nav.current.key !== viewKey) nav.current = { key: viewKey, dir: viewKey === "list" ? "back" : "fwd" };
   const content = selected
     ? <AlertDetail alert={selected} alerts={alerts} month={month} asOfDate={response.as_of_date} monthResult={response.month_result ?? null} isMobile={isMobile} actionsReady={actionsReady} onAdjustBudget={canAdjust ? () => setAdjusting(true) : null} onRegisterIncome={onNewTx ? registerIncome : null} onBack={() => onSelect(null)} onOpenTransactions={openTransactions} onOpenPeriod={openPeriod} onOpenGrowth={growthIds.length > 0 ? openGrowth : null} onCreateBudget={canCreateBudget ? createBudget : null} onOpen={onSelect} budgets={{ limits, loaded, failed, retry }} history={history} invoiceBody={invoiceBody} />
-    : <AlertsList groups={listGroups(response, { rhythm })} onOpen={onSelect} showHint={isMobile} />;
+    : <AlertsList groups={listGroups(response, { rhythm })} onOpen={onSelect} showHint={false} />;
   const wrapped = (
     <div key={viewKey} className="fincla-view" data-testid="alerts-view" data-dir={nav.current.dir ?? undefined} style={{ minHeight: "100%", display: "flex", flexDirection: "column" }}>
       {content}
@@ -432,7 +434,10 @@ export function AlertsDrawer({ response, organizationId = null, alertId, isMobil
     // Com a folha de ajuste aberta, a de avisos não fecha nem prende o foco (a de cima é quem responde).
     return (
       <>
-        <BottomSheet title={title} testIdPrefix="alerts-sheet" trapFocus={!dialog} dismissible={!dialog} contentKey={viewKey} onClose={onClose}>
+        <BottomSheet native tall={Boolean(selected)} title={selected ? "Aviso" : title} ariaLabel={title}
+          subtitle={selected ? null : "Toque num aviso para ver o detalhe"}
+          back={selected ? { label: "Avisos", onClick: () => onSelect(null) } : null}
+          testIdPrefix="alerts-sheet" trapFocus={!dialog} dismissible={!dialog} contentKey={viewKey} onClose={onClose}>
           {wrapped}
         </BottomSheet>
         {dialog}

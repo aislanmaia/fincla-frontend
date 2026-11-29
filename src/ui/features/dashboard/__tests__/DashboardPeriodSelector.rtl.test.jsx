@@ -318,3 +318,80 @@ describe("DashboardPeriodSelector panel", () => {
     });
   });
 });
+
+describe("DashboardPeriodSelector keyboard focus (desktop)", () => {
+  it("focus enters the panel on open and returns to the trigger on close (Esc)", async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(trigger());
+    const dialog = screen.getByRole("dialog", { name: "Período" });
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+  });
+
+  it("choosing a shortcut also returns the focus to the trigger", async () => {
+    const user = userEvent.setup();
+    setup();
+    await user.click(trigger());
+    await user.click(screen.getByRole("menuitemradio", { name: /Mês passado/ }));
+    expect(document.activeElement).toBe(trigger());
+  });
+});
+
+describe("DashboardPeriodSelector on the phone (sheet)", () => {
+  it("opens the shared BottomSheet: handle, centered title, Fechar, no Concluir, no fixed panel of its own", async () => {
+    const user = userEvent.setup();
+    setup({ isMobile: true });
+    await user.click(trigger());
+    const sheet = screen.getByRole("dialog", { name: "Período" });
+    expect(screen.getByTestId("period-sheet-handle")).toBeTruthy();
+    expect(within(sheet).getByRole("heading", { name: "Período" }).style.textAlign).toBe("center");
+    expect(within(sheet).getByRole("button", { name: "Fechar" })).toBeTruthy();
+    expect(within(sheet).queryByRole("button", { name: "Concluir" })).toBeNull();
+    expect(within(sheet).queryByRole("button", { name: "×" })).toBeNull();
+  });
+
+  it("focus enters the sheet and returns to the trigger when Fechar is tapped", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    setup({ isMobile: true });
+    await user.click(trigger());
+    const sheet = screen.getByRole("dialog", { name: "Período" });
+    expect(sheet.contains(document.activeElement)).toBe(true);
+    await user.click(within(sheet).getByRole("button", { name: "Fechar" }));
+    await vi.advanceTimersByTimeAsync(500);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(trigger());
+    vi.useRealTimers();
+  });
+
+  it("a touch on the sheet's own handle does not count as an outside tap that closes it mid-gesture", async () => {
+    const user = userEvent.setup();
+    setup({ isMobile: true });
+    await user.click(trigger());
+    fireEvent.touchStart(screen.getByTestId("period-sheet-handle"), { touches: [{ clientY: 10 }] });
+    expect(screen.getByRole("dialog", { name: "Período" })).toBeTruthy();
+  });
+
+  it("Esc is the sheet's: it closes with the exit animation, not instantly", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    setup({ isMobile: true });
+    await user.click(trigger());
+    await user.keyboard("{Escape}");
+    const sheet = screen.getByRole("dialog", { name: "Período" });
+    expect(sheet).toHaveAttribute("data-closing", "animated");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    vi.useRealTimers();
+  });
+
+  it("a shortcut row is at least 44 px tall", async () => {
+    const user = userEvent.setup();
+    setup({ isMobile: true });
+    await user.click(trigger());
+    expect(screen.getByRole("menuitemradio", { name: /Mês passado/ }).style.minHeight).toBe("44px");
+  });
+});

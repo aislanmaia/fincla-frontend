@@ -94,6 +94,7 @@ import { listCreditCards } from "../../api/creditCards";
 import { listOrgBalanceAdjustments } from "../../api/balanceAdjustments";
 import { anchorCovering, latestAnchorByAccount } from "../features/accounts/balanceAnchors.js";
 import { transactionAccountLabel } from "../features/transactions/shared/transactionAccountLabel.js";
+import { useHasMobileChrome, useMobileMenu, useMobileScroller, useMobileSelection } from "../layouts/mobileChrome.js";
 import { BulkActionsToolbar, RowCheckbox, SelectionCount, bulkButton } from "../features/selection/BulkSelection.jsx";
 import { BulkMoveDialog } from "../features/transactions/bulkMove/BulkMoveDialog.jsx";
 import { mergeTransferRows, transfersToRows } from "../features/transactions/transferRows.js";
@@ -682,6 +683,9 @@ const DetailPanel = ({
   );
 };
 
+/** Quanto a linha do título sobe (51 px de área segura + 40 da linha: sai da tela, sem sobrar borrão sob a barra translúcida) enquanto a lista rola. */
+const TITLE_SLIDE_PX = 96;
+
 export function TransacoesPage(props) {
   if (props.dataMode === "empty") {
     return <TransactionsEmptyState extraTx={props.extraTx ?? []} onNewTx={props.onNewTx} organizationId={props.organizationId} />;
@@ -1035,6 +1039,9 @@ function TransacoesPageBody({
   }, []);
   const [visible,     setVisible]     = useState(PAGE_SIZE);
   const listScrollRef = useRef(null);
+  // Celular: o título grande vira a barra compacta quando a LISTA rola (ela é quem rola; o shell não).
+  useMobileScroller(listScrollRef);
+  const titleRowRef = useRef(null);
   const savedViewsSectionRef = useRef(null);
   /** Snapshot imediatamente anterior à aplicação da view ativa (para desaplicar). */
   const snapshotBeforeViewRef = useRef(null);
@@ -2950,6 +2957,17 @@ function TransacoesPageBody({
     () => (organizationId ? buildTransactionsSummaryQuery({ organizationId, ...transactionsFilters }) : null),
     [organizationId, transactionsFilters],
   );
+  // Celular: "Cancelar · N selecionados · Concluir" no topo e as ações no lugar da barra de baixo (final-topo-celular 4).
+  const shellDrawsSelection = useHasMobileChrome() && isMobile;
+  useMobileSelection(shellDrawsSelection && selectionEnabled ? {
+    count: bulkSelectedRows.length,
+    onCancel: () => setBulkSelected([]),
+    onDone: () => setBulkSelected([]),
+    actions: [
+      ...(bulkMoveEnabled ? [{ key: "move", label: "Mover para conta…", onRun: () => setBulkMoveRows(bulkSelectedRows) }] : []),
+      ...(exportFilterParams ? [{ key: "export", label: "Exportar seleção", onRun: openSelectionExport }] : []),
+    ],
+  } : null);
   /* O período recorta sempre (mesmo o padrão, que não acende chip), então o arquivo o diz sempre — nas DATAS que o
      pedido leva, com ano: o arquivo é lido depois e fora da tela, onde "Este mês" não diz nada (QA BUG-04).
      As etiquetas saem numa linha só, com o modo (todas × qualquer) no texto do painel de Tags (QA BUG-01). */
@@ -3773,7 +3791,7 @@ function TransacoesPageBody({
         compact={isMobile}
       />
       {/* Seleção em lote (#281): mesmo contador e mesma barra dos Lançamentos do cartão. */}
-      {selectionEnabled && bulkSelectedRows.length > 0 ? (
+      {selectionEnabled && bulkSelectedRows.length > 0 && !shellDrawsSelection ? (
         <div data-testid="bulk-selection-bar" style={{ ...G, display: "flex", alignItems: "center", flexWrap: "wrap", gap: "6px 10px",
           padding: isMobile ? "8px 12px" : "8px 16px", borderBottom: `1px solid ${T.border}`, fontSize: 12, fontWeight: 700 }}>
           <SelectionCount count={bulkSelectedRows.length} />
@@ -4175,6 +4193,26 @@ function TransacoesPageBody({
   };
 
 
+  // Celular com o topo nativo (final-decisoes 12): a linha do título sobe junto com a lista e some por baixo da barra
+  // compacta, e o "⋯" da página passa para a barra quando ela aparece (a barra o cobriria).
+  const nativeTop = useHasMobileChrome() && isMobile;
+  const slideAttached = useRef(null);
+  useEffect(() => {
+    const list = nativeTop ? listScrollRef.current : null;
+    const row = titleRowRef.current;
+    if (!list || !row || slideAttached.current === list) return;
+    slideAttached.current = list;
+    const slide = () => { row.style.transform = `translateY(${-Math.min(list.scrollTop, TITLE_SLIDE_PX)}px)`; };
+    list.addEventListener("scroll", slide, { passive: true });
+    slide();
+  });
+  useEffect(() => () => { slideAttached.current = null; }, [nativeTop]);
+  useMobileMenu(nativeTop ? [
+    ...(canGroup ? [{ key: "group", label: isGrouped ? "Desfazer agrupamento por data" : "Agrupar por data", onRun: () => setListPrefs({ grouped: !listPrefs.grouped }) }] : []),
+    ...(canExport ? [{ key: "export", label: "Exportar", onRun: () => setExportOpen(true) }] : []),
+    ...(reconcileShortcutOn ? [{ key: "reconcile", label: "Conciliar extrato…", onRun: onMobileReconcileItem }] : []),
+  ] : null);
+
   return (
     /* No mobile a raiz OCUPA a altura que o shell deu e pode encolher, em vez
        de crescer com a lista. É o que torna a tela autocontida: a barra de
@@ -4237,7 +4275,7 @@ function TransacoesPageBody({
           A faixa de KPIs de 87 px e o aviso de "a pagar" de 16 px saíram: os
           três números vieram para cá (a linha era quase toda espaço vazio) e a
           contagem foi para o cabeçalho da lista, que é o que ela descreve. */}
-      <div style={{ display:"flex", alignItems: statsExpanded ? "flex-start" : "center",
+      <div ref={titleRowRef} data-testid="transactions-title-row" style={{ display:"flex", alignItems: statsExpanded ? "flex-start" : "center",
         justifyContent:"space-between", flexWrap:"wrap", gap:12 }}>
         <PageTitle sans="Minhas" serif="Transações"/>
         {!isMobile && (
@@ -4760,6 +4798,7 @@ function TransacoesPageBody({
         position:"relative" }}>
         <div
           ref={listScrollRef}
+          data-testid="transactions-list-scroll"
           /* No mobile a lista NÃO é uma região de rolagem própria: quem rola é
              a página. Marcá-la como `.fincla-scroll` aqui aplicava
              `overscroll-behavior: contain` num container que não precisa

@@ -6,7 +6,6 @@ import {
   CreditCard,
   Compass,
   Activity,
-  X,
   Repeat,
   FileText,
   Settings,
@@ -21,7 +20,7 @@ import {
   getPlanBadge,
 } from "../features/auth/userDisplay.js";
 
-const NAV = [
+export const SIDEBAR_NAV = [
   { sec: "PRINCIPAL" },
   { id: "dashboard", label: "Visão Geral", Icon: LayoutDashboard },
   { id: "transactions", label: "Transações", Icon: ArrowLeftRight },
@@ -36,7 +35,7 @@ const NAV = [
   { id: "profile", label: "Perfil", Icon: Settings },
 ];
 
-function SidebarInner({ page, onNav, onClose, user }) {
+function SidebarInner({ page, onNav, user }) {
   return (
     <div
       style={{
@@ -73,34 +72,10 @@ function SidebarInner({ page, onNav, onClose, user }) {
           />
           <span style={{ ...G, fontSize: 14, fontWeight: 700, color: T.ink, letterSpacing: "-0.02em" }}>Fincla</span>
         </div>
-        {onClose && (
-          <button
-            type="button"
-            onClick={onClose}
-            style={{
-              background: "none",
-              border: "none",
-              cursor: "pointer",
-              padding: 4,
-              borderRadius: 6,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-            onMouseEnter={(e) => {
-              e.currentTarget.style.background = T.bg;
-            }}
-            onMouseLeave={(e) => {
-              e.currentTarget.style.background = "none";
-            }}
-          >
-            <X size={16} color={T.inkLight} />
-          </button>
-        )}
       </div>
 
       <nav className="fincla-scroll" style={{ flex: 1, minHeight: 0, padding: "6px 8px", overflowY: "auto" }}>
-        {NAV.map((item, i) => {
+        {SIDEBAR_NAV.map((item, i) => {
           if (item.sec) {
             return (
               <div
@@ -128,7 +103,6 @@ function SidebarInner({ page, onNav, onClose, user }) {
               key={item.id}
               onClick={() => {
                 onNav(item.id);
-                if (onClose) onClose();
               }}
               onMouseEnter={(e) => {
                 if (!active) e.currentTarget.style.background = T.bg;
@@ -177,7 +151,7 @@ function SidebarInner({ page, onNav, onClose, user }) {
       </nav>
 
       <div style={{ padding: "10px 12px 14px", borderTop: `1px solid ${T.border}`, display: "flex", flexDirection: "column", gap: 8 }}>
-        <AccountAreaSwitcher current="personal" user={user} onNavigate={onClose} />
+        <AccountAreaSwitcher current="personal" user={user} />
         <div
           role="presentation"
           style={{
@@ -302,21 +276,7 @@ function SidebarInner({ page, onNav, onClose, user }) {
   );
 }
 
-export function Sidebar({ page, onNav, isMobile, open, onClose, user }) {
-  if (!isMobile) return <SidebarInner page={page} onNav={onNav} user={user} />;
-
-  if (!open) return null;
-  return (
-    <div style={{ position: "fixed", inset: 0, zIndex: 300, overflow: "hidden", display: "flex" }}>
-      <style>{`@keyframes sidebarIn{from{transform:translateX(-100%)}to{transform:translateX(0)}}`}</style>
-      <div
-        role="presentation"
-        onClick={onClose}
-        style={{ position: "absolute", inset: 0, background: "rgba(15,23,35,0.42)" }}
-      />
-      <div style={{ position: "relative", animation: "sidebarIn 0.22s ease-out" }}>
-        <SidebarInner page={page} onNav={onNav} onClose={onClose} user={user} />
-      </div>
-    </div>
-  );
+/** Barra lateral do computador. No celular a navegação é a barra de baixo (`BottomTabBar`). */
+export function Sidebar({ page, onNav, user }) {
+  return <SidebarInner page={page} onNav={onNav} user={user} />;
 }

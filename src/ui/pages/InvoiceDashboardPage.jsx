@@ -21,6 +21,8 @@ import { MobileInvoiceItem } from "../features/invoiceDashboard/MobileInvoiceIte
 import { AverageComparison, InvoiceMetrics } from "../features/invoiceDashboard/SpendingPace.jsx";
 import { NotesDialog } from "../features/cardHub/NotesDialog.jsx";
 import { useInvoiceNote } from "../features/invoiceDashboard/useInvoiceNote.js";
+import { useHasMobileChrome, useMobileMenu, useMobileTop } from "../layouts/mobileChrome.js";
+import { cardTitleLabel } from "../routing/cardNav.js";
 import { INVOICE_STATUS } from "../features/cardHub/hubInvoices.js";
 import { InvoiceChanges } from "../features/invoiceDashboard/InvoiceChanges.jsx";
 import { ForecastInstallments, RecentItems } from "../features/invoiceDashboard/RecentItems.jsx";
@@ -85,6 +87,10 @@ export function InvoiceDashboardPage({ isMobile = false, organizationId = null, 
   const invoice = invoices.find((i) => i.key === selectedKey) ?? null;
   const budget = useInvoiceBudgetContext(organizationId, (detailState === "ok" || detailState === "empty") && invoice?.status === "open", now, transactionsRefreshToken);
   const pad = isMobile ? 16 : 28;
+  // Celular com o topo nativo: "‹ Cartões" é do topo e "Conciliar fatura" vai para o "⋯" (final-topo-celular 3).
+  const nativeTop = useHasMobileChrome() && isMobile;
+  useMobileTop(nativeTop && card ? { title: cardTitleLabel(card), back: { label: "Cartões", run: goBack } } : null);
+  useMobileMenu(nativeTop && onReconcileInvoice ? [{ key: "reconcile-invoice", label: "Conciliar fatura", onRun: () => onReconcileInvoice(cardId) }] : null);
 
   // "Exportar" abre o painel compartilhado com o recorte desta fatura (cartão + fatura, #525), para qualquer fatura
   // com lançamentos: o arquivo e os totais saem do servidor (`invoice_id`), não do navegador.
@@ -137,11 +143,10 @@ export function InvoiceDashboardPage({ isMobile = false, organizationId = null, 
   const degraded = data.auxReady && (data.historyFailed || data.futureFailed);
   const breadcrumb = (
     <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-      <BackLink onClick={goBack} />
-      <span style={{ ...G, fontSize: 12, color: T.inkLight }}>·</span>
+      {nativeTop ? null : <><BackLink onClick={goBack} /><span style={{ ...G, fontSize: 12, color: T.inkLight }}>·</span></>}
       <span data-testid="card-name-label" style={{ ...G, fontSize: 12, color: T.inkMid }}>{cardLabel(card)}</span>
       {/* Conciliar fatura (fincla-api#555): envia o PDF do banco e confere a fatura. Só o dono. */}
-      {onReconcileInvoice ? (
+      {onReconcileInvoice && !nativeTop ? (
         <>
           <span style={{ flex: 1 }} />
           <Btn variant="outGray" small onClick={() => onReconcileInvoice(cardId)} style={isMobile ? { minHeight: TOUCH_TARGET } : undefined}>Conciliar fatura</Btn>
