@@ -8,6 +8,7 @@ const signals = new Map();
 let cachedOrg = null;
 let currency = null;
 let accounts = null;
+let budgets = null;
 
 function scope(orgId) {
   if (cachedOrg !== orgId) {
@@ -15,6 +16,7 @@ function scope(orgId) {
     signals.clear();
     currency = null;
     accounts = null;
+    budgets = null;
     cachedOrg = orgId;
   }
 }
@@ -64,7 +66,19 @@ export function writeCachedAccounts(orgId, list) {
   scope(orgId);
   accounts = list;
 }
+/** Limites de orçamento da última leitura bem-sucedida ("de R$ 500,00" não entra depois ao voltar). */
+export function readCachedBudgets(orgId) {
+  if (!orgId) return null;
+  scope(orgId);
+  return budgets;
+}
+export function writeCachedBudgets(orgId, map) {
+  if (!orgId || !(map instanceof Map)) return;
+  scope(orgId);
+  budgets = map;
+}
 export function clearDashboardCache() {
+  budgets = null;
   accounts = null;
   currency = null;
   data.clear();

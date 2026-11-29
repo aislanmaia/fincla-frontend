@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { BUDGETS_CHANGED_EVENT, listBudgets } from "../../../api/budgets";
 import { parseLocalYmd } from "./dashboardDateRange.js";
+import { readCachedBudgets, writeCachedBudgets } from "./dashboardCache.js";
 
 /**
  * O `amount` do orçamento (fincla-api#582) é o limite efetivo do MÊS CORRENTE, e o gasto
@@ -21,8 +22,9 @@ export function isCurrentCalendarMonth(range, today = new Date()) {
  * Devolve `{ limits, loaded }`: `loaded` falso = ainda não chegou ("de R$ 500,00" não entra depois).
  */
 export function useCategoryBudgets({ organizationId, enabled }) {
-  const [limits, setLimits] = useState(() => new Map());
-  const [loaded, setLoaded] = useState(false);
+  // Ao voltar à tela valem os limites da última leitura até a nova chegar.
+  const [limits, setLimits] = useState(() => (enabled ? readCachedBudgets(organizationId) : null) ?? new Map());
+  const [loaded, setLoaded] = useState(() => Boolean(enabled && readCachedBudgets(organizationId)));
   useEffect(() => {
     if (!organizationId || !enabled) {
       setLimits(new Map());
@@ -43,6 +45,7 @@ export function useCategoryBudgets({ organizationId, enabled }) {
           }
           setLimits(next);
           setLoaded(true);
+          writeCachedBudgets(organizationId, next);
         })
         .catch(() => {
           if (!cancelled) {

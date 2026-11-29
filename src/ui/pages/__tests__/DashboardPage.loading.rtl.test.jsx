@@ -249,6 +249,8 @@ describe("troca de período", () => {
 describe("voltar à tela", () => {
   it("monta de novo e os números da última visita aparecem no primeiro render, sem esqueleto", async () => {
     serve();
+    const { http, HttpResponse } = await import("msw");
+    server.use(http.get("*/v1/budgets", () => HttpResponse.json({ budgets: [], summary: {} })));
     const first = renderLogged();
     await waitFor(() => expect(screen.getByTestId("overview-saiu")).toHaveTextContent("400"), { timeout: 5000 });
     await screen.findAllByTestId("recent-tx-row");
@@ -256,7 +258,12 @@ describe("voltar à tela", () => {
     first.view.unmount();
 
     serve({ gate: deferred().promise }); // a atualização nunca chega
+    server.use(http.get("*/v1/budgets", () => new Promise(() => {})));
     const again = renderLogged();
+    // Saldo (contas), "Para onde foi" (limites) e as demais seções: nenhum esqueleto ao voltar.
+    expect(screen.getByTestId("overview-account-row")).toBeTruthy();
+    expect(screen.getByTestId("where-it-went")).toBeTruthy();
+    expect(document.querySelector("[aria-busy='true']")).toBeNull();
     expect(screen.getByTestId("overview-saiu")).toHaveTextContent("400");
     expect(screen.getAllByTestId("recent-tx-row").length).toBe(2);
     expect(screen.queryByTestId("recent-transactions-skeleton")).toBeNull();
