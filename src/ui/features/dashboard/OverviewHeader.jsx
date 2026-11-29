@@ -91,6 +91,8 @@ export function OverviewHeader({ vm }) {
   const orgId = vm.organizationId;
   const hadStatement = useMemo(() => readShape(vm.shapeOrgId ?? orgId).hasStatement, [vm.shapeOrgId, orgId]);
   const hasStatement = Boolean(statement);
+  // Troca de período com a frase do período novo ainda por vir: o lugar dela fica reservado (nada sobe e desce).
+  const holdSpace = !loading && !statement && Boolean(vm.isRefreshing);
   useEffect(() => {
     if (orgId && !loading) writeShape(orgId, { hasStatement });
   }, [orgId, loading, hasStatement]);
@@ -130,8 +132,8 @@ export function OverviewHeader({ vm }) {
           </span>
           {firstName ? <>{" "}<span style={{ ...S, fontSize: isMobile ? 36 : 32, color: T.ink }}>{firstName}</span></> : null}
         </h1>
-        {isMobile || !loading || !hadStatement ? null : (
-          <SkelPhase.Provider value={phase}>
+        {isMobile || !(loading || holdSpace) || !hadStatement ? null : (
+          <SkelPhase.Provider value={loading ? phase : "skeleton"}>
             <p data-testid="overview-statement-skeleton" aria-busy="true" style={{ ...G, margin: "6px 0 0", fontSize: 16, lineHeight: 1.6 }}>
               <SkelText sample="Sua conta está no azul neste mês e nada pede atenção hoje." />
             </p>

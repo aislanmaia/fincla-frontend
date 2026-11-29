@@ -142,13 +142,14 @@ describe("período passado: Saldo total do último dia", () => {
     expect(rowTexts()[0]).toContain("R$ 4.000,00");
   });
 
-  it("enquanto o saldo do dia não chega, não mostra o de hoje: travessão", async () => {
+  it("enquanto o saldo do dia não chega, não mostra o de hoje: esqueleto (travessão só se a leitura falhar)", async () => {
     serve({ orgBalancesAtDelayMs: 300 });
     await renderDash();
     fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
     await waitFor(() => expect(api.calls.orgBalancesAt).toContain(AT_MARCH_31));
     expect(screen.queryByText("R$ 5.000,00")).toBeNull();
-    expect(screen.getByTestId("dashboard-headline-saldo-conta")).toHaveTextContent("—");
+    expect(screen.queryByTestId("overview-balance-BRL")).toBeNull();
+    expect(screen.getByTestId("dashboard-headline-saldo-conta").querySelector(".fincla-skel")).toBeTruthy();
     await waitFor(() => expect(screen.getByTestId("overview-balance-BRL")).toHaveTextContent("R$ 3.310,00"));
   });
 

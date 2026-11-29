@@ -541,7 +541,7 @@ export function useDashboardModel({
   const { parts } = dashboardData;
   const waiting = (!organizationId && !sessionSettled) || (apiDataEnabled && money.status === "loading");
   const part = (p) => (waiting ? "loading" : p);
-  const accountsPending = waiting || (apiDataEnabled && (!accountsData.hasLoaded || parts.balance === "loading" || !reservedLoaded));
+  const accountsPending = waiting || (apiDataEnabled && (!accountsData.hasLoaded || parts.balance === "loading" || !reservedLoaded || (periodClosed && closing.status === "loading")));
   const invoicesPending = apiDataEnabled && invoices.status === "loading";
   const signalsPending = waiting || !signals.loaded.alerts || !signals.loaded.incomeToday || invoicesPending;
   const stats = part(parts.summary);
