@@ -683,8 +683,8 @@ const DetailPanel = ({
   );
 };
 
-/** Quanto a linha do título sobe (e some sob a barra compacta de 44 px) enquanto a lista rola. */
-const TITLE_SLIDE_PX = 48;
+/** Quanto a linha do título sobe (51 px de área segura + 40 da linha: sai da tela, sem sobrar borrão sob a barra translúcida) enquanto a lista rola. */
+const TITLE_SLIDE_PX = 96;
 
 export function TransacoesPage(props) {
   if (props.dataMode === "empty") {

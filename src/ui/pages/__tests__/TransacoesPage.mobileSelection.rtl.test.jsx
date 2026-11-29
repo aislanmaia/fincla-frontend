@@ -138,7 +138,7 @@ describe("<TransacoesPage> no celular — a linha do título sai com a rolagem e
     scrollList(list, 20);
     expect(row.style.transform).toBe("translateY(-20px)");
     scrollList(list, 300);
-    expect(row.style.transform).toBe("translateY(-48px)");
+    expect(row.style.transform).toBe("translateY(-96px)");
     scrollList(list, 0);
     expect(row.style.transform).toBe("translateY(0px)");
   });
