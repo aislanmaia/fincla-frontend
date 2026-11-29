@@ -81,10 +81,10 @@ export function AlertsBlock({ vm, afterLines = null }) {
       <div
         data-testid="alerts-card"
         onClick={openCard}
-        style={{ display: "flex", flexDirection: "column", gap: 6, cursor: "pointer", minWidth: 0 }}
+        style={{ display: "flex", flexDirection: "column", gap: 0, cursor: "pointer", minWidth: 0 }}
       >
         {periodEnded ? (
-          <div>
+          <div style={{ marginBottom: 6 }}>
             <span data-testid="alerts-today-label" style={{ ...G, fontSize: 11, fontWeight: 700, color: T.inkMid, background: T.grayLight, borderRadius: 999, padding: "2px 8px" }}>
               {todayLabel(response.as_of_date)}
             </span>
@@ -102,9 +102,12 @@ export function AlertsBlock({ vm, afterLines = null }) {
           ))}
         </ul>
         {/* Celular: a ação do estado, logo abaixo da última linha e antes do rodapé. */}
-        {afterLines ? <div data-testid="alerts-after-lines" onClick={(e) => e.stopPropagation()} style={{ cursor: "default" }}>{afterLines}</div> : null}
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-          <span data-testid="alerts-more" style={{ ...G, fontSize: 12, color: T.inkLight }}>{hiddenText(hidden)}</span>
+        {afterLines ? <div data-testid="alerts-after-lines" onClick={(e) => e.stopPropagation()} style={{ cursor: "default", padding: "10px 0" }}>{afterLines}</div> : null}
+        <div
+          data-testid="alerts-footer"
+          style={{ display: "flex", justifyContent: isMobile ? "flex-end" : "space-between", alignItems: "center", gap: 12, paddingTop: isMobile ? 8 : 12, borderTop: `1px solid ${T.grayLight}` }}
+        >
+          <span data-testid="alerts-more" style={{ ...G, fontSize: 12, color: T.inkGhost }}>{hiddenText(hidden)}</span>
           <button
             type="button"
             className="fincla-press"

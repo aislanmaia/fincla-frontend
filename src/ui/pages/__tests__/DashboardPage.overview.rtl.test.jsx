@@ -788,6 +788,24 @@ describe("card principal no celular: ordem e conteúdo da prancha (F-18, F-19)",
     expect(card().textContent).toContain("Abril até hoje");
   });
 
+  it("rodapé dos avisos como na prancha do celular: à direita, borda superior e 8 px acima do texto", async () => {
+    redAccounts();
+    await renderDash(mobile);
+    const footer = screen.getByTestId("alerts-footer");
+    expect(footer).toHaveStyle({ justifyContent: "flex-end", paddingTop: "8px", borderTop: `1px solid ${T.grayLight}` });
+    const link = within(footer).getByRole("button", { name: /^Ver (detalhes|todos os avisos)/ });
+    expect(link).toHaveStyle({ fontSize: "13px", fontWeight: "600" });
+  });
+
+  it("rodapé dos avisos como na FinalAvisos no computador: texto à esquerda, link à direita, borda e 12 px", async () => {
+    redAccounts();
+    await renderDash();
+    const footer = screen.getByTestId("alerts-footer");
+    expect(footer).toHaveStyle({ justifyContent: "space-between", paddingTop: "12px", borderTop: `1px solid ${T.grayLight}` });
+    expect(before(screen.getByTestId("alerts-more"), within(footer).getByRole("button"))).toBe(true);
+    expect(screen.getByTestId("alerts-more")).toHaveStyle({ fontSize: "12px", color: T.inkGhost });
+  });
+
   it("tocar na ação não abre a gaveta de avisos", async () => {
     redAccounts();
     await renderDash(mobile);
