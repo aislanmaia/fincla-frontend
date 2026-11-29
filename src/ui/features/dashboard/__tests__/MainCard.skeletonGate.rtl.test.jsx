@@ -19,8 +19,10 @@ const vmWith = (status) => ({
   periodInOneMonth: true, statementMonth: "abril", kpiPeriodPhrase: "Abril", isPeriodWithoutActivity: false,
   monthlyIncome: null, pace: null, paceTone: null, baseCode: "BRL",
 });
-const visible = (c) => c.querySelectorAll(".fincla-skel[data-phase='skeleton']").length;
-const blank = (c) => c.querySelectorAll(".fincla-skel[data-phase='blank']").length;
+// Só o que o PRÓPRIO card controla (Saldo total e Entrou/Saiu): os avisos têm o gate deles.
+const SEL = "[data-testid='dashboard-headline-saldo-conta'] .fincla-skel";
+const visible = (c) => c.querySelectorAll(`${SEL}[data-phase='skeleton']`).length;
+const blank = (c) => c.querySelectorAll(`${SEL}[data-phase='blank']`).length;
 
 beforeEach(() => vi.useFakeTimers());
 afterEach(() => { cleanup(); vi.useRealTimers(); });
