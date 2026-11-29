@@ -60,6 +60,10 @@ describe("ANIM_CSS — troca lista ↔ detalhe (P3)", () => {
 });
 
 describe("ANIM_CSS — retorno de toque (P7)", () => {
+  it("a base da classe zera o fundo do <button> (o inline não pode fazê-lo, ou venceria o :hover)", () => {
+    expect(rule(".fincla-press")).toMatch(/background-color:\s*transparent/);
+  });
+
   it("o fundo muda ao tocar (:active sem transição) e o hover só vale com ponteiro fino que passa o mouse", () => {
     expect(rule(".fincla-press:active")).toMatch(/background-color:\s*rgba\(15,15,13,0\.06\);\s*transition-duration:\s*0ms/);
     expect(ANIM_CSS).toMatch(/@media \(hover: hover\) and \(pointer: fine\) \{\s*\.fincla-press:hover/);

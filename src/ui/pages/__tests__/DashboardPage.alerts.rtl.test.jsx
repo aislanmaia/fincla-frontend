@@ -458,12 +458,16 @@ describe("gaveta A", () => {
       expect(line.tagName).toBe("BUTTON");
       expect(line).toHaveClass("fincla-press");
       expect(line).toHaveAccessibleName(/\S/);
+      // Fundo inline venceria o :hover/:active da classe (medido no navegador): a cor de fundo vem só do CSS.
+      expect(line.style.background).toBe("");
+      expect(line.style.backgroundColor).toBe("");
     }
     // Nada interativo dentro de outro.
     expect(card.querySelectorAll("button button, [role=button] button, button [role=button]")).toHaveLength(0);
     expect(within(card).getAllByRole("button")).toHaveLength(lineButtons.length + 1);
     const footer = within(card).getByRole("button", { name: /Ver todos os avisos/ });
     expect(footer).toHaveClass("fincla-press");
+    expect(footer.style.background).toBe("");
 
     const user = userEvent.setup();
     lineButtons[1].focus();

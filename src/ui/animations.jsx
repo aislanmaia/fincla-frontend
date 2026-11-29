@@ -255,7 +255,7 @@ export const ANIM_CSS = `
   }
   /* Retorno de toque no que é clicável (P7): o fundo muda AO TOCAR (:active sem transição) e solta
      em 120 ms. Sem scale: um bloco grande dentro de um card encolhendo lê como "o card treme". */
-  .fincla-press { border-radius: 10px; -webkit-tap-highlight-color: transparent; transition: background-color var(--mo-fast) var(--mo-fast-ease); }
+  .fincla-press { border-radius: 10px; background-color: transparent; -webkit-tap-highlight-color: transparent; transition: background-color var(--mo-fast) var(--mo-fast-ease); }
   @media (hover: hover) and (pointer: fine) {
     .fincla-press:hover { background-color: rgba(15,15,13,0.03); }
   }

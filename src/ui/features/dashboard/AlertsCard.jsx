@@ -19,7 +19,7 @@ const LINE_STYLE = { borderTop: `1px solid ${T.grayLight}` };
 // O alvo do toque ocupa a linha e passa 8 px para os lados (a largura do texto não muda).
 const LINE_BUTTON_STYLE = {
   ...G, display: "flex", alignItems: "center", gap: 12, boxSizing: "border-box", width: "calc(100% + 16px)", margin: "0 -8px", padding: "8px",
-  border: "none", background: "none", cursor: "pointer", textAlign: "left", color: "inherit", fontSize: "inherit",
+  border: "none", cursor: "pointer", textAlign: "left", color: "inherit", fontSize: "inherit",
 };
 
 /**
@@ -107,7 +107,7 @@ export function AlertsBlock({ vm }) {
             type="button"
             className="fincla-press"
             onClick={(e) => { e.stopPropagation(); openCard(); }}
-            style={{ ...G, display: "inline-flex", alignItems: "center", gap: 2, margin: "0 -8px 0 0", padding: "4px 8px", border: "none", background: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: T.blue }}
+            style={{ ...G, display: "inline-flex", alignItems: "center", gap: 2, margin: "0 -8px 0 0", padding: "4px 8px", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: T.blue }}
           >
             {single ? "Ver detalhes" : "Ver todos os avisos"} <ChevronRight size={14} aria-hidden />
           </button>
