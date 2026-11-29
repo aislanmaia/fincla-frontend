@@ -6,6 +6,7 @@ import { AlertsDrawer, Headline, LevelChip } from "./AlertsDrawer.jsx";
 import {
   CARD_MAX_LINES,
   actionableAlerts,
+  cardLineEntries,
   hiddenText,
   isAllClear,
   onTrackSummary,
@@ -14,16 +15,43 @@ import {
   todayLabel,
 } from "./overviewAlertsView.js";
 
-const LINE_STYLE = { display: "flex", alignItems: "center", gap: 12, padding: "8px 0", borderTop: `1px solid ${T.grayLight}` };
+const LINE_STYLE = { borderTop: `1px solid ${T.grayLight}` };
+// O alvo do toque ocupa a linha e passa 8 px para os lados (a largura do texto não muda).
+const LINE_BUTTON_STYLE = {
+  ...G, display: "flex", alignItems: "center", gap: 12, boxSizing: "border-box", width: "calc(100% + 16px)", margin: "0 -8px", padding: "8px",
+  border: "none", cursor: "pointer", textAlign: "left", color: "inherit", fontSize: "inherit",
+};
 
 /**
- * Avisos de hoje DENTRO do card principal (coluna da direita, abaixo da barra da renda):
- * a linha do ritmo primeiro, depois até 3 de Urgente/Atenção na ordem do servidor e UMA linha
- * resumo do "Em dia". `afterLines` (celular: a ação do estado) fica entre as linhas e "Ver detalhes".
- * O bloco inteiro é clicável e abre a gaveta; sem avisos o positivo é o conteúdo.
+ * Uma linha do card: um <button> (nome = o texto da linha; Enter e Espaço nativos) que abre o detalhe dela
+ * (`alertId`) na gaveta; a que não tem detalhe (`null`) abre a lista. O toque é da linha inteira e o `press` é por linha.
+ */
+function CardLine({ alertId = null, onOpenAlert, children }) {
+  return (
+    <li style={LINE_STYLE}>
+      <button
+        type="button"
+        data-testid="alerts-line"
+        className="fincla-press"
+        style={LINE_BUTTON_STYLE}
+        onClick={(e) => { e.stopPropagation(); onOpenAlert(alertId); }}
+      >
+        {children}
+      </button>
+    </li>
+  );
+}
+
+/**
+ * Avisos de hoje DENTRO do card principal (coluna da direita, abaixo da barra da renda): até 3 de Urgente/Atenção
+ * na ordem do servidor, o ritmo na posição do nível dele (Urgente → Atenção → Bom) e UMA linha resumo do "Em dia".
+ * Com UMA linha só (contando as "Bom") o card e "Ver detalhes" abrem direto o detalhe dela (decisão 18); com 2 ou
+ * mais abrem a LISTA completa. Toda linha é um botão e abre o próprio detalhe na mesma gaveta (as "Bom" também).
+ * O card em si não é um botão (nada interativo dentro de outro): o clique no espaço vazio é só do mouse, e o
+ * teclado usa as linhas e o rodapé. Sem avisos o positivo é o conteúdo.
  */
 export function AlertsBlock({ vm, afterLines = null }) {
-  const { organizationId, signals, isMobile, onNav, appliedRange, todayYmd, periodHasToday, pace, exp, paceTone, totalsKnown, fmtAbs } = vm;
+  const { organizationId, signals, isMobile, onNav, onNewTx, appliedRange, todayYmd, periodHasToday, pace, exp, paceTone, totalsKnown, fmtAbs, monthlyIncome } = vm;
   const response = signals?.alertsResponse ?? null;
   const [drawer, setDrawer] = useState({ open: false, alertId: null });
   if (!response) return null;
@@ -34,7 +62,7 @@ export function AlertsBlock({ vm, afterLines = null }) {
   const hidden = actionable.slice(CARD_MAX_LINES);
   const summary = allClear ? null : onTrackSummary(response.alerts);
   // Avisos de hoje: com período encerrado o ritmo do período não entra (só o que é de hoje).
-  const rhythm = rhythmLine({ pace: periodHasToday ? pace : null, spent: exp, tone: paceTone, totalsKnown, fmtAbs });
+  const rhythm = rhythmLine({ pace: periodHasToday ? pace : null, spent: exp, tone: paceTone, totalsKnown, fmtAbs, monthlyIncome, range: appliedRange });
   // Etiqueta sempre que o período não é o mês corrente em andamento (encerrado, futuro, vários meses).
   const monthKey = (ymd) => String(ymd).slice(0, 7);
   const isCurrentMonthRunning = Boolean(appliedRange?.start && appliedRange?.end)
@@ -43,19 +71,16 @@ export function AlertsBlock({ vm, afterLines = null }) {
     && monthKey(appliedRange.end) === monthKey(todayYmd);
   const periodEnded = Boolean(appliedRange?.end) && !isCurrentMonthRunning;
 
-  const open = () => {
-    // Um aviso só (Urgente ou Atenção): a gaveta abre direto no detalhe dele.
-    setDrawer({ open: true, alertId: actionable.length === 1 ? actionable[0].id : null });
-  };
+  const open = (alertId = null) => setDrawer({ open: true, alertId });
+  const entries = cardLineEntries(response, { rhythm, shown, summary });
+  const single = entries.length === 1;
+  const openCard = () => open(single ? entries[0].alertId : null);
 
   return (
     <>
       <div
         data-testid="alerts-card"
-        role="button"
-        tabIndex={0}
-        onClick={open}
-        onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(); } }}
+        onClick={openCard}
         style={{ display: "flex", flexDirection: "column", gap: 6, cursor: "pointer", minWidth: 0 }}
       >
         {periodEnded ? (
@@ -66,37 +91,28 @@ export function AlertsBlock({ vm, afterLines = null }) {
           </div>
         ) : null}
         <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-          {rhythm ? (
-            <li data-testid="alerts-line" style={LINE_STYLE}>
-              <LevelChip level={rhythm.level} />
-              <Headline parts={rhythm.parts} />
-            </li>
-          ) : null}
-          {allClear ? (
-            <li data-testid="alerts-line" style={LINE_STYLE}>
-              <LevelChip level="on_track" />
-              <span data-testid="alerts-positive" style={{ ...G, fontSize: 14, color: T.ink }}>{positiveText(response)}</span>
-            </li>
-          ) : null}
-          {shown.map((alert) => (
-            <li key={alert.id} data-testid="alerts-line" style={LINE_STYLE}>
-              <LevelChip level={alert.level} />
-              <Headline alert={alert} />
-            </li>
+          {entries.map((entry) => (
+            <CardLine key={entry.alertId ?? entry.kind} alertId={entry.alertId} onOpenAlert={open}>
+              <LevelChip level={entry.level} />
+              {entry.kind === "rhythm" ? <Headline parts={rhythm.parts} /> : null}
+              {entry.kind === "positive" ? <span data-testid="alerts-positive" style={{ ...G, fontSize: 14, color: T.ink }}>{positiveText(response)}</span> : null}
+              {entry.kind === "alert" ? <Headline alert={entry.alert} /> : null}
+              {entry.kind === "summary" ? <Headline parts={summary} /> : null}
+            </CardLine>
           ))}
-          {summary ? (
-            <li data-testid="alerts-line" style={LINE_STYLE}>
-              <LevelChip level="on_track" />
-              <Headline parts={summary} />
-            </li>
-          ) : null}
         </ul>
+        {/* Celular: a ação do estado, logo abaixo da última linha e antes do rodapé. */}
         {afterLines ? <div data-testid="alerts-after-lines" onClick={(e) => e.stopPropagation()} style={{ cursor: "default" }}>{afterLines}</div> : null}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
           <span data-testid="alerts-more" style={{ ...G, fontSize: 12, color: T.inkLight }}>{hiddenText(hidden)}</span>
-          <span style={{ ...G, display: "inline-flex", alignItems: "center", gap: 2, fontSize: 13, fontWeight: 600, color: T.blue }}>
-            {actionable.length >= 2 ? "Ver todos os avisos" : "Ver detalhes"} <ChevronRight size={14} aria-hidden />
-          </span>
+          <button
+            type="button"
+            className="fincla-press"
+            onClick={(e) => { e.stopPropagation(); openCard(); }}
+            style={{ ...G, display: "inline-flex", alignItems: "center", gap: 2, margin: "0 -8px 0 0", padding: "4px 8px", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: T.blue }}
+          >
+            {single ? "Ver detalhes" : "Ver todos os avisos"} <ChevronRight size={14} aria-hidden />
+          </button>
         </div>
       </div>
       {drawer.open ? (
@@ -105,6 +121,8 @@ export function AlertsBlock({ vm, afterLines = null }) {
           organizationId={organizationId}
           alertId={drawer.alertId}
           isMobile={isMobile}
+          rhythm={rhythm}
+          onNewTx={onNewTx}
           onSelect={(alertId) => setDrawer({ open: true, alertId })}
           onClose={() => setDrawer({ open: false, alertId: null })}
           onNav={onNav}

@@ -771,6 +771,7 @@ export function ExportPanel({
       title={previewScreen ? "Prévia do arquivo" : selection ? "Exportar seleção" : "Exportar"}
       onClose={previewScreen ? closePreview : onClose}
       closeLabel={previewScreen ? "Voltar ao painel" : "Fechar"}
+      exitAnimation={!previewScreen}
       closeIcon={previewScreen ? ArrowLeft : undefined}
       view={previewScreen ? "preview" : "steps"}
       width={EXPORT_DRAWER_WIDTH}

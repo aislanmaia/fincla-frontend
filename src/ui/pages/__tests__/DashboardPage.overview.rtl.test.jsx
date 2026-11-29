@@ -758,7 +758,7 @@ describe("card principal no celular: ordem e conteúdo da prancha (F-18, F-19)",
       lines[0],
       lines[lines.length - 1],
       screen.getByTestId("overview-statement-action"),
-      within(card()).getByText("Ver detalhes"),
+      within(card()).getByRole("button", { name: /^Ver (detalhes|todos os avisos)/ }),
     ];
     for (let i = 0; i < seq.length - 1; i += 1) expect([i, before(seq[i], seq[i + 1])]).toEqual([i, true]);
     expect(screen.getByTestId("overview-income-text").textContent.replace(/\s+/g, " ")).toContain("R$ 512,40 de R$ 4.800,00 da sua renda");
