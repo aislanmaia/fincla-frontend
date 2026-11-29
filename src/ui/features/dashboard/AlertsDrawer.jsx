@@ -28,11 +28,11 @@ import {
   transactionsNavOpts,
 } from "./overviewAlertsView.js";
 
-export function LevelChip({ level, wide = false }) {
+export function LevelChip({ level }) {
   const colors = BALANCE_TONES[LEVEL_TONE[level]];
   return (
     <span
-      style={{ ...G, display: "inline-flex", justifyContent: "center", flex: "none", minWidth: wide ? "100%" : 66, boxSizing: "border-box", padding: "3px 8px", borderRadius: 999, background: colors.chipBg, color: colors.chipFg, fontSize: 11, fontWeight: 700 }}
+      style={{ ...G, display: "inline-flex", justifyContent: "center", flex: "none", minWidth: 66, boxSizing: "border-box", padding: "3px 8px", borderRadius: 999, background: colors.chipBg, color: colors.chipFg, fontSize: 11, fontWeight: 700 }}
     >
       {LEVEL_CHIP[level]}
     </span>
@@ -305,7 +305,7 @@ function AlertDetail({ alert, alerts, month, asOfDate, monthResult, isMobile, ac
         <ChevronLeft size={16} strokeWidth={2.2} aria-hidden /> Avisos
       </button>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <LevelChip level={alert.level} wide />
+        <div style={{ alignSelf: "flex-start", display: "flex" }}><LevelChip level={alert.level} /></div>
         <h3 style={{ ...G, margin: 0, fontSize: 20, fontWeight: 700, color: T.ink }}>
           <Headline alert={alert} parts={alert.detailParts ?? alert.parts ?? null} fontSize={20} />
         </h3>

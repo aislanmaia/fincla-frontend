@@ -435,6 +435,31 @@ describe("moeda base da organização", () => {
   });
 });
 
+describe("renda e previsão na moeda base (USD)", () => {
+  it("base USD com renda 4.800: o detalhe do ritmo mostra US$ 4.800 e a previsão em US$ (nada de conversão de BRL)", async () => {
+    serve({ baseCurrency: "USD", alerts: [], summary: summaryWith({ expenses: 3600 }) });
+    await renderDash({ declaredMonthlyIncome: 4800 });
+    expect(norm(screen.getByTestId("overview-income-bar"))).toContain("de US$ 4.800,00 da sua renda");
+    const detail = await openLine("Gastou");
+    expect(norm(within(detail).getByTestId("alert-income"))).toBe("US$ 4.800");
+    expect(norm(within(detail).getByTestId("alert-forecast"))).toBe("US$ 7.200");
+    expect(norm(within(detail).getByTestId("alert-diff"))).toBe("US$ 2.400");
+    expect(within(detail).getByTestId("alert-forecast-chart")).toHaveTextContent("Renda US$ 4.800");
+    expect(detail.textContent).not.toMatch(/R\$/);
+  });
+});
+
+describe("chip do nível no topo do detalhe", () => {
+  it("tem a largura do conteúdo (alinhado à esquerda, mínimo de 66 px), como na prancha", async () => {
+    serve();
+    await renderDash();
+    const detail = await openLine("Lazer em 86%");
+    const chip = within(detail).getByText("Atenção", { selector: "span" });
+    expect(chip.parentElement.style.alignSelf).toBe("flex-start");
+    expect(chip.style.minWidth).toBe("66px");
+  });
+});
+
 describe("'Todos os orçamentos abaixo de 70%' e a leitura dos orçamentos", () => {
   it("se /v1/budgets falhar o detalhe NÃO fica vazio: mostra o erro e 'Tentar de novo', que lê de novo", async () => {
     serve({ alerts: [], highestBudgetUsage: 55 });
