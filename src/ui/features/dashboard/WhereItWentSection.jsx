@@ -7,7 +7,7 @@ import { fmtTotals } from "../consultant/consultantCurrency.js";
 import { CardEmptyWithCta } from "../shellExtras.jsx";
 import { T } from "../../tokens";
 import { G, MONEY } from "../../typography";
-import { isCurrentCalendarMonth, useCategoryBudgets } from "./useCategoryBudgets.js";
+import { isCurrentCalendarMonth, useCategoryBudgetsState } from "./useCategoryBudgets.js";
 import { SectionError } from "./SectionError.jsx";
 import { readShape, writeShape } from "./dashboardShape.js";
 import { useSkeletonGate } from "./useSkeletonGate.js";
@@ -134,7 +134,7 @@ export function WhereItWentSection({ vm }) {
   const appliedRange = labelRange ?? selectedRange;
   const [detailsOpen, setDetailsOpen] = useState(false);
   const currentMonth = isCurrentCalendarMonth(appliedRange);
-  const { limits, loaded: limitsLoaded } = useCategoryBudgets({ organizationId, enabled: Boolean(apiDataEnabled) && currentMonth });
+  const { limits, loaded: limitsLoaded } = useCategoryBudgetsState({ organizationId, enabled: Boolean(apiDataEnabled) && currentMonth });
   // Só sai do esqueleto com os limites na mão (ou quando não se aplicam): "de R$ 500,00" não entra depois.
   const baseStatus = vm.sections?.where ?? "ready";
   const status = baseStatus === "ready" && currentMonth && apiDataEnabled && !limitsLoaded ? "loading" : baseStatus;
