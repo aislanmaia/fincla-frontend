@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { readHeight, widthBucket, writeHeight } from "./dashboardShape.js";
 
 const MORPH_MIN_MS = 240;
-const MORPH_MAX_MS = 900;
+const MORPH_MAX_MS = 1400;
 /** Velocidade média (px/ms): com esta curva o pico é ≈ 2× a média; 0,11 px/ms mantém o pico abaixo de 8 px por quadro (medido). */
 const MORPH_PX_PER_MS = 0.11;
 /**
@@ -30,7 +30,7 @@ const prefersReducedMotion = () =>
  * Altura de uma seção entre o esqueleto e o dado:
  *  1. lembra a altura FINAL medida (por organização e largura de tela) e o esqueleto seguinte usa como mínimo;
  *  2. sem medida guardada, quando o dado chega maior ou menor que o esqueleto, a altura do contêiner anima do
- *     tamanho do esqueleto ao real (240 ms; mais devagar quanto maior a diferença, até 900 ms, para nenhum quadro andar mais que 8 px) (o que está abaixo desliza em vez de pular); com reduced-motion, sem animação.
+ *     tamanho do esqueleto ao real (240 ms; mais devagar quanto maior a diferença, até 1400 ms, para nenhum quadro andar mais que 8 px) (o que está abaixo desliza em vez de pular); com reduced-motion, sem animação.
  * `morph: false` para um bloco que mora dentro de outro que já desliza (o de fora mede o tamanho final do conteúdo;
  * dois deslizes aninhados faziam o de fora medir o de dentro ainda recolhido).
  * `sentinel` vai dentro do Card (`display: none`); o Card é o pai dele. `skeleton` = a seção está desenhando o esqueleto.

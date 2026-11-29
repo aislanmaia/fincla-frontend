@@ -46,6 +46,11 @@ describe("casca da sessão na Visão Geral", () => {
     expect(screen.queryByText(/Informe sua renda/)).toBeNull();
   });
 
+  it("sem formato guardado (1ª visita), a frase do topo já reserva a linha dela no computador: ela quase sempre existe", () => {
+    render(<DashboardBootShell isMobile={false} />);
+    expect(screen.getByTestId("overview-statement-skeleton")).toBeTruthy();
+  });
+
   it("no celular não há sidebar fixa, e o esqueleto continua", () => {
     render(<DashboardBootShell isMobile />);
     expect(screen.queryByRole("button", { name: /Relatórios/ })).toBeNull();

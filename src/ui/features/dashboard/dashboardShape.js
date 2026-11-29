@@ -9,7 +9,7 @@ export const DEFAULT_SHAPE = Object.freeze({
   whereRows: 5,
   recentRows: 5,
   upcomingRows: 2,
-  hasStatement: false,
+  hasStatement: true,
 });
 
 const keyFor = (orgId) => `fincla:vg-shape:${orgId}`;
