@@ -50,8 +50,8 @@ function CardLine({ alertId = null, onOpenAlert, children }) {
  * O card em si não é um botão (nada interativo dentro de outro): o clique no espaço vazio é só do mouse, e o
  * teclado usa as linhas e o rodapé. Sem avisos o positivo é o conteúdo.
  */
-export function AlertsBlock({ vm }) {
-  const { organizationId, signals, isMobile, onNav, onNewTx, appliedRange, todayYmd, periodHasToday, pace, exp, paceTone, totalsKnown, fmtAbs, monthlyIncome } = vm;
+export function AlertsBlock({ vm, afterLines = null }) {
+  const { organizationId, signals, isMobile, onNav, onNewTx, appliedRange, todayYmd, periodHasToday, pace, exp, paceTone, totalsKnown, fmtAbs, monthlyIncome, baseCode, rhythmSafe } = vm;
   const response = signals?.alertsResponse ?? null;
   const [drawer, setDrawer] = useState({ open: false, alertId: null });
   // Espera as faturas: o aviso de fatura entra na MESMA lista, e mostrar antes "Nada pede atenção hoje"
@@ -68,7 +68,7 @@ export function AlertsBlock({ vm }) {
   const hidden = actionable.slice(CARD_MAX_LINES);
   const summary = allClear ? null : onTrackSummary(response.alerts);
   // Avisos de hoje: com período encerrado o ritmo do período não entra (só o que é de hoje).
-  const rhythm = rhythmLine({ pace: periodHasToday ? pace : null, spent: exp, tone: paceTone, totalsKnown, fmtAbs, monthlyIncome, range: appliedRange });
+  const rhythm = rhythmLine({ pace: periodHasToday ? pace : null, spent: exp, tone: paceTone, totalsKnown, fmtAbs, monthlyIncome, range: appliedRange, currency: baseCode, series: rhythmSafe });
   // Etiqueta sempre que o período não é o mês corrente em andamento (encerrado, futuro, vários meses).
   const monthKey = (ymd) => String(ymd).slice(0, 7);
   const isCurrentMonthRunning = Boolean(appliedRange?.start && appliedRange?.end)
@@ -87,10 +87,10 @@ export function AlertsBlock({ vm }) {
       <div
         data-testid="alerts-card"
         onClick={openCard}
-        style={{ display: "flex", flexDirection: "column", gap: 6, cursor: "pointer", minWidth: 0 }}
+        style={{ display: "flex", flexDirection: "column", gap: 0, cursor: "pointer", minWidth: 0 }}
       >
         {periodEnded ? (
-          <div>
+          <div style={{ marginBottom: 6 }}>
             <span data-testid="alerts-today-label" style={{ ...G, fontSize: 11, fontWeight: 700, color: T.inkMid, background: T.grayLight, borderRadius: 999, padding: "2px 8px" }}>
               {todayLabel(response.as_of_date)}
             </span>
@@ -107,8 +107,13 @@ export function AlertsBlock({ vm }) {
             </CardLine>
           ))}
         </ul>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-          <span data-testid="alerts-more" style={{ ...G, fontSize: 12, color: T.inkLight }}>{hiddenText(hidden)}</span>
+        {/* Celular: a ação do estado, logo abaixo da última linha e antes do rodapé. */}
+        {afterLines ? <div data-testid="alerts-after-lines" onClick={(e) => e.stopPropagation()} style={{ cursor: "default", padding: "10px 0" }}>{afterLines}</div> : null}
+        <div
+          data-testid="alerts-footer"
+          style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, paddingTop: isMobile ? 8 : 12, borderTop: `1px solid ${T.grayLight}` }}
+        >
+          <span data-testid="alerts-more" style={{ ...G, fontSize: 12, color: T.inkGhost }}>{hiddenText(hidden)}</span>
           <button
             type="button"
             className="fincla-press"

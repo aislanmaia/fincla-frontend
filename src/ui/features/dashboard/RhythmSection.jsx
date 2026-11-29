@@ -3,8 +3,9 @@ import { Card } from "../../components/primitives";
 import { CartesianGrid, ComposedChart, Line, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 import { RhythmTooltipV4 } from "../moodV4";
 import { T } from "../../tokens";
+import { UNKNOWN_MONEY } from "../../money/useBaseCurrencyMoney.js";
 import { G, MONEY } from "../../typography";
-import { CHART, DOT_R, expectedByIncome, fmtAxisBR, planRhythmChart } from "./rhythmChartLayout.js";
+import { CHART, DOT_R, expectedByIncome, fmtAxisBR, planRhythmChart, planXTicks } from "./rhythmChartLayout.js";
 import { daysInclusive, parseLocalYmd } from "./dashboardDateRange.js";
 
 /** Cor da linha/bolinha e do balão (mais escuro, para o texto branco) por tom do ritmo. */
@@ -36,6 +37,10 @@ function useElementWidth() {
   }, []);
   return [ref, width];
 }
+
+const WHOLE_NUMBER = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
+/** "R$ 2.464": o valor arredondado para o real, na moeda da base (espaço comum, como `fmtAbs`). */
+const wholeMoney = (symbol, v) => `${symbol} ${WHOLE_NUMBER.format(v)}`;
 
 const fmtDot = (n) => Math.round(n * 10) / 10;
 
@@ -84,16 +89,17 @@ function RhythmChart({ vm, tone, expectedSeries }) {
   const idx = Math.min(Math.max(day, 1), N) - 1;
   const spentV = spentSeries[idx];
   const expectedV = expectedSeries[idx];
-  const spentText = spentV == null ? "" : `Gasto ${fmtAbs(spentV)}`;
-  const expectedText = expectedV == null ? "" : `Previsto ${fmtAbs(expectedV)}`;
+  // Rótulos em reais inteiros, como na prancha ("Gasto R$ 512"); o centavo fica no card e no aria-label.
+  // Sem a moeda base (falhou) não há símbolo: travessão, nunca um balão vazio.
+  const spentText = spentV == null ? "" : `Gasto ${money.symbol ? wholeMoney(money.symbol, spentV) : UNKNOWN_MONEY}`;
+  const expectedText = expectedV == null ? "" : `Previsto ${money.symbol ? wholeMoney(money.symbol, expectedV) : UNKNOWN_MONEY}`;
   const plan = planRhythmChart({ width, height, day: idx + 1, spentSeries, expectedSeries, spentText, expectedText });
   const data = rhythmSafe.map((p, i) => ({ dia: p.dia, dayLabel: p.dayLabel, real: spentSeries[i], proj: expectedSeries[i] }));
   const todayIsNow = showTodayMarker && refLabel === "Hoje";
   const todayTick = idx + 1;
-  // 1, meio, hoje e fim; o meio (e qualquer número colado no "hoje") cede lugar a ele.
-  const xTicks = [...new Set([1, Math.round(N / 2), N])].filter((t) => !todayIsNow || t === todayTick || Math.abs(t - todayTick) > 2);
-  if (todayIsNow && !xTicks.includes(todayTick)) xTicks.push(todayTick);
-  xTicks.sort((a, b) => a - b);
+  // 1, meio, hoje e fim; o que encostaria no "hoje" cede lugar a ele.
+  const plotWidth = width - plan.margins.left - plan.margins.right - CHART.yAxisWidth;
+  const xTicks = planXTicks({ count: N, today: todayTick, todayIsNow, pxPerDay: plotWidth / Math.max(N - 1, 1) });
   const verdict = expectedV == null
     ? "sem renda cadastrada para prever"
     : spentV < expectedV ? "abaixo do previsto" : spentV > expectedV ? "acima do previsto" : "no previsto";
@@ -102,7 +108,7 @@ function RhythmChart({ vm, tone, expectedSeries }) {
     <div ref={ref} style={{ position: "relative", width: "100%", height }} data-testid="rhythm-chart" data-tone={tone.name} role="img" aria-label={expectedV == null ? `${label}; ${verdict}` : label}>
       <ComposedChart width={width} height={height} data={data} margin={{ top: plan.margins.top, right: plan.margins.right, bottom: 0, left: plan.margins.left }}>
         <CartesianGrid strokeDasharray="3 3" stroke={T.border} vertical={false} />
-        <XAxis dataKey="dia" type="number" domain={[1, Math.max(N, 2)]} ticks={xTicks} height={CHART.xAxisHeight} tick={{ ...G, fontSize: 11, fill: T.inkLight }} tickLine={false} axisLine={false} tickFormatter={(v) => (todayIsNow && v === todayTick ? "hoje" : String(v))} />
+        <XAxis dataKey="dia" type="number" domain={[1, Math.max(N, 2)]} ticks={xTicks} interval={0} height={CHART.xAxisHeight} tick={{ ...G, fontSize: 11, fill: T.inkLight }} tickLine={false} axisLine={false} tickFormatter={(v) => (todayIsNow && v === todayTick ? "hoje" : String(v))} />
         <YAxis type="number" domain={[plan.yMin, plan.yMax]} ticks={plan.ticks} width={CHART.yAxisWidth} tick={{ ...MONEY, fontSize: 11, fill: T.inkLight }} tickLine={false} axisLine={false} tickFormatter={(v) => fmtAxisBR(v, money.symbol)} />
         <Tooltip content={<RhythmTooltipV4 currency={money.currency} />} />
         {todayIsNow && spentV != null ? <ReferenceLine segment={[{ x: todayTick, y: spentV }, { x: todayTick, y: plan.yMin }]} stroke={T.inkLight} strokeDasharray="1 3" strokeWidth={1} /> : null}

@@ -22,16 +22,8 @@ export function bandForWidth(width) {
   return "one";
 }
 
-/**
- * Ordem dos blocos NO DOM (Tab e leitor de tela seguem a ordem visual; nada de CSS `order`).
- * one: prancha do celular (faturas, para onde foi, transações; ritmo e próximos, que ela não mostra, depois).
- * wide: linha de cima, depois a de baixo. two: duas colunas independentes.
- */
-export function cellOrder(band) {
-  if (band === "one") return ["invoices", "where", "recent", "rhythm", "upcoming"];
-  if (band === "wide") return ["rhythm", "where", "recent", "invoices", "upcoming"];
-  return { main: ["rhythm", "recent"], side: ["where", "invoices", "upcoming"] };
-}
+/** Ordem visual em uma coluna (prancha do celular: faturas, para onde foi, transações; ritmo e próximos, que ela não mostra, depois). */
+const ONE_ORDER = { invoices: 1, where: 2, recent: 3, rhythm: 4, upcoming: 5 };
 
 const WIDE_TOP = {
   rhythm: { gridColumn: "1 / 9", gridRow: "1" },
@@ -65,11 +57,16 @@ export function gridStyles(band, present = CELLS) {
     alignItems: band === "wide" ? "stretch" : "start",
     minWidth: 0,
   };
-  /** Só a faixa de duas colunas tem colunas (empilhadas, independentes). */
-  const col = { display: "flex", flexDirection: "column", gap: GAP, minWidth: 0 };
+  /**
+   * O DOM é o MESMO em toda faixa (nenhum card remonta ao trocar de faixa): duas colunas (principal e lateral)
+   * com as células dentro. Só a faixa de duas colunas as empilha; nas outras elas somem da árvore de layout
+   * (`display: contents`, como no protótipo) e as células são posicionadas direto na grade.
+   */
+  const col = band === "two" ? { display: "flex", flexDirection: "column", gap: GAP, minWidth: 0 } : { display: "contents" };
   const bottom = wideBottom(present);
   const cell = (key) => {
     const base = { display: "grid", gridTemplateColumns: "minmax(0, 1fr)", minWidth: 0, position: "relative", zIndex: 1 };
+    if (band === "one") return { ...base, order: ONE_ORDER[key] };
     if (band === "wide") return { ...base, ...(WIDE_TOP[key] ?? bottom[key]) };
     return base;
   };

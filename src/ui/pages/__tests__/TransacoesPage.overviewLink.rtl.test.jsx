@@ -40,6 +40,7 @@ vi.mock("../../../api/transactions", () => ({
    deep link. O nome que o BACKEND guarda é a `system_key` ("leisure_entertainment"); "Lazer e
    entretenimento" é só o rótulo exibido e o servidor não o reconhece em `category=`. */
 const LEISURE_ID = "b30276df-06b6-44d6-8056-1ea199dde7f4";
+const TRANSPORT_ID = "6a9d1c52-1f3e-4b7a-8c2d-9e0f1a2b3c4d";
 const getCategoryCatalogMock = vi.fn();
 vi.mock("../../../api/tags", () => ({ getCategoryCatalog: (...a) => getCategoryCatalogMock(...a) }));
 const TAG_CATALOG = { rows: [], loading: false, error: "" };
@@ -62,7 +63,8 @@ beforeEach(() => {
   getCategoryCatalogMock.mockResolvedValue({
     categories: [
       { id: LEISURE_ID, label: "Lazer e entretenimento", system_key: "leisure_entertainment", icon_key: "party-popper", details: [] },
-      { id: "cat-transp", label: "Transporte", system_key: "transport", icon_key: "car", details: [] },
+      { id: TRANSPORT_ID, label: "Transporte", system_key: "transport", icon_key: "car", details: [] },
+      { id: "3f1e7a90-5b2c-4d68-9a0e-7c4b1d2e8f55", label: "Saúde", system_key: "health", icon_key: "heart", details: [] },
     ],
   });
   getSummaryMock.mockResolvedValue({ total_income: 0, total_expenses: 0, total_refunds: 0, balance: 0 });
@@ -118,5 +120,46 @@ describe("<TransacoesPage> — 'Ver lançamentos' da Visão Geral (BUG-01)", () 
     expect(q.category).toEqual(["leisure_entertainment"]);
     expect(q.tag_id).toBeUndefined();
     expect(q).toMatchObject({ date_start: "2026-11-01", date_end: "2026-11-28" });
+  });
+
+  it("várias categorias no link (ids separados por vírgula): o filtro múltiplo leva todas à consulta", async () => {
+    mockSearch = { fc_category: `${LEISURE_ID},${TRANSPORT_ID}`, ...period };
+    renderPage();
+    const q = await settledQuery();
+    expect([...q.category].sort()).toEqual(["leisure_entertainment", "transport"]);
+    expect(q).toMatchObject({ date_start: "2026-11-01", date_end: "2026-11-28" });
+  });
+
+  it("várias categorias: parte que não está no catálogo é descartada (nada cru vai para o filtro)", async () => {
+    mockSearch = { fc_category: `${LEISURE_ID},9b1c2d3e-0000-4000-8000-00000000dead`, ...period };
+    renderPage();
+    const q = await settledQuery();
+    expect(q.category).toEqual(["leisure_entertainment"]);
+    expect(q.tag_id).toBeUndefined();
+  });
+
+  it("nome único COM vírgula não é separado: segue o caminho antigo por nome", async () => {
+    mockSearch = { fc_category: "Casa, mercado e feira", ...period };
+    renderPage();
+    const q = await settledQuery();
+    expect([].concat(q.category ?? q.tag_id)).toEqual(["Casa, mercado e feira"]);
+  });
+
+  it("só separa por vírgula quando TODAS as partes são ids: id + nome fica como um valor só", async () => {
+    mockSearch = { fc_category: `${LEISURE_ID},Transporte`, ...period };
+    renderPage();
+    const q = await settledQuery();
+    expect([].concat(q.category ?? [], q.tag_id ?? [])).toEqual([`${LEISURE_ID},Transporte`]);
+  });
+
+  it("várias categorias e NENHUMA no catálogo: o link é ignorado, sem filtro de categoria, e a URL é limpa", async () => {
+    mockSearch = { fc_category: "9b1c2d3e-0000-4000-8000-00000000dead,9b1c2d3e-0000-4000-8000-00000000beef", ...period };
+    renderPage();
+    await waitFor(() => expect(getCategoryCatalogMock).toHaveBeenCalled());
+    await waitFor(() => expect(mockSearch.fc_category).toBeUndefined());
+    await new Promise((r) => setTimeout(r, 100));
+    const q = listTransactionsMock.mock.calls.at(-1)[0];
+    expect(q.category).toBeUndefined();
+    expect(q.tag_id).toBeUndefined();
   });
 });

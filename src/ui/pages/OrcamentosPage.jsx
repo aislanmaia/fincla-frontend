@@ -99,20 +99,37 @@ export function OrcamentosPage({
     refreshKey: transactionsRefreshToken,
   });
 
+  // "Criar orçamento para X" (detalhe do aviso): `fc_add=1` + `fc_category=<id da categoria>` abre a criação já com ela escolhida.
+  const [preselectTag, setPreselectTag] = useState(null);
   useEffect(() => {
     if (urlSearch[FC.ADD] !== "1") return;
     resetEditForm();
     setShowEdit(false);
     setShowAdd(true);
+    const wanted = String(urlSearch[FC.CATEGORY] ?? "").trim();
+    if (wanted) setPreselectTag(wanted);
     navigate({
       replace: true,
       search: (prev) => {
         const next = { ...prev };
         delete next[FC.ADD];
+        delete next[FC.CATEGORY];
         return next;
       },
     });
   }, [urlSearch[FC.ADD], navigate]);
+  useEffect(() => {
+    if (!preselectTag || !shouldUseRealData) return;
+    const choice = budgetsData.choices.find((c) => c.id === preselectTag);
+    if (choice) {
+      setAddSelId(choice.id);
+      setAddLimStr(String(choice.suggestedLimit || ""));
+      setPreselectTag(null);
+    } else if (budgetsData.data) {
+      // Lido e a categoria não está entre as que aceitam orçamento novo (já tem um): fica a escolha manual.
+      setPreselectTag(null);
+    }
+  }, [preselectTag, budgetsData.choices, budgetsData.data, shouldUseRealData]);
 
   const MONTHS_FULL = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
   const currentMonth = new Date().getMonth();

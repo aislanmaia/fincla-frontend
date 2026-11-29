@@ -2,7 +2,7 @@
 
 import React from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setupServer } from "msw/node";
 import { http, HttpResponse } from "msw";
 import { DashboardPage } from "../DashboardPage.jsx";
@@ -119,14 +119,61 @@ describe("grade da Visão Geral", () => {
     expect(lists[2]).toEqual(lists[0]);
   });
 
-  it("390: ordem no DOM (e portanto Tab e leitor de tela) = ordem visual da prancha do celular", async () => {
+  it("390: ordem visual da prancha do celular (faturas, para onde foi, transações, ritmo, próximos)", async () => {
     await renderAt(390, WITH_INV);
-    expect(cellKeys()).toEqual(["invoices", "where", "recent", "rhythm", "upcoming"]);
+    const visual = [...document.querySelectorAll("[data-dash-cell]")]
+      .sort((x, y) => Number(x.style.order) - Number(y.style.order))
+      .map((e) => e.dataset.dashCell);
+    expect(visual).toEqual(["invoices", "where", "recent", "rhythm", "upcoming"]);
   });
 
-  it("telas largas: ordem no DOM = ordem visual (linha de cima, depois a de baixo)", async () => {
-    await renderAt(1700, WITH_INV);
-    expect(cellKeys()).toEqual(["rhythm", "where", "recent", "invoices", "upcoming"]);
+  it("a estrutura de nós é a mesma em toda faixa (colunas principal e lateral sempre presentes, mesmas células)", async () => {
+    const shapes = [];
+    for (const w of [390, 1164, 1700]) {
+      const root = await renderAt(w, WITH_INV);
+      const col = (n) => [...root.querySelector(`[data-dash-col=${n}]`).querySelectorAll("[data-dash-cell]")].map((e) => e.dataset.dashCell);
+      shapes.push([col("main"), col("side")]);
+      cleanup();
+    }
+    expect(shapes[0]).toEqual([["rhythm", "recent"], ["where", "invoices", "upcoming"]]);
+    expect(shapes[1]).toEqual(shapes[0]);
+    expect(shapes[2]).toEqual(shapes[0]);
+  });
+
+  const CARD2 = { id: 8, description: "Loja", brand: "Master", last4: "1111", currency: "BRL" };
+  const FAT2 = {
+    7: { "2026-04": { month: "2026-04", due_date: "2026-04-20", closing_date: "2026-04-10", status: "closed", total_amount: { amount: "10.00", currency: "BRL" } } },
+    8: { "2026-04": { month: "2026-04", due_date: "2026-04-22", closing_date: "2026-04-12", status: "closed", total_amount: { amount: "20.00", currency: "BRL" } } },
+  };
+  const MANY = ["17", "18", "19", "20", "21"].map((d) => proj(`s${d}`, `2026-04-${d}`, `Conta ${d}`, "10.00"));
+  const resize = async (w) => {
+    contentWidth = w;
+    await act(async () => observers.forEach((o) => o.cb([])));
+  };
+
+  it("trocar de faixa não remonta os cards: detalhes de 'Para onde foi', 'Ver mais' dos próximos e a fatura selecionada continuam como estavam", async () => {
+    const root = await renderAt(1164, {}, MANY, { cards: [CARD, CARD2], closedInvoices: FAT2 });
+    await screen.findByTestId("invoices-card");
+    const where = screen.getByTestId("where-it-went");
+    const upcoming = screen.getByTestId("upcoming-14-days");
+    const invoices = screen.getByTestId("invoices-card");
+    fireEvent.click(await within(where).findByRole("button", { name: "Detalhes" }));
+    await screen.findByTestId("where-details-backdrop");
+    fireEvent.click(within(upcoming).getByRole("button", { name: /Ver mais/ }));
+    expect(within(upcoming).getAllByTestId("upcoming-row")).toHaveLength(5);
+    fireEvent.click(within(invoices).getAllByRole("tab")[1]);
+    expect(within(invoices).getAllByRole("tab")[1]).toHaveAttribute("aria-selected", "true");
+
+    for (const [w, band] of [[1700, "wide"], [900, "one"], [1164, "two"]]) {
+      await resize(w);
+      expect(root.getAttribute("data-layout")).toBe(band);
+      expect(screen.getByTestId("where-it-went")).toBe(where);
+      expect(screen.getByTestId("upcoming-14-days")).toBe(upcoming);
+      expect(screen.getByTestId("invoices-card")).toBe(invoices);
+      expect(screen.getByTestId("where-details-backdrop")).toBeInTheDocument();
+      expect(within(upcoming).getAllByTestId("upcoming-row")).toHaveLength(5);
+      expect(within(invoices).getAllByRole("tab")[1]).toHaveAttribute("aria-selected", "true");
+    }
   });
 
   it("duas colunas: principal (ritmo, transações) e lateral (para onde foi, faturas, próximos), nessa ordem", async () => {
@@ -146,7 +193,7 @@ describe("grade da Visão Geral", () => {
 
   it("projeção vazia + faturas sem conteúdo (API vazia): sem células, sem coluna reservada em larga e em duas colunas", async () => {
     await renderAt(1700, {}, [], { invoices: {} });
-    expect(cellKeys()).toEqual(["rhythm", "where", "recent"]);
+    expect(cellKeys()).toEqual(["rhythm", "recent", "where"]);
     expect(col("recent")).toBe("1 / 13");
     expect(screen.queryByTestId("upcoming-14-days")).toBeNull();
     cleanup();
@@ -162,14 +209,14 @@ describe("grade da Visão Geral", () => {
   it("API com faturas e com próximos: as cinco células, 5+4+3 embaixo (sem slot, pelo hasContent de cada card)", async () => {
     await renderAt(1700, {}, WITH_UPCOMING, { cards: [CARD], closedInvoices: FATURA });
     await screen.findByTestId("invoices-slot");
-    expect(cellKeys()).toEqual(["rhythm", "where", "recent", "invoices", "upcoming"]);
+    expect(cellKeys()).toEqual(["rhythm", "recent", "where", "invoices", "upcoming"]);
     expect([col("recent"), col("invoices"), col("upcoming")]).toEqual(["1 / 6", "6 / 10", "10 / 13"]);
   });
 
   it("API sem cartões e sem próximos: nenhuma célula extra, transações nas 12 colunas (larga) e lateral só com 'Para onde foi' (duas colunas)", async () => {
     await renderAt(1700, {}, [], { cards: [] });
     expect(screen.queryByTestId("invoices-slot")).toBeNull();
-    expect(cellKeys()).toEqual(["rhythm", "where", "recent"]);
+    expect(cellKeys()).toEqual(["rhythm", "recent", "where"]);
     expect(col("recent")).toBe("1 / 13");
     cleanup();
     const root = await renderAt(1164, {}, [], { cards: [] });

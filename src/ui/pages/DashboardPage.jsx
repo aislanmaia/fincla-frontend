@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useState } from "react";
-import { bandForWidth, cellOrder, gridStyles } from "../features/dashboard/dashboardLayout.js";
+import { bandForWidth, gridStyles } from "../features/dashboard/dashboardLayout.js";
 import { useDashboardModel } from "../features/dashboard/useDashboardModel.js";
 import { DashboardAlerts } from "../features/dashboard/DashboardAlerts.jsx";
 import { MainCard } from "../features/dashboard/MainCard.jsx";
@@ -35,7 +35,8 @@ export function DashboardPage({
   const { mounted, isMobile } = stateCtrl;
   const [pageRef, band] = useContentBand();
   const upcomingData = useUpcomingRecurrences({ organizationId, refreshKey: transactionsRefreshToken });
-  const model = useDashboardModel({ organizationId, declaredMonthlyIncome, transactionsRefreshToken });
+  const model = useDashboardModel({ organizationId, declaredMonthlyIncome, transactionsRefreshToken, isMobile });
+
   const anim = (d = 0) => ({
     opacity: mounted ? 1 : 0,
     transform: mounted ? "translateY(0)" : "translateY(12px)",
@@ -60,7 +61,6 @@ export function DashboardPage({
   const g = gridStyles(band, present);
   const delay = { rhythm: 0.14, where: 0.14, invoices: 0.16, recent: 0.18, upcoming: 0.18 };
   const cell = (k) => (nodes[k] ? <Cell key={k} k={k} g={g} style={anim(delay[k])}>{nodes[k]}</Cell> : null);
-  const order = cellOrder(band);
 
   if (model.showEmptyState) return <DashboardEmptyState vm={vm} />;
 
@@ -77,14 +77,8 @@ export function DashboardPage({
       </div>
 
       <div data-dash-grid style={g.root}>
-        {band === "two" ? (
-          <>
-            <div data-dash-col="main" style={g.col}>{order.main.map(cell)}</div>
-            <div data-dash-col="side" style={g.col}>{order.side.map(cell)}</div>
-          </>
-        ) : (
-          order.map(cell)
-        )}
+        <div data-dash-col="main" style={g.col}>{["rhythm", "recent"].map(cell)}</div>
+        <div data-dash-col="side" style={g.col}>{["where", "invoices", "upcoming"].map(cell)}</div>
       </div>
     </div>
   );
