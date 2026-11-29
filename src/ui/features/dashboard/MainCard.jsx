@@ -219,6 +219,18 @@ export function PeriodStats({ vm, skeleton = false, enter = false }) {
  */
 function IncomeBar({ vm, skeleton = false, enter = false }) {
   const { fmtAbs, exp, totalsKnown, monthlyIncome, pace, paceTone, periodInOneMonth, onNav } = vm;
+  // Sessão ainda carregando: a renda declarada não chegou, então nem o convite nem a barra se sabem — esqueleto da barra.
+  if (skeleton && vm.sessionPending) {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ ...G, display: "flex", alignItems: "center", gap: 6, fontSize: 14, flexWrap: "wrap" }}>
+          <span><SkelText sample="0.000,00 de 0.000,00 da sua renda" /></span>
+          <span style={{ width: 20, height: 20 }} />
+        </div>
+        <div style={{ position: "relative", height: 10, borderRadius: 999, background: T.grayLight }} />
+      </div>
+    );
+  }
   if (monthlyIncome === null || monthlyIncome <= 0) {
     return (
       <div data-testid="overview-income-invite" style={{ ...G, fontSize: 14, color: T.inkMid }}>

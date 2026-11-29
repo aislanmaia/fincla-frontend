@@ -17,9 +17,10 @@ const REMOUNT_WINDOW_MS = 600;
  *  - "enter":    dado na tela que acabou de substituir o esqueleto (entra com fade).
  */
 export function useSkeletonGate(loading, key) {
-  // `key` nomeia a seção: se ela remonta em menos de 600 ms com o esqueleto já visível, não volta ao "blank".
+  // `key` nomeia a seção: se ela remonta em menos de 600 ms com o esqueleto já visível (ou com a instância antiga
+  // ainda montada: o React renderiza a nova ANTES de desmontar a antiga), não volta ao "blank".
   const inherited = loading && key ? alive.get(key) : undefined;
-  const resume = inherited && inherited.leftAt !== null && performance.now() - inherited.leftAt < REMOUNT_WINDOW_MS ? inherited : null;
+  const resume = inherited && (inherited.leftAt === null || performance.now() - inherited.leftAt < REMOUNT_WINDOW_MS) ? inherited : null;
   const [phase, setPhase] = useState(loading ? (resume ? "skeleton" : "blank") : "content");
   const shownAtRef = useRef(resume ? resume.since : null);
   const phaseRef = useRef(phase);

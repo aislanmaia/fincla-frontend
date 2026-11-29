@@ -31,18 +31,31 @@ function Box({ skeleton, h }) {
 }
 
 describe("useSectionHeight: do tamanho do esqueleto ao tamanho real, sem salto", () => {
-  it("anima a altura do contêiner de 293 px (esqueleto) a 350 px (real) em 240 ms e solta o estilo no fim", () => {
+  it("anima a altura do contêiner de 293 px (esqueleto) a 350 px (real) em 271 ms (0,21 px/ms) e solta o estilo no fim", () => {
     const { rerender, getByTestId } = render(<Box skeleton h={293} />);
     rerender(<Box skeleton={false} h={350} />);
     const box = getByTestId("box");
-    expect(box.style.transition).toContain("height 240ms");
+    // 57 px de diferença: a duração acompanha a diferença (≈ 0,21 px/ms) para nenhum quadro andar mais que 8 px
+    expect(box.style.transition).toContain("height 271ms");
     expect(box.style.transition).toContain("cubic-bezier(.32,.72,0,1)");
     expect(box.style.height).toBe("350px");
     expect(box.style.overflow).toBe("hidden");
-    act(() => { vi.advanceTimersByTime(300); });
+    act(() => { vi.advanceTimersByTime(400); });
     expect(box.style.height).toBe("");
     expect(box.style.transition).toBe("");
     expect(box.style.overflow).toBe("");
+  });
+
+  it("diferença pequena: 240 ms; diferença grande: mais devagar, no máximo 600 ms", () => {
+    const run = (from, to) => {
+      cleanup();
+      const r = render(<Box skeleton h={from} />);
+      r.rerender(<Box skeleton={false} h={to} />);
+      return r.getByTestId("box").style.transition;
+    };
+    expect(run(300, 320)).toContain("height 240ms");
+    expect(run(300, 400)).toContain("height 476ms");
+    expect(run(100, 900)).toContain("height 600ms");
   });
 
   it("começa do tamanho do esqueleto: a altura inicial escrita é a do esqueleto", () => {
@@ -79,7 +92,7 @@ describe("useSectionHeight: do tamanho do esqueleto ao tamanho real, sem salto",
   it("guarda a altura final medida, por largura, e o esqueleto seguinte usa essa altura como mínimo", () => {
     const { rerender, getByTestId, unmount } = render(<Box skeleton h={293} />);
     rerender(<Box skeleton={false} h={350} />);
-    act(() => { vi.advanceTimersByTime(300); });
+    act(() => { vi.advanceTimersByTime(400); });
     expect(readHeight("o1", `box:${widthBucket()}`)).toBe(350);
     unmount();
     render(<Box skeleton h={100} />);

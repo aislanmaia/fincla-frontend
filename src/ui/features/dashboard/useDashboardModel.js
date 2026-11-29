@@ -554,7 +554,7 @@ export function useDashboardModel({
     showNeutralLiveHero, refetch, envelope, measuresAgainstDeclared,
     projectedExpenseByDay, rhythmSafe, day, timePct, spendPct,
     mood, periodBadge, kpiPeriodPhrase,
-    balance, showEmptyState, shapeOrgId: organizationId ?? readStoredActiveOrg(), sections, retry, isRefreshing, dimStyle, labelRange,
+    balance, showEmptyState, shapeOrgId: organizationId ?? readStoredActiveOrg(), sections, sessionPending: !organizationId && !sessionSettled, retry, isRefreshing, dimStyle, labelRange,
     // #369
     now, todayYmd, greeting, signals, accountBalances, reloadAccounts: accountsData.reload, balanceNegative, monthlyIncome, totalsKnown,
     periodHasToday, periodInOneMonth, pace, paceTone, statement, verdict, tone, statementMonth,

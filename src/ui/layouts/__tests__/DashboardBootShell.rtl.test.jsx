@@ -40,6 +40,12 @@ describe("casca da sessão na Visão Geral", () => {
     expect(page.textContent).not.toMatch(/Nenhuma|Ainda sem lançamentos|—/);
   });
 
+  it("a barra da renda é esqueleto (a renda declarada ainda não chegou): nada de 'Informe sua renda'", () => {
+    render(<DashboardBootShell isMobile={false} />);
+    expect(screen.queryByTestId("overview-income-invite")).toBeNull();
+    expect(screen.queryByText(/Informe sua renda/)).toBeNull();
+  });
+
   it("no celular não há sidebar fixa, e o esqueleto continua", () => {
     render(<DashboardBootShell isMobile />);
     expect(screen.queryByRole("button", { name: /Relatórios/ })).toBeNull();

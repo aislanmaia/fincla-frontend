@@ -70,6 +70,14 @@ describe("useSkeletonGate: a seção que remonta no meio da carga continua em es
     expect(second.result.current).toBe("skeleton");
   });
 
+  it("a nova instância monta ANTES de a antiga sair (ordem do React): também continua em esqueleto", () => {
+    const first = renderHook(() => useSkeletonGate(true, "sec-c"));
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(first.result.current).toBe("skeleton");
+    const second = renderHook(() => useSkeletonGate(true, "sec-c")); // a antiga ainda está montada
+    expect(second.result.current).toBe("skeleton");
+  });
+
   it("depois de 600 ms sem esqueleto na tela, recomeça do 'blank'", () => {
     const first = renderHook(() => useSkeletonGate(true, "sec-b"));
     act(() => { vi.advanceTimersByTime(200); });

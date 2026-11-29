@@ -1,7 +1,10 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { readHeight, widthBucket, writeHeight } from "./dashboardShape.js";
 
-const MORPH_MS = 240;
+const MORPH_MIN_MS = 240;
+const MORPH_MAX_MS = 600;
+/** Velocidade média máxima (px/ms): com a curva do PLANO (pico ≈ 2,25× a média) nenhum quadro anda mais que ~8 px. */
+const MORPH_PX_PER_MS = 0.21;
 /** A curva do PLANO (`--mo-panel-ease`), a mesma de gavetas e folhas. */
 const MORPH_EASE = "cubic-bezier(.32,.72,0,1)";
 
@@ -12,7 +15,7 @@ const prefersReducedMotion = () =>
  * Altura de uma seção entre o esqueleto e o dado:
  *  1. lembra a altura FINAL medida (por organização e largura de tela) e o esqueleto seguinte usa como mínimo;
  *  2. sem medida guardada, quando o dado chega maior ou menor que o esqueleto, a altura do contêiner anima do
- *     tamanho do esqueleto ao real em 240 ms (o que está abaixo desliza em vez de pular); com reduced-motion, sem animação.
+ *     tamanho do esqueleto ao real (240 ms; mais devagar quanto maior a diferença, até 600 ms) (o que está abaixo desliza em vez de pular); com reduced-motion, sem animação.
  * `sentinel` vai dentro do Card (`display: none`); o Card é o pai dele. `skeleton` = a seção está desenhando o esqueleto.
  */
 export function useSectionHeight(orgId, name, { skeleton }) {
@@ -50,7 +53,8 @@ export function useSectionHeight(orgId, name, { skeleton }) {
         el.style.overflow = "hidden";
         el.style.height = `${Math.round(from)}px`;
         void el.offsetHeight; // fixa o ponto de partida antes de ligar a transição
-        el.style.transition = `height ${MORPH_MS}ms ${MORPH_EASE}`;
+        const ms = Math.round(Math.min(MORPH_MAX_MS, Math.max(MORPH_MIN_MS, Math.abs(natural - from) / MORPH_PX_PER_MS)));
+        el.style.transition = `height ${ms}ms ${MORPH_EASE}`;
         el.style.height = `${Math.round(natural)}px`;
         timer.current = window.setTimeout(() => {
           el.style.height = "";
@@ -58,7 +62,7 @@ export function useSectionHeight(orgId, name, { skeleton }) {
           el.style.overflow = "";
           morphing.current = false;
           persist(el);
-        }, MORPH_MS + 40);
+        }, ms + 40);
         return;
       }
     }
