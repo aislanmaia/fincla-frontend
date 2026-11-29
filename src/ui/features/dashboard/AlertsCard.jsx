@@ -6,40 +6,49 @@ import { AlertsDrawer, Headline, LevelChip } from "./AlertsDrawer.jsx";
 import {
   CARD_MAX_LINES,
   actionableAlerts,
+  cardLineEntries,
   hiddenText,
   isAllClear,
   onTrackSummary,
-  POSITIVE_ID,
-  positiveHasDetail,
   positiveText,
-  RHYTHM_ID,
-  SUMMARY_ID,
   rhythmLine,
   todayLabel,
 } from "./overviewAlertsView.js";
 
 const LINE_STYLE = { borderTop: `1px solid ${T.grayLight}` };
 // O alvo do toque ocupa a linha e passa 8 px para os lados (a largura do texto não muda).
-const LINE_TARGET_STYLE = { display: "flex", alignItems: "center", gap: 12, padding: "8px", margin: "0 -8px", cursor: "pointer" };
+const LINE_BUTTON_STYLE = {
+  ...G, display: "flex", alignItems: "center", gap: 12, boxSizing: "border-box", width: "calc(100% + 16px)", margin: "0 -8px", padding: "8px",
+  border: "none", background: "none", cursor: "pointer", textAlign: "left", color: "inherit", fontSize: "inherit",
+};
 
 /**
- * Uma linha do card. Tocar nela abre o detalhe do aviso (`alertId`) na gaveta; as que não são um aviso
- * (o ritmo, o positivo, o resumo do Em dia) abrem a lista. Sem botões: o toque é da linha inteira.
+ * Uma linha do card: um <button> (nome = o texto da linha; Enter e Espaço nativos) que abre o detalhe dela
+ * (`alertId`) na gaveta; a que não tem detalhe (`null`) abre a lista. O toque é da linha inteira e o `press` é por linha.
  */
 function CardLine({ alertId = null, onOpenAlert, children }) {
   return (
-    <li data-testid="alerts-line" style={LINE_STYLE} onClick={(e) => { e.stopPropagation(); onOpenAlert(alertId); }}>
-      <div className="fincla-press" style={LINE_TARGET_STYLE}>{children}</div>
+    <li style={LINE_STYLE}>
+      <button
+        type="button"
+        data-testid="alerts-line"
+        className="fincla-press"
+        style={LINE_BUTTON_STYLE}
+        onClick={(e) => { e.stopPropagation(); onOpenAlert(alertId); }}
+      >
+        {children}
+      </button>
     </li>
   );
 }
 
 /**
- * Avisos de hoje DENTRO do card principal (coluna da direita, abaixo da barra da renda):
- * a linha do ritmo primeiro, depois até 3 de Urgente/Atenção na ordem do servidor e UMA linha
- * resumo do "Em dia". O bloco inteiro é clicável: com UMA linha só abre o detalhe dela (decisão 18), com 2 ou
- * mais abre a LISTA completa. Toda linha é tocável e abre o próprio detalhe na mesma gaveta (as "Bom" também).
- * Sem avisos o positivo é o conteúdo.
+ * Avisos de hoje DENTRO do card principal (coluna da direita, abaixo da barra da renda): até 3 de Urgente/Atenção
+ * na ordem do servidor, o ritmo na posição do nível dele (Urgente → Atenção → Bom) e UMA linha resumo do "Em dia".
+ * Com UMA linha só (contando as "Bom") o card e "Ver detalhes" abrem direto o detalhe dela (decisão 18); com 2 ou
+ * mais abrem a LISTA completa. Toda linha é um botão e abre o próprio detalhe na mesma gaveta (as "Bom" também).
+ * O card em si não é um botão (nada interativo dentro de outro): o clique no espaço vazio é só do mouse, e o
+ * teclado usa as linhas e o rodapé. Sem avisos o positivo é o conteúdo.
  */
 export function AlertsBlock({ vm }) {
   const { organizationId, signals, isMobile, onNav, onNewTx, appliedRange, todayYmd, periodHasToday, pace, exp, paceTone, totalsKnown, fmtAbs, monthlyIncome } = vm;
@@ -63,26 +72,15 @@ export function AlertsBlock({ vm }) {
   const periodEnded = Boolean(appliedRange?.end) && !isCurrentMonthRunning;
 
   const open = (alertId = null) => setDrawer({ open: true, alertId });
-  // As linhas do card, na ordem da tela, cada uma com o detalhe que abre (`null` = não tem detalhe).
-  // Decisão 18: com UMA linha só (contando as "Bom"), o card e "Ver detalhes" abrem direto o detalhe dela;
-  // com 2 ou mais, abrem a lista.
-  const lineIds = [
-    ...(rhythm ? [RHYTHM_ID] : []),
-    ...(allClear ? [positiveHasDetail(response) ? POSITIVE_ID : null] : []),
-    ...shown.map((a) => a.id),
-    ...(summary ? [SUMMARY_ID] : []),
-  ];
-  const single = lineIds.length === 1;
-  const openCard = () => open(single ? lineIds[0] : null);
+  const entries = cardLineEntries(response, { rhythm, shown, summary });
+  const single = entries.length === 1;
+  const openCard = () => open(single ? entries[0].alertId : null);
 
   return (
     <>
       <div
         data-testid="alerts-card"
-        role="button"
-        tabIndex={0}
         onClick={openCard}
-        onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openCard(); } }}
         style={{ display: "flex", flexDirection: "column", gap: 6, cursor: "pointer", minWidth: 0 }}
       >
         {periodEnded ? (
@@ -93,36 +91,26 @@ export function AlertsBlock({ vm }) {
           </div>
         ) : null}
         <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-          {rhythm ? (
-            <CardLine alertId={RHYTHM_ID} onOpenAlert={open}>
-              <LevelChip level={rhythm.level} />
-              <Headline parts={rhythm.parts} />
-            </CardLine>
-          ) : null}
-          {allClear ? (
-            <CardLine alertId={positiveHasDetail(response) ? POSITIVE_ID : null} onOpenAlert={open}>
-              <LevelChip level="on_track" />
-              <span data-testid="alerts-positive" style={{ ...G, fontSize: 14, color: T.ink }}>{positiveText(response)}</span>
-            </CardLine>
-          ) : null}
-          {shown.map((alert) => (
-            <CardLine key={alert.id} alertId={alert.id} onOpenAlert={open}>
-              <LevelChip level={alert.level} />
-              <Headline alert={alert} />
+          {entries.map((entry) => (
+            <CardLine key={entry.alertId ?? entry.kind} alertId={entry.alertId} onOpenAlert={open}>
+              <LevelChip level={entry.level} />
+              {entry.kind === "rhythm" ? <Headline parts={rhythm.parts} /> : null}
+              {entry.kind === "positive" ? <span data-testid="alerts-positive" style={{ ...G, fontSize: 14, color: T.ink }}>{positiveText(response)}</span> : null}
+              {entry.kind === "alert" ? <Headline alert={entry.alert} /> : null}
+              {entry.kind === "summary" ? <Headline parts={summary} /> : null}
             </CardLine>
           ))}
-          {summary ? (
-            <CardLine alertId={SUMMARY_ID} onOpenAlert={open}>
-              <LevelChip level="on_track" />
-              <Headline parts={summary} />
-            </CardLine>
-          ) : null}
         </ul>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
           <span data-testid="alerts-more" style={{ ...G, fontSize: 12, color: T.inkLight }}>{hiddenText(hidden)}</span>
-          <span style={{ ...G, display: "inline-flex", alignItems: "center", gap: 2, fontSize: 13, fontWeight: 600, color: T.blue }}>
+          <button
+            type="button"
+            className="fincla-press"
+            onClick={(e) => { e.stopPropagation(); openCard(); }}
+            style={{ ...G, display: "inline-flex", alignItems: "center", gap: 2, margin: "0 -8px 0 0", padding: "4px 8px", border: "none", background: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: T.blue }}
+          >
             {single ? "Ver detalhes" : "Ver todos os avisos"} <ChevronRight size={14} aria-hidden />
-          </span>
+          </button>
         </div>
       </div>
       {drawer.open ? (

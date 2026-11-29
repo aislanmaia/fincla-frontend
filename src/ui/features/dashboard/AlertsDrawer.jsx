@@ -49,8 +49,9 @@ export function Headline({ alert, parts = null, fontSize = 14 }) {
 const GROUP_HEADING = { ...G, margin: 0, fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: T.inkLight };
 
 /**
- * Lista por nível (final-avisos): Urgente, Atenção e Em dia (sempre). Só a linha de um aviso com
- * detalhe é tocável; as outras (o ritmo e o positivo do card) são só leitura. Sem botões dentro das linhas.
+ * Lista por nível (final-avisos): Urgente, Atenção e Em dia (este só quando tem item). Toda linha com detalhe é
+ * tocável (os avisos, o ritmo e o positivo com orçamentos); só o positivo neutro ("Nada pede atenção hoje") é leitura.
+ * Sem botões dentro das linhas: a linha inteira é o alvo.
  */
 function AlertsList({ groups, onOpen, showHint }) {
   return (
@@ -61,9 +62,6 @@ function AlertsList({ groups, onOpen, showHint }) {
           <h3 style={GROUP_HEADING}>
             {group.heading} · {group.items.length}
           </h3>
-          {group.items.length === 0 ? (
-            <div data-testid="alerts-group-empty" style={{ ...G, fontSize: 14, color: T.inkLight }}>Nenhum ponto em dia por enquanto</div>
-          ) : (
             <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
               {group.items.map((item) => {
                 const openable = item.alertId !== null;
@@ -90,7 +88,6 @@ function AlertsList({ groups, onOpen, showHint }) {
                 );
               })}
             </ul>
-          )}
         </section>
       ))}
     </div>
@@ -412,8 +409,9 @@ function AlertDetail({ alert, month, isMobile, actionsReady, onAdjustBudget, onR
  * prancha); no celular, a folha que sobe de baixo (`BottomSheet`). Esc fecha, o foco fica preso dentro
  * e volta ao card ao fechar (as duas primitivas já cuidam disso).
  *
- * `alertId` = aviso aberto no detalhe (`null` = a lista). `rhythm` = a linha do ritmo do card (entra no
- * nível dela, sem detalhe). `onNewTx` abre o lançamento (a ação "Registrar receita" do aviso de falta de receita).
+ * `alertId` = o que está aberto no detalhe (`null` = a lista): o id de um aviso do servidor ou um dos três
+ * detalhes montados no FE ("rhythm", "positive", "ontrack_summary"). `rhythm` = a linha do ritmo do card (entra no
+ * nível dela e abre o detalhe do ritmo). `onNewTx` abre o lançamento (a ação "Registrar receita" do aviso de falta de receita).
  */
 export function AlertsDrawer({ response, organizationId = null, alertId, isMobile, rhythm = null, onSelect, onClose, onNav, onNewTx = null }) {
   const alerts = response.alerts;

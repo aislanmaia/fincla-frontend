@@ -153,6 +153,24 @@ export function listGroups(response, { rhythm = null } = {}) {
   }).filter((g) => g.items.length > 0);
 }
 
+/**
+ * As linhas do card, da MAIS grave para a menos grave (prancha "Um aviso": Urgente → Atenção → Bom): o ritmo entra na
+ * posição do nível dele, antes dos avisos do mesmo nível; o positivo e o resumo do Em dia (nível Bom) vêm por último.
+ * Cada entrada: `{ kind: "rhythm" | "positive" | "alert" | "summary", level, alertId, alert? }`, e `alertId` é o detalhe
+ * que a linha abre (`null` = não tem detalhe). `shown` = os avisos de Urgente/Atenção que cabem no card;
+ * `summary` = as partes da linha "N pontos em dia" (ou `null`).
+ */
+export function cardLineEntries(response, { rhythm = null, shown = [], summary = null } = {}) {
+  const entries = [];
+  if (rhythm) entries.push({ kind: "rhythm", level: rhythm.level, alertId: RHYTHM_ID });
+  if (isAllClear(response)) entries.push({ kind: "positive", level: "on_track", alertId: positiveHasDetail(response) ? POSITIVE_ID : null });
+  for (const alert of shown) entries.push({ kind: "alert", level: alert.level, alertId: alert.id, alert });
+  if (summary) entries.push({ kind: "summary", level: "on_track", alertId: SUMMARY_ID });
+  const rank = (e) => LEVEL_ORDER.indexOf(e.level);
+  // Ordenação ESTÁVEL: dentro do nível o ritmo vem primeiro e os avisos seguem a ordem do servidor.
+  return entries.map((e, i) => [e, i]).sort(([a, i], [b, j]) => rank(a) - rank(b) || i - j).map(([e]) => e);
+}
+
 /** Opções do `onNav("transactions", …)`: categoria (por id) e o período do aviso. */
 export function transactionsNavOpts(response, categoryTagId) {
   return { filterCat: categoryTagId, txFrom: response.period_start, txTo: response.period_end };
@@ -205,7 +223,7 @@ export function rhythmLine({ pace, spent, tone, totalsKnown, fmtAbs: fmt, monthl
     detail: { spent, expected: pace.expected, diff, points: pace.points, monthlyIncome, elapsedDays: pace.elapsedDays, periodDays: pace.periodDays, range },
     parts: [
       { text: "Gastou " },
-      { text: fmt(Math.abs(diff)), bold: true },
+      { text: fmt(Math.abs(diff)).replace(/,0+$/, ""), bold: true },
       { text: ` a ${diff <= 0 ? "menos" : "mais"} que o previsto até hoje` },
     ],
   };
