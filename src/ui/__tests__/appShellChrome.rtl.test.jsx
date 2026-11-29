@@ -5,21 +5,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /** O encaixe do `App`: em 390 o topo e a barra de baixo do celular; em 768 a sidebar e o topo do computador. */
 let pathname = "/dashboard";
+const NAVIGATE = vi.hoisted(() => () => {});
 vi.mock("@tanstack/react-router", () => ({
-  useNavigate: () => vi.fn(),
+  useNavigate: () => NAVIGATE,
   useRouterState: ({ select }) => select({ location: { pathname, searchStr: "", search: {} } }),
   Outlet: () => <div data-testid="outlet" />,
   useParams: () => ({}),
   useSearch: () => ({}),
 }));
-vi.mock("../features/auth/useSession.js", () => ({
-  useSession: () => ({
-    isAuthenticated: true, isBootstrapping: false, onboardingRequired: false, error: null, activeOrgId: "org-1",
-    organizations: [{ organization: { id: "org-1", name: "Casa" }, membership: { role: "owner" } }],
-    user: { first_name: "Maria", last_name: "Silva", email: "m@x.com", subscription: { is_entitled: true, status: "active", features: [] } },
-    refreshAccess: vi.fn(), signIn: vi.fn(), signOut: vi.fn(), requestPasswordReset: vi.fn(), resetPasswordWithToken: vi.fn(), completeOnboarding: vi.fn(),
-  }),
+// A MESMA sessão a cada render: uma nova a cada chamada refaz os efeitos do App em laço.
+const SESSION = vi.hoisted(() => ({
+  isAuthenticated: true, isBootstrapping: false, onboardingRequired: false, error: null, activeOrgId: "org-1",
+  organizations: [{ organization: { id: "org-1", name: "Casa" }, membership: { role: "owner" } }],
+  user: { first_name: "Maria", last_name: "Silva", email: "m@x.com", subscription: { is_entitled: true, status: "active", features: [] } },
+  refreshAccess: () => {}, signIn: () => {}, signOut: () => {}, requestPasswordReset: () => {}, resetPasswordWithToken: () => {}, completeOnboarding: () => {},
 }));
+vi.mock("../features/auth/useSession.js", () => ({ useSession: () => SESSION }));
 vi.mock("../features/onboarding/useFirstStepsLiveStatus.js", () => ({ useFirstStepsLiveStatus: () => ({ completedTx: false, completedBudget: false }) }));
 vi.mock("../routing/useAuthRedirects.js", () => ({ useAuthRedirects: () => {} }));
 vi.mock("../routing/useFinclaDocumentTitle.js", () => ({ useFinclaDocumentTitle: () => {} }));
