@@ -1,6 +1,7 @@
 import React, { useState } from "react";
 import { SkelBlock, SkelPhase, SkelText } from "../../components/Skeleton.jsx";
-import { T } from "../../tokens";
+import { SPACE, T } from "../../tokens";
+import { TYPE } from "../../typography";
 import { G, MONEY } from "../../typography";
 import { canMarkPaid, describeEntry, invoiceNavOpts, money, totalText } from "./invoicesView.js";
 import { readShape } from "./dashboardShape.js";
@@ -16,7 +17,8 @@ const CHIP_TONES = {
 const DESKTOP_MAX = 3;
 
 function Tab({ entry, selected, onPick, mobile }) {
-  const pad = mobile ? (selected ? "5px 13px" : "6px 14px") : selected ? "9px 10px" : "10px 11px";
+  // Computador: as medidas da prancha de tela inteira (ESCALA E18): 52 de altura, rótulo 11 e valor 13; o selecionado troca 1 px de padding por 1 de borda.
+  const pad = mobile ? (selected ? "5px 13px" : "6px 14px") : selected ? "7px 9px" : "8px 10px";
   return (
     <button
       type="button"
@@ -25,17 +27,18 @@ function Tab({ entry, selected, onPick, mobile }) {
       onClick={onPick}
       style={{
         ...G, flex: mobile ? "none" : undefined, display: "flex", flexDirection: "column", alignItems: "flex-start",
-        justifyContent: mobile ? "center" : undefined, gap: mobile ? 1 : 4, minHeight: mobile ? 48 : 60, padding: pad,
+        justifyContent: mobile ? "center" : undefined, gap: mobile ? 1 : SPACE[2], minHeight: mobile ? 48 : 52, padding: pad,
         border: selected ? `2px solid ${T.ink}` : `1px solid ${T.border}`, borderRadius: 12,
         background: selected ? T.bg : T.surface, color: T.ink, cursor: "pointer", textAlign: "left",
         whiteSpace: mobile ? "nowrap" : undefined, minWidth: 0,
       }}
     >
-      <span style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: selected || !mobile ? 600 : 500, color: selected ? T.ink : T.inkMid, maxWidth: "100%" }}>
+      {/* tokens-ok: rótulo do chip no computador, medida da prancha de tela inteira (ESCALA E18: 11, ícone a 5) */}
+      <span style={{ display: "flex", alignItems: "center", gap: mobile ? 6 : 5, fontSize: mobile ? 12 : 11, fontWeight: selected || !mobile ? 600 : 500, color: selected ? T.ink : T.inkMid, maxWidth: "100%" }}>
         <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 2, background: entry.color, flexShrink: 0 }} />
         <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{entry.name}</span>
       </span>
-      <span style={{ ...MONEY, fontSize: 14, fontWeight: 600, lineHeight: mobile ? 1.2 : undefined }}>{money(entry.amount, entry.currency)}</span>
+      <span style={{ ...MONEY, ...(mobile ? { fontSize: 14, fontWeight: 600, lineHeight: 1.2 } : { fontSize: TYPE.chipValue.fontSize, fontWeight: TYPE.chipValue.fontWeight }), whiteSpace: "nowrap" }}>{money(entry.amount, entry.currency)}</span>
     </button>
   );
 }
@@ -150,7 +153,7 @@ export function InvoicesCard({ vm }) {
             <h2 style={{ ...G, margin: 0, fontSize: isMobile ? 15 : 16, fontWeight: 600, color: T.ink }}>Faturas dos cartões</h2>
             <span style={{ ...MONEY, fontSize: isMobile ? 12 : 13 }}><SkelText sample="0.000,00 no total" /></span>
           </div>
-          <div style={{ padding: isMobile ? "0 16px" : 0 }}><SkelBlock height={isMobile ? 48 : 60} radius={12} /></div>
+          <div style={{ padding: isMobile ? "0 16px" : 0 }}><SkelBlock height={isMobile ? 48 : 52} radius={12} /></div>
           <div style={{ padding: isMobile ? "0 16px" : 0 }}><SkelBlock height={isMobile ? 120 : 140} radius={12} /></div>
         </section>
       </SkelPhase.Provider>
@@ -187,13 +190,13 @@ export function InvoicesCard({ vm }) {
           {visible.map((e) => <Tab key={e.cardId} entry={e} mobile selected={e.cardId === selected.cardId} onPick={pick(e)} />)}
         </div>
       ) : (
-        <div role="tablist" aria-label="Cartões" style={{ display: "grid", gridTemplateColumns: `repeat(${DESKTOP_MAX}, minmax(0, 1fr))${hidden ? " 56px" : ""}`, gap: 8 }}>
+        <div role="tablist" aria-label="Cartões" style={{ display: "grid", gridTemplateColumns: `repeat(${DESKTOP_MAX}, minmax(0, 1fr))${hidden ? " 44px" : ""}`, gap: 6 }}>
           {visible.map((e) => <Tab key={e.cardId} entry={e} selected={e.cardId === selected.cardId} onPick={pick(e)} />)}
           {hidden > 0 ? (
             <a
               href="/cards" role="link" aria-label="Ver os outros cartões"
               onClick={(ev) => { ev.preventDefault(); onNav("cards"); }}
-              style={{ ...G, display: "flex", alignItems: "center", justifyContent: "center", minHeight: 60, border: `1px dashed ${T.borderHov}`, borderRadius: 12, fontSize: 14, fontWeight: 600, color: T.inkMid, textDecoration: "none" }}
+              style={{ ...G, display: "flex", alignItems: "center", justifyContent: "center", minHeight: 52, border: `1px dashed ${T.borderHov}`, borderRadius: 12, fontSize: 13, fontWeight: 600, color: T.inkMid, textDecoration: "none" }}
             >
               +{hidden}
             </a>

@@ -124,3 +124,12 @@ export function clearShapeStorage() {
     /* sem storage */
   }
 }
+
+/** A organização da última visita (`fincla_active_org_id`): enquanto a sessão carrega, é dela o formato do esqueleto. */
+export function readStoredActiveOrg() {
+  try {
+    return window.localStorage.getItem("fincla_active_org_id");
+  } catch {
+    return null;
+  }
+}

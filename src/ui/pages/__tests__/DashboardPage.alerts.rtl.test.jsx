@@ -113,17 +113,16 @@ describe("avisos dentro do card principal", () => {
 });
 
 describe("card de avisos", () => {
-  it("da mais grave para a menos grave: até 3 de Urgente/Atenção na ordem do servidor, o ritmo Bom e UMA linha resumo do Em dia", async () => {
+  it("da mais grave para a menos grave: no máximo 3 linhas na ordem do servidor, o ritmo Bom (a menos grave) vira +1 e UMA linha resumo do Em dia fecha o card", async () => {
     serve();
     await renderDash();
     expect(lines()).toEqual([
       "UrgenteDelivery passou R$ 140 do limite",
       "AtençãoLazer em 86% do orçamento",
       "AtençãoAlimentação subiu 38%",
-      RITMO_BOM,
       "Bom2 pontos em dia: resultado e 2 categorias",
     ]);
-    expect(screen.getByTestId("alerts-more").textContent).toBe("");
+    expect(screen.getByTestId("alerts-more")).toHaveTextContent("+1 aviso");
     expect(screen.getByRole("button", { name: /Ver todos os avisos/ })).toBeInTheDocument();
     expect(api.calls.alerts[0].today).toBe("2026-04-15");
   });
@@ -137,8 +136,10 @@ describe("card de avisos", () => {
       "AtençãoLazer em 86% do orçamento",
       "AtençãoAlimentação subiu 38%",
     ]);
-    expect(screen.getByTestId("alerts-more")).toHaveTextContent("+1 aviso de atenção");
-    expect(lines()[4]).toBe("Bom1 ponto em dia: resultado");
+    // A 4ª linha (Atenção) e o ritmo Bom ficam de fora: 3 linhas, o fecho do Em dia e "+2".
+    expect(screen.getByTestId("alerts-more")).toHaveTextContent("+2 avisos");
+    expect(lines()[3]).toBe("Bom1 ponto em dia: resultado");
+    expect(lines()).toHaveLength(4);
   });
 
   it("a linha do ritmo segue o tom do ritmo: Atenção (âmbar) e Urgente (vermelho) com 'a mais'", async () => {
@@ -433,13 +434,15 @@ describe("gaveta A", () => {
   });
 
   it("toda linha do card abre o próprio detalhe: o ritmo abre o detalhe do ritmo e o resumo abre os itens do Em dia", async () => {
-    serve();
+    // Só 2 avisos: o ritmo cabe nas 3 linhas (com 3 avisos ele é o "+1").
+    serve({ alerts: ALL.filter((a) => a.id !== "budget_near_limit:Lazer:BRL" && a.type !== "category_above_average") });
     await renderDash();
-    fireEvent.click(screen.getAllByTestId("alerts-line")[3]);
+    const all = screen.getAllByTestId("alerts-line");
+    fireEvent.click(all.find((l) => l.textContent.includes("Gastou R$")));
     expect(await screen.findByTestId("alert-forecast")).toBeInTheDocument();
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByTestId("alerts-drawer")).toBeNull());
-    fireEvent.click(screen.getAllByTestId("alerts-line")[4]);
+    fireEvent.click(screen.getAllByTestId("alerts-line").find((l) => l.textContent.includes("pontos em dia")));
     const detail = await screen.findByTestId("alert-detail");
     expect(within(detail).getByRole("heading", { level: 3 })).toHaveTextContent("2 pontos em dia");
     expect(within(detail).getAllByTestId("alert-summary-item").map(norm)).toEqual(["Resultado do mês +R$ 2.080", "2 categorias no nível de sempre"]);
@@ -584,10 +587,10 @@ describe("aviso de fatura e fonte única das faturas (#374)", () => {
       "UrgenteDelivery passou R$ 140 do limite",
       "AtençãoFatura do Principal vence em 5 dias",
       "AtençãoLazer em 86% do orçamento",
-      RITMO_BOM,
       "Bom2 pontos em dia: resultado e 2 categorias",
     ]);
-    expect(screen.getByTestId("alerts-more")).toHaveTextContent("+1 aviso de atenção");
+    // Alimentação (Atenção) e o ritmo Bom passam das 3 linhas.
+    expect(screen.getByTestId("alerts-more")).toHaveTextContent("+2 avisos");
     expect(screen.queryByTestId("alerts-today-label")).toBeNull();
   });
 

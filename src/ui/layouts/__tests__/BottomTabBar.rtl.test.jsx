@@ -88,4 +88,30 @@ describe("<BottomTabBar>", () => {
     fireEvent.click(within(bar).getByRole("button", { name: "Trocar categoria" }));
     expect(run).toHaveBeenCalledTimes(1);
   });
+
+  // #384: a área "Minha conta" só entra no seletor do "Mais" quando a pessoa tem conta pessoal.
+  describe("seletor de área no Mais", () => {
+    const consultant = { is_consultant: true, subscription: { status: "active", features: ["multi_org_dashboard"] } };
+    const openMore = (extra) => {
+      setup("dashboard", { user: consultant, ...extra });
+      fireEvent.click(screen.getByRole("button", { name: "Mais" }));
+    };
+
+    it("consultor com conta pessoal: oferece Área do consultor e Minha conta", () => {
+      openMore({ hasPersonalArea: true });
+      fireEvent.click(screen.getByRole("button", { name: /Você está em/ }));
+      expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual([
+        expect.stringContaining("Área do consultor"),
+        expect.stringContaining("Minha conta"),
+      ]);
+    });
+
+    it("consultor sem conta pessoal: o atual vira 'Assinatura' e 'Minha conta' não é oferecida", () => {
+      openMore({ hasPersonalArea: false });
+      expect(screen.getByText("Assinatura")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: /Você está em/ }));
+      expect(screen.queryByRole("menuitem", { name: /Minha conta/ })).not.toBeInTheDocument();
+      expect(screen.getByRole("menuitem", { name: /Área do consultor/ })).toBeInTheDocument();
+    });
+  });
 });

@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { headlineText, withInvoiceAlerts } from "../overviewAlertsView.js";
+import { alertHeadline, withInvoiceAlerts } from "../overviewAlertsView.js";
+
+const headlineText = (alert) => alertHeadline(alert).map((p) => p.text).join("");
 
 const entry = (over) => ({ cardId: 1, name: "Principal •• 4821", shortName: over?.name ?? "Principal", status: "closed", isOverdue: false, dueDate: "2026-12-02", amount: 312.9, currency: "BRL", ...over });
 const server = () => ({

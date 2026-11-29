@@ -134,6 +134,8 @@ export function SideDrawer({
           flexDirection: "column",
           minHeight: 0,
           outline: "none",
+          // Nos 200 ms da saída o painel não é mais alvo: um 2º toque em "Salvar" não dispara de novo.
+          pointerEvents: closing ? "none" : undefined,
         }}
       >
         {hideHeader ? null : card ? (
@@ -143,7 +145,7 @@ export function SideDrawer({
           >
             <div style={{ flex: 1, minWidth: 0 }}>
               <h2 style={{ ...G, margin: 0, fontSize: 20, fontWeight: 700, color: T.ink }}>{title}</h2>
-              {subtitle ? <span style={{ ...G, display: "block", fontSize: 13, lineHeight: "19px", color: T.inkLight }}>{subtitle}</span> : null}
+              {subtitle ? <span style={{ ...G, display: "block", fontSize: 13, lineHeight: "17px", color: T.inkLight }}>{subtitle}</span> : null}
             </div>
             <button
               type="button"

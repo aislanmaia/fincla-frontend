@@ -14,6 +14,8 @@ import { useOpeningBalance } from "./useOpeningBalance.js";
 import { useClosingBalances } from "./useClosingBalances.js";
 import { closedPeriodChipLabel, closedPeriodName, closedPeriodStatement } from "./closedPeriod.js";
 import { periodState } from "./dashboardPeriodNav.js";
+import { netSpent } from "./spendToDate.js";
+import { wholeText } from "./wholeMoney.js";
 import { useInvoicesOverview } from "./useInvoicesOverview.js";
 import { dueTodayInvoice } from "./invoicesView.js";
 import {
@@ -37,21 +39,13 @@ import {
   rangeForDashboardPreset,
   toIsoLocalDate,
 } from "./dashboardDateRange.js";
+import { readStoredActiveOrg } from "./dashboardShape.js";
 import { getDashboardPeriodBootstrap, writeDashboardPeriodToStorage } from "./dashboardPeriodStorage.js";
 
 /**
  * Todo o estado derivado da Visão Geral (período, humor, régua, composição, KPIs).
  * As seções em `features/dashboard/*Section.jsx` só LEEM este modelo e desenham.
  */
-/** A organização da última visita: enquanto a sessão carrega, é dela o formato do esqueleto. */
-function readStoredActiveOrg() {
-  try {
-    return window.localStorage.getItem("fincla_active_org_id");
-  } catch {
-    return null;
-  }
-}
-
 /** Junta o status de várias partes: erro vence, depois carregando. */
 const combine = (...list) => (list.includes("error") ? "error" : list.includes("loading") ? "loading" : "ready");
 
@@ -89,6 +83,10 @@ export function useDashboardModel({
   const fmtRowAbs = (v, currency) =>
     v == null ? UNKNOWN_MONEY : currency ? fmtAbsIn(v, currency) : fmtAbs(v);
   const fmtRowSgn = (v, currency) => (currency ? fmtSgnIn(v, currency) : fmtSgn(v));
+
+  // "Hoje" é a data LOCAL; o período "Este mês" e todo número "até hoje" acompanham a virada do dia.
+  const now = new Date();
+  const todayYmd = toIsoLocalDate(now);
 
   /** Primeira pintura já alinhada ao localStorage (evita useEffect gravar "este mês" antes da hidratação). */
   const periodBootstrapRef = useRef(null);
@@ -149,7 +147,7 @@ export function useDashboardModel({
       return { start: s, end: e };
     }
     return rangeForDashboardPreset(periodPreset, new Date());
-  }, [periodPreset, customStart, customEnd]);
+  }, [periodPreset, customStart, customEnd, todayYmd]);
 
   const onCustomDatesChange = useCallback(({ start, end }) => {
     setCustomStart(start);
@@ -163,6 +161,7 @@ export function useDashboardModel({
     dateEnd: appliedRange.end,
     refreshKey: transactionsRefreshToken,
     baseCurrency: liveMoney.status === "ready" ? liveMoney.currency : null,
+    today: todayYmd,
   });
   // O que está reservado nas metas sai do que dá para gastar (Owner, 2026-11-05).
   const liveReserved = useReservedSummaryState({ organizationId, enabled: apiDataEnabled, refreshKey: transactionsRefreshToken });
@@ -200,26 +199,30 @@ export function useDashboardModel({
   } = dashboardData.rhythmMeta;
 
   const summary = dashboardData.summary;
-  const inc = summary?.total_income ?? 0;
+  // Entrou / Saiu / Resultado e tudo o que diz "até hoje" saem do MESMO resumo: o do recorte início → hoje
+  // quando o período ainda não acabou (lançamentos de data futura ficam de fora), senão o do período.
+  const spendSummary = dashboardData.spendSummary;
+  const inc = spendSummary?.total_income ?? 0;
   // total_expenses do backend é bruto; net = bruto - refunds.
-  const expGross = summary?.total_expenses ?? 0;
-  const refundsTotal = summary?.total_refunds ?? 0;
-  const exp = Math.max(0, expGross - refundsTotal); // exibimos despesa líquida no KPI principal
-  const bal = summary?.balance ?? 0;
+  const exp = netSpent(spendSummary) ?? 0; // exibimos despesa líquida no KPI principal
+  const bal = spendSummary?.balance ?? 0;
+  // O período inteiro (régua e envelope do gráfico, "tem lançamento?"): inclui o que ainda vai cair.
+  const incPeriod = summary?.total_income ?? 0;
+  const expPeriod = netSpent(summary) ?? 0;
   const txCount = summary?.total_transactions;
   const apiFailedNoSummary = Boolean(
     dashboardData.error && !dashboardData.summary && !dashboardData.isLoading,
   );
   const isPeriodWithoutActivity = Boolean(
     summary &&
-      inc === 0 &&
-      exp === 0 &&
+      incPeriod === 0 &&
+      expPeriod === 0 &&
       (txCount === undefined || txCount === 0),
   );
   const showNeutralLiveHero = apiFailedNoSummary || isPeriodWithoutActivity;
   const refetch = dashboardData.refetch;
   // Duas moedas (ADR-0001): total convertido leva o recibo; sem cotação, as moedas lado a lado.
-  const periodMoney = useMemo(() => periodMoneyView(summary, baseCode), [summary, baseCode]);
+  const periodMoney = useMemo(() => periodMoneyView(spendSummary, baseCode), [spendSummary, baseCode]);
   const categoriesReceipt = useMemo(() => consolidationReceipt(dashboardData.categoriesConsolidation), [dashboardData.categoriesConsolidation]);
   // Régua do período — a MESMA que desenha a projeção do gráfico. Ver
   // periodYardstick: no período corrente, antes de o salário cair, a base é a
@@ -241,7 +244,7 @@ export function useDashboardModel({
   // declarada não entra — ausência não pode virar "Sereno".
   const yardstick = periodYardstick({
     ...yardstickInput,
-    expenses: summary?.total_expenses == null ? null : exp,
+    expenses: summary?.total_expenses == null ? null : expPeriod,
   });
   const envelope = yardstick.envelope;
   const measuresAgainstDeclared = yardstick.basis === "declared";
@@ -385,8 +388,6 @@ export function useDashboardModel({
   // ── Card principal e frase do topo (#369) ─────────────────────────────────────────────
   // "Hoje" é a data LOCAL. Tudo abaixo é regra pura (`overviewRules.js`); aqui só se liga
   // cada entrada ao dado que a tela já carrega.
-  const now = new Date();
-  const todayYmd = toIsoLocalDate(now);
   // Faturas a pagar (#374): o card e o aviso "fatura vence" leem a mesma leitura.
   const invoices = useInvoicesOverview({ organizationId, enabled: apiDataEnabled, today: todayYmd, refreshKey: transactionsRefreshToken });
   const signals = useOverviewSignals({
@@ -398,11 +399,18 @@ export function useDashboardModel({
   });
   // A fatura que vence hoje (frase e ação do topo) sai das MESMAS entradas do card e dos avisos.
   const dueInvoice = useMemo(() => dueTodayInvoice(invoices.rows, todayYmd), [invoices.rows, todayYmd]);
-  const liveAccounts = useAccountsData({
+  const rawAccounts = useAccountsData({
     organizationId,
     enabled: apiDataEnabled,
     refreshKey: transactionsRefreshToken,
   });
+  // No quadro logo depois da troca de organização o hook ainda guarda as contas da anterior: não valem aqui.
+  const liveAccounts = useMemo(
+    () => (rawAccounts.hasLoaded && !rawAccounts.error && rawAccounts.loadedOrgId !== organizationId
+      ? { ...rawAccounts, hasLoaded: false, accounts: [] }
+      : rawAccounts),
+    [rawAccounts, organizationId],
+  );
   // Ao voltar à tela as contas da última leitura valem até a nova chegar (o saldo não vira esqueleto).
   const cachedAccounts = apiDataEnabled && !liveAccounts.hasLoaded ? readCachedAccounts(organizationId, transactionsRefreshToken) : null;
   const accountsData = useMemo(
@@ -468,7 +476,8 @@ export function useDashboardModel({
 
   const monthlyIncome = toFiniteNumber(declaredMonthlyIncome);
   const totalsKnown =
-    Boolean(summary) && summary.total_income != null && summary.total_expenses != null;
+    Boolean(summary) && summary.total_income != null && summary.total_expenses != null
+    && Boolean(spendSummary) && spendSummary.total_income != null && spendSummary.total_expenses != null;
   const periodStartDate = parseLocalYmd(labelRange.start);
   const periodEndDate = parseLocalYmd(labelRange.end);
   const periodHasToday = labelRange.start <= todayYmd && todayYmd <= labelRange.end;
@@ -501,10 +510,12 @@ export function useDashboardModel({
   // Tom do ritmo: os mesmos pontos da renda mensal que a frase usa (`pace.points`); uma conta só.
   const paceTone = pace ? rhythmToneFromPoints(pace.points) : null;
   const statementMonth = monthName((periodHasToday ? now : periodStartDate ?? now).getMonth());
-  const wholeMoney = (v) => fmtAbs(Math.round(Math.abs(v))).replace(/[,.]00$/, "");
+  const wholeMoney = (v) => wholeText(fmtAbs, Math.abs(v));
   // Período encerrado: a frase é o resumo de como ele fechou (sem ação); o veredito do card é só o saldo do último dia.
   // Sem o resumo do período já chegado (troca de período/organização) ou sem a moeda base, não há frase: nada de número velho ou sem unidade.
-  const closedStatement = periodClosed && !dashboardData.isLoading && baseCode
+  // Os números em tela têm de ser DESTE período: no quadro da troca o seletor já mostra o novo e o resumo ainda é o anterior.
+  const dataIsOfThisPeriod = labelRange.start === appliedRange.start && labelRange.end === appliedRange.end;
+  const closedFresh = periodClosed && !dashboardData.isLoading && baseCode && dataIsOfThisPeriod
     ? closedPeriodStatement({
         range: appliedRange,
         today: todayYmd,
@@ -515,13 +526,21 @@ export function useDashboardModel({
         fmt: { whole: wholeMoney, signed: (v) => (v < 0 ? fmtSgn(v) : fmtAbs(v)) },
       })
     : null;
+  // A frase some só na troca de período ou de organização. Na recarga do MESMO período (uma transação salva) fica a
+  // anterior até o resumo novo chegar: nada de a frase piscar a cada salvamento.
+  const closedKey = periodClosed ? `${organizationId}|${appliedRange.start}|${appliedRange.end}|${baseCode}` : null;
+  const lastClosedRef = useRef({ key: null, statement: null });
+  if (closedFresh) lastClosedRef.current = { key: closedKey, statement: closedFresh };
+  else if (lastClosedRef.current.key !== closedKey) lastClosedRef.current = { key: null, statement: null };
+  const closedStatement = closedFresh ?? (dashboardData.isLoading && dashboardData.hasLoaded ? lastClosedRef.current.statement : null);
   const statement = periodClosed ? closedStatement : pickStatement({
     fmt: { money: (v, currency) => fmtRowAbs(v, currency), whole: wholeMoney },
     monthName: statementMonth,
     noActivity: isPeriodWithoutActivity,
     baseCurrency: baseCode,
     balances: accountBalances.list,
-    periodIncome: totalsKnown ? inc : null,
+    // Uma fonte só para "não entrou receita": o aviso do servidor (receita do dia 1 até hoje), o mesmo do card de avisos.
+    noIncomeSoFar: (signals.alertsResponse?.alerts ?? []).some((a) => a.type === "no_income"),
     // Os sinais de hoje (receita, fatura, orçamento) valem em qualquer período; o "até hoje"
     // do ritmo só tem sentido quando o período contém hoje (o resumo do mês encerrado é da #381).
     incomeToday: signals.incomeToday,
@@ -535,19 +554,11 @@ export function useDashboardModel({
   const tone = balanceTone({ balanceNegative, verdict, balanceKnown: accountBalances.list?.length > 0 });
   const greeting = greetingFor(now);
 
-  // "Sem dados" só depois de uma resposta real: enquanto a sessão ou os dados carregam, é esqueleto.
-  const showEmptyState =
-    (!organizationId && sessionSettled) ||
-    (dashboardData.hasLoaded &&
-      !dashboardData.isLoading &&
-      !dashboardData.error &&
-      !dashboardData.hasRealData);
-
   // ── Carregamento por seção: "loading" | "ready" | "error" ───────────────────────────
   const { parts } = dashboardData;
   const waiting = (!organizationId && !sessionSettled) || (apiDataEnabled && money.status === "loading");
   const part = (p) => (waiting ? "loading" : p);
-  const accountsPending = waiting || (apiDataEnabled && (!accountsData.hasLoaded || parts.balance === "loading" || !reservedLoaded || (periodClosed && closing.status === "loading")));
+  const accountsPending = waiting || !apiDataEnabled || (apiDataEnabled && (!accountsData.hasLoaded || parts.balance === "loading" || !reservedLoaded || (periodClosed && closing.status === "loading")));
   const invoicesPending = apiDataEnabled && invoices.status === "loading";
   const signalsPending = waiting || !signals.loaded.alerts || !signals.loaded.incomeToday || invoicesPending;
   const stats = part(parts.summary);
@@ -592,7 +603,7 @@ export function useDashboardModel({
     showNeutralLiveHero, refetch, envelope, measuresAgainstDeclared,
     projectedExpenseByDay, rhythmSafe, day, timePct, spendPct,
     mood, periodBadge, kpiPeriodPhrase,
-    balance, showEmptyState, shapeOrgId: organizationId ?? readStoredActiveOrg(), sections, sessionPending: !organizationId && !sessionSettled, retry, isRefreshing, dimStyle, labelRange,
+    balance, shapeOrgId: organizationId ?? readStoredActiveOrg(), sections, sessionPending: !organizationId && !sessionSettled, retry, isRefreshing, dimStyle, labelRange,
     // #369
     now, todayYmd, greeting, signals, invoices, dueInvoice, accountBalances, reloadAccounts: accountsData.reload, balanceNegative, monthlyIncome, totalsKnown,
     periodHasToday, periodInOneMonth, pace, paceTone, statement, verdict, tone, statementMonth, openingBalance,

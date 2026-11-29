@@ -4196,17 +4196,20 @@ function TransacoesPageBody({
   // Celular com o topo nativo (final-decisoes 12): a linha do título sobe junto com a lista e some por baixo da barra
   // compacta, e o "⋯" da página passa para a barra quando ela aparece (a barra o cobriria).
   const nativeTop = useHasMobileChrome() && isMobile;
-  const slideAttached = useRef(null);
   useEffect(() => {
     const list = nativeTop ? listScrollRef.current : null;
     const row = titleRowRef.current;
-    if (!list || !row || slideAttached.current === list) return;
-    slideAttached.current = list;
+    if (!list || !row) return undefined;
     const slide = () => { row.style.transform = `translateY(${-Math.min(list.scrollTop, TITLE_SLIDE_PX)}px)`; };
     list.addEventListener("scroll", slide, { passive: true });
     slide();
+    // Deixou de ser celular (ou a lista trocou): o ouvinte sai e o título volta ao lugar, para não subir no computador
+    // nem entrar um 2º ouvinte na volta.
+    return () => {
+      list.removeEventListener("scroll", slide);
+      row.style.transform = "";
+    };
   });
-  useEffect(() => () => { slideAttached.current = null; }, [nativeTop]);
   useMobileMenu(nativeTop ? [
     ...(canGroup ? [{ key: "group", label: isGrouped ? "Desfazer agrupamento por data" : "Agrupar por data", onRun: () => setListPrefs({ grouped: !listPrefs.grouped }) }] : []),
     ...(canExport ? [{ key: "export", label: "Exportar", onRun: () => setExportOpen(true) }] : []),

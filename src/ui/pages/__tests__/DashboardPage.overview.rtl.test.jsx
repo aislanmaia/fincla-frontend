@@ -242,7 +242,7 @@ describe("topo da Visão Geral — saudação e frase do estado", () => {
     expect(screen.queryByText(/vence hoje/)).toBeNull();
   });
 
-  it("3 · orçamento a 86%: atenção, categoria em negrito e link Ver Lazer → que abre as transações dela no mês", async () => {
+  it("3 · orçamento a 86%: atenção, categoria em negrito e link Ver Lazer → que abre as transações dela (por id, mês inteiro: o mesmo link do aviso)", async () => {
     serve({ alerts: [apiBudgetNearLimit({ name: "Lazer", usage: 86, daysRemaining: 10 })] });
     await renderDash();
     await waitFor(() => expect(stmtText()).toContain("Lazer já usou 86% do orçamento e faltam 10 dias."));
@@ -250,7 +250,7 @@ describe("topo da Visão Geral — saudação e frase do estado", () => {
     const action = screen.getByTestId("overview-statement-action");
     expect(action).toHaveTextContent("Ver Lazer →");
     fireEvent.click(action);
-    expect(onNav).toHaveBeenCalledWith("transactions", { filterCat: "Lazer", txFrom: "2026-04-01", txTo: "2026-04-15" });
+    expect(onNav).toHaveBeenCalledWith("transactions", { filterCat: "tag-Lazer", txFrom: "2026-04-01", txTo: "2026-04-30" });
     // A data do pedido de avisos é a LOCAL (não a do `toISOString`).
     expect(api.calls.alerts[0].today).toBe("2026-04-15");
   });
@@ -817,11 +817,14 @@ describe("card principal: saldo de abertura vem do saldo real do dia anterior (F
     const view = await renderDash();
     await waitFor(() => expect(opening()).toBeTruthy());
     expect(opening()).toHaveStyle({ opacity: "1" });
-    api.state.balanceAtDelayMs = 400;
+    // A resposta fica segurada até o teste liberá-la: nada depende de quanto tempo a máquina leva.
+    let release;
+    api.state.balanceAtGate = new Promise((r) => { release = r; });
     view.rerender(wrap(1));
     await waitFor(() => expect(api.calls.balanceAt.length).toBe(2));
     expect(opening()?.textContent).toBe("O período começou com saldo de R$ 3.777,55");
     expect(opening()).toHaveStyle({ opacity: "0.5" });
+    release();
     await waitFor(() => expect(opening()).toHaveStyle({ opacity: "1" }));
     expect(opening().textContent).toBe("O período começou com saldo de R$ 3.777,55");
   });
@@ -923,7 +926,10 @@ describe("card principal no celular: ordem e conteúdo da prancha (F-18, F-19)",
     expect(screen.getByTestId("overview-income-track")).toHaveStyle({ height: "8px", marginTop: "4px" });
     expect(screen.getByTestId("overview-income-mark")).toHaveStyle({ height: "16px", top: "-4px" });
     expect(screen.getByTestId("overview-income-text")).toHaveStyle({ fontSize: "13px" });
-    expect(within(screen.getByTestId("overview-income-text")).getByRole("button")).toHaveStyle({ width: "24px", height: "24px" });
+    // O "?" se vê com 24 px (prancha) e toca 44 × 44 (a caixa é maior, o círculo desenhado dentro é o de 24).
+    const tip = within(screen.getByTestId("overview-income-text")).getByRole("button");
+    expect(tip).toHaveStyle({ width: "44px", height: "44px" });
+    expect(tip.firstElementChild).toHaveStyle({ width: "24px", height: "24px" });
     expect(screen.getByText("Saldo total")).toHaveStyle({ fontSize: "11px" });
     expect(screen.getByTestId("overview-statement-action")).toHaveStyle({ borderRadius: "10px", minHeight: "44px", fontSize: "14px" });
   });
@@ -955,7 +961,7 @@ describe("card principal no celular: ordem e conteúdo da prancha (F-18, F-19)",
 
   it("avisos com erro (500): a ação do estado continua no card, uma vez só, no fim da coluna", async () => {
     serve({
-      summary: summaryWith({ income: 0, expenses: 512.4 }),
+      summary: summaryWith({ income: 1000, expenses: 4000 }),
       ...accountsFor([["Conta corrente", -2385.29], ["Poupança", 380]]),
       alertsMode: "fail",
     });
@@ -966,7 +972,8 @@ describe("card principal no celular: ordem e conteúdo da prancha (F-18, F-19)",
     expect(card().contains(action[0])).toBe(true);
     expect(before(screen.getByTestId("overview-income-text"), action[0])).toBe(true);
     fireEvent.click(action[0]);
-    expect(onNewTx).toHaveBeenCalledWith({ tipo: "receita" });
+    // Sem os avisos do servidor não há "não entrou receita" (a frase lê o mesmo sinal do card); vale o ritmo: gasto acima do previsto.
+    expect(onNav).toHaveBeenCalledWith("transactions", { txFrom: "2026-04-01", txTo: "2026-04-30" });
   });
 
   it("avisos lentos: a ação (que depende deles) espera com o resto da frase — o esqueleto reserva o lugar — e chega DENTRO do bloco de avisos, uma vez só", async () => {

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { BottomSheet } from "../../components/BottomSheet.jsx";
 import { SideDrawer } from "../../components/SideDrawer.jsx";
-import { T } from "../../tokens";
+import { SPACE, T } from "../../tokens";
 import { InvoiceDetail } from "./InvoicesCard.jsx";
 import { AdjustBudgetDialog } from "./AdjustBudgetDialog.jsx";
 import { useCategoryBudgetsState } from "./useCategoryBudgets.js";
@@ -48,6 +48,9 @@ export function Headline({ alert, parts = null, fontSize = 14 }) {
   );
 }
 
+// Na folha do celular a prancha usa 11 e 6 px de respiro em cima (a gaveta do computador, 12).
+// tokens-ok: rótulo de grupo da folha do celular, medida da prancha FinalMobile (11/700, 0,06em; não há papel em TYPE)
+const SHEET_GROUP_HEADING = { ...G, margin: 0, paddingTop: SPACE[6], fontSize: 11, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: T.inkLight };
 const GROUP_HEADING = { ...G, margin: 0, fontSize: 12, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: T.inkLight };
 
 /**
@@ -55,20 +58,20 @@ const GROUP_HEADING = { ...G, margin: 0, fontSize: 12, fontWeight: 700, letterSp
  * tocável (os avisos, o ritmo e o positivo com orçamentos); só o positivo neutro ("Nada pede atenção hoje") é leitura.
  * Sem botões dentro das linhas: a linha inteira é o alvo.
  */
-function AlertsList({ groups, onOpen, showHint }) {
+function AlertsList({ groups, onOpen, showHint, isMobile = false }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18 }}>
       {showHint ? <div style={{ ...G, fontSize: 13, color: T.inkLight }}>Toque num aviso para ver o detalhe</div> : null}
       {groups.map((group) => (
         <section key={group.level} aria-label={group.heading} data-testid={`alerts-group-${group.level}`} style={{ display: "flex", flexDirection: "column", gap: 18 }}>
-          <h3 style={GROUP_HEADING}>
+          <h3 style={isMobile ? SHEET_GROUP_HEADING : GROUP_HEADING}>
             {group.heading} · {group.items.length}
           </h3>
             <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
               {group.items.map((item) => {
                 const openable = item.alertId !== null;
                 return (
-                  <li key={item.key} style={{ borderTop: `1px solid ${T.grayLight}` }}>
+                  <li key={item.key}>
                     <div
                       data-testid="alerts-row"
                       {...(openable
@@ -80,7 +83,7 @@ function AlertsList({ groups, onOpen, showHint }) {
                             onKeyDown: (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onOpen(item.alertId); } },
                           }
                         : {})}
-                      style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 52, boxSizing: "border-box", ...(openable ? { cursor: "pointer", margin: "0 -8px", padding: "0 8px" } : {}) }}
+                      style={{ display: "flex", alignItems: "center", gap: 10, minHeight: 52, boxSizing: "content-box", borderTop: `1px solid ${T.grayLight}`, borderRadius: 0, ...(openable ? { cursor: "pointer" } : {}) }}
                     >
                       <LevelChip level={item.level} />
                       <span style={{ flex: 1, minWidth: 0 }}><Headline alert={item.alert} parts={item.parts ?? null} /></span>
@@ -414,7 +417,7 @@ export function AlertsDrawer({ response, organizationId = null, alertId, isMobil
   if (nav.current.key !== viewKey) nav.current = { key: viewKey, dir: viewKey === "list" ? "back" : "fwd" };
   const content = selected
     ? <AlertDetail alert={selected} alerts={alerts} month={month} asOfDate={response.as_of_date} monthResult={response.month_result ?? null} isMobile={isMobile} actionsReady={actionsReady} onAdjustBudget={canAdjust ? () => setAdjusting(true) : null} onRegisterIncome={onNewTx ? registerIncome : null} onBack={() => onSelect(null)} onOpenTransactions={openTransactions} onOpenPeriod={openPeriod} onOpenGrowth={growthIds.length > 0 ? openGrowth : null} onCreateBudget={canCreateBudget ? createBudget : null} onOpen={onSelect} budgets={{ limits, loaded, failed, retry }} history={history} invoiceBody={invoiceBody} />
-    : <AlertsList groups={listGroups(response, { rhythm })} onOpen={onSelect} showHint={false} />;
+    : <AlertsList groups={listGroups(response, { rhythm })} onOpen={onSelect} showHint={false} isMobile={isMobile} />;
   const wrapped = (
     <div key={viewKey} className="fincla-view" data-testid="alerts-view" data-dir={nav.current.dir ?? undefined} style={{ minHeight: "100%", display: "flex", flexDirection: "column" }}>
       {content}

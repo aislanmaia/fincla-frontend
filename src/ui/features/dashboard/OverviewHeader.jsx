@@ -127,7 +127,8 @@ export function OverviewHeader({ vm }) {
       <div style={{ flex: isMobile ? undefined : "1 1 520px", minWidth: 0 }}>
         {isMobile ? null : <Breadcrumb label="Início" />}
         <h1 style={{ margin: 0, lineHeight: 1.1, display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: 7 }}>
-          <span data-testid="overview-greeting" style={{ ...G, fontSize: isMobile ? 34 : 30, fontWeight: 800, color: T.ink, letterSpacing: "-0.025em" }}>
+          {/* tokens-ok: saudação, medida da prancha (700; line-height 1,15 / 1,2); não há papel de título de página em TYPE */}
+          <span data-testid="overview-greeting" style={{ ...G, fontSize: isMobile ? 34 : 30, fontWeight: 700, lineHeight: isMobile ? 1.2 : 1.15, color: T.ink, letterSpacing: "-0.025em" }}>
             {firstName ? `${greeting},` : greeting}
           </span>
           {firstName ? <>{" "}<span style={{ ...S, fontSize: isMobile ? 36 : 32, color: T.ink }}>{firstName}</span></> : null}

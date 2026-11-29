@@ -2,6 +2,7 @@ import { fmtAbs, fmtSgn } from "../../formatters.js";
 import { invoiceAlerts } from "./invoicesView.js";
 import { consolidationReceipt } from "../accounts/accountMeta.js";
 import { filterConsolidation } from "./periodMoney.js";
+import { wholeText } from "./wholeMoney.js";
 
 /**
  * Apresentação dos avisos de hoje (`GET /v1/overview/alerts`, #376). Só texto e agrupamento:
@@ -23,11 +24,11 @@ const ABSENT = "—";
 /** Com centavos (lançamentos). Ausência é "—", nunca zero. */
 export const moneyText = (money) => (money && Number.isFinite(num(money)) ? fmtAbs(num(money), money.currency) : ABSENT);
 /** Valor redondo ("R$ 516"): manchetes e números do detalhe. Moeda de 0 casas já sai redonda. */
-export const moneyRound = (money) => (money && Number.isFinite(num(money)) ? fmtAbs(Math.round(num(money)), money.currency).replace(/,0+$/, "") : ABSENT);
+export const moneyRound = (money) => (money && Number.isFinite(num(money)) ? wholeText((v) => fmtAbs(v, money.currency), num(money)) : ABSENT);
 /** Valor redondo COM sinal ("+R$ 340", "−R$ 12"), a partir de um número já na moeda `currency`. */
-export const signedWhole = (value, currency) => (Number.isFinite(value) && currency ? fmtSgn(Math.round(value), currency).replace(/,0+$/, "") : ABSENT);
+export const signedWhole = (value, currency) => (Number.isFinite(value) && currency ? wholeText((v) => fmtSgn(v, currency), value) : ABSENT);
 /** Valor redondo SEM sinal a partir de um número e da moeda base ("R$ 7.200"). */
-export const wholeIn = (value, currency) => (Number.isFinite(value) && currency ? fmtAbs(Math.round(value), currency).replace(/,0+$/, "") : ABSENT);
+export const wholeIn = (value, currency) => (Number.isFinite(value) && currency ? wholeText((v) => fmtAbs(v, currency), value) : ABSENT);
 /** Com centavos e com sinal ("+R$ 2.220,00"), de um dinheiro do contrato. */
 export const moneySigned = (money) => (money && Number.isFinite(num(money)) ? fmtSgn(num(money), money.currency) : ABSENT);
 const percentText = (value) => (Number.isFinite(value) ? `${Math.round(value)}%` : ABSENT);
@@ -155,8 +156,6 @@ export function alertHeadline(alert) {
   }
 }
 
-export const headlineText = (alert) => alertHeadline(alert).map((p) => p.text).join("");
-
 /** Quantos avisos pedem atenção de fato (Urgente + Atenção): o "Em dia" não conta. */
 export function actionableAlerts(alerts) {
   return (alerts ?? []).filter((a) => a.level !== "on_track");
@@ -182,15 +181,6 @@ export function positiveText(response) {
   const highest = response?.highest_budget_usage_percent;
   if (typeof highest === "number" && highest < 70) return "Todos os orçamentos abaixo de 70%";
   return "Nada pede atenção hoje";
-}
-
-/** Grupos para a gaveta, na ordem em que o servidor mandou dentro de cada nível. */
-export function groupByLevel(alerts) {
-  return LEVEL_ORDER.map((level) => ({
-    level,
-    heading: LEVEL_HEADING[level],
-    items: (alerts ?? []).filter((a) => a.level === level),
-  })).filter((g) => g.items.length > 0);
 }
 
 /** Ids das linhas que não são um aviso do servidor (o detalhe delas é montado no FE). */
@@ -224,18 +214,34 @@ export function listGroups(response, { rhythm = null } = {}) {
  * As linhas do card, da MAIS grave para a menos grave (prancha "Um aviso": Urgente → Atenção → Bom): o ritmo entra na
  * posição do nível dele, antes dos avisos do mesmo nível; o positivo e o resumo do Em dia (nível Bom) vêm por último.
  * Cada entrada: `{ kind: "rhythm" | "positive" | "alert" | "summary", level, alertId, alert? }`, e `alertId` é o detalhe
- * que a linha abre (`null` = não tem detalhe). `shown` = os avisos de Urgente/Atenção que cabem no card;
- * `summary` = as partes da linha "N pontos em dia" (ou `null`).
+ * que a linha abre (`null` = não tem detalhe). `summary` = as partes da linha "N pontos em dia" (ou `null`).
+ *
+ * "Até 3 linhas, do mais urgente para o menos; o resto vira +N" (prancha "Vários avisos"): a linha do ritmo, o
+ * positivo e cada aviso de Urgente/Atenção CONTAM; a 4ª em diante vai para `hidden` (o "+N" do rodapé). O resumo do
+ * Em dia é o fecho do card e não conta (a prancha mostra 3 avisos e ele por baixo).
+ * @returns {{ entries: object[], hidden: object[] }}
  */
-export function cardLineEntries(response, { rhythm = null, shown = [], summary = null } = {}) {
-  const entries = [];
-  if (rhythm) entries.push({ kind: "rhythm", level: rhythm.level, alertId: RHYTHM_ID });
-  if (isAllClear(response)) entries.push({ kind: "positive", level: "on_track", alertId: positiveHasDetail(response) ? POSITIVE_ID : null });
-  for (const alert of shown) entries.push({ kind: "alert", level: alert.level, alertId: alert.id, alert });
-  if (summary) entries.push({ kind: "summary", level: "on_track", alertId: SUMMARY_ID });
+export function cardLineEntries(response, { rhythm = null, summary = null } = {}) {
+  const all = [];
+  if (rhythm) all.push({ kind: "rhythm", level: rhythm.level, alertId: RHYTHM_ID });
+  if (isAllClear(response)) all.push({ kind: "positive", level: "on_track", alertId: positiveHasDetail(response) ? POSITIVE_ID : null });
+  for (const alert of actionableAlerts(response?.alerts)) all.push({ kind: "alert", level: alert.level, alertId: alert.id, alert });
+  if (summary) all.push({ kind: "summary", level: "on_track", alertId: SUMMARY_ID });
   const rank = (e) => LEVEL_ORDER.indexOf(e.level);
   // Ordenação ESTÁVEL: dentro do nível o ritmo vem primeiro e os avisos seguem a ordem do servidor.
-  return entries.map((e, i) => [e, i]).sort(([a, i], [b, j]) => rank(a) - rank(b) || i - j).map(([e]) => e);
+  const sorted = all.map((e, i) => [e, i]).sort(([a, i], [b, j]) => rank(a) - rank(b) || i - j).map(([e]) => e);
+  const entries = [];
+  const hidden = [];
+  let lines = 0;
+  for (const e of sorted) {
+    if (e.kind === "summary" || lines < CARD_MAX_LINES) {
+      entries.push(e);
+      if (e.kind !== "summary") lines += 1;
+    } else {
+      hidden.push(e);
+    }
+  }
+  return { entries, hidden };
 }
 
 /** Opções do `onNav("transactions", …)`: categoria (por id) e o período do aviso. */

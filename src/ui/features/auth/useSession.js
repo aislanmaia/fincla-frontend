@@ -13,6 +13,7 @@ import {
   buildSessionAfterOnboarding,
   isOnboardingRequired,
 } from "./sessionState.js";
+import { personalOrganizations } from "./personalOrganizations.js";
 import { clearAllEvaluations } from "../consultant/clientEvaluationStore.js";
 import { clearAllPortfolioSummaries } from "../consultant/portfolioSummaryStore.js";
 import { clearAllPortfolioTrends } from "../consultant/portfolioTrendsStore.js";
@@ -43,6 +44,17 @@ function persistActiveOrgId(orgId) {
   }
 
   window.localStorage.removeItem(ACTIVE_ORG_KEY);
+}
+
+/**
+ * A assinatura trava o app (sem orgs carregadas)? A MESMA regra no `bootstrap` e
+ * no `refreshAccess`: antes o refresh tratava `is_entitled` ausente como travado e
+ * zerava as orgs ao voltar para a aba — e, sem orgs, o consultor que tem conta
+ * pessoal seria tirado do app pessoal (ver `personalAreaDecision`).
+ */
+function accessLocked(user) {
+  const subscription = user?.subscription;
+  return subscription?.is_entitled === false || (subscription?.status === "pending_payment" && subscription?.is_entitled !== true);
 }
 
 function pickActiveOrgId(organizations) {
@@ -99,11 +111,13 @@ export function useSession() {
 
     try {
       const user = await getCurrentUser();
-      const orgResponse = user.subscription?.is_entitled === false || (user.subscription?.status === "pending_payment" && user.subscription?.is_entitled !== true)
+      const orgResponse = accessLocked(user)
         ? { organizations: [] }
         : await getMyOrganizations();
 
-      const organizations = orgResponse.organizations ?? [];
+      // Só as orgs do app pessoal: vínculo de consultor é org de CLIENTE, e a
+      // sessão nunca pode escolhê-la como "Minha conta" (ver personalOrganizations).
+      const organizations = personalOrganizations(orgResponse.organizations);
       const activeOrgId = pickActiveOrgId(organizations);
 
       persistActiveOrgId(activeOrgId);
@@ -132,8 +146,8 @@ export function useSession() {
     if (!isAuthenticated()) return null;
     try {
       const user = await getCurrentUser();
-      const entitled = user.subscription?.is_entitled === true;
-      const organizations = entitled ? (await getMyOrganizations()).organizations ?? [] : [];
+      const entitled = !accessLocked(user);
+      const organizations = entitled ? personalOrganizations((await getMyOrganizations()).organizations) : [];
       const activeOrgId = entitled ? pickActiveOrgId(organizations) : null;
       persistActiveOrgId(activeOrgId);
       setSession((current) => ({ ...current, user, organizations, activeOrgId }));

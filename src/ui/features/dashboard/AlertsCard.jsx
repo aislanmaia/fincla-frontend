@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
-import { T } from "../../tokens";
+import { SPACE, T } from "../../tokens";
 import { G } from "../../typography";
 import { SkelBlock, SkelPhase, SkelText } from "../../components/Skeleton.jsx";
 import { AlertsDrawer, Headline, LevelChip } from "./AlertsDrawer.jsx";
@@ -8,8 +8,6 @@ import { readShape, writeShape } from "./dashboardShape.js";
 import { useSectionHeight } from "./useSectionHeight.jsx";
 import { useSkeletonGate } from "./useSkeletonGate.js";
 import {
-  CARD_MAX_LINES,
-  actionableAlerts,
   cardLineEntries,
   hiddenText,
   isAllClear,
@@ -19,11 +17,12 @@ import {
   todayLabel,
 } from "./overviewAlertsView.js";
 
-const LINE_STYLE = { borderTop: `1px solid ${T.grayLight}` };
-// O alvo do toque ocupa a linha e passa 8 px para os lados (a largura do texto não muda).
+// A linha da prancha: 44 de altura de conteúdo + a borda de cima (#F3F4F6), sem padding nem raio, gap 10. O retorno
+// de toque (`.fincla-press`) é só o fundo da própria caixa (o raio da classe é zerado aqui): a caixa não muda.
+const LINE_STYLE = {};
 const LINE_BUTTON_STYLE = {
-  ...G, display: "flex", alignItems: "center", gap: 12, boxSizing: "border-box", width: "calc(100% + 16px)", margin: "0 -8px", padding: "8px",
-  border: "none", cursor: "pointer", textAlign: "left", color: "inherit", fontSize: "inherit",
+  ...G, display: "flex", alignItems: "center", gap: SPACE[10], boxSizing: "content-box", minHeight: 44, width: "100%", margin: 0, padding: 0,
+  border: "none", borderTop: `1px solid ${T.grayLight}`, borderRadius: 0, cursor: "pointer", textAlign: "left", color: "inherit", fontSize: "inherit",
 };
 
 /**
@@ -110,9 +109,6 @@ function AlertsLoaded({ vm, response, enter, afterLines }) {
   const appliedRange = labelRange ?? vm.appliedRange;
   const [drawer, setDrawer] = useState({ open: false, alertId: null });
   const allClear = isAllClear(response);
-  const actionable = actionableAlerts(response.alerts);
-  const shown = actionable.slice(0, CARD_MAX_LINES);
-  const hidden = actionable.slice(CARD_MAX_LINES);
   const summary = allClear ? null : onTrackSummary(response.alerts);
   // Avisos de hoje: com período encerrado o ritmo do período não entra (só o que é de hoje).
   const rhythm = rhythmLine({ pace: periodHasToday ? pace : null, spent: exp, tone: paceTone, totalsKnown, fmtAbs, monthlyIncome, range: appliedRange, currency: baseCode, series: rhythmSafe, receipt: vm.periodMoney?.expenseReceipt ?? null });
@@ -125,7 +121,7 @@ function AlertsLoaded({ vm, response, enter, afterLines }) {
   const periodEnded = Boolean(appliedRange?.end) && !isCurrentMonthRunning;
 
   const open = (alertId = null) => setDrawer({ open: true, alertId });
-  const entries = cardLineEntries(response, { rhythm, shown, summary });
+  const { entries, hidden } = cardLineEntries(response, { rhythm, summary });
   const single = entries.length === 1;
   const openCard = () => open(single ? entries[0].alertId : null);
   // O formato da próxima visita: quantas linhas o card teve.

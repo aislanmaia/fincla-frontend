@@ -108,7 +108,12 @@ export function LargestTransactions({ items, title }) {
   );
 }
 
-/** C e B: orçamento (Gasto, Orçamento, Ainda cabe/Passou) + barra de uso. */
+/**
+ * C e B: orçamento (Gasto, Orçamento, Ainda cabe/Passou) + barra de uso.
+ * Base ÚNICA do bloco: a do orçamento (`budget.spent` = o mês inteiro, bruto, sem abater estornos). O "Gasto", a barra,
+ * a média por lançamento e a última barra de "Seus últimos meses" leem esse mesmo número; o bloco de tendência
+ * (`trend`, líquido e só até hoje) não entra aqui.
+ */
 export function BudgetBody({ alert }) {
   const b = alert.budget;
   if (!b) return null;

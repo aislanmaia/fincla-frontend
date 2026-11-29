@@ -184,3 +184,23 @@ describe("<BottomSheet> native header variants", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+// Revisão de conjunto, achado 17: re-renderizar a folha (digitação num formulário) não mede o layout.
+describe("<BottomSheet> medição de altura", () => {
+  it("mede ao montar e quando `tall` muda; um re-render comum não chama getBoundingClientRect do painel", () => {
+    const spy = vi.spyOn(Element.prototype, "getBoundingClientRect");
+    const view = render(<BottomSheet title="Período" native onClose={() => {}} testIdPrefix="t"><input aria-label="campo" /></BottomSheet>);
+    const sheet = screen.getByRole("dialog");
+    const calls = () => spy.mock.calls.filter((_c, i) => spy.mock.contexts[i] === sheet).length;
+    const afterMount = calls();
+    expect(afterMount).toBeGreaterThan(0);
+    for (let i = 0; i < 5; i += 1) {
+      view.rerender(<BottomSheet title="Período" native onClose={() => {}} testIdPrefix="t"><input aria-label="campo" defaultValue={String(i)} /></BottomSheet>);
+    }
+    expect(calls()).toBe(afterMount);
+    view.rerender(<BottomSheet title="Período" native tall onClose={() => {}} testIdPrefix="t"><input aria-label="campo" /></BottomSheet>);
+    expect(calls()).toBeGreaterThan(afterMount);
+    spy.mockRestore();
+  });
+});
+

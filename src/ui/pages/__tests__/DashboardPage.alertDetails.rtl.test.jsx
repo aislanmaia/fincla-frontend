@@ -551,11 +551,15 @@ describe("D · mesmos números da barra 'da sua renda'", () => {
 });
 
 describe("moeda base da organização", () => {
-  it("organização em USD: A, B, C e D saem em US$, nenhum R$ na tela", async () => {
+  // O card mostra no máximo 3 linhas: com o ritmo alto (3.600) ele disputa a vaga da Alimentação; com o ritmo Bom ele é o "+1".
+  it.each([
+    ["ritmo alto: D, B e C", 3600, ["Gastou", "Lazer em", "Delivery passou"]],
+    ["ritmo Bom: A, B e C", 400, ["Alimentação subiu", "Lazer em", "Delivery passou"]],
+  ])("organização em USD (%s): saem em US$, nenhum R$ na tela", async (_name, expenses, texts) => {
     const alerts = [inCurrency(DELIVERY, "USD"), inCurrency(LAZER, "USD"), inCurrency(ALIMENTACAO, "USD")];
-    serve({ baseCurrency: "USD", alerts, monthResult: inCurrency(MONTH_RESULT, "USD"), summary: summaryWith({ expenses: 3600 }), budgets: (today) => budgetsBody([budgetRowIn("USD", LAZER.category.tag_id, "Lazer", { "2026-01": 540, "2026-02": 610, "2026-03": 580 }[String(today).slice(0, 7)] ?? 0, 600)]) });
+    serve({ baseCurrency: "USD", alerts, monthResult: inCurrency(MONTH_RESULT, "USD"), summary: summaryWith({ expenses }), budgets: (today) => budgetsBody([budgetRowIn("USD", LAZER.category.tag_id, "Lazer", { "2026-01": 540, "2026-02": 610, "2026-03": 580 }[String(today).slice(0, 7)] ?? 0, 600)]) });
     await renderDash();
-    for (const text of ["Gastou", "Alimentação subiu", "Lazer em", "Delivery passou"]) {
+    for (const text of texts) {
       const detail = await openLine(text);
       await waitFor(() => expect(buttons(detail).length).toBeGreaterThan(1));
       if (text === "Lazer em") {

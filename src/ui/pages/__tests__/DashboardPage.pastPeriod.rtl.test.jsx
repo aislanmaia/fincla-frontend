@@ -287,6 +287,31 @@ describe("período passado: frase do topo é o resumo do período, sem ação", 
     expect(strong).toHaveStyle({ color: BALANCE_TONES.green.strong });
   });
 
+  // SPEC 13b 4.2: salvar uma transação recarrega o resumo; a frase do mês fechado NÃO some nesse intervalo.
+  it("a recarga depois de salvar mantém a frase; trocar de período a esconde até o resumo novo chegar", async () => {
+    serve();
+    const view = await renderDash();
+    await goToPreviousMonth();
+    await waitFor(() => expect(phrase()).toBe("Março fechou com R$ 613 a menos que o previsto."));
+    let release;
+    api.state.gates = { summary: new Promise((r) => { release = r; }) };
+    // Salvou uma transação: o token sobe e o resumo do MESMO período é lido de novo (segurado pelo teste).
+    view.rerender(
+      <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
+        <DashboardPage {...props} transactionsRefreshToken={1} />
+      </FinclaPageContext.Provider>,
+    );
+    await waitFor(() => expect(api.calls.summary).toBeGreaterThan(2));
+    expect(phrase()).toBe("Março fechou com R$ 613 a menos que o previsto.");
+    release();
+    await waitFor(() => expect(screen.getByTestId("period-dim").getAttribute("aria-busy")).toBeNull());
+    expect(phrase()).toBe("Março fechou com R$ 613 a menos que o previsto.");
+    // Outro período: o resumo de março não pode ficar sobre os números de fevereiro.
+    api.state.gates = { summary: new Promise(() => {}) };
+    fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
+    await waitFor(() => expect(screen.queryByText(/Março fechou/)).toBeNull());
+  });
+
   it("gastou mais que o previsto: 'Março fechou com R$ 640 a mais que o previsto.', negrito no tom do ritmo", async () => {
     serve({ summary: { ...defaultSummary(), total_income: 4800, total_expenses: 5440, balance: -640, total_transactions: 9 } });
     await renderDash();

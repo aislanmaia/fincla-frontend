@@ -22,7 +22,7 @@ const base = (over = {}) => ({
   noActivity: false,
   baseCurrency: "BRL",
   balances: [{ currency: "BRL", amount: 1000 }],
-  periodIncome: 6500,
+  noIncomeSoFar: false,
   incomeToday: 0,
   pace: null,
   dueInvoice: null,
@@ -125,7 +125,7 @@ describe("periodRhythm — gasto acumulado contra o previsto pela renda", () => 
 
 describe("pickStatement — a primeira linha da tabela que se aplica", () => {
   it("1 · conta negativa sem receita no mês → urgente, 'no vermelho', ação Registrar receita", () => {
-    const st = pickStatement(base({ balances: [{ currency: "BRL", amount: -2005.29 }], periodIncome: 0 }));
+    const st = pickStatement(base({ balances: [{ currency: "BRL", amount: -2005.29 }], noIncomeSoFar: true }));
     expect(st.id).toBe("negative-no-income");
     expect(st.level).toBe("urgent");
     expect(text(st)).toBe("Sua conta está no vermelho e ainda não entrou receita em novembro.");
@@ -134,8 +134,15 @@ describe("pickStatement — a primeira linha da tabela que se aplica", () => {
   });
 
   it("conta negativa MAS com receita no mês não é a linha 1", () => {
-    const st = pickStatement(base({ balances: [{ currency: "BRL", amount: -50 }], periodIncome: 3000 }));
+    const st = pickStatement(base({ balances: [{ currency: "BRL", amount: -50 }], noIncomeSoFar: false }));
     expect(st?.id).not.toBe("negative-no-income");
+  });
+
+  // Revisão de conjunto, achado 2: o sinal é o do servidor ("nenhuma receita neste mês até agora"), não a receita
+  // do período inteiro: o salário lançado para 30/11 existe no período e ainda não entrou.
+  it("o salário datado no futuro não desliga a linha 1: vale o sinal 'não entrou receita até hoje'", () => {
+    const st = pickStatement(base({ balances: [{ currency: "BRL", amount: -50 }], noIncomeSoFar: true, periodIncome: 6000 }));
+    expect(st.id).toBe("negative-no-income");
   });
 
   it("2 · fatura vence hoje → urgente, valor em negrito, ação Marcar como paga", () => {
@@ -154,12 +161,12 @@ describe("pickStatement — a primeira linha da tabela que se aplica", () => {
   });
 
   it("3 · orçamento a 86% → atenção, categoria e % em negrito, 'faltam 10 dias', ação Ver Lazer →", () => {
-    const st = pickStatement(base({ budgetAlert: { categoryName: "Lazer", usagePercent: 86, daysRemaining: 10 } }));
+    const st = pickStatement(base({ budgetAlert: { categoryName: "Lazer", categoryTagId: "tag-lazer", usagePercent: 86, daysRemaining: 10 } }));
     expect(st.id).toBe("budget-near-limit");
     expect(st.level).toBe("attention");
     expect(text(st)).toBe("Lazer já usou 86% do orçamento e faltam 10 dias.");
     expect(strong(st)).toEqual(["Lazer"]);
-    expect(st.action).toEqual({ kind: "view-category", label: "Ver Lazer →", style: "link", categoryName: "Lazer" });
+    expect(st.action).toEqual({ kind: "view-category", label: "Ver Lazer →", style: "link", categoryName: "Lazer", categoryTagId: "tag-lazer" });
   });
 
   it("falta 1 dia no singular; o percentual é arredondado", () => {
@@ -235,7 +242,7 @@ describe("pickStatement — a primeira linha da tabela que se aplica", () => {
   });
 
   it("período sem lançamentos com conta NEGATIVA não diz 'no azul': cai na regra da conta no vermelho", () => {
-    const st = pickStatement(base({ noActivity: true, periodIncome: 0, balances: [{ currency: "BRL", amount: -10 }] }));
+    const st = pickStatement(base({ noActivity: true, noIncomeSoFar: true, balances: [{ currency: "BRL", amount: -10 }] }));
     expect(st.id).toBe("negative-no-income");
   });
 
@@ -247,7 +254,7 @@ describe("pickStatement — a primeira linha da tabela que se aplica", () => {
     it("conta negativa + orçamento em 86% → a frase da conta negativa", () => {
       const st = pickStatement(base({
         balances: [{ currency: "BRL", amount: -100 }],
-        periodIncome: 0,
+        noIncomeSoFar: true,
         budgetAlert: { categoryName: "Lazer", usagePercent: 86, daysRemaining: 10 },
       }));
       expect(st.id).toBe("negative-no-income");
@@ -293,7 +300,7 @@ describe("pickStatement — a primeira linha da tabela que se aplica", () => {
   });
 
   it("duas moedas: conta é negativa se QUALQUER moeda estiver negativa (sem somar)", () => {
-    const st = pickStatement(base({ periodIncome: 0, balances: [{ currency: "BRL", amount: 5000 }, { currency: "USD", amount: -20 }] }));
+    const st = pickStatement(base({ noIncomeSoFar: true, balances: [{ currency: "BRL", amount: 5000 }, { currency: "USD", amount: -20 }] }));
     expect(st.id).toBe("negative-no-income");
   });
 });
@@ -364,7 +371,7 @@ describe("conta negativa sem receita vence a fatura que vence hoje", () => {
     const st = pickStatement(
       base({
         balances: [{ currency: "BRL", amount: -50 }],
-        periodIncome: 0,
+        noIncomeSoFar: true,
         dueInvoice: { cardName: "Principal", amount: 100, currency: "BRL", status: "closed" },
       }),
     );

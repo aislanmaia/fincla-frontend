@@ -13,6 +13,8 @@ import { CHART, DOT_R, expectedByIncome, fmtAxisBR, planRhythmChart, planXTicks 
 import { ConversionReceipt, SideBySide } from "./MoneyBits.jsx";
 import { fmtAbs as fmtAbsIn } from "../../formatters.js";
 import { daysInclusive, parseLocalYmd } from "./dashboardDateRange.js";
+import { touchHeight } from "./touchTarget.js";
+import { roundWhole } from "./wholeMoney.js";
 
 /** Cor da linha/bolinha e do balão (mais escuro, para o texto branco) por tom do ritmo. */
 const TONE_COLORS = {
@@ -46,7 +48,7 @@ function useElementWidth() {
 
 const WHOLE_NUMBER = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
 /** "R$ 2.464": o valor arredondado para o real, na moeda da base (espaço comum, como `fmtAbs`). */
-const wholeMoney = (symbol, v) => `${symbol} ${WHOLE_NUMBER.format(v)}`;
+const wholeMoney = (symbol, v) => `${symbol} ${WHOLE_NUMBER.format(roundWhole(v))}`;
 
 const fmtDot = (n) => Math.round(n * 10) / 10;
 
@@ -85,13 +87,12 @@ function RhythmLabels({ plan, width, height, tone, spentText, expectedText }) {
 
 /** Gráfico: duas linhas (gasto cheio, previsto tracejado) e os rótulos planejados em `rhythmChartLayout`. */
 function RhythmChart({ vm, tone, expectedSeries }) {
-  const { money, fmtAbs, rhythmSafe, day, showTodayMarker, refLabel, isMobile, summary } = vm;
-  // A série do hook é BRUTA; o card e o tom do ritmo usam o gasto LÍQUIDO (descontados os estornos).
-  const refunds = Number(summary?.total_refunds) > 0 ? Number(summary.total_refunds) : 0;
+  const { money, fmtAbs, rhythmSafe, day, showTodayMarker, refLabel, isMobile } = vm;
+  // A série já é o gasto LÍQUIDO até hoje (estorno no dia dele, parcela futura fora): `buildRhythmChart`.
   const [ref, width] = useElementWidth();
   const height = isMobile ? 170 : 210;
   const N = rhythmSafe.length;
-  const spentSeries = rhythmSafe.map((p) => (p.real == null || p.dia > day ? null : Math.max(0, p.real - refunds)));
+  const spentSeries = rhythmSafe.map((p) => (p.real == null || p.dia > day ? null : p.real));
   const idx = Math.min(Math.max(day, 1), N) - 1;
   const spentV = spentSeries[idx];
   const expectedV = expectedSeries[idx];
@@ -149,14 +150,14 @@ export function RhythmSection({ vm }) {
   const toneName = periodInOneMonth ? paceTone : null;
   const tone = { ...(TONE_COLORS[toneName] ?? NEUTRAL_TONE), name: toneName ?? "none" };
   return (
-    <Card style={{ padding: "20px 20px 14px", display: "flex", flexDirection: "column", minWidth: 0, minHeight: skeletonNow ? minHeight : 0 }}>
+    <Card style={{ padding: "20px 20px 14px", boxShadow: "none", display: "flex", flexDirection: "column", minWidth: 0, minHeight: skeletonNow ? minHeight : 0 }}>
       {sentinel}
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 10 }}>
         <div>
           <div style={{ ...G, fontSize: 16, fontWeight: 600, color: T.ink }}>Ritmo de gastos</div>
           <div style={{ ...G, fontSize: 11, color: T.inkLight, marginTop: 2 }}>Gasto acumulado no mês contra o previsto pela sua renda.</div>
         </div>
-        <button type="button" onClick={() => onNav?.("rhythm")} style={{ ...G, background: "none", border: "none", padding: 0, fontSize: 12, fontWeight: 600, color: T.blue, cursor: "pointer", whiteSpace: "nowrap" }}>
+        <button type="button" onClick={() => onNav?.("rhythm")} style={{ ...G, background: "none", border: "none", padding: 0, fontSize: 12, fontWeight: 600, color: T.blue, cursor: "pointer", whiteSpace: "nowrap", ...(isMobile ? touchHeight(16) : null) }}>
           Abrir ritmo
         </button>
       </div>

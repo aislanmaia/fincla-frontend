@@ -88,5 +88,8 @@ export function useOverviewSignals({ organizationId, enabled = true, today, refr
     () => withInvoiceAlerts(withMoneyContext(state.alertsResponse), invoiceEntries, today),
     [state.alertsResponse, invoiceEntries, today],
   );
-  return { ...state, alertsResponse, reload };
+  // No quadro logo depois da troca de organização o estado ainda é o da anterior (a página não remonta):
+  // a chave confere no render, não só no efeito, e o que não é desta organização nunca sai daqui.
+  const own = state.orgId === organizationId;
+  return own ? { ...state, alertsResponse, reload } : { ...EMPTY, alertsResponse: null, reload };
 }

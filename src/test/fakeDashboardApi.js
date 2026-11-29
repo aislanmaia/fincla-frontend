@@ -42,6 +42,7 @@ const unavailable = () => HttpResponse.json({ detail: "fora do ar" }, { status: 
  * @param {object} [overrides]
  * @param {string} [overrides.baseCurrency]   moeda base da organização
  * @param {object|null} [overrides.summary]   `GET /transactions/summary` (`null` = fora do ar)
+ * @param {object} [overrides.summaryUpTo]   `GET /transactions/summary` do recorte início → hoje (`date_end` = 15/04): o gasto ATÉ HOJE; padrão = o do período
  * @param {object|null} [overrides.balanceSummary]   `GET /balances/summary` (padrão: fora do ar)
  * @param {object[]} [overrides.transactions] linhas de `GET /transactions`
  * @param {object[]} [overrides.categories]   `categories` de `GET /analytics/by-category` (período atual)
@@ -67,6 +68,7 @@ const unavailable = () => HttpResponse.json({ detail: "fora do ar" }, { status: 
  * @param {Object<string, object>} [overrides.summaryByStart] resumo por `date_start` (troca de período)
  * @param {object} [overrides.balanceAt]      `GET /balances/summary?at_date=…`: mapa data → resumo (ou `"fail"`); data fora do mapa = fora do ar
  * @param {number} [overrides.balanceAtDelayMs] atraso do saldo numa data
+ * @param {Promise} [overrides.balanceAtGate] segura o saldo numa data até o teste resolver a promessa (sem atraso fixo)
  * @param {object} [overrides.orgBalancesAt]  `GET /balances?at_date=…` (saldo por conta num dia): mapa data → corpo (ou `"fail"`); data fora do mapa = fora do ar
  * @param {number} [overrides.orgBalancesAtDelayMs] atraso do saldo por conta numa data
  * @param {"fail"|number} [overrides.alertsMode] `/overview/alerts`: `"fail"` = 500; número = atraso em ms
@@ -104,7 +106,7 @@ export function dashboardApi(overrides = {}) {
     alertsMode: null,
     ...overrides,
   };
-  const calls = { projection: 0, projectionParams: [], summary: 0, transactions: 0, byCategory: 0, recurring: 0, balance: 0, alerts: [], budgets: [], markPaid: [], paidDates: [], unmarkPaid: [], balanceAt: [], orgBalancesAt: [] };
+  const calls = { summaryRanges: [], summaryUpTo: 0, projection: 0, projectionParams: [], summary: 0, transactions: 0, byCategory: 0, recurring: 0, balance: 0, alerts: [], budgets: [], markPaid: [], paidDates: [], unmarkPaid: [], balanceAt: [], orgBalancesAt: [] };
 
   /** Segura a resposta enquanto o teste não resolver `gate` (todas) ou `gates[nome]` (a deste endpoint). */
   const hold = async (name) => {
@@ -129,6 +131,13 @@ export function dashboardApi(overrides = {}) {
           balance: state.incomeToday,
           total_transactions: state.incomeToday > 0 ? 1 : 0,
         });
+      }
+      calls.summaryRanges.push([q.get("date_start"), q.get("date_end")]);
+      // O resumo do recorte "início → hoje" (`spendToDate.js`): o padrão é o mesmo corpo do período.
+      if (q.get("date_end") === "2026-04-15" && state.summaryUpTo) {
+        calls.summaryUpTo += 1;
+        await hold("summary");
+        return HttpResponse.json(state.consolidation ? { ...state.summaryUpTo, consolidation: state.consolidation } : state.summaryUpTo);
       }
       calls.summary += 1;
       await hold("summary");
@@ -177,6 +186,7 @@ export function dashboardApi(overrides = {}) {
       const at = new URL(request.url).searchParams.get("at_date");
       if (at) {
         calls.balanceAt.push(at);
+        if (state.balanceAtGate) await state.balanceAtGate;
         if (state.balanceAtDelayMs) await delay(state.balanceAtDelayMs);
         const found = state.balanceAt[at];
         return !found || found === "fail" ? unavailable() : HttpResponse.json(found);
@@ -208,17 +218,22 @@ export function dashboardApi(overrides = {}) {
       const [y, m, d] = today.split("-").map(Number);
       const lastDay = new Date(y, m, 0).getDate();
       const ym = `${y}-${String(m).padStart(2, "0")}`;
+      // Como o servidor: sem nenhuma receita do dia 1 até hoje, o aviso `no_income` (a fonte única de "não entrou receita").
+      const incomeSoFar = (state.summaryUpTo ?? state.summary)?.total_income;
+      const alerts = (state.noIncomeAlert !== false && incomeSoFar === 0 && !state.alerts.some((a) => a.type === "no_income"))
+        ? [...state.alerts, apiNoIncomeAlert()]
+        : state.alerts;
       return HttpResponse.json({
         organization_id: "org",
         as_of_date: today,
         period_start: `${ym}-01`,
         period_end: `${ym}-${String(lastDay).padStart(2, "0")}`,
         days_remaining: lastDay - d,
-        alerts: state.alerts,
+        alerts,
         counts: {
-          urgent: state.alerts.filter((a) => a.level === "urgent").length,
-          attention: state.alerts.filter((a) => a.level === "attention").length,
-          on_track: state.alerts.filter((a) => a.level === "on_track").length,
+          urgent: alerts.filter((a) => a.level === "urgent").length,
+          attention: alerts.filter((a) => a.level === "attention").length,
+          on_track: alerts.filter((a) => a.level === "on_track").length,
         },
         highest_budget_usage_percent: state.highestBudgetUsage,
         month_result: state.monthResult,
@@ -321,6 +336,11 @@ export function apiBudgetNearLimit({ name = "Lazer", usage = 86, daysRemaining =
       result_without_overage: null,
     },
   };
+}
+
+/** Aviso `no_income` no formato do contrato ("Nenhuma receita neste mês até agora"). */
+export function apiNoIncomeAlert() {
+  return { id: "no_income", level: "attention", type: "no_income", category: null, budget: null, trend: null, income: null, result: null, on_track_categories: [], on_track_baseline_months: [], largest_transactions: [] };
 }
 
 /** Conta de `GET /balances` (saldo por conta, com a moeda dobrada para dentro do valor). */

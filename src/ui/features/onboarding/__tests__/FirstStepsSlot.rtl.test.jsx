@@ -17,7 +17,10 @@ describe("shouldReserveFirstSteps (regra pura)", () => {
     expect(shouldReserveFirstSteps({ ...ok, height: 0 })).toBe(false); // sem altura guardada não se inventa
     expect(shouldReserveFirstSteps({ ...ok, activeSegment: "transactions" })).toBe(false);
     expect(shouldReserveFirstSteps({ ...ok, dismissed: true })).toBe(false);
-    expect(shouldReserveFirstSteps({ ...ok, onboardingData: null })).toBe(false);
+    expect(shouldReserveFirstSteps({ ...ok, onboardingData: null })).toBe(false); // sem organização nenhuma: não há bloco
+    // Com organização ativa, `onboardingData` ainda nulo (o app o preenche depois do 1º quadro) é "não sei": vale a última visita.
+    expect(shouldReserveFirstSteps({ ...ok, onboardingData: null, hasOrganization: true })).toBe(true);
+    expect(shouldReserveFirstSteps({ ...ok, onboardingData: null, hasOrganization: true, hadFirstSteps: false })).toBe(false);
   });
 });
 
