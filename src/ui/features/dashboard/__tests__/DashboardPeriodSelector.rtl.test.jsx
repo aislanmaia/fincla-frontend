@@ -1,32 +1,137 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { DashboardPeriodSelector } from "../DashboardPeriodSelector.jsx";
 
 afterEach(cleanup);
 
-const props = {
+// Hoje, como nas pranchas.
+const TODAY = "2026-11-28";
+
+const base = {
   isMobile: false,
-  presetId: "personalizado",
+  showArrows: true,
+  todayYmd: TODAY,
+  presetId: "este_mes",
   onPresetChange: () => {},
-  customStart: "2025-11-04",
-  customEnd: "2026-11-04",
+  customStart: "2026-11-01",
+  customEnd: "2026-11-30",
   onCustomDatesChange: () => {},
 };
 
-describe("DashboardPeriodSelector trigger", () => {
-  it("shows the title and the date range by default", () => {
-    render(<DashboardPeriodSelector {...props} />);
-    const trigger = screen.getByRole("button", { expanded: false });
-    expect(trigger).toHaveTextContent("Período personalizado");
-    expect(trigger.textContent.length).toBeGreaterThan("Período personalizado".length);
+function setup(over = {}) {
+  const onPresetChange = vi.fn();
+  const onCustomDatesChange = vi.fn();
+  render(<DashboardPeriodSelector {...base} onPresetChange={onPresetChange} onCustomDatesChange={onCustomDatesChange} {...over} />);
+  return { onPresetChange, onCustomDatesChange };
+}
+
+const trigger = () => screen.getByRole("button", { name: /Trocar período/ });
+
+describe("DashboardPeriodSelector trigger (the badge)", () => {
+  it("shows the shortcut name and the exact days with the state", () => {
+    setup();
+    expect(trigger()).toHaveTextContent("Este mês");
+    expect(trigger()).toHaveTextContent("01/11 – 28/11 · em andamento");
+  });
+
+  it("says 'encerrado' for a past month", () => {
+    setup({ presetId: "mes_passado" });
+    expect(trigger()).toHaveTextContent("Mês passado");
+    expect(trigger()).toHaveTextContent("01/10 – 31/10 · encerrado");
+  });
+
+  it("uses 'Período…' for a free range and the month name for a whole custom month", () => {
+    const { unmount } = render(
+      <DashboardPeriodSelector {...base} presetId="personalizado" customStart="2026-09-12" customEnd="2026-10-03" />,
+    );
+    const btns = screen.getAllByRole("button", { name: /Trocar período/ });
+    expect(btns[0]).toHaveTextContent("Período…");
+    expect(btns[0]).toHaveTextContent("12/09 – 03/10 · encerrado");
+    unmount();
+    render(<DashboardPeriodSelector {...base} presetId="personalizado" customStart="2026-09-01" customEnd="2026-09-30" />);
+    expect(trigger()).toHaveTextContent("Setembro");
+    expect(trigger()).toHaveTextContent("01/09 – 30/09 · encerrado");
   });
 
   it("compact mode keeps only the title, because the caller shows the range next to it", () => {
-    render(<DashboardPeriodSelector {...props} compact />);
-    const trigger = screen.getByRole("button", { expanded: false });
-    expect(trigger.textContent).toBe("Período personalizado");
-    expect(trigger.style.minHeight).toBe("32px");
+    setup({ presetId: "personalizado", customStart: "2025-11-04", customEnd: "2026-11-04", compact: true });
+    const compactTrigger = screen.getByRole("button", { expanded: false });
+    expect(compactTrigger.textContent).toBe("Período…");
+    expect(compactTrigger.style.minHeight).toBe("32px");
+    expect(screen.queryByRole("button", { name: "Período anterior" })).toBeNull();
+  });
+});
+
+describe("DashboardPeriodSelector arrows", () => {
+  it("› is off when the period ends today and ‹ is on", () => {
+    setup();
+    expect(screen.getByRole("button", { name: /Próximo período/ })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Período anterior" })).toBeEnabled();
+  });
+
+  it("‹ on 'Este mês' goes to the whole of October and does not open the panel", () => {
+    const { onPresetChange, onCustomDatesChange } = setup();
+    fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
+    expect(onPresetChange).toHaveBeenCalledWith("personalizado");
+    expect(onCustomDatesChange).toHaveBeenCalledWith({ start: "2026-10-01", end: "2026-10-31" });
+    expect(screen.queryByRole("tab", { name: "Predefinido" })).toBeNull();
+  });
+
+  it("› from October lands on the current month as the 'Este mês' shortcut", () => {
+    const { onPresetChange, onCustomDatesChange } = setup({ presetId: "mes_passado" });
+    fireEvent.click(screen.getByRole("button", { name: /Próximo período/ }));
+    expect(onPresetChange).toHaveBeenCalledWith("este_mes");
+    expect(onCustomDatesChange).toHaveBeenCalledWith({ start: "2026-11-01", end: "2026-11-28" });
+  });
+
+  it("walks a 19-day custom range 19 days back", () => {
+    const { onPresetChange, onCustomDatesChange } = setup({
+      presetId: "personalizado", customStart: "2026-09-12", customEnd: "2026-09-30",
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
+    expect(onPresetChange).toHaveBeenCalledWith("personalizado");
+    expect(onCustomDatesChange).toHaveBeenCalledWith({ start: "2026-08-24", end: "2026-09-11" });
+  });
+});
+
+describe("DashboardPeriodSelector panel", () => {
+  it("lists each shortcut with the dates it will use, in order", () => {
+    setup({ presetId: "mes_passado" });
+    fireEvent.click(trigger());
+    const rows = screen.getAllByRole("menuitemradio").map((r) => r.textContent);
+    expect(rows).toEqual([
+      "Este mês01/11 – 28/11 · em andamento",
+      "Mês passado01/10 – 31/10",
+      "30 dias30/10 – 28/11",
+      "3 meses01/09 – 28/11",
+      "6 meses01/06 – 28/11",
+      "12 meses01/12/25 – 28/11",
+      "Ano (YTD)01/01 – 28/11",
+    ]);
+  });
+
+  it("picking a shortcut keeps its data window and stores the visible dates as the custom range", () => {
+    const { onPresetChange, onCustomDatesChange } = setup({ presetId: "mes_passado" });
+    fireEvent.click(trigger());
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /30 dias/ }));
+    expect(onPresetChange).toHaveBeenCalledWith("ultimos_30");
+    expect(onCustomDatesChange).toHaveBeenCalledWith({ start: "2026-10-30", end: "2026-11-28" });
+  });
+
+  it("the Personalizado tab ends with how many days, the state and the day of the balance", () => {
+    setup({ presetId: "personalizado", customStart: "2026-09-12", customEnd: "2026-09-30" });
+    fireEvent.click(trigger());
+    const panel = screen.getByRole("tabpanel", { name: "Personalizado" });
+    expect(within(panel).getByTestId("period-footer")).toHaveTextContent("19 dias · encerrado · saldo em 30/09");
+  });
+
+  it("the Personalizado fields show the dates the badge shows, not the end of the month behind 'Este mês'", () => {
+    setup();
+    fireEvent.click(trigger());
+    expect(screen.getByDisplayValue("01/11/2026")).toBeTruthy();
+    expect(screen.getByDisplayValue("28/11/2026")).toBeTruthy();
+    expect(screen.queryByDisplayValue("30/11/2026")).toBeNull();
   });
 });

@@ -1,0 +1,130 @@
+/** @vitest-environment jsdom */
+
+import React from "react";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { setupServer } from "msw/node";
+import { DashboardPage } from "../DashboardPage.jsx";
+import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
+import {
+  FAKE_TODAY,
+  apiAccountBalance,
+  balanceSummary,
+  dashboardApi,
+  defaultSummary,
+} from "../../../test/fakeDashboardApi.js";
+
+/**
+ * Seletor de período na Visão Geral (#370): fica na linha da saudação, à direita, mostra os
+ * dias exatos e o estado, e as setas ‹ › trocam o período que a tela consulta. API dublada
+ * pela rede (MSW), hook de dados REAL. Relógio (só `Date`): 15/04/2026 10:00.
+ */
+vi.mock("recharts", () => ({
+  ResponsiveContainer: ({ children }) => <div>{children}</div>,
+  CartesianGrid: () => null,
+  ComposedChart: ({ children }) => <div>{children}</div>,
+  Line: () => null,
+  ReferenceLine: () => null,
+  Tooltip: () => null,
+  XAxis: () => null,
+  YAxis: () => null,
+}));
+
+const server = setupServer();
+let summaryRequests = [];
+
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+afterAll(() => server.close());
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(FAKE_TODAY);
+  localStorage.clear();
+  summaryRequests = [];
+  server.events.on("request:start", ({ request }) => {
+    const u = new URL(request.url);
+    // O resumo do PERÍODO (o de um dia só é a receita de hoje).
+    if (u.pathname.endsWith("/transactions/summary") && u.searchParams.get("date_start") !== u.searchParams.get("date_end")) {
+      summaryRequests.push([u.searchParams.get("date_start"), u.searchParams.get("date_end")]);
+    }
+  });
+  const api = dashboardApi({
+    summary: { ...defaultSummary(), total_transactions: 3 },
+    balanceSummary: balanceSummary(5000),
+    orgBalances: {
+      as_of: "2026-04-15T12:00:00",
+      total: { amount: "5000", currency: "BRL" },
+      accounts: [apiAccountBalance({ id: "a0", name: "Conta corrente", balance: 5000, currency: "BRL" })],
+    },
+    accounts: [{ id: "a0", name: "Conta corrente", type: "checking", institution: "Banco", include_in_total: true }],
+  });
+  server.resetHandlers(...api.handlers);
+});
+afterEach(() => {
+  server.events.removeAllListeners();
+  server.resetHandlers();
+  cleanup();
+  vi.useRealTimers();
+});
+
+const baseProps = {
+  onNav: vi.fn(),
+  stateCtrl: { mounted: true, isMobile: false },
+  dataMode: "live",
+  organizationId: "org-period",
+  declaredMonthlyIncome: 4800,
+  onNewTx: vi.fn(),
+};
+
+async function renderDash(props = {}) {
+  const view = render(
+    <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
+      <DashboardPage {...baseProps} {...props} />
+    </FinclaPageContext.Provider>,
+  );
+  await waitFor(() => expect(screen.queryByText("Carregando resumo…")).toBeNull());
+  await screen.findByTestId("overview-greeting");
+  return view;
+}
+
+const trigger = () => screen.getByRole("button", { name: "Trocar período" });
+
+describe("seletor de período na Visão Geral", () => {
+  it("fica no cabeçalho, junto da saudação, e a frase de legenda saiu", async () => {
+    await renderDash();
+    const header = screen.getByTestId("overview-header");
+    expect(within(header).getByTestId("overview-greeting")).toBeTruthy();
+    expect(within(header).getByRole("button", { name: "Trocar período" })).toBeTruthy();
+    expect(screen.queryByText(/Os cards abaixo usam o período escolhido/)).toBeNull();
+  });
+
+  it("mostra o atalho e os dias exatos com o estado", async () => {
+    await renderDash();
+    expect(trigger()).toHaveTextContent("Este mês");
+    expect(trigger()).toHaveTextContent("01/04 – 15/04 · em andamento");
+  });
+
+  it("‹ vai para o mês anterior inteiro, consulta esse intervalo e lembra a escolha na organização", async () => {
+    const first = await renderDash();
+    expect(screen.getByRole("button", { name: /Próximo período/ })).toBeDisabled();
+    fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
+    await waitFor(() => expect(trigger()).toHaveTextContent("01/03 – 31/03 · encerrado"));
+    expect(trigger()).toHaveTextContent("Março");
+    await waitFor(() => expect(summaryRequests.at(-1)).toEqual(["2026-03-01", "2026-03-31"]));
+    expect(screen.getByRole("button", { name: "Próximo período" })).toBeEnabled();
+    first.unmount();
+    await renderDash();
+    expect(trigger()).toHaveTextContent("Março");
+    expect(trigger()).toHaveTextContent("01/03 – 31/03 · encerrado");
+  });
+
+  it("› de volta ao mês corrente volta ao atalho 'Este mês' com a janela de dados do mês inteiro", async () => {
+    await renderDash();
+    fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
+    await waitFor(() => expect(trigger()).toHaveTextContent("Março"));
+    fireEvent.click(screen.getByRole("button", { name: "Próximo período" }));
+    await waitFor(() => expect(trigger()).toHaveTextContent("Este mês"));
+    expect(trigger()).toHaveTextContent("01/04 – 15/04 · em andamento");
+    await waitFor(() => expect(summaryRequests.at(-1)).toEqual(["2026-04-01", "2026-04-30"]));
+  });
+});

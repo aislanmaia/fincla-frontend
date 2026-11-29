@@ -63,7 +63,7 @@ test("consultant can inspect and export a 50-client spending report", async ({ p
   );
   await report.locator(".portfolio-expense__period-control button").click();
   await page.getByRole("tab", { name: "Predefinido" }).click();
-  await page.getByRole("menuitemradio", { name: "6 meses" }).click();
+  await page.getByRole("menuitemradio", { name: /^6 meses/ }).click();
   const compared = await (await comparisonResponse).json();
   expect(compared.report.client_count).toBe(50);
   expect(compared.comparison.previous_total.amount).toBe("6500.00");

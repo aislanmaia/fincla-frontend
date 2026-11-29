@@ -244,7 +244,7 @@ describe("PortfolioExpenseDistribution", () => {
     vi.mocked(streamConsultantPortfolioExpenseAnalysis).mockImplementationOnce((_params, onEvent) => new Promise((resolve) => { resolveNext = () => { onEvent({ type: "report.ready", data: analysis({ ...report, period_start: "2026-09-02", period_end: "2026-10-01" }) }); onEvent({ type: "completed", data: {} }); resolve(); }; }));
     fireEvent.click(document.querySelector(".portfolio-expense__period-control button"));
     fireEvent.click(screen.getByRole("tab", { name: "Predefinido" }));
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "30 dias" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /^30 dias/ }));
     expect(screen.getByRole("status")).toHaveTextContent("Atualizando análise");
     expect(screen.queryByRole("table", { name: "Gastos agregados por categoria" })).not.toBeInTheDocument();
     resolveNext();

@@ -101,7 +101,7 @@ describe("ConsultantClientReportPage", () => {
 
     await waitFor(() => expect(screen.getByText("Mariana Costa")).toBeInTheDocument());
     fireEvent.click(screen.getByRole("button", { name: /Este mês/i }));
-    fireEvent.click(screen.getByRole("menuitemradio", { name: "Mês passado" }));
+    fireEvent.click(screen.getByRole("menuitemradio", { name: /^Mês passado/ }));
 
     const previous = rangeForDashboardPreset("mes_passado");
     await waitFor(() => expect(getByCategory).toHaveBeenLastCalledWith("a", {

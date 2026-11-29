@@ -1,8 +1,5 @@
 import React from "react";
-import { T } from "../tokens";
-import { G } from "../typography";
 import { useDashboardModel } from "../features/dashboard/useDashboardModel.js";
-import { DashboardPeriodSelector } from "../features/dashboard/DashboardPeriodSelector.jsx";
 import { DashboardAlerts } from "../features/dashboard/DashboardAlerts.jsx";
 import { MainCard } from "../features/dashboard/MainCard.jsx";
 import { OverviewHeader } from "../features/dashboard/OverviewHeader.jsx";
@@ -49,29 +46,6 @@ export function DashboardPage({
       <OverviewHeader vm={vm} />
 
       <DashboardAlerts vm={vm} />
-
-      <div style={{ ...anim(0.03), position: "relative", zIndex: 1 }}>
-        <DashboardPeriodSelector
-          isMobile={isMobile}
-          presetId={model.periodPreset}
-          onPresetChange={model.setPeriodPreset}
-          customStart={model.customStart}
-          customEnd={model.customEnd}
-          onCustomDatesChange={model.onCustomDatesChange}
-        />
-        <div
-          style={{
-            ...G,
-            marginTop: 8,
-            fontSize: 11,
-            color: T.inkLight,
-            lineHeight: 1.45,
-            maxWidth: isMobile ? "100%" : 480,
-          }}
-        >
-          Os cards abaixo usam o período escolhido. Próximos débitos: sempre os próximos 14 dias.
-        </div>
-      </div>
 
       <div style={{ ...anim(0.06), position: "relative", zIndex: 1 }}>
         <MainCard vm={vm} />

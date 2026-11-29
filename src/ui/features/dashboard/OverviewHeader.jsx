@@ -5,6 +5,7 @@ import { T } from "../../tokens";
 import { G, S } from "../../typography";
 import { BALANCE_TONES } from "./overviewTones.js";
 import { useOverviewAction } from "./useOverviewAction.js";
+import { DashboardPeriodSelector } from "./DashboardPeriodSelector.jsx";
 
 /**
  * Botão de contorno (estado urgente) ou link "Ver … →" (os demais) da ação do estado.
@@ -77,32 +78,60 @@ export function OverviewHeader({ vm }) {
   const { run, pending, error } = useOverviewAction(vm);
   const colors = BALANCE_TONES[tone] ?? BALANCE_TONES.neutral;
 
+  const periodSelector = (
+    <DashboardPeriodSelector
+      showArrows
+      isMobile={isMobile}
+      presetId={vm.periodPreset}
+      onPresetChange={vm.setPeriodPreset}
+      customStart={vm.customStart}
+      customEnd={vm.customEnd}
+      onCustomDatesChange={vm.onCustomDatesChange}
+    />
+  );
+
   return (
-    <div style={{ position: "relative", zIndex: 1, paddingTop: 4 }}>
-      {isMobile ? null : <Breadcrumb label="Início" />}
-      <h1 style={{ margin: 0, lineHeight: 1.1, display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: 7 }}>
-        <span data-testid="overview-greeting" style={{ ...G, fontSize: isMobile ? 34 : 30, fontWeight: 800, color: T.ink, letterSpacing: "-0.025em" }}>
-          {firstName ? `${greeting},` : greeting}
-        </span>
-        {firstName ? <>{" "}<span style={{ ...S, fontSize: isMobile ? 36 : 32, color: T.ink }}>{firstName}</span></> : null}
-      </h1>
-      {isMobile || !statement ? null : (
-        <p data-testid="overview-statement" style={{ ...G, margin: "6px 0 0", fontSize: 16, lineHeight: 1.6, color: T.inkLight }}>
-          {statement.segments.map((s, i) =>
-            s.strong ? (
-              <b key={i} style={{ fontWeight: 600, color: colors.strong }}>{s.text}</b>
-            ) : (
-              <React.Fragment key={i}>{s.text}</React.Fragment>
-            ),
-          )}
-          {statement.action ? (
-            <span style={{ marginLeft: 10, verticalAlign: "middle" }}>
-              <StatementAction action={statement.action} tone={tone} onRun={run} pending={pending} />
-            </span>
-          ) : null}
-        </p>
-      )}
-      {error && !isMobile ? <div role="alert" style={{ ...G, fontSize: 12, color: T.red, marginTop: 4 }}>{error}</div> : null}
+    <div
+      data-testid="overview-header"
+      style={{
+        position: "relative",
+        zIndex: 1,
+        paddingTop: 4,
+        display: "flex",
+        flexDirection: isMobile ? "column" : "row",
+        alignItems: isMobile ? "stretch" : "flex-start",
+        justifyContent: "space-between",
+        flexWrap: "wrap",
+        gap: isMobile ? 14 : 16,
+      }}
+    >
+      <div style={{ flex: isMobile ? undefined : "1 1 520px", minWidth: 0 }}>
+        {isMobile ? null : <Breadcrumb label="Início" />}
+        <h1 style={{ margin: 0, lineHeight: 1.1, display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: 7 }}>
+          <span data-testid="overview-greeting" style={{ ...G, fontSize: isMobile ? 34 : 30, fontWeight: 800, color: T.ink, letterSpacing: "-0.025em" }}>
+            {firstName ? `${greeting},` : greeting}
+          </span>
+          {firstName ? <>{" "}<span style={{ ...S, fontSize: isMobile ? 36 : 32, color: T.ink }}>{firstName}</span></> : null}
+        </h1>
+        {isMobile || !statement ? null : (
+          <p data-testid="overview-statement" style={{ ...G, margin: "6px 0 0", fontSize: 16, lineHeight: 1.6, color: T.inkLight }}>
+            {statement.segments.map((s, i) =>
+              s.strong ? (
+                <b key={i} style={{ fontWeight: 600, color: colors.strong }}>{s.text}</b>
+              ) : (
+                <React.Fragment key={i}>{s.text}</React.Fragment>
+              ),
+            )}
+            {statement.action ? (
+              <span style={{ marginLeft: 10, verticalAlign: "middle" }}>
+                <StatementAction action={statement.action} tone={tone} onRun={run} pending={pending} />
+              </span>
+            ) : null}
+          </p>
+        )}
+        {error && !isMobile ? <div role="alert" style={{ ...G, fontSize: 12, color: T.red, marginTop: 4 }}>{error}</div> : null}
+      </div>
+      {periodSelector}
     </div>
   );
 }

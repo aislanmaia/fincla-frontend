@@ -23,11 +23,10 @@ export async function waitForDashboardSummary(page: Page): Promise<void> {
   await Promise.race([responsePromise, alreadyLoadedPromise]);
 }
 
-/** Gatilho do datepicker (presets ou personalizado já aplicado). */
+/** Gatilho do seletor (atalho ou intervalo já aplicado). */
 export async function openDashboardPeriodMenu(page: Page): Promise<void> {
-  const trigger = page.getByRole("button", {
-    name: /Este mês|Mês passado|Período personalizado|Personalizado|Mês atual|30 dias|3 meses|6 meses|12 meses|Ano \(YTD\)/,
-  });
+  // O gatilho tem nome fixo ("Trocar período"); o atalho e os dias ficam no texto dele (#370).
+  const trigger = page.getByRole("button", { name: "Trocar período" });
   await expect(trigger.first()).toBeVisible({ timeout: 30_000 });
   await trigger.first().click();
   await expect(page.getByRole("tab", { name: "Predefinido" })).toBeVisible();
