@@ -59,3 +59,23 @@ describe("formato guardado", () => {
     expect(readShape("o3")).toEqual(DEFAULT_SHAPE);
   });
 });
+
+describe("useSkeletonGate: a seção que remonta no meio da carga continua em esqueleto", () => {
+  it("remontar em menos de 600 ms com o mesmo nome não reabre o 'blank' (o esqueleto não some e volta)", () => {
+    const first = renderHook(() => useSkeletonGate(true, "sec-a"));
+    act(() => { vi.advanceTimersByTime(200); });
+    expect(first.result.current).toBe("skeleton");
+    first.unmount(); // a casca de sessão sai e a página de verdade entra
+    const second = renderHook(() => useSkeletonGate(true, "sec-a"));
+    expect(second.result.current).toBe("skeleton");
+  });
+
+  it("depois de 600 ms sem esqueleto na tela, recomeça do 'blank'", () => {
+    const first = renderHook(() => useSkeletonGate(true, "sec-b"));
+    act(() => { vi.advanceTimersByTime(200); });
+    first.unmount();
+    act(() => { vi.advanceTimersByTime(700); });
+    const second = renderHook(() => useSkeletonGate(true, "sec-b"));
+    expect(second.result.current).toBe("blank");
+  });
+});

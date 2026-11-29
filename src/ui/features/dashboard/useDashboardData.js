@@ -749,6 +749,7 @@ export function useDashboardData({
   const [fetchTick, setFetchTick] = useState(0);
   const autoRetryTimeoutRef = useRef(null);
   const orgRef = useRef(organizationId);
+  const loadersRef = useRef({});
 
   const refetch = useCallback(() => {
     if (autoRetryTimeoutRef.current) {
@@ -757,6 +758,9 @@ export function useDashboardData({
     }
     setFetchTick((n) => n + 1);
   }, []);
+
+  /** "Tentar de novo" de UMA parte (transactions, categories, recurring, balance): as outras não são tocadas. */
+  const refetchPart = useCallback((part) => loadersRef.current?.[part]?.(), []);
 
   useEffect(() => {
     if (!enabled || !organizationId || !dateStart || !dateEnd) {
@@ -800,7 +804,7 @@ export function useDashboardData({
       return run(1);
     };
 
-    const acc = { summary: undefined, rawTx: undefined, catsResp: undefined, summaryFailed: false };
+    const acc = { summary: undefined, rawTx: undefined, catsResp: undefined, summaryFailed: false, catsFailed: false };
     let pending = PART_KEYS.length;
     const settle = () => {
       pending -= 1;
@@ -875,56 +879,92 @@ export function useDashboardData({
       })
       .finally(settle);
 
-    fetchWithRetry(() =>
-      fetchAllTransactionsPages({
-        organization_id: organizationId,
-        date_start: start,
-        date_end: end,
-        sort_by: "date",
-        sort_order: "desc",
-      }),
-    )
-      .then((res) => {
-        const rawTx = res.data ?? [];
-        acc.rawTx = rawTx;
-        const { patch, partPatch } = derive();
-        apply({ transactions: rawTx.slice(0, 5).map(mapTransaction), ...patch }, { transactions: "ready", ...partPatch });
-      })
-      .catch(() => apply({}, { transactions: "error", categories: "error" }))
-      .finally(settle);
+    // Cada parte tem o seu carregador: o mesmo código serve à carga inicial e ao "Tentar de novo" daquela
+    // parte (`retry`), que não toca nas outras.
+    const mark = (keys, status) =>
+      setState((s) => ({ ...s, parts: { ...s.parts, ...Object.fromEntries(keys.map((k) => [k, status])) } }));
 
-    fetchWithRetry(() =>
-      getByCategory(organizationId, { dateStart: start, dateEnd: end, transactionType: "expense" }),
-    )
-      .then((catsResp) => {
-        acc.catsResp = catsResp;
-        const { patch, partPatch } = derive();
-        apply(patch, partPatch);
-      })
-      .catch(() => apply({}, { categories: "error" }))
-      .finally(settle);
-
-    fetchWithRetry(() =>
-      listRecurringTransactions(organizationId, { isActive: true, dateStart: start, dateEnd: end }),
-    )
-      .then((recurring) =>
-        apply(
-          {
-            upcomingDebits: recurring ? mapUpcomingDebits(recurring) : [],
-            recurringSummary: recurring?.summary ?? null,
-          },
-          { recurring: "ready" },
-        ),
+    const loadTransactions = (retry = false) => {
+      if (retry) mark(["transactions", "categories"], "loading");
+      return fetchWithRetry(() =>
+        fetchAllTransactionsPages({
+          organization_id: organizationId,
+          date_start: start,
+          date_end: end,
+          sort_by: "date",
+          sort_order: "desc",
+        }),
       )
-      .catch(() => apply({ upcomingDebits: [], recurringSummary: null }, { recurring: "error" }))
-      .finally(settle);
+        .then((res) => {
+          const rawTx = res.data ?? [];
+          acc.rawTx = rawTx;
+          const { patch, partPatch } = derive();
+          // Se as categorias já falharam por conta própria, o erro delas continua.
+          if (acc.catsFailed) delete partPatch.categories;
+          apply({ transactions: rawTx.slice(0, 5).map(mapTransaction), ...patch }, { transactions: "ready", ...partPatch });
+        })
+        .catch(() => apply({}, { transactions: "error", categories: "error" }))
+        .finally(retry ? undefined : settle);
+    };
+
+    const loadCategories = (retry = false) => {
+      if (retry) {
+        acc.catsFailed = false;
+        mark(["categories"], "loading");
+      }
+      return fetchWithRetry(() =>
+        getByCategory(organizationId, { dateStart: start, dateEnd: end, transactionType: "expense" }),
+      )
+        .then((catsResp) => {
+          acc.catsResp = catsResp;
+          const { patch, partPatch } = derive();
+          apply(patch, partPatch);
+        })
+        .catch(() => {
+          acc.catsFailed = true;
+          apply({}, { categories: "error" });
+        })
+        .finally(retry ? undefined : settle);
+    };
+
+    const loadRecurring = (retry = false) => {
+      if (retry) mark(["recurring"], "loading");
+      return fetchWithRetry(() =>
+        listRecurringTransactions(organizationId, { isActive: true, dateStart: start, dateEnd: end }),
+      )
+        .then((recurring) =>
+          apply(
+            {
+              upcomingDebits: recurring ? mapUpcomingDebits(recurring) : [],
+              recurringSummary: recurring?.summary ?? null,
+            },
+            { recurring: "ready" },
+          ),
+        )
+        .catch(() => apply({ upcomingDebits: [], recurringSummary: null }, { recurring: "error" }))
+        .finally(retry ? undefined : settle);
+    };
 
     // Saldo REAL em conta — não depende do período escolhido, é o caixa de hoje. Falha sozinho:
     // `null` (não zero) — zero é um saldo legítimo, e "R$ 0,00" para quem tem dinheiro seria pior que "—".
-    fetchWithRetry(() => getBalanceSummary(organizationId))
-      .then((balanceSummary) => apply({ balanceSummary }, { balance: "ready" }))
-      .catch(() => apply({ balanceSummary: null }, { balance: "error" }))
-      .finally(settle);
+    const loadBalance = (retry = false) => {
+      if (retry) mark(["balance"], "loading");
+      return fetchWithRetry(() => getBalanceSummary(organizationId))
+        .then((balanceSummary) => apply({ balanceSummary }, { balance: "ready" }))
+        .catch(() => apply({ balanceSummary: null }, { balance: "error" }))
+        .finally(retry ? undefined : settle);
+    };
+
+    loadTransactions();
+    loadCategories();
+    loadRecurring();
+    loadBalance();
+    loadersRef.current = {
+      transactions: () => loadTransactions(true),
+      categories: () => loadCategories(true),
+      recurring: () => loadRecurring(true),
+      balance: () => loadBalance(true),
+    };
 
     return () => {
       cancelled = true;
@@ -952,6 +992,7 @@ export function useDashboardData({
     ...state,
     hasRealData,
     refetch,
+    refetchPart,
     rangeStart: dateStart ?? null,
     rangeEnd: dateEnd ?? null,
   };

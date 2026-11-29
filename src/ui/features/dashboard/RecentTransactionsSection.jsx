@@ -14,13 +14,12 @@ import { G, MONEY } from "../../typography";
 export function RecentTransactionsSection({ vm }) {
   const { fmtRowSgn, recentTransactions, isMobile, onNav, onNewTx, organizationId, refetch } = vm;
   const status = vm.sections?.recent ?? "ready";
-  const phase = useSkeletonGate(status === "loading");
+  const phase = useSkeletonGate(status === "loading", "recent");
   const skeleton = status === "loading" || phase === "blank" || phase === "skeleton";
-  const shapeRows = useMemo(() => readShape(organizationId).recentRows, [organizationId]);
-  useEffect(() => {
-    if (organizationId && !skeleton && status === "ready") writeShape(organizationId, { recentRows: recentTransactions.length });
+  const shapeRows = useMemo(() => readShape(vm.shapeOrgId ?? organizationId).recentRows, [vm.shapeOrgId, organizationId]);  useEffect(() => {
+    if (organizationId && { skeleton }) writeShape(organizationId, { recentRows: recentTransactions.length });
   }, [organizationId, skeleton, status, recentTransactions.length]);
-  const { sentinel, minHeight } = useSectionHeight(organizationId, `recent${isMobile ? "-m" : ""}`, !skeleton && status === "ready");
+  const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? organizationId, `recent${isMobile ? "-m" : ""}`, { skeleton });
   const rowPad = isMobile ? "10px 14px" : "12px 20px";
   return (
     <Card
@@ -50,7 +49,7 @@ export function RecentTransactionsSection({ vm }) {
         </SkelPhase.Provider>
       ) : status === "error" ? (
         <div style={{ padding: rowPad }}>
-          <SectionError text="Não foi possível carregar as últimas transações." onRetry={refetch} minHeight={Math.max(1, shapeRows) * 59 - 24} />
+          <SectionError text="Não foi possível carregar as últimas transações." onRetry={vm.retry?.recent ?? refetch} minHeight={Math.max(1, shapeRows) * 59 - 24} />
         </div>
       ) : recentTransactions.length === 0 ? (
         <CardEmptyWithCta

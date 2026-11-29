@@ -49,8 +49,8 @@ export function writeShape(orgId, patch) {
 // Linhas que quebram em duas dependem do texto e não dá para adivinhá-las num esqueleto: a altura
 // que a seção teve na última visita (nesta largura de tela) vira o `minHeight` do esqueleto.
 const heightKey = (orgId) => `fincla:vg-h:${orgId}`;
-/** Largura em faixas de 100 px: outra faixa, outras quebras de linha. */
-export const widthBucket = () => (typeof window === "undefined" ? 0 : Math.round(window.innerWidth / 100));
+/** Largura da tela arredondada a 10 px: outra largura, outras quebras de linha, outra altura. */
+export const widthBucket = () => (typeof window === "undefined" ? 0 : Math.round(window.innerWidth / 10) * 10);
 
 export function readHeight(orgId, key) {
   if (!orgId) return 0;

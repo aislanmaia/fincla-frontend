@@ -13,13 +13,12 @@ import { G, MONEY } from "../../typography";
 export function UpcomingSection({ vm }) {
   const { fmtRowAbs, upcomingDebits, upcomingDebitsTotals, baseCode, mood, onNav, organizationId, refetch } = vm;
   const status = vm.sections?.upcoming ?? "ready";
-  const phase = useSkeletonGate(status === "loading");
+  const phase = useSkeletonGate(status === "loading", "upcoming");
   const skeleton = status === "loading" || phase === "blank" || phase === "skeleton";
-  const shapeRows = useMemo(() => readShape(organizationId).upcomingRows, [organizationId]);
-  useEffect(() => {
-    if (organizationId && !skeleton && status === "ready") writeShape(organizationId, { upcomingRows: upcomingDebits.length });
+  const shapeRows = useMemo(() => readShape(vm.shapeOrgId ?? organizationId).upcomingRows, [vm.shapeOrgId, organizationId]);  useEffect(() => {
+    if (organizationId && { skeleton }) writeShape(organizationId, { upcomingRows: upcomingDebits.length });
   }, [organizationId, skeleton, status, upcomingDebits.length]);
-  const { sentinel, minHeight } = useSectionHeight(organizationId, "upcoming", !skeleton && status === "ready");
+  const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? organizationId, "upcoming", { skeleton });
   return (
     <Card
       data-testid={skeleton ? "upcoming-debits-skeleton" : "upcoming-debits"}
@@ -67,7 +66,7 @@ export function UpcomingSection({ vm }) {
           )}
         </SkelPhase.Provider>
       ) : status === "error" ? (
-        <SectionError text="Não foi possível carregar os próximos débitos." onRetry={refetch} minHeight={Math.max(1, shapeRows) * 40} />
+        <SectionError text="Não foi possível carregar os próximos débitos." onRetry={vm.retry?.upcoming ?? refetch} minHeight={Math.max(1, shapeRows) * 40} />
       ) : upcomingDebits.length === 0 ? (
         <div style={{ background: T.bg, border: `1.5px dashed ${T.border}`, borderRadius: 9, padding: 12, textAlign: "center" }}>
           <div style={{ ...G, fontSize: 11, color: T.inkLight, lineHeight: 1.6, marginBottom: 8 }}>

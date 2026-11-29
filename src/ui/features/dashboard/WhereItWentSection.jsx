@@ -138,13 +138,12 @@ export function WhereItWentSection({ vm }) {
   // Só sai do esqueleto com os limites na mão (ou quando não se aplicam): "de R$ 500,00" não entra depois.
   const baseStatus = vm.sections?.where ?? "ready";
   const status = baseStatus === "ready" && currentMonth && apiDataEnabled && !limitsLoaded ? "loading" : baseStatus;
-  const phase = useSkeletonGate(status === "loading");
+  const phase = useSkeletonGate(status === "loading", "where");
   const skeleton = status === "loading" || phase === "blank" || phase === "skeleton";
-  const { sentinel, minHeight } = useSectionHeight(organizationId, `where${isMobile ? "-m" : ""}`, !skeleton && status === "ready");
-  const shapeRows = useMemo(() => readShape(organizationId).whereRows, [organizationId]);
-  const visibleCount = Math.min(categoryData.length, CARD_ROWS);
+  const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? organizationId, `where${isMobile ? "-m" : ""}`, { skeleton });
+  const shapeRows = useMemo(() => readShape(vm.shapeOrgId ?? organizationId).whereRows, [vm.shapeOrgId, organizationId]);  const visibleCount = Math.min(categoryData.length, CARD_ROWS);
   useEffect(() => {
-    if (organizationId && !skeleton && status === "ready") writeShape(organizationId, { whereRows: visibleCount });
+    if (organizationId && { skeleton }) writeShape(organizationId, { whereRows: visibleCount });
   }, [organizationId, skeleton, status, visibleCount]);
   const total = useMemo(() => sumCategories(categoryData), [categoryData]);
   const shareOf = (c) => (total && total.value > 0 && c.value != null ? c.value / total.value : null);
@@ -195,7 +194,7 @@ export function WhereItWentSection({ vm }) {
           {isMobile ? <MobileSummarySkeleton rows={Math.max(1, shapeRows)} /> : Array.from({ length: Math.max(1, shapeRows) }, (_, i) => <CategoryRowSkeleton key={i} />)}
         </SkelPhase.Provider>
       ) : status === "error" ? (
-        <SectionError text="Não foi possível carregar os gastos por categoria." onRetry={refetch} minHeight={shapeRows * 40} />
+        <SectionError text="Não foi possível carregar os gastos por categoria." onRetry={vm.retry?.where ?? refetch} minHeight={shapeRows * 40} />
       ) : categoryData.length === 0 ? (
         <CardEmptyWithCta
           icon="📭"

@@ -3,6 +3,7 @@ import { Card } from "../../components/primitives";
 import { SkelBlock, SkelPhase } from "../../components/Skeleton.jsx";
 import { SectionError } from "./SectionError.jsx";
 import { useSkeletonGate } from "./useSkeletonGate.js";
+import { useSectionHeight } from "./useSectionHeight.jsx";
 import { CartesianGrid, ComposedChart, Line, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 import { RhythmTooltipV4 } from "../moodV4";
 import { T } from "../../tokens";
@@ -123,8 +124,10 @@ export function RhythmSection({ vm }) {
   // Os números em tela são do `labelRange`; o seletor pode já estar no período seguinte.
   const appliedRange = labelRange ?? selectedRange;
   const status = vm.sections?.rhythm ?? "ready";
-  const phase = useSkeletonGate(status === "loading");
+  const phase = useSkeletonGate(status === "loading", "rhythm");
   const chartHeight = isMobile ? 170 : 210;
+  const skeletonNow = status === "loading" || phase === "blank" || phase === "skeleton";
+  const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? vm.organizationId, `rhythm${isMobile ? "-m" : ""}`, { skeleton: skeletonNow });
   // O previsto é da RENDA MENSAL do perfil (renda ÷ dias do mês × dia), não da receita do período nem do gasto.
   const start = parseLocalYmd(appliedRange?.start);
   const end = parseLocalYmd(appliedRange?.end);
@@ -138,7 +141,8 @@ export function RhythmSection({ vm }) {
   const toneName = periodInOneMonth ? paceTone : null;
   const tone = { ...(TONE_COLORS[toneName] ?? NEUTRAL_TONE), name: toneName ?? "none" };
   return (
-    <Card style={{ padding: "20px 20px 14px", display: "flex", flexDirection: "column", minHeight: 0 }}>
+    <Card style={{ padding: "20px 20px 14px", display: "flex", flexDirection: "column", minHeight: skeletonNow ? minHeight : 0 }}>
+      {sentinel}
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 10 }}>
         <div>
           <div style={{ ...G, fontSize: 14, fontWeight: 700, color: T.ink }}>Ritmo de Gastos</div>
@@ -178,7 +182,7 @@ export function RhythmSection({ vm }) {
           </div>
         </SkelPhase.Provider>
       ) : status === "error" ? (
-        <SectionError text="Não foi possível carregar o ritmo de gastos." onRetry={refetch} minHeight={chartHeight} />
+        <SectionError text="Não foi possível carregar o ritmo de gastos." onRetry={vm.retry?.rhythm ?? refetch} minHeight={chartHeight} />
       ) : isPeriodWithoutActivity ? (
         <>
           <div style={{ background: T.bg, borderRadius: 10, padding: "10px 10px 0", marginBottom: 12, position: "relative", overflow: "hidden", height: isMobile ? 120 : 150 }}>

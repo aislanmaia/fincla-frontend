@@ -283,3 +283,32 @@ describe("voltar à tela", () => {
     expect(screen.queryByTestId("overview-saiu")).toBeNull();
   });
 });
+
+describe("Tentar de novo: só a parte que falhou", () => {
+  it("refaz só as transações; o resumo, o saldo e as demais seções não voltam ao esqueleto", async () => {
+    const { http, HttpResponse } = await import("msw");
+    const api = serve();
+    let txCalls = 0;
+    server.use(
+      http.get("*/v1/transactions", () => {
+        txCalls += 1;
+        // as três tentativas automáticas falham; depois da quarta chamada (o clique) responde
+        if (txCalls <= 3) return HttpResponse.json({ detail: "x" }, { status: 503 });
+        return HttpResponse.json({
+          data: [apiTransaction({ id: "t9", description: "Padaria", value: 12, category: "Alimentação" })],
+          pagination: { page: 1, limit: 100, total: 1, has_next: false },
+        });
+      }),
+    );
+    renderLogged();
+    const recent = await screen.findByTestId("recent-transactions", {}, { timeout: 15000 });
+    const retry = await within(recent).findByRole("button", { name: "Tentar de novo" }, { timeout: 15000 });
+    const summaryBefore = api.calls.summary;
+    fireEvent.click(retry);
+    await waitFor(() => expect(screen.getByText("Padaria")).toBeTruthy(), { timeout: 8000 });
+    expect(api.calls.summary).toBe(summaryBefore); // o resumo NÃO foi relido
+    expect(screen.getByTestId("overview-saiu")).toHaveTextContent("400");
+    expect(screen.queryByTestId("alerts-skeleton")).toBeNull();
+    expect(screen.queryByTestId("where-it-went-skeleton")).toBeNull();
+  }, 40000);
+});

@@ -8,6 +8,7 @@ import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import "./injectFonts";
 import { T } from "./tokens";
 import { AnimStyles } from "./animations";
+import { DashboardBootShell } from "./layouts/DashboardBootShell.jsx";
 import { G, S } from "./typography";
 
 import { PageEnter } from "./components/primitives";
@@ -27,7 +28,7 @@ import { AccessPage } from "./pages/AccessPage.jsx";
 import { AccessNotice } from "./features/subscription/AccessNotice.jsx";
 import { SignupChoicePage } from "./pages/SignupChoicePage.jsx";
 import { PasswordResetPage } from "./features/auth/PasswordResetPage.jsx";
-import { validateResetToken } from "../api/auth";
+import { validateResetToken, isAuthenticated as hasStoredToken } from "../api/auth";
 import { ErrorBoundary } from "./features/auth/ErrorBoundary.jsx";
 
 import { OnboardingFlow } from "./features/onboarding/OnboardingFlow.jsx";
@@ -511,6 +512,9 @@ export default function App() {
   if (session.isAuthenticated && session.user?.subscription?.status === "past_due" && ["/checkout", "/consultant-checkout"].includes(pathname)) return <AccessPage session={session} />;
   if (pathname === "/consultant-checkout") return <ConsultantCheckoutPage session={session} />;
   if (pathname === "/checkout") return <CheckoutPage search={searchStr} session={session} />;
+
+  // Visão Geral: a casca do app com o esqueleto da página no lugar da tela de sessão (só esta rota).
+  if (session.isBootstrapping && activeSegment === "dashboard" && hasStoredToken()) return <DashboardBootShell isMobile={isMobile} />;
 
   if (session.isBootstrapping) return (
     <>

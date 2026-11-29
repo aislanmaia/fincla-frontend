@@ -1,0 +1,48 @@
+// @vitest-environment jsdom
+import React from "react";
+import { cleanup, render, screen } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { DashboardBootShell } from "../DashboardBootShell.jsx";
+
+vi.mock("recharts", () => ({
+  ResponsiveContainer: ({ children }) => <div>{children}</div>,
+  CartesianGrid: () => null,
+  ComposedChart: ({ children }) => <div>{children}</div>,
+  Line: () => null,
+  ReferenceLine: () => null,
+  Tooltip: () => null,
+  XAxis: () => null,
+  YAxis: () => null,
+}));
+
+afterEach(cleanup);
+
+describe("casca da sessão na Visão Geral", () => {
+  it("mostra a sidebar, a barra global e o esqueleto da página, no lugar de 'Carregando sua sessão'", () => {
+    render(<DashboardBootShell isMobile={false} />);
+    expect(screen.getByTestId("dashboard-boot-shell")).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Visão Geral/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Nova transação/ })).toBeTruthy();
+    expect(screen.queryByText(/Carregando sua sess/)).toBeNull();
+    // as seções da página, já nas medidas finais, em carregamento
+    expect(screen.getByTestId("alerts-skeleton")).toBeTruthy();
+    expect(screen.getByTestId("where-it-went-skeleton")).toBeTruthy();
+    expect(screen.getByTestId("recent-transactions-skeleton")).toBeTruthy();
+    expect(screen.getByTestId("upcoming-debits-skeleton")).toBeTruthy();
+    expect(screen.getByTestId("rhythm-skeleton")).toBeTruthy();
+  });
+
+  it("nunca mostra onboarding, vazio ou travessão enquanto a sessão carrega", () => {
+    render(<DashboardBootShell isMobile={false} />);
+    expect(screen.queryByTestId("dashboard-empty-state")).toBeNull();
+    // só a região da página (a sidebar e a barra global não são dado)
+    const page = screen.getByTestId("alerts-skeleton").closest(".fincla-scroll");
+    expect(page.textContent).not.toMatch(/Nenhuma|Ainda sem lançamentos|—/);
+  });
+
+  it("no celular não há sidebar fixa, e o esqueleto continua", () => {
+    render(<DashboardBootShell isMobile />);
+    expect(screen.queryByRole("button", { name: /Relatórios/ })).toBeNull();
+    expect(screen.getByTestId("where-it-went-skeleton")).toBeTruthy();
+  });
+});

@@ -18,7 +18,7 @@ import { useSectionHeight } from "./useSectionHeight.jsx";
 /** Status de uma parte do card: o esqueleto fica até o dado chegar (e ao menos 300 ms depois de visível). */
 function useLoadingPhase(vm, key) {
   const status = vm.sections?.[key] ?? "ready";
-  const phase = useSkeletonGate(status === "loading");
+  const phase = useSkeletonGate(status === "loading", `main-${key}`);
   const skeleton = status === "loading" || phase === "blank" || phase === "skeleton";
   return { skeleton, phase, enter: phase === "enter" };
 }
@@ -144,8 +144,7 @@ function AccountRow({ account, last, skeleton = false }) {
 /** "Soma de N contas" e a lista das contas que entram no total. */
 function AccountsList({ vm, skeleton = false }) {
   const { accountBalances } = vm;
-  const shapeRows = useMemo(() => readShape(vm.organizationId).accounts, [vm.organizationId]);
-  if (skeleton) {
+  const shapeRows = useMemo(() => readShape(vm.shapeOrgId ?? vm.organizationId).accounts, [vm.shapeOrgId, vm.organizationId]);  if (skeleton) {
     return (
       <>
         <div style={{ ...G, fontSize: 13 }}><SkelText sample="Soma de 2 contas" /></div>
@@ -289,7 +288,7 @@ export function MainCard({ vm }) {
   const statsGate = useLoadingPhase(vm, "stats");
   const alertsGate = useLoadingPhase(vm, "alerts");
   const anySkeleton = overviewGate.skeleton || balanceGate.skeleton || statsGate.skeleton || alertsGate.skeleton;
-  const { sentinel, minHeight } = useSectionHeight(vm.organizationId, `main${isMobile ? "-m" : ""}`, !anySkeleton);
+  const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? vm.organizationId, `main${isMobile ? "-m" : ""}`, { skeleton: anySkeleton });
   const gradient = tone === "neutral" || overviewGate.skeleton ? T.surface : `radial-gradient(120% 160% at 0% 0%, ${colors.gradient} 0%, ${T.surface} 55%)`;
 
   return (

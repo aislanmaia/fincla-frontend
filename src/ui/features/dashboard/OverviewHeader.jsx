@@ -80,11 +80,10 @@ export function OverviewHeader({ vm }) {
   const { run, pending, error } = useOverviewAction(vm);
   const colors = BALANCE_TONES[tone] ?? BALANCE_TONES.neutral;
   const status = vm.sections?.overview ?? "ready";
-  const phase = useSkeletonGate(status === "loading");
+  const phase = useSkeletonGate(status === "loading", "header");
   const loading = status === "loading" || phase === "blank" || phase === "skeleton";
   const orgId = vm.organizationId;
-  const hadStatement = useMemo(() => readShape(orgId).hasStatement, [orgId]);
-  const hasStatement = Boolean(statement);
+  const hadStatement = useMemo(() => readShape(vm.shapeOrgId ?? orgId).hasStatement, [vm.shapeOrgId, orgId]);  const hasStatement = Boolean(statement);
   useEffect(() => {
     if (orgId && !loading) writeShape(orgId, { hasStatement });
   }, [orgId, loading, hasStatement]);

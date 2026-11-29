@@ -6,6 +6,7 @@ import { SkelPhase, SkelText } from "../../components/Skeleton.jsx";
 import { AlertsDrawer, Headline, LevelChip } from "./AlertsDrawer.jsx";
 import { readShape, writeShape } from "./dashboardShape.js";
 import { useSkeletonGate } from "./useSkeletonGate.js";
+import { useSectionHeight } from "./useSectionHeight.jsx";
 import {
   CARD_MAX_LINES,
   actionableAlerts,
@@ -21,8 +22,7 @@ const LINE_STYLE = { display: "flex", alignItems: "center", gap: 12, padding: "8
 
 /** Mesmo chip e mesma linha dos avisos de verdade, só que cinza: a caixa sai igual por construção. */
 function AlertsSkeleton({ vm, phase }) {
-  const rows = useMemo(() => Math.max(1, readShape(vm.organizationId).alertLines), [vm.organizationId]);
-  return (
+  const rows = useMemo(() => Math.max(1, readShape(vm.shapeOrgId ?? vm.organizationId).alertLines), [vm.shapeOrgId, vm.organizationId]);  return (
     <SkelPhase.Provider value={phase}>
     <div data-testid="alerts-skeleton" aria-busy="true" style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
       <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
@@ -52,10 +52,16 @@ function AlertsSkeleton({ vm, phase }) {
 export function AlertsBlock({ vm }) {
   const response = vm.signals?.alertsResponse ?? null;
   const status = vm.sections?.alerts ?? "ready";
-  const phase = useSkeletonGate(status === "loading");
-  if (status === "loading" || phase === "blank" || phase === "skeleton") return <AlertsSkeleton vm={vm} phase={phase} />;
-  if (!response) return null;
-  return <AlertsLoaded vm={vm} response={response} enter={phase === "enter"} />;
+  const phase = useSkeletonGate(status === "loading", "alerts");
+  const skeleton = status === "loading" || phase === "blank" || phase === "skeleton";
+  const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? vm.organizationId, `alerts${vm.isMobile ? "-m" : ""}`, { skeleton });
+  if (!skeleton && !response) return null;
+  return (
+    <div style={{ minWidth: 0, minHeight: skeleton ? minHeight : undefined }}>
+      {sentinel}
+      {skeleton ? <AlertsSkeleton vm={vm} phase={phase} /> : <AlertsLoaded vm={vm} response={response} enter={phase === "enter"} />}
+    </div>
+  );
 }
 
 function AlertsLoaded({ vm, response, enter }) {

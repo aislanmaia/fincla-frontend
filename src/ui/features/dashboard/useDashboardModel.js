@@ -36,6 +36,15 @@ import { getDashboardPeriodBootstrap, writeDashboardPeriodToStorage } from "./da
  * Todo o estado derivado da Visão Geral (período, humor, régua, composição, KPIs).
  * As seções em `features/dashboard/*Section.jsx` só LEEM este modelo e desenham.
  */
+/** A organização da última visita: enquanto a sessão carrega, é dela o formato do esqueleto. */
+function readStoredActiveOrg() {
+  try {
+    return window.localStorage.getItem("fincla_active_org_id");
+  } catch {
+    return null;
+  }
+}
+
 /** Junta o status de várias partes: erro vence, depois carregando. */
 const combine = (...list) => (list.includes("error") ? "error" : list.includes("loading") ? "loading" : "ready");
 
@@ -516,6 +525,17 @@ export function useDashboardModel({
     recent: part(parts.transactions),
     upcoming: part(parts.recurring),
   };
+  // "Tentar de novo" de cada seção: refaz só a parte que falhou (o resumo, o saldo e as outras seções não voltam ao esqueleto).
+  const { refetchPart } = dashboardData;
+  const retry = {
+    rhythm: () => refetchPart("transactions"),
+    recent: () => refetchPart("transactions"),
+    upcoming: () => refetchPart("recurring"),
+    where: () => {
+      if (parts.transactions === "error") refetchPart("transactions");
+      refetchPart("categories");
+    },
+  };
   // Atualização com dado já na tela (troca de período): esmaece em vez de esvaziar.
   const isRefreshing = dashboardData.isLoading && dashboardData.hasLoaded && !dashboardData.silent;
   const dimStyle = {
@@ -534,7 +554,7 @@ export function useDashboardModel({
     showNeutralLiveHero, refetch, envelope, measuresAgainstDeclared,
     projectedExpenseByDay, rhythmSafe, day, timePct, spendPct,
     mood, periodBadge, kpiPeriodPhrase,
-    balance, showEmptyState, sections, isRefreshing, dimStyle, labelRange,
+    balance, showEmptyState, shapeOrgId: organizationId ?? readStoredActiveOrg(), sections, retry, isRefreshing, dimStyle, labelRange,
     // #369
     now, todayYmd, greeting, signals, accountBalances, reloadAccounts: accountsData.reload, balanceNegative, monthlyIncome, totalsKnown,
     periodHasToday, periodInOneMonth, pace, paceTone, statement, verdict, tone, statementMonth,
