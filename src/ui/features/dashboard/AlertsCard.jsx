@@ -68,7 +68,7 @@ export function AlertsBlock({ vm, afterLines = null }) {
   const hidden = actionable.slice(CARD_MAX_LINES);
   const summary = allClear ? null : onTrackSummary(response.alerts);
   // Avisos de hoje: com período encerrado o ritmo do período não entra (só o que é de hoje).
-  const rhythm = rhythmLine({ pace: periodHasToday ? pace : null, spent: exp, tone: paceTone, totalsKnown, fmtAbs, monthlyIncome, range: appliedRange, currency: baseCode, series: rhythmSafe });
+  const rhythm = rhythmLine({ pace: periodHasToday ? pace : null, spent: exp, tone: paceTone, totalsKnown, fmtAbs, monthlyIncome, range: appliedRange, currency: baseCode, series: rhythmSafe, receipt: vm.periodMoney?.receipt ?? null });
   // Etiqueta sempre que o período não é o mês corrente em andamento (encerrado, futuro, vários meses).
   const monthKey = (ymd) => String(ymd).slice(0, 7);
   const isCurrentMonthRunning = Boolean(appliedRange?.start && appliedRange?.end)

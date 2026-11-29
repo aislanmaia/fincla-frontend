@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getBalanceSummary } from "../../../api/balances";
 import { linearProjection } from "./periodYardstick.js";
 import { convertToBase, expensesInBase } from "../../money/convertToBase.js";
+import { mergeConsolidations } from "./periodMoney.js";
 import {
   fetchAllTransactionsPages,
   formatDashboardApiError,
@@ -34,6 +35,8 @@ const EMPTY_STATE = {
   isLoading: false,
   error: "",
   summary: null,
+  /** Recibo das cotações usadas nas somas por categoria (resumo + `by-category`, sem par repetido). */
+  consolidation: null,
   balanceSummary: null,
   transactions: [],
   categories: [],
@@ -255,7 +258,8 @@ export function resolveRowMoney(parts, target, rates) {
       }
       sum += converted;
     }
-    if (ok) return { value: Math.round(sum * 100) / 100, currency: target, byCurrency: null };
+    // `converted`: alguma parte vinha de outra moeda — o número só vale com o recibo.
+    if (ok) return { value: Math.round(sum * 100) / 100, currency: target, byCurrency: null, converted: list.some((p) => p.currency !== target) };
   }
   if (list.length === 1) return { value: list[0].amount, currency: list[0].currency, byCurrency: null };
   const byCurrency = list.sort((a, b) =>
@@ -370,11 +374,12 @@ export function buildDashboardCategoryRows(
         },
         row.money.currency,
         row.money.byCurrency,
+        { converted: Boolean(row.money.converted), parts: [...row.parts.entries()].map(([currency, amount]) => ({ currency, amount })) },
       );
     });
 }
 
-export function mapCategory(category, currency = null, byCurrency = null) {
+export function mapCategory(category, currency = null, byCurrency = null, extra = {}) {
   return {
     tagId: category.tag_id,
     // Repassa `is_default` (achado 1, rodada 4 de review #100) — sem ele, a
@@ -392,6 +397,10 @@ export function mapCategory(category, currency = null, byCurrency = null) {
     currency,
     /** Com `value: null`: as somas por moeda, para mostrar lado a lado. */
     byCurrency,
+    /** `value` soma moedas diferentes pela cotação do recibo (sem o recibo ele não pode aparecer). */
+    converted: Boolean(extra.converted),
+    /** A soma por moeda, sem conversão (de onde sai o total lado a lado quando falta cotação). */
+    parts: extra.parts ?? null,
     color: pickCategoryColor(category),
   };
 }
@@ -754,6 +763,7 @@ export function useDashboardData({
           isLoading: false,
           error: formatDashboardApiError(summaryRes.reason),
           summary: null,
+          consolidation: null,
           balanceSummary: null,
           transactions: [],
           categories: [],
@@ -820,6 +830,7 @@ export function useDashboardData({
         isLoading: false,
         error: "",
         summary,
+        consolidation: mergeConsolidations(summary?.consolidation, categoriesResponse.consolidation),
         transactions: recent,
         categories,
         rhythmChart: rhythm.series,

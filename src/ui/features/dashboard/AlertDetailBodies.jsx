@@ -3,6 +3,7 @@ import { ArrowRight } from "lucide-react";
 import { T } from "../../tokens";
 import { G, MONEY } from "../../typography";
 import { BALANCE_TONES } from "./overviewTones.js";
+import { ConversionReceipt } from "./MoneyBits.jsx";
 import { barLayout, daysLeftText, entriesText, growthRows, monthLabel, rhythmForecast } from "./overviewDetailFigures.js";
 import {
   baselineText,
@@ -341,6 +342,7 @@ export function RhythmBody({ rhythm, alerts }) {
         <Figure label={green ? "Sobra" : "Diferença"} value={gap < 0 ? `−${wholeIn(-gap, d.currency)}` : wholeIn(gap, d.currency)} color={TEXT_TONE[tone]} testId="alert-diff" />
       </Figures>
       <ForecastChart series={d.series} forecast={forecast} spent={d.spent} periodIncome={d.periodIncome} elapsedDays={d.elapsedDays} periodDays={d.periodDays} startDay={startDayOf(d.range)} color={chartColor} currency={d.currency} />
+      <ConversionReceipt testId="alert-receipt" text={d.receipt} />
       {!green && forecast.target !== null ? (
         <Section title="Para fechar dentro da renda" gap={10}>
           <div style={{ display: "flex", alignItems: "center", gap: 14, background: T.grayLight, borderRadius: 10, padding: "12px 14px" }}>

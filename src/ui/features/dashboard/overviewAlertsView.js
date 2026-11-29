@@ -255,7 +255,7 @@ export function rhythmDetailTitle(tone, fullMonth = true) {
  * valores, `null`: a linha não aparece. `currency` = a moeda base da organização (os números do
  * detalhe nunca assumem "R$").
  */
-export function rhythmLine({ pace, spent, tone, totalsKnown, fmtAbs: fmt, monthlyIncome = null, range = null, currency = null, series = null }) {
+export function rhythmLine({ pace, spent, tone, totalsKnown, fmtAbs: fmt, monthlyIncome = null, range = null, currency = null, series = null, receipt = null }) {
   if (!pace || !totalsKnown || !tone || !Number.isFinite(pace.diff) || !Number.isFinite(spent)) return null;
   // A diferença já arredondada por `periodRhythm`: a frase do topo, a cor e esta linha leem o mesmo número.
   const diff = pace.diff;
@@ -268,6 +268,8 @@ export function rhythmLine({ pace, spent, tone, totalsKnown, fmtAbs: fmt, monthl
     detail: {
       spent, expected: pace.expected, diff, points: pace.points, monthlyIncome, periodIncome: pace.periodIncome,
       elapsedDays: pace.elapsedDays, periodDays: pace.periodDays, range, currency, tone, fullMonth, series,
+      // Previsão e diferença saem de um gasto convertido: o detalhe leva a cotação e a data que o produziram.
+      receipt,
     },
     // O título de 20 px do detalhe (D) é outro texto: a linha do card só diz quanto passou do previsto.
     detailParts: [{ text: rhythmDetailTitle(tone, fullMonth) }],

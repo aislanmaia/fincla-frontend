@@ -6,6 +6,8 @@ import { T } from "../../tokens";
 import { UNKNOWN_MONEY } from "../../money/useBaseCurrencyMoney.js";
 import { G, MONEY } from "../../typography";
 import { CHART, DOT_R, expectedByIncome, fmtAxisBR, planRhythmChart, planXTicks } from "./rhythmChartLayout.js";
+import { ConversionReceipt, SideBySide } from "./MoneyBits.jsx";
+import { fmtAbs as fmtAbsIn } from "../../formatters.js";
 import { daysInclusive, parseLocalYmd } from "./dashboardDateRange.js";
 
 /** Cor da linha/bolinha e do balão (mais escuro, para o texto branco) por tom do ritmo. */
@@ -187,9 +189,23 @@ export function RhythmSection({ vm }) {
           </button>
         </>
       ) : (
-        <>
-          <RhythmChart vm={vm} tone={tone} expectedSeries={expectedSeries} />
-        </>
+        vm.periodMoney?.split ? (
+          // Sem cotação o total do período não existe e a curva é escalada sobre ele: não há o que desenhar.
+          <div data-testid="rhythm-split" role="status" style={{ ...G, height: isMobile ? 170 : 210, display: "flex", flexDirection: "column", justifyContent: "center", gap: 6, fontSize: 13, lineHeight: 1.5, color: T.inkMid }}>
+            <span>Não deu para converter as moedas agora, então o ritmo não pode ser desenhado.</span>
+            <span>
+              Gasto no período:{" "}
+              <b style={{ ...MONEY, color: T.ink }}>
+                <SideBySide items={vm.periodMoney.split} format={(r) => fmtAbsIn(r.expenses, r.currency)} />
+              </b>
+            </span>
+          </div>
+        ) : (
+          <>
+            <RhythmChart vm={vm} tone={tone} expectedSeries={expectedSeries} />
+            <ConversionReceipt testId="rhythm-receipt" text={vm.periodMoney?.receipt} style={{ marginTop: 6 }} />
+          </>
+        )
       )}
     </Card>
   );
