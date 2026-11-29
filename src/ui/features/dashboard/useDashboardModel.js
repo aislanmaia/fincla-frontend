@@ -168,11 +168,14 @@ export function useDashboardModel({
   const liveReserved = useReservedSummaryState({ organizationId, enabled: apiDataEnabled, refreshKey: transactionsRefreshToken });
   // Ao voltar à tela vale a reserva da última leitura (ou a certeza de que não havia) até a nova chegar.
   const cachedReserved = apiDataEnabled && !liveReserved.loaded ? readCachedReserved(organizationId, transactionsRefreshToken) : undefined;
-  const reservedSummary = cachedReserved !== undefined ? cachedReserved : liveReserved.data;
-  const reservedLoaded = liveReserved.loaded || cachedReserved !== undefined;
+  // A leitura ao vivo só vale se for desta organização (no quadro da troca o estado ainda é o da anterior).
+  const liveReservedData = liveReserved.orgId === organizationId ? liveReserved.data : null;
+  const reservedSummary = cachedReserved !== undefined ? cachedReserved : liveReservedData;
+  const reservedLoaded = (liveReserved.loaded && liveReserved.orgId === organizationId) || cachedReserved !== undefined;
   useEffect(() => {
-    if (apiDataEnabled && liveReserved.loaded) writeCachedReserved(organizationId, liveReserved.data, transactionsRefreshToken, liveReserved.orgId);
-  }, [apiDataEnabled, organizationId, liveReserved.loaded, liveReserved.data, liveReserved.orgId, transactionsRefreshToken]);
+    // Com a versão em que a reserva foi LIDA, não a da tela.
+    if (apiDataEnabled && liveReserved.loaded && liveReserved.token !== null) writeCachedReserved(organizationId, liveReserved.data, liveReserved.token, liveReserved.orgId);
+  }, [apiDataEnabled, organizationId, liveReserved.loaded, liveReserved.data, liveReserved.orgId, liveReserved.token]);
   const reserve = useMemo(
     () => reserveView(dashboardData.balanceSummary, reservedSummary?.summary, reservedSummary?.includedAccountIds),
     [dashboardData.balanceSummary, reservedSummary],
@@ -407,8 +410,9 @@ export function useDashboardModel({
     [cachedAccounts, liveAccounts],
   );
   useEffect(() => {
-    if (apiDataEnabled && liveAccounts.hasLoaded && !liveAccounts.error) writeCachedAccounts(organizationId, liveAccounts.accounts, transactionsRefreshToken, liveAccounts.loadedOrgId);
-  }, [apiDataEnabled, organizationId, liveAccounts.hasLoaded, liveAccounts.error, liveAccounts.accounts, liveAccounts.loadedOrgId, transactionsRefreshToken]);
+    // Grava com a versão em que o dado foi LIDO (não a da tela): saldo de antes de um salvamento nunca vira "atual".
+    if (apiDataEnabled && liveAccounts.hasLoaded && !liveAccounts.error && liveAccounts.loadedToken !== null) writeCachedAccounts(organizationId, liveAccounts.accounts, liveAccounts.loadedToken, liveAccounts.loadedOrgId);
+  }, [apiDataEnabled, organizationId, liveAccounts.hasLoaded, liveAccounts.error, liveAccounts.accounts, liveAccounts.loadedOrgId, liveAccounts.loadedToken]);
 
   /**
    * Saldo total = soma das contas que entram no total (sem cartões), POR MOEDA — duas moedas

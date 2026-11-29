@@ -16,27 +16,25 @@ export function useReservedSummary(args) {
  * espera por ela para a divisão "disponível × reservado" não entrar depois e empurrar o card.
  */
 export function useReservedSummaryState({ organizationId, enabled = true, refreshKey = 0 }) {
-  const [data, setData] = useState(null);
-  const [loaded, setLoaded] = useState(false);
-  const [orgId, setOrgId] = useState(null);
+  // Um estado só: o dado, de que organização veio e com que versão (`refreshKey`) foi LIDO.
+  const [read, setRead] = useState({ data: null, loaded: false, orgId: null, token: null });
   useEffect(() => {
     if (!enabled || !organizationId) {
-      setData(null);
-      setLoaded(false);
-      setOrgId(null);
+      setRead({ data: null, loaded: false, orgId: null, token: null });
       return undefined;
     }
     let cancelled = false;
+    const token = refreshKey;
     Promise.all([getReservedSummary(organizationId), listAccounts(organizationId, true)])
       .then(([summary, accounts]) => {
         if (cancelled) return;
         const included = new Set((accounts || []).filter((a) => a.include_in_total !== false).map((a) => a.id));
-        setData({ summary, includedAccountIds: included });
-        setLoaded(true);
-        setOrgId(organizationId);
+        setRead({ data: { summary, includedAccountIds: included }, loaded: true, orgId: organizationId, token });
       })
-      .catch(() => { if (!cancelled) { setData(null); setLoaded(true); setOrgId(organizationId); } });
+      .catch(() => { if (!cancelled) setRead({ data: null, loaded: true, orgId: organizationId, token }); });
     return () => { cancelled = true; };
   }, [organizationId, enabled, refreshKey]);
-  return { data, loaded, orgId };
+  // No quadro da troca de organização o estado ainda é o da anterior: nada dele passa adiante.
+  if (read.orgId !== organizationId) return { data: null, loaded: false, orgId: null, token: null };
+  return read;
 }

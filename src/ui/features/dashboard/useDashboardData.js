@@ -49,6 +49,8 @@ const EMPTY_STATE = {
   isLoading: false,
   /** Alguma resposta já chegou (ou falhou): só então "sem dados" pode ser dito. */
   hasLoaded: false,
+  /** Versão (`refreshKey`) com que o dado na tela foi LIDO por inteiro (`null` = recarga incompleta): o cache grava com ela. */
+  readToken: null,
   /** Dados vindos do cache da última visita, sendo atualizados em silêncio (não esmaece). */
   silent: false,
   parts: partsOf("loading"),
@@ -698,6 +700,7 @@ function initialState(organizationId, enabled, dateStart, dateEnd, refreshKey, b
       hasLoaded: true,
       silent: sameToken && sameCurrency,
       snapshotCurrency: cached.currency ?? null,
+      readToken: cached.token ?? null,
     };
   }
   // O primeiro quadro já é "carregando": o efeito só roda depois dele.
@@ -741,6 +744,7 @@ export function useDashboardData({
     let cancelled = false;
     const start = dateStart;
     const end = dateEnd;
+    const token = refreshKey;
     // Outra organização: nada da anterior fica na tela.
     const orgChanged = orgRef.current !== organizationId;
     orgRef.current = organizationId;
@@ -779,7 +783,8 @@ export function useDashboardData({
     const settle = () => {
       pending -= 1;
       if (pending > 0 || cancelled || acc.summaryFailed) return;
-      setState((s) => ({ ...s, isLoading: false, hasLoaded: true, silent: false }));
+      // Só uma recarga em que TODAS as partes voltaram marca o dado com a versão lida; senão o cache continua velho.
+      setState((s) => ({ ...s, isLoading: false, hasLoaded: true, silent: false, readToken: PART_KEYS.every((k) => s.parts[k] === "ready") ? token : null }));
     };
 
     /** Peças que dependem de mais de uma resposta: só saem quando todas as suas entradas chegaram. */
@@ -967,16 +972,17 @@ export function useDashboardData({
     if (state.isLoading || state.error || !state.dataRange || !organizationId) return;
     if (state.orgId !== organizationId) return;
     if (!PART_KEYS.every((k) => state.parts[k] === "ready")) return;
+    if (state.readToken === null) return; // recarga incompleta: o que já estava guardado continua marcado como velho // recarga incompleta: o que já estava guardado continua marcado como velho
     const fields = {};
     for (const k of DATA_KEYS) fields[k] = state[k];
     writeDashboardCache(
       organizationId,
       state.dataRange.start,
       state.dataRange.end,
-      { fields, token: refreshKey, currency: baseCurrency ?? state.snapshotCurrency },
+      { fields, token: state.readToken, currency: baseCurrency ?? state.snapshotCurrency },
       state.orgId,
     );
-  }, [state, organizationId, refreshKey, baseCurrency]);
+  }, [state, organizationId, baseCurrency]);
 
   // A moeda base chegou e é outra que a do cache: o que está na tela é de outra moeda — vira "recarregando".
   useEffect(() => {
