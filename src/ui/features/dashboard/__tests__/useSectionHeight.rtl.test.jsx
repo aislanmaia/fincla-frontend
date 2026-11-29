@@ -22,8 +22,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function Box({ skeleton, h, hidden = false, name = "box" }) {
-  const { sentinel, minHeight } = useSectionHeight("o1", name, { skeleton, hidden });
+function Box({ skeleton, h, hidden = false, name = "box", morph = true }) {
+  const { sentinel, minHeight } = useSectionHeight("o1", name, { skeleton, hidden, morph });
   return (
     <div data-testid="box" data-h={h} style={{ minHeight: skeleton ? minHeight : undefined }}>
       {sentinel}
@@ -89,6 +89,13 @@ describe("useSectionHeight: do tamanho do esqueleto ao tamanho real, sem salto",
     const { rerender, getByTestId } = render(<Box skeleton hidden h={293} />);
     rerender(<Box skeleton={false} h={350} />);
     expect(getByTestId("box").style.height).toBe("");
+  });
+
+  it("morph desligado (bloco dentro de outro que já desliza): só guarda a altura, sem estilo de altura", () => {
+    const { rerender, getByTestId } = render(<Box skeleton h={293} morph={false} />);
+    rerender(<Box skeleton={false} h={350} morph={false} />);
+    expect(getByTestId("box").style.height).toBe("");
+    expect(readHeight("o1", `box:${widthBucket()}`)).toBe(350);
   });
 
   it("esqueleto oculto, mas com OUTRA seção já visível: o que está embaixo seria empurrado, então desliza", () => {

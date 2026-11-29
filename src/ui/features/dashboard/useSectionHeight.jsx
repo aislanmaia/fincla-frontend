@@ -31,9 +31,11 @@ const prefersReducedMotion = () =>
  *  1. lembra a altura FINAL medida (por organização e largura de tela) e o esqueleto seguinte usa como mínimo;
  *  2. sem medida guardada, quando o dado chega maior ou menor que o esqueleto, a altura do contêiner anima do
  *     tamanho do esqueleto ao real (240 ms; mais devagar quanto maior a diferença, até 900 ms, para nenhum quadro andar mais que 8 px) (o que está abaixo desliza em vez de pular); com reduced-motion, sem animação.
+ * `morph: false` para um bloco que mora dentro de outro que já desliza (o de fora mede o tamanho final do conteúdo;
+ * dois deslizes aninhados faziam o de fora medir o de dentro ainda recolhido).
  * `sentinel` vai dentro do Card (`display: none`); o Card é o pai dele. `skeleton` = a seção está desenhando o esqueleto.
  */
-export function useSectionHeight(orgId, name, { skeleton, hidden = false }) {
+export function useSectionHeight(orgId, name, { skeleton, hidden = false, morph = true }) {
   const ref = useRef(null);
   const key = `${name}:${widthBucket()}`;
   const minHeight = useMemo(() => readHeight(orgId, key), [orgId, key]);
@@ -69,7 +71,7 @@ export function useSectionHeight(orgId, name, { skeleton, hidden = false }) {
       wasVisible.current = false;
       const natural = el.getBoundingClientRect().height;
       const from = lastSkeletonH.current;
-      if (visible && from > 0 && natural > 0 && Math.abs(natural - from) > 1 && !prefersReducedMotion()) {
+      if (morph && visible && from > 0 && natural > 0 && Math.abs(natural - from) > 1 && !prefersReducedMotion()) {
         morphing.current = true;
         el.style.overflow = "hidden";
         el.style.height = `${Math.round(from)}px`;
