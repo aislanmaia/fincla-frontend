@@ -4,8 +4,9 @@ import React from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { setupServer } from "msw/node";
-import { HttpResponse, http } from "msw";
+import { HttpResponse, delay, http } from "msw";
 import { DashboardPage } from "../DashboardPage.jsx";
+import { clearDashboardCache } from "../../features/dashboard/dashboardCache.js";
 import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
 import { FAKE_TODAY, apiAccountBalance, balanceSummary, dashboardApi, defaultSummary } from "../../../test/fakeDashboardApi.js";
 
@@ -68,6 +69,14 @@ function serve(overrides = {}) {
       });
     }),
     ...api.handlers,
+  );
+}
+
+function renderBare() {
+  return render(
+    <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
+      <DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId="org-proj" declaredMonthlyIncome={4800} onNewTx={vi.fn()} />
+    </FinclaPageContext.Provider>,
   );
 }
 
@@ -149,4 +158,42 @@ describe("Projeção após pagar o cartão", () => {
     await waitFor(() => expect(screen.getByTestId("overview-balance-BRL")).toHaveTextContent("R$ 4.321,00"));
     expect(projection()).toBeNull();
   });
+
+  it("sem salto: se a última visita teve projeção, o lugar dela fica reservado enquanto as faturas carregam; se não teve, não reserva", async () => {
+    serve();
+    const first = render(
+      <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
+        <DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId="org-proj" declaredMonthlyIncome={4800} onNewTx={vi.fn()} />
+      </FinclaPageContext.Provider>,
+    );
+    await waitFor(() => expect(projection()).not.toBeNull());
+    await new Promise((r) => setTimeout(r, 100));
+    first.unmount();
+    // Página recarregada: a memória some, o formato guardado fica.
+    const keepShape = () => { const kept = localStorage.getItem("fincla:vg-shape:org-proj"); clearDashboardCache(); if (kept) localStorage.setItem("fincla:vg-shape:org-proj", kept); };
+    keepShape();
+    // 2ª visita: as faturas demoram. A linha ainda não existe, mas o espaço dela já está lá (invisível).
+    server.use(http.get("*/v1/credit-cards", async () => { await delay(800); return HttpResponse.json([card(7)]); }));
+    renderBare();
+    await screen.findByTestId("overview-balance-BRL");
+    expect(projection()).toBeNull();
+    expect(screen.getByTestId("overview-card-projection-placeholder")).toHaveStyle({ visibility: "hidden" });
+    const slot = screen.getByTestId("overview-card-projection-placeholder");
+    await waitFor(() => expect(projection()).not.toBeNull(), { timeout: 3000 });
+    expect(screen.queryByTestId("overview-card-projection-placeholder")).toBeNull();
+    expect(slot).toBe(projection()); // a linha de verdade ocupa o mesmo nó reservado: nada se move
+    cleanup();
+    // Visita sem projeção (sem fatura): grava que não houve; a seguinte não reserva nada.
+    keepShape();
+    serve({ cards: [], closedInvoices: {} });
+    await renderDash();
+    await settled();
+    expect(projection()).toBeNull();
+    cleanup();
+    keepShape();
+    server.use(http.get("*/v1/credit-cards", async () => { await delay(500); return HttpResponse.json([]); }));
+    renderBare();
+    await screen.findByTestId("overview-balance-BRL");
+    expect(screen.queryByTestId("overview-card-projection-placeholder")).toBeNull();
+  }, 30000);
 });

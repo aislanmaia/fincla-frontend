@@ -127,8 +127,17 @@ function BalanceTotal({ vm, skeleton = false }) {
 const wholeSigned = (amount, currency) => wholeText((v) => signed(v, currency), amount);
 
 /** "Projeção após pagar o cartão: R$ 7.748" logo abaixo do Saldo total, com o "?" que explica de onde vem. */
-function ProjectionLine({ projection, isMobile }) {
-  const { amount, payTotal, currency } = projection;
+function ProjectionLine({ projection, isMobile, placeholder = false }) {
+  const { amount, payTotal, currency } = projection ?? { amount: 0, payTotal: 0, currency: "BRL" };
+  if (placeholder) {
+    // Mesma caixa da linha de verdade (texto e "?"), invisível: nada sobe nem desce quando as faturas chegam.
+    return (
+      <div data-testid="overview-card-projection-placeholder" aria-hidden="true" style={{ ...G, ...(isMobile ? TYPE.support : TYPE.rowText), display: "flex", alignItems: "center", gap: SPACE[6], flexWrap: "wrap", visibility: "hidden" }}>
+        <span>Projeção após pagar o cartão: <b style={MONEY}>R$ 0</b></span>
+        <span style={{ width: isMobile ? 24 : 20, height: isMobile ? 24 : 20 }} />
+      </div>
+    );
+  }
   const tip = `O saldo é o dinheiro que está nas suas contas agora. A projeção desconta as compras no cartão que ainda vão sair da conta quando a fatura for paga (${wholeSigned(payTotal, currency)}).`;
   return (
     <div data-testid="overview-card-projection" style={{ ...G, ...(isMobile ? TYPE.support : TYPE.rowText), display: "flex", alignItems: "center", gap: SPACE[6], flexWrap: "wrap", color: T.inkMid }}>
@@ -440,6 +449,13 @@ export function MainCard({ vm }) {
     // Sem resposta definitiva do saldo de abertura (nem a leitura pôde ser ligada, ou não voltou), o formato guardado não muda.
     if (orgForShape && !isMobile && !statsGate.skeleton && !vm.openingPending) writeShape(orgForShape, { hasOpening });
   }, [orgForShape, isMobile, statsGate.skeleton, hasOpening, vm.openingPending]);
+  // Projeção: depende das faturas, que chegam depois do saldo. O formato da última visita diz se o lugar dela é reservado.
+  const projectionPending = vm.invoices?.status === "loading" && !vm.periodClosed;
+  const hasProjection = Boolean(vm.cardProjection);
+  useEffect(() => {
+    // Só com o saldo e as faturas já lidos: antes disso "sem projeção" seria só "ainda não chegou".
+    if (shapeOrg && !balanceGate.skeleton && Boolean(vm.accountBalances?.list) && Boolean(vm.baseCode) && !vm.periodClosed && vm.invoices?.status === "ready") writeShape(shapeOrg, { hasProjection });
+  }, [shapeOrg, balanceGate.skeleton, vm.accountBalances?.list, vm.baseCode, vm.periodClosed, hasProjection, vm.invoices?.status]);
   const anySkeleton = overviewGate.skeleton || balanceGate.skeleton || statsGate.skeleton || alertsGate.skeleton;
   const { sentinel, minHeight } = useSectionHeight(shapeOrg, `main${isMobile ? "-m" : ""}`, { skeleton: anySkeleton, hidden: [overviewGate, balanceGate, statsGate, alertsGate].every((g) => !g.skeleton || g.phase === "blank") });
   const alertsShown = Boolean(vm.signals?.alertsResponse);
@@ -480,7 +496,7 @@ export function MainCard({ vm }) {
       ) : (
         <SkelPhase.Provider value={balanceGate.phase}>
           <BalanceTotal vm={vm} skeleton={balanceGate.skeleton} />
-          {!balanceGate.skeleton && vm.cardProjection ? <ProjectionLine projection={vm.cardProjection} isMobile={isMobile} /> : null}
+          {balanceGate.skeleton ? null : vm.cardProjection ? <ProjectionLine projection={vm.cardProjection} isMobile={isMobile} /> : projectionPending && readShape(shapeOrg).hasProjection ? <ProjectionLine placeholder isMobile={isMobile} /> : null}
           {isMobile ? (
             // Celular sem a lista de contas, mas o saldo de um período encerrado precisa dizer de que dia é.
             vm.closedBalanceDate && !balanceGate.skeleton ? (

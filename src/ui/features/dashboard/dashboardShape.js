@@ -18,6 +18,8 @@ export const DEFAULT_SHAPE = Object.freeze({
   hasAction: true,
   /** Computador: a linha "O período começou com saldo de …" do card principal (vem de outra leitura, depois do resto). */
   hasOpening: false,
+  // A linha "Projeção após pagar o cartão" existiu na última visita: o espaço dela fica reservado enquanto as faturas carregam.
+  hasProjection: false,
   /** O bloco "Primeiros passos" estava na tela na última visita (a altura dele vem de `readHeight`, chave `first-steps:largura`). */
   hasFirstSteps: false,
 });
