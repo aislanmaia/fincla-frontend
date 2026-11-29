@@ -135,7 +135,7 @@ export function OverviewHeader({ vm }) {
         )}
         {/* A frase sai do gasto convertido: sem o recibo ao lado ela afirmaria um número sem origem. */}
         {isMobile || !CONVERTED_STATEMENTS.has(statement?.id) ? null : (
-          <ConversionReceipt testId="overview-statement-receipt" text={vm.periodMoney?.receipt} style={{ marginTop: 2 }} />
+          <ConversionReceipt testId="overview-statement-receipt" text={vm.periodMoney?.expenseReceipt} style={{ marginTop: 2 }} />
         )}
         {error && !isMobile ? <div role="alert" style={{ ...G, fontSize: 12, color: T.red, marginTop: 4 }}>{error}</div> : null}
       </div>

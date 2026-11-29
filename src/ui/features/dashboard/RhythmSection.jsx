@@ -191,7 +191,7 @@ export function RhythmSection({ vm }) {
       ) : (
         vm.periodMoney?.split ? (
           // Sem cotação o total do período não existe e a curva é escalada sobre ele: não há o que desenhar.
-          <div data-testid="rhythm-split" role="status" style={{ ...G, height: isMobile ? 170 : 210, display: "flex", flexDirection: "column", justifyContent: "center", gap: 6, fontSize: 13, lineHeight: 1.5, color: T.inkMid }}>
+          <div data-testid="rhythm-split" data-tone="none" role="status" style={{ ...G, height: isMobile ? 170 : 210, display: "flex", flexDirection: "column", justifyContent: "center", gap: 6, fontSize: 13, lineHeight: 1.5, color: T.inkMid }}>
             <span>Não deu para converter as moedas agora, então o ritmo não pode ser desenhado.</span>
             <span>
               Gasto no período:{" "}
@@ -203,7 +203,7 @@ export function RhythmSection({ vm }) {
         ) : (
           <>
             <RhythmChart vm={vm} tone={tone} expectedSeries={expectedSeries} />
-            <ConversionReceipt testId="rhythm-receipt" text={vm.periodMoney?.receipt} style={{ marginTop: 6 }} />
+            <ConversionReceipt testId="rhythm-receipt" text={vm.periodMoney?.expenseReceipt} style={{ marginTop: 6 }} />
           </>
         )
       )}

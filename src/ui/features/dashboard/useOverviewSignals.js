@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getOverviewAlerts, pickBudgetNearLimit } from "../../../api/overviewAlerts";
 import { getTransactionsSummary } from "../../../api/transactions";
 import { BUDGETS_CHANGED_EVENT } from "../../../api/budgets";
-import { withInvoiceAlerts } from "./overviewAlertsView.js";
+import { withInvoiceAlerts, withMoneyContext } from "./overviewAlertsView.js";
 
 const EMPTY = { budgetAlert: null, alertsResponse: null, incomeToday: null };
 
@@ -72,7 +72,7 @@ export function useOverviewSignals({ organizationId, enabled = true, today, refr
 
   // "Fatura do X vence em N dias" (#374): montado aqui a partir das faturas do card, na mesma lista.
   const alertsResponse = useMemo(
-    () => withInvoiceAlerts(state.alertsResponse, invoiceEntries, today),
+    () => withInvoiceAlerts(withMoneyContext(state.alertsResponse), invoiceEntries, today),
     [state.alertsResponse, invoiceEntries, today],
   );
   return { ...state, alertsResponse, reload };

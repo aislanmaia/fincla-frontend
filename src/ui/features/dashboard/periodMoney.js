@@ -27,27 +27,55 @@ export function mergeConsolidations(...list) {
   return target === null && rates.length === 0 ? null : { target_currency: target, rates };
 }
 
+/** O recibo só com os pares que envolvem `currencies` (as moedas de fato presentes no número). */
+export function filterConsolidation(consolidation, currencies) {
+  if (!consolidation) return null;
+  // O lado estrangeiro do par decide: a moeda base está em toda despesa e não prova que a cotação foi usada.
+  const target = consolidation.target_currency;
+  const rates = (consolidation.rates ?? []).filter((r) => currencies.has(r.base === target ? r.quote : r.base));
+  return { ...consolidation, rates };
+}
+
+/** As moedas em que houve DESPESA líquida no período, ou `null` se o resumo não diz (sem `result_by_currency`). */
+function expenseCurrencies(summary) {
+  const list = summary?.result_by_currency;
+  if (!Array.isArray(list) || list.length === 0) return null;
+  const out = new Set();
+  for (const r of list) {
+    const expenses = num(r.total_expenses);
+    if (r.currency && expenses !== null && expenses - (num(r.total_refunds) ?? 0) > 0) out.add(r.currency);
+  }
+  return out;
+}
+
 /**
  * @param {object | null} summary  resumo do período (`/transactions/summary`, já desembrulhado)
  * @returns {{
  *   totalsKnown: boolean,
  *   receipt: string | null,
+ *   expenseReceipt: string | null,
  *   split: { currency: string, income: number, expenses: number, result: number }[] | null,
  * }}
  *  - `receipt`: só com total convertido de verdade (cotação usada) — a frase "Convertido com 1 USD = R$ … (data)";
+ *  - `expenseReceipt`: o mesmo, só com os pares das moedas em que houve DESPESA (frase do topo, ritmo, detalhe do ritmo):
+ *    uma cotação que só converteu receita não produziu o gasto;
  *  - `split`: o resultado de cada moeda, SEM conversão, só quando o total não existe (`null` na API).
  */
 export function periodMoneyView(summary, baseCurrency = null) {
   const totalsKnown = Boolean(summary) && summary.total_income != null && summary.total_expenses != null;
-  if (totalsKnown) return { totalsKnown, receipt: consolidationReceipt(summary.consolidation), split: null };
+  if (totalsKnown) {
+    const spent = expenseCurrencies(summary);
+    const expenseConsolidation = spent ? filterConsolidation(summary.consolidation, spent) : summary.consolidation;
+    return { totalsKnown, receipt: consolidationReceipt(summary.consolidation), expenseReceipt: consolidationReceipt(expenseConsolidation), split: null };
+  }
   const rows = [];
   for (const r of summary?.result_by_currency ?? []) {
     const income = num(r.total_income);
     const expenses = num(r.total_expenses);
     const result = num(r.balance);
-    if (!r.currency || income === null || expenses === null || result === null) return { totalsKnown, receipt: null, split: null };
+    if (!r.currency || income === null || expenses === null || result === null) return { totalsKnown, receipt: null, expenseReceipt: null, split: null };
     rows.push({ currency: r.currency, income, expenses: Math.max(0, expenses - (num(r.total_refunds) ?? 0)), result });
   }
   rows.sort((a, b) => (a.currency === baseCurrency ? -1 : b.currency === baseCurrency ? 1 : a.currency.localeCompare(b.currency)));
-  return { totalsKnown, receipt: null, split: rows.length > 1 ? rows : null };
+  return { totalsKnown, receipt: null, expenseReceipt: null, split: rows.length > 1 ? rows : null };
 }

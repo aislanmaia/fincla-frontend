@@ -9,6 +9,9 @@ import {
   baselineText,
   moneyRound,
   moneySigned,
+  alertReceipt,
+  resultsByCurrency,
+  sideBySideWhole,
   moneyText,
   shortDate,
   signedWhole,
@@ -185,6 +188,7 @@ export function OverageEffect({ alert, monthResult }) {
         <span>Resultado hoje</span>
         <b style={MONEY}>{moneySigned(monthResult.result)}</b>
       </div>
+      <ConversionReceipt testId="alert-receipt" text={alertReceipt(monthResult) ?? alertReceipt(alert)} />
     </Section>
   );
 }
@@ -236,23 +240,40 @@ export function IncomeBody({ alert }) {
   const i = alert.income;
   if (!i) return null;
   return (
-    <Figures columns={3}>
-      <Figure label="Renda mensal" value={moneyRound(i.declared_monthly_income)} testId="alert-income" />
-      <Figure label="Gasto no mês" value={moneyRound(i.spent)} testId="alert-spent" />
-      <Figure label="Passou" value={moneyRound(i.over_by)} color={T.red} testId="alert-over" />
-    </Figures>
+    <>
+      <Figures columns={3}>
+        <Figure label="Renda mensal" value={moneyRound(i.declared_monthly_income)} testId="alert-income" />
+        <Figure label="Gasto no mês" value={moneyRound(i.spent)} testId="alert-spent" />
+        <Figure label="Passou" value={moneyRound(i.over_by)} color={T.red} testId="alert-over" />
+      </Figures>
+      <ConversionReceipt testId="alert-receipt" text={alertReceipt(alert)} />
+    </>
   );
 }
 
 export function ResultBody({ alert }) {
   const r = alert.result;
-  if (!r) return null;
+  if (!r) {
+    // Sem cotação: cada moeda ao lado da outra (nunca só a base, nunca zero).
+    const split = resultsByCurrency(alert.result_by_currency);
+    if (split.length < 2) return null;
+    return (
+      <Figures columns={3}>
+        <Figure label="Entrou" value={sideBySideWhole(split, (i) => i.income)} testId="alert-entrou" />
+        <Figure label="Saiu" value={sideBySideWhole(split, (i) => i.expenses)} testId="alert-saiu" />
+        <Figure label="Resultado" value={sideBySideWhole(split, (i) => i.result, { signed: true })} color={T.ink} testId="alert-resultado" />
+      </Figures>
+    );
+  }
   return (
-    <Figures columns={3}>
-      <Figure label="Entrou" value={moneyRound(r.income)} testId="alert-entrou" />
-      <Figure label="Saiu" value={moneyRound(r.expenses)} testId="alert-saiu" />
-      <Figure label="Resultado" value={moneyRound(r.result)} color={T.green} testId="alert-resultado" />
-    </Figures>
+    <>
+      <Figures columns={3}>
+        <Figure label="Entrou" value={moneyRound(r.income)} testId="alert-entrou" />
+        <Figure label="Saiu" value={moneyRound(r.expenses)} testId="alert-saiu" />
+        <Figure label="Resultado" value={moneyRound(r.result)} color={T.green} testId="alert-resultado" />
+      </Figures>
+      <ConversionReceipt testId="alert-receipt" text={alertReceipt(alert)} />
+    </>
   );
 }
 

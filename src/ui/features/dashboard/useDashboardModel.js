@@ -170,7 +170,7 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
   const refetch = dashboardData.refetch;
   // Duas moedas (ADR-0001): total convertido leva o recibo; sem cotação, as moedas lado a lado.
   const periodMoney = useMemo(() => periodMoneyView(summary, baseCode), [summary, baseCode]);
-  const categoriesReceipt = useMemo(() => consolidationReceipt(dashboardData.consolidation), [dashboardData.consolidation]);
+  const categoriesReceipt = useMemo(() => consolidationReceipt(dashboardData.categoriesConsolidation), [dashboardData.categoriesConsolidation]);
   // Régua do período — a MESMA que desenha a projeção do gráfico. Ver
   // periodYardstick: no período corrente, antes de o salário cair, a base é a
   // renda declarada e não uma receita que ainda não chegou.

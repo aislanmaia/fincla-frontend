@@ -230,3 +230,158 @@ describe("duas moedas SEM cotação: moedas lado a lado, nunca zero nem só a ba
     expect(screen.queryByTestId("where-receipt")).toBeNull();
   });
 });
+
+/* Origem do recibo: cada superfície leva a cotação que PRODUZIU o número dela. */
+describe("a origem do recibo (r1 da revisão)", () => {
+  const RATE = (base, rate, day) => ({ base, quote: "BRL", rate, quoted_on: day });
+  const cons = (...rates) => ({ target_currency: "BRL", rates, unavailable: null });
+
+  it("categorias somadas das transações usam a cotação do resumo, não a do by-category", async () => {
+    serve({
+      consolidation: cons(RATE("USD", "5.5000000000", "2026-04-14")),
+      categoriesConsolidation: cons(RATE("USD", "5.6000000000", "2026-04-13")),
+    });
+    await renderDash();
+    const receipt = await screen.findByTestId("where-receipt");
+    expect(receipt).toHaveTextContent("1 USD = R$ 5,50 (14/04)");
+    expect(receipt).not.toHaveTextContent("5,60");
+  });
+
+  it("categorias que vêm só do by-category (sem transações carregadas) usam a cotação DELE e contam como convertidas", async () => {
+    serve({
+      transactions: [],
+      consolidation: cons(RATE("USD", "5.5000000000", "2026-04-14")),
+      categoriesConsolidation: cons(RATE("USD", "5.6000000000", "2026-04-13")),
+    });
+    await renderDash();
+    const receipt = await screen.findByTestId("where-receipt");
+    expect(receipt).toHaveTextContent("1 USD = R$ 5,60 (13/04)");
+    expect(receipt).not.toHaveTextContent("5,50");
+  });
+
+  it("by-category sem cotação usada (rates vazio): nenhum recibo em 'Para onde foi'", async () => {
+    serve({ transactions: [], categoriesConsolidation: cons() });
+    await renderDash();
+    await screen.findAllByTestId("where-row");
+    expect(screen.queryByTestId("where-receipt")).toBeNull();
+  });
+
+  it("frase, ritmo e detalhe só citam o par de moedas que entrou nas DESPESAS; Entrou cita todos", async () => {
+    const EUR_INCOME = { currency: "EUR", total_transactions: 1, total_income: money(100, "EUR"), total_expenses: money(0, "EUR"), total_refunds: money(0, "EUR"), balance: money(100, "EUR") };
+    serve({
+      consolidation: cons(RATE("USD", "5.5000000000", "2026-04-14"), RATE("EUR", "6.2000000000", "2026-04-14")),
+      summary: { ...CONVERTIDO, result_by_currency: [...BY_MOEDA, EUR_INCOME] },
+    });
+    await renderDash();
+    const statement = await screen.findByTestId("overview-statement-receipt");
+    expect(statement).toHaveTextContent("1 USD = R$ 5,50 (14/04)");
+    expect(statement).not.toHaveTextContent("EUR");
+    expect(screen.getByTestId("rhythm-receipt")).not.toHaveTextContent("EUR");
+    expect(screen.getByTestId("where-receipt")).not.toHaveTextContent("EUR");
+    // O recibo do card cobre Entrou, que também converteu o euro.
+    expect(screen.getByTestId("overview-receipt")).toHaveTextContent("1 EUR = R$ 6,20");
+    fireEvent.click(screen.getAllByTestId("alerts-line").find((l) => norm(l).includes("Gastou")));
+    expect(within(await screen.findByTestId("alert-detail")).getByTestId("alert-receipt")).not.toHaveTextContent("EUR");
+  });
+
+  it("'Para onde foi' leva o recibo também dentro da gaveta de detalhes", async () => {
+    serve();
+    await renderDash();
+    fireEvent.click(await screen.findByRole("button", { name: "Detalhes" }));
+    expect(await screen.findByTestId("where-details-receipt")).toHaveTextContent(RECIBO);
+  });
+});
+
+describe("sem cotação: tom neutro, nada afirmado", () => {
+  it("card neutro, barra sem tom e ritmo sem gráfico nem tom", async () => {
+    serve({ summary: NULO, consolidation: SEM_COTACAO });
+    await renderDash();
+    await waitFor(() => expect(screen.getByTestId("overview-entrou")).toHaveTextContent("US$ 800,00"));
+    expect(screen.getByTestId("dashboard-main-card")).toHaveAttribute("data-tone", "neutral");
+    expect(screen.queryByTestId("overview-verdict")).toBeNull();
+    expect(screen.getByTestId("overview-income-fill")).toHaveAttribute("data-tone", "none");
+    expect(screen.queryByTestId("rhythm-chart")).toBeNull();
+    expect(screen.getByTestId("rhythm-split")).toHaveAttribute("data-tone", "none");
+  });
+});
+
+/* Avisos de resultado e de renda (API 12b): `month_result` convertido + `consolidation`, ou `null` +
+   `month_result_by_currency`. Contrato novo OPCIONAL: sem esses campos nada muda. */
+describe("avisos com duas moedas", () => {
+  const RESULT_ALERT = { id: "result_on_track", level: "on_track", type: "result_on_track", category: null, budget: null, trend: null, income: null, on_track_categories: [], on_track_baseline_months: [], largest_transactions: [] };
+  const figures = (inc, exp, res, cur) => ({ income: money(inc, cur), expenses: money(exp, cur), result: money(res, cur) });
+  /** Abre a lista completa da gaveta ("Ver todos os avisos") e devolve a linha que contém o texto. */
+  const listRow = async (text) => {
+    fireEvent.click(screen.getByRole("button", { name: /Ver todos os avisos|Ver detalhes/ }));
+    const drawer = await screen.findByTestId("alerts-drawer");
+    const matches = within(drawer).getAllByText((_, el) => el.children.length === 0 && el.textContent.includes(text) || (el.tagName === "SPAN" && el.textContent.includes(text)));
+    return matches[0].closest("button, [role=button], li") ?? matches[0];
+  };
+  const openByText = async (text) => {
+    fireEvent.click(await listRow(text));
+    return screen.findByTestId("alert-detail");
+  };
+
+  it("resultado convertido: ResultBody leva o recibo da resposta", async () => {
+    serve({
+      alerts: [{ ...RESULT_ALERT, result: figures(9200, 4236, 4964, "BRL") }],
+      monthResult: figures(9200, 4236, 4964, "BRL"),
+      alertsExtra: { consolidation: CONSOLIDATION },
+    });
+    await renderDash();
+    const detail = await openByText("Resultado do mês");
+    expect(within(detail).getByTestId("alert-resultado")).toHaveTextContent("R$ 4.964");
+    expect(within(detail).getByTestId("alert-receipt")).toHaveTextContent(RECIBO);
+  });
+
+  it("uma moeda só (contrato atual, sem consolidation): nada muda e não há recibo", async () => {
+    serve({ alerts: [{ ...RESULT_ALERT, result: figures(6500, 4420, 2080, "BRL") }], monthResult: figures(6500, 4420, 2080, "BRL") });
+    await renderDash();
+    const detail = await openByText("Resultado do mês");
+    expect(within(detail).getByTestId("alert-resultado")).toHaveTextContent("R$ 2.080");
+    expect(within(detail).queryByTestId("alert-receipt")).toBeNull();
+  });
+
+  it("sem cotação: a linha e o detalhe mostram as moedas lado a lado, nunca só a base", async () => {
+    serve({
+      alerts: [{ ...RESULT_ALERT, result: null }],
+      monthResult: null,
+      alertsExtra: {
+        consolidation: SEM_COTACAO,
+        month_result_by_currency: [figures(4800, 3136, 1664, "BRL"), figures(800, 200, 600, "USD")],
+      },
+    });
+    await renderDash();
+    expect(norm(await listRow("Resultado do mês"))).toContain("Resultado do mês R$ 1.664 + US$ 600");
+    fireEvent.click(await listRow("Resultado do mês"));
+    const detail = await screen.findByTestId("alert-detail");
+    expect(within(detail).getByTestId("alert-entrou")).toHaveTextContent("R$ 4.800 + US$ 800");
+    expect(within(detail).getByTestId("alert-saiu")).toHaveTextContent("R$ 3.136 + US$ 200");
+    expect(within(detail).getByTestId("alert-resultado")).toHaveTextContent("R$ 1.664 + US$ 600");
+    expect(within(detail).queryByTestId("alert-receipt")).toBeNull();
+    expect(detail).not.toHaveTextContent("R$ 0");
+  });
+
+  it("gasto acima da renda (só com total convertido): IncomeBody leva o recibo", async () => {
+    serve({
+      alerts: [{ id: "spending_above_income", level: "urgent", type: "spending_above_income", category: null, budget: null, income: { declared_monthly_income: money(4000, "BRL"), spent: money(4236, "BRL"), over_by: money(236, "BRL") } }],
+      alertsExtra: { consolidation: CONSOLIDATION },
+    });
+    await renderDash();
+    const detail = await openByText("Gastos passaram");
+    expect(within(detail).getByTestId("alert-over")).toHaveTextContent("R$ 236");
+    expect(within(detail).getByTestId("alert-receipt")).toHaveTextContent(RECIBO);
+  });
+
+  it("C, efeito no mês: o resultado de hoje convertido leva o recibo", async () => {
+    serve({
+      alerts: [{ id: "budget_exceeded:Lazer:BRL", level: "urgent", type: "budget_exceeded", category: { tag_id: "t1", name: "Lazer", color: null }, budget: { limit: money(300, "BRL"), spent: money(440, "BRL"), remaining: money(-140, "BRL"), over_by: money(140, "BRL"), usage_percent: 146, days_remaining: 10, per_day: null, average: null, transaction_count: 3, result_without_overage: money(5104, "BRL") } }],
+      monthResult: figures(9200, 4236, 4964, "BRL"),
+      alertsExtra: { consolidation: CONSOLIDATION },
+    });
+    await renderDash();
+    const detail = await openByText("Lazer passou");
+    expect(within(detail).getByTestId("alert-effect-today")).toHaveTextContent("+R$ 4.964,00");
+    expect(within(detail).getByTestId("alert-receipt")).toHaveTextContent(RECIBO);
+  });
+});
