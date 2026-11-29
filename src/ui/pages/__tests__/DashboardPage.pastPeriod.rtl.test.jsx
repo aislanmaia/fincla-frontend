@@ -422,8 +422,9 @@ describe("período passado: a frase nunca usa o resumo de outro período ou orga
       </FinclaPageContext.Provider>,
     );
     await waitFor(() => expect(api.calls.orgBalancesAt).toContain(AT_MARCH_31));
-    await waitFor(() => expect(screen.getByTestId("overview-balance-BRL")).toBeTruthy());
+    // Antes da moeda base e do saldo do dia (esqueleto), nenhuma frase de resumo.
     expect(stmtOrNull()).not.toMatch(/fechou/);
+    await waitFor(() => expect(screen.getByTestId("overview-balance-BRL")).toBeTruthy());
     await waitFor(() => expect(stmtOrNull()).toBe("Março fechou com resultado de R$ 613,00."));
   });
 });

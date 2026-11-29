@@ -586,7 +586,7 @@ export function useDashboardModel({
     now, todayYmd, greeting, signals, invoices, dueInvoice, accountBalances, reloadAccounts: accountsData.reload, balanceNegative, monthlyIncome, totalsKnown,
     periodHasToday, periodInOneMonth, pace, paceTone, statement, verdict, tone, statementMonth, openingBalance,
     // #381
-    periodClosed, closedBalanceDate: periodClosed ? appliedRange.end : null,
+    periodClosed, labelClosed: periodState(labelRange, todayYmd) === "encerrado", closedBalanceDate: periodClosed ? appliedRange.end : null,
     closedChipLabel: periodClosed ? closedPeriodChipLabel(appliedRange) : null,
     closedName: periodClosed ? closedPeriodName(appliedRange, todayYmd) : null,
   };

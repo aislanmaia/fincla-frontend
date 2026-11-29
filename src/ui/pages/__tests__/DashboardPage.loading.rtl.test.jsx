@@ -248,7 +248,7 @@ describe("troca de período", () => {
     sum.resolve();
     await waitFor(() => expect(screen.getByTestId("overview-saiu")).toHaveTextContent("2.400"), { timeout: 5000 });
     expect(screen.getByTestId("period-dim")).not.toHaveAttribute("aria-busy");
-    expect(screen.getByTestId("dashboard-headline-resultado").previousSibling.textContent).toMatch(/Março de 2026/);
+    expect(screen.getByTestId("dashboard-headline-resultado").previousSibling.textContent).toBe("Março");
   });
 });
 

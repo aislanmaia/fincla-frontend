@@ -208,7 +208,8 @@ function openingVisible(vm) {
 }
 
 function OpeningBalance({ vm, skeleton = false }) {
-  const { openingBalance, baseCode } = vm;
+  const { openingBalance, baseCode, periodClosed, accountBalances } = vm;
+  const list = accountBalances.list;
   if (skeleton) {
     return (
       <div style={{ ...G, fontSize: 13 }}><SkelText sample="O período começou com saldo de 0.000,00" /></div>
@@ -232,7 +233,7 @@ function OpeningBalance({ vm, skeleton = false }) {
 export function PeriodStats({ vm, skeleton = false, enter = false }) {
   const { isMobile, fmtAbs, fmtSgn, inc, exp, balance, totalsKnown, periodHasToday, periodInOneMonth, statementMonth, kpiPeriodPhrase, isPeriodWithoutActivity } = vm;
   const monthLabel = `${statementMonth.charAt(0).toUpperCase()}${statementMonth.slice(1)}`;
-  const heading = vm.periodClosed ? vm.closedName : periodHasToday && periodInOneMonth ? `${monthLabel} até hoje` : kpiPeriodPhrase;
+  const heading = vm.periodClosed && vm.closedName && vm.labelClosed ? vm.closedName : periodHasToday && periodInOneMonth ? `${monthLabel} até hoje` : kpiPeriodPhrase;
   const resultLabel = isMobile ? "Resultado" : periodInOneMonth ? "Resultado do mês" : "Resultado do período";
   const SKEL_VALUE = <SkelText sample="0.000,00" />;
   const stat = (label, value, color = T.ink, testId) => (
