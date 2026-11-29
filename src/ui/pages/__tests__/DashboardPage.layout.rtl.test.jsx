@@ -91,7 +91,7 @@ async function renderAt(width, extra = {}, projection = WITH_UPCOMING, apiExtra 
   if (projection && projection.length > 0 && !("upcoming" in (extra.slots ?? {}))) await screen.findByTestId("upcoming-14-days");
   else {
     await waitFor(() => expect(api.calls.projection).toBeGreaterThan(0));
-    await new Promise((r) => setTimeout(r, 50));
+    await new Promise((r) => setTimeout(r, 120));
   }
   return screen.getByTestId("dashboard-page");
 }
@@ -154,6 +154,36 @@ describe("grade da Visão Geral", () => {
     const side = root.querySelector("[data-dash-col=side]");
     expect([...side.querySelectorAll("[data-dash-cell]")].map((e) => e.dataset.dashCell)).toEqual(["where"]);
     expect(root.querySelectorAll("[data-dash-cell]:empty")).toHaveLength(0);
+  });
+
+  const CARD = { id: 7, description: "Principal", brand: "Visa", last4: "4821", currency: "BRL" };
+  const FATURA = { 7: { "2026-04": { month: "2026-04", due_date: "2026-04-20", closing_date: "2026-04-10", status: "closed", total_amount: { amount: "10.00", currency: "BRL" } } } };
+
+  it("API com faturas e com próximos: as cinco células, 5+4+3 embaixo (sem slot, pelo hasContent de cada card)", async () => {
+    await renderAt(1700, {}, WITH_UPCOMING, { cards: [CARD], closedInvoices: FATURA });
+    await screen.findByTestId("invoices-slot");
+    expect(cellKeys()).toEqual(["rhythm", "where", "recent", "invoices", "upcoming"]);
+    expect([col("recent"), col("invoices"), col("upcoming")]).toEqual(["1 / 6", "6 / 10", "10 / 13"]);
+  });
+
+  it("API sem cartões e sem próximos: nenhuma célula extra, transações nas 12 colunas (larga) e lateral só com 'Para onde foi' (duas colunas)", async () => {
+    await renderAt(1700, {}, [], { cards: [] });
+    expect(screen.queryByTestId("invoices-slot")).toBeNull();
+    expect(cellKeys()).toEqual(["rhythm", "where", "recent"]);
+    expect(col("recent")).toBe("1 / 13");
+    cleanup();
+    const root = await renderAt(1164, {}, [], { cards: [] });
+    expect([...root.querySelector("[data-dash-col=side]").querySelectorAll("[data-dash-cell]")].map((e) => e.dataset.dashCell)).toEqual(["where"]);
+  });
+
+  it("API só com faturas (projeção vazia): transações 7 + faturas 5; em duas colunas a lateral empilha onde foi + faturas", async () => {
+    await renderAt(1700, {}, [], { cards: [CARD], closedInvoices: FATURA });
+    await screen.findByTestId("invoices-slot");
+    expect([col("recent"), col("invoices")]).toEqual(["1 / 8", "8 / 13"]);
+    cleanup();
+    const root = await renderAt(1164, {}, [], { cards: [CARD], closedInvoices: FATURA });
+    await screen.findByTestId("invoices-slot");
+    expect([...root.querySelector("[data-dash-col=side]").querySelectorAll("[data-dash-cell]")].map((e) => e.dataset.dashCell)).toEqual(["where", "invoices"]);
   });
 
   it("larga: só faturas com conteúdo (projeção vazia) => transações 7 + faturas 5", async () => {

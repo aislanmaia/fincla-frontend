@@ -7,6 +7,7 @@ import { OverviewHeader } from "../features/dashboard/OverviewHeader.jsx";
 import { RhythmSection } from "../features/dashboard/RhythmSection.jsx";
 import { WhereItWentSection } from "../features/dashboard/WhereItWentSection.jsx";
 import { RecentTransactionsSection } from "../features/dashboard/RecentTransactionsSection.jsx";
+import { InvoicesCard } from "../features/dashboard/InvoicesCard.jsx";
 import { UpcomingCard } from "../features/dashboard/UpcomingCard.jsx";
 import { useUpcomingRecurrences } from "../features/dashboard/useUpcomingRecurrences.js";
 import { DashboardEmptyState } from "../features/dashboard/DashboardEmptyState.jsx";
@@ -28,7 +29,7 @@ export function DashboardPage({
   declaredMonthlyIncome = null,
   /** Sobe a cada transação salva (App): recarrega os cards da Visão Geral. */
   transactionsRefreshToken = 0,
-  /** Lugares reservados na grade: `{ invoices, upcoming }` (nós React). `null` = sem conteúdo (o bloco sai da grade). Próximos 14 dias sem slot usa o card; faturas só por slot. */
+  /** Lugares reservados na grade: `{ invoices, upcoming }` (nós React). `null` = sem conteúdo (o bloco sai da grade). Sem slot valem o card de faturas e o de próximos 14 dias. */
   slots = {},
 }) {
   const { mounted, isMobile } = stateCtrl;
@@ -43,8 +44,10 @@ export function DashboardPage({
   const vm = { ...model, isMobile, onNav, onNewTx, anim, extraRecs, onboardingData };
 
   // Presença = "tem conteúdo" (nunca "o elemento existe"): bloco sem conteúdo não reserva célula, coluna nem vão.
-  // Slot explícito (inclusive `null`) vence. Faturas: até o pacote das faturas expor `hasContent`, só entra por slot.
-  const invoices = slots.invoices ?? null;
+  // Slot explícito (inclusive `null`) vence; sem slot valem os cards, cada um com o próprio `hasContent`.
+  const invoices = "invoices" in slots
+    ? slots.invoices
+    : model.invoices.hasContent ? <div data-testid="invoices-slot"><InvoicesCard vm={vm} /></div> : null;
   const upcoming = "upcoming" in slots ? slots.upcoming : upcomingData.hasContent ? <UpcomingCard vm={vm} upcoming={upcomingData} /> : null;
   const nodes = {
     rhythm: <RhythmSection vm={vm} />,
