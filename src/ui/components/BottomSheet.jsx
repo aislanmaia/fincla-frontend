@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from "react";
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
@@ -8,6 +8,22 @@ import { useFocusTrap } from "./useFocusTrap.js";
 
 const SHEET_SLIDE_MS = 380;
 const SHEET_EASE = "cubic-bezier(0.32,0.72,0,1)";
+/** Topo do aparelho que a folha alta deixa livre (final-decisoes 12). */
+export const SHEET_TOP_GAP = 47;
+const SHEET_TALL_HEIGHT = `calc(100dvh - ${SHEET_TOP_GAP}px)`;
+const SHEET_RESIZE_MS = 300;
+/** Soltar com velocidade média acima disto (px/ms) e passando de 16 px dispensa, mesmo curto. */
+const FLICK_VELOCITY = 0.11;
+const DRAG_NO_START = "[data-no-drag], button, a, input, select, textarea";
+const prefersReducedMotion = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now());
+const currentTranslateY = (el) => {
+  try {
+    if (typeof DOMMatrixReadOnly !== "function") return 0;
+    const t = window.getComputedStyle(el).transform;
+    return !t || t === "none" ? 0 : new DOMMatrixReadOnly(t).m42 || 0;
+  } catch { return 0; }
+};
 const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
@@ -42,6 +58,8 @@ export function BottomSheet({
    */
   native = false,
   sheetHeight = null,
+  /** `true` = a folha cresce até a tela toda (menos os 47 px do topo): o detalhe de um aviso. A mudança de altura anima. */
+  tall = false,
 }) {
   const dismissibleRef = useRef(dismissible);
   dismissibleRef.current = dismissible;
@@ -100,13 +118,57 @@ export function BottomSheet({
     return () => document.removeEventListener("keydown", onKey);
   }, [requestClose]);
 
-  const onHandleTouchStart = (event) => {
+  const backdropRef = useRef(null);
+  const heightValue = tall ? SHEET_TALL_HEIGHT : sheetHeight;
+  const lastHeightRef = useRef(0);
+  const prevTallRef = useRef(tall);
+  const resizeTimerRef = useRef(null);
+  // Altura que anima só quando `tall` alterna: `auto → valor` não interpola, então fixa a altura
+  // de antes em px, força o reflow e aplica a de depois (FLIP de altura).
+  useLayoutEffect(() => {
+    const el = sheetRef.current;
+    if (!el) return;
+    const height = el.getBoundingClientRect().height;
+    if (prevTallRef.current !== tall) {
+      prevTallRef.current = tall;
+      const from = lastHeightRef.current;
+      if (!prefersReducedMotion() && from > 0 && height > 0 && Math.abs(from - height) > 1) {
+        el.style.transition = "none";
+        el.style.maxHeight = "none";
+        el.style.height = `${from}px`;
+        void el.offsetHeight;
+        el.style.transition = `height ${SHEET_RESIZE_MS}ms ${SHEET_EASE}`;
+        el.style.height = `${height}px`;
+        window.clearTimeout(resizeTimerRef.current);
+        resizeTimerRef.current = window.setTimeout(() => {
+          el.style.transition = "";
+          el.style.height = heightValue ?? "";
+          el.style.maxHeight = tall ? "none" : "85dvh";
+        }, SHEET_RESIZE_MS);
+      }
+    }
+    lastHeightRef.current = height;
+  });
+  useEffect(() => () => window.clearTimeout(resizeTimerRef.current), []);
+
+  const onDragStart = (event) => {
     const el = sheetRef.current;
     if (!el || closingRef.current) return;
+    if (event.target?.closest?.(DRAG_NO_START)) return;
     listenersCleanupRef.current?.();
-    const startY = event.touches[0].clientY;
-    let delta = 0;
+    const backdrop = backdropRef.current;
+    // Pegar no ar: a posição de agora vira o ponto de partida, e as animações em curso (entrada) param.
+    const fromY = currentTranslateY(el);
+    el.getAnimations?.().forEach((a) => a.cancel());
+    backdrop?.getAnimations?.().forEach((a) => a.cancel());
+    const height = el.getBoundingClientRect().height || 1;
+    const startY = event.touches[0].clientY - fromY;
+    const t0 = now();
+    let delta = fromY;
+    el.style.animation = "none";
     el.style.transition = "none";
+    el.style.transform = `translateY(${fromY}px)`;
+    if (backdrop) { backdrop.style.animation = "none"; backdrop.style.transition = "none"; backdrop.style.opacity = String(1 - Math.min(1, Math.max(0, fromY) / height)); }
     const cleanup = () => {
       document.removeEventListener("touchmove", onMove);
       document.removeEventListener("touchend", onEnd);
@@ -116,20 +178,33 @@ export function BottomSheet({
     const snapBack = () => {
       el.style.transition = `transform 0.3s ${SHEET_EASE}`;
       el.style.transform = "translateY(0)";
+      if (backdrop) { backdrop.style.transition = `opacity 0.3s ${SHEET_EASE}`; backdrop.style.opacity = "1"; }
     };
     function onMove(move) {
-      delta = Math.max(0, move.touches[0].clientY - startY);
+      const raw = move.touches[0].clientY - startY;
+      // Para cima o dedo encontra resistência (rubber band): a folha anda menos que ele.
+      delta = raw >= 0 ? raw : -((-raw * height * 0.55) / (height + 0.55 * -raw));
       el.style.transform = `translateY(${delta}px)`;
+      if (backdrop) backdrop.style.opacity = String(1 - Math.min(1, Math.max(0, delta) / height));
     }
     function onEnd() {
       cleanup();
-      if (delta > 80 && dismissibleRef.current) {
-        // Fecha A PARTIR de onde o dedo soltou: transição no próprio elemento, sem a
-        // animação CSS `sheetDown` (que recomeçaria em 0 e daria um salto para cima).
+      const elapsed = Math.max(1, now() - t0);
+      const flick = delta > 16 && delta / elapsed > FLICK_VELOCITY;
+      if ((delta > 80 || flick) && dismissibleRef.current) {
+        // Fecha A PARTIR de onde o dedo soltou: transição no próprio elemento, sem keyframe
+        // (que recomeçaria em 0 e daria um salto para cima).
         closingRef.current = true;
         setClosing("dragged");
-        el.style.transition = `transform ${SHEET_SLIDE_MS}ms ${SHEET_EASE}`;
-        el.style.transform = "translateY(105%)";
+        if (prefersReducedMotion()) {
+          el.style.transition = "opacity 120ms ease-out";
+          el.style.opacity = "0";
+          el.style.transform = "translateY(105%)";
+        } else {
+          el.style.transition = `transform ${SHEET_SLIDE_MS}ms ${SHEET_EASE}`;
+          el.style.transform = "translateY(105%)";
+        }
+        if (backdrop) { backdrop.style.transition = `opacity ${SHEET_SLIDE_MS}ms ${SHEET_EASE}`; backdrop.style.opacity = "0"; }
         finishAfter(SHEET_SLIDE_MS);
       } else snapBack();
     }
@@ -146,36 +221,40 @@ export function BottomSheet({
 
   return createPortal(
     <div style={{ position: "fixed", inset: 0, zIndex: 60, display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
-      <div data-testid={`${testIdPrefix}-backdrop`} aria-hidden="true" onClick={() => { if (backdropDismissible) requestClose(); }}
-        style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.45)", animation: closing ? `backdropOut ${SHEET_SLIDE_MS}ms ease-in both` : "backdropIn 0.22s ease-out both" }} />
-      <div ref={sheetRef} role="dialog" aria-modal="true" aria-label={ariaLabel} data-closing={closing ?? ""}
-        style={{ position: "relative", background: T.surface, borderRadius: native ? "20px 20px 0 0" : "24px 24px 0 0", maxHeight: "85dvh", ...(sheetHeight ? { height: sheetHeight } : {}), display: "flex", flexDirection: "column",
-          animation: closing === "animated" ? `sheetDown ${SHEET_SLIDE_MS}ms ${SHEET_EASE} both` : closing ? "none" : `sheetUp 0.5s ${SHEET_EASE} backwards`,
+      <div ref={backdropRef} className="fincla-sheet-backdrop" data-testid={`${testIdPrefix}-backdrop`} aria-hidden="true" onClick={() => { if (backdropDismissible) requestClose(); }}
+        style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.45)", animation: closing === "animated" ? `backdropOut ${SHEET_SLIDE_MS}ms ${SHEET_EASE} both` : closing ? "none" : "backdropIn 0.22s ease-out both" }} />
+      {/* Entra e sai SÓLIDA pela borda (sem fade): `finclaSheetIn/Out` são exclusivos da primitiva. */}
+      <div ref={sheetRef} className="fincla-sheet" role="dialog" aria-modal="true" aria-label={ariaLabel} data-closing={closing ?? ""}
+        style={{ position: "relative", background: T.surface, borderRadius: native ? "20px 20px 0 0" : "24px 24px 0 0", maxHeight: tall ? "none" : "85dvh", ...(heightValue ? { height: heightValue } : {}), display: "flex", flexDirection: "column",
+          animation: closing === "animated" ? `finclaSheetOut ${SHEET_SLIDE_MS}ms ${SHEET_EASE} both` : closing ? "none" : `finclaSheetIn 0.5s ${SHEET_EASE} backwards`,
           boxShadow: "0 -8px 32px rgba(0,0,0,0.14)" }}>
-        <div data-testid={`${testIdPrefix}-handle`} onTouchStart={onHandleTouchStart} aria-hidden="true"
-          style={{ padding: native ? "10px 0 0" : "12px 0 6px", display: "flex", justifyContent: "center", touchAction: "none", cursor: "grab" }}>
-          {native
-            ? <div style={{ width: 36, height: 5, borderRadius: 3, background: T.borderHov }} />
-            : <div style={{ width: 36, height: 4, borderRadius: 99, background: "rgba(0,0,0,0.18)" }} />}
+        {/* Área de arrasto: o puxador E a faixa do título (menos os botões). */}
+        <div data-testid={`${testIdPrefix}-drag-zone`} onTouchStart={onDragStart} style={{ touchAction: "none", cursor: "grab", flex: "none" }}>
+          <div data-testid={`${testIdPrefix}-handle`} aria-hidden="true"
+            style={{ padding: native ? "10px 0 0" : "12px 0 6px", display: "flex", justifyContent: "center" }}>
+            {native
+              ? <div style={{ width: 36, height: 5, borderRadius: 3, background: T.borderHov }} />
+              : <div style={{ width: 36, height: 4, borderRadius: 99, background: "rgba(0,0,0,0.18)" }} />}
+          </div>
+          {native ? (
+            <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", margin: "0 8px" }}>
+              <span />
+              <h2 style={{ ...G, margin: 0, fontSize: 17, fontWeight: 600, textAlign: "center", color: T.ink }}>{title}</h2>
+              <button type="button" onClick={requestClose}
+                style={{ ...G, justifySelf: "end", height: 44, padding: "0 12px", border: "none", background: "transparent", cursor: "pointer", fontSize: 17, fontWeight: 500, color: T.ink }}>
+                {closeLabel}
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "2px 18px 10px", borderBottom: `1px solid ${T.border}` }}>
+              <div style={{ ...G, fontSize: 15, fontWeight: 800, color: T.ink }}>{title}</div>
+              <button type="button" aria-label={closeLabel} onClick={requestClose}
+                style={{ background: "none", border: "none", cursor: "pointer", padding: 6, borderRadius: 8, display: "flex" }}>
+                <X size={18} color={T.inkMid} />
+              </button>
+            </div>
+          )}
         </div>
-        {native ? (
-          <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", margin: "0 8px" }}>
-            <span />
-            <h2 style={{ ...G, margin: 0, fontSize: 17, fontWeight: 600, textAlign: "center", color: T.ink }}>{title}</h2>
-            <button type="button" onClick={requestClose}
-              style={{ ...G, justifySelf: "end", height: 44, padding: "0 12px", border: "none", background: "transparent", cursor: "pointer", fontSize: 17, fontWeight: 500, color: T.ink }}>
-              {closeLabel}
-            </button>
-          </div>
-        ) : (
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "2px 18px 10px", borderBottom: `1px solid ${T.border}` }}>
-            <div style={{ ...G, fontSize: 15, fontWeight: 800, color: T.ink }}>{title}</div>
-            <button type="button" aria-label={closeLabel} onClick={requestClose}
-              style={{ background: "none", border: "none", cursor: "pointer", padding: 6, borderRadius: 8, display: "flex" }}>
-              <X size={18} color={T.inkMid} />
-            </button>
-          </div>
-        )}
         <div ref={bodyRef} className="fincla-scroll" style={{ overflowY: "auto", minHeight: 0, flex: 1, display: native ? "flex" : "block", flexDirection: "column", padding: native ? "0 20px" : "8px 18px", paddingBottom: native ? "calc(28px + env(safe-area-inset-bottom, 0px))" : "calc(16px + env(safe-area-inset-bottom, 0px))", overscrollBehavior: "contain" }}>
           {children}
         </div>

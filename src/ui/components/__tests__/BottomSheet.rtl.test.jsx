@@ -1,0 +1,117 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { BottomSheet } from "../BottomSheet.jsx";
+
+const touch = (y) => ({ touches: [{ clientY: y }], changedTouches: [{ clientY: y }] });
+
+function setup(props = {}) {
+  const onClose = vi.fn();
+  render(
+    <BottomSheet title="Período" native onClose={onClose} testIdPrefix="t" {...props}>
+      <button type="button">dentro</button>
+    </BottomSheet>,
+  );
+  return { onClose, sheet: screen.getByRole("dialog"), backdrop: screen.getByTestId("t-backdrop") };
+}
+
+beforeEach(() => vi.useFakeTimers());
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+describe("<BottomSheet> gestures (P5)", () => {
+  it("a quick short flick on the TITLE strip dismisses (velocity), after the 380 ms exit", () => {
+    const { onClose, sheet } = setup();
+    fireEvent.touchStart(screen.getByText("Período"), touch(100));
+    act(() => { vi.advanceTimersByTime(100); });
+    fireEvent.touchMove(document, touch(140));
+    fireEvent.touchEnd(document, touch(140));
+    expect(sheet.style.transform).toBe("translateY(105%)");
+    act(() => { vi.advanceTimersByTime(379); });
+    expect(onClose).not.toHaveBeenCalled();
+    act(() => { vi.advanceTimersByTime(2); });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("a slow short drag snaps back and does not close", () => {
+    const { onClose, sheet } = setup();
+    fireEvent.touchStart(screen.getByText("Período"), touch(100));
+    act(() => { vi.advanceTimersByTime(1000); });
+    fireEvent.touchMove(document, touch(140));
+    fireEvent.touchEnd(document, touch(140));
+    expect(sheet.style.transform).toBe("translateY(0)");
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("a slow long drag (> 80 px) still dismisses", () => {
+    const { onClose } = setup();
+    fireEvent.touchStart(screen.getByTestId("t-handle"), touch(100));
+    act(() => { vi.advanceTimersByTime(2000); });
+    fireEvent.touchMove(document, touch(200));
+    fireEvent.touchEnd(document, touch(200));
+    act(() => { vi.advanceTimersByTime(400); });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("the backdrop fades with the finger while dragging, and returns to 1 on snap back", () => {
+    const { backdrop, sheet } = setup();
+    sheet.getBoundingClientRect = () => ({ height: 500, top: 0, bottom: 500, left: 0, right: 390, width: 390 });
+    fireEvent.touchStart(screen.getByText("Período"), touch(100));
+    act(() => { vi.advanceTimersByTime(1000); });
+    fireEvent.touchMove(document, touch(150));
+    expect(Number(backdrop.style.opacity)).toBeLessThan(1);
+    expect(Number(backdrop.style.opacity)).toBeGreaterThan(0);
+    fireEvent.touchEnd(document, touch(150));
+    expect(backdrop.style.opacity).toBe("1");
+  });
+
+  it("dragging up resists (rubber band): the sheet moves less than the finger, never past it", () => {
+    const { sheet } = setup();
+    fireEvent.touchStart(screen.getByText("Período"), touch(300));
+    fireEvent.touchMove(document, touch(200));
+    const m = /translateY\((-?[\d.]+)px\)/.exec(sheet.style.transform);
+    expect(m).not.toBeNull();
+    const y = Number(m[1]);
+    expect(y).toBeLessThan(0);
+    expect(Math.abs(y)).toBeLessThan(100);
+  });
+
+  it("a touch on the Fechar button starts no drag", () => {
+    const { sheet } = setup();
+    fireEvent.touchStart(screen.getByRole("button", { name: "Fechar" }), touch(100));
+    fireEvent.touchMove(document, touch(300));
+    expect(sheet.style.transform).toBe("");
+  });
+
+  it("the sheet enters solid (no fade) with the dedicated keyframes, and has the reduced-motion hook class", () => {
+    const { sheet, backdrop } = setup();
+    expect(sheet.style.animation).toContain("finclaSheetIn");
+    expect(sheet).toHaveClass("fincla-sheet");
+    expect(backdrop).toHaveClass("fincla-sheet-backdrop");
+  });
+
+  it("Esc exits with finclaSheetOut and closes after 380 ms", () => {
+    const { onClose, sheet } = setup();
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(sheet.style.animation).toContain("finclaSheetOut");
+    act(() => { vi.advanceTimersByTime(381); });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("<BottomSheet> sizes", () => {
+  it("tall fills the screen minus the 47 px top of the device (P8)", () => {
+    const { sheet } = setup({ tall: true });
+    expect(sheet.style.height).toContain("100dvh");
+    expect(sheet.style.height).toContain("47px");
+  });
+  it("not tall keeps max 85dvh", () => {
+    const { sheet } = setup();
+    expect(sheet.style.maxHeight).toBe("85dvh");
+    expect(sheet.style.height).toBe("");
+  });
+});
