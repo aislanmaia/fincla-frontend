@@ -41,7 +41,7 @@ export function DashboardPage({
   declaredMonthlyIncome = null,
   /** Sobe a cada transação salva (App): recarrega os cards da Visão Geral. */
   transactionsRefreshToken = 0,
-  /** Lugares reservados na grade: `{ invoices, upcoming }` (nós React). `null` = sem conteúdo (o bloco sai da grade). Sem slot valem o card de faturas e o de próximos 14 dias. */
+  /** Lugares reservados na grade: `{ invoices, upcoming }` (nós React); só os testes de layout o passam (o app usa os cards). `null` = sem conteúdo (o bloco sai da grade). Sem slot valem o card de faturas e o de próximos 14 dias. */
   slots = {},
   /** A sessão terminou de carregar? Sem isso, "sem organização" seria confundido com "ainda carregando". */
   sessionSettled = true,

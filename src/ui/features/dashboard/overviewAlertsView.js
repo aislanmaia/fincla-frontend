@@ -2,6 +2,7 @@ import { fmtAbs, fmtSgn } from "../../formatters.js";
 import { invoiceAlerts } from "./invoicesView.js";
 import { consolidationReceipt } from "../accounts/accountMeta.js";
 import { filterConsolidation } from "./periodMoney.js";
+import { wholeText } from "./wholeMoney.js";
 
 /**
  * Apresentação dos avisos de hoje (`GET /v1/overview/alerts`, #376). Só texto e agrupamento:
@@ -23,11 +24,11 @@ const ABSENT = "—";
 /** Com centavos (lançamentos). Ausência é "—", nunca zero. */
 export const moneyText = (money) => (money && Number.isFinite(num(money)) ? fmtAbs(num(money), money.currency) : ABSENT);
 /** Valor redondo ("R$ 516"): manchetes e números do detalhe. Moeda de 0 casas já sai redonda. */
-export const moneyRound = (money) => (money && Number.isFinite(num(money)) ? fmtAbs(Math.round(num(money)), money.currency).replace(/,0+$/, "") : ABSENT);
+export const moneyRound = (money) => (money && Number.isFinite(num(money)) ? wholeText((v) => fmtAbs(v, money.currency), num(money)) : ABSENT);
 /** Valor redondo COM sinal ("+R$ 340", "−R$ 12"), a partir de um número já na moeda `currency`. */
-export const signedWhole = (value, currency) => (Number.isFinite(value) && currency ? fmtSgn(Math.round(value), currency).replace(/,0+$/, "") : ABSENT);
+export const signedWhole = (value, currency) => (Number.isFinite(value) && currency ? wholeText((v) => fmtSgn(v, currency), value) : ABSENT);
 /** Valor redondo SEM sinal a partir de um número e da moeda base ("R$ 7.200"). */
-export const wholeIn = (value, currency) => (Number.isFinite(value) && currency ? fmtAbs(Math.round(value), currency).replace(/,0+$/, "") : ABSENT);
+export const wholeIn = (value, currency) => (Number.isFinite(value) && currency ? wholeText((v) => fmtAbs(v, currency), value) : ABSENT);
 /** Com centavos e com sinal ("+R$ 2.220,00"), de um dinheiro do contrato. */
 export const moneySigned = (money) => (money && Number.isFinite(num(money)) ? fmtSgn(num(money), money.currency) : ABSENT);
 const percentText = (value) => (Number.isFinite(value) ? `${Math.round(value)}%` : ABSENT);
@@ -155,8 +156,6 @@ export function alertHeadline(alert) {
   }
 }
 
-export const headlineText = (alert) => alertHeadline(alert).map((p) => p.text).join("");
-
 /** Quantos avisos pedem atenção de fato (Urgente + Atenção): o "Em dia" não conta. */
 export function actionableAlerts(alerts) {
   return (alerts ?? []).filter((a) => a.level !== "on_track");
@@ -182,15 +181,6 @@ export function positiveText(response) {
   const highest = response?.highest_budget_usage_percent;
   if (typeof highest === "number" && highest < 70) return "Todos os orçamentos abaixo de 70%";
   return "Nada pede atenção hoje";
-}
-
-/** Grupos para a gaveta, na ordem em que o servidor mandou dentro de cada nível. */
-export function groupByLevel(alerts) {
-  return LEVEL_ORDER.map((level) => ({
-    level,
-    heading: LEVEL_HEADING[level],
-    items: (alerts ?? []).filter((a) => a.level === level),
-  })).filter((g) => g.items.length > 0);
 }
 
 /** Ids das linhas que não são um aviso do servidor (o detalhe delas é montado no FE). */

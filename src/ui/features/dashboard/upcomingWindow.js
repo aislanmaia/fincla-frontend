@@ -1,6 +1,6 @@
 import { addLocalDays, toIsoLocalDate } from "./dashboardDateRange.js";
 
-/** Janela do card "Próximos 14 dias": de hoje até hoje + 14 dias, ambos inclusivos (data local). */
+/** Janela do card "Próximos 14 dias": de AMANHÃ até hoje + 14 dias, ambos inclusivos (data local); hoje já virou lançamento. */
 export const UPCOMING_WINDOW_DAYS = 14;
 
 /**

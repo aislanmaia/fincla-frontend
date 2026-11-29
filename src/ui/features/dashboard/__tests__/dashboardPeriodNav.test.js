@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  canShiftPeriod,
   formatPeriodBadge,
   formatPeriodDates,
   periodFooterText,
@@ -10,6 +9,8 @@ import {
   selectionForRange,
   shiftPeriod,
 } from "../dashboardPeriodNav.js";
+
+const canShiftPeriod = (range, dir, today) => shiftPeriod(range, dir, today) !== null;
 
 // Hoje, como nas pranchas: 28/11/2026.
 const TODAY = "2026-11-28";

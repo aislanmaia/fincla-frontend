@@ -817,11 +817,14 @@ describe("card principal: saldo de abertura vem do saldo real do dia anterior (F
     const view = await renderDash();
     await waitFor(() => expect(opening()).toBeTruthy());
     expect(opening()).toHaveStyle({ opacity: "1" });
-    api.state.balanceAtDelayMs = 400;
+    // A resposta fica segurada até o teste liberá-la: nada depende de quanto tempo a máquina leva.
+    let release;
+    api.state.balanceAtGate = new Promise((r) => { release = r; });
     view.rerender(wrap(1));
     await waitFor(() => expect(api.calls.balanceAt.length).toBe(2));
     expect(opening()?.textContent).toBe("O período começou com saldo de R$ 3.777,55");
     expect(opening()).toHaveStyle({ opacity: "0.5" });
+    release();
     await waitFor(() => expect(opening()).toHaveStyle({ opacity: "1" }));
     expect(opening().textContent).toBe("O período começou com saldo de R$ 3.777,55");
   });
@@ -923,7 +926,10 @@ describe("card principal no celular: ordem e conteúdo da prancha (F-18, F-19)",
     expect(screen.getByTestId("overview-income-track")).toHaveStyle({ height: "8px", marginTop: "4px" });
     expect(screen.getByTestId("overview-income-mark")).toHaveStyle({ height: "16px", top: "-4px" });
     expect(screen.getByTestId("overview-income-text")).toHaveStyle({ fontSize: "13px" });
-    expect(within(screen.getByTestId("overview-income-text")).getByRole("button")).toHaveStyle({ width: "24px", height: "24px" });
+    // O "?" se vê com 24 px (prancha) e toca 44 × 44 (a caixa é maior, o círculo desenhado dentro é o de 24).
+    const tip = within(screen.getByTestId("overview-income-text")).getByRole("button");
+    expect(tip).toHaveStyle({ width: "44px", height: "44px" });
+    expect(tip.firstElementChild).toHaveStyle({ width: "24px", height: "24px" });
     expect(screen.getByText("Saldo total")).toHaveStyle({ fontSize: "11px" });
     expect(screen.getByTestId("overview-statement-action")).toHaveStyle({ borderRadius: "10px", minHeight: "44px", fontSize: "14px" });
   });

@@ -9,6 +9,7 @@ import { Repeat } from "lucide-react";
 import { CardEmptyWithCta } from "../shellExtras.jsx";
 import { T } from "../../tokens";
 import { G, MONEY } from "../../typography";
+import { touchHeight } from "./touchTarget.js";
 
 /** Seção "últimas transações". */
 export function RecentTransactionsSection({ vm }) {
@@ -32,7 +33,7 @@ export function RecentTransactionsSection({ vm }) {
       {sentinel}
       <div data-testid="recent-tx-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: isMobile ? "10px 18px 6px" : "12px 22px 8px" }}>
         <h2 style={{ ...G, margin: 0, fontSize: isMobile ? 15 : 16, fontWeight: 600, color: T.ink }}>Últimas transações</h2>
-        <button type="button" onClick={() => onNav("transactions")} style={{ ...G, background: "none", border: "none", padding: 0, fontSize: 13, fontWeight: 600, color: T.blue, cursor: "pointer" }}>
+        <button type="button" onClick={() => onNav("transactions")} style={{ ...G, background: "none", border: "none", padding: 0, fontSize: 13, fontWeight: 600, color: T.blue, cursor: "pointer", ...(isMobile ? touchHeight(17) : null) }}>
           Ver todas
         </button>
       </div>

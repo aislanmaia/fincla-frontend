@@ -17,6 +17,7 @@ import { readHeight, readShape, widthBucket, writeHeight, writeShape } from "./d
 import { SectionError } from "./SectionError.jsx";
 import { useSectionHeight } from "./useSectionHeight.jsx";
 import { useSkeletonGate } from "./useSkeletonGate.js";
+import { touchBox } from "./touchTarget.js";
 
 /** Fase de uma parte do card: o esqueleto fica até o dado chegar (e ao menos 300 ms depois de visível). */
 function useLoadingPhase(vm, key) {
@@ -56,7 +57,7 @@ function VerdictChip({ verdict, tone, skeleton = false, closedLabel = null }) {
 }
 
 /** O "?" da barra: explica a marca de hoje. Abre ao passar o mouse, focar ou tocar. */
-function IncomeTip({ text, size = 20 }) {
+function IncomeTip({ text, size = 20, touch = false }) {
   const [open, setOpen] = useState(false);
   return (
     <span style={{ position: "relative", display: "inline-flex" }}>
@@ -70,9 +71,9 @@ function IncomeTip({ text, size = 20 }) {
         onMouseLeave={() => setOpen(false)}
         onFocus={() => setOpen(true)}
         onBlur={() => setOpen(false)}
-        style={{ ...G, width: size, height: size, padding: 0, border: `1px solid ${T.borderHov}`, borderRadius: "50%", background: "none", color: T.inkLight, fontSize: 11, fontWeight: 700, cursor: "help" }}
+        style={{ ...G, width: size, height: size, padding: 0, border: `1px solid ${T.borderHov}`, borderRadius: "50%", background: "none", color: T.inkLight, fontSize: 11, fontWeight: 700, cursor: "help", ...(touch ? { position: "relative", ...touchBox(size), border: "none" } : null) }}
       >
-        ?
+        {touch ? <span aria-hidden="true" style={{ position: "absolute", left: "50%", top: "50%", width: size, height: size, marginLeft: -size / 2, marginTop: -size / 2, boxSizing: "border-box", border: `1px solid ${T.borderHov}`, borderRadius: "50%", display: "grid", placeItems: "center" }}>?</span> : "?"}
       </button>
       {open ? (
         <span
@@ -335,7 +336,7 @@ function IncomeBar({ vm, skeleton = false, enter = false }) {
       <span>
         <b style={{ color: T.ink, ...MONEY }}>{split ? <SideBySide items={split} format={(r) => fmtAbsIn(r.expenses, r.currency)} /> : totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY}</b> de <span style={MONEY}>{fmtAbs(periodIncome)}</span> da sua renda
       </span>
-      <IncomeTip text={tip} size={isMobile ? 24 : 20} />
+      <IncomeTip text={tip} size={isMobile ? 24 : 20} touch={isMobile} />
     </div>
   );
   return (

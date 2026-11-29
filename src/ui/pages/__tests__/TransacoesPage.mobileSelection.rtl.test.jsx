@@ -143,6 +143,36 @@ describe("<TransacoesPage> no celular — a linha do título sai com a rolagem e
     expect(row.style.transform).toBe("translateY(0px)");
   });
 
+  // Revisão de conjunto, achado 8: virar o aparelho para ≥768 não pode deixar o título subindo nem somar um 2º ouvinte na volta.
+  it("ao deixar de ser celular o ouvinte de rolagem sai e o título volta ao lugar; na volta entra UM só", async () => {
+    const wrap = (isMobile) => (
+      <Shell>
+        <TransacoesPage onNav={vi.fn()} onNewTx={vi.fn()} onEditTx={vi.fn()} isMobile={isMobile} dataMode="live"
+          organizationId="org-test" transactionsRefreshToken={0} onTransactionsInvalidate={vi.fn()} />
+      </Shell>
+    );
+    const view = render(wrap(true));
+    const list = await screen.findByTestId("transactions-list-scroll");
+    const net = { value: 0 };
+    const add = vi.spyOn(list, "addEventListener").mockImplementation(function (type, ...rest) { if (type === "scroll") net.value += 1; return EventTarget.prototype.addEventListener.call(this, type, ...rest); });
+    const remove = vi.spyOn(list, "removeEventListener").mockImplementation(function (type, ...rest) { if (type === "scroll") net.value -= 1; return EventTarget.prototype.removeEventListener.call(this, type, ...rest); });
+    const row = screen.getByTestId("transactions-title-row");
+    scrollList(list, 50);
+    expect(row.style.transform).toBe("translateY(-50px)");
+    view.rerender(wrap(false));
+    expect(net.value).toBe(-1); // o ouvinte que estava ligado saiu e nenhum entrou
+    expect(screen.getByTestId("transactions-title-row").style.transform).toBe("");
+    scrollList(screen.getByTestId("transactions-list-scroll"), 80);
+    expect(screen.getByTestId("transactions-title-row").style.transform).toBe("");
+    // Na volta ao celular entra um ouvinte só (o saldo fecha em 0 = o da montagem) e o título volta a subir 1 px por px.
+    view.rerender(wrap(true));
+    expect(net.value).toBe(0);
+    scrollList(screen.getByTestId("transactions-list-scroll"), 30);
+    expect(screen.getByTestId("transactions-title-row").style.transform).toBe("translateY(-30px)");
+    add.mockRestore();
+    remove.mockRestore();
+  });
+
   it("com a barra compacta visível, o ⋯ dela leva as ações da página (Agrupar, Exportar) e elas funcionam", async () => {
     const user = userEvent.setup();
     renderMobile();

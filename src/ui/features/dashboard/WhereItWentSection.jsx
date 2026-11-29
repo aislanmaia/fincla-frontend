@@ -14,6 +14,7 @@ import { SectionError } from "./SectionError.jsx";
 import { readShape, writeShape } from "./dashboardShape.js";
 import { useSkeletonGate } from "./useSkeletonGate.js";
 import { useSectionHeight } from "./useSectionHeight.jsx";
+import { touchHeight } from "./touchTarget.js";
 
 const MUTED = "#646E7C";
 
@@ -157,7 +158,7 @@ export function WhereItWentSection({ vm }) {
             <button
               type="button"
               onClick={() => setDetailsOpen(true)}
-              style={{ ...G, background: "none", border: "none", padding: 0, fontSize: 13, fontWeight: 600, color: T.blue, cursor: "pointer" }}
+              style={{ ...G, background: "none", border: "none", padding: 0, fontSize: 13, fontWeight: 600, color: T.blue, cursor: "pointer", ...(isMobile ? touchHeight(17) : null) }}
             >
               Detalhes
             </button>

@@ -19,7 +19,8 @@ export function isCurrentCalendarMonth(range, today = new Date()) {
 /**
  * Limite mensal por categoria: `Map<tagId, { amount, currency, id, baseAmount, monthLimit, name, spent, usagePercent }>`.
  * `amount` = limite efetivo do mês; `baseAmount` = o normal; `monthLimit` = `{ month, amount }` do
- * ajuste do mês (ou `null`). Falha ou período fora do mês corrente = mapa vazio (nenhum limite inventado).
+ * ajuste do mês (ou `null`). Falha = mapa vazio (nenhum limite inventado). O hook lê o mês de `today`; quem o consome é que
+ * só usa o mapa com o período no mês corrente (`isCurrentCalendarMonth`, em `WhereItWentSection`).
  *
  * `failed` = a leitura falhou (o mapa vazio NÃO quer dizer "sem orçamentos"); `retry` lê de novo.
  * `loaded` fica `true` quando a primeira leitura terminou (com sucesso ou não): quem mostra ações

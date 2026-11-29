@@ -102,10 +102,6 @@ export function shiftPeriod(range, dir, todayYmd) {
   return { start: toIsoLocalDate(nextStart), end: nextEnd > todayYmd ? todayYmd : nextEnd };
 }
 
-export function canShiftPeriod(range, dir, todayYmd) {
-  return shiftPeriod(range, dir, todayYmd) !== null;
-}
-
 /**
  * Rótulo do gatilho. Atalho: o nome dele. Personalizado: o nome do mês quando o intervalo
  * é um mês inteiro ("Setembro"; o mês corrente cortado em hoje conta, "Novembro"), senão

@@ -68,6 +68,7 @@ const unavailable = () => HttpResponse.json({ detail: "fora do ar" }, { status: 
  * @param {Object<string, object>} [overrides.summaryByStart] resumo por `date_start` (troca de período)
  * @param {object} [overrides.balanceAt]      `GET /balances/summary?at_date=…`: mapa data → resumo (ou `"fail"`); data fora do mapa = fora do ar
  * @param {number} [overrides.balanceAtDelayMs] atraso do saldo numa data
+ * @param {Promise} [overrides.balanceAtGate] segura o saldo numa data até o teste resolver a promessa (sem atraso fixo)
  * @param {object} [overrides.orgBalancesAt]  `GET /balances?at_date=…` (saldo por conta num dia): mapa data → corpo (ou `"fail"`); data fora do mapa = fora do ar
  * @param {number} [overrides.orgBalancesAtDelayMs] atraso do saldo por conta numa data
  * @param {"fail"|number} [overrides.alertsMode] `/overview/alerts`: `"fail"` = 500; número = atraso em ms
@@ -185,6 +186,7 @@ export function dashboardApi(overrides = {}) {
       const at = new URL(request.url).searchParams.get("at_date");
       if (at) {
         calls.balanceAt.push(at);
+        if (state.balanceAtGate) await state.balanceAtGate;
         if (state.balanceAtDelayMs) await delay(state.balanceAtDelayMs);
         const found = state.balanceAt[at];
         return !found || found === "fail" ? unavailable() : HttpResponse.json(found);

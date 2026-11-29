@@ -7,6 +7,7 @@ import { useSkeletonGate } from "./useSkeletonGate.js";
 import { fmtTotals, sumByCurrency } from "../consultant/consultantCurrency.js";
 import { T } from "../../tokens";
 import { G, MONEY } from "../../typography";
+import { touchHeight } from "./touchTarget.js";
 
 const DESKTOP_LIMIT = 3;
 const MOBILE_LIMIT = 2;
@@ -108,7 +109,7 @@ export function UpcomingCard({ upcoming, vm }) {
           Não deu para carregar os próximos vencimentos.
         </div>
         <div style={{ borderTop: `1px solid ${T.grayLight}`, padding: "10px 0" }}>
-          <button type="button" style={LINK} onClick={retry}>Tentar de novo</button>
+          <button type="button" style={isMobile ? { ...LINK, ...touchHeight(17) } : LINK} onClick={retry}>Tentar de novo</button>
         </div>
       </Card>
     );
@@ -130,9 +131,9 @@ export function UpcomingCard({ upcoming, vm }) {
       ))}
       <div style={{ display: "flex", alignItems: "center", minHeight: isMobile ? 41 : undefined, padding: isMobile ? 0 : "10px 0", borderTop: `1px solid ${T.grayLight}` }}>
         {hidden > 0 ? (
-          <button type="button" style={LINK} onClick={() => setExpanded(true)}>Ver mais {hidden}</button>
+          <button type="button" style={isMobile ? { ...LINK, ...touchHeight(17) } : LINK} onClick={() => setExpanded(true)}>Ver mais {hidden}</button>
         ) : (
-          <button type="button" style={LINK} onClick={() => onNav("recurring")}>Ver recorrências</button>
+          <button type="button" style={isMobile ? { ...LINK, ...touchHeight(17) } : LINK} onClick={() => onNav("recurring")}>Ver recorrências</button>
         )}
       </div>
     </Card>

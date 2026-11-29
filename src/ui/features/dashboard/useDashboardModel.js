@@ -15,6 +15,7 @@ import { useClosingBalances } from "./useClosingBalances.js";
 import { closedPeriodChipLabel, closedPeriodName, closedPeriodStatement } from "./closedPeriod.js";
 import { periodState } from "./dashboardPeriodNav.js";
 import { netSpent } from "./spendToDate.js";
+import { wholeText } from "./wholeMoney.js";
 import { useInvoicesOverview } from "./useInvoicesOverview.js";
 import { dueTodayInvoice } from "./invoicesView.js";
 import {
@@ -517,10 +518,12 @@ export function useDashboardModel({
   // Tom do ritmo: os mesmos pontos da renda mensal que a frase usa (`pace.points`); uma conta só.
   const paceTone = pace ? rhythmToneFromPoints(pace.points) : null;
   const statementMonth = monthName((periodHasToday ? now : periodStartDate ?? now).getMonth());
-  const wholeMoney = (v) => fmtAbs(Math.round(Math.abs(v))).replace(/[,.]00$/, "");
+  const wholeMoney = (v) => wholeText(fmtAbs, Math.abs(v));
   // Período encerrado: a frase é o resumo de como ele fechou (sem ação); o veredito do card é só o saldo do último dia.
   // Sem o resumo do período já chegado (troca de período/organização) ou sem a moeda base, não há frase: nada de número velho ou sem unidade.
-  const closedStatement = periodClosed && !dashboardData.isLoading && baseCode
+  // Os números em tela têm de ser DESTE período: no quadro da troca o seletor já mostra o novo e o resumo ainda é o anterior.
+  const dataIsOfThisPeriod = labelRange.start === appliedRange.start && labelRange.end === appliedRange.end;
+  const closedFresh = periodClosed && !dashboardData.isLoading && baseCode && dataIsOfThisPeriod
     ? closedPeriodStatement({
         range: appliedRange,
         today: todayYmd,
@@ -531,6 +534,13 @@ export function useDashboardModel({
         fmt: { whole: wholeMoney, signed: (v) => (v < 0 ? fmtSgn(v) : fmtAbs(v)) },
       })
     : null;
+  // A frase some só na troca de período ou de organização. Na recarga do MESMO período (uma transação salva) fica a
+  // anterior até o resumo novo chegar: nada de a frase piscar a cada salvamento.
+  const closedKey = periodClosed ? `${organizationId}|${appliedRange.start}|${appliedRange.end}|${baseCode}` : null;
+  const lastClosedRef = useRef({ key: null, statement: null });
+  if (closedFresh) lastClosedRef.current = { key: closedKey, statement: closedFresh };
+  else if (lastClosedRef.current.key !== closedKey) lastClosedRef.current = { key: null, statement: null };
+  const closedStatement = closedFresh ?? (dashboardData.isLoading && dashboardData.hasLoaded ? lastClosedRef.current.statement : null);
   const statement = periodClosed ? closedStatement : pickStatement({
     fmt: { money: (v, currency) => fmtRowAbs(v, currency), whole: wholeMoney },
     monthName: statementMonth,

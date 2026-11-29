@@ -13,6 +13,8 @@ import { CHART, DOT_R, expectedByIncome, fmtAxisBR, planRhythmChart, planXTicks 
 import { ConversionReceipt, SideBySide } from "./MoneyBits.jsx";
 import { fmtAbs as fmtAbsIn } from "../../formatters.js";
 import { daysInclusive, parseLocalYmd } from "./dashboardDateRange.js";
+import { touchHeight } from "./touchTarget.js";
+import { roundWhole } from "./wholeMoney.js";
 
 /** Cor da linha/bolinha e do balão (mais escuro, para o texto branco) por tom do ritmo. */
 const TONE_COLORS = {
@@ -46,7 +48,7 @@ function useElementWidth() {
 
 const WHOLE_NUMBER = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 0 });
 /** "R$ 2.464": o valor arredondado para o real, na moeda da base (espaço comum, como `fmtAbs`). */
-const wholeMoney = (symbol, v) => `${symbol} ${WHOLE_NUMBER.format(v)}`;
+const wholeMoney = (symbol, v) => `${symbol} ${WHOLE_NUMBER.format(roundWhole(v))}`;
 
 const fmtDot = (n) => Math.round(n * 10) / 10;
 
@@ -155,7 +157,7 @@ export function RhythmSection({ vm }) {
           <div style={{ ...G, fontSize: 16, fontWeight: 600, color: T.ink }}>Ritmo de gastos</div>
           <div style={{ ...G, fontSize: 11, color: T.inkLight, marginTop: 2 }}>Gasto acumulado no mês contra o previsto pela sua renda.</div>
         </div>
-        <button type="button" onClick={() => onNav?.("rhythm")} style={{ ...G, background: "none", border: "none", padding: 0, fontSize: 12, fontWeight: 600, color: T.blue, cursor: "pointer", whiteSpace: "nowrap" }}>
+        <button type="button" onClick={() => onNav?.("rhythm")} style={{ ...G, background: "none", border: "none", padding: 0, fontSize: 12, fontWeight: 600, color: T.blue, cursor: "pointer", whiteSpace: "nowrap", ...(isMobile ? touchHeight(16) : null) }}>
           Abrir ritmo
         </button>
       </div>
