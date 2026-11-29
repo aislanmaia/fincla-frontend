@@ -406,11 +406,18 @@ export function useDashboardModel({
   });
   // A fatura que vence hoje (frase e ação do topo) sai das MESMAS entradas do card e dos avisos.
   const dueInvoice = useMemo(() => dueTodayInvoice(invoices.rows, todayYmd), [invoices.rows, todayYmd]);
-  const liveAccounts = useAccountsData({
+  const rawAccounts = useAccountsData({
     organizationId,
     enabled: apiDataEnabled,
     refreshKey: transactionsRefreshToken,
   });
+  // No quadro logo depois da troca de organização o hook ainda guarda as contas da anterior: não valem aqui.
+  const liveAccounts = useMemo(
+    () => (rawAccounts.hasLoaded && !rawAccounts.error && rawAccounts.loadedOrgId !== organizationId
+      ? { ...rawAccounts, hasLoaded: false, accounts: [] }
+      : rawAccounts),
+    [rawAccounts, organizationId],
+  );
   // Ao voltar à tela as contas da última leitura valem até a nova chegar (o saldo não vira esqueleto).
   const cachedAccounts = apiDataEnabled && !liveAccounts.hasLoaded ? readCachedAccounts(organizationId, transactionsRefreshToken) : null;
   const accountsData = useMemo(
@@ -530,7 +537,8 @@ export function useDashboardModel({
     noActivity: isPeriodWithoutActivity,
     baseCurrency: baseCode,
     balances: accountBalances.list,
-    periodIncome: totalsKnown ? inc : null,
+    // Uma fonte só para "não entrou receita": o aviso do servidor (receita do dia 1 até hoje), o mesmo do card de avisos.
+    noIncomeSoFar: (signals.alertsResponse?.alerts ?? []).some((a) => a.type === "no_income"),
     // Os sinais de hoje (receita, fatura, orçamento) valem em qualquer período; o "até hoje"
     // do ritmo só tem sentido quando o período contém hoje (o resumo do mês encerrado é da #381).
     incomeToday: signals.incomeToday,

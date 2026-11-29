@@ -161,3 +161,34 @@ describe("Visão Geral — gasto até hoje (parcela futura não entra)", () => {
     expect(screen.getByTestId("overview-income-fill")).toHaveStyle({ width: "31.25%" });
   });
 });
+
+describe("Visão Geral — 'não entrou receita' e virada do dia", () => {
+  it("achado 2: salário datado em 30/04 existe no período, mas o servidor diz que nada entrou até hoje: a frase de urgência aparece", async () => {
+    api = dashboardApi({
+      summary: { ...defaultSummary(), total_income: 4800, total_expenses: 512.4, balance: 4287.6, total_transactions: 2 },
+      summaryUpTo: { ...defaultSummary(), total_income: 0, total_expenses: 512.4, balance: -512.4, total_transactions: 1 },
+      balanceSummary: balanceSummary(-2000),
+      orgBalances: { as_of: "2026-04-15T12:00:00", total: { amount: "-2000", currency: "BRL" }, accounts: [apiAccountBalance({ id: "a0", name: "Conta", balance: -2000 })] },
+      accounts: [{ id: "a0", name: "Conta", type: "checking", institution: "Banco", include_in_total: true }],
+    });
+    server.resetHandlers(...api.handlers);
+    await renderDash();
+    expect(screen.getByTestId("overview-statement")).toHaveTextContent("Sua conta está no vermelho e ainda não entrou receita em abril.");
+  });
+
+  it("achado 15: a tela aberta de 30/04 para 01/05 passa a pedir maio, sem a pessoa escolher nada", async () => {
+    vi.setSystemTime(new Date(2026, 3, 30, 23, 50, 0));
+    api = dashboardApi({ balanceSummary: balanceSummary(5000) });
+    server.resetHandlers(...api.handlers);
+    const view = await renderDash();
+    expect(api.calls.summaryRanges.some(([a]) => a === "2026-04-01")).toBe(true);
+    expect(api.calls.summaryRanges.some(([a]) => a === "2026-05-01")).toBe(false);
+    vi.setSystemTime(new Date(2026, 4, 1, 0, 10, 0));
+    view.rerender(
+      <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
+        <DashboardPage {...baseProps} />
+      </FinclaPageContext.Provider>,
+    );
+    await waitFor(() => expect(api.calls.summaryRanges.some(([a, b]) => a === "2026-05-01" && b === "2026-05-31")).toBe(true));
+  });
+});

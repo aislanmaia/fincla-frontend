@@ -17,6 +17,20 @@ export function previousMonthStarts(asOfDate, count = 3) {
 }
 
 /**
+ * O orçamento já existia naquele mês? `GET /budgets?today=<mês>` devolve o orçamento de HOJE em qualquer mês
+ * (com o gasto da categoria nele): sem este filtro, um orçamento criado hoje já mostraria barras de meses antigos.
+ * Existia se foi criado até o último dia do mês (`monthStart` = "2026-08-01"). Sem data de criação, não se sabe:
+ * vale a leitura (nunca some uma barra por falta de um campo).
+ */
+export function existedInMonth(createdAt, monthStart) {
+  const created = /^(\d{4}-\d{2}-\d{2})/.exec(String(createdAt ?? ""))?.[1];
+  const match = /^(\d{4})-(\d{2})/.exec(String(monthStart ?? ""));
+  if (!created || !match) return true;
+  const lastDay = new Date(Number(match[1]), Number(match[2]), 0).getDate();
+  return created <= `${match[1]}-${match[2]}-${String(lastDay).padStart(2, "0")}`;
+}
+
+/**
  * "Seus últimos meses em X" (detalhe B): o gasto de cada um dos 3 meses anteriores pela REGRA DO ORÇAMENTO
  * (a mesma do "Gasto" do aviso), lido de `GET /v1/budgets?today=<mês>`. `cache` (um `Map` que mora enquanto a gaveta
  * está aberta) guarda a resposta de cada org + mês: voltar à lista e abrir outro aviso não repete a leitura.
@@ -48,7 +62,7 @@ export function useBudgetHistory({ organizationId, tagId, asOfDate, enabled, cac
           cache?.set(key, list);
         }
         const row = list.find((b) => String(b.tag_id) === String(tagId) && b.period_type === "monthly");
-        const spent = row ? Number(row.spent_amount) : NaN;
+        const spent = row && existedInMonth(row.created_at, start) ? Number(row.spent_amount) : NaN;
         return { start, row: Number.isFinite(spent) ? { month: start.slice(0, 7), spent } : null };
       }),
     ).then((results) => {

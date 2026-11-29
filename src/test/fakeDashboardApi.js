@@ -105,7 +105,7 @@ export function dashboardApi(overrides = {}) {
     alertsMode: null,
     ...overrides,
   };
-  const calls = { summaryUpTo: 0, projection: 0, projectionParams: [], summary: 0, transactions: 0, byCategory: 0, recurring: 0, balance: 0, alerts: [], budgets: [], markPaid: [], paidDates: [], unmarkPaid: [], balanceAt: [], orgBalancesAt: [] };
+  const calls = { summaryRanges: [], summaryUpTo: 0, projection: 0, projectionParams: [], summary: 0, transactions: 0, byCategory: 0, recurring: 0, balance: 0, alerts: [], budgets: [], markPaid: [], paidDates: [], unmarkPaid: [], balanceAt: [], orgBalancesAt: [] };
 
   /** Segura a resposta enquanto o teste não resolver `gate` (todas) ou `gates[nome]` (a deste endpoint). */
   const hold = async (name) => {
@@ -131,6 +131,7 @@ export function dashboardApi(overrides = {}) {
           total_transactions: state.incomeToday > 0 ? 1 : 0,
         });
       }
+      calls.summaryRanges.push([q.get("date_start"), q.get("date_end")]);
       // O resumo do recorte "início → hoje" (`spendToDate.js`): o padrão é o mesmo corpo do período.
       if (q.get("date_end") === "2026-04-15" && state.summaryUpTo) {
         calls.summaryUpTo += 1;
@@ -215,17 +216,22 @@ export function dashboardApi(overrides = {}) {
       const [y, m, d] = today.split("-").map(Number);
       const lastDay = new Date(y, m, 0).getDate();
       const ym = `${y}-${String(m).padStart(2, "0")}`;
+      // Como o servidor: sem nenhuma receita do dia 1 até hoje, o aviso `no_income` (a fonte única de "não entrou receita").
+      const incomeSoFar = (state.summaryUpTo ?? state.summary)?.total_income;
+      const alerts = (state.noIncomeAlert !== false && incomeSoFar === 0 && !state.alerts.some((a) => a.type === "no_income"))
+        ? [...state.alerts, apiNoIncomeAlert()]
+        : state.alerts;
       return HttpResponse.json({
         organization_id: "org",
         as_of_date: today,
         period_start: `${ym}-01`,
         period_end: `${ym}-${String(lastDay).padStart(2, "0")}`,
         days_remaining: lastDay - d,
-        alerts: state.alerts,
+        alerts,
         counts: {
-          urgent: state.alerts.filter((a) => a.level === "urgent").length,
-          attention: state.alerts.filter((a) => a.level === "attention").length,
-          on_track: state.alerts.filter((a) => a.level === "on_track").length,
+          urgent: alerts.filter((a) => a.level === "urgent").length,
+          attention: alerts.filter((a) => a.level === "attention").length,
+          on_track: alerts.filter((a) => a.level === "on_track").length,
         },
         highest_budget_usage_percent: state.highestBudgetUsage,
         month_result: state.monthResult,
@@ -328,6 +334,11 @@ export function apiBudgetNearLimit({ name = "Lazer", usage = 86, daysRemaining =
       result_without_overage: null,
     },
   };
+}
+
+/** Aviso `no_income` no formato do contrato ("Nenhuma receita neste mês até agora"). */
+export function apiNoIncomeAlert() {
+  return { id: "no_income", level: "attention", type: "no_income", category: null, budget: null, trend: null, income: null, result: null, on_track_categories: [], on_track_baseline_months: [], largest_transactions: [] };
 }
 
 /** Conta de `GET /balances` (saldo por conta, com a moeda dobrada para dentro do valor). */

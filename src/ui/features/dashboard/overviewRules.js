@@ -98,11 +98,11 @@ const plural = (n, one, many) => (n === 1 ? one : many);
  *  - `monthName`: mês por extenso ("novembro");
  *  - `noActivity`: `isPeriodWithoutActivity`;
  *  - `baseCurrency`: código da moeda base (a receita de hoje só abate saldo nela);
- *  - `balances`: saldo por moeda ou `null`; `periodIncome`: receita do período ou `null`;
+ *  - `balances`: saldo por moeda ou `null`; `noIncomeSoFar`: o servidor diz que nenhuma receita entrou neste mês até hoje (aviso `no_income`);
  *  - `incomeToday`: receita que entrou hoje ou `null`;
  *  - `pace`: `{ diff, points }` de `periodRhythm` ou `null`;
  *  - `dueInvoice`: `{ cardName, amount, currency, status }` da fatura que vence hoje ou `null`;
- *  - `budgetAlert`: `{ categoryName, usagePercent, daysRemaining }` do aviso "orçamento ≥ 80%" ou `null`.
+ *  - `budgetAlert`: `{ categoryName, categoryTagId, usagePercent, daysRemaining }` do aviso "orçamento ≥ 80%" ou `null`.
  *
  * @returns {{ id: string, level: "urgent" | "attention" | "good", segments: {text: string, strong?: boolean}[], action: object | null } | null}
  */
@@ -112,7 +112,7 @@ export function pickStatement({
   noActivity = false,
   baseCurrency = null,
   balances = null,
-  periodIncome = null,
+  noIncomeSoFar = false,
   incomeToday = null,
   pace = null,
   dueInvoice = null,
@@ -136,7 +136,7 @@ export function pickStatement({
     };
   }
 
-  if (negative && periodIncome === 0) {
+  if (negative && noIncomeSoFar) {
     return {
       id: "negative-no-income",
       level: "urgent",
@@ -163,7 +163,7 @@ export function pickStatement({
   }
 
   if (budgetAlert) {
-    const { categoryName, usagePercent, daysRemaining } = budgetAlert;
+    const { categoryName, categoryTagId = null, usagePercent, daysRemaining } = budgetAlert;
     return {
       id: "budget-near-limit",
       level: "attention",
@@ -173,7 +173,7 @@ export function pickStatement({
           ` já usou ${Math.round(usagePercent)}% do orçamento e ${plural(daysRemaining, "falta", "faltam")} ${daysRemaining} ${plural(daysRemaining, "dia", "dias")}.`,
         ),
       ],
-      action: { kind: "view-category", label: `Ver ${categoryName} →`, style: "link", categoryName },
+      action: { kind: "view-category", label: `Ver ${categoryName} →`, style: "link", categoryName, categoryTagId },
     };
   }
 

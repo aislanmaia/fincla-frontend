@@ -1,11 +1,12 @@
 import { useCallback, useState } from "react";
+import { transactionsNavOpts } from "./overviewAlertsView.js";
 
 /**
  * Executa a ação da frase do estado (a que fica ao lado da frase no computador e dentro do
  * card no celular). Só a fatura mexe no servidor; as demais navegam ou abrem o lançamento.
  */
 export function useOverviewAction(vm) {
-  const { organizationId, onNav, onNewTx, invoices, dueInvoice, refetch, reloadAccounts, appliedRange, todayYmd } = vm;
+  const { organizationId, onNav, onNewTx, invoices, dueInvoice, refetch, reloadAccounts, appliedRange, todayYmd, signals } = vm;
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -21,12 +22,9 @@ export function useOverviewAction(vm) {
           onNav("cards");
           return;
         case "view-category":
-          // Orçamento é mensal: o mês de hoje, do dia 1 até hoje.
-          onNav("transactions", {
-            filterCat: action.categoryName,
-            txFrom: `${todayYmd.slice(0, 8)}01`,
-            txTo: todayYmd,
-          });
+          // O MESMO link do aviso do orçamento: a categoria por id e o mês inteiro do orçamento (o total da
+          // lista fecha com o "já usou 92%"). O nome não serve de filtro: pode não bater com o catálogo.
+          onNav("transactions", transactionsNavOpts(signals?.alertsResponse ?? { period_start: `${todayYmd.slice(0, 8)}01`, period_end: todayYmd }, action.categoryTagId ?? action.categoryName));
           return;
         case "see-where-it-went":
           onNav("transactions", { txFrom: appliedRange.start, txTo: appliedRange.end });
@@ -55,7 +53,7 @@ export function useOverviewAction(vm) {
         default:
       }
     },
-    [pending, onNav, onNewTx, invoices, dueInvoice, refetch, reloadAccounts, appliedRange, todayYmd, organizationId],
+    [pending, onNav, onNewTx, invoices, dueInvoice, refetch, reloadAccounts, appliedRange, todayYmd, organizationId, signals],
   );
 
   return { run, pending, error };
