@@ -133,6 +133,20 @@ describe("useSectionHeight: do tamanho do esqueleto ao tamanho real, sem salto",
   });
 });
 
+describe("o esqueleto nunca grava a própria altura", () => {
+  it("montou em esqueleto (h=293) e saiu antes do dado: a altura final guardada antes continua valendo", () => {
+    writeHeight("o1", `box:${widthBucket()}`, 350);
+    const { unmount } = render(<Box skeleton h={293} />);
+    unmount();
+    expect(readHeight("o1", `box:${widthBucket()}`)).toBe(350);
+  });
+  it("sem nada guardado, esqueleto desmontado não deixa nada guardado", () => {
+    const { unmount } = render(<Box skeleton h={293} />);
+    unmount();
+    expect(readHeight("o1", `box:${widthBucket()}`)).toBe(0);
+  });
+});
+
 describe("alturas guardadas por largura", () => {
   it("guarda só as últimas 5 larguras por organização", () => {
     for (const w of [300, 310, 320, 330, 340, 350]) writeHeight("o9", `box:${w}`, w);

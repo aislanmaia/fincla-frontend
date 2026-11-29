@@ -88,7 +88,7 @@ export function dashboardApi(overrides = {}) {
     orgDelayMs: 0,
     ...overrides,
   };
-  const calls = { projection: 0, projectionParams: [], summary: 0, alerts: [], markPaid: [] };
+  const calls = { projection: 0, projectionParams: [], summary: 0, transactions: 0, byCategory: 0, recurring: 0, balance: 0, alerts: [], markPaid: [] };
   /** Segura a resposta enquanto o teste não resolver `gate` (todas) ou `gates[nome]` (a deste endpoint). */
   const hold = async (name) => {
     if (state.gate) await state.gate;
@@ -121,6 +121,7 @@ export function dashboardApi(overrides = {}) {
       return HttpResponse.json(state.consolidation ? { ...body, consolidation: state.consolidation } : body);
     }),
     http.get("*/v1/transactions", async () => {
+      calls.transactions += 1;
       await hold("transactions");
       if (state.transactions === null) return unavailable();
       if (state.delayMs) await delay(state.delayMs);
@@ -130,7 +131,9 @@ export function dashboardApi(overrides = {}) {
       });
     }),
     http.get("*/v1/analytics/by-category", async ({ request }) => {
+      calls.byCategory += 1;
       await hold("categories");
+      if (state.categories === null) return unavailable();
       if (state.delayMs) await delay(state.delayMs);
       // O período atual começa em abril; o anterior (março) alimenta o comparativo.
       const isPrev = new URL(request.url).searchParams.get("date_start") !== DEFAULT_PERIOD.start_date;
@@ -145,6 +148,7 @@ export function dashboardApi(overrides = {}) {
       return state.projection === null ? unavailable() : HttpResponse.json({ items: state.projection });
     }),
     http.get("*/v1/recurring-series", async () => {
+      calls.recurring += 1;
       await hold("recurring");
       if (state.delayMs) await delay(state.delayMs);
       return HttpResponse.json({
@@ -153,6 +157,7 @@ export function dashboardApi(overrides = {}) {
       });
     }),
     http.get("*/v1/balances/summary", async () => {
+      calls.balance += 1;
       await hold("balance");
       if (state.delayMs) await delay(state.delayMs);
       return state.balanceSummary === null ? unavailable() : HttpResponse.json(state.balanceSummary);

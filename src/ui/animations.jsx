@@ -56,6 +56,10 @@ export const ANIM_CSS = `
     animation: finclaSkelIn var(--mo-fast) var(--mo-fast-ease) both,
                finclaSkelPulse 1.1s ease-in-out var(--mo-fast) infinite;
   }
+  /* Barra da renda: a largura/posicao mudam sem animacao sob reduced-motion (o inline tem transition, entao !important). */
+  @media (prefers-reduced-motion: reduce) {
+    .fincla-income-fill, .fincla-income-mark { transition: none !important; }
+  }
   /* O dado que acaba de substituir o esqueleto: so opacidade, sem deslocamento. */
   .fincla-data-in { animation: fadeIn var(--mo-base) var(--mo-base-ease) both; }
   @media (prefers-reduced-motion: reduce) {

@@ -491,7 +491,8 @@ export function useDashboardModel({
   const stats = part(parts.summary);
   const sections = {
     stats,
-    balance: accountsPending ? "loading" : "ready",
+    // Sem a lista de contas e sem o resumo do saldo não há saldo conhecido: erro com "Tentar de novo", nunca "R$ 0,00".
+    balance: accountsPending ? "loading" : parts.balance === "error" && !(accountsData.accounts || []).length ? "error" : "ready",
     // A linha do ritmo do card usa o resumo do período: sem ele a linha entraria depois e empurraria o resto.
     alerts: waiting || !signals.loaded.alerts || stats === "loading" ? "loading" : "ready",
     // Veredito e frase do topo juntam resumo, contas e todos os sinais de hoje.
@@ -505,6 +506,7 @@ export function useDashboardModel({
   const retry = {
     rhythm: () => refetchPart("transactions"),
     recent: () => refetchPart("transactions"),
+    balance: () => refetchPart("balance"),
     where: () => {
       if (parts.transactions === "error") refetchPart("transactions");
       refetchPart("categories");

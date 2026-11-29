@@ -69,3 +69,37 @@ describe("ANIM_CSS — retorno de toque (P7)", () => {
     expect(ANIM_CSS).toMatch(/@media \(hover: hover\) and \(pointer: fine\) \{\s*\.fincla-press:hover/);
   });
 });
+
+describe("ANIM_CSS — esqueleto e carregamento (pacote 1)", () => {
+  it("a fase 'blank' é invisível (carga < 150 ms não pisca cinza)", () => {
+    expect(rule('.fincla-skel[data-phase="blank"]')).toMatch(/visibility:\s*hidden/);
+  });
+
+  it("o esqueleto visível entra com fade e pulsa só em opacidade (sem shimmer que desliza)", () => {
+    const r = rule('.fincla-skel[data-phase="skeleton"]');
+    expect(r).toMatch(/finclaSkelIn/);
+    expect(r).toMatch(/finclaSkelPulse/);
+    expect(ANIM_CSS).toMatch(/@keyframes finclaSkelPulse\s*\{[^}]*opacity[^}]*\}\s*[^}]*\}/);
+    expect(ANIM_CSS).not.toMatch(/@keyframes finclaSkel(In|Pulse)\s*\{[^@]*translate/);
+  });
+
+  it("reduced-motion: o esqueleto fica PARADO (sem pulso, sem fade), só opacidade 0,7", () => {
+    const block = reducedBlockWith(".fincla-skel");
+    expect(block).not.toBeNull();
+    expect(block).toMatch(/\.fincla-skel\[data-phase="skeleton"\]\s*\{\s*animation:\s*none;\s*opacity:\s*0\.7/);
+  });
+
+  it("o dado que substitui o esqueleto entra só em opacidade (fade), sem deslocar; reduced-motion o encurta a 120 ms", () => {
+    expect(rule(".fincla-data-in")).toMatch(/animation:\s*fadeIn var\(--mo-base\)/);
+    expect(rule(".fincla-data-in")).not.toMatch(/translate|transform/);
+    const root = reducedBlockWith("--mo-base");
+    expect(root).toMatch(/--mo-base:\s*120ms/);
+  });
+
+  it("reduced-motion: a barra da renda e a marca trocam de largura/posição sem animação", () => {
+    const block = reducedBlockWith(".fincla-income-fill");
+    expect(block).not.toBeNull();
+    expect(block).toMatch(/\.fincla-income-fill[^{]*\{[^}]*transition:\s*none\s*!important/);
+    expect(block).toMatch(/\.fincla-income-mark/);
+  });
+});

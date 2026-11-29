@@ -14,13 +14,14 @@ import { useOverviewAction } from "./useOverviewAction.js";
 import { readHeight, readShape, widthBucket, writeHeight, writeShape } from "./dashboardShape.js";
 import { useSkeletonGate } from "./useSkeletonGate.js";
 import { useSectionHeight } from "./useSectionHeight.jsx";
+import { SectionError } from "./SectionError.jsx";
 
 /** Status de uma parte do card: o esqueleto fica até o dado chegar (e ao menos 300 ms depois de visível). */
 function useLoadingPhase(vm, key) {
   const status = vm.sections?.[key] ?? "ready";
   const phase = useSkeletonGate(status === "loading", `main-${key}`);
   const skeleton = status === "loading" || phase === "blank" || phase === "skeleton";
-  return { skeleton, phase, enter: phase === "enter" };
+  return { skeleton, phase, enter: phase === "enter", error: status === "error" && !skeleton };
 }
 
 
@@ -274,12 +275,14 @@ function IncomeBar({ vm, skeleton = false, enter = false }) {
       </div>
       <div style={{ position: "relative", height: 10, borderRadius: 999, background: T.grayLight }}>
         <div
+          className="fincla-income-fill"
+          className="fincla-income-fill"
           data-testid="overview-income-fill"
           data-tone={paceTone ?? "none"}
           style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${fillPct}%`, borderRadius: 999, background: paceTone ? RHYTHM_COLORS[paceTone] : T.inkFaint, transition: "width var(--mo-panel, 300ms) var(--mo-panel-ease, ease), background-color var(--mo-fast, 120ms) var(--mo-fast-ease, ease-out)" }}
         />
         {markPct === null ? null : (
-          <div data-testid="overview-income-mark" aria-hidden style={{ position: "absolute", left: `${markPct}%`, top: -4, width: 2, height: 18, background: T.ink, transition: "left var(--mo-panel, 300ms) var(--mo-panel-ease, ease)" }} />
+          <div className="fincla-income-mark" data-testid="overview-income-mark" aria-hidden style={{ position: "absolute", left: `${markPct}%`, top: -4, width: 2, height: 18, background: T.ink, transition: "left var(--mo-panel, 300ms) var(--mo-panel-ease, ease)" }} />
         )}
       </div>
     </div>
@@ -353,10 +356,14 @@ export function MainCard({ vm }) {
           style={{ display: "flex", flexDirection: "column", gap: 10 }}
         >
           <div style={LABEL}>Saldo total</div>
-          <SkelPhase.Provider value={balanceGate.phase}>
-            <BalanceTotal vm={vm} skeleton={balanceGate.skeleton} />
-            <AccountsList vm={vm} skeleton={balanceGate.skeleton} />
-          </SkelPhase.Provider>
+          {balanceGate.error ? (
+            <SectionError text="Não foi possível carregar o saldo." onRetry={vm.retry?.balance} minHeight={48} />
+          ) : (
+            <SkelPhase.Provider value={balanceGate.phase}>
+              <BalanceTotal vm={vm} skeleton={balanceGate.skeleton} />
+              <AccountsList vm={vm} skeleton={balanceGate.skeleton} />
+            </SkelPhase.Provider>
+          )}
         </div>
         <div ref={reserveRef} style={{ display: "contents" }}>
           {balanceGate.skeleton && reserveH > 0 ? (

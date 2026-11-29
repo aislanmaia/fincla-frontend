@@ -145,17 +145,21 @@ describe("carregando: nunca 'sem dados'", () => {
     expect(screen.getByTestId("dashboard-empty-state")).toBeTruthy();
   });
 
-  it("a moeda base ainda não chegou: valores são esqueleto, não travessão", async () => {
+  it("a moeda base ainda não chegou: valores são esqueleto, não travessão, MESMO depois de os dados chegarem e o esqueleto cumprir 150 + 300 ms", async () => {
     const org = deferred();
     serve({ gates: { org: org.promise } });
     const { log } = renderLogged();
     await settle(400);
-    expect(flat(log)).toEqual([]);
+    // os dados já chegaram e o mínimo do esqueleto (150 + 300 ms) já passou: só a moeda segura a tela
+    await settle(800);
+    expect(flat(log)).toEqual([]); // nenhum "—" em nenhum commit
     expect(screen.queryByTestId("overview-saiu")).toBeNull();
+    expect(screen.getByTestId("recent-transactions-skeleton")).toHaveAttribute("aria-busy", "true");
+    expect(screen.getByTestId("dashboard-headline-saldo-conta")).toHaveAttribute("aria-busy", "true");
     org.resolve();
     await waitFor(() => expect(screen.getByTestId("overview-saiu")).toHaveTextContent("400"));
     expect(flat(log)).toEqual([]);
-  });
+  }, 20000);
 
   it("falha nas transações vira erro NA seção, não 'Nenhuma transação'", async () => {
     serve({ transactions: null });
@@ -586,5 +590,216 @@ describe("uma entrada por contêiner (r1-12)", () => {
     const rows = await screen.findAllByTestId("recent-tx-row", {}, { timeout: 5000 });
     await settle(600);
     for (const r of rows) expect(r.className).not.toContain("fincla-data-in");
+  });
+});
+
+/* ───────────────────── rodada de revisão: falso-verdes do cético ───────────────────── */
+const retryIn = (card) => within(card).getByRole("button", { name: "Tentar de novo" });
+const cardOf = (title) => screen.getByText(title).closest("section, [data-testid], div[style*='padding']");
+const noneBusy = () => document.querySelectorAll("[aria-busy='true']").length;
+
+describe("erros viram erro na seção (cético M10, M11)", () => {
+  it("categorias que falham: 'Para onde foi' mostra erro com 'Tentar de novo', nunca 'Nenhuma despesa categorizada'", async () => {
+    serve({ categories: null });
+    const { log } = renderLogged();
+    const where = await screen.findByTestId("where-it-went", {}, { timeout: 15000 });
+    await within(where).findByTestId("section-error", {}, { timeout: 15000 });
+    expect(retryIn(where)).toBeTruthy();
+    expect(screen.queryByText(/Nenhuma despesa categorizada/)).toBeNull();
+    expect(flat(log).filter((v) => v.startsWith("vazio"))).toEqual([]);
+  }, 30000);
+
+  it("saldo que falha (contas e resumo fora do ar): o Saldo total mostra erro com 'Tentar de novo' — sem R$ 0,00 e sem esqueleto eterno — e o retry refaz só o saldo", async () => {
+    const api = serve({ orgBalances: null, balanceSummary: null });
+    renderLogged();
+    const saldo = await screen.findByTestId("dashboard-headline-saldo-conta", {}, { timeout: 15000 });
+    await within(saldo).findByTestId("section-error", {}, { timeout: 15000 });
+    expect(saldo).not.toHaveAttribute("aria-busy");
+    expect(saldo.textContent).not.toMatch(/R\$\s*0,00/);
+    const summaryBefore = api.calls.summary;
+    const txBefore = api.calls.transactions;
+    const balBefore = api.calls.balance;
+    api.state.balanceSummary = balanceSummary(5000);
+    fireEvent.click(retryIn(saldo));
+    await waitFor(() => expect(api.calls.balance).toBeGreaterThan(balBefore), { timeout: 8000 });
+    expect(api.calls.summary).toBe(summaryBefore);
+    expect(api.calls.transactions).toBe(txBefore);
+  }, 40000);
+});
+
+describe("'Tentar de novo' refaz só a parte da seção (cético M16–M19)", () => {
+  it("Próximos 14 dias: o retry do card não relê o resumo, as transações nem as categorias, e nenhuma outra seção volta ao esqueleto", async () => {
+    const api = serve({ projection: null });
+    renderLogged();
+    const card = await screen.findByTestId("upcoming-14-days", {}, { timeout: 15000 });
+    await screen.findByTestId("recent-tx-row", {}, { timeout: 15000 }).catch(() => {});
+    await settle(600);
+    const before = { s: api.calls.summary, t: api.calls.transactions, c: api.calls.byCategory, b: api.calls.balance, r: api.calls.recurring };
+    api.state.projection = [{ series_id: "s1", description: "Aluguel", type: "expense", date: "2026-04-20", value: 1200 }];
+    fireEvent.click(retryIn(card));
+    expect(noneBusy() - document.querySelectorAll("[data-testid='upcoming-14-days-skeleton'][aria-busy='true']").length).toBe(0);
+    await waitFor(() => expect(screen.getByText("Aluguel")).toBeTruthy(), { timeout: 8000 });
+    expect({ s: api.calls.summary, t: api.calls.transactions, c: api.calls.byCategory, b: api.calls.balance, r: api.calls.recurring }).toEqual(before);
+  }, 40000);
+
+  it("Ritmo: o retry refaz só as transações (resumo, categorias, saldo e recorrências intactos) e nada mais volta a carregar", async () => {
+    const { http, HttpResponse } = await import("msw");
+    const api = serve();
+    let tx = 0;
+    server.use(
+      http.get("*/v1/transactions", () => {
+        api.calls.transactions += 1;
+        tx += 1;
+        if (tx <= 3) return HttpResponse.json({ detail: "x" }, { status: 503 });
+        return HttpResponse.json({ data: [], pagination: { page: 1, limit: 100, total: 0, has_next: false } });
+      }),
+    );
+    renderLogged();
+    await screen.findByText("Ritmo de Gastos", {}, { timeout: 15000 });
+    const rhythm = (await waitFor(() => { const c = cardOf("Ritmo de Gastos"); within(c).getByTestId("section-error"); return c; }, { timeout: 20000 }));
+    await settle(600);
+    const before = { s: api.calls.summary, c: api.calls.byCategory, b: api.calls.balance, r: api.calls.recurring };
+    fireEvent.click(retryIn(rhythm));
+    // só as transações (e o que delas depende) voltam a carregar: o saldo e o card principal não
+    expect(screen.getByTestId("dashboard-headline-saldo-conta")).not.toHaveAttribute("aria-busy");
+    await waitFor(() => expect(tx).toBeGreaterThan(3), { timeout: 8000 });
+    await settle(200);
+    expect({ s: api.calls.summary, c: api.calls.byCategory, b: api.calls.balance, r: api.calls.recurring }).toEqual(before);
+  }, 60000);
+
+  it("Para onde foi: com as categorias falhando sozinhas, o retry refaz só as categorias", async () => {
+    const { http, HttpResponse } = await import("msw");
+    const api = serve();
+    let cat = 0;
+    server.use(
+      http.get("*/v1/analytics/by-category", () => {
+        api.calls.byCategory += 1;
+        cat += 1;
+        if (cat <= 3) return HttpResponse.json({ detail: "x" }, { status: 503 });
+        return HttpResponse.json({ categories: [{ tag_id: "c1", tag_name: "Alimentação", tag_label: "Alimentação", tag_color: "#10B981", total: 190.4 }] });
+      }),
+    );
+    renderLogged();
+    const where = await screen.findByTestId("where-it-went", {}, { timeout: 15000 });
+    await within(where).findByTestId("section-error", {}, { timeout: 20000 });
+    await settle(600);
+    const before = { s: api.calls.summary, t: api.calls.transactions, b: api.calls.balance, r: api.calls.recurring };
+    fireEvent.click(retryIn(where));
+    expect(screen.getByTestId("recent-transactions")).not.toHaveAttribute("aria-busy"); // as outras partes não voltam a carregar
+    expect(screen.getByTestId("dashboard-headline-saldo-conta")).not.toHaveAttribute("aria-busy");
+    await waitFor(() => expect(screen.getAllByTestId("where-row").length).toBeGreaterThan(0), { timeout: 10000 });
+    expect({ s: api.calls.summary, t: api.calls.transactions, b: api.calls.balance, r: api.calls.recurring }).toEqual(before);
+  }, 60000);
+});
+
+describe("150 ms e 300 ms na TELA, em todas as seções (cético M26–M28)", () => {
+  /** Quantos blocos cinza estão VISÍVEIS (fase 'skeleton'), por seção. */
+  const visibleSkel = () => ({
+    main: document.querySelectorAll("[data-testid='dashboard-main-card'] .fincla-skel[data-phase='skeleton']").length,
+    recent: document.querySelectorAll("[data-testid='recent-transactions-skeleton'] .fincla-skel[data-phase='skeleton']").length,
+    where: document.querySelectorAll("[data-testid='where-it-went-skeleton'] .fincla-skel[data-phase='skeleton']").length,
+    rhythm: document.querySelectorAll("[data-testid='rhythm-skeleton'] .fincla-skel[data-phase='skeleton']").length,
+  });
+  const blank = () => ({
+    main: document.querySelectorAll("[data-testid='dashboard-main-card'] .fincla-skel[data-phase='blank']").length,
+    recent: document.querySelectorAll("[data-testid='recent-transactions-skeleton'] .fincla-skel[data-phase='blank']").length,
+  });
+
+  it("antes de 150 ms nenhum cinza visível (tudo 'blank'); com o dado chegando aos ~220 ms o esqueleto fica até 450 ms; depois some", async () => {
+    const gate = deferred();
+    serve({ gate: gate.promise });
+    renderLogged();
+    const t0 = performance.now(); // os timers do esqueleto nascem nos efeitos do fim da montagem
+    await settle(40);
+    const early = visibleSkel();
+    expect(performance.now() - t0).toBeLessThan(140);
+    expect(early).toEqual({ main: 0, recent: 0, where: 0, rhythm: 0 });
+    expect(blank().main).toBeGreaterThan(0);
+    expect(blank().recent).toBeGreaterThan(0);
+    await settle(Math.max(0, 230 - (performance.now() - t0)));
+    // aos ~230 ms o esqueleto já está visível (passou de 150 ms)
+    expect(visibleSkel().recent).toBeGreaterThan(0);
+    gate.resolve();
+    await settle(120); // ~350 ms: o dado já chegou, mas o esqueleto tem de ficar até 150 + 300 = 450 ms
+    const mid = visibleSkel();
+    expect(mid.recent).toBeGreaterThan(0);
+    expect(mid.where).toBeGreaterThan(0);
+    expect(mid.main).toBeGreaterThan(0);
+    await settle(900);
+    expect(visibleSkel()).toEqual({ main: 0, recent: 0, where: 0, rhythm: 0 });
+  }, 20000);
+});
+
+describe("isolamento entre organizações: TODOS os valores (cético M29, M31)", () => {
+  it("depois de visitar A, a B (tudo adiado) não mostra conta, moeda, limite, reserva nem sinal da A", async () => {
+    const { http, HttpResponse } = await import("msw");
+    serve({
+      baseCurrency: "BRL",
+      accounts: [{ id: "a1", name: "Banco Zeta", type: "checking", institution: "Zeta", include_in_total: true }],
+      orgBalances: { as_of: "2026-04-15T12:00:00", total: { amount: "5000", currency: "BRL" }, accounts: [apiAccountBalance({ id: "a1", name: "Banco Zeta", balance: 5000 })] },
+      transactions: [apiTransaction({ id: "tz", description: "Padaria Zeta", value: 12, category: "Alimentação" })],
+      reserved: { totals: [{ currency: "BRL", amount: 400 }], by_account: [{ account_id: "a1", currency: "BRL", amount: 400 }], by_goal: [{ goal_id: "g1", name: "Viagem Zeta", currency: "BRL", amount: 400 }] },
+      balanceSummary: balanceSummary(5000, { consolidation: { target_currency: "BRL", rates: [], unavailable: null } }),
+    });
+    server.use(http.get("*/v1/budgets", () => HttpResponse.json({ budgets: [{ id: "b1", tag_id: "c-alim", amount: 500, currency: "BRL", is_active: true, period_type: "monthly" }], summary: {} })));
+    const a = renderLogged({ organizationId: "org-a" });
+    await waitFor(() => expect(screen.getByTestId("overview-saiu")).toHaveTextContent("400"), { timeout: 5000 });
+    await screen.findByTestId("goal-reserve-breakdown", {}, { timeout: 5000 });
+    await settle(300);
+    a.view.unmount();
+
+    serve({ baseCurrency: "USD", gate: deferred().promise });
+    server.use(http.get("*/v1/budgets", () => new Promise(() => {})));
+    renderLogged({ organizationId: "org-b" });
+    await settle(300);
+    expect(screen.queryByTestId("overview-account-row")).toBeNull();
+    expect(screen.queryByTestId("overview-balance-BRL")).toBeNull();
+    expect(screen.queryByTestId("goal-reserve-breakdown")).toBeNull();
+    expect(screen.queryByTestId("goal-reserve-placeholder")).toBeNull();
+    expect(screen.queryByTestId("overview-saiu")).toBeNull();
+    expect(screen.queryByTestId("alerts-card")).toBeNull();
+    expect(document.body.textContent).not.toMatch(/R\$|Banco Zeta|Viagem Zeta|Padaria Zeta/);
+  }, 20000);
+
+  it("a MESMA instância trocando de organização: nenhum commit mostra valor, conta ou lançamento da anterior", async () => {
+    serve({
+      accounts: [{ id: "a1", name: "Banco Zeta", type: "checking", institution: "Zeta", include_in_total: true }],
+      orgBalances: { as_of: "2026-04-15T12:00:00", total: { amount: "5000", currency: "BRL" }, accounts: [apiAccountBalance({ id: "a1", name: "Banco Zeta", balance: 5000 })] },
+      transactions: [apiTransaction({ id: "tz", description: "Padaria Zeta", value: 12, category: "Alimentação" })],
+    });
+    const texts = [];
+    const spy = () => texts.push(document.body.textContent);
+    const tree = (org) => (
+      <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
+        <Profiler id="d" onRender={spy}>
+          <DashboardPage {...baseProps} organizationId={org} />
+        </Profiler>
+      </FinclaPageContext.Provider>
+    );
+    const view = render(tree("org-a"));
+    await waitFor(() => expect(screen.getByTestId("overview-saiu")).toHaveTextContent("400"), { timeout: 5000 });
+    await screen.findAllByTestId("recent-tx-row");
+    await screen.findAllByTestId("where-row");
+    await settle(300);
+    const antes = texts.length;
+    serve({ summary: SUMMARY_OTHER, gate: deferred().promise });
+    view.rerender(tree("org-b"));
+    await settle(400);
+    const depois = texts.slice(antes).join("\n");
+    for (const velho of ["Padaria Zeta", "Banco Zeta", "400,00"]) {
+      expect(depois).not.toContain(velho);
+    }
+  }, 20000);
+});
+
+describe("altura guardada aplicada na tela (cético M34, M35)", () => {
+  it("'Últimas transações' e 'Para onde foi' usam a altura guardada como minHeight do esqueleto", async () => {
+    writeHeight("org-load", `recent:${widthBucket()}`, 420);
+    writeHeight("org-load", `where:${widthBucket()}`, 380);
+    serve({ gate: deferred().promise });
+    renderLogged();
+    await settle(100);
+    expect(screen.getByTestId("recent-transactions-skeleton").style.minHeight).toBe("420px");
+    expect(screen.getByTestId("where-it-went-skeleton").style.minHeight).toBe("380px");
   });
 });
