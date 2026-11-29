@@ -6,7 +6,7 @@ vi.mock('../client', () => ({ default: { get: vi.fn() } }));
 
 /**
  * `value` das séries e da projeção é `Decimal` no backend, logo chega como string.
- * O card "Próximos Débitos" somava esses valores e imprimia NaN (#88). A conversão
+ * O antigo card "Próximos Débitos" (hoje "Próximos 14 dias") somava esses valores e imprimia NaN (#88). A conversão
  * mora na fronteira; estes testes alimentam o payload como ele chega de verdade.
  */
 describe('recurringSeries — dinheiro chega como string', () => {

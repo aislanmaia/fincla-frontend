@@ -1,5 +1,5 @@
 import React, { useLayoutEffect, useState } from "react";
-import { bandForWidth, gridStyles } from "../features/dashboard/dashboardLayout.js";
+import { bandForWidth, cellOrder, gridStyles } from "../features/dashboard/dashboardLayout.js";
 import { useDashboardModel } from "../features/dashboard/useDashboardModel.js";
 import { DashboardAlerts } from "../features/dashboard/DashboardAlerts.jsx";
 import { MainCard } from "../features/dashboard/MainCard.jsx";
@@ -7,8 +7,8 @@ import { OverviewHeader } from "../features/dashboard/OverviewHeader.jsx";
 import { RhythmSection } from "../features/dashboard/RhythmSection.jsx";
 import { WhereItWentSection } from "../features/dashboard/WhereItWentSection.jsx";
 import { RecentTransactionsSection } from "../features/dashboard/RecentTransactionsSection.jsx";
-import { InvoicesSection } from "../features/dashboard/InvoicesSection.jsx";
-import { UpcomingSection } from "../features/dashboard/UpcomingSection.jsx";
+import { UpcomingCard } from "../features/dashboard/UpcomingCard.jsx";
+import { useUpcomingRecurrences } from "../features/dashboard/useUpcomingRecurrences.js";
 import { DashboardEmptyState } from "../features/dashboard/DashboardEmptyState.jsx";
 
 /**
@@ -28,11 +28,12 @@ export function DashboardPage({
   declaredMonthlyIncome = null,
   /** Sobe a cada transação salva (App): recarrega os cards da Visão Geral. */
   transactionsRefreshToken = 0,
-  /** Lugares reservados na grade: `{ invoices, upcoming }` (nós React). Sem eles valem as seções padrão. */
+  /** Lugares reservados na grade: `{ invoices, upcoming }` (nós React). `null` = sem conteúdo (o bloco sai da grade). Próximos 14 dias sem slot usa o card; faturas só por slot. */
   slots = {},
 }) {
   const { mounted, isMobile } = stateCtrl;
   const [pageRef, band] = useContentBand();
+  const upcomingData = useUpcomingRecurrences({ organizationId, refreshKey: transactionsRefreshToken });
   const model = useDashboardModel({ organizationId, declaredMonthlyIncome, transactionsRefreshToken });
   const anim = (d = 0) => ({
     opacity: mounted ? 1 : 0,
@@ -41,10 +42,22 @@ export function DashboardPage({
   });
   const vm = { ...model, isMobile, onNav, onNewTx, anim, extraRecs, onboardingData };
 
-  // Slot `null` = o card não tem o que mostrar: o bloco sai da grade (sem célula, sem vão). `undefined` = seção padrão.
-  const invoices = "invoices" in slots ? slots.invoices : <InvoicesSection vm={vm} />;
-  const upcoming = "upcoming" in slots ? slots.upcoming : <UpcomingSection vm={vm} />;
-  const g = gridStyles(band, ["rhythm", "recent", "where", ...(invoices ? ["invoices"] : []), ...(upcoming ? ["upcoming"] : [])]);
+  // Presença = "tem conteúdo" (nunca "o elemento existe"): bloco sem conteúdo não reserva célula, coluna nem vão.
+  // Slot explícito (inclusive `null`) vence. Faturas: até o pacote das faturas expor `hasContent`, só entra por slot.
+  const invoices = slots.invoices ?? null;
+  const upcoming = "upcoming" in slots ? slots.upcoming : upcomingData.hasContent ? <UpcomingCard vm={vm} upcoming={upcomingData} /> : null;
+  const nodes = {
+    rhythm: <RhythmSection vm={vm} />,
+    where: <WhereItWentSection vm={vm} />,
+    recent: <RecentTransactionsSection vm={vm} />,
+    invoices,
+    upcoming,
+  };
+  const present = Object.keys(nodes).filter((k) => nodes[k]);
+  const g = gridStyles(band, present);
+  const delay = { rhythm: 0.14, where: 0.14, invoices: 0.16, recent: 0.18, upcoming: 0.18 };
+  const cell = (k) => (nodes[k] ? <Cell key={k} k={k} g={g} style={anim(delay[k])}>{nodes[k]}</Cell> : null);
+  const order = cellOrder(band);
 
   if (model.showEmptyState) return <DashboardEmptyState vm={vm} />;
 
@@ -61,15 +74,14 @@ export function DashboardPage({
       </div>
 
       <div data-dash-grid style={g.root}>
-        <div data-dash-col="main" style={g.col}>
-          <Cell k="rhythm" g={g} style={anim(0.14)}><RhythmSection vm={vm} /></Cell>
-          <Cell k="recent" g={g} style={anim(0.18)}><RecentTransactionsSection vm={vm} /></Cell>
-        </div>
-        <div data-dash-col="side" style={g.col}>
-          <Cell k="where" g={g} style={anim(0.14)}><WhereItWentSection vm={vm} /></Cell>
-          {invoices ? <Cell k="invoices" g={g} style={anim(0.16)}>{invoices}</Cell> : null}
-          {upcoming ? <Cell k="upcoming" g={g} style={anim(0.18)}>{upcoming}</Cell> : null}
-        </div>
+        {band === "two" ? (
+          <>
+            <div data-dash-col="main" style={g.col}>{order.main.map(cell)}</div>
+            <div data-dash-col="side" style={g.col}>{order.side.map(cell)}</div>
+          </>
+        ) : (
+          order.map(cell)
+        )}
       </div>
     </div>
   );

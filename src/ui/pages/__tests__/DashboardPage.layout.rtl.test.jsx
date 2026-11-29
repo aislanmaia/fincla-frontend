@@ -2,7 +2,7 @@
 
 import React from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import { setupServer } from "msw/node";
 import { http, HttpResponse } from "msw";
 import { DashboardPage } from "../DashboardPage.jsx";
@@ -66,22 +66,38 @@ const props = {
   onNewTx: vi.fn(),
 };
 
-function serve() {
-  const api = dashboardApi({ categories: [apiCategory({ id: "c1", name: "Alimentação", total: 100, color: "#10B981" })] });
+const proj = (series_id, date, description, amount) => ({
+  series_id, date, value: { amount, currency: "BRL" }, type: "expense", description, category: "casa",
+});
+const WITH_UPCOMING = [proj("aluguel", "2026-04-17", "Aluguel", "1800.00")];
+let api;
+
+function serve(projection = WITH_UPCOMING, extra = {}) {
+  api = dashboardApi({ categories: [apiCategory({ id: "c1", name: "Alimentação", total: 100, color: "#10B981" })], projection, ...extra });
   server.resetHandlers(
     http.get("*/v1/budgets", () => HttpResponse.json({ budgets: [], summary: {} })),
     ...api.handlers,
   );
 }
 
-async function renderAt(width, extra = {}) {
+const INV = <div data-testid="slot-inv">FAT</div>;
+
+/** Espera o card de próximos 14 dias (com conteúdo) ou o fim da leitura da projeção (vazia). */
+async function renderAt(width, extra = {}, projection = WITH_UPCOMING, apiExtra = {}) {
   contentWidth = width;
-  serve();
+  serve(projection, apiExtra);
   render(<DashboardPage {...props} {...extra} />);
   await screen.findByTestId("where-it-went");
+  if (projection && projection.length > 0 && !("upcoming" in (extra.slots ?? {}))) await screen.findByTestId("upcoming-14-days");
+  else {
+    await waitFor(() => expect(api.calls.projection).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 50));
+  }
   return screen.getByTestId("dashboard-page");
 }
 const cellKeys = () => [...document.querySelectorAll("[data-dash-cell]")].map((e) => e.getAttribute("data-dash-cell"));
+const col = (k) => document.querySelector(`[data-dash-cell=${k}]`).style.gridColumn;
+const WITH_INV = { slots: { invoices: INV } };
 
 describe("grade da Visão Geral", () => {
   it.each([
@@ -94,9 +110,7 @@ describe("grade da Visão Geral", () => {
   it("a lista de blocos é a mesma em toda largura", async () => {
     const lists = [];
     for (const w of [390, 1164, 1700]) {
-      const { unmount } = render(<span />);
-      unmount();
-      await renderAt(w);
+      await renderAt(w, WITH_INV);
       lists.push(cellKeys().sort());
       cleanup();
     }
@@ -105,27 +119,51 @@ describe("grade da Visão Geral", () => {
     expect(lists[2]).toEqual(lists[0]);
   });
 
+  it("390: ordem no DOM (e portanto Tab e leitor de tela) = ordem visual da prancha do celular", async () => {
+    await renderAt(390, WITH_INV);
+    expect(cellKeys()).toEqual(["invoices", "where", "recent", "rhythm", "upcoming"]);
+  });
+
+  it("telas largas: ordem no DOM = ordem visual (linha de cima, depois a de baixo)", async () => {
+    await renderAt(1700, WITH_INV);
+    expect(cellKeys()).toEqual(["rhythm", "where", "recent", "invoices", "upcoming"]);
+  });
+
   it("duas colunas: principal (ritmo, transações) e lateral (para onde foi, faturas, próximos), nessa ordem", async () => {
-    const root = await renderAt(1164);
-    const main = root.querySelector("[data-dash-col=main]");
-    const side = root.querySelector("[data-dash-col=side]");
+    const root = await renderAt(1164, WITH_INV);
     const keys = (c) => [...c.querySelectorAll("[data-dash-cell]")].map((e) => e.getAttribute("data-dash-cell"));
-    expect(keys(main)).toEqual(["rhythm", "recent"]);
-    expect(keys(side)).toEqual(["where", "invoices", "upcoming"]);
+    expect(keys(root.querySelector("[data-dash-col=main]"))).toEqual(["rhythm", "recent"]);
+    expect(keys(root.querySelector("[data-dash-col=side]"))).toEqual(["where", "invoices", "upcoming"]);
     expect(root.querySelector("[data-dash-grid]").style.gridTemplateColumns).toBe("minmax(0, 2fr) minmax(320px, 1fr)");
   });
 
-  it("telas largas: ritmo 8 + para onde foi 4 em cima; transações 5 + faturas 4 + próximos 3 embaixo", async () => {
-    await renderAt(1700);
-    const at = (k) => {
-      const s = document.querySelector(`[data-dash-cell=${k}]`).style;
-      return [s.gridColumn, s.gridRow];
-    };
-    expect(at("rhythm")).toEqual(["1 / 9", "1"]);
-    expect(at("where")).toEqual(["9 / 13", "1"]);
-    expect(at("recent")).toEqual(["1 / 6", "2"]);
-    expect(at("invoices")).toEqual(["6 / 10", "2"]);
-    expect(at("upcoming")).toEqual(["10 / 13", "2"]);
+  it("telas largas, tudo com conteúdo: ritmo 8 + para onde foi 4 em cima; transações 5 + faturas 4 + próximos 3 embaixo", async () => {
+    await renderAt(1700, WITH_INV);
+    expect([col("rhythm"), col("where"), col("recent"), col("invoices"), col("upcoming")]).toEqual(["1 / 9", "9 / 13", "1 / 6", "6 / 10", "10 / 13"]);
+    const rows = (k) => document.querySelector(`[data-dash-cell=${k}]`).style.gridRow;
+    expect([rows("rhythm"), rows("where"), rows("recent"), rows("invoices"), rows("upcoming")]).toEqual(["1", "1", "2", "2", "2"]);
+  });
+
+  it("projeção vazia + faturas sem conteúdo (API vazia): sem células, sem coluna reservada em larga e em duas colunas", async () => {
+    await renderAt(1700, {}, [], { invoices: {} });
+    expect(cellKeys()).toEqual(["rhythm", "where", "recent"]);
+    expect(col("recent")).toBe("1 / 13");
+    expect(screen.queryByTestId("upcoming-14-days")).toBeNull();
+    cleanup();
+    const root = await renderAt(1164, {}, [], { invoices: {} });
+    const side = root.querySelector("[data-dash-col=side]");
+    expect([...side.querySelectorAll("[data-dash-cell]")].map((e) => e.dataset.dashCell)).toEqual(["where"]);
+    expect(root.querySelectorAll("[data-dash-cell]:empty")).toHaveLength(0);
+  });
+
+  it("larga: só faturas com conteúdo (projeção vazia) => transações 7 + faturas 5", async () => {
+    await renderAt(1700, WITH_INV, []);
+    expect([col("recent"), col("invoices")]).toEqual(["1 / 8", "8 / 13"]);
+  });
+
+  it("larga: só próximos com conteúdo (sem faturas) => transações 7 + próximos 5", async () => {
+    await renderAt(1700, {});
+    expect([col("recent"), col("upcoming")]).toEqual(["1 / 8", "8 / 13"]);
   });
 
   it("a faixa muda quando a área de conteúdo muda, sem mudar a janela", async () => {
@@ -139,16 +177,17 @@ describe("grade da Visão Geral", () => {
     expect(root.getAttribute("data-layout")).toBe("one");
   });
 
-  it("reserva os lugares das faturas e dos próximos 14 dias para os slots", async () => {
-    await renderAt(1164, {
-      slots: { invoices: <div data-testid="slot-inv">FAT</div>, upcoming: <div data-testid="slot-up">PROX</div> },
-    });
+  it("slots: o de faturas entra na grade; slot de próximos explícito vence o card e null o tira", async () => {
+    await renderAt(1164, { slots: { invoices: INV, upcoming: <div data-testid="slot-up">PROX</div> } });
     expect(document.querySelector("[data-dash-cell=invoices]")).toContainElement(screen.getByTestId("slot-inv"));
     expect(document.querySelector("[data-dash-cell=upcoming]")).toContainElement(screen.getByTestId("slot-up"));
-    expect(screen.queryByText("Próximos Débitos")).toBeNull();
+    expect(screen.queryByTestId("upcoming-14-days")).toBeNull();
+    cleanup();
+    await renderAt(1164, { slots: { upcoming: null } });
+    expect(cellKeys()).not.toContain("upcoming");
   });
 
-  it("sem a classe de largura: o app ocupa a largura toda, sem max-width", async () => {
+  it("o app ocupa a largura toda: sem max-width nem margem automática", async () => {
     const root = await renderAt(2300);
     expect(root.style.maxWidth).toBe("");
     expect(root.style.margin).toBe("");
@@ -156,7 +195,7 @@ describe("grade da Visão Geral", () => {
 
   it("títulos das seções: 16px, peso 600, 'Ritmo de gastos' sem G maiúsculo (F-29)", async () => {
     await renderAt(1164);
-    for (const t of ["Ritmo de gastos", "Para onde foi", "Últimas transações", "Próximos Débitos"]) {
+    for (const t of ["Ritmo de gastos", "Para onde foi", "Últimas transações", "Próximos 14 dias"]) {
       const el = screen.getByText(t);
       expect([t, el.style.fontSize, el.style.fontWeight]).toEqual([t, "16px", "600"]);
     }
@@ -172,23 +211,4 @@ describe("grade da Visão Geral", () => {
     expect(row.querySelector("b").parentElement.style.whiteSpace).toBe("nowrap");
   });
 
-  it("slot nulo: o bloco não existe na grade (sem célula, sem vão) e a linha de baixo ocupa as 12 colunas", async () => {
-    await renderAt(1700, { slots: { invoices: null, upcoming: null } });
-    expect(cellKeys().sort()).toEqual(["recent", "rhythm", "where"]);
-    expect(screen.queryByText("Próximos Débitos")).toBeNull();
-    expect(document.querySelector("[data-dash-cell=recent]").style.gridColumn).toBe("1 / 13");
-    cleanup();
-    await renderAt(1700, { slots: { invoices: null } });
-    const at = (k) => document.querySelector(`[data-dash-cell=${k}]`).style.gridColumn;
-    expect([at("recent"), at("upcoming")]).toEqual(["1 / 8", "8 / 13"]);
-    cleanup();
-    await renderAt(1700, { slots: { upcoming: null } });
-    expect([at("recent"), at("invoices")]).toEqual(["1 / 8", "8 / 13"]);
-  });
-
-  it("slot nulo em duas colunas: a lateral só empilha o que existe, sem célula vazia", async () => {
-    const root = await renderAt(1164, { slots: { invoices: null, upcoming: null } });
-    const side = root.querySelector("[data-dash-col=side]");
-    expect([...side.querySelectorAll("[data-dash-cell]")].map((e) => e.dataset.dashCell)).toEqual(["where"]);
-  });
 });

@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { bandForWidth, gridStyles, CELLS } from "../dashboardLayout.js";
+import { bandForWidth, gridStyles, cellOrder } from "../dashboardLayout.js";
 
 describe("bandForWidth (largura da área de conteúdo)", () => {
   it.each([
@@ -15,13 +15,15 @@ describe("bandForWidth (largura da área de conteúdo)", () => {
 });
 
 describe("gridStyles", () => {
-  it("uma coluna: ordem dos blocos fixa, colunas viram contents", () => {
+  it("uma coluna: ordem da prancha do celular, sem CSS order (a ordem é a do DOM)", () => {
+    expect(cellOrder("one")).toEqual(["invoices", "where", "recent", "rhythm", "upcoming"]);
     const g = gridStyles("one");
     expect(g.root.gridTemplateColumns).toBe("minmax(0, 1fr)");
-    expect(g.col.display).toBe("contents");
-    expect(CELLS.slice().sort((a, b) => g.cell(a).order - g.cell(b).order)).toEqual([
-      "invoices", "where", "recent", "rhythm", "upcoming",
-    ]);
+    expect(g.cell("rhythm").order).toBeUndefined();
+  });
+
+  it("telas largas: ordem do DOM = linha de cima, depois a de baixo", () => {
+    expect(cellOrder("wide")).toEqual(["rhythm", "where", "recent", "invoices", "upcoming"]);
   });
 
   it("duas colunas: 2fr + lateral mínima de 320, colunas independentes empilhadas", () => {
@@ -29,12 +31,12 @@ describe("gridStyles", () => {
     expect(g.root.gridTemplateColumns).toBe("minmax(0, 2fr) minmax(320px, 1fr)");
     expect(g.root.alignItems).toBe("start");
     expect(g.col).toMatchObject({ display: "flex", flexDirection: "column", gap: 20, minWidth: 0 });
+    expect(cellOrder("two")).toEqual({ main: ["rhythm", "recent"], side: ["where", "invoices", "upcoming"] });
   });
 
   it("telas largas: 12 colunas, 8+4 em cima e 5+4+3 embaixo", () => {
     const g = gridStyles("wide");
     expect(g.root.gridTemplateColumns).toBe("repeat(12, minmax(0, 1fr))");
-    expect(g.col.display).toBe("contents");
     const pos = (k) => [g.cell(k).gridColumn, g.cell(k).gridRow];
     expect(pos("rhythm")).toEqual(["1 / 9", "1"]);
     expect(pos("where")).toEqual(["9 / 13", "1"]);

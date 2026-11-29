@@ -5,7 +5,7 @@ import canonical from '../__fixtures__/money.example.json';
 /**
  * Dois bugs de produção nasceram de dinheiro chegar como string do backend
  * (`Decimal` no Pydantic v2 serializa para `"315.57"`): o saldo em conta sumiu da
- * Visão Geral (#76) e o total de "Próximos Débitos" virou NaN (#88). Os dois com a
+ * Visão Geral (#76) e o total do antigo card "Próximos Débitos" (hoje "Próximos 14 dias") virou NaN (#88). Os dois com a
  * API respondendo 200, e os dois invisíveis para a suíte, porque todos os mocks
  * usavam número — a suíte encodava um contrato que a API nunca cumpriu.
  */
