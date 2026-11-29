@@ -88,9 +88,11 @@ export function BottomSheet({
   }, []);
   const shownContentKey = useRef(contentKey);
   useEffect(() => {
-    if (!trapFocus || shownContentKey.current === contentKey) return;
+    if (shownContentKey.current === contentKey) return;
     shownContentKey.current = contentKey;
-    focusFirst();
+    // Conteúdo novo na mesma folha: a rolagem volta ao topo (sempre), e o foco acompanha (com trapFocus).
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+    if (trapFocus) focusFirst();
   }, [trapFocus, contentKey, focusFirst]);
   useEffect(() => {
     const onKey = (e) => {
