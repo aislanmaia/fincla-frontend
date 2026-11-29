@@ -140,7 +140,7 @@ export function WhereItWentSection({ vm }) {
   const status = baseStatus === "ready" && currentMonth && apiDataEnabled && !limitsLoaded ? "loading" : baseStatus;
   const phase = useSkeletonGate(status === "loading", "where");
   const skeleton = status === "loading" || phase === "blank" || phase === "skeleton";
-  const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? organizationId, `where${isMobile ? "-m" : ""}`, { skeleton });
+  const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? organizationId, `where${isMobile ? "-m" : ""}`, { skeleton, hidden: phase === "blank" });
   const shapeRows = useMemo(() => readShape(vm.shapeOrgId ?? organizationId).whereRows, [vm.shapeOrgId, organizationId]);  const visibleCount = Math.min(categoryData.length, CARD_ROWS);
   useEffect(() => {
     if (organizationId && { skeleton }) writeShape(organizationId, { whereRows: visibleCount });

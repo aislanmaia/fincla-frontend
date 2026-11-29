@@ -18,7 +18,7 @@ export function UpcomingSection({ vm }) {
   const shapeRows = useMemo(() => readShape(vm.shapeOrgId ?? organizationId).upcomingRows, [vm.shapeOrgId, organizationId]);  useEffect(() => {
     if (organizationId && { skeleton }) writeShape(organizationId, { upcomingRows: upcomingDebits.length });
   }, [organizationId, skeleton, status, upcomingDebits.length]);
-  const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? organizationId, "upcoming", { skeleton });
+  const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? organizationId, "upcoming", { skeleton, hidden: phase === "blank" });
   return (
     <Card
       data-testid={skeleton ? "upcoming-debits-skeleton" : "upcoming-debits"}

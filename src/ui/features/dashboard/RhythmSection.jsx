@@ -127,7 +127,7 @@ export function RhythmSection({ vm }) {
   const phase = useSkeletonGate(status === "loading", "rhythm");
   const chartHeight = isMobile ? 170 : 210;
   const skeletonNow = status === "loading" || phase === "blank" || phase === "skeleton";
-  const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? vm.organizationId, `rhythm${isMobile ? "-m" : ""}`, { skeleton: skeletonNow });
+  const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? vm.organizationId, `rhythm${isMobile ? "-m" : ""}`, { skeleton: skeletonNow, hidden: phase === "blank" });
   // O previsto é da RENDA MENSAL do perfil (renda ÷ dias do mês × dia), não da receita do período nem do gasto.
   const start = parseLocalYmd(appliedRange?.start);
   const end = parseLocalYmd(appliedRange?.end);

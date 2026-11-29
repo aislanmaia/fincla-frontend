@@ -54,7 +54,7 @@ export function AlertsBlock({ vm }) {
   const status = vm.sections?.alerts ?? "ready";
   const phase = useSkeletonGate(status === "loading", "alerts");
   const skeleton = status === "loading" || phase === "blank" || phase === "skeleton";
-  const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? vm.organizationId, `alerts${vm.isMobile ? "-m" : ""}`, { skeleton });
+  const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? vm.organizationId, `alerts${vm.isMobile ? "-m" : ""}`, { skeleton, hidden: phase === "blank" });
   if (!skeleton && !response) return null;
   return (
     <div style={{ minWidth: 0, minHeight: skeleton ? minHeight : undefined }}>

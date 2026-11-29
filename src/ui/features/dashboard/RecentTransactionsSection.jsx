@@ -19,7 +19,7 @@ export function RecentTransactionsSection({ vm }) {
   const shapeRows = useMemo(() => readShape(vm.shapeOrgId ?? organizationId).recentRows, [vm.shapeOrgId, organizationId]);  useEffect(() => {
     if (organizationId && { skeleton }) writeShape(organizationId, { recentRows: recentTransactions.length });
   }, [organizationId, skeleton, status, recentTransactions.length]);
-  const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? organizationId, `recent${isMobile ? "-m" : ""}`, { skeleton });
+  const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? organizationId, `recent${isMobile ? "-m" : ""}`, { skeleton, hidden: phase === "blank" });
   const rowPad = isMobile ? "10px 14px" : "12px 20px";
   return (
     <Card

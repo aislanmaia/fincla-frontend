@@ -2,11 +2,19 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { readHeight, widthBucket, writeHeight } from "./dashboardShape.js";
 
 const MORPH_MIN_MS = 240;
-const MORPH_MAX_MS = 600;
-/** Velocidade média máxima (px/ms): com a curva do PLANO (pico ≈ 2,25× a média) nenhum quadro anda mais que ~8 px. */
-const MORPH_PX_PER_MS = 0.21;
+const MORPH_MAX_MS = 900;
+/** Velocidade média máxima (px/ms): com a curva do PLANO o pico é ≈ 3× a média; 0,13 px/ms mantém o pico em ~6,5 px por quadro (medido: limite de 8). */
+const MORPH_PX_PER_MS = 0.13;
 /** A curva do PLANO (`--mo-panel-ease`), a mesma de gavetas e folhas. */
 const MORPH_EASE = "cubic-bezier(.32,.72,0,1)";
+
+/** Deslizes em andamento (fim e diferença): o que se soma ao mesmo tempo anda mais rápido, então a duração conta a soma. */
+const inFlight = [];
+
+/** Só para testes. */
+export function clearMorphMemory() {
+  inFlight.length = 0;
+}
 
 const prefersReducedMotion = () =>
   typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -15,15 +23,16 @@ const prefersReducedMotion = () =>
  * Altura de uma seção entre o esqueleto e o dado:
  *  1. lembra a altura FINAL medida (por organização e largura de tela) e o esqueleto seguinte usa como mínimo;
  *  2. sem medida guardada, quando o dado chega maior ou menor que o esqueleto, a altura do contêiner anima do
- *     tamanho do esqueleto ao real (240 ms; mais devagar quanto maior a diferença, até 600 ms) (o que está abaixo desliza em vez de pular); com reduced-motion, sem animação.
+ *     tamanho do esqueleto ao real (240 ms; mais devagar quanto maior a diferença, até 700 ms, para nenhum quadro andar mais que 8 px) (o que está abaixo desliza em vez de pular); com reduced-motion, sem animação.
  * `sentinel` vai dentro do Card (`display: none`); o Card é o pai dele. `skeleton` = a seção está desenhando o esqueleto.
  */
-export function useSectionHeight(orgId, name, { skeleton }) {
+export function useSectionHeight(orgId, name, { skeleton, hidden = false }) {
   const ref = useRef(null);
   const key = `${name}:${widthBucket()}`;
   const minHeight = useMemo(() => readHeight(orgId, key), [orgId, key]);
   const lastSkeletonH = useRef(0);
   const wasSkeleton = useRef(skeleton);
+  const wasVisible = useRef(false); // o esqueleto chegou a aparecer? (em 'blank' nada se vê, então nada precisa deslizar)
   const morphing = useRef(false);
   const timer = useRef(null);
   const lastWritten = useRef(0);
@@ -41,19 +50,26 @@ export function useSectionHeight(orgId, name, { skeleton }) {
     if (!el) return;
     if (skeleton) {
       wasSkeleton.current = true;
+      if (!hidden) wasVisible.current = true;
       lastSkeletonH.current = el.getBoundingClientRect().height;
       return;
     }
     if (wasSkeleton.current) {
       wasSkeleton.current = false;
+      const visible = wasVisible.current;
+      wasVisible.current = false;
       const natural = el.getBoundingClientRect().height;
       const from = lastSkeletonH.current;
-      if (from > 0 && natural > 0 && Math.abs(natural - from) > 1 && !prefersReducedMotion()) {
+      if (visible && from > 0 && natural > 0 && Math.abs(natural - from) > 1 && !prefersReducedMotion()) {
         morphing.current = true;
         el.style.overflow = "hidden";
         el.style.height = `${Math.round(from)}px`;
         void el.offsetHeight; // fixa o ponto de partida antes de ligar a transição
-        const ms = Math.round(Math.min(MORPH_MAX_MS, Math.max(MORPH_MIN_MS, Math.abs(natural - from) / MORPH_PX_PER_MS)));
+        const delta = Math.abs(natural - from);
+        const now = performance.now();
+        const others = inFlight.filter((f) => f.end > now).reduce((a, f) => a + f.delta, 0);
+        const ms = Math.round(Math.min(MORPH_MAX_MS, Math.max(MORPH_MIN_MS, (delta + others) / MORPH_PX_PER_MS)));
+        inFlight.push({ end: now + ms, delta });
         el.style.transition = `height ${ms}ms ${MORPH_EASE}`;
         el.style.height = `${Math.round(natural)}px`;
         timer.current = window.setTimeout(() => {

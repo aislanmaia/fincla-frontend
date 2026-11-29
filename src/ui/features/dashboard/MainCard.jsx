@@ -222,7 +222,7 @@ function IncomeBar({ vm, skeleton = false, enter = false }) {
   // Sessão ainda carregando: a renda declarada não chegou, então nem o convite nem a barra se sabem — esqueleto da barra.
   if (skeleton && vm.sessionPending) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div data-testid="overview-income-skeleton" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <div style={{ ...G, display: "flex", alignItems: "center", gap: 6, fontSize: 14, flexWrap: "wrap" }}>
           <span><SkelText sample="0.000,00 de 0.000,00 da sua renda" /></span>
           <span style={{ width: 20, height: 20 }} />
@@ -249,7 +249,7 @@ function IncomeBar({ vm, skeleton = false, enter = false }) {
   if (!periodInOneMonth) return null;
   if (skeleton) {
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div data-testid="overview-income-skeleton" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <div style={{ ...G, display: "flex", alignItems: "center", gap: 6, fontSize: 14, flexWrap: "wrap" }}>
           <span><SkelText sample="0.000,00 de 0.000,00 da sua renda" /></span>
           <span style={{ width: 20, height: 20 }} />
@@ -300,7 +300,7 @@ export function MainCard({ vm }) {
   const statsGate = useLoadingPhase(vm, "stats");
   const alertsGate = useLoadingPhase(vm, "alerts");
   const anySkeleton = overviewGate.skeleton || balanceGate.skeleton || statsGate.skeleton || alertsGate.skeleton;
-  const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? vm.organizationId, `main${isMobile ? "-m" : ""}`, { skeleton: anySkeleton });
+  const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? vm.organizationId, `main${isMobile ? "-m" : ""}`, { skeleton: anySkeleton, hidden: [overviewGate, balanceGate, statsGate, alertsGate].every((g) => !g.skeleton || g.phase === "blank") });
   const gradient = tone === "neutral" || overviewGate.skeleton ? T.surface : `radial-gradient(120% 160% at 0% 0%, ${colors.gradient} 0%, ${T.surface} 55%)`;
 
   return (

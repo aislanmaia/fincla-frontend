@@ -2,11 +2,12 @@
 import React from "react";
 import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { useSectionHeight } from "../useSectionHeight.jsx";
+import { clearMorphMemory, useSectionHeight } from "../useSectionHeight.jsx";
 import { readHeight, widthBucket } from "../dashboardShape.js";
 
 /** jsdom não faz layout: a altura "medida" vem do atributo data-h do próprio elemento. */
 beforeEach(() => {
+  clearMorphMemory();
   vi.useFakeTimers();
   localStorage.clear();
   vi.spyOn(HTMLElement.prototype, "getBoundingClientRect").mockImplementation(function rect() {
@@ -21,8 +22,8 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-function Box({ skeleton, h }) {
-  const { sentinel, minHeight } = useSectionHeight("o1", "box", { skeleton });
+function Box({ skeleton, h, hidden = false }) {
+  const { sentinel, minHeight } = useSectionHeight("o1", "box", { skeleton, hidden });
   return (
     <div data-testid="box" data-h={h} style={{ minHeight: skeleton ? minHeight : undefined }}>
       {sentinel}
@@ -31,31 +32,32 @@ function Box({ skeleton, h }) {
 }
 
 describe("useSectionHeight: do tamanho do esqueleto ao tamanho real, sem salto", () => {
-  it("anima a altura do contêiner de 293 px (esqueleto) a 350 px (real) em 271 ms (0,21 px/ms) e solta o estilo no fim", () => {
+  it("anima a altura do contêiner de 293 px (esqueleto) a 350 px (real) em 438 ms (0,13 px/ms) e solta o estilo no fim", () => {
     const { rerender, getByTestId } = render(<Box skeleton h={293} />);
     rerender(<Box skeleton={false} h={350} />);
     const box = getByTestId("box");
-    // 57 px de diferença: a duração acompanha a diferença (≈ 0,21 px/ms) para nenhum quadro andar mais que 8 px
-    expect(box.style.transition).toContain("height 271ms");
+    // 57 px de diferença: a duração acompanha a diferença (≈ 0,13 px/ms) para nenhum quadro andar mais que 8 px
+    expect(box.style.transition).toContain("height 438ms");
     expect(box.style.transition).toContain("cubic-bezier(.32,.72,0,1)");
     expect(box.style.height).toBe("350px");
     expect(box.style.overflow).toBe("hidden");
-    act(() => { vi.advanceTimersByTime(400); });
+    act(() => { vi.advanceTimersByTime(800); });
     expect(box.style.height).toBe("");
     expect(box.style.transition).toBe("");
     expect(box.style.overflow).toBe("");
   });
 
-  it("diferença pequena: 240 ms; diferença grande: mais devagar, no máximo 600 ms", () => {
+  it("diferença pequena: 240 ms; diferença grande: mais devagar, no máximo 700 ms", () => {
     const run = (from, to) => {
       cleanup();
+      clearMorphMemory();
       const r = render(<Box skeleton h={from} />);
       r.rerender(<Box skeleton={false} h={to} />);
       return r.getByTestId("box").style.transition;
     };
     expect(run(300, 320)).toContain("height 240ms");
-    expect(run(300, 400)).toContain("height 476ms");
-    expect(run(100, 900)).toContain("height 600ms");
+    expect(run(300, 370)).toContain("height 538ms");
+    expect(run(100, 900)).toContain("height 900ms");
   });
 
   it("começa do tamanho do esqueleto: a altura inicial escrita é a do esqueleto", () => {
@@ -83,6 +85,22 @@ describe("useSectionHeight: do tamanho do esqueleto ao tamanho real, sem salto",
     expect(getByTestId("box").style.transition).toBe("");
   });
 
+  it("esqueleto que nunca chegou a aparecer (fase 'blank'): nada se vê, então nada desliza", () => {
+    const { rerender, getByTestId } = render(<Box skeleton hidden h={293} />);
+    rerender(<Box skeleton={false} h={350} />);
+    expect(getByTestId("box").style.height).toBe("");
+  });
+
+  it("dois deslizes ao mesmo tempo somam: o segundo é mais lento para o que está abaixo não andar o dobro", () => {
+    const a = render(<Box skeleton h={300} />);
+    a.rerender(<Box skeleton={false} h={374} />); // 74 px: 569 ms
+    const b = render(<Box skeleton h={293} />);
+    b.rerender(<Box skeleton={false} h={350} />); // 57 px + 74 em curso: 1008 ms, no teto de 900
+    const boxes = document.querySelectorAll("[data-testid=box]");
+    expect(boxes[0].style.transition).toContain("height 569ms");
+    expect(boxes[1].style.transition).toContain("height 900ms");
+  });
+
   it("esqueleto já com a medida certa: nada a animar", () => {
     const { rerender, getByTestId } = render(<Box skeleton h={350} />);
     rerender(<Box skeleton={false} h={350} />);
@@ -92,7 +110,7 @@ describe("useSectionHeight: do tamanho do esqueleto ao tamanho real, sem salto",
   it("guarda a altura final medida, por largura, e o esqueleto seguinte usa essa altura como mínimo", () => {
     const { rerender, getByTestId, unmount } = render(<Box skeleton h={293} />);
     rerender(<Box skeleton={false} h={350} />);
-    act(() => { vi.advanceTimersByTime(400); });
+    act(() => { vi.advanceTimersByTime(800); });
     expect(readHeight("o1", `box:${widthBucket()}`)).toBe(350);
     unmount();
     render(<Box skeleton h={100} />);
