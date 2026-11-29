@@ -764,6 +764,30 @@ describe("card principal no celular: ordem e conteúdo da prancha (F-18, F-19)",
     expect(screen.getByTestId("overview-income-text").textContent.replace(/\s+/g, " ")).toContain("R$ 512,40 de R$ 4.800,00 da sua renda");
   });
 
+  it("medidas da prancha do celular: sem título do período, 'Resultado', 18 px de respiro e gap 10", async () => {
+    redAccounts();
+    await renderDash(mobile);
+    expect(card().textContent).not.toContain("Abril até hoje");
+    expect(screen.getByTestId("overview-resultado").previousElementSibling).toHaveTextContent(/^Resultado$/);
+    expect(card()).toHaveStyle({ padding: "18px", gap: "10px" });
+    expect(card().style.background).toContain("120% 120% at 0% 0%");
+    const stats = screen.getByTestId("dashboard-headline-resultado");
+    expect(stats).toHaveStyle({ gap: "8px", paddingTop: "10px", borderTop: `1px solid ${T.grayLight}` });
+    expect(screen.getByTestId("overview-income-track")).toHaveStyle({ height: "8px", marginTop: "4px" });
+    expect(screen.getByTestId("overview-income-mark")).toHaveStyle({ height: "16px", top: "-4px" });
+    expect(screen.getByTestId("overview-income-text")).toHaveStyle({ fontSize: "13px" });
+    expect(within(screen.getByTestId("overview-income-text")).getByRole("button")).toHaveStyle({ width: "24px", height: "24px" });
+    expect(screen.getByText("Saldo total")).toHaveStyle({ fontSize: "11px" });
+    expect(screen.getByTestId("overview-statement-action")).toHaveStyle({ borderRadius: "10px", minHeight: "44px", fontSize: "14px" });
+  });
+
+  it("no computador continua 'Resultado do mês' e o título 'Abril até hoje'", async () => {
+    redAccounts();
+    await renderDash();
+    expect(screen.getByTestId("overview-resultado").previousElementSibling).toHaveTextContent("Resultado do mês");
+    expect(card().textContent).toContain("Abril até hoje");
+  });
+
   it("tocar na ação não abre a gaveta de avisos", async () => {
     redAccounts();
     await renderDash(mobile);
