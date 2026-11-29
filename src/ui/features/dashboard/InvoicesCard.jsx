@@ -50,9 +50,10 @@ function Detail({ entry, today, mobile, invoices, onNav }) {
   const chipEl = (
     <span style={{ ...G, padding: "3px 8px", borderRadius: 999, background: tone.bg, color: tone.fg, fontSize: 11, fontWeight: 700, whiteSpace: "nowrap" }}>{chip.text}</span>
   );
-  const bar = pct == null ? null : (
+  // A trilha existe mesmo sem limite (sem preenchimento): o card não muda de altura ao trocar de cartão.
+  const bar = (
     <div style={{ height: 6, borderRadius: 999, background: T.grayLight }}>
-      <div style={{ width: `${pct}%`, height: 6, borderRadius: 999, background: entry.color }} />
+      {pct == null ? null : <div style={{ width: `${pct}%`, height: 6, borderRadius: 999, background: entry.color }} />}
     </div>
   );
   const action = paid ? (
@@ -104,7 +105,7 @@ function Detail({ entry, today, mobile, invoices, onNav }) {
         {bar}
         <div style={{ ...G, fontSize: 12, color: T.inkGhost }}>{limitText}</div>
       </div>
-      <div style={{ display: "flex", gap: 12, alignItems: "center" }}>{action}{link}</div>
+      <div style={{ display: "flex", gap: 12, alignItems: "center", minHeight: 40 }}>{action}{link}</div>
       {error}
     </div>
   );
