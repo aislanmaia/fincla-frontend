@@ -141,7 +141,7 @@ export function WhereItWentSection({ vm }) {
     <Card
       data-testid={skeleton ? "where-it-went-skeleton" : "where-it-went"}
       aria-busy={skeleton ? "true" : undefined}
-      style={{ padding: isMobile ? "16px 18px" : "20px 22px", display: "flex", flexDirection: "column", gap: isMobile ? 12 : 14, borderRadius: 16, minWidth: 0, minHeight: skeleton ? minHeight : undefined }}
+      style={{ padding: isMobile ? "16px 18px" : "20px 22px", display: "flex", flexDirection: "column", gap: isMobile ? 12 : 14, borderRadius: 16, boxShadow: "none", minWidth: 0, minHeight: skeleton ? minHeight : undefined }}
     >
       {sentinel}
       <div data-testid="where-header" style={{ ...G, display: "flex", flexWrap: "wrap", justifyContent: "space-between", alignItems: "baseline", gap: "4px 12px" }}>

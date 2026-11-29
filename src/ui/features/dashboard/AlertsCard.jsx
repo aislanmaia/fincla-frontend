@@ -17,11 +17,12 @@ import {
   todayLabel,
 } from "./overviewAlertsView.js";
 
-const LINE_STYLE = { borderTop: `1px solid ${T.grayLight}` };
-// O alvo do toque ocupa a linha e passa 8 px para os lados (a largura do texto não muda).
+// A linha da prancha: 44 de altura de conteúdo + a borda de cima (#F3F4F6), sem padding nem raio, gap 10. O retorno
+// de toque (`.fincla-press`) é só o fundo da própria caixa (o raio da classe é zerado aqui): a caixa não muda.
+const LINE_STYLE = {};
 const LINE_BUTTON_STYLE = {
-  ...G, display: "flex", alignItems: "center", gap: 12, boxSizing: "border-box", width: "calc(100% + 16px)", margin: "0 -8px", padding: "8px",
-  border: "none", cursor: "pointer", textAlign: "left", color: "inherit", fontSize: "inherit",
+  ...G, display: "flex", alignItems: "center", gap: 10, boxSizing: "content-box", minHeight: 44, width: "100%", margin: 0, padding: 0,
+  border: "none", borderTop: `1px solid ${T.grayLight}`, borderRadius: 0, cursor: "pointer", textAlign: "left", color: "inherit", fontSize: "inherit",
 };
 
 /**

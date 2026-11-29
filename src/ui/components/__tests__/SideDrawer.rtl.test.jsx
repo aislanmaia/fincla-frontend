@@ -41,6 +41,15 @@ describe("SideDrawer — entrada e saída (P2)", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
+  // Revisão de conjunto, achado 18: nos 200 ms da saída o painel não é mais alvo (um 2º clique em "Salvar" não dispara).
+  it("durante a saída o painel deixa de receber toque; ao voltar ao estado aberto, volta a receber", () => {
+    vi.useFakeTimers();
+    open();
+    expect(screen.getByTestId("drawer").style.pointerEvents).toBe("");
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.getByTestId("drawer").style.pointerEvents).toBe("none");
+  });
+
   it("✕ e clique no fundo saem do mesmo jeito; pedir duas vezes fecha uma vez só", () => {
     vi.useFakeTimers();
     const onClose = open();

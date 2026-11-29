@@ -109,7 +109,7 @@ function BalanceTotal({ vm, skeleton = false }) {
         <div
           key={currency}
           data-testid={`overview-balance-${currency}`}
-          style={{ ...MONEY, fontWeight: 600, fontSize: rowSize, lineHeight: 1.05, letterSpacing: "-0.03em", color: amount < 0 ? T.red : T.ink }}
+          style={{ ...MONEY, fontWeight: 600, fontSize: rowSize, lineHeight: 1, letterSpacing: "-0.03em", color: amount < 0 ? T.red : T.ink }}
         >
           {signed(amount, currency)}
         </div>
@@ -465,6 +465,7 @@ export function MainCard({ vm }) {
         style={{
           padding: isMobile ? 18 : "24px 28px",
           borderRadius: 16,
+          boxShadow: "none", // a prancha não tem sombra nos cards da Visão Geral
           background: gradient,
           display: "grid",
           gridTemplateColumns: stacked ? "1fr" : "1fr 1fr",

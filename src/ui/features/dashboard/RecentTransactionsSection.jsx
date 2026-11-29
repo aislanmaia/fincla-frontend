@@ -27,7 +27,7 @@ export function RecentTransactionsSection({ vm }) {
     <Card
       data-testid={skeleton ? "recent-transactions-skeleton" : "recent-transactions"}
       aria-busy={skeleton || vm.isRefreshing ? "true" : undefined}
-      style={{ overflow: "hidden", minWidth: 0, padding: isMobile ? "6px 0" : "8px 0 4px", borderRadius: 16, ...vm.dimStyle, minHeight: skeleton ? minHeight : undefined }}
+      style={{ overflow: "hidden", minWidth: 0, padding: isMobile ? "6px 0" : "8px 0 4px", borderRadius: 16, boxShadow: "none", ...vm.dimStyle, minHeight: skeleton ? minHeight : undefined }}
     >
       {sentinel}
       <div data-testid="recent-tx-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: isMobile ? "10px 18px 6px" : "12px 22px 8px" }}>
@@ -39,7 +39,7 @@ export function RecentTransactionsSection({ vm }) {
       {skeleton ? (
         <SkelPhase.Provider value={phase}>
           {Array.from({ length: Math.max(1, shapeRows) }, (_, i) => (
-            <div key={i} style={{ display: "flex", alignItems: "center", gap: 12, padding: `${isMobile ? 10 : 12}px ${sideX}px`, borderTop: `1px solid ${T.grayLight}`, minHeight: isMobile ? 44 : undefined }}>
+            <div key={i} style={{ display: "flex", alignItems: "center", gap: 12, padding: `${isMobile ? 10 : 12}px ${sideX}px`, borderTop: `1px solid ${T.grayLight}`, minHeight: isMobile ? 44 : undefined, boxSizing: "content-box" }}>
               <SkelBlock width={avatar} height={avatar} radius={isMobile ? 9 : 10} />
               <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ ...G, fontSize: 14, fontWeight: 600 }}><SkelText sample="Mercado do bairro" /></div>
@@ -66,7 +66,7 @@ export function RecentTransactionsSection({ vm }) {
       ) : (
         <div className={phase === "enter" ? "fincla-data-in" : undefined}>
         {recentTransactions.map((t) => (
-          <div key={t.id} data-testid="recent-tx-row" style={{ display: "flex", alignItems: "center", gap: 12, padding: `${isMobile ? 10 : 12}px ${sideX}px`, borderTop: `1px solid ${T.grayLight}`, minHeight: isMobile ? 44 : undefined, transition: "background 0.1s" }} onMouseEnter={(e) => (e.currentTarget.style.background = T.surfaceHov)} onMouseLeave={(e) => (e.currentTarget.style.background = "")}>
+          <div key={t.id} data-testid="recent-tx-row" style={{ display: "flex", alignItems: "center", gap: 12, padding: `${isMobile ? 10 : 12}px ${sideX}px`, borderTop: `1px solid ${T.grayLight}`, minHeight: isMobile ? 44 : undefined, boxSizing: "content-box", transition: "background 0.1s" }} onMouseEnter={(e) => (e.currentTarget.style.background = T.surfaceHov)} onMouseLeave={(e) => (e.currentTarget.style.background = "")}>
             <div
               data-testid="recent-tx-badge"
               aria-hidden="true"

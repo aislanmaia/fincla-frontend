@@ -134,6 +134,8 @@ export function SideDrawer({
           flexDirection: "column",
           minHeight: 0,
           outline: "none",
+          // Nos 200 ms da saída o painel não é mais alvo: um 2º toque em "Salvar" não dispara de novo.
+          pointerEvents: closing ? "none" : undefined,
         }}
       >
         {hideHeader ? null : card ? (

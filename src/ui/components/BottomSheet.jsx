@@ -157,7 +157,19 @@ export function BottomSheet({
       }
     }
     lastHeightRef.current = height;
-  });
+  // Só quando `tall` muda: medir a cada render forçava o layout de TODA folha do app (formulário com digitação re-renderiza a cada tecla).
+  }, [tall]);
+  // A altura "de antes" do próximo FLIP segue o tamanho real da folha (conteúdo que cresce), sem medir em render.
+  useEffect(() => {
+    const el = sheetRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(() => {
+      if (el.style.transition) return; // no meio do FLIP a altura é a intermediária
+      lastHeightRef.current = el.getBoundingClientRect().height;
+    });
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   useEffect(() => () => window.clearTimeout(resizeTimerRef.current), []);
 
   const onDragStart = (event) => {
@@ -240,7 +252,7 @@ export function BottomSheet({
       <div ref={sheetRef} className="fincla-sheet" role="dialog" aria-modal="true" aria-label={ariaLabel} data-closing={closing ?? ""}
         style={{ position: "relative", background: T.surface, borderRadius: native ? "20px 20px 0 0" : "24px 24px 0 0", maxHeight: tall ? "none" : "85dvh", ...(heightValue ? { height: heightValue } : {}), display: "flex", flexDirection: "column",
           animation: closing === "animated" ? `finclaSheetOut ${SHEET_SLIDE_MS}ms ${SHEET_EASE} both` : closing ? "none" : `finclaSheetIn 0.5s ${SHEET_EASE} backwards`,
-          boxShadow: "0 -8px 32px rgba(0,0,0,0.14)" }}>
+          boxShadow: T.sheet }}>
         {/* Área de arrasto: o puxador E a faixa do título (menos os botões). */}
         <div data-testid={`${testIdPrefix}-drag-zone`} onTouchStart={onDragStart} style={{ touchAction: "none", cursor: "grab", flex: "none" }}>
           {back && native ? <div style={{ height: 8 }} /> : (
