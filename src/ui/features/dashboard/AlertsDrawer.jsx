@@ -390,7 +390,7 @@ function AlertDetail({ alert, month, isMobile, actionsReady, onAdjustBudget, onR
           <ChevronLeft size={16} strokeWidth={2.2} aria-hidden /> Avisos
         </button>
       )}
-      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: 8, alignItems: isMobile ? "flex-start" : undefined }}>
         <LevelChip level={alert.level} wide={!isMobile} />
         <h3 style={{ ...G, margin: 0, fontSize: 20, fontWeight: 700, color: T.ink }}>
           <Headline alert={alert} parts={alert.parts ?? null} fontSize={20} />

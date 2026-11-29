@@ -45,6 +45,7 @@ describe("AlertsDrawer on the phone", () => {
     open({ alertId: "a1" });
     const chip = within(screen.getByTestId("alert-detail")).getByText("Urgente");
     expect(chip.style.minWidth).not.toBe("100%");
+    expect(chip.parentElement.style.alignItems).toBe("flex-start");
   });
 
   it("on the desktop the drawer keeps its own back button inside the content", () => {
