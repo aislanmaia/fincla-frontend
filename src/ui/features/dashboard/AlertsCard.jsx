@@ -8,8 +8,6 @@ import { readShape, writeShape } from "./dashboardShape.js";
 import { useSectionHeight } from "./useSectionHeight.jsx";
 import { useSkeletonGate } from "./useSkeletonGate.js";
 import {
-  CARD_MAX_LINES,
-  actionableAlerts,
   cardLineEntries,
   hiddenText,
   isAllClear,
@@ -110,9 +108,6 @@ function AlertsLoaded({ vm, response, enter, afterLines }) {
   const appliedRange = labelRange ?? vm.appliedRange;
   const [drawer, setDrawer] = useState({ open: false, alertId: null });
   const allClear = isAllClear(response);
-  const actionable = actionableAlerts(response.alerts);
-  const shown = actionable.slice(0, CARD_MAX_LINES);
-  const hidden = actionable.slice(CARD_MAX_LINES);
   const summary = allClear ? null : onTrackSummary(response.alerts);
   // Avisos de hoje: com período encerrado o ritmo do período não entra (só o que é de hoje).
   const rhythm = rhythmLine({ pace: periodHasToday ? pace : null, spent: exp, tone: paceTone, totalsKnown, fmtAbs, monthlyIncome, range: appliedRange, currency: baseCode, series: rhythmSafe, receipt: vm.periodMoney?.expenseReceipt ?? null });
@@ -125,7 +120,7 @@ function AlertsLoaded({ vm, response, enter, afterLines }) {
   const periodEnded = Boolean(appliedRange?.end) && !isCurrentMonthRunning;
 
   const open = (alertId = null) => setDrawer({ open: true, alertId });
-  const entries = cardLineEntries(response, { rhythm, shown, summary });
+  const { entries, hidden } = cardLineEntries(response, { rhythm, summary });
   const single = entries.length === 1;
   const openCard = () => open(single ? entries[0].alertId : null);
   // O formato da próxima visita: quantas linhas o card teve.

@@ -224,18 +224,34 @@ export function listGroups(response, { rhythm = null } = {}) {
  * As linhas do card, da MAIS grave para a menos grave (prancha "Um aviso": Urgente → Atenção → Bom): o ritmo entra na
  * posição do nível dele, antes dos avisos do mesmo nível; o positivo e o resumo do Em dia (nível Bom) vêm por último.
  * Cada entrada: `{ kind: "rhythm" | "positive" | "alert" | "summary", level, alertId, alert? }`, e `alertId` é o detalhe
- * que a linha abre (`null` = não tem detalhe). `shown` = os avisos de Urgente/Atenção que cabem no card;
- * `summary` = as partes da linha "N pontos em dia" (ou `null`).
+ * que a linha abre (`null` = não tem detalhe). `summary` = as partes da linha "N pontos em dia" (ou `null`).
+ *
+ * "Até 3 linhas, do mais urgente para o menos; o resto vira +N" (prancha "Vários avisos"): a linha do ritmo, o
+ * positivo e cada aviso de Urgente/Atenção CONTAM; a 4ª em diante vai para `hidden` (o "+N" do rodapé). O resumo do
+ * Em dia é o fecho do card e não conta (a prancha mostra 3 avisos e ele por baixo).
+ * @returns {{ entries: object[], hidden: object[] }}
  */
-export function cardLineEntries(response, { rhythm = null, shown = [], summary = null } = {}) {
-  const entries = [];
-  if (rhythm) entries.push({ kind: "rhythm", level: rhythm.level, alertId: RHYTHM_ID });
-  if (isAllClear(response)) entries.push({ kind: "positive", level: "on_track", alertId: positiveHasDetail(response) ? POSITIVE_ID : null });
-  for (const alert of shown) entries.push({ kind: "alert", level: alert.level, alertId: alert.id, alert });
-  if (summary) entries.push({ kind: "summary", level: "on_track", alertId: SUMMARY_ID });
+export function cardLineEntries(response, { rhythm = null, summary = null } = {}) {
+  const all = [];
+  if (rhythm) all.push({ kind: "rhythm", level: rhythm.level, alertId: RHYTHM_ID });
+  if (isAllClear(response)) all.push({ kind: "positive", level: "on_track", alertId: positiveHasDetail(response) ? POSITIVE_ID : null });
+  for (const alert of actionableAlerts(response?.alerts)) all.push({ kind: "alert", level: alert.level, alertId: alert.id, alert });
+  if (summary) all.push({ kind: "summary", level: "on_track", alertId: SUMMARY_ID });
   const rank = (e) => LEVEL_ORDER.indexOf(e.level);
   // Ordenação ESTÁVEL: dentro do nível o ritmo vem primeiro e os avisos seguem a ordem do servidor.
-  return entries.map((e, i) => [e, i]).sort(([a, i], [b, j]) => rank(a) - rank(b) || i - j).map(([e]) => e);
+  const sorted = all.map((e, i) => [e, i]).sort(([a, i], [b, j]) => rank(a) - rank(b) || i - j).map(([e]) => e);
+  const entries = [];
+  const hidden = [];
+  let lines = 0;
+  for (const e of sorted) {
+    if (e.kind === "summary" || lines < CARD_MAX_LINES) {
+      entries.push(e);
+      if (e.kind !== "summary") lines += 1;
+    } else {
+      hidden.push(e);
+    }
+  }
+  return { entries, hidden };
 }
 
 /** Opções do `onNav("transactions", …)`: categoria (por id) e o período do aviso. */

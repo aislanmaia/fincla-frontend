@@ -126,7 +126,8 @@ describe("seletor de período na Visão Geral", () => {
     await waitFor(() => expect(trigger()).toHaveTextContent("Abril"));
     expect(trigger()).not.toHaveTextContent("Este mês");
     expect(trigger()).toHaveTextContent("01/04 – 15/04 · em andamento");
-    await waitFor(() => expect(summaryRequests.at(-1)).toEqual(["2026-04-01", "2026-04-30"]));
+    // O mês inteiro e, junto, o recorte "até hoje" (os números do card são os de data <= hoje).
+    await waitFor(() => expect(summaryRequests.slice(-2)).toEqual(expect.arrayContaining([["2026-04-01", "2026-04-30"], ["2026-04-01", "2026-04-15"]])));
     expect(screen.getByRole("button", { name: /Próximo período/ })).toBeDisabled();
   });
 
@@ -142,7 +143,8 @@ describe("seletor de período na Visão Geral", () => {
     await renderDash();
     expect(trigger()).toHaveTextContent("Abril");
     expect(trigger()).toHaveTextContent("01/04 – 16/04 · em andamento");
-    await waitFor(() => expect(summaryRequests.at(-1)).toEqual(["2026-04-01", "2026-04-30"]));
+    // O mês inteiro e, junto, o recorte "até hoje" (os números do card são os de data <= hoje).
+    await waitFor(() => expect(summaryRequests.slice(-2)).toEqual(expect.arrayContaining([["2026-04-01", "2026-04-30"], ["2026-04-01", "2026-04-16"]])));
   });
 
   it("o Personalizado só muda a tela no Aplicar", async () => {
