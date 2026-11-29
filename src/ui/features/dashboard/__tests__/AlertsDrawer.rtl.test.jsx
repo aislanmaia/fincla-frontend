@@ -20,7 +20,8 @@ const BOM = {
   id: "rhythm",
   level: "on_track",
   parts: [{ text: "Gastou " }, { text: "R$ 613", bold: true }, { text: " a menos que o previsto até hoje" }],
-  detail: { spent: 1387, expected: 2000, diff: -613, points: -15.325, monthlyIncome: 4000, elapsedDays: 15, periodDays: 30, range: { start: "2026-04-01", end: "2026-04-30" } },
+  detailParts: [{ text: "Mês deve fechar dentro da renda" }],
+  detail: { spent: 1387, expected: 2000, diff: -613, points: -15.325, monthlyIncome: 4000, periodIncome: 4000, currency: "BRL", tone: "green", fullMonth: true, elapsedDays: 15, periodDays: 30, range: { start: "2026-04-01", end: "2026-04-30" } },
 };
 const CATS = { id: "c1", level: "on_track", type: "categories_on_track", on_track_baseline_months: [], on_track_categories: [] };
 const norm = (el) => el.textContent.replace(/\s+/g, " ").trim();
@@ -167,16 +168,14 @@ describe("AlertsDrawer — positivo da lista", () => {
 describe("AlertsDrawer — detalhe do ritmo", () => {
   const response = { as_of_date: "2026-04-15", period_start: "2026-04-01", period_end: "2026-04-30", counts: { urgent: 0, attention: 0, on_track: 1 }, highest_budget_usage_percent: null, alerts: [RESULT] };
 
-  it("mostra gasto, previsto e diferença (blocos do orçamento), os pontos da renda e a renda do perfil", () => {
+  it("verde: título, previsão (gasto ÷ dias passados × dias do mês), renda e Sobra", () => {
     mount(response, { alertId: "rhythm", rhythm: BOM });
     const detail = screen.getByTestId("alert-detail");
-    expect(within(detail).getByRole("heading", { level: 3 })).toHaveTextContent("Gastou R$ 613 a menos que o previsto até hoje");
-    expect(within(detail).getByTestId("alert-spent")).toHaveTextContent("R$ 1.387");
-    expect(within(detail).getByTestId("alert-expected")).toHaveTextContent("R$ 2.000");
-    expect(within(detail).getByTestId("alert-diff")).toHaveTextContent("−R$ 613");
-    expect(within(detail).getByTestId("alert-rhythm-points")).toHaveTextContent("15,3 pontos da sua renda");
-    expect(within(detail).getByTestId("alert-rhythm-income")).toHaveTextContent("Renda do seu perfil: R$ 4.000 por mês");
-    expect(within(detail).getByTestId("alert-rhythm-formula")).toHaveTextContent("renda × dias passados ÷ dias do mês (dia 15 de 30)");
+    expect(within(detail).getByRole("heading", { level: 3 })).toHaveTextContent("Mês deve fechar dentro da renda");
+    expect(within(detail).getByTestId("alert-forecast")).toHaveTextContent("R$ 2.774");
+    expect(within(detail).getByTestId("alert-income")).toHaveTextContent("R$ 4.000");
+    expect(within(detail).getByTestId("alert-diff").parentElement).toHaveTextContent("SobraR$ 1.226");
+    expect(within(detail).getByTestId("alert-note")).toHaveTextContent("a média diária deste mês, repetida até o fim do mês");
   });
 
   it("a ação 'Ver lançamentos do período' abre Transações no período do card e fecha a gaveta", () => {
@@ -186,11 +185,12 @@ describe("AlertsDrawer — detalhe do ritmo", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it("gasto acima do previsto mostra '+' e a diferença na cor do tom", () => {
-    const over = { ...BOM, level: "attention", parts: [{ text: "Gastou R$ 100 a mais que o previsto até hoje" }], detail: { ...BOM.detail, spent: 2100, diff: 100, points: 2.5 } };
+  it("âmbar: título do gasto acima do previsto, 'Diferença' e 'Para fechar dentro da renda'", () => {
+    const over = { ...BOM, level: "attention", detailParts: [{ text: "Gasto acima do previsto até hoje" }], detail: { ...BOM.detail, spent: 2100, diff: 100, points: 2.5, tone: "amber" } };
     mount(response, { alertId: "rhythm", rhythm: over });
-    expect(screen.getByTestId("alert-diff")).toHaveTextContent("+R$ 100");
-    expect(screen.getByTestId("alert-rhythm-points")).toHaveTextContent("2,5 pontos da sua renda");
+    expect(screen.getByRole("heading", { level: 3 })).toHaveTextContent("Gasto acima do previsto até hoje");
+    expect(screen.getByTestId("alert-diff").parentElement).toHaveTextContent("DiferençaR$ 200");
+    expect(screen.getByText("Para fechar dentro da renda")).toBeInTheDocument();
   });
 });
 

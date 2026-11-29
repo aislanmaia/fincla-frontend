@@ -5,6 +5,7 @@ import path from "node:path";
 import React from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { DashboardPage } from "../../../pages/DashboardPage.jsx";
 import { FAKE_TODAY, apiTransaction, dashboardApi } from "../../../../test/fakeDashboardApi.js";
@@ -73,8 +74,8 @@ describe("RhythmSection — gráfico de ritmo", () => {
 
   it("o previsto e o tom seguem a renda mensal do perfil, mesmo com gasto acima dela (dia 30)", async () => {
     await renderDash(5300, { today: new Date(2026, 3, 30, 10) });
-    expect(screen.getByTestId("rhythm-label-expected")).toHaveTextContent("Previsto R$ 4.800,00");
-    expect(screen.getByTestId("rhythm-label-spent")).toHaveTextContent("Gasto R$ 5.300,00");
+    expect(screen.getByTestId("rhythm-label-expected")).toHaveTextContent("Previsto R$ 4.800");
+    expect(screen.getByTestId("rhythm-label-spent")).toHaveTextContent("Gasto R$ 5.300");
     expect(screen.getByTestId("rhythm-chart")).toHaveAttribute("data-tone", "red"); // +10,4 pontos
   });
 
@@ -85,7 +86,7 @@ describe("RhythmSection — gráfico de ritmo", () => {
     expect(screen.getByTestId("rhythm-chart")).toHaveAttribute("data-tone", "none");
     expect(spentStroke(container)).toBe(T.inkMid);
     expect(container.querySelector('[data-testid="rhythm-chart"] .recharts-line-curve[stroke-dasharray]')).toBeNull();
-    expect(screen.getByTestId("rhythm-label-spent")).toHaveTextContent("Gasto R$ 2.000,00");
+    expect(screen.getByTestId("rhythm-label-spent")).toHaveTextContent("Gasto R$ 2.000");
   });
 
   it("o limite vem da constante única: trocar o valor muda a cor", async () => {
@@ -97,8 +98,8 @@ describe("RhythmSection — gráfico de ritmo", () => {
 
   it("escreve os valores nos rótulos e o eixo em português", async () => {
     const { container } = await renderDash(2000);
-    expect(screen.getByTestId("rhythm-label-spent")).toHaveTextContent("Gasto R$ 2.000,00");
-    expect(screen.getByTestId("rhythm-label-expected")).toHaveTextContent("Previsto R$ 2.400,00");
+    expect(screen.getByTestId("rhythm-label-spent")).toHaveTextContent("Gasto R$ 2.000");
+    expect(screen.getByTestId("rhythm-label-expected")).toHaveTextContent("Previsto R$ 2.400");
     expect(tickTexts(container, "yAxis")).toEqual(["R$ 0", "2 mil", "4 mil"]);
   });
 
@@ -108,6 +109,44 @@ describe("RhythmSection — gráfico de ritmo", () => {
     a.unmount();
     const b = await renderDash(2000, { today: new Date(2026, 3, 22, 10) });
     expect(tickTexts(b.container, "xAxis")).toEqual(["1", "15", "hoje", "30"]);
+  });
+
+  it("F-31: com hoje a dois dias do fim, o 30 continua no eixo", async () => {
+    const { container } = await renderDash(2000, { today: new Date(2026, 3, 28, 10) });
+    expect(tickTexts(container, "xAxis")).toEqual(["1", "15", "hoje", "30"]);
+  });
+
+  it("F-30: os rótulos arredondam para o real, como na prancha (sem centavos)", async () => {
+    await renderDash(2464.4); // previsto até hoje: 2.400
+    expect(screen.getByTestId("rhythm-label-spent")).toHaveTextContent(/^Gasto R\$ 2\.464$/);
+    expect(screen.getByTestId("rhythm-label-expected")).toHaveTextContent(/^Previsto R\$ 2\.400$/);
+  });
+
+  it.each([
+    [2464.5, "Gasto R$ 2.465"],
+    [2464.49, "Gasto R$ 2.464"],
+    [999.5, "Gasto R$ 1.000"],
+  ])("F-30: arredondamento no ,5 (R$ %s)", async (spent, text) => {
+    await renderDash(spent);
+    expect(screen.getByTestId("rhythm-label-spent").textContent).toBe(text);
+  });
+
+  it("moeda base fora do ar: os rótulos dizem 'Gasto —' e 'Previsto —', nunca balão vazio", async () => {
+    const orgId = "org-sem-moeda";
+    const api = dashboardApi({
+      summary: { total_income: 3000, total_expenses: 2000, total_refunds: 0, balance: 1000, total_transactions: 1 },
+      transactions: [apiTransaction({ id: "t1", description: "Mercado", value: 2000, date: "2026-04-10" })],
+    });
+    server.resetHandlers(http.get("*/v1/organizations/:id", () => HttpResponse.json({ detail: "fora do ar" }, { status: 503 })), ...api.handlers);
+    render(<DashboardPage onNav={onNav} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId={orgId} onNewTx={vi.fn()} declaredMonthlyIncome={DEFAULT_INCOME} />);
+    await waitFor(() => expect(screen.getByTestId("rhythm-label-spent").textContent).toBe("Gasto —"), { timeout: 4000 });
+    expect(screen.getByTestId("rhythm-label-expected").textContent).toBe("Previsto —");
+  });
+
+  it("F-44: o gasto do gráfico guarda os centavos do card (R$ 1.730,25), não um inteiro arredondado", async () => {
+    await renderDash(1730.25);
+    expect(screen.getByTestId("rhythm-chart")).toHaveAttribute("aria-label", expect.stringContaining("R$ 1.730,25"));
+    expect(screen.getByTestId("rhythm-label-spent")).toHaveTextContent(/^Gasto R\$ 1\.730$/);
   });
 
   it("o previsto fica acima e o gasto abaixo quando o previsto é o ponto mais alto", async () => {
@@ -152,8 +191,8 @@ describe("RhythmSection — gráfico de ritmo", () => {
   it("com estorno no período, o gráfico usa o gasto líquido e concorda com o card (verde, abaixo do previsto)", async () => {
     // Renda 3.000, dia 15/30 → previsto 1.500. Bruto 1.800 − estorno 500 = líquido 1.300.
     const { container } = await renderDash(1800, { income: 3000, refunds: 500 });
-    expect(screen.getByTestId("rhythm-label-spent")).toHaveTextContent("Gasto R$ 1.300,00");
-    expect(screen.getByTestId("rhythm-label-expected")).toHaveTextContent("Previsto R$ 1.500,00");
+    expect(screen.getByTestId("rhythm-label-spent")).toHaveTextContent("Gasto R$ 1.300");
+    expect(screen.getByTestId("rhythm-label-expected")).toHaveTextContent("Previsto R$ 1.500");
     expect(screen.getByTestId("rhythm-chart")).toHaveAttribute("data-tone", "green");
     expect(spentStroke(container)).toBe(LINE.green);
     expect(screen.getByTestId("rhythm-chart")).toHaveAttribute("aria-label", expect.stringContaining("abaixo do previsto"));

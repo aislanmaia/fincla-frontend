@@ -40,6 +40,25 @@ export interface OverviewBudgetFigures {
   days_remaining: number;
   per_day: OverviewMoney | null;
   average: OverviewMoney | null;
+  /** Quantos lançamentos compõem `spent` (mesma regra do gasto do orçamento). */
+  transaction_count?: number;
+  /** `month_result.result + over_by`; só em `budget_exceeded` na moeda base. `null` = não se sabe. */
+  result_without_overage?: OverviewMoney | null;
+}
+
+/** "Mês a mês": o total de um mês da comparação (`month` = "2026-08"), líquido de estornos. */
+export interface OverviewBaselineMonthTotal {
+  month: string;
+  total: OverviewMoney;
+}
+
+/** "Onde subiu": uma subcategoria que subiu. `increase` = `spent` − `average` (> 0). */
+export interface OverviewTopDetail {
+  tag_id: string;
+  name: string;
+  spent: OverviewMoney;
+  average: OverviewMoney;
+  increase: OverviewMoney;
 }
 
 export interface OverviewTrendFigures {
@@ -47,6 +66,10 @@ export interface OverviewTrendFigures {
   average: OverviewMoney;
   increase_percent: number;
   baseline_months: string[];
+  /** Mesma ordem de `baseline_months` (do mais antigo ao mais recente). */
+  baseline_totals?: OverviewBaselineMonthTotal[];
+  /** Até 3; `[]` quando nenhuma subcategoria subiu (a seção some). */
+  top_details?: OverviewTopDetail[];
 }
 
 export interface OverviewIncomeFigures {
@@ -96,11 +119,14 @@ export interface OverviewAlertsResponse {
   as_of_date: string;
   period_start: string;
   period_end: string;
+  /** Dias que restam no mês SEM contar hoje (hoje 20/11 → 10; último dia do mês → 0). */
   days_remaining: number;
   alerts: OverviewAlert[];
   counts?: { urgent: number; attention: number; on_track: number };
   /** `null` = não há orçamentos. */
   highest_budget_usage_percent?: number | null;
+  /** Resultado do mês até hoje na moeda base, positivo ou não; `null` = não se sabe. */
+  month_result?: OverviewResultFigures | null;
 }
 
 export const getOverviewAlerts = async (

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DOT_R, planRhythmChart, rectHitsPolyline, separateFromMidpoint } from "../rhythmChartLayout.js";
+import { DOT_R, planRhythmChart, planXTicks, rectHitsPolyline, separateFromMidpoint } from "../rhythmChartLayout.js";
 
 /**
  * Os 7 cenários da prancha `final/ritmo-de-gastos` (previsto = R$ 4.800 no mês, 30 dias).
@@ -237,5 +237,29 @@ describe("planRhythmChart — rótulos do gráfico de ritmo (prancha final/ritmo
     }
     expect(total).toBeGreaterThan(3000);
     expect(bad.slice(0, 10)).toEqual([]);
+  });
+});
+
+describe("planXTicks — eixo X (1, meio, hoje, fim)", () => {
+  it("hoje a dois dias do fim: o fim fica quando há espaço (F-31)", () => {
+    expect(planXTicks({ count: 30, today: 28, todayIsNow: true, pxPerDay: 19 })).toEqual([1, 15, 28, 30]);
+  });
+  it("sem espaço (celular), o hoje vence o fim; o meio cede primeiro", () => {
+    expect(planXTicks({ count: 30, today: 28, todayIsNow: true, pxPerDay: 9 })).toEqual([1, 15, 28]);
+    expect(planXTicks({ count: 30, today: 29, todayIsNow: true, pxPerDay: 19 })).toEqual([1, 15, 29]);
+  });
+  it("hoje coincide com o meio: o hoje ocupa o lugar dele", () => {
+    expect(planXTicks({ count: 30, today: 15, todayIsNow: true, pxPerDay: 19 })).toEqual([1, 15, 30]);
+  });
+  it("sem marca de hoje: 1, meio e fim", () => {
+    expect(planXTicks({ count: 30, today: 28, todayIsNow: false, pxPerDay: 19 })).toEqual([1, 15, 30]);
+  });
+  it("hoje = dia 1: o hoje ocupa o 1, e o fim fica (mês de 31 e de 28 dias)", () => {
+    expect(planXTicks({ count: 31, today: 1, todayIsNow: true, pxPerDay: 19 })).toEqual([1, 16, 31]);
+    expect(planXTicks({ count: 28, today: 1, todayIsNow: true, pxPerDay: 19 })).toEqual([1, 14, 28]);
+  });
+  it("hoje = último dia: o hoje ocupa o fim", () => {
+    expect(planXTicks({ count: 31, today: 31, todayIsNow: true, pxPerDay: 19 })).toEqual([1, 16, 31]);
+    expect(planXTicks({ count: 28, today: 28, todayIsNow: true, pxPerDay: 19 })).toEqual([1, 14, 28]);
   });
 });
