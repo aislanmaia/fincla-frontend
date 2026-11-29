@@ -4,6 +4,7 @@ import { SkelBlock, SkelPhase, SkelText } from "../../components/Skeleton.jsx";
 import { SectionError } from "./SectionError.jsx";
 import { readShape, writeShape } from "./dashboardShape.js";
 import { useSkeletonGate } from "./useSkeletonGate.js";
+import { useSectionHeight } from "./useSectionHeight.jsx";
 import { Repeat } from "lucide-react";
 import { CardEmptyWithCta } from "../shellExtras.jsx";
 import { T } from "../../tokens";
@@ -19,13 +20,15 @@ export function RecentTransactionsSection({ vm }) {
   useEffect(() => {
     if (organizationId && !skeleton && status === "ready") writeShape(organizationId, { recentRows: recentTransactions.length });
   }, [organizationId, skeleton, status, recentTransactions.length]);
+  const { sentinel, minHeight } = useSectionHeight(organizationId, `recent${isMobile ? "-m" : ""}`, !skeleton && status === "ready");
   const rowPad = isMobile ? "10px 14px" : "12px 20px";
   return (
     <Card
       data-testid={skeleton ? "recent-transactions-skeleton" : "recent-transactions"}
       aria-busy={skeleton || vm.isRefreshing ? "true" : undefined}
-      style={{ overflow: "hidden", ...vm.dimStyle }}
+      style={{ overflow: "hidden", ...vm.dimStyle, minHeight: skeleton ? minHeight : undefined }}
     >
+      {sentinel}
       <div style={{ padding: "16px 20px 12px", display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: `1px solid ${T.border}` }}>
         <span style={{ ...G, fontSize: 14, fontWeight: 700, color: T.ink }}>Últimas transações</span>
         <button onClick={() => onNav("transactions")} style={{ ...G, display: "flex", alignItems: "center", gap: 4, background: "none", border: "none", fontSize: 12, fontWeight: 600, color: T.blue, cursor: "pointer" }}>

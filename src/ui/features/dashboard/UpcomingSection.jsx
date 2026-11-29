@@ -4,6 +4,7 @@ import { SkelPhase, SkelText } from "../../components/Skeleton.jsx";
 import { SectionError } from "./SectionError.jsx";
 import { readShape, writeShape } from "./dashboardShape.js";
 import { useSkeletonGate } from "./useSkeletonGate.js";
+import { useSectionHeight } from "./useSectionHeight.jsx";
 import { fmtTotals } from "../consultant/consultantCurrency.js";
 import { T } from "../../tokens";
 import { G, MONEY } from "../../typography";
@@ -18,12 +19,14 @@ export function UpcomingSection({ vm }) {
   useEffect(() => {
     if (organizationId && !skeleton && status === "ready") writeShape(organizationId, { upcomingRows: upcomingDebits.length });
   }, [organizationId, skeleton, status, upcomingDebits.length]);
+  const { sentinel, minHeight } = useSectionHeight(organizationId, "upcoming", !skeleton && status === "ready");
   return (
     <Card
       data-testid={skeleton ? "upcoming-debits-skeleton" : "upcoming-debits"}
       aria-busy={skeleton ? "true" : undefined}
-      style={{ padding: 16 }}
+      style={{ padding: 16, minHeight: skeleton ? minHeight : undefined }}
     >
+      {sentinel}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 12 }}>
         <div style={{ ...G, fontSize: 13, fontWeight: 700, color: T.ink }}>Próximos Débitos</div>
         <Badge color={T.inkMid} bg={T.grayLight}>próx. 14 dias</Badge>

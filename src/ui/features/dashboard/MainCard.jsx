@@ -13,6 +13,7 @@ import { StatementAction } from "./OverviewHeader.jsx";
 import { useOverviewAction } from "./useOverviewAction.js";
 import { readShape, writeShape } from "./dashboardShape.js";
 import { useSkeletonGate } from "./useSkeletonGate.js";
+import { useSectionHeight } from "./useSectionHeight.jsx";
 
 /** Status de uma parte do card: o esqueleto fica até o dado chegar (e ao menos 300 ms depois de visível). */
 function useLoadingPhase(vm, key) {
@@ -286,6 +287,9 @@ export function MainCard({ vm }) {
   const overviewGate = useLoadingPhase(vm, "overview");
   const balanceGate = useLoadingPhase(vm, "balance");
   const statsGate = useLoadingPhase(vm, "stats");
+  const alertsGate = useLoadingPhase(vm, "alerts");
+  const anySkeleton = overviewGate.skeleton || balanceGate.skeleton || statsGate.skeleton || alertsGate.skeleton;
+  const { sentinel, minHeight } = useSectionHeight(vm.organizationId, `main${isMobile ? "-m" : ""}`, !anySkeleton);
   const gradient = tone === "neutral" || overviewGate.skeleton ? T.surface : `radial-gradient(120% 160% at 0% 0%, ${colors.gradient} 0%, ${T.surface} 55%)`;
 
   return (
@@ -301,8 +305,10 @@ export function MainCard({ vm }) {
         gap: isMobile ? 18 : 28,
         position: "relative",
         zIndex: 1,
+        minHeight: anySkeleton ? minHeight : undefined,
       }}
     >
+      {sentinel}
       <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
         <div>
           <SkelPhase.Provider value={overviewGate.phase}>

@@ -11,6 +11,7 @@ import { isCurrentCalendarMonth, useCategoryBudgets } from "./useCategoryBudgets
 import { SectionError } from "./SectionError.jsx";
 import { readShape, writeShape } from "./dashboardShape.js";
 import { useSkeletonGate } from "./useSkeletonGate.js";
+import { useSectionHeight } from "./useSectionHeight.jsx";
 
 const MUTED = "#646E7C";
 
@@ -139,6 +140,7 @@ export function WhereItWentSection({ vm }) {
   const status = baseStatus === "ready" && currentMonth && apiDataEnabled && !limitsLoaded ? "loading" : baseStatus;
   const phase = useSkeletonGate(status === "loading");
   const skeleton = status === "loading" || phase === "blank" || phase === "skeleton";
+  const { sentinel, minHeight } = useSectionHeight(organizationId, `where${isMobile ? "-m" : ""}`, !skeleton && status === "ready");
   const shapeRows = useMemo(() => readShape(organizationId).whereRows, [organizationId]);
   const visibleCount = Math.min(categoryData.length, CARD_ROWS);
   useEffect(() => {
@@ -165,8 +167,9 @@ export function WhereItWentSection({ vm }) {
     <Card
       data-testid={skeleton ? "where-it-went-skeleton" : "where-it-went"}
       aria-busy={skeleton ? "true" : undefined}
-      style={{ padding: isMobile ? "16px 18px" : "20px 22px", display: "flex", flexDirection: "column", gap: isMobile ? 12 : 14, borderRadius: 16 }}
+      style={{ padding: isMobile ? "16px 18px" : "20px 22px", display: "flex", flexDirection: "column", gap: isMobile ? 12 : 14, borderRadius: 16, minHeight: skeleton ? minHeight : undefined }}
     >
+      {sentinel}
       <div data-testid="where-header" style={{ ...G, display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
         <h2 style={{ margin: 0, fontSize: isMobile ? 15 : 16, fontWeight: 600, color: T.ink }}>Para onde foi</h2>
         <span style={{ display: "flex", alignItems: "baseline", gap: 12 }}>

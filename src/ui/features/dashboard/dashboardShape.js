@@ -44,3 +44,31 @@ export function writeShape(orgId, patch) {
     /* sem storage: vale o padrão na próxima visita */
   }
 }
+
+// ── Altura final de cada seção ────────────────────────────────────────────────────────────────
+// Linhas que quebram em duas dependem do texto e não dá para adivinhá-las num esqueleto: a altura
+// que a seção teve na última visita (nesta largura de tela) vira o `minHeight` do esqueleto.
+const heightKey = (orgId) => `fincla:vg-h:${orgId}`;
+/** Largura em faixas de 100 px: outra faixa, outras quebras de linha. */
+export const widthBucket = () => (typeof window === "undefined" ? 0 : Math.round(window.innerWidth / 100));
+
+export function readHeight(orgId, key) {
+  if (!orgId) return 0;
+  try {
+    const v = JSON.parse(window.localStorage.getItem(heightKey(orgId)) || "{}")?.[key];
+    return Number.isFinite(v) && v > 0 && v < 5000 ? v : 0;
+  } catch {
+    return 0;
+  }
+}
+
+export function writeHeight(orgId, key, px) {
+  if (!orgId || !(px > 0)) return;
+  try {
+    const all = JSON.parse(window.localStorage.getItem(heightKey(orgId)) || "{}") || {};
+    if (all[key] === px) return;
+    window.localStorage.setItem(heightKey(orgId), JSON.stringify({ ...all, [key]: px }));
+  } catch {
+    /* sem storage: o esqueleto fica com a medida natural */
+  }
+}
