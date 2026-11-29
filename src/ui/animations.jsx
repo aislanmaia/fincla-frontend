@@ -395,6 +395,20 @@ export const ANIM_CSS = `
     background-size: 200% 100%;
     animation: shimmer 1.2s linear infinite;
   }
+  /* Popover do seletor de período (computador): nasce do botão, em 160 ms, e some
+     de uma vez ao fechar (a escolha foi feita; uma saída só atrasa). */
+  .fincla-popover {
+    opacity: 1; transform: none;
+    transition: opacity 160ms var(--mo-base-ease), transform 160ms var(--mo-base-ease);
+  }
+  .fincla-popover-backdrop { opacity: 1; transition: opacity 160ms var(--mo-base-ease); }
+  @starting-style {
+    .fincla-popover { opacity: 0; transform: translateY(-4px) scale(0.97); }
+    .fincla-popover-backdrop { opacity: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    @starting-style { .fincla-popover { transform: none; } }
+  }
   /* DragScrollTabs — mantém o arrasto por toque; a barra já é oculta pelo
      padrão global de app-shell.css. */
   .dstabs-scroll { -webkit-overflow-scrolling: touch; }
