@@ -1,0 +1,133 @@
+import { fmtAbs } from "../../formatters.js";
+
+/**
+ * Regras puras do card "Faturas dos cartões" (#374) e do aviso "Fatura do X vence em N dias".
+ * Datas são "YYYY-MM-DD" (sem `Date` local: nada de fuso). Ausência de valor é "—", nunca zero.
+ */
+export const ABSENT = "—";
+/** Até quantos dias antes do vencimento a fatura vira aviso de Atenção. */
+export const DUE_WARNING_DAYS = 7;
+
+const MONTHS_SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const FALLBACK_COLORS = ["#2563EB", "#7C3AED", "#D97706", "#0F766E", "#DC2626"];
+
+const parseYmd = (v) => {
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(v ?? ""));
+  return m ? { y: Number(m[1]), m: Number(m[2]), d: Number(m[3]) } : null;
+};
+const dayNumber = (v) => {
+  const p = parseYmd(v);
+  return p ? Date.UTC(p.y, p.m - 1, p.d) / 86400000 : null;
+};
+/** Dias de `from` até `to` (negativo se `to` já passou); `null` sem uma das datas. */
+export function daysBetween(from, to) {
+  const a = dayNumber(from);
+  const b = dayNumber(to);
+  return a == null || b == null ? null : b - a;
+}
+/** "2026-12-02" → "2 dez". */
+export function shortDate(v) {
+  const p = parseYmd(v);
+  return p ? `${p.d} ${MONTHS_SHORT[p.m - 1]}` : "";
+}
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+export const cardName = (card) => {
+  const tail = card.last4 ? `•• ${card.last4}` : "";
+  const base = card.description || card.brand || "Cartão";
+  return [base, tail].filter(Boolean).join(" ");
+};
+
+const num = (v) => (v == null || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
+
+/** Fatura "a pagar" (não paga) com o menor vencimento, entre as lidas do cartão. */
+export function pickInvoice(invoices) {
+  const open = (invoices ?? []).filter((i) => i && i.status !== "paid" && i.due_date);
+  open.sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)));
+  return open[0] ?? null;
+}
+
+/**
+ * Uma entrada do card por cartão que tem fatura a pagar, na ordem do vencimento mais próximo.
+ * `reads` = [{ card, invoices: [...] }]; fatura vazia/ausente já vem filtrada (null).
+ */
+export function buildEntries(reads) {
+  const entries = [];
+  reads.forEach(({ card, invoices }, i) => {
+    const inv = pickInvoice(invoices);
+    if (!inv) return;
+    const [year, month] = String(inv.month).split("-").map(Number);
+    entries.push({
+      cardId: card.id,
+      name: cardName(card),
+      color: card.color || FALLBACK_COLORS[i % FALLBACK_COLORS.length],
+      currency: card.currency ?? inv.currency ?? null,
+      year,
+      month,
+      status: inv.status,
+      isOverdue: Boolean(inv.is_overdue),
+      dueDate: inv.due_date,
+      closingDate: inv.closing_date ?? null,
+      paidDate: inv.paid_date ?? null,
+      amount: num(inv.total_amount),
+      hasLimit: card.credit_limit != null,
+      usagePercent: num(card.limit_usage_percent),
+      availableLimit: num(card.available_limit),
+    });
+  });
+  return entries.sort((a, b) => a.dueDate.localeCompare(b.dueDate) || a.name.localeCompare(b.name));
+}
+
+export const canMarkPaid = (e) => e.status !== "paid" && (e.status === "closed" || e.isOverdue);
+
+export const money = (value, currency) => (value == null || !currency ? ABSENT : fmtAbs(value, currency));
+
+/** Total do que está a pagar: por moeda, nunca somando duas moedas; um valor desconhecido = "—". */
+export function totalText(entries) {
+  const unpaid = entries.filter((e) => e.status !== "paid");
+  if (unpaid.length === 0) return money(0, entries[0]?.currency);
+  if (unpaid.some((e) => e.amount == null || !e.currency)) return ABSENT;
+  const byCurrency = new Map();
+  unpaid.forEach((e) => byCurrency.set(e.currency, (byCurrency.get(e.currency) ?? 0) + e.amount));
+  return [...byCurrency].map(([cur, v]) => fmtAbs(v, cur)).join(" + ");
+}
+
+/** Texto, chip e tom da fatura escolhida. */
+export function describeEntry(e, today) {
+  const toDue = daysBetween(today, e.dueDate);
+  const toClose = e.closingDate ? daysBetween(today, e.closingDate) : null;
+  let chip = { text: "Aberta", tone: "neutral" };
+  let status;
+  let dueLabel = `vence ${shortDate(e.dueDate)}`;
+  if (e.status === "paid") {
+    chip = { text: "Paga", tone: "green" };
+    status = e.paidDate ? `Paga em ${shortDate(e.paidDate)}` : "Paga";
+  } else if (e.isOverdue || (toDue != null && toDue < 0)) {
+    chip = { text: "Vencida", tone: "red" };
+    status = e.status === "closed" ? `Fechada em ${shortDate(e.closingDate)}` : "Vencida";
+    dueLabel = `venceu ${shortDate(e.dueDate)}`;
+  } else if (e.status === "closed") {
+    const text = toDue === 0 ? "Vence hoje" : toDue == null ? "Fechada" : `Vence em ${plural(toDue, "dia", "dias")}`;
+    chip = { text, tone: toDue != null && toDue <= DUE_WARNING_DAYS ? "amber" : "neutral" };
+    status = e.closingDate ? `Fechada em ${shortDate(e.closingDate)}` : "Fechada";
+  } else {
+    status = toClose != null && toClose >= 0 && toClose <= DUE_WARNING_DAYS
+      ? `Aberta · fecha ${toClose === 0 ? "hoje" : `em ${plural(toClose, "dia", "dias")}`}`
+      : e.closingDate ? `Aberta · fecha ${shortDate(e.closingDate)}` : "Aberta";
+  }
+  return { chip, status, dueLabel };
+}
+
+/** Avisos de hoje: uma linha por fatura não paga que vence em até 7 dias ou já venceu. */
+export function invoiceAlerts(entries, today) {
+  return entries
+    .filter((e) => e.status !== "paid")
+    .map((e) => ({ e, days: daysBetween(today, e.dueDate) }))
+    .filter(({ days }) => days != null && days <= DUE_WARNING_DAYS)
+    .map(({ e, days }) => ({
+      id: `invoice-due-${e.cardId}`,
+      type: "invoice_due",
+      level: days <= 0 ? "urgent" : "attention",
+      invoice: { card_id: e.cardId, card_name: e.name, due_date: e.dueDate, days_until_due: days, amount: e.amount, currency: e.currency },
+    }));
+}

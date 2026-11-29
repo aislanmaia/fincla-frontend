@@ -1,10 +1,7 @@
 import React from "react";
+import { InvoicesCard } from "./InvoicesCard.jsx";
 
-/**
- * Seção "faturas". Ainda sem conteúdo: existe para que a issue das faturas edite só
- * este arquivo, sem tocar na página nem nas outras seções.
- */
-// eslint-disable-next-line no-unused-vars
+/** Encaixe provisório do card na página; o pacote 5 o move para `slots.invoices`. */
 export function InvoicesSection({ vm }) {
-  return null;
+  return <InvoicesCard vm={vm} />;
 }
