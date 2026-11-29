@@ -1997,26 +1997,21 @@ function TransacoesPageBody({
         },
       });
 
+    // O link profundo leva UMA categoria ou VÁRIAS, separadas por vírgula (ids de tag não têm vírgula): o filtro
+    // de categorias das Transações já é múltiplo.
+    const parts = slug.split(",").map((p) => p.trim()).filter(Boolean);
     if (shouldUseRealData) {
       if (categoryTagsData.isLoading) return;
-      if (categoryTagsData.categories?.length) {
-        const byId = categoryTagsData.categories.find((c) => c.id === slug);
-        if (byId) {
-          filter.setCats([byId.id]);
-          setFiltersOpen(false);
-          strip();
-          return;
-        }
-        const byLabel = categoryTagsData.categories.find((c) => c.labelPt === slug);
-        if (byLabel) {
-          filter.setCats([byLabel.id]);
-          setFiltersOpen(false);
-          strip();
-          return;
-        }
+      const list = categoryTagsData.categories ?? [];
+      if (list.length) {
+        const resolved = parts.map((part) => list.find((c) => c.id === part)?.id ?? list.find((c) => c.labelPt === part)?.id ?? part);
+        filter.setCats(resolved);
+        setFiltersOpen(false);
+        strip();
+        return;
       }
     }
-    filter.setCats([slug]);
+    filter.setCats(parts);
     setFiltersOpen(false);
     strip();
     // eslint-disable-next-line react-hooks/exhaustive-deps

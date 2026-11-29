@@ -114,9 +114,11 @@ export function mergeNavSearch(previous, _targetSegment, opts = {}) {
   delete next[FC.LEDGER_SEARCH];
   delete next[FC.LEDGER_KIND];
 
-  if (opts.filterCat != null && String(opts.filterCat).trim() !== "") {
-    next[FC.CATEGORY] = String(opts.filterCat).trim();
-  }
+  // Uma categoria, ou várias (lista): vão juntas, separadas por vírgula.
+  const cats = (Array.isArray(opts.filterCat) ? opts.filterCat : [opts.filterCat])
+    .filter((v) => v != null && String(v).trim() !== "")
+    .map((v) => String(v).trim());
+  if (cats.length > 0) next[FC.CATEGORY] = cats.join(",");
   // Minhas Contas → /transactions já filtrado naquela conta (#268).
   if (opts.accountId != null && String(opts.accountId).trim() !== "") {
     next[FC.TX_ACCOUNT] = String(opts.accountId).trim();

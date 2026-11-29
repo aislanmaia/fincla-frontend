@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BUDGETS_CHANGED_EVENT, listBudgets } from "../../../api/budgets";
 import { parseLocalYmd } from "./dashboardDateRange.js";
 
@@ -20,6 +20,7 @@ export function isCurrentCalendarMonth(range, today = new Date()) {
  * `amount` = limite efetivo do mês; `baseAmount` = o normal; `monthLimit` = `{ month, amount }` do
  * ajuste do mês (ou `null`). Falha ou período fora do mês corrente = mapa vazio (nenhum limite inventado).
  *
+ * `failed` = a leitura falhou (o mapa vazio NÃO quer dizer "sem orçamentos"); `retry` lê de novo.
  * `loaded` fica `true` quando a primeira leitura terminou (com sucesso ou não): quem mostra ações
  * que dependem do orçamento espera por ele para não ver botões entrando depois. `today` (data local)
  * é o mês de referência da leitura.
@@ -27,10 +28,18 @@ export function isCurrentCalendarMonth(range, today = new Date()) {
 export function useCategoryBudgetsState({ organizationId, enabled, today }) {
   const [limits, setLimits] = useState(() => new Map());
   const [loaded, setLoaded] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [attempt, setAttempt] = useState(0);
+  const retry = useCallback(() => {
+    setFailed(false);
+    setLoaded(false);
+    setAttempt((n) => n + 1);
+  }, []);
   useEffect(() => {
     if (!organizationId || !enabled) {
       setLimits(new Map());
       setLoaded(false);
+      setFailed(false);
       return undefined;
     }
     let cancelled = false;
@@ -56,11 +65,13 @@ export function useCategoryBudgetsState({ organizationId, enabled, today }) {
             });
           }
           setLimits(next);
+          setFailed(false);
           setLoaded(true);
         })
         .catch(() => {
           if (cancelled) return;
           setLimits(new Map());
+          setFailed(true);
           setLoaded(true);
         });
     };
@@ -70,8 +81,8 @@ export function useCategoryBudgetsState({ organizationId, enabled, today }) {
       cancelled = true;
       window.removeEventListener(BUDGETS_CHANGED_EVENT, load);
     };
-  }, [organizationId, enabled, today]);
-  return { limits, loaded };
+  }, [organizationId, enabled, today, attempt]);
+  return { limits, loaded, failed, retry };
 }
 
 export function useCategoryBudgets(args) {

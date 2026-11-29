@@ -41,6 +41,11 @@ describe("searchContract", () => {
     expect(out[FC.ADD]).toBe("1");
   });
 
+  it("mergeNavSearch leva várias categorias juntas, separadas por vírgula", () => {
+    const out = mergeNavSearch({}, "transactions", { filterCat: ["a", " b ", "", null] });
+    expect(out[FC.CATEGORY]).toBe("a,b");
+  });
+
   it("mergeNavSearch define simulação com autoOpenModal + autoTipo", () => {
     const out = mergeNavSearch(
       { token: "x" },

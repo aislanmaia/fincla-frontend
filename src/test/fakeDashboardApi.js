@@ -52,6 +52,8 @@ const unavailable = () => HttpResponse.json({ detail: "fora do ar" }, { status: 
  * @param {object[]} [overrides.accounts]     `GET /accounts`
  * @param {object|null} [overrides.orgBalances] `GET /balances` (saldo por conta; padrão: fora do ar)
  * @param {object[]} [overrides.alerts]       `alerts` de `GET /overview/alerts` (padrão: nenhum)
+ * @param {object|null} [overrides.monthResult] `month_result` de `GET /overview/alerts` (resultado do mês na base; padrão null)
+ * @param {object|Function|null} [overrides.budgets] `GET /budgets`: o corpo, ou `(today) => corpo` (mês de referência); padrão: fora do ar
  * @param {number|null} [overrides.highestBudgetUsage] `highest_budget_usage_percent` (padrão null: sem orçamentos)
  * @param {number} [overrides.incomeToday]    `total_income` do resumo de UM dia (a receita de hoje; padrão 0)
  * @param {Object<string, Object<string, object>>} [overrides.closedInvoices] fatura por cartão e mês (`"2026-03"`) de `GET /credit-cards/:id/invoices/:ano/:mês`
@@ -76,6 +78,8 @@ export function dashboardApi(overrides = {}) {
     orgBalances: null,
     alerts: [],
     highestBudgetUsage: null,
+    monthResult: null,
+    budgets: null,
     incomeToday: 0,
     cards: [],
     invoices: {},
@@ -84,7 +88,7 @@ export function dashboardApi(overrides = {}) {
     orgDelayMs: 0,
     ...overrides,
   };
-  const calls = { projection: 0, summary: 0, alerts: [], markPaid: [] };
+  const calls = { projection: 0, summary: 0, alerts: [], budgets: [], markPaid: [] };
 
   const handlers = [
     http.get("*/v1/organizations/:id", async ({ params }) => {
@@ -145,13 +149,19 @@ export function dashboardApi(overrides = {}) {
       state.orgBalances === null ? unavailable() : HttpResponse.json(state.orgBalances),
     ),
     http.get("*/v1/overview/alerts", ({ request }) => {
-      calls.alerts.push(Object.fromEntries(new URL(request.url).searchParams));
+      const query = Object.fromEntries(new URL(request.url).searchParams);
+      calls.alerts.push(query);
+      // "Hoje" vem do `today` enviado (data local): o mês, o fim dele e os dias que restam (sem contar hoje).
+      const today = query.today ?? "2026-04-15";
+      const [y, m, d] = today.split("-").map(Number);
+      const lastDay = new Date(y, m, 0).getDate();
+      const ym = `${y}-${String(m).padStart(2, "0")}`;
       return HttpResponse.json({
         organization_id: "org",
-        as_of_date: "2026-04-15",
-        period_start: "2026-04-01",
-        period_end: "2026-04-30",
-        days_remaining: 16,
+        as_of_date: today,
+        period_start: `${ym}-01`,
+        period_end: `${ym}-${String(lastDay).padStart(2, "0")}`,
+        days_remaining: lastDay - d,
         alerts: state.alerts,
         counts: {
           urgent: state.alerts.filter((a) => a.level === "urgent").length,
@@ -159,7 +169,14 @@ export function dashboardApi(overrides = {}) {
           on_track: state.alerts.filter((a) => a.level === "on_track").length,
         },
         highest_budget_usage_percent: state.highestBudgetUsage,
+        month_result: state.monthResult,
       });
+    }),
+    http.get("*/v1/budgets", ({ request }) => {
+      const today = new URL(request.url).searchParams.get("today");
+      calls.budgets.push(today);
+      if (state.budgets === null) return unavailable();
+      return HttpResponse.json(typeof state.budgets === "function" ? state.budgets(today) : state.budgets);
     }),
     http.get("*/v1/credit-cards/:id/invoices/current", ({ params }) =>
       HttpResponse.json(state.invoices[params.id] ?? null),
@@ -233,8 +250,11 @@ export function apiBudgetNearLimit({ name = "Lazer", usage = 86, daysRemaining =
       over_by: null,
       usage_percent: usage,
       days_remaining: daysRemaining,
-      per_day: money(8),
+      // 84 ÷ 10 dias que faltam (hoje não conta): R$ 8,40 por dia.
+      per_day: money(8.4),
       average: null,
+      transaction_count: 5,
+      result_without_overage: null,
     },
   };
 }

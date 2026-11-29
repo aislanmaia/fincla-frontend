@@ -283,7 +283,7 @@ describe("gaveta A", () => {
     expect(within(detail).getByTestId("alert-spent")).toHaveTextContent("R$ 516");
     expect(within(detail).getByTestId("alert-limit")).toHaveTextContent("R$ 600");
     expect(within(detail).getByTestId("alert-remaining")).toHaveTextContent("R$ 84");
-    expect(within(detail).getByTestId("alert-days")).toHaveTextContent("faltam 11 dias · cerca de R$ 8 por dia");
+    expect(within(detail).getByTestId("alert-days")).toHaveTextContent("86% usado · faltam 10 dias · cerca de R$ 8 por dia");
     expect(within(detail).getAllByTestId("alert-largest-tx").map(norm)).toEqual([
       "Show · 14 novR$ 180,00",
       "Bar · 9 novR$ 126,00",
@@ -302,18 +302,16 @@ describe("gaveta A", () => {
     const detail = await screen.findByTestId("alert-detail");
     expect(within(detail).getByTestId("alert-over")).toHaveTextContent("R$ 140");
     expect(within(detail).queryByTestId("alert-remaining")).toBeNull();
-    expect(within(detail).getByTestId("alert-days")).toHaveTextContent(/^faltam 11 dias$/);
+    expect(within(detail).getByTestId("alert-days")).toHaveTextContent("128% do orçamento · 3 lançamentos · média de R$ 213 por lançamento");
   });
 
-  it("orçamento com tendência mostra a linha 'Acima da sua média' com valores e meses", async () => {
+  it("orçamento com tendência não repete a média numa linha à parte (a prancha C não tem)", async () => {
     serve();
     await renderDash();
     openCard();
     fireEvent.click((await screen.findAllByTestId("alerts-row"))[0]);
     const detail = await screen.findByTestId("alert-detail");
-    expect(within(detail).getByTestId("alert-trend")).toHaveTextContent(
-      "Acima da sua média: R$ 640 contra média de R$ 320 (ago a out), +100%",
-    );
+    expect(within(detail).queryByTestId("alert-trend")).toBeNull();
   });
 
   it("orçamento sem tendência não mostra a linha de média", async () => {
@@ -370,12 +368,11 @@ describe("gaveta A", () => {
     await waitFor(() => expect(screen.queryByTestId("alerts-drawer")).toBeNull());
     fireEvent.click(screen.getAllByTestId("alerts-line")[1]);
     const rhythm = await screen.findByTestId("alert-detail");
-    // renda 4.800, 15 de 30 dias: previsto 2.400; gasto 400 → R$ 2.000 a menos (41,7 pontos).
-    expect(within(rhythm).getByTestId("alert-spent")).toHaveTextContent("R$ 400");
-    expect(within(rhythm).getByTestId("alert-expected")).toHaveTextContent("R$ 2.400");
-    expect(within(rhythm).getByTestId("alert-diff")).toHaveTextContent("−R$ 2.000");
-    expect(within(rhythm).getByTestId("alert-rhythm-points")).toHaveTextContent("41,7 pontos da sua renda");
-    expect(within(rhythm).getByTestId("alert-rhythm-income")).toHaveTextContent("R$ 4.800 por mês");
+    // renda 4.800, 15 de 30 dias, gasto 400: previsão 400 ÷ 15 × 30 = R$ 800, sobra R$ 4.000.
+    expect(within(rhythm).getByRole("heading", { level: 3 })).toHaveTextContent("Mês deve fechar dentro da renda");
+    expect(within(rhythm).getByTestId("alert-forecast")).toHaveTextContent("R$ 800");
+    expect(within(rhythm).getByTestId("alert-income")).toHaveTextContent("R$ 4.800");
+    expect(within(rhythm).getByTestId("alert-diff")).toHaveTextContent("R$ 4.000");
     fireEvent.click(within(rhythm).getByRole("button", { name: "Avisos" }));
     fireEvent.click((await screen.findAllByTestId("alerts-row"))[0]);
     expect(within(await screen.findByTestId("alert-detail")).getByTestId("alert-over")).toBeInTheDocument();
@@ -438,7 +435,7 @@ describe("gaveta A", () => {
     serve();
     await renderDash();
     fireEvent.click(screen.getAllByTestId("alerts-line")[3]);
-    expect(await screen.findByTestId("alert-rhythm-points")).toBeInTheDocument();
+    expect(await screen.findByTestId("alert-forecast")).toBeInTheDocument();
     fireEvent.keyDown(document, { key: "Escape" });
     await waitFor(() => expect(screen.queryByTestId("alerts-drawer")).toBeNull());
     fireEvent.click(screen.getAllByTestId("alerts-line")[4]);
@@ -530,7 +527,7 @@ describe("gaveta A", () => {
     expect(onNav).toHaveBeenCalledWith("transactions", { filterCat: MORADIA_TAG, txFrom: "2026-04-01", txTo: "2026-04-30" });
   });
 
-  it("categoria acima da média mostra gasto, média e o maior lançamento", async () => {
+  it("categoria acima da média mostra gasto, média, diferença e a nota (sem maiores lançamentos: a prancha A não tem)", async () => {
     serve();
     await renderDash();
     openCard();
@@ -538,8 +535,9 @@ describe("gaveta A", () => {
     const detail = await screen.findByTestId("alert-detail");
     expect(within(detail).getByTestId("alert-spent")).toHaveTextContent("R$ 414");
     expect(within(detail).getByTestId("alert-average")).toHaveTextContent("R$ 300");
-    expect(norm(detail)).toContain("Média de ago a out");
-    expect(within(detail).getAllByTestId("alert-largest-tx").map(norm)).toEqual(["Mercado grande · 8 novR$ 262,00"]);
+    expect(within(detail).getByTestId("alert-diff")).toHaveTextContent("+R$ 114");
+    expect(within(detail).getByTestId("alert-note")).toHaveTextContent("Comparação com a média de agosto a outubro.");
+    expect(within(detail).queryByTestId("alert-largest-tx")).toBeNull();
   });
 
   it("no celular a gaveta é a folha que sobe de baixo", async () => {
