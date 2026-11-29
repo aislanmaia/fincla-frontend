@@ -3,6 +3,8 @@ import { Card } from "../../components/primitives";
 import { SkelBlock, SkelPhase, SkelText } from "../../components/Skeleton.jsx";
 import { SideDrawer } from "../../components/SideDrawer";
 import { BottomSheet } from "../../components/BottomSheet";
+import { fmtAbs as fmtAbsIn } from "../../formatters.js";
+import { ConversionReceipt } from "./MoneyBits.jsx";
 import { fmtTotals } from "../consultant/consultantCurrency.js";
 import { CardEmptyWithCta } from "../shellExtras.jsx";
 import { T } from "../../tokens";
@@ -29,6 +31,22 @@ function sumCategories(categories) {
   }
   if (currencies.size > 1) return null;
   return { value: sum, currency: categories[0]?.currency ?? null };
+}
+
+/**
+ * Sem total convertido (alguma categoria sem número honesto), o total do período por moeda: a soma de
+ * cada moeda em todas as categorias, sem converter. `null` se alguma categoria não sabe suas partes.
+ */
+function sumByCurrency(categories) {
+  const totals = new Map();
+  for (const c of categories) {
+    if (!c.parts?.length) return null;
+    for (const { currency, amount } of c.parts) {
+      if (currency == null || typeof amount !== "number") return null;
+      totals.set(currency, (totals.get(currency) ?? 0) + amount);
+    }
+  }
+  return [...totals.entries()].map(([currency, amount]) => ({ currency, amount: Math.round(amount * 100) / 100 }));
 }
 
 function isSingleCalendarMonth(range) {
@@ -107,9 +125,16 @@ export function WhereItWentSection({ vm }) {
     ? { testIdPrefix: "where-details" }
     : { testId: "where-details", width: 460 };
 
+  const whenLabel = isSingleCalendarMonth(appliedRange) ? "no mês" : "no período";
+  // Sem total único: as moedas lado a lado, nunca a soma só da base nem um zero.
+  const totalsByCurrency = useMemo(() => (total ? null : sumByCurrency(categoryData)), [total, categoryData]);
   const totalLabel = total
-    ? `${fmtRowAbs(total.value, total.currency)} ${isSingleCalendarMonth(appliedRange) ? "no mês" : "no período"}`
-    : null;
+    ? `${fmtRowAbs(total.value, total.currency)} ${whenLabel}`
+    : totalsByCurrency?.length > 1
+      ? `${fmtTotals(totalsByCurrency, (v, currency) => fmtAbsIn(v, currency))} ${whenLabel}`
+      : null;
+  // Qualquer linha que soma moedas pela cotação só aparece com o recibo dela.
+  const receipt = categoryData.some((c) => c.converted) ? vm.categoriesReceipt : null;
   const visible = categoryData.slice(0, CARD_ROWS);
 
   return (
@@ -159,6 +184,7 @@ export function WhereItWentSection({ vm }) {
           {renderRows(visible)}
         </div>
       )}
+      <ConversionReceipt testId="where-receipt" text={receipt} />
       {detailsOpen && (
         <Details title="Para onde foi" onClose={() => setDetailsOpen(false)} {...detailsProps}>
           <div style={{ padding: isMobile ? "4px 16px 16px" : 20, display: "flex", flexDirection: "column", gap: 14 }}>
@@ -166,6 +192,7 @@ export function WhereItWentSection({ vm }) {
               <div data-testid="where-details-total" style={{ ...MONEY, fontSize: 13, color: "#4B5563" }}>{totalLabel}</div>
             )}
             {renderRows(categoryData)}
+            <ConversionReceipt testId="where-details-receipt" text={receipt} />
           </div>
         </Details>
       )}

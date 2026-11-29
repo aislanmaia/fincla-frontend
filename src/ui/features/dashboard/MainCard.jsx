@@ -11,6 +11,7 @@ import { closedBalanceCaptionDate } from "./closedPeriod.js";
 import { BALANCE_TONES, RHYTHM_COLORS } from "./overviewTones.js";
 import { AlertsBlock } from "./AlertsCard.jsx";
 import { StatementAction } from "./OverviewHeader.jsx";
+import { ConversionReceipt, SideBySide } from "./MoneyBits.jsx";
 import { useOverviewAction } from "./useOverviewAction.js";
 import { readHeight, readShape, widthBucket, writeHeight, writeShape } from "./dashboardShape.js";
 import { SectionError } from "./SectionError.jsx";
@@ -232,16 +233,18 @@ function OpeningBalance({ vm, skeleton = false }) {
 /** Entrou · Saiu · Resultado do período — a única vez que aparecem na tela. */
 export function PeriodStats({ vm, skeleton = false, enter = false }) {
   const { isMobile, fmtAbs, fmtSgn, inc, exp, balance, totalsKnown, periodHasToday, periodInOneMonth, statementMonth, kpiPeriodPhrase, isPeriodWithoutActivity } = vm;
+  // Sem cotação o total não existe: cada moeda é escrita ao lado da outra, nunca zero nem só a base.
+  const split = !totalsKnown ? vm.periodMoney?.split ?? null : null;
   const monthLabel = `${statementMonth.charAt(0).toUpperCase()}${statementMonth.slice(1)}`;
   const heading = vm.periodClosed && vm.closedName && vm.labelClosed ? vm.closedName : periodHasToday && periodInOneMonth ? `${monthLabel} até hoje` : kpiPeriodPhrase;
   const resultLabel = isMobile ? "Resultado" : periodInOneMonth ? "Resultado do mês" : "Resultado do período";
   const SKEL_VALUE = <SkelText sample="0.000,00" />;
-  const stat = (label, value, color = T.ink, testId) => (
+  const stat = (label, value, color = T.ink, testId, wide = false) => (
     <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? 2 : 4, minWidth: 0 }}>
       <span style={{ ...G, fontSize: isMobile ? 12 : 13, color: T.inkLight }}>{label}</span>
       {/* Dinheiro nunca parte linha: "R$" numa linha e o número na outra lê como dois valores.
           No celular o número encolhe (16px, como na prancha) em vez de quebrar. */}
-      <span data-testid={skeleton ? undefined : testId} style={{ ...MONEY, fontSize: isMobile ? 16 : 22, fontWeight: 600, color, whiteSpace: "nowrap" }}>{skeleton ? SKEL_VALUE : value}</span>
+      <span data-testid={skeleton ? undefined : testId} style={{ ...MONEY, fontSize: wide ? (isMobile ? 14 : 17) : isMobile ? 16 : 22, fontWeight: 600, color, whiteSpace: wide ? "normal" : "nowrap" }}>{skeleton ? SKEL_VALUE : value}</span>
     </div>
   );
   return (
@@ -253,16 +256,23 @@ export function PeriodStats({ vm, skeleton = false, enter = false }) {
         </div>
       ) : (
         <div data-testid="dashboard-headline-resultado" className={enter ? "fincla-data-in" : undefined} style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(3, auto)" : "repeat(3, minmax(0, 1fr))", justifyContent: isMobile ? "space-between" : undefined, gap: isMobile ? 8 : 12, ...(isMobile ? { paddingTop: 10, borderTop: `1px solid ${T.grayLight}` } : null) }}>
-          {stat("Entrou", totalsKnown ? fmtAbs(inc) : UNKNOWN_MONEY, T.ink, "overview-entrou")}
-          {stat("Saiu", totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY, T.ink, "overview-saiu")}
+          {stat("Entrou", split ? <SideBySide items={split} format={(r) => fmtAbsIn(r.income, r.currency)} /> : totalsKnown ? fmtAbs(inc) : UNKNOWN_MONEY, T.ink, "overview-entrou", Boolean(split))}
+          {stat("Saiu", split ? <SideBySide items={split} format={(r) => fmtAbsIn(r.expenses, r.currency)} /> : totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY, T.ink, "overview-saiu", Boolean(split))}
           {stat(
             resultLabel,
-            !totalsKnown ? UNKNOWN_MONEY : balance === 0 ? fmtAbs(0) : fmtSgn(balance),
+            split ? <SideBySide items={split} format={(r) => signed(r.result, r.currency)} /> : !totalsKnown ? UNKNOWN_MONEY : balance === 0 ? fmtAbs(0) : fmtSgn(balance),
             totalsKnown && balance < 0 ? T.red : T.ink,
             "overview-resultado",
+            Boolean(split),
           )}
         </div>
       )}
+      {split && !isPeriodWithoutActivity ? (
+        <ConversionReceipt
+          testId="overview-split-note"
+          text="Não deu para converter as moedas agora: cada uma aparece separada, sem somar."
+        />
+      ) : null}
     </>
   );
 }
@@ -274,6 +284,7 @@ export function PeriodStats({ vm, skeleton = false, enter = false }) {
  */
 function IncomeBar({ vm, skeleton = false, enter = false }) {
   const { fmtAbs, exp, totalsKnown, monthlyIncome, pace, paceTone, periodInOneMonth, onNav, isMobile, isPeriodWithoutActivity } = vm;
+  const split = !totalsKnown ? vm.periodMoney?.split ?? null : null;
   // Sessão ainda carregando: a renda declarada não chegou, então nem o convite nem a barra se sabem — esqueleto da barra.
   const skelBar = (
     <div data-testid="overview-income-skeleton" style={{ display: "flex", flexDirection: "column", gap: isMobile ? 10 : 8 }}>
@@ -322,7 +333,7 @@ function IncomeBar({ vm, skeleton = false, enter = false }) {
   const text = (
     <div data-testid="overview-income-text" style={{ ...G, display: "flex", alignItems: "center", gap: 6, fontSize: isMobile ? 13 : 14, color: T.inkMid, flexWrap: "wrap" }}>
       <span>
-        <b style={{ color: T.ink, ...MONEY }}>{totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY}</b> de <span style={MONEY}>{fmtAbs(periodIncome)}</span> da sua renda
+        <b style={{ color: T.ink, ...MONEY }}>{split ? <SideBySide items={split} format={(r) => fmtAbsIn(r.expenses, r.currency)} /> : totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY}</b> de <span style={MONEY}>{fmtAbs(periodIncome)}</span> da sua renda
       </span>
       <IncomeTip text={tip} size={isMobile ? 24 : 20} />
     </div>
@@ -504,6 +515,7 @@ export function MainCard({ vm }) {
               <PeriodStats vm={vm} skeleton={statsGate.skeleton} enter={statsGate.enter} />
               {isMobile || (statsGate.skeleton && !readShape(shapeOrg).hasOpening) ? null : <OpeningBalance vm={vm} skeleton={statsGate.skeleton} />}
               <IncomeBar vm={vm} skeleton={statsGate.skeleton} enter={statsGate.enter} />
+            {vm.isPeriodWithoutActivity || statsGate.skeleton ? null : <ConversionReceipt text={vm.periodMoney?.receipt} />}
             </SkelPhase.Provider>
           )}
           <AlertsBlock vm={vm} afterLines={mobileAction} />

@@ -26,6 +26,8 @@ import {
   periodRhythm,
   pickStatement,
 } from "./overviewRules.js";
+import { periodMoneyView } from "./periodMoney.js";
+import { consolidationReceipt } from "../accounts/accountMeta.js";
 import { rhythmToneFromPoints } from "./overviewThresholds.js";
 import { reserveView } from "../goals/goalReserve.js";
 import {
@@ -213,6 +215,9 @@ export function useDashboardModel({
   );
   const showNeutralLiveHero = apiFailedNoSummary || isPeriodWithoutActivity;
   const refetch = dashboardData.refetch;
+  // Duas moedas (ADR-0001): total convertido leva o recibo; sem cotação, as moedas lado a lado.
+  const periodMoney = useMemo(() => periodMoneyView(summary, baseCode), [summary, baseCode]);
+  const categoriesReceipt = useMemo(() => consolidationReceipt(dashboardData.categoriesConsolidation), [dashboardData.categoriesConsolidation]);
   // Régua do período — a MESMA que desenha a projeção do gráfico. Ver
   // periodYardstick: no período corrente, antes de o salário cair, a base é a
   // renda declarada e não uma receita que ainda não chegou.
@@ -577,7 +582,7 @@ export function useDashboardModel({
     dashboardData, reserve, recentTransactions, categoryData,
     baseCode,
     dim, calendarDay, showTodayMarker, refLabel, progressSuffix,
-    summary, inc, exp, bal, txCount, apiFailedNoSummary, isPeriodWithoutActivity,
+    summary, periodMoney, categoriesReceipt, inc, exp, bal, txCount, apiFailedNoSummary, isPeriodWithoutActivity,
     showNeutralLiveHero, refetch, envelope, measuresAgainstDeclared,
     projectedExpenseByDay, rhythmSafe, day, timePct, spendPct,
     mood, periodBadge, kpiPeriodPhrase,

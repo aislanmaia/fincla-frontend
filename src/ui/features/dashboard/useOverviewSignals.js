@@ -3,7 +3,7 @@ import { getOverviewAlerts, pickBudgetNearLimit } from "../../../api/overviewAle
 import { getTransactionsSummary } from "../../../api/transactions";
 import { BUDGETS_CHANGED_EVENT } from "../../../api/budgets";
 import { readSignalsCache, writeSignalsCache } from "./dashboardCache.js";
-import { withInvoiceAlerts } from "./overviewAlertsView.js";
+import { withInvoiceAlerts, withMoneyContext } from "./overviewAlertsView.js";
 
 const NOT_LOADED = { alerts: false, incomeToday: false };
 const EMPTY = { orgId: null, budgetAlert: null, alertsResponse: null, incomeToday: null, loaded: NOT_LOADED };
@@ -85,7 +85,7 @@ export function useOverviewSignals({ organizationId, enabled = true, today, refr
 
   // "Fatura do X vence em N dias" (#374): montado aqui a partir das faturas do card, na mesma lista.
   const alertsResponse = useMemo(
-    () => withInvoiceAlerts(state.alertsResponse, invoiceEntries, today),
+    () => withInvoiceAlerts(withMoneyContext(state.alertsResponse), invoiceEntries, today),
     [state.alertsResponse, invoiceEntries, today],
   );
   return { ...state, alertsResponse, reload };
