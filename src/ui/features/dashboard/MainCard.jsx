@@ -192,7 +192,7 @@ export function PeriodStats({ vm }) {
       {isMobile ? null : <div style={LABEL}>{heading}</div>}
       {isPeriodWithoutActivity ? (
         <div data-testid="overview-no-activity" style={{ ...G, fontSize: 14, lineHeight: 1.5, color: T.inkLight }}>
-          Ainda sem lançamentos neste período. Entradas e saídas aparecem aqui assim que você registrar.
+          {vm.periodClosed ? "Nenhum lançamento neste período." : "Ainda sem lançamentos neste período. Entradas e saídas aparecem aqui assim que você registrar."}
         </div>
       ) : (
         <div data-testid="dashboard-headline-resultado" style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(3, auto)" : "repeat(3, minmax(0, 1fr))", justifyContent: isMobile ? "space-between" : undefined, gap: isMobile ? 8 : 12, ...(isMobile ? { paddingTop: 10, borderTop: `1px solid ${T.grayLight}` } : null) }}>

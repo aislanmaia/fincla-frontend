@@ -179,13 +179,19 @@ describe("período passado: Saldo total do último dia", () => {
 });
 
 describe("período passado no celular", () => {
-  it("o saldo diz de que dia é (sem a lista de contas), a etiqueta diz 'Mês encerrado' e não há ação no card", async () => {
+  const DUE_TODAY = {
+    cards: [{ id: 7, description: "Principal", currency: "BRL" }],
+    invoices: { 7: { month: "2026-04", due_date: "2026-04-15", status: "closed", total_amount: { amount: "1638.25", currency: "BRL" } } },
+  };
+  const mobile = () => (
+    <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
+      <DashboardPage {...props} stateCtrl={{ mounted: true, isMobile: true }} />
+    </FinclaPageContext.Provider>
+  );
+
+  it("o saldo diz de que dia é (sem a lista de contas) e a etiqueta diz 'Mês encerrado'", async () => {
     serve();
-    render(
-      <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
-        <DashboardPage {...props} stateCtrl={{ mounted: true, isMobile: true }} />
-      </FinclaPageContext.Provider>,
-    );
+    render(mobile());
     await waitFor(() => expect(screen.queryByTestId("overview-balance-BRL")).toBeTruthy());
     expect(screen.queryByTestId("overview-closed-date")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
@@ -193,7 +199,16 @@ describe("período passado no celular", () => {
     expect(screen.getByTestId("overview-closed-date")).toHaveTextContent("em 31/03, último dia do período");
     expect(screen.queryByTestId("overview-accounts")).toBeNull();
     expect(screen.getByTestId("overview-verdict")).toHaveTextContent("Mês encerrado");
+  });
+
+  it("a ação de hoje (fatura vence hoje) está no card no mês corrente e some no período encerrado", async () => {
+    serve(DUE_TODAY);
+    render(mobile());
+    await waitFor(() => expect(screen.queryByTestId("overview-mobile-action")).toBeTruthy());
+    fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
+    await waitFor(() => expect(screen.getByTestId("overview-balance-BRL")).toHaveTextContent("R$ 3.310,00"));
     expect(screen.queryByTestId("overview-mobile-action")).toBeNull();
+    expect(screen.queryByTestId("overview-statement-action")).toBeNull();
   });
 });
 
@@ -214,12 +229,13 @@ describe("período passado: bloco de valores", () => {
     expect(screen.getByTestId("overview-resultado")).toHaveTextContent("+R$ 613,00");
   });
 
-  it("não mostra a divisão do saldo pelas metas (é de hoje)", async () => {
-    serve({ reserved: { total_reserved: "1000.00", currency: "BRL", goals: [] } });
+  it("não mostra a divisão do saldo pelas metas (é de hoje), que aparece no mês corrente", async () => {
+    serve({ balanceSummary: balanceSummary(5000, { consolidation: { target_currency: "BRL", rates: [], unavailable: null } }), reserved: { totals: [{ currency: "BRL", amount: 400 }], by_account: [{ account_id: "a0", currency: "BRL", amount: 400 }], by_goal: [{ goal_id: "g1", name: "Viagem", currency: "BRL", amount: 400 }] } });
     await renderDash();
+    expect(await screen.findByTestId("goal-reserve-breakdown")).toBeTruthy();
     await goToPreviousMonth();
     await waitFor(() => expect(screen.getByTestId("overview-balance-BRL")).toHaveTextContent("R$ 3.310,00"));
-    expect(card().textContent).not.toMatch(/metas/i);
+    expect(screen.queryByTestId("goal-reserve-breakdown")).toBeNull();
   });
 });
 
@@ -340,5 +356,139 @@ describe("período passado: avisos continuam, marcados como de hoje", () => {
     expect(screen.getByTestId("alerts-today-label")).toHaveTextContent("hoje, 15/04");
     expect(screen.getByTestId("alerts-today-label")).toHaveStyle({ background: T.ink });
     expect(screen.getByTestId("alerts-section-label")).toHaveTextContent("Avisos");
+  });
+});
+
+/* ---- r1: resumo velho, include_in_total, aviso de fatura, casos-limite ---- */
+const storePeriod = (orgId, start, end) => {
+  const prev = JSON.parse(localStorage.getItem("fincla.dashboard.period.v1") || "{}");
+  localStorage.setItem("fincla.dashboard.period.v1", JSON.stringify({
+    version: 1,
+    orgs: { ...(prev.orgs || {}), [orgId]: { presetId: "personalizado", customStart: start, customEnd: end } },
+  }));
+};
+
+describe("período passado: a frase nunca usa o resumo de outro período ou organização", () => {
+  const stmtOrNull = () => screen.queryByTestId("overview-statement")?.textContent ?? "";
+
+  it("trocar de período com o resumo atrasado: nunca 'Março fechou com resultado de R$ 800,00'", async () => {
+    // Abril (resumo atual): resultado 800. Março: resultado 613, mas a resposta demora.
+    serve({ summary: { ...defaultSummary(), total_income: 1000, total_expenses: 200, balance: 800, total_transactions: 3 } });
+    await renderDash({ declaredMonthlyIncome: null });
+    api.state.delayMs = 300;
+    api.state.summary = { ...defaultSummary(), total_income: 4800, total_expenses: 4187, balance: 613, total_transactions: 9 };
+    fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
+    await waitFor(() => expect(api.calls.orgBalancesAt).toContain(AT_MARCH_31));
+    const seen = [];
+    const t0 = Date.now();
+    while (Date.now() - t0 < 700) {
+      seen.push(stmtOrNull());
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    expect(seen.some((t) => t.includes("800,00"))).toBe(false);
+    expect(seen.at(-1)).toBe("Março fechou com resultado de R$ 613,00.");
+  });
+
+  it("trocar de organização: nunca o resultado da outra", async () => {
+    storePeriod("org-past", "2026-03-01", "2026-03-31");
+    storePeriod("org-other", "2026-03-01", "2026-03-31");
+    serve({ summary: { ...defaultSummary(), total_income: 1000, total_expenses: 200, balance: 800, total_transactions: 3 } });
+    const wrap = (org) => (
+      <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
+        <DashboardPage {...props} organizationId={org} declaredMonthlyIncome={null} />
+      </FinclaPageContext.Provider>
+    );
+    const view = render(wrap("org-past"));
+    await waitFor(() => expect(stmtOrNull()).toBe("Março fechou com resultado de R$ 800,00."));
+    api.state.delayMs = 300;
+    api.state.summary = { ...defaultSummary(), total_income: 4800, total_expenses: 4187, balance: 613, total_transactions: 9 };
+    view.rerender(wrap("org-other"));
+    const seen = [];
+    const t0 = Date.now();
+    while (Date.now() - t0 < 700) {
+      seen.push(stmtOrNull());
+      await new Promise((r) => setTimeout(r, 10));
+    }
+    expect(seen.some((t) => t.includes("800,00"))).toBe(false);
+    expect(seen.at(-1)).toBe("Março fechou com resultado de R$ 613,00.");
+  });
+
+  it("sem a moeda base conhecida não há frase de resumo", async () => {
+    storePeriod("org-past", "2026-03-01", "2026-03-31");
+    serve({ orgDelayMs: 500 });
+    render(
+      <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
+        <DashboardPage {...props} declaredMonthlyIncome={null} />
+      </FinclaPageContext.Provider>,
+    );
+    await waitFor(() => expect(api.calls.orgBalancesAt).toContain(AT_MARCH_31));
+    await waitFor(() => expect(screen.getByTestId("overview-balance-BRL")).toBeTruthy());
+    expect(stmtOrNull()).not.toMatch(/fechou/);
+    await waitFor(() => expect(stmtOrNull()).toBe("Março fechou com resultado de R$ 613,00."));
+  });
+});
+
+describe("período passado: só as contas que entram no total", () => {
+  it("conta fora do total na resposta do dia não entra no Saldo total nem na lista", async () => {
+    const closing = {
+      ...orgBalancesOf([["Conta corrente", 2930], ["Poupança", 380]], "2026-03-31T23:59:59"),
+    };
+    closing.accounts.push(apiAccountBalance({ id: "a9", name: "Conta fora", balance: 9999, include: false }));
+    serve({ orgBalancesAt: { [AT_MARCH_31]: closing } });
+    await renderDash();
+    await goToPreviousMonth();
+    await waitFor(() => expect(screen.getByTestId("overview-balance-BRL")).toHaveTextContent("R$ 3.310,00"));
+    expect(caption()).toHaveTextContent("soma de 2 contas");
+    expect(rowTexts().join("|")).not.toContain("Conta fora");
+    expect(screen.queryByText(/13\.309,00/)).toBeNull();
+  });
+});
+
+describe("período passado: aviso de fatura pelo caminho real das faturas", () => {
+  it("fatura fechada que vence em 5 dias: linha, etiqueta 'hoje, 15/04' e ordem das linhas", async () => {
+    const PRINCIPAL = { id: 7, public_id: "00000000-0000-4000-8000-000000000007", description: "Principal", brand: "Visa", last4: "4821", currency: "BRL" };
+    serve({
+      cards: [PRINCIPAL],
+      closedInvoices: { 7: { "2026-04": { month: "2026-04", due_date: "2026-04-20", closing_date: "2026-04-10", status: "closed", is_overdue: false, paid_date: null, total_amount: { amount: "1638.25", currency: "BRL" } } } },
+      alerts: [{ id: "b1", type: "budget_near_limit", level: "attention", category: { id: "c1", name: "Lazer" }, budget: { usage_percent: 82 } }],
+    });
+    await renderDash();
+    await goToPreviousMonth();
+    await waitFor(() => expect(screen.getByTestId("alerts-today-label")).toBeTruthy());
+    await waitFor(() => expect(screen.getAllByTestId("alerts-line").map(squash)[0]).toBe("AtençãoFatura do Principal vence em 5 dias"));
+    expect(screen.getByTestId("alerts-today-label")).toHaveTextContent("hoje, 15/04");
+    const lines = screen.getAllByTestId("alerts-line").map(squash);
+    expect(lines[0]).toBe("AtençãoFatura do Principal vence em 5 dias");
+    expect(lines[1]).toContain("Lazer");
+    const label = screen.getByTestId("alerts-section-label");
+    expect(label.compareDocumentPosition(screen.getAllByTestId("alerts-line")[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});
+
+describe("período passado sem lançamentos e duas moedas", () => {
+  it("texto do card: 'Nenhum lançamento neste período.'", async () => {
+    serve({ summary: { ...defaultSummary(), total_income: 0, total_expenses: 0, balance: 0, total_transactions: 0 } });
+    await renderDash();
+    await goToPreviousMonth();
+    await waitFor(() => expect(screen.getByTestId("overview-no-activity")).toHaveTextContent(/^Nenhum lançamento neste período\.$/));
+  });
+
+  it("mês corrente sem lançamentos mantém o convite de hoje", async () => {
+    serve({ summary: { ...defaultSummary(), total_income: 0, total_expenses: 0, balance: 0, total_transactions: 0 } });
+    await renderDash();
+    expect(screen.getByTestId("overview-no-activity")).toHaveTextContent("assim que você registrar");
+  });
+
+  it("duas moedas: BRL antes de USD, na ordem da tela", async () => {
+    serve({
+      orgBalancesAt: { [AT_MARCH_31]: orgBalancesOf([["Conta nos EUA", 300, "USD"], ["Conta corrente", 2930]], "2026-03-31T23:59:59") },
+      accounts: [{ id: "a0", name: "Conta nos EUA", type: "checking", include_in_total: true }, { id: "a1", name: "Conta corrente", type: "checking", include_in_total: true }],
+      orgBalances: orgBalancesOf([["Conta nos EUA", 100, "USD"], ["Conta corrente", 4000]], "2026-04-15T12:00:00"),
+    });
+    await renderDash();
+    await goToPreviousMonth();
+    await waitFor(() => expect(screen.getByTestId("overview-balance-USD")).toBeTruthy());
+    const brl = screen.getByTestId("overview-balance-BRL");
+    expect(brl.compareDocumentPosition(screen.getByTestId("overview-balance-USD")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 });

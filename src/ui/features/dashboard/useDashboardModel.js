@@ -438,7 +438,8 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
   const statementMonth = monthName((periodHasToday ? now : periodStartDate ?? now).getMonth());
   const wholeMoney = (v) => fmtAbs(Math.round(Math.abs(v))).replace(/[,.]00$/, "");
   // Período encerrado: a frase é o resumo de como ele fechou (sem ação); o veredito do card é só o saldo do último dia.
-  const closedStatement = periodClosed
+  // Sem o resumo do período já chegado (troca de período/organização) ou sem a moeda base, não há frase: nada de número velho ou sem unidade.
+  const closedStatement = periodClosed && !dashboardData.isLoading && baseCode
     ? closedPeriodStatement({
         range: appliedRange,
         today: todayYmd,

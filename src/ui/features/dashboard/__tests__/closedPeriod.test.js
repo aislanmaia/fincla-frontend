@@ -50,3 +50,33 @@ describe("frase do período encerrado", () => {
     expect(closedPeriodStatement({ range: month, today: TODAY, pace: null, paceTone: null, result: 0, noActivity: true, fmt })).toBeNull();
   });
 });
+
+describe("casos-limite da frase", () => {
+  const month = { start: "2026-10-01", end: "2026-10-31" };
+  it("diferença zero cai no resultado do período", () => {
+    const s = closedPeriodStatement({ range: month, today: TODAY, pace: { diff: 0, points: 0 }, paceTone: "green", result: 120, fmt });
+    expect(s.segments[1].text).toBe(" com resultado de R$ 120,00.");
+    expect(s.strongTone).toBeNull();
+  });
+  it("diferença que arredonda para zero também", () => {
+    const s = closedPeriodStatement({ range: month, today: TODAY, pace: { diff: 0.3, points: 0 }, paceTone: "amber", result: 120, fmt });
+    expect(s.segments[1].text).toBe(" com resultado de R$ 120,00.");
+  });
+  it("resultado negativo sem renda leva o sinal", () => {
+    const s = closedPeriodStatement({ range: month, today: TODAY, pace: null, paceTone: null, result: -200, fmt });
+    expect(s.segments[1].text).toBe(" com resultado de −R$ 200,00.");
+  });
+  it("mês de outro ano: o nome leva o ano", () => {
+    const s = closedPeriodStatement({ range: { start: "2025-10-01", end: "2025-10-31" }, today: TODAY, pace: null, paceTone: null, result: 1, fmt });
+    expect(s.segments[0].text).toBe("Outubro de 2025 fechou");
+  });
+  it("intervalo que cruza o ano: os dois extremos levam o ano", () => {
+    const range = { start: "2025-12-20", end: "2026-01-10" };
+    const s = closedPeriodStatement({ range, today: TODAY, pace: null, paceTone: null, result: 1, fmt });
+    expect(s.segments[0].text).toBe("O período de 20/12/25 a 10/01/26 fechou");
+    expect(closedPeriodName(range, TODAY)).toBe("20/12/25 – 10/01/26");
+  });
+  it("intervalo de outro ano inteiro leva o ano nos dois", () => {
+    expect(closedPeriodName({ start: "2025-03-05", end: "2025-03-20" }, TODAY)).toBe("05/03/25 – 20/03/25");
+  });
+});

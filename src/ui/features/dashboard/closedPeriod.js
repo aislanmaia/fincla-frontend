@@ -58,9 +58,10 @@ export function closedBalanceCaptionDate(ymd, todayYmd) {
  */
 export function closedPeriodStatement({ range, today, pace, paceTone, result, noActivity = false, fmt }) {
   if (noActivity) return null;
+  const otherYear = range.start.slice(0, 4) !== range.end.slice(0, 4) || range.end.slice(0, 4) !== today.slice(0, 4);
   const subject = isWholeMonth(range)
     ? closedPeriodName(range, today)
-    : `O período de ${dayMonth(range.start, range.start.slice(0, 4) !== today.slice(0, 4))} a ${dayMonth(range.end, range.end.slice(0, 4) !== today.slice(0, 4))}`;
+    : `O período de ${dayMonth(range.start, otherYear)} a ${dayMonth(range.end, otherYear)}`;
   const head = { text: `${subject} fechou`, strong: true };
   const diff = pace ? Math.round(pace.diff) : 0;
   if (pace && diff !== 0) {
