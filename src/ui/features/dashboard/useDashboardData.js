@@ -70,9 +70,6 @@ const EMPTY_STATE = {
   recurringInPeriod: null,
 };
 
-<<<<<<< HEAD
-
-=======
 /** Centavos preservados (sem arredondar para o real). */
 const cents = (v) => Math.round(v * 100) / 100;
 
@@ -81,7 +78,6 @@ const RECENT_ROWS = 4;
 const SHORT_MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
 /** "2 nov": dia sem zero e mês abreviado, como na prancha. Data pura (AAAA-MM-DD) não passa por fuso. */
->>>>>>> feat/visao-geral
 function formatShortDate(value) {
   const ymd = typeof value === "string" ? /^(\d{4})-(\d{2})-(\d{2})/.exec(value) : null;
   if (ymd && value.length === 10) return `${Number(ymd[3])} ${SHORT_MONTHS[Number(ymd[2]) - 1]}`;
@@ -862,7 +858,7 @@ export function useDashboardData({
           const { patch, partPatch } = derive();
           // Se as categorias já falharam por conta própria, o erro delas continua: nunca "pronto" sem elas.
           if (acc.catsFailed) partPatch.categories = "error";
-          apply({ transactions: rawTx.slice(0, 5).map(mapTransaction), ...patch }, { transactions: "ready", ...partPatch });
+          apply({ transactions: rawTx.slice(0, RECENT_ROWS).map(mapTransaction), ...patch }, { transactions: "ready", ...partPatch });
         })
         .catch(() => apply({}, { transactions: "error", categories: "error" }))
         .finally(retry ? undefined : settle);
@@ -905,7 +901,6 @@ export function useDashboardData({
         .finally(retry ? undefined : settle);
     };
 
-<<<<<<< HEAD
     // Saldo REAL em conta — não depende do período escolhido, é o caixa de hoje. Falha sozinho:
     // `null` (não zero) — zero é um saldo legítimo, e "R$ 0,00" para quem tem dinheiro seria pior que "—".
     const loadBalance = (retry = false) => {
@@ -915,26 +910,6 @@ export function useDashboardData({
         .catch(() => apply({ balanceSummary: null }, { balance: "error" }))
         .finally(retry ? undefined : settle);
     };
-=======
-      const rawTx = transactionsResponse.data ?? [];
-      // Base e taxas: as do recibo do TOTAL do período (`/transactions/summary`), que
-      // cobre também despesa sem categoria; as de `/analytics/by-category` completam
-      // um par que faltar ali. A base é a do resumo.
-      const consolidation = {
-        target_currency:
-          summary?.consolidation?.target_currency ?? categoriesResponse.consolidation?.target_currency ?? null,
-        rates: [...(summary?.consolidation?.rates ?? []), ...(categoriesResponse.consolidation?.rates ?? [])],
-      };
-      const recent = rawTx.slice(0, RECENT_ROWS).map(mapTransaction);
-      const rhythm = buildRhythmChart(
-        rawTx,
-        summary,
-        start,
-        end,
-        consolidation?.target_currency ?? null,
-        consolidation?.rates ?? null,
-      );
->>>>>>> feat/visao-geral
 
     loadTransactions();
     loadCategories();

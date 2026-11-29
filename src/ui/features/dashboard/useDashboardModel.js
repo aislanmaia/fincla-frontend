@@ -457,12 +457,8 @@ export function useDashboardModel({
   // O resumo e o intervalo (`labelRange`) andam juntos: na troca de período o ritmo anterior
   // fica inteiro (a barra não esvazia) até o resumo novo chegar; antes da 1ª resposta não há ritmo.
   const spentKnown = totalsKnown ? exp : null;
-<<<<<<< HEAD
-  const pace = dashboardData.parts.summary === "loading"
-=======
   // Sem nenhum lançamento não há gasto para comparar com o previsto (#383): sem ritmo, sem tom.
-  const pace = dashboardData.isLoading || isPeriodWithoutActivity
->>>>>>> feat/visao-geral
+  const pace = dashboardData.parts.summary === "loading" || isPeriodWithoutActivity
     ? null
     : periodRhythm({
         spent: spentKnown,

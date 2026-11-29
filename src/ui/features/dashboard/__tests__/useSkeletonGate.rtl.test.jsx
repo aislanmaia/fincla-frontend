@@ -58,7 +58,7 @@ describe("formato guardado", () => {
     localStorage.clear();
     writeShape("o1", { recentRows: 3, hasStatement: true });
     expect(readShape("o1")).toMatchObject({ recentRows: 3, hasStatement: true, whereRows: 5 });
-    expect(readShape("o2").recentRows).toBe(5);
+    expect(readShape("o2").recentRows).toBe(4);
     localStorage.setItem("fincla:vg-shape:o3", JSON.stringify({ recentRows: "x", whereRows: 999 }));
     expect(readShape("o3")).toEqual(DEFAULT_SHAPE);
   });

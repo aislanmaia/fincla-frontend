@@ -36,13 +36,6 @@ function isSingleCalendarMonth(range) {
   return range.start.slice(0, 7) === range.end.slice(0, 7) && range.start.endsWith("-01");
 }
 
-<<<<<<< HEAD
-/** Valor inteiro ("R$ 333"), como na grade do celular. */
-function roundedMoney(c, fmtRowAbs) {
-  if (c.value == null) return c.byCurrency ? fmtTotals(c.byCurrency, fmtRowAbs) : fmtRowAbs(null);
-  return fmtRowAbs(Math.round(c.value), c.currency).replace(/,0+$/, "");
-}
-
 /** Mesma linha da categoria (nome, valor, barra de 8 px), cinza. */
 function CategoryRowSkeleton() {
   return (
@@ -56,26 +49,6 @@ function CategoryRowSkeleton() {
   );
 }
 
-/** Celular: a mesma barra empilhada e a mesma grade de 2 colunas, cinza. */
-function MobileSummarySkeleton({ rows }) {
-  return (
-    <>
-      <SkelBlock height={10} radius={999} />
-      <div style={{ ...G, display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "8px 12px", fontSize: 13 }}>
-        {Array.from({ length: rows }, (_, i) => (
-          <div key={i} style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
-            <span style={{ width: 8, height: 8, flex: "none" }} />
-            <span style={{ flex: 1, minWidth: 0 }}><SkelText sample="Alimentação" /></span>
-            <b style={{ ...MONEY, fontWeight: 700 }}><SkelText sample="333" /></b>
-          </div>
-        ))}
-      </div>
-    </>
-  );
-}
-
-=======
->>>>>>> feat/visao-geral
 function CategoryRow({ c, share, limit, fmtRowAbs }) {
   const pct = share != null ? Math.round(share * 100) : null;
   // Limite só para linha com número, na mesma moeda do orçamento.
@@ -149,14 +122,10 @@ export function WhereItWentSection({ vm }) {
       <div data-testid="where-header" style={{ ...G, display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
         <h2 style={{ margin: 0, fontSize: isMobile ? 15 : 16, fontWeight: 600, color: T.ink }}>Para onde foi</h2>
         <span style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
-<<<<<<< HEAD
-          {!isMobile && skeleton && (
+          {skeleton && (
             <SkelPhase.Provider value={phase}><span style={{ ...MONEY, fontSize: 13 }}><SkelText sample="0.000,00 no mês" /></span></SkelPhase.Provider>
           )}
-          {!isMobile && !skeleton && totalLabel && (
-=======
-          {totalLabel && (
->>>>>>> feat/visao-geral
+          {!skeleton && totalLabel && (
             <span data-testid="where-total" style={{ ...MONEY, fontSize: 13, color: "#4B5563" }}>{totalLabel}</span>
           )}
           {!skeleton && categoryData.length > 0 && (
@@ -172,7 +141,7 @@ export function WhereItWentSection({ vm }) {
       </div>
       {skeleton ? (
         <SkelPhase.Provider value={phase}>
-          {isMobile ? <MobileSummarySkeleton rows={Math.max(1, shapeRows)} /> : Array.from({ length: Math.max(1, shapeRows) }, (_, i) => <CategoryRowSkeleton key={i} />)}
+          {Array.from({ length: Math.max(1, shapeRows) }, (_, i) => <CategoryRowSkeleton key={i} />)}
         </SkelPhase.Provider>
       ) : status === "error" ? (
         <SectionError text="Não foi possível carregar os gastos por categoria." onRetry={vm.retry?.where ?? refetch} minHeight={shapeRows * 40} />
@@ -185,13 +154,6 @@ export function WhereItWentSection({ vm }) {
           onPrimary={onNewTx}
           primaryVariant="redLight"
         />
-<<<<<<< HEAD
-      ) : isMobile ? (
-        <div className={phase === "enter" ? "fincla-data-in" : undefined} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-          <MobileSummary rows={visible} shareOf={shareOf} fmtRowAbs={fmtRowAbs} />
-        </div>
-=======
->>>>>>> feat/visao-geral
       ) : (
         <div className={phase === "enter" ? "fincla-data-in" : undefined} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
           {renderRows(visible)}

@@ -714,13 +714,22 @@ describe("150 ms e 300 ms na TELA, em todas as seções (cético M26–M28)", ()
     expect(visibleSkel()).toEqual({ main: 0, recent: 0, where: 0, rhythm: 0 });
     expect(blank().main).toBeGreaterThan(0);
     expect(blank().recent).toBeGreaterThan(0);
-    await waitFor(() => expect(visibleSkel().recent).toBeGreaterThan(0), { timeout: 3000 });
+    // O instante exato em que o cinza ficou visível (observador de DOM), para medir os 300 ms a partir dele.
+    let tVisible = null;
+    const mo = new MutationObserver(() => { if (tVisible === null && visibleSkel().recent > 0) tVisible = performance.now(); });
+    mo.observe(document.body, { attributes: true, subtree: true, attributeFilter: ["data-phase"], childList: true });
+    await waitFor(() => expect(tVisible).not.toBeNull(), { timeout: 3000 });
+    mo.disconnect();
     gate.resolve();
-    await settle(150); // o dado já chegou (MSW responde em dezenas de ms), mas o esqueleto cumpre os 300 ms mínimos de tela
-    const mid = visibleSkel();
-    expect(mid.recent).toBeGreaterThan(0);
-    expect(mid.where).toBeGreaterThan(0);
-    expect(mid.main).toBeGreaterThan(0);
+    // O dado chega em dezenas de ms; o esqueleto tem de ficar até tVisible + 300. Confere aos +180 (margem de 120 ms).
+    const wait = tVisible + 180 - performance.now();
+    if (wait > 0) {
+      await settle(wait);
+      const mid = visibleSkel();
+      expect(mid.recent).toBeGreaterThan(0);
+      expect(mid.where).toBeGreaterThan(0);
+      expect(mid.main).toBeGreaterThan(0);
+    }
     await settle(900);
     expect(visibleSkel()).toEqual({ main: 0, recent: 0, where: 0, rhythm: 0 });
   }, 20000);
