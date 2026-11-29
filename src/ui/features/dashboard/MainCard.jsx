@@ -69,9 +69,10 @@ function IncomeTip({ text, size = 20, touch = false, label = "O que é a marca n
         aria-describedby={open ? tipId : undefined}
         aria-expanded={open}
         onClick={() => setOpen((v) => !v)}
-        onMouseEnter={() => setOpen(true)}
-        onMouseLeave={() => setOpen(false)}
-        onFocus={() => setOpen(true)}
+        // No toque o "passar o mouse" que o navegador emula antes do clique abriria e o clique fecharia: só o toque (clique) alterna.
+        onMouseEnter={touch ? undefined : () => setOpen(true)}
+        onMouseLeave={touch ? undefined : () => setOpen(false)}
+        onFocus={touch ? undefined : () => setOpen(true)}
         onBlur={() => setOpen(false)}
         style={{ ...G, width: size, height: size, padding: 0, border: `1px solid ${T.borderHov}`, borderRadius: "50%", background: "none", color: T.inkLight, fontSize: 11, fontWeight: 700, cursor: "help", ...(touch ? { position: "relative", ...touchBox(size), border: "none" } : null) }}
       >
@@ -82,7 +83,7 @@ function IncomeTip({ text, size = 20, touch = false, label = "O que é a marca n
         <span
           id={tipId}
           role="tooltip"
-          style={{ ...G, position: "absolute", left: "50%", bottom: 28, transform: "translateX(-50%)", width: 260, padding: "10px 12px", borderRadius: 10, background: T.ink, color: T.darkText, fontSize: 12, lineHeight: 1.5, boxShadow: T.lg, zIndex: 5 }}
+          style={{ ...G, position: "absolute", ...(touch ? { right: 0 } : { left: "50%", transform: "translateX(-50%)" }), bottom: touch ? 40 : 28, width: 260, padding: "10px 12px", borderRadius: 10, background: T.ink, color: T.darkText, fontSize: 12, lineHeight: 1.5, boxShadow: T.lg, zIndex: 5 }}
         >
           {text}
         </span>
@@ -134,6 +135,7 @@ function ProjectionLine({ projection, isMobile, placeholder = false }) {
     return (
       <div data-testid="overview-card-projection-placeholder" aria-hidden="true" style={{ ...G, ...(isMobile ? TYPE.support : TYPE.rowText), display: "flex", alignItems: "center", gap: SPACE[6], flexWrap: "wrap", visibility: "hidden" }}>
         <span>Projeção após pagar o cartão: <b style={MONEY}>R$ 0</b></span>
+        {/* tokens-ok: espaço do "?" (24 px no celular, 20 no computador), o mesmo do IncomeTip */}
         <span style={{ width: isMobile ? 24 : 20, height: isMobile ? 24 : 20 }} />
       </div>
     );
