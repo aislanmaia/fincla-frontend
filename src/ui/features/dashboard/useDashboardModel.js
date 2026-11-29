@@ -37,7 +37,7 @@ import { getDashboardPeriodBootstrap, writeDashboardPeriodToStorage } from "./da
  * Todo o estado derivado da Visão Geral (período, humor, régua, composição, KPIs).
  * As seções em `features/dashboard/*Section.jsx` só LEEM este modelo e desenham.
  */
-export function useDashboardModel({ organizationId = null, declaredMonthlyIncome = null, transactionsRefreshToken = 0 }) {
+export function useDashboardModel({ organizationId = null, declaredMonthlyIncome = null, transactionsRefreshToken = 0, isMobile = false }) {
   const apiDataEnabled = Boolean(organizationId);
   /**
    * Todo valor desta tela é um agregado que a API já devolve na moeda BASE da
@@ -390,8 +390,11 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
   const periodStartDate = parseLocalYmd(appliedRange.start);
   const periodEndDate = parseLocalYmd(appliedRange.end);
   const periodHasToday = appliedRange.start <= todayYmd && todayYmd <= appliedRange.end;
-  // Saldo real no dia anterior ao início (só para o período que contém hoje; o encerrado é da #381).
-  const openingBalance = useOpeningBalance({ organizationId, enabled: apiDataEnabled && periodHasToday, periodStart: appliedRange.start, refreshKey: transactionsRefreshToken });
+  // Saldo real no dia anterior ao início: só onde a linha aparece (computador, período que contém
+  // hoje, uma moeda só e ela é a base). Fora disso nem se busca (o encerrado é da #381).
+  const openingList = accountBalances.list;
+  const openingWanted = apiDataEnabled && accountsData.hasLoaded && !isMobile && periodHasToday && openingList?.length === 1 && Boolean(baseCode) && openingList[0].currency === baseCode;
+  const openingBalance = useOpeningBalance({ organizationId, enabled: openingWanted, periodStart: appliedRange.start, refreshKey: transactionsRefreshToken });
   const periodInOneMonth = Boolean(
     periodStartDate &&
       periodEndDate &&

@@ -153,7 +153,11 @@ function OpeningBalance({ vm }) {
   if (!list || list.length !== 1 || !baseCode || list[0].currency !== baseCode) return null;
   const opening = openingBalance.amount;
   return (
-    <div data-testid="overview-opening-balance" style={{ ...G, fontSize: 13, color: T.inkLight }}>
+    <div
+      data-testid="overview-opening-balance"
+      data-stale={openingBalance.stale ? "true" : undefined}
+      style={{ ...G, fontSize: 13, color: T.inkLight, opacity: openingBalance.stale ? 0.5 : 1, transition: "opacity 0.2s" }}
+    >
       O período começou com saldo de <b style={{ color: opening < 0 ? T.red : T.ink }}>{signed(opening, baseCode)}</b>
     </div>
   );

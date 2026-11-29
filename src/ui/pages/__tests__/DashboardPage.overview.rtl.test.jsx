@@ -686,6 +686,13 @@ const AT_MARCH_31 = "2026-03-31";
 describe("card principal: saldo de abertura vem do saldo real do dia anterior (F-13)", () => {
   const opening = () => screen.queryByTestId("overview-opening-balance");
 
+  /** Espera o saldo da data chegar (a chamada feita e a resposta assentada) antes de conferir a ausência. */
+  const answered = async () => {
+    await waitFor(() => expect(api.calls.balanceAt.length).toBeGreaterThan(0));
+    await new Promise((r) => setTimeout(r, 80));
+  };
+
+
   it("pede o saldo em 31/03 e mostra esse valor, não a conta 'saldo de hoje menos resultado'", async () => {
     // Hoje 5.000; o resumo traz uma compra de cartão com fatura aberta e um lançamento futuro
     // (entrou 1.500, saiu 900): a conta antiga daria 5.000 − 600 = 4.400. O saldo real era outro.
@@ -714,36 +721,37 @@ describe("card principal: saldo de abertura vem do saldo real do dia anterior (F
   it("some quando o saldo da data não chega (erro)", async () => {
     serve({ balanceAt: { [AT_MARCH_31]: "fail" } });
     await renderDash();
-    await waitFor(() => expect(api.calls.balanceAt.length).toBeGreaterThan(0));
-    await new Promise((r) => setTimeout(r, 50));
+    await answered();
     expect(opening()).toBeNull();
   });
 
-  it("some com duas moedas", async () => {
+  it("com duas moedas nem busca o saldo da data, e a linha não aparece", async () => {
     serve({ ...accountsFor([["Conta corrente", 2000], ["Conta nos EUA", 300, "USD"]]), balanceAt: { [AT_MARCH_31]: balanceSummary(1000) } });
     await renderDash();
-    await new Promise((r) => setTimeout(r, 50));
+    await new Promise((r) => setTimeout(r, 80));
+    expect(api.calls.balanceAt).toEqual([]);
     expect(opening()).toBeNull();
   });
 
-  it("some com uma moeda só diferente da base", async () => {
+  it("com uma moeda só diferente da base nem busca o saldo da data, e a linha não aparece", async () => {
     serve({ ...accountsFor([["Conta nos EUA", 300, "USD"]]), balanceAt: { [AT_MARCH_31]: balanceSummary(1000) } });
     await renderDash();
-    await new Promise((r) => setTimeout(r, 50));
+    await new Promise((r) => setTimeout(r, 80));
+    expect(api.calls.balanceAt).toEqual([]);
     expect(opening()).toBeNull();
   });
 
-  it("some com totais do período desconhecidos", async () => {
+  it("some com totais do período desconhecidos (mesmo com o saldo da data respondido)", async () => {
     serve({ summary: null, balanceAt: { [AT_MARCH_31]: balanceSummary(1000) } });
     await renderDash();
-    await new Promise((r) => setTimeout(r, 50));
+    await answered();
     expect(opening()).toBeNull();
   });
 
-  it("some no período sem lançamentos", async () => {
+  it("some no período sem lançamentos (mesmo com o saldo da data respondido)", async () => {
     serve({ summary: { ...summaryWith({ income: 0, expenses: 0 }), total_transactions: 0 }, balanceAt: { [AT_MARCH_31]: balanceSummary(1000) } });
     await renderDash();
-    await new Promise((r) => setTimeout(r, 50));
+    await answered();
     expect(opening()).toBeNull();
   });
 
@@ -771,11 +779,31 @@ describe("card principal: saldo de abertura vem do saldo real do dia anterior (F
     await waitFor(() => expect(opening()?.textContent).toBe("O período começou com saldo de R$ 2.222,22"));
   });
 
-  it("não aparece no celular", async () => {
+  it("no celular nem busca o saldo da data, e a linha não aparece", async () => {
     serve({ balanceAt: { [AT_MARCH_31]: balanceSummary(1000) } });
     await renderDash({ stateCtrl: { mounted: true, isMobile: true } });
-    await new Promise((r) => setTimeout(r, 50));
+    await new Promise((r) => setTimeout(r, 80));
+    expect(api.calls.balanceAt).toEqual([]);
     expect(opening()).toBeNull();
+  });
+
+  it("na recarga depois de salvar mantém o último valor da mesma data, esmaecido, em vez de sumir", async () => {
+    serve({ balanceAt: { [AT_MARCH_31]: balanceSummary(3777.55) } });
+    const wrap = (token) => (
+      <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
+        <DashboardPage {...baseProps} transactionsRefreshToken={token} />
+      </FinclaPageContext.Provider>
+    );
+    const view = await renderDash();
+    await waitFor(() => expect(opening()).toBeTruthy());
+    expect(opening()).toHaveStyle({ opacity: "1" });
+    api.state.balanceAtDelayMs = 400;
+    view.rerender(wrap(1));
+    await waitFor(() => expect(api.calls.balanceAt.length).toBe(2));
+    expect(opening()?.textContent).toBe("O período começou com saldo de R$ 3.777,55");
+    expect(opening()).toHaveStyle({ opacity: "0.5" });
+    await waitFor(() => expect(opening()).toHaveStyle({ opacity: "1" }));
+    expect(opening().textContent).toBe("O período começou com saldo de R$ 3.777,55");
   });
 });
 
