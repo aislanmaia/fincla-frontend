@@ -371,3 +371,59 @@ describe("avisos com duas moedas (fixture do contrato 12b)", () => {
     expect(within(detail).queryByTestId("alert-receipt")).toBeNull();
   });
 });
+
+/* Troca de período com a resposta nova ATRASADA: o recibo nunca aparece junto de um valor de OUTRO período.
+   Recibo antigo ao lado do número antigo (esmaecidos, "troca sem esvaziar") está certo; recibo antigo ao lado do
+   número novo, de um travessão ou de qualquer outro valor, não. Um observador de DOM registra, a cada mutação com
+   recibo na tela, o "Saiu" que aparecia junto. (A troca de ORGANIZAÇÃO é coberta no pacote 1: useDashboardData.) */
+describe("o recibo não aparece junto de valor de outro período (resposta atrasada)", () => {
+  const SINGLE = { ...defaultSummary(), total_income: 5000, total_expenses: 1000, balance: 4000, total_transactions: 2 };
+  const ONE_CURRENCY = {
+    summary: SINGLE,
+    consolidation: { target_currency: "BRL", rates: [], unavailable: null },
+    transactions: [apiTransaction({ id: "b1", description: "Mercado", value: 1000, currency: "BRL", date: "2026-04-10", category: "Mercado" })],
+    categories: [apiCategory({ id: 1, name: "Mercado", total: 1000 })],
+  };
+
+  /** Todo texto de recibo que passou pelo DOM, em qualquer render. */
+  function watchReceipts() {
+    const seen = [];
+    const look = () => { if (document.body.textContent.includes("Convertido com")) seen.push(document.querySelector('[data-testid="overview-saiu"]')?.textContent ?? null); };
+    const mo = new MutationObserver(look);
+    mo.observe(document.body, { subtree: true, childList: true, characterData: true });
+    return { seen, stop: () => mo.disconnect(), look };
+  }
+
+  const tree = (org) => (
+    <FinclaPageContext.Provider value={{ pages: {}, user: { first_name: "Rafael" } }}>
+      <DashboardPage onNav={vi.fn()} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId={org} declaredMonthlyIncome={4800} onNewTx={vi.fn()} />
+    </FinclaPageContext.Provider>
+  );
+
+  it("período com duas moedas convertidas → período anterior (uma moeda, resposta lenta): nenhum recibo no novo período", async () => {
+    serve();
+    render(tree("org-a"));
+    await waitFor(() => expect(screen.getByTestId("overview-receipt")).toHaveTextContent(RECIBO));
+
+    const w = watchReceipts();
+    api.state.summary = ONE_CURRENCY.summary;
+    api.state.consolidation = ONE_CURRENCY.consolidation;
+    api.state.transactions = ONE_CURRENCY.transactions;
+    api.state.categories = ONE_CURRENCY.categories;
+    api.state.delayMs = 300;
+    fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
+    w.look();
+    await new Promise((r) => setTimeout(r, 150));
+    w.look();
+    await waitFor(() => expect(screen.getByTestId("overview-saiu")).toHaveTextContent("R$ 1.000,00"), { timeout: 3000 });
+    await new Promise((r) => setTimeout(r, 50));
+    w.stop();
+    // Todo recibo visto estava ao lado do valor do período ANTIGO (R$ 4.236,00), nunca do novo.
+    expect(w.seen.length).toBeGreaterThan(0);
+    expect(w.seen.every((saiu) => saiu === "R$ 4.236,00")).toBe(true);
+    // Chegou o período novo (uma moeda): recibo nenhum.
+    expect(screen.queryByTestId("overview-receipt")).toBeNull();
+    expect(screen.queryByTestId("rhythm-receipt")).toBeNull();
+    expect(screen.queryByTestId("where-receipt")).toBeNull();
+  });
+});
