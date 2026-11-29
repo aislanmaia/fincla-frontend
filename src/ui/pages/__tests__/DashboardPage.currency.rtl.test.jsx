@@ -166,9 +166,9 @@ describe("DashboardPage — cada linha na moeda dela (BUG-05)", () => {
         apiTransaction({ id: "t1", description: "Loja NY", value: 50, currency: "USD", date: "2026-04-10", category: "Compras" }),
         apiTransaction({ id: "t2", description: "Padaria", value: 30, currency: "BRL", date: "2026-04-09", category: "Alimentação" }),
       ],
-      recurringSeries: [
-        apiSeries({ id: "d1", description: "Streaming", value: 20, currency: "USD", next_occurrence: "2026-04-19", category: "Lazer" }),
-        apiSeries({ id: "d2", description: "Aluguel", value: 100, next_occurrence: "2026-04-22", category: "Moradia" }),
+      projection: [
+        { series_id: "d1", date: "2026-04-19", value: { amount: "20.00", currency: "USD" }, type: "expense", description: "Streaming", category: "Lazer" },
+        { series_id: "d2", date: "2026-04-22", value: { amount: "100.00", currency: "BRL" }, type: "expense", description: "Aluguel", category: "Moradia" },
       ],
     });
     const { container } = renderDash();

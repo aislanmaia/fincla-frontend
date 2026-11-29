@@ -7,7 +7,7 @@ import { RhythmSection } from "../features/dashboard/RhythmSection.jsx";
 import { WhereItWentSection } from "../features/dashboard/WhereItWentSection.jsx";
 import { RecentTransactionsSection } from "../features/dashboard/RecentTransactionsSection.jsx";
 import { InvoicesSection } from "../features/dashboard/InvoicesSection.jsx";
-import { UpcomingSection } from "../features/dashboard/UpcomingSection.jsx";
+import { UpcomingCard } from "../features/dashboard/UpcomingCard.jsx";
 import { DashboardEmptyState } from "../features/dashboard/DashboardEmptyState.jsx";
 
 /**
@@ -60,7 +60,7 @@ export function DashboardPage({
 
       <div style={{ ...anim(0.18), display: "grid", gridTemplateColumns: twoCols, gap: 14, position: "relative", zIndex: 1 }}>
         <RecentTransactionsSection vm={vm} />
-        <UpcomingSection vm={vm} />
+        <UpcomingCard vm={vm} organizationId={organizationId} refreshKey={transactionsRefreshToken} />
       </div>
     </div>
   );

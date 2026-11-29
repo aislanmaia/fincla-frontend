@@ -9,7 +9,6 @@ import {
   FAKE_TODAY,
   defaultSummary,
   apiCategory,
-  apiSeries,
   dashboardApi,
 } from "../../../test/fakeDashboardApi.js";
 
@@ -104,35 +103,6 @@ describe("DashboardPage (RTL)", () => {
     expect(row).not.toHaveTextContent("+22%");
     expect(screen.queryByText("referência")).not.toBeInTheDocument();
     expect(screen.queryByText("acima")).not.toBeInTheDocument();
-  });
-});
-
-/**
- * O sintoma que abriu a #88 — "Total · próx. 14 dias" imprimindo R$ NaN — não tinha
- * teste de renderização em lugar nenhum: o fixture fixava `upcomingDebits: []`, e a
- * soma dava zero com ou sem a correção. Uma revisão provou por mutação que reverter
- * o `reduce` mantinha tudo verde.
- *
- * Este caso alimenta os débitos com `value` em STRING, que é como a API entrega
- * (`Decimal`), e prova que o total sai somado — não concatenado.
- */
-describe("DashboardPage — Total dos Próximos Débitos", () => {
-  it("soma os valores em vez de concatenar", async () => {
-    serve({
-      recurringSeries: [
-        apiSeries({ id: "d1", description: "Internet", value: "120.00", next_occurrence: "2026-04-20", category: "Serviços" }),
-        apiSeries({ id: "d2", description: "Energia", value: "310.50", next_occurrence: "2026-04-22", category: "Moradia" }),
-      ],
-    });
-    await renderDash({ organizationId: "org-debitos" });
-    const total = (await screen.findByText(/Total · próx\. 14 dias/i)).parentElement;
-    await waitFor(() => expect(total.textContent).toContain("R$ 430,50"));
-    expect(total.textContent).not.toMatch(/NaN/);
-    // Os dois débitos aparecem, o mais próximo em destaque (ordem por data).
-    const card = total.parentElement;
-    expect(card.textContent.indexOf("Internet")).toBeLessThan(card.textContent.indexOf("Energia"));
-    expect(card).toHaveTextContent("R$ 120,00");
-    expect(card).toHaveTextContent("R$ 310,50");
   });
 });
 
