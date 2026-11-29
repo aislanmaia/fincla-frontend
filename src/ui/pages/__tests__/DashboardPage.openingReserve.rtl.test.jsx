@@ -107,4 +107,22 @@ describe("linha 'O período começou com saldo' reservada enquanto a leitura del
       .filter((el) => follows(screen.getByTestId("dashboard-headline-resultado"), el) && follows(el, screen.getByTestId("overview-income-bar")));
     expect(skels.length).toBeGreaterThan(0);
   }, 30000);
+
+  it("a leitura do saldo de abertura nem pôde ser ligada (contas ainda por chegar): a linha segue reservada e o formato guardado não muda", async () => {
+    const { writeShape, readShape } = await import("../../features/dashboard/dashboardShape.js");
+    writeShape("org-load", { hasOpening: true });
+    let release;
+    const gate = new Promise((r) => { release = r; });
+    serve({ balanceAt: { "2026-03-31": balanceSummary(3777.55) }, gates: { accounts: gate } });
+    renderDash();
+    await waitFor(() => expect(screen.getByTestId("overview-saiu")).toHaveTextContent("400"), { timeout: 15000 });
+    const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+    const skels = [...document.querySelectorAll("[data-testid='dashboard-main-card'] .fincla-skel")]
+      .filter((el) => follows(screen.getByTestId("dashboard-headline-resultado"), el) && follows(el, screen.getByTestId("overview-income-bar")));
+    expect(skels.length).toBeGreaterThan(0);
+    expect(screen.queryByTestId("overview-opening-balance")).toBeNull();
+    expect(readShape("org-load").hasOpening).toBe(true); // sem resposta definitiva, o formato não é regravado
+    release();
+    await waitFor(() => expect(screen.getByTestId("overview-opening-balance")).toBeTruthy(), { timeout: 15000 });
+  }, 40000);
 });

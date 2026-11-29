@@ -477,6 +477,8 @@ export function useDashboardModel({
   const openingList = accountBalances.list;
   const openingWanted = apiDataEnabled && accountsData.hasLoaded && !isMobile && (periodHasToday || periodClosed) && openingList?.length === 1 && Boolean(baseCode) && openingList[0].currency === baseCode;
   const openingBalance = useOpeningBalance({ organizationId, enabled: openingWanted, periodStart: labelRange.start, refreshKey: transactionsRefreshToken });
+  // O saldo de abertura ainda não tem resposta DEFINITIVA: a leitura nem pôde ser ligada (contas ou moeda por chegar) ou ainda não voltou.
+  const openingPending = apiDataEnabled && !isMobile && (periodHasToday || periodClosed) && (!accountsData.hasLoaded || money.status === "loading" || openingBalance.status === "loading");
   const periodInOneMonth = Boolean(
     periodStartDate &&
       periodEndDate &&
@@ -595,7 +597,7 @@ export function useDashboardModel({
     now, todayYmd, greeting, signals, invoices, dueInvoice, accountBalances, reloadAccounts: accountsData.reload, balanceNegative, monthlyIncome, totalsKnown,
     periodHasToday, periodInOneMonth, pace, paceTone, statement, verdict, tone, statementMonth, openingBalance,
     // #381
-    periodClosed, labelClosed: periodState(labelRange, todayYmd) === "encerrado", closedBalanceDate: periodClosed ? appliedRange.end : null,
+    openingPending, periodClosed, labelClosed: periodState(labelRange, todayYmd) === "encerrado", closedBalanceDate: periodClosed ? appliedRange.end : null,
     closedChipLabel: periodClosed ? closedPeriodChipLabel(appliedRange) : null,
     closedName: periodClosed ? closedPeriodName(appliedRange, todayYmd) : null,
   };

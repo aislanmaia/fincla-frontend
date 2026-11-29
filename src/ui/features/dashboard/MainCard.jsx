@@ -406,14 +406,14 @@ export function MainCard({ vm }) {
   const orgForShape = vm.organizationId;
   const hasAction = Boolean(isMobile && statement?.action);
   const hasOpening = !isMobile && openingVisible(vm);
-  const openingPending = !isMobile && !statsGate.skeleton && vm.openingBalance?.status === "loading" && readShape(shapeOrg).hasOpening;
+  const openingPending = !isMobile && !statsGate.skeleton && Boolean(vm.openingPending) && readShape(shapeOrg).hasOpening;
   useEffect(() => {
     if (orgForShape && isMobile && !overviewGate.skeleton) writeShape(orgForShape, { hasAction });
   }, [orgForShape, isMobile, overviewGate.skeleton, hasAction]);
   useEffect(() => {
-    // Enquanto a leitura do saldo de abertura não voltou, o formato guardado não muda.
-    if (orgForShape && !isMobile && !statsGate.skeleton && vm.openingBalance?.status !== "loading") writeShape(orgForShape, { hasOpening });
-  }, [orgForShape, isMobile, statsGate.skeleton, hasOpening, vm.openingBalance?.status]);
+    // Sem resposta definitiva do saldo de abertura (nem a leitura pôde ser ligada, ou não voltou), o formato guardado não muda.
+    if (orgForShape && !isMobile && !statsGate.skeleton && !vm.openingPending) writeShape(orgForShape, { hasOpening });
+  }, [orgForShape, isMobile, statsGate.skeleton, hasOpening, vm.openingPending]);
   const anySkeleton = overviewGate.skeleton || balanceGate.skeleton || statsGate.skeleton || alertsGate.skeleton;
   const { sentinel, minHeight } = useSectionHeight(shapeOrg, `main${isMobile ? "-m" : ""}`, { skeleton: anySkeleton, hidden: [overviewGate, balanceGate, statsGate, alertsGate].every((g) => !g.skeleton || g.phase === "blank") });
   const alertsShown = Boolean(vm.signals?.alertsResponse);
