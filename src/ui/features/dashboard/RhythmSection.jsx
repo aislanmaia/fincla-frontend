@@ -3,6 +3,7 @@ import { Card } from "../../components/primitives";
 import { CartesianGrid, ComposedChart, Line, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 import { RhythmTooltipV4 } from "../moodV4";
 import { T } from "../../tokens";
+import { UNKNOWN_MONEY } from "../../money/useBaseCurrencyMoney.js";
 import { G, MONEY } from "../../typography";
 import { CHART, DOT_R, expectedByIncome, fmtAxisBR, planRhythmChart, planXTicks } from "./rhythmChartLayout.js";
 import { daysInclusive, parseLocalYmd } from "./dashboardDateRange.js";
@@ -89,8 +90,9 @@ function RhythmChart({ vm, tone, expectedSeries }) {
   const spentV = spentSeries[idx];
   const expectedV = expectedSeries[idx];
   // Rótulos em reais inteiros, como na prancha ("Gasto R$ 512"); o centavo fica no card e no aria-label.
-  const spentText = spentV == null || !money.symbol ? "" : `Gasto ${wholeMoney(money.symbol, spentV)}`;
-  const expectedText = expectedV == null || !money.symbol ? "" : `Previsto ${wholeMoney(money.symbol, expectedV)}`;
+  // Sem a moeda base (falhou) não há símbolo: travessão, nunca um balão vazio.
+  const spentText = spentV == null ? "" : `Gasto ${money.symbol ? wholeMoney(money.symbol, spentV) : UNKNOWN_MONEY}`;
+  const expectedText = expectedV == null ? "" : `Previsto ${money.symbol ? wholeMoney(money.symbol, expectedV) : UNKNOWN_MONEY}`;
   const plan = planRhythmChart({ width, height, day: idx + 1, spentSeries, expectedSeries, spentText, expectedText });
   const data = rhythmSafe.map((p, i) => ({ dia: p.dia, dayLabel: p.dayLabel, real: spentSeries[i], proj: expectedSeries[i] }));
   const todayIsNow = showTodayMarker && refLabel === "Hoje";

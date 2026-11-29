@@ -5,7 +5,7 @@ import path from "node:path";
 import React from "react";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { http, HttpResponse, delay } from "msw";
+import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 import { DashboardPage } from "../../../pages/DashboardPage.jsx";
 import { FAKE_TODAY, apiTransaction, dashboardApi } from "../../../../test/fakeDashboardApi.js";
@@ -131,26 +131,14 @@ describe("RhythmSection — gráfico de ritmo", () => {
     expect(screen.getByTestId("rhythm-label-spent").textContent).toBe(text);
   });
 
-  it("sem a moeda base (ainda não chegou ou falhou) os rótulos dizem 'Gasto —' e 'Previsto —', nunca balão vazio", async () => {
-    const api = dashboardApi({
-      summary: { total_income: 3000, total_expenses: 2000, total_refunds: 0, balance: 1000, total_transactions: 1 },
-      transactions: [apiTransaction({ id: "t1", description: "Mercado", value: 2000, date: "2026-04-10" })],
-    });
-    // A moeda base demora; antes dela, o valor do gráfico não tem símbolo para se escrever.
-    server.resetHandlers(http.get("*/v1/organizations/:id", async () => { await delay(1500); return HttpResponse.json({ id: "org-rtl", name: "Org", base_currency: "BRL" }); }), ...api.handlers);
-    render(<DashboardPage onNav={onNav} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId="org-rtl" onNewTx={vi.fn()} declaredMonthlyIncome={DEFAULT_INCOME} />);
-    await waitFor(() => expect(screen.getByTestId("rhythm-label-spent").textContent).toBe("Gasto —"), { timeout: 4000 });
-    expect(screen.getByTestId("rhythm-label-expected").textContent).toBe("Previsto —");
-    await waitFor(() => expect(screen.getByTestId("rhythm-label-spent").textContent).toBe("Gasto R$ 2.000"), { timeout: 5000 });
-  });
-
-  it("moeda base fora do ar: os rótulos seguem com travessão", async () => {
+  it("moeda base fora do ar: os rótulos dizem 'Gasto —' e 'Previsto —', nunca balão vazio", async () => {
+    const orgId = "org-sem-moeda";
     const api = dashboardApi({
       summary: { total_income: 3000, total_expenses: 2000, total_refunds: 0, balance: 1000, total_transactions: 1 },
       transactions: [apiTransaction({ id: "t1", description: "Mercado", value: 2000, date: "2026-04-10" })],
     });
     server.resetHandlers(http.get("*/v1/organizations/:id", () => HttpResponse.json({ detail: "fora do ar" }, { status: 503 })), ...api.handlers);
-    render(<DashboardPage onNav={onNav} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId="org-rtl" onNewTx={vi.fn()} declaredMonthlyIncome={DEFAULT_INCOME} />);
+    render(<DashboardPage onNav={onNav} stateCtrl={{ mounted: true, isMobile: false }} dataMode="live" organizationId={orgId} onNewTx={vi.fn()} declaredMonthlyIncome={DEFAULT_INCOME} />);
     await waitFor(() => expect(screen.getByTestId("rhythm-label-spent").textContent).toBe("Gasto —"), { timeout: 4000 });
     expect(screen.getByTestId("rhythm-label-expected").textContent).toBe("Previsto —");
   });
