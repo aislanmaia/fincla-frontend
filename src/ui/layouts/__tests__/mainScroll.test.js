@@ -46,6 +46,17 @@ describe("mainScrollStyle", () => {
     expect(ledger.padding).toBe("calc(max(47px, env(safe-area-inset-top, 0px)) + 44px) 0 0");
   });
 
+  it("coerência: o espaço reservado bate com a barra visível (grande = só área segura; compacta = área segura + 44 + respiro)", () => {
+    const pad = (mobileTop, selfScrolling = false) => mainScrollStyle({ selfScrolling, ledger: false, fillsHeight: false, isMobile: true, mobileTop }).padding.split(" 14px")[0];
+    // Título grande: a barra só aparece depois de rolar, então nada de faixa vazia (nem 44 px de barra) no topo.
+    expect(pad("large")).not.toContain("44px");
+    expect(pad("large", true)).not.toContain("44px");
+    expect(mainScrollStyle({ selfScrolling: true, ledger: false, fillsHeight: false, isMobile: true, mobileTop: "large" }).padding).toBe("calc(max(47px, env(safe-area-inset-top, 0px)) + 4px) 14px 0");
+    // Barra compacta sempre visível: o conteúdo começa abaixo dela.
+    expect(pad("compact")).toContain("+ 44px");
+    expect(pad("compact", true)).toContain("+ 44px");
+  });
+
   it("o App usa este estilo e liga a tela à página que estica (fillMin)", () => {
     const app = fs.readFileSync(path.resolve(__dirname, "..", "..", "App.jsx"), "utf8");
     expect(app).toMatch(/style=\{mainScrollStyle\(\{[^}]*fillsHeight[^}]*\}\)\}/);

@@ -93,7 +93,7 @@ import { listCreditCards } from "../../api/creditCards";
 import { listOrgBalanceAdjustments } from "../../api/balanceAdjustments";
 import { anchorCovering, latestAnchorByAccount } from "../features/accounts/balanceAnchors.js";
 import { transactionAccountLabel } from "../features/transactions/shared/transactionAccountLabel.js";
-import { useHasMobileChrome, useMobileSelection } from "../layouts/mobileChrome.js";
+import { useHasMobileChrome, useMobileScroller, useMobileSelection } from "../layouts/mobileChrome.js";
 import { BulkActionsToolbar, RowCheckbox, SelectionCount, bulkButton } from "../features/selection/BulkSelection.jsx";
 import { BulkMoveDialog } from "../features/transactions/bulkMove/BulkMoveDialog.jsx";
 import { mergeTransferRows, transfersToRows } from "../features/transactions/transferRows.js";
@@ -1035,6 +1035,8 @@ function TransacoesPageBody({
   }, []);
   const [visible,     setVisible]     = useState(PAGE_SIZE);
   const listScrollRef = useRef(null);
+  // Celular: o título grande vira a barra compacta quando a LISTA rola (ela é quem rola; o shell não).
+  useMobileScroller(listScrollRef);
   const savedViewsSectionRef = useRef(null);
   /** Snapshot imediatamente anterior à aplicação da view ativa (para desaplicar). */
   const snapshotBeforeViewRef = useRef(null);
@@ -4761,6 +4763,7 @@ function TransacoesPageBody({
         position:"relative" }}>
         <div
           ref={listScrollRef}
+          data-testid="transactions-list-scroll"
           /* No mobile a lista NÃO é uma região de rolagem própria: quem rola é
              a página. Marcá-la como `.fincla-scroll` aqui aplicava
              `overscroll-behavior: contain` num container que não precisa

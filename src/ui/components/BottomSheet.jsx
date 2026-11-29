@@ -171,9 +171,13 @@ export function BottomSheet({
     el.getAnimations?.().forEach((a) => a.cancel());
     backdrop?.getAnimations?.().forEach((a) => a.cancel());
     const height = el.getBoundingClientRect().height || 1;
-    const startY = event.touches[0].clientY - fromY;
+    const fingerStartY = event.touches[0].clientY;
+    const startY = fingerStartY - fromY;
     const t0 = now();
     let delta = fromY;
+    // Distância e velocidade da dispensa vêm do DEDO, não da folha: pegar uma folha que ainda sobe e soltar
+    // parado não pode contar como "arrastou 120 px".
+    let travelled = 0;
     el.style.animation = "none";
     el.style.transition = "none";
     el.style.transform = `translateY(${fromY}px)`;
@@ -190,6 +194,7 @@ export function BottomSheet({
       if (backdrop) { backdrop.style.transition = `opacity 0.3s ${SHEET_EASE}`; backdrop.style.opacity = "1"; }
     };
     function onMove(move) {
+      travelled = move.touches[0].clientY - fingerStartY;
       const raw = move.touches[0].clientY - startY;
       // Para cima o dedo encontra resistência (rubber band): a folha anda menos que ele.
       delta = raw >= 0 ? raw : -((-raw * height * 0.55) / (height + 0.55 * -raw));
@@ -199,8 +204,8 @@ export function BottomSheet({
     function onEnd() {
       cleanup();
       const elapsed = Math.max(1, now() - t0);
-      const flick = delta > 16 && delta / elapsed > FLICK_VELOCITY;
-      if ((delta > 80 || flick) && dismissibleRef.current) {
+      const flick = travelled > 16 && travelled / elapsed > FLICK_VELOCITY;
+      if ((travelled > 80 || flick) && dismissibleRef.current) {
         // Fecha A PARTIR de onde o dedo soltou: transição no próprio elemento, sem keyframe
         // (que recomeçaria em 0 e daria um salto para cima).
         closingRef.current = true;

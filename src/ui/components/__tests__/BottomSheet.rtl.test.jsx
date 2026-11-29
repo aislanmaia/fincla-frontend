@@ -80,6 +80,23 @@ describe("<BottomSheet> gestures (P5)", () => {
     expect(Math.abs(y)).toBeLessThan(100);
   });
 
+  it("catching the sheet mid-entrance and letting go without moving the finger does not close it", () => {
+    class FakeMatrix { constructor() { this.m42 = 120; } }
+    vi.stubGlobal("DOMMatrixReadOnly", FakeMatrix);
+    const { onClose, sheet } = setup();
+    sheet.style.transform = "translateY(120px)";
+    const original = window.getComputedStyle;
+    window.getComputedStyle = (el) => (el === sheet ? { transform: "matrix(1, 0, 0, 1, 0, 120)" } : original(el));
+    fireEvent.touchStart(screen.getByText("Período"), touch(300));
+    act(() => { vi.advanceTimersByTime(1000); });
+    fireEvent.touchEnd(document, touch(300));
+    window.getComputedStyle = original;
+    vi.unstubAllGlobals();
+    expect(sheet.style.transform).toBe("translateY(0)");
+    act(() => { vi.advanceTimersByTime(1000); });
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
   it("a touch on the Fechar button starts no drag", () => {
     const { sheet } = setup();
     fireEvent.touchStart(screen.getByRole("button", { name: "Fechar" }), touch(100));

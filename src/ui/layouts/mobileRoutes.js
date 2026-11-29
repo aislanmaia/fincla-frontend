@@ -2,6 +2,8 @@
 // - `main`: tela principal. Título grande na própria tela; ao rolar, a barra compacta de 44 px.
 // - `inner`: tela de dentro. Barra compacta desde o início, com "‹ <tela de cima>" e o título no centro.
 
+import { cardHubTarget } from "../routing/cardNav.js";
+
 const MAIN_TITLES = {
   dashboard: "Início",
   transactions: "Transações",
@@ -18,7 +20,7 @@ export function mobileTopConfig(pathname) {
   const parts = String(pathname ?? "").split("/").filter(Boolean);
   const [seg, id, third, year, month, fifth] = parts;
   if (seg === "cards" && id) {
-    const back = { label: "Cartões", to: "/cards" };
+    const back = { label: "Cartões", ...cardHubTarget(id) };
     if (third === "invoices" && year && month) {
       if (fifth === "transactions") {
         return { kind: "inner", title: "Lançamentos da fatura", back: { label: "Fatura", to: `/cards/${id}/invoices/${year}/${month}` } };
@@ -34,4 +36,13 @@ export function mobileTopConfig(pathname) {
   }
   const key = seg ?? "dashboard";
   return { kind: "main", title: MAIN_TITLES[key] ?? "Início" };
+}
+
+/**
+ * Quanto o shell reserva no topo do conteúdo. Tela principal: só a área segura, porque o título grande é o da
+ * própria tela e a barra compacta só aparece depois que o rolador anda. Tela de dentro: a barra compacta está
+ * sempre ali, então o conteúdo começa abaixo dela.
+ */
+export function mobileTopMode(config) {
+  return config.kind === "inner" ? "compact" : "large";
 }

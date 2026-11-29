@@ -21,7 +21,8 @@ import { MobileInvoiceItem } from "../features/invoiceDashboard/MobileInvoiceIte
 import { AverageComparison, InvoiceMetrics } from "../features/invoiceDashboard/SpendingPace.jsx";
 import { NotesDialog } from "../features/cardHub/NotesDialog.jsx";
 import { useInvoiceNote } from "../features/invoiceDashboard/useInvoiceNote.js";
-import { useHasMobileChrome, useMobileMenu } from "../layouts/mobileChrome.js";
+import { useHasMobileChrome, useMobileMenu, useMobileTop } from "../layouts/mobileChrome.js";
+import { cardTitleLabel } from "../routing/cardNav.js";
 import { INVOICE_STATUS } from "../features/cardHub/hubInvoices.js";
 import { InvoiceChanges } from "../features/invoiceDashboard/InvoiceChanges.jsx";
 import { ForecastInstallments, RecentItems } from "../features/invoiceDashboard/RecentItems.jsx";
@@ -88,6 +89,7 @@ export function InvoiceDashboardPage({ isMobile = false, organizationId = null, 
   const pad = isMobile ? 16 : 28;
   // Celular com o topo nativo: "‹ Cartões" é do topo e "Conciliar fatura" vai para o "⋯" (final-topo-celular 3).
   const nativeTop = useHasMobileChrome() && isMobile;
+  useMobileTop(nativeTop && card ? { title: cardTitleLabel(card), back: { label: "Cartões", run: goBack } } : null);
   useMobileMenu(nativeTop && onReconcileInvoice ? [{ key: "reconcile-invoice", label: "Conciliar fatura", onRun: () => onReconcileInvoice(cardId) }] : null);
 
   // "Exportar" abre o painel compartilhado com o recorte desta fatura (cartão + fatura, #525), para qualquer fatura

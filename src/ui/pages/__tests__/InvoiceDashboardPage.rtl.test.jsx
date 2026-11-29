@@ -256,7 +256,7 @@ describe("InvoiceDashboardPage — card da fatura", () => {
       const chrome = useMobileChromeStore();
       return (
         <MobileChromeContext.Provider value={chrome.api}>
-          <MobileTopBar config={{ kind: "inner", title: "Fatura", back: { label: "Cartões", to: "/cards" } }} scrollEl={null} onBack={vi.fn()} menuActions={chrome.menu} />
+          <MobileTopBar config={{ kind: "inner", title: chrome.top?.title ?? "Fatura", back: chrome.top?.back ?? { label: "Cartões", run: vi.fn() } }} scrollEl={null} menuActions={chrome.menu} />
           <InvoiceDashboardPage organizationId={ORG} dataMode="live" isMobile onReconcileInvoice={onReconcileInvoice} />
         </MobileChromeContext.Provider>
       );

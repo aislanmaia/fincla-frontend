@@ -25,6 +25,8 @@ vi.mock("@tanstack/react-router", () => ({
   useParams: () => ({ cardId: CARD_ID }),
   useSearch: () => route.search,
 }));
+import { NativeTopShell } from "../../../test/nativeTopShell.jsx";
+import { mobileTopConfig } from "../../layouts/mobileRoutes.js";
 import { CardAllTransactionsPage } from "../CardAllTransactionsPage.jsx";
 import { AVAILABLE_EXPORT_FORMATS, FORMAT_OPTIONS } from "../../features/export/ExportPanel.jsx";
 import { todayLocalYmd } from "../../data/transactionsAdapter.js";
@@ -1862,5 +1864,17 @@ describe("CardAllTransactionsPage · ações do ledger", () => {
     await user.click(within(sheet).getByRole("button", { name: "Ver só este cartão" }));
     expect(screen.queryByRole("dialog", { name: "Resumo e saídas do recorte" })).not.toBeInTheDocument();
     await waitFor(() => expect(requests.at(-1).searchParams.has("credit_card_id")).toBe(true));
+  });
+
+  it("celular com o topo nativo: a barra própria perde o voltar e o título (sobram as ações); o voltar do topo leva ao hub com o cartão", async () => {
+    const user = userEvent.setup();
+    render(<NativeTopShell config={mobileTopConfig(`/cards/${CARD_ID}/transactions`)} goTo={vi.fn()}><CardAllTransactionsPage organizationId={ORG_ID} isMobile /></NativeTopShell>);
+    await screen.findByRole("button", { name: "Filtros" });
+    expect(screen.queryByRole("button", { name: "Voltar para o cartão" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Lançamentos" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Buscar lançamentos" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Exportar" })).toBeInTheDocument();
+    await user.click(within(screen.getByTestId("mobile-top-bar")).getByRole("button", { name: /Cartões/ }));
+    expect(navigate).toHaveBeenCalledWith({ to: "/cards", search: { view: "new", card: CARD_ID } });
   });
 });

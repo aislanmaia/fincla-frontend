@@ -375,6 +375,19 @@ describe("DashboardPeriodSelector on the phone (sheet)", () => {
     expect(screen.getByRole("dialog", { name: "Período" })).toBeTruthy();
   });
 
+  it("Esc is the sheet's: it closes with the exit animation, not instantly", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    setup({ isMobile: true });
+    await user.click(trigger());
+    await user.keyboard("{Escape}");
+    const sheet = screen.getByRole("dialog", { name: "Período" });
+    expect(sheet).toHaveAttribute("data-closing", "animated");
+    await vi.advanceTimersByTimeAsync(500);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    vi.useRealTimers();
+  });
+
   it("a shortcut row is at least 44 px tall", async () => {
     const user = userEvent.setup();
     setup({ isMobile: true });

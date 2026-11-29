@@ -16,7 +16,7 @@ const SAFE = "max(47px, env(safe-area-inset-top, 0px))";
  * "compact" = a barra de 44 px está sempre ali (tela de dentro, tela que rola sozinha), o conteúdo começa abaixo dela.
  */
 function mobilePadding({ selfScrolling, ledger, mobileTop }) {
-  if (mobileTop === "large") return `calc(${SAFE} + 4px) 14px 40px`;
+  if (mobileTop === "large") return selfScrolling ? `calc(${SAFE} + 4px) 14px 0` : `calc(${SAFE} + 4px) 14px 40px`;
   if (selfScrolling) return ledger ? `calc(${SAFE} + 44px) 0 0` : `calc(${SAFE} + 44px + 14px) 14px 0`;
   return `calc(${SAFE} + 44px + 14px) 14px 40px`;
 }

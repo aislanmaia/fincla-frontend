@@ -12,6 +12,8 @@ import { Btn, Card, PageTitle } from "../components/primitives.jsx";
 import { shouldUseRealData } from "../dataMode.js";
 import { invoiceDashboardPath, isValidInvoiceParams } from "../routing/invoiceRoute.js";
 import { FC } from "../routing/searchContract.js";
+import { cardTitleLabel } from "../routing/cardNav.js";
+import { useHasMobileChrome, useMobileTop } from "../layouts/mobileChrome.js";
 import { CategoryBreakdown } from "../features/invoiceDashboard/CategoryBreakdown.jsx";
 import { DENSITIES, readListPrefs, writeListPrefs } from "../features/transactions/listPrefs.js";
 import { TxRow } from "../features/transactions/shared/TransactionRow.jsx";
@@ -146,6 +148,9 @@ export function CardTransactionsPage({ isMobile = false, organizationId = null, 
   const weeks = useMemo(() => weeklySpending(detail?.items), [detail]);
   const setPreference = (patch) => setPrefs((before) => { const next = { ...before, ...patch }; writeListPrefs(next); return next; });
   const goBack = () => navigate({ to: invoiceDashboardPath(cardId, year, month) });
+  // Celular com o topo nativo: o "‹ Fatura" e o nome do cartão são do topo; a página não repete o voltar.
+  const nativeTop = useHasMobileChrome() && isMobile;
+  useMobileTop(nativeTop ? { title: state.card ? cardTitleLabel(state.card) : null, back: { label: "Fatura", run: goBack } } : null);
   const currency = detail?.currency || state.card?.currency || null;
   const [exportOpen, setExportOpen] = useState(false);
   // O recorte da tela como parâmetros da API (#525): o arquivo e os totais do painel saem do servidor com eles.
@@ -174,7 +179,7 @@ export function CardTransactionsPage({ isMobile = false, organizationId = null, 
 
   return (
     <div style={{ padding: isMobile ? 16 : 28, display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
-      <button type="button" onClick={goBack} style={{ ...G, alignSelf: "flex-start", display: "flex", alignItems: "center", gap: 5, border: 0, background: "none", color: T.blue, fontSize: 12, fontWeight: 700, cursor: "pointer" }}><ArrowLeft size={14} /> Voltar para a fatura</button>
+      {nativeTop ? null : <button type="button" onClick={goBack} style={{ ...G, alignSelf: "flex-start", display: "flex", alignItems: "center", gap: 5, border: 0, background: "none", color: T.blue, fontSize: 12, fontWeight: 700, cursor: "pointer" }}><ArrowLeft size={14} /> Voltar para a fatura</button>}
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>
       <div>
         <PageTitle sans="Lançamentos da" serif="fatura" />

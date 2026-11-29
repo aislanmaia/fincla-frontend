@@ -9,6 +9,8 @@ import { setupServer } from "msw/node";
 const navigate = vi.fn();
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => navigate, useParams: () => ({ cardId: "public-card" }) }));
 import { CardCommitmentsPage } from "../CardCommitmentsPage.jsx";
+import { NativeTopShell } from "../../../test/nativeTopShell.jsx";
+import { mobileTopConfig } from "../../layouts/mobileRoutes.js";
 
 const ORG = "org";
 const money = (amount) => ({ amount, currency: "BRL" });
@@ -444,4 +446,13 @@ it("não oferece estorno quando a contagem de estornos não é comprovada, e lim
   await user.click(within(inventory).getByRole("button", { name: "Detalhar Notebook" }));
   // linked_refunds_count ausente = não comprovado: sem botão (evita estorno em duplicidade).
   expect(within(screen.getByRole("dialog", { name: "Detalhes de Notebook" })).queryByRole("button", { name: /Lançar estorno/ })).not.toBeInTheDocument();
+});
+
+it("celular com o topo nativo: sem o voltar 'Cartão' da página; o voltar do topo leva ao hub com o cartão selecionado", async () => {
+  const user = userEvent.setup();
+  render(<NativeTopShell config={mobileTopConfig("/cards/public-card/commitments")} goTo={vi.fn()}><CardCommitmentsPage organizationId={ORG} isMobile /></NativeTopShell>);
+  await screen.findAllByText("Notebook");
+  expect(screen.queryByRole("button", { name: /^Cartão$/ })).toBeNull();
+  await user.click(within(screen.getByTestId("mobile-top-bar")).getByRole("button", { name: /Cartões/ }));
+  expect(navigate).toHaveBeenCalledWith({ to: "/cards", search: { view: "new", card: "public-card" } });
 });

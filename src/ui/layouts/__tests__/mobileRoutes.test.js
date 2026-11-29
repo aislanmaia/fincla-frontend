@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 
-import { mobileTopConfig } from "../mobileRoutes.js";
+import { mobileTopConfig, mobileTopMode } from "../mobileRoutes.js";
+import { cardHubTarget } from "../../routing/cardNav.js";
 
 describe("mobileTopConfig (what the phone top shows per route)", () => {
   it.each([
@@ -20,9 +21,13 @@ describe("mobileTopConfig (what the phone top shows per route)", () => {
   });
 
   it("a card screen is an inner screen whose back button names the screen above", () => {
-    expect(mobileTopConfig("/cards/c1/transactions")).toMatchObject({ kind: "inner", back: { label: "Cartões", to: "/cards" } });
-    expect(mobileTopConfig("/cards/c1/commitments")).toMatchObject({ kind: "inner", back: { label: "Cartões", to: "/cards" } });
+    expect(mobileTopConfig("/cards/c1/transactions")).toMatchObject({ kind: "inner", back: { label: "Cartões", ...cardHubTarget("c1") } });
+    expect(mobileTopConfig("/cards/c1/commitments")).toMatchObject({ kind: "inner", back: { label: "Cartões", ...cardHubTarget("c1") } });
     expect(mobileTopConfig("/cards/c1/reconcile")).toMatchObject({ kind: "inner", title: "Conciliar fatura" });
+  });
+
+  it("the hub target selects the card (view=new&card=<id>), same as the screens' own back", () => {
+    expect(cardHubTarget("c9")).toEqual({ to: "/cards", search: { view: "new", card: "c9" } });
   });
 
   it("the invoice's own transactions go back to the invoice", () => {
@@ -43,5 +48,14 @@ describe("mobileTopConfig (what the phone top shows per route)", () => {
 
   it("an account reconciliation is an inner screen", () => {
     expect(mobileTopConfig("/accounts/a1/reconcile")).toMatchObject({ kind: "inner", title: "Conciliar extrato", back: { label: "Contas", to: "/accounts" } });
+  });
+});
+
+describe("mobileTopMode (the space the shell reserves above the content)", () => {
+  it("a main screen reserves only the safe area (large title), even if it scrolls by itself or is selecting", () => {
+    expect(mobileTopMode({ kind: "main" })).toBe("large");
+  });
+  it("an inner screen has the compact bar always visible, so it reserves the bar too", () => {
+    expect(mobileTopMode({ kind: "inner" })).toBe("compact");
   });
 });

@@ -14,6 +14,8 @@ import { http, HttpResponse } from "msw";
 import { setupServer } from "msw/node";
 
 import contract from "../../../api/__fixtures__/card_invoice_import.example.json";
+import { NativeTopShell } from "../../../test/nativeTopShell.jsx";
+import { mobileTopConfig } from "../../layouts/mobileRoutes.js";
 
 const navigate = vi.fn();
 let params = {};
@@ -256,6 +258,20 @@ describe("o topo da conciliação da fatura", () => {
     expect(notice).toHaveTextContent("O arquivo é do cartão final 4321 (Itaú Visa)");
     await userEvent.setup().click(within(notice).getByRole("button", { name: "Conciliar no cartão Itaú Visa" }));
     expect(navigate).toHaveBeenCalledWith({ to: `/cards/${CARD.public_id}/reconcile` });
+  });
+});
+
+describe("celular com o topo nativo", () => {
+  it("sem a trilha 'Cartões › … › Conciliar fatura' na página; o voltar do topo leva à Fatura (a mesma da trilha)", async () => {
+    params = { cardId: CARD.public_id, importId: IMPORT };
+    render(<NativeTopShell config={mobileTopConfig(`/cards/${CARD.public_id}/reconcile/${IMPORT}`)} goTo={vi.fn()}><CardInvoiceReconciliationPage organizationId={ORG} isMobile /></NativeTopShell>);
+    await screen.findByRole("heading", { name: "Confirmar compras encontradas" });
+    expect(screen.queryByRole("navigation", { name: "Caminho" })).toBeNull();
+    const top = within(screen.getByTestId("mobile-top-bar"));
+    expect(top.getByText(/Itaú Visa/)).toBeInTheDocument();
+    await userEvent.setup().click(top.getByRole("button", { name: /Fatura/ }));
+    const { year, month } = contract.draft.invoice;
+    expect(navigate).toHaveBeenCalledWith({ to: `/cards/${CARD.public_id}/invoices/${year}/${month}` });
   });
 });
 

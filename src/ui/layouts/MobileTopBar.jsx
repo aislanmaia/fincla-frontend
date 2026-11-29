@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 
 import { T } from "../tokens";
@@ -16,17 +16,35 @@ const reducedMotion = () => typeof window !== "undefined" && typeof window.match
 
 function MenuButton({ actions }) {
   const [open, setOpen] = useState(false);
+  const buttonRef = useRef(null);
+  const menuRef = useRef(null);
+  // Aberto: o foco entra na primeira ação; Esc e o toque fora fecham; ao fechar o foco volta ao "⋯".
+  useEffect(() => {
+    if (!open) return undefined;
+    menuRef.current?.querySelector('[role="menuitem"]')?.focus({ preventScroll: true });
+    const close = () => { setOpen(false); buttonRef.current?.focus({ preventScroll: true }); };
+    const onKey = (e) => { if (e.key === "Escape") close(); };
+    const onOutside = (e) => { if (!menuRef.current?.contains(e.target) && !buttonRef.current?.contains(e.target)) close(); };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("mousedown", onOutside);
+    document.addEventListener("touchstart", onOutside, { passive: true });
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("mousedown", onOutside);
+      document.removeEventListener("touchstart", onOutside);
+    };
+  }, [open]);
   return (
     <div style={{ position: "relative", justifySelf: "end" }}>
-      <button type="button" aria-label="Mais ações" aria-haspopup="menu" aria-expanded={open}
+      <button ref={buttonRef} type="button" aria-label="Mais ações" aria-haspopup="menu" aria-expanded={open}
         onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
         style={{ width: 44, height: 44, border: 0, background: "transparent", color: T.ink, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
       </button>
       {open ? (
-        <div role="menu" style={{ position: "absolute", right: 4, top: 44, minWidth: 200, background: T.surface, border: `1px solid ${T.border}`, borderRadius: 12, boxShadow: "0 8px 24px rgba(0,0,0,0.14)", padding: 4 }}>
+        <div ref={menuRef} role="menu" style={{ position: "absolute", right: 4, top: 44, minWidth: 200, background: T.surface, border: `1px solid ${T.border}`, borderRadius: 12, boxShadow: "0 8px 24px rgba(0,0,0,0.14)", padding: 4 }}>
           {actions.map((a) => (
-            <button key={a.key} type="button" role="menuitem" onClick={(e) => { e.stopPropagation(); setOpen(false); a.onRun(); }}
+            <button key={a.key} type="button" role="menuitem" onClick={(e) => { e.stopPropagation(); setOpen(false); buttonRef.current?.focus({ preventScroll: true }); a.onRun(); }}
               style={{ ...G, display: "block", width: "100%", minHeight: 44, padding: "0 12px", border: 0, background: "transparent", textAlign: "left", cursor: "pointer", fontSize: 15, color: a.danger ? T.red : T.ink }}>
               {a.label}
             </button>
@@ -45,7 +63,7 @@ function MenuButton({ actions }) {
  * - seleção: "Cancelar · N selecionados · Concluir".
  * Nunca tem "+" nem avatar (estão na barra de baixo).
  */
-export function MobileTopBar({ config, scrollEl, onBack, menuActions = null, selection = null }) {
+export function MobileTopBar({ config, scrollEl, menuActions = null, selection = null }) {
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
     setScrolled((scrollEl?.scrollTop ?? 0) > COMPACT_AFTER_PX);
@@ -69,10 +87,10 @@ export function MobileTopBar({ config, scrollEl, onBack, menuActions = null, sel
         <button type="button" onClick={stop(selection.onDone)} style={{ ...textButton, justifySelf: "end", fontWeight: 600 }}>Concluir</button>
       </>
     );
-  } else if (config.kind === "inner") {
+  } else if (config.kind === "inner" && config.back) {
     row = (
       <>
-        <button type="button" onClick={stop(() => onBack(config.back.to))}
+        <button type="button" onClick={stop(() => config.back?.run?.())}
           style={{ ...G, display: "inline-flex", alignItems: "center", gap: 6, justifySelf: "start", minWidth: 44, height: TOP_BAR_ROW, padding: "0 8px", border: 0, background: "transparent", cursor: "pointer", fontSize: 17, fontWeight: 500, color: T.ink }}>
           <ChevronLeft size={22} aria-hidden="true" />
           {config.back.label}

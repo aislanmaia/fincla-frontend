@@ -149,13 +149,14 @@ export function DashboardPeriodSelector({
   }, [panelOpen, isMobile, updatePopoverPos]);
 
   useEffect(() => {
-    if (!panelOpen) return;
+    // No celular o Esc é da folha (`BottomSheet`), que fecha com a saída animada.
+    if (!panelOpen || isMobile) return;
     const onKey = (e) => {
       if (e.key === "Escape") setPanelOpen(false);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [panelOpen]);
+  }, [panelOpen, isMobile]);
 
   useEffect(() => {
     // No celular o fundo é o da folha (o toque no puxador não é "fora").

@@ -15,8 +15,8 @@ import { Sidebar } from "./layouts/Sidebar.jsx";
 import { Topbar } from "./layouts/Topbar.jsx";
 import { MobileTopBar } from "./layouts/MobileTopBar.jsx";
 import { BottomTabBar } from "./layouts/BottomTabBar.jsx";
-import { MobileChromeContext, useMobileChromeStore } from "./layouts/mobileChrome.js";
-import { mobileTopConfig } from "./layouts/mobileRoutes.js";
+import { MobileChromeContext, resolveMobileTop, useMobileChromeStore } from "./layouts/mobileChrome.js";
+import { mobileTopConfig, mobileTopMode } from "./layouts/mobileRoutes.js";
 import { useEdgeSwipeBack } from "./layouts/useEdgeSwipeBack.js";
 
 import { MOODS, calcMood } from "./features/moodV4";
@@ -177,9 +177,11 @@ export default function App() {
   const chrome = useMobileChromeStore();
   const [mainEl, setMainEl] = useState(null);
   const topConfig = useMemo(() => mobileTopConfig(pathname), [pathname]);
-  const mobileTop = !isMobile ? null : topConfig.kind === "inner" || selfScrollingScreen || chrome.selection ? "compact" : "large";
-  const goBack = useCallback((to) => navigate({ to }), [navigate]);
-  useEdgeSwipeBack(() => goBack(topConfig.back.to), isMobile && topConfig.kind === "inner");
+  const mobileTop = isMobile ? mobileTopMode(topConfig) : null;
+  const goTo = useCallback((target) => navigate(target.search ? { to: target.to, search: target.search } : { to: target.to }), [navigate]);
+  const topResolved = useMemo(() => resolveMobileTop(topConfig, chrome.top, goTo), [topConfig, chrome.top, goTo]);
+  // O deslizar da borda e o "‹" do topo levam ao MESMO destino: o do voltar que a tela registrou (ou o da rota).
+  useEdgeSwipeBack(() => topResolved.back?.run?.(), isMobile && topConfig.kind === "inner");
 
   const [transactionsListVersion, setTransactionsListVersion] = useState(0);
   const bumpTransactionsList = useCallback(() => {
@@ -647,7 +649,7 @@ export default function App() {
       {isMobile ? null : <Sidebar page={activeSegment} onNav={navTo} user={session.user} />}
       <div style={{ flex:1, display:"flex", flexDirection:"column", overflow:"hidden", position:"relative" }}>
         {isMobile ? (
-          <MobileTopBar config={topConfig} scrollEl={mainEl} onBack={goBack} menuActions={chrome.menu} selection={chrome.selection} />
+          <MobileTopBar config={topResolved} scrollEl={chrome.scroller ?? mainEl} menuActions={chrome.menu} selection={chrome.selection} />
         ) : (
           <Topbar
             onNew={() => (activeSegment === "transactions" && txAccountScope ? openNewTxFromTransactions() : onNewTransaction(calDay))}

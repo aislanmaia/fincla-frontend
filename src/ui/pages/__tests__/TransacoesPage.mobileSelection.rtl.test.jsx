@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 /**
@@ -97,7 +97,7 @@ function Shell({ children }) {
   const chrome = useMobileChromeStore();
   return (
     <MobileChromeContext.Provider value={chrome.api}>
-      <MobileTopBar config={{ kind: "main", title: "Transações" }} scrollEl={null} onBack={vi.fn()} selection={chrome.selection} />
+      <MobileTopBar config={{ kind: "main", title: "Transações" }} scrollEl={chrome.scroller ?? null} selection={chrome.selection} />
       {children}
       <BottomTabBar page="transactions" onNav={vi.fn()} onNew={vi.fn()} selectionActions={chrome.selection?.actions} />
     </MobileChromeContext.Provider>
@@ -111,6 +111,19 @@ const renderMobile = () =>
         organizationId="org-test" transactionsRefreshToken={0} onTransactionsInvalidate={vi.fn()} />
     </Shell>,
   );
+
+describe("<TransacoesPage> no celular — título grande e a rolagem da LISTA", () => {
+  it("a barra compacta fica escondida no topo (o título grande é o da página) e aparece quando a LISTA rola", async () => {
+    renderMobile();
+    const list = await screen.findByTestId("transactions-list-scroll");
+    const bar = screen.getByTestId("mobile-top-bar");
+    expect(bar).toHaveAttribute("data-compact", "false");
+    Object.defineProperty(list, "scrollTop", { value: 120, writable: true, configurable: true });
+    act(() => { list.dispatchEvent(new Event("scroll")); });
+    expect(bar).toHaveAttribute("data-compact", "true");
+    expect(within(bar).getByText("Transações")).toBeInTheDocument();
+  });
+});
 
 describe("<TransacoesPage> no celular — seleção no topo e na barra de baixo", () => {
   it("marcar uma linha põe 'N selecionados' no topo, troca a barra de baixo pelas ações e esconde a barra da página", async () => {

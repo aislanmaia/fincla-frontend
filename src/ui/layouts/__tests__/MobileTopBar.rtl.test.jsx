@@ -19,7 +19,7 @@ const bar = () => screen.getByTestId("mobile-top-bar");
 describe("<MobileTopBar> main screen", () => {
   it("starts hidden (the large title is the page's own) and shows the 44 px compact bar with the title after scrolling", () => {
     const el = scroller();
-    render(<MobileTopBar config={{ kind: "main", title: "Início" }} scrollEl={el} onBack={vi.fn()} />);
+    render(<MobileTopBar config={{ kind: "main", title: "Início" }} scrollEl={el} />);
     expect(bar()).toHaveAttribute("data-compact", "false");
     expect(bar()).toHaveAttribute("aria-hidden", "true");
     scrollTo(el, 80);
@@ -33,7 +33,7 @@ describe("<MobileTopBar> main screen", () => {
   });
 
   it("reserves the 47 px of the device above the bar", () => {
-    render(<MobileTopBar config={{ kind: "main", title: "Início" }} scrollEl={scroller(100)} onBack={vi.fn()} />);
+    render(<MobileTopBar config={{ kind: "main", title: "Início" }} scrollEl={scroller(100)} />);
     // O jsdom descarta `max()`/`env()`; a medida vale no navegador (conferida na captura).
     expect(TOP_SAFE_AREA).toBe("max(47px, env(safe-area-inset-top, 0px))");
     expect(screen.getByTestId("mobile-top-bar-safe")).toBeInTheDocument();
@@ -41,39 +41,39 @@ describe("<MobileTopBar> main screen", () => {
 
   it("tapping the bar scrolls back to the top", () => {
     const el = scroller(300);
-    render(<MobileTopBar config={{ kind: "main", title: "Início" }} scrollEl={el} onBack={vi.fn()} />);
+    render(<MobileTopBar config={{ kind: "main", title: "Início" }} scrollEl={el} />);
     scrollTo(el, 300);
     fireEvent.click(screen.getByTestId("mobile-top-bar-row"));
     expect(el.scrollTo).toHaveBeenCalledWith(expect.objectContaining({ top: 0 }));
   });
 
   it("has no + and no avatar, and no buttons at all on a main screen", () => {
-    render(<MobileTopBar config={{ kind: "main", title: "Início" }} scrollEl={scroller(100)} onBack={vi.fn()} user={{ first_name: "Maria", last_name: "Silva" }} />);
+    render(<MobileTopBar config={{ kind: "main", title: "Início" }} scrollEl={scroller(100)} user={{ first_name: "Maria", last_name: "Silva" }} />);
     expect(screen.queryAllByRole("button")).toEqual([]);
     expect(screen.queryByText("MS")).toBeNull();
   });
 });
 
 describe("<MobileTopBar> inner screen", () => {
-  const config = { kind: "inner", title: "Fatura", back: { label: "Cartões", to: "/cards" } };
+  const run = vi.fn();
+  const config = { kind: "inner", title: "Fatura", back: { label: "Cartões", run } };
 
   it("is compact from the start, with a 44x44 back button named by the screen above and the title in the center", () => {
-    const onBack = vi.fn();
-    render(<MobileTopBar config={config} scrollEl={scroller()} onBack={onBack} />);
+    render(<MobileTopBar config={config} scrollEl={scroller()} />);
     expect(bar()).toHaveAttribute("data-compact", "true");
     const back = screen.getByRole("button", { name: /Cartões/ });
     expect(back.style.height).toBe("44px");
     expect(Number.parseFloat(back.style.minWidth)).toBeGreaterThanOrEqual(44);
     fireEvent.click(back);
-    expect(onBack).toHaveBeenCalledWith("/cards");
+    expect(run).toHaveBeenCalledTimes(1);
     expect(screen.getByText("Fatura")).toBeInTheDocument();
   });
 
   it("shows ⋯ only when the screen registered actions, and each action runs", () => {
     const run = vi.fn();
-    const { rerender } = render(<MobileTopBar config={config} scrollEl={scroller()} onBack={vi.fn()} menuActions={[]} />);
+    const { rerender } = render(<MobileTopBar config={config} scrollEl={scroller()} menuActions={[]} />);
     expect(screen.queryByRole("button", { name: "Mais ações" })).toBeNull();
-    rerender(<MobileTopBar config={config} scrollEl={scroller()} onBack={vi.fn()} menuActions={[{ key: "x", label: "Editar cartão", onRun: run }]} />);
+    rerender(<MobileTopBar config={config} scrollEl={scroller()} menuActions={[{ key: "x", label: "Editar cartão", onRun: run }]} />);
     const more = screen.getByRole("button", { name: "Mais ações" });
     expect(more.style.width).toBe("44px");
     fireEvent.click(more);
@@ -81,8 +81,24 @@ describe("<MobileTopBar> inner screen", () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
+  it("the ⋯ menu: focus enters the first action, Esc and a tap outside close it, and focus returns to ⋯", () => {
+    const actions = [{ key: "a", label: "Editar cartão", onRun: vi.fn() }, { key: "b", label: "Exportar", onRun: vi.fn() }];
+    render(<div><button type="button">fora</button><MobileTopBar config={config} scrollEl={scroller()} menuActions={actions} /></div>);
+    const more = screen.getByRole("button", { name: "Mais ações" });
+    fireEvent.click(more);
+    expect(document.activeElement).toBe(screen.getByRole("menuitem", { name: "Editar cartão" }));
+    fireEvent.keyDown(document, { key: "Escape" });
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(more);
+    fireEvent.click(more);
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByRole("button", { name: "fora" }));
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(document.activeElement).toBe(more);
+  });
+
   it("every control in the bar is at least 44 px", () => {
-    render(<MobileTopBar config={config} scrollEl={scroller()} onBack={vi.fn()} menuActions={[{ key: "x", label: "Editar", onRun: vi.fn() }]} />);
+    render(<MobileTopBar config={config} scrollEl={scroller()} menuActions={[{ key: "x", label: "Editar", onRun: vi.fn() }]} />);
     expect(smallTouchTargets(bar())).toEqual([]);
   });
 });
@@ -91,7 +107,7 @@ describe("<MobileTopBar> selection mode", () => {
   it("shows Cancelar · N selecionados · Concluir, always visible, even on a main screen at the top", () => {
     const onCancel = vi.fn();
     const onDone = vi.fn();
-    render(<MobileTopBar config={{ kind: "main", title: "Transações" }} scrollEl={scroller()} onBack={vi.fn()} selection={{ count: 2, onCancel, onDone }} />);
+    render(<MobileTopBar config={{ kind: "main", title: "Transações" }} scrollEl={scroller()} selection={{ count: 2, onCancel, onDone }} />);
     expect(bar()).toHaveAttribute("data-compact", "true");
     expect(screen.getByText("2 selecionados")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
@@ -101,7 +117,17 @@ describe("<MobileTopBar> selection mode", () => {
   });
 
   it("uses the singular for one", () => {
-    render(<MobileTopBar config={{ kind: "main", title: "Transações" }} scrollEl={scroller()} onBack={vi.fn()} selection={{ count: 1, onCancel: vi.fn(), onDone: vi.fn() }} />);
+    render(<MobileTopBar config={{ kind: "main", title: "Transações" }} scrollEl={scroller()} selection={{ count: 1, onCancel: vi.fn(), onDone: vi.fn() }} />);
     expect(screen.getByText("1 selecionado")).toBeInTheDocument();
+  });
+});
+
+describe("<MobileTopBar> registered pieces", () => {
+  it("the title and the back label come from what the screen registered (card name in the center)", () => {
+    const run = vi.fn();
+    render(<MobileTopBar config={{ kind: "inner", title: "Principal ••4821", back: { label: "Cartões", run } }} scrollEl={scroller()} />);
+    expect(screen.getByText("Principal ••4821")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Cartões/ }));
+    expect(run).toHaveBeenCalledTimes(1);
   });
 });
