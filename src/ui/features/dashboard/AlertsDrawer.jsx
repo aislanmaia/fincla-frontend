@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { BottomSheet } from "../../components/BottomSheet.jsx";
 import { SideDrawer } from "../../components/SideDrawer.jsx";
 import { T } from "../../tokens";
+import { InvoiceDetail } from "./InvoicesCard.jsx";
 import { AdjustBudgetDialog } from "./AdjustBudgetDialog.jsx";
 import { useCategoryBudgetsState } from "./useCategoryBudgets.js";
 import { G, MONEY } from "../../typography";
@@ -361,7 +362,7 @@ function AlertActions({ actions }) {
   );
 }
 
-function AlertDetail({ alert, month, isMobile, actionsReady, onAdjustBudget, onRegisterIncome, onBack, onOpenTransactions, onOpenPeriod, onOpen, budgets }) {
+function AlertDetail({ alert, month, isMobile, actionsReady, onAdjustBudget, onRegisterIncome, onBack, onOpenTransactions, onOpenPeriod, onOpen, budgets, invoiceBody = null }) {
   const actions = alertActions(alert, { onOpenTransactions, onAdjustBudget, onRegisterIncome, onOpenPeriod });
   let body = null;
   let subtitle = null;
@@ -370,6 +371,7 @@ function AlertDetail({ alert, month, isMobile, actionsReady, onAdjustBudget, onR
   else if (alert.type === "spending_above_income") body = <IncomeBody alert={alert} />;
   else if (alert.type === "result_on_track") body = <ResultBody alert={alert} />;
   else if (alert.type === "rhythm") body = <RhythmBody rhythm={alert.rhythm} />;
+  else if (alert.type === "invoice_due") body = invoiceBody;
   else if (alert.type === "positive_budgets") {
     subtitle = "Quanto de cada orçamento já foi usado neste mês";
     body = <BudgetsBody limits={budgets.limits} loaded={budgets.loaded} isMobile={isMobile} onOpenCategory={onOpenTransactions} />;
@@ -413,7 +415,7 @@ function AlertDetail({ alert, month, isMobile, actionsReady, onAdjustBudget, onR
  * detalhes montados no FE ("rhythm", "positive", "ontrack_summary"). `rhythm` = a linha do ritmo do card (entra no
  * nível dela e abre o detalhe do ritmo). `onNewTx` abre o lançamento (a ação "Registrar receita" do aviso de falta de receita).
  */
-export function AlertsDrawer({ response, organizationId = null, alertId, isMobile, rhythm = null, onSelect, onClose, onNav, onNewTx = null }) {
+export function AlertsDrawer({ response, organizationId = null, alertId, isMobile, rhythm = null, onSelect, onClose, onNav, onNewTx = null, invoices = null, todayYmd = "", onInvoicePaidChanged = null }) {
   const alerts = response.alerts;
   // Além dos avisos do servidor, três "detalhes" montados no FE: o ritmo, o positivo e o resumo do Em dia.
   const onTrackItems = alerts.filter((a) => a.level === "on_track");
@@ -421,6 +423,11 @@ export function AlertsDrawer({ response, organizationId = null, alertId, isMobil
   if (!selected && alertId === RHYTHM_ID && rhythm?.detail) selected = { id: RHYTHM_ID, type: "rhythm", level: rhythm.level, parts: rhythm.parts, rhythm };
   else if (!selected && alertId === POSITIVE_ID && positiveHasDetail(response)) selected = { id: POSITIVE_ID, type: "positive_budgets", level: "on_track", parts: [{ text: positiveText(response) }] };
   else if (!selected && alertId === SUMMARY_ID && onTrackItems.length > 0) selected = { id: SUMMARY_ID, type: "ontrack_summary", level: "on_track", parts: onTrackSummary(alerts).slice(0, 1), items: onTrackItems };
+  // Fatura paga AGORA no detalhe: o aviso some da lista, mas o detalhe fica (com "Desfazer pagamento") até a pessoa sair.
+  if (!selected && alertId?.startsWith("invoice-due-")) {
+    const paid = invoices?.entries?.find((e) => `invoice-due-${e.cardId}` === alertId && e.status === "paid");
+    if (paid) selected = { id: alertId, type: "invoice_due", level: "on_track", parts: [{ text: `Fatura do ${paid.shortName} ` }, { text: "paga", bold: true }], invoice: { card_id: paid.cardId } };
+  }
   const month = monthName(response.as_of_date);
   const title = `Avisos de ${month}`;
   const openTransactions = (tagId) => {
@@ -436,6 +443,18 @@ export function AlertsDrawer({ response, organizationId = null, alertId, isMobil
     onClose();
     onNewTx({ tipo: "receita" });
   };
+  // Detalhe do aviso de fatura (#374): o mesmo conteúdo e as mesmas ações do card de faturas.
+  const invoiceEntry = selected?.type === "invoice_due" ? invoices?.entries?.find((e) => e.cardId === selected.invoice.card_id) ?? null : null;
+  const invoiceBody = invoiceEntry ? (
+    <InvoiceDetail
+      entry={invoiceEntry}
+      today={todayYmd}
+      invoices={{ ...invoices, onPaidChanged: onInvoicePaidChanged }}
+      onNav={(target, opts) => { onNav(target, opts); onClose(); }}
+      showAmount
+      bare
+    />
+  ) : null;
   const [adjusting, setAdjusting] = useState(false);
   useEffect(() => { setAdjusting(false); }, [selected?.id]);
   // O botão "Ajustar orçamento" só existe com o orçamento da categoria em mãos (ele grava de ponta a
@@ -452,7 +471,7 @@ export function AlertsDrawer({ response, organizationId = null, alertId, isMobil
   const nav = useRef({ key: viewKey, dir: null });
   if (nav.current.key !== viewKey) nav.current = { key: viewKey, dir: viewKey === "list" ? "back" : "fwd" };
   const content = selected
-    ? <AlertDetail alert={selected} month={month} isMobile={isMobile} actionsReady={actionsReady} onAdjustBudget={canAdjust ? () => setAdjusting(true) : null} onRegisterIncome={onNewTx ? registerIncome : null} onBack={() => onSelect(null)} onOpenTransactions={openTransactions} onOpenPeriod={openPeriod} onOpen={onSelect} budgets={{ limits, loaded }} />
+    ? <AlertDetail alert={selected} month={month} isMobile={isMobile} actionsReady={actionsReady} onAdjustBudget={canAdjust ? () => setAdjusting(true) : null} onRegisterIncome={onNewTx ? registerIncome : null} onBack={() => onSelect(null)} onOpenTransactions={openTransactions} onOpenPeriod={openPeriod} onOpen={onSelect} budgets={{ limits, loaded }} invoiceBody={invoiceBody} />
     : <AlertsList groups={listGroups(response, { rhythm })} onOpen={onSelect} showHint={isMobile} />;
   const wrapped = (
     <div key={viewKey} className="fincla-view" data-testid="alerts-view" data-dir={nav.current.dir ?? undefined} style={{ minHeight: "100%", display: "flex", flexDirection: "column" }}>

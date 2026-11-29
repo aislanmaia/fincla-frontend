@@ -90,7 +90,7 @@ export function dashboardApi(overrides = {}) {
     alertsMode: null,
     ...overrides,
   };
-  const calls = { projection: 0, projectionParams: [], summary: 0, alerts: [], markPaid: [], balanceAt: [] };
+  const calls = { projection: 0, projectionParams: [], summary: 0, alerts: [], markPaid: [], paidDates: [], unmarkPaid: [], balanceAt: [] };
 
   const handlers = [
     http.get("*/v1/organizations/:id", async ({ params }) => {
@@ -183,9 +183,15 @@ export function dashboardApi(overrides = {}) {
     http.get("*/v1/credit-cards/:id/invoices/:year/:month", ({ params }) =>
       HttpResponse.json(state.closedInvoices[params.id]?.[`${params.year}-${String(params.month).padStart(2, "0")}`] ?? null),
     ),
-    http.patch("*/v1/credit-cards/:id/invoices/:year/:month/mark-paid", ({ params }) => {
+    http.patch("*/v1/credit-cards/:id/invoices/:year/:month/mark-paid", async ({ params, request }) => {
       calls.markPaid.push({ cardId: params.id, year: params.year, month: params.month });
-      return HttpResponse.json({ status: "paid" });
+      const body = await request.json().catch(() => ({}));
+      calls.paidDates.push(body?.paid_date ?? null);
+      return HttpResponse.json({ status: "paid", paid_date: body?.paid_date ?? null });
+    }),
+    http.patch("*/v1/credit-cards/:id/invoices/:year/:month/unmark-paid", ({ params }) => {
+      calls.unmarkPaid.push({ cardId: params.id, year: params.year, month: params.month });
+      return HttpResponse.json({ status: "closed", paid_date: null });
     }),
     http.get("*/v1/credit-cards", () => HttpResponse.json(state.cards)),
     http.get("*/v1/goals/reserved", () =>
