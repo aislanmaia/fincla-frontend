@@ -51,7 +51,7 @@ function CardLine({ alertId = null, onOpenAlert, children }) {
  * teclado usa as linhas e o rodapé. Sem avisos o positivo é o conteúdo.
  */
 export function AlertsBlock({ vm, afterLines = null }) {
-  const { organizationId, signals, isMobile, onNav, onNewTx, appliedRange, todayYmd, periodHasToday, pace, exp, paceTone, totalsKnown, fmtAbs, monthlyIncome } = vm;
+  const { organizationId, signals, isMobile, onNav, onNewTx, appliedRange, todayYmd, periodHasToday, pace, exp, paceTone, totalsKnown, fmtAbs, monthlyIncome, baseCode, rhythmSafe } = vm;
   const response = signals?.alertsResponse ?? null;
   const [drawer, setDrawer] = useState({ open: false, alertId: null });
   // Espera as faturas: o aviso de fatura entra na MESMA lista, e mostrar antes "Nada pede atenção hoje"
@@ -68,7 +68,7 @@ export function AlertsBlock({ vm, afterLines = null }) {
   const hidden = actionable.slice(CARD_MAX_LINES);
   const summary = allClear ? null : onTrackSummary(response.alerts);
   // Avisos de hoje: com período encerrado o ritmo do período não entra (só o que é de hoje).
-  const rhythm = rhythmLine({ pace: periodHasToday ? pace : null, spent: exp, tone: paceTone, totalsKnown, fmtAbs, monthlyIncome, range: appliedRange });
+  const rhythm = rhythmLine({ pace: periodHasToday ? pace : null, spent: exp, tone: paceTone, totalsKnown, fmtAbs, monthlyIncome, range: appliedRange, currency: baseCode, series: rhythmSafe });
   // Etiqueta sempre que o período não é o mês corrente em andamento (encerrado, futuro, vários meses).
   const monthKey = (ymd) => String(ymd).slice(0, 7);
   const isCurrentMonthRunning = Boolean(appliedRange?.start && appliedRange?.end)

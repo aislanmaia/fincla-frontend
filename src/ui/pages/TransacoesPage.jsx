@@ -97,7 +97,7 @@ import { BulkActionsToolbar, RowCheckbox, SelectionCount, bulkButton } from "../
 import { BulkMoveDialog } from "../features/transactions/bulkMove/BulkMoveDialog.jsx";
 import { mergeTransferRows, transfersToRows } from "../features/transactions/transferRows.js";
 import { listTransfers } from "../../api/transfers";
-import { buildTransactionsSummaryQuery, transactionsDateRangeFor } from "../data/transactionsAdapter.js";
+import { buildTransactionsSummaryQuery, isUuidString, transactionsDateRangeFor } from "../data/transactionsAdapter.js";
 import {
   filtersToLegacyParams,
   matchesValueRange,
@@ -1997,23 +1997,33 @@ function TransacoesPageBody({
         },
       });
 
+    // O link profundo leva UMA categoria (nome ou id) ou VÁRIAS ids de tag separados por vírgula. Só separa quando TODAS as
+    // partes são ids (um nome pode ter vírgula); parte que não está no catálogo é descartada: nada cru vai para o filtro.
+    const parts = slug.split(",").map((p) => p.trim()).filter(Boolean);
+    const multi = parts.length > 1 && parts.every(isUuidString);
+    if (multi) {
+      if (shouldUseRealData) {
+        if (categoryTagsData.isLoading) return;
+        const known = (categoryTagsData.categories ?? []).map((c) => c.id);
+        const found = parts.filter((id) => known.includes(id));
+        // Nenhuma do link está no catálogo: o link é ignorado (sem filtro de categoria) e a URL é limpa.
+        if (found.length > 0) filter.setCats(found);
+      } else {
+        filter.setCats(parts);
+      }
+      setFiltersOpen(false);
+      strip();
+      return;
+    }
     if (shouldUseRealData) {
       if (categoryTagsData.isLoading) return;
-      if (categoryTagsData.categories?.length) {
-        const byId = categoryTagsData.categories.find((c) => c.id === slug);
-        if (byId) {
-          filter.setCats([byId.id]);
-          setFiltersOpen(false);
-          strip();
-          return;
-        }
-        const byLabel = categoryTagsData.categories.find((c) => c.labelPt === slug);
-        if (byLabel) {
-          filter.setCats([byLabel.id]);
-          setFiltersOpen(false);
-          strip();
-          return;
-        }
+      const list = categoryTagsData.categories ?? [];
+      if (list.length) {
+        const hit = list.find((c) => c.id === slug) ?? list.find((c) => c.labelPt === slug);
+        filter.setCats([hit ? hit.id : slug]);
+        setFiltersOpen(false);
+        strip();
+        return;
       }
     }
     filter.setCats([slug]);

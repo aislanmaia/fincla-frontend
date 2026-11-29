@@ -22,6 +22,12 @@ const ABSENT = "—";
 export const moneyText = (money) => (money && Number.isFinite(num(money)) ? fmtAbs(num(money), money.currency) : ABSENT);
 /** Valor redondo ("R$ 516"): manchetes e números do detalhe. Moeda de 0 casas já sai redonda. */
 export const moneyRound = (money) => (money && Number.isFinite(num(money)) ? fmtAbs(Math.round(num(money)), money.currency).replace(/,0+$/, "") : ABSENT);
+/** Valor redondo COM sinal ("+R$ 340", "−R$ 12"), a partir de um número já na moeda `currency`. */
+export const signedWhole = (value, currency) => (Number.isFinite(value) && currency ? fmtSgn(Math.round(value), currency).replace(/,0+$/, "") : ABSENT);
+/** Valor redondo SEM sinal a partir de um número e da moeda base ("R$ 7.200"). */
+export const wholeIn = (value, currency) => (Number.isFinite(value) && currency ? fmtAbs(Math.round(value), currency).replace(/,0+$/, "") : ABSENT);
+/** Com centavos e com sinal ("+R$ 2.220,00"), de um dinheiro do contrato. */
+export const moneySigned = (money) => (money && Number.isFinite(num(money)) ? fmtSgn(num(money), money.currency) : ABSENT);
 const percentText = (value) => (Number.isFinite(value) ? `${Math.round(value)}%` : ABSENT);
 
 /** "2026-11-20" → { y, m, d } (sem `Date`: nada de fuso). */
@@ -54,6 +60,19 @@ export function baselineText(months) {
   const names = months.map((m) => MONTHS_SHORT[Number(String(m).slice(5, 7)) - 1]).filter(Boolean);
   if (names.length === 0) return "";
   return names.length === 1 ? names[0] : `${names[0]} a ${names[names.length - 1]}`;
+}
+
+/** ["2026-08","2026-09","2026-10"] → "agosto a outubro" (as notas de cálculo escrevem o mês por extenso). */
+export function baselineLongText(months) {
+  if (!months?.length) return "";
+  const names = months.map((m) => MONTHS_LONG[Number(String(m).slice(5, 7)) - 1]).filter(Boolean);
+  if (names.length === 0) return "";
+  return names.length === 1 ? names[0] : `${names[0]} a ${names[names.length - 1]}`;
+}
+
+/** "2026-11-20" → 20. */
+export function dayOfMonth(ymd) {
+  return parseYmd(ymd)?.d ?? null;
 }
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
@@ -213,20 +232,45 @@ export function hiddenText(hiddenAlerts) {
 
 const RHYTHM_LEVEL = { green: "on_track", amber: "attention", red: "urgent" };
 
+/** "2026-04-11" → 30 (dias do mês dessa data); `null` se a data não vale. */
+function daysInMonthOf(ymd) {
+  const p = parseYmd(ymd);
+  return p ? new Date(p.y, p.m, 0).getDate() : null;
+}
+
+/**
+ * Título do detalhe do ritmo (D), pela cor do ritmo. Verde e vermelho falam do FECHAMENTO (renda × previsão); o
+ * âmbar fala do que já aconteceu ("acima do previsto até hoje"). Recorte menor que o mês: "Período", não "Mês".
+ */
+export function rhythmDetailTitle(tone, fullMonth = true) {
+  const subject = fullMonth ? "Mês" : "Período";
+  if (tone === "green") return `${subject} deve fechar dentro da renda`;
+  if (tone === "amber") return "Gasto acima do previsto até hoje";
+  return `${subject} deve fechar acima da renda`;
+}
+
 /**
  * A linha do ritmo ("Gastou R$ X a menos/mais que o previsto até hoje"), primeira da lista.
  * Vem do ritmo da tela (não do endpoint) e a etiqueta segue o TOM DO RITMO. Sem renda ou sem
- * valores, `null`: a linha não aparece.
+ * valores, `null`: a linha não aparece. `currency` = a moeda base da organização (os números do
+ * detalhe nunca assumem "R$").
  */
-export function rhythmLine({ pace, spent, tone, totalsKnown, fmtAbs: fmt, monthlyIncome = null, range = null }) {
+export function rhythmLine({ pace, spent, tone, totalsKnown, fmtAbs: fmt, monthlyIncome = null, range = null, currency = null, series = null }) {
   if (!pace || !totalsKnown || !tone || !Number.isFinite(pace.diff) || !Number.isFinite(spent)) return null;
   // A diferença já arredondada por `periodRhythm`: a frase do topo, a cor e esta linha leem o mesmo número.
   const diff = pace.diff;
+  const monthDays = range?.start ? daysInMonthOf(range.start) : null;
+  const fullMonth = monthDays === null || pace.periodDays === monthDays;
   return {
     level: RHYTHM_LEVEL[tone],
     id: RHYTHM_ID,
     // Os números do detalhe vêm do MESMO `pace` que a barra "da sua renda" usa: nada é recalculado.
-    detail: { spent, expected: pace.expected, diff, points: pace.points, monthlyIncome, elapsedDays: pace.elapsedDays, periodDays: pace.periodDays, range },
+    detail: {
+      spent, expected: pace.expected, diff, points: pace.points, monthlyIncome, periodIncome: pace.periodIncome,
+      elapsedDays: pace.elapsedDays, periodDays: pace.periodDays, range, currency, tone, fullMonth, series,
+    },
+    // O título de 20 px do detalhe (D) é outro texto: a linha do card só diz quanto passou do previsto.
+    detailParts: [{ text: rhythmDetailTitle(tone, fullMonth) }],
     parts: [
       { text: "Gastou " },
       { text: fmt(Math.abs(diff)).replace(/,0+$/, ""), bold: true },
