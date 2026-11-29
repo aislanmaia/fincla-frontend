@@ -112,4 +112,12 @@ describe("<Sidebar>", () => {
     expect(screen.getByText("Solo Dev")).toBeInTheDocument();
     expect(screen.queryByTestId("sidebar-plan-badge")).not.toBeInTheDocument();
   });
+
+  it("o bloco da logo tem 64px, a mesma altura da barra global, com borda embaixo", () => {
+    render(<Sidebar page="dashboard" onNav={vi.fn()} isMobile={false} user={_user([])} />);
+    const block = screen.getByAltText("Fincla").parentElement.parentElement;
+    expect(block.style.height).toBe("64px");
+    expect(block.style.boxSizing).toBe("border-box");
+    expect(block.style.borderBottom).toContain("1px solid");
+  });
 });
