@@ -16,7 +16,13 @@ function open(response) {
 const ATT = { id: "a2", level: "attention", type: "budget_near_limit", category: { tag_id: "t2", name: "Lazer" }, budget: { limit: { amount: "600", currency: "BRL" }, spent: { amount: "516", currency: "BRL" }, remaining: { amount: "84", currency: "BRL" }, over_by: null, usage_percent: 86, days_remaining: 10, per_day: { amount: "8", currency: "BRL" } } };
 const RESULT = { id: "r1", level: "on_track", type: "result_on_track", result: { income: { amount: "6500", currency: "BRL" }, expenses: { amount: "4420", currency: "BRL" }, result: { amount: "2080", currency: "BRL" } } };
 const NO_INCOME = { id: "no_income", level: "urgent", type: "no_income", category: null, budget: null };
-const BOM = { level: "on_track", parts: [{ text: "Gastou " }, { text: "R$ 613", bold: true }, { text: " a menos que o previsto até hoje" }] };
+const BOM = {
+  id: "rhythm",
+  level: "on_track",
+  parts: [{ text: "Gastou " }, { text: "R$ 613", bold: true }, { text: " a menos que o previsto até hoje" }],
+  detail: { spent: 1387, expected: 2000, diff: -613, points: -15.325, monthlyIncome: 4000, elapsedDays: 15, periodDays: 30, range: { start: "2026-04-01", end: "2026-04-30" } },
+};
+const CATS = { id: "c1", level: "on_track", type: "categories_on_track", on_track_baseline_months: [], on_track_categories: [] };
 const norm = (el) => el.textContent.replace(/\s+/g, " ").trim();
 
 function mount(response, props = {}) {
@@ -27,10 +33,9 @@ function mount(response, props = {}) {
 }
 
 describe("AlertsDrawer — lista (F-22, F-28)", () => {
-  it("o Em dia aparece sempre: com só um Urgente vem 'Em dia · 0' e nunca afirma que nada pede atenção", () => {
+  it("sem nada em dia o grupo Em dia não aparece; e nunca afirma que nada pede atenção", () => {
     mount({ as_of_date: "2026-04-15", counts: { urgent: 1, attention: 0, on_track: 0 }, highest_budget_usage_percent: 40, alerts: [URGENT] });
-    expect(screen.getByTestId("alerts-group-on_track")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { level: 3, name: "Em dia · 0" })).toBeInTheDocument();
+    expect(screen.queryByTestId("alerts-group-on_track")).toBeNull();
     expect(screen.queryByText("Nada pede atenção hoje")).toBeNull();
     expect(screen.queryByText(/abaixo de 70%/)).toBeNull();
   });
@@ -54,8 +59,15 @@ describe("AlertsDrawer — lista (F-22, F-28)", () => {
   it("só as linhas que têm detalhe são tocáveis (sem botão sem função)", () => {
     mount({ as_of_date: "2026-04-15", counts: { urgent: 0, attention: 0, on_track: 1 }, highest_budget_usage_percent: 55, alerts: [RESULT] }, { rhythm: BOM });
     const rows = screen.getAllByTestId("alerts-row");
-    expect(rows.map((r) => r.getAttribute("role"))).toEqual([null, null, "button"]);
-    expect(rows.map((r) => within(r).queryByRole("img", { hidden: true }) !== null || r.querySelector("svg") !== null)).toEqual([false, false, true]);
+    expect(rows.map((r) => r.getAttribute("role"))).toEqual(["button", "button", "button"]);
+    expect(rows.every((r) => r.querySelector("svg") !== null)).toBe(true);
+  });
+
+  it("o positivo neutro ('Nada pede atenção hoje') não tem detalhe: a linha não é tocável", () => {
+    mount({ as_of_date: "2026-04-15", counts: { urgent: 0, attention: 0, on_track: 0 }, highest_budget_usage_percent: null, alerts: [] });
+    const row = screen.getByTestId("alerts-row");
+    expect(row).not.toHaveAttribute("role");
+    expect(row.querySelector("svg")).toBeNull();
   });
 
   it("linhas tocáveis respondem ao toque e ao hover (P7: classe fincla-press)", () => {
@@ -148,5 +160,50 @@ describe("AlertsDrawer — positivo da lista", () => {
   it("sem Urgente nem Atenção, mostra o positivo", () => {
     open({ as_of_date: "2026-04-15", counts: { urgent: 0, attention: 0, on_track: 0 }, highest_budget_usage_percent: null, alerts: [] });
     expect(screen.getByText("Nada pede atenção hoje")).toBeInTheDocument();
+  });
+});
+
+
+describe("AlertsDrawer — detalhe do ritmo", () => {
+  const response = { as_of_date: "2026-04-15", period_start: "2026-04-01", period_end: "2026-04-30", counts: { urgent: 0, attention: 0, on_track: 1 }, highest_budget_usage_percent: null, alerts: [RESULT] };
+
+  it("mostra gasto, previsto e diferença (blocos do orçamento), os pontos da renda e a renda do perfil", () => {
+    mount(response, { alertId: "rhythm", rhythm: BOM });
+    const detail = screen.getByTestId("alert-detail");
+    expect(within(detail).getByRole("heading", { level: 3 })).toHaveTextContent("Gastou R$ 613 a menos que o previsto até hoje");
+    expect(within(detail).getByTestId("alert-spent")).toHaveTextContent("R$ 1.387");
+    expect(within(detail).getByTestId("alert-expected")).toHaveTextContent("R$ 2.000");
+    expect(within(detail).getByTestId("alert-diff")).toHaveTextContent("−R$ 613");
+    expect(within(detail).getByTestId("alert-rhythm-points")).toHaveTextContent("15,3 pontos da sua renda");
+    expect(within(detail).getByTestId("alert-rhythm-income")).toHaveTextContent("Renda do seu perfil: R$ 4.000 por mês");
+    expect(within(detail).getByTestId("alert-rhythm-formula")).toHaveTextContent("renda × dias passados ÷ dias do mês (dia 15 de 30)");
+  });
+
+  it("a ação 'Ver lançamentos do período' abre Transações no período do card e fecha a gaveta", () => {
+    const { onNav, onClose } = mount(response, { alertId: "rhythm", rhythm: BOM });
+    fireEvent.click(screen.getByRole("button", { name: "Ver lançamentos do período" }));
+    expect(onNav).toHaveBeenCalledWith("transactions", { txFrom: "2026-04-01", txTo: "2026-04-30" });
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("gasto acima do previsto mostra '+' e a diferença na cor do tom", () => {
+    const over = { ...BOM, level: "attention", parts: [{ text: "Gastou R$ 100 a mais que o previsto até hoje" }], detail: { ...BOM.detail, spent: 2100, diff: 100, points: 2.5 } };
+    mount(response, { alertId: "rhythm", rhythm: over });
+    expect(screen.getByTestId("alert-diff")).toHaveTextContent("+R$ 100");
+    expect(screen.getByTestId("alert-rhythm-points")).toHaveTextContent("2,5 pontos da sua renda");
+  });
+});
+
+describe("AlertsDrawer — resumo do Em dia mostra os itens", () => {
+  const response = { as_of_date: "2026-04-15", counts: { urgent: 0, attention: 1, on_track: 2 }, alerts: [ATT, RESULT, CATS] };
+
+  it("'2 pontos em dia' abre a lista dos itens, e tocar num abre o detalhe dele", () => {
+    const { onSelect } = mount(response, { alertId: "ontrack_summary" });
+    const detail = screen.getByTestId("alert-detail");
+    expect(within(detail).getByRole("heading", { level: 3 })).toHaveTextContent("2 pontos em dia");
+    const rows = within(detail).getAllByTestId("alert-summary-item");
+    expect(rows.map(norm)).toEqual(["Resultado do mês +R$ 2.080", "0 categorias no nível de sempre"]);
+    fireEvent.click(rows[0]);
+    expect(onSelect).toHaveBeenCalledWith("r1");
   });
 });

@@ -11,8 +11,14 @@ import {
   LEVEL_CHIP,
   alertHeadline,
   baselineText,
+  RHYTHM_ID,
+  POSITIVE_ID,
+  SUMMARY_ID,
   listGroups,
   monthName,
+  onTrackSummary,
+  positiveHasDetail,
+  positiveText,
   moneyRound,
   moneyText,
   shortDate,
@@ -224,13 +230,103 @@ function OnTrackBody({ alert, isMobile, onOpenCategory }) {
   );
 }
 
+const wholeMoney = (value, currency) => moneyRound({ amount: String(value), currency: currency ?? "BRL" });
+const pointsText = (points) => `${Math.abs(points).toFixed(1).replace(".", ",")} pontos da sua renda`;
+
+/** Ritmo: gasto até hoje × previsto até hoje (os blocos do orçamento), a diferença e a renda do perfil. */
+function RhythmBody({ rhythm }) {
+  const d = rhythm.detail;
+  if (!d) return null;
+  const tone = BALANCE_TONES[LEVEL_TONE[rhythm.level]];
+  const sign = d.diff < 0 ? "−" : d.diff > 0 ? "+" : "";
+  const pct = d.expected > 0 ? Math.max(0, Math.min(100, (d.spent / d.expected) * 100)) : 0;
+  return (
+    <>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 8 }}>
+        <Figure label="Gasto até hoje" value={wholeMoney(d.spent)} testId="alert-spent" />
+        <Figure label="Previsto até hoje" value={wholeMoney(d.expected)} testId="alert-expected" />
+        <Figure label={d.diff > 0 ? "A mais" : "A menos"} value={`${sign}${wholeMoney(Math.abs(d.diff))}`} color={tone.strong} testId="alert-diff" />
+      </div>
+      <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+        <div style={{ height: 10, borderRadius: 999, background: T.grayLight }}>
+          <div style={{ width: `${pct}%`, height: "100%", borderRadius: 999, background: tone.dot }} />
+        </div>
+        <div data-testid="alert-rhythm-points" style={{ ...G, fontSize: 12, color: T.inkGhost }}>
+          {Number.isFinite(d.points) ? `${d.points < 0 ? "Abaixo" : "Acima"} do previsto: ${pointsText(d.points)}` : null}
+        </div>
+      </div>
+      {Number.isFinite(d.monthlyIncome) ? (
+        <div data-testid="alert-rhythm-income" style={{ ...G, fontSize: 13, color: T.inkMid }}>
+          Renda do seu perfil: {wholeMoney(d.monthlyIncome)} por mês
+        </div>
+      ) : null}
+      <div data-testid="alert-rhythm-formula" style={{ ...G, fontSize: 12, color: T.inkGhost }}>
+        Previsto até hoje = renda × dias passados ÷ dias do mês (dia {d.elapsedDays} de {d.periodDays})
+      </div>
+    </>
+  );
+}
+
+/** "Todos os orçamentos abaixo de 70%": cada orçamento com o % usado; tocar abre os lançamentos dele. */
+function BudgetsBody({ limits, loaded, isMobile, onOpenCategory }) {
+  const rows = [...limits.entries()]
+    .map(([tagId, b]) => ({ tagId, ...b }))
+    .filter((b) => Number.isFinite(b.usagePercent))
+    .sort((a, b) => b.usagePercent - a.usagePercent);
+  if (loaded && rows.length === 0) return null;
+  return (
+    <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+      {rows.map((b) => (
+        <li key={b.tagId} style={{ borderTop: `1px solid ${T.grayLight}` }}>
+          <button
+            type="button"
+            data-testid="alert-budget-usage"
+            onClick={() => onOpenCategory(b.tagId)}
+            style={{ ...G, display: "flex", width: "100%", alignItems: "center", justifyContent: "space-between", gap: 10, padding: "8px 0", minHeight: isMobile ? 44 : undefined, border: "none", background: "none", cursor: "pointer", fontSize: 14, color: T.ink, textAlign: "left" }}
+          >
+            <span>{b.name}</span>
+            <span>
+              <b style={{ ...MONEY }}>{Math.round(b.usagePercent)}%</b>
+              {b.spent !== null ? <span style={{ color: T.inkGhost }}> · {wholeMoney(b.spent, b.currency)} de {wholeMoney(b.amount, b.currency)}</span> : null}
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/** Resumo do Em dia no card ("2 pontos em dia: …"): lista os itens; tocar num abre o detalhe dele. */
+function SummaryBody({ items, onOpen }) {
+  return (
+    <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+      {items.map((alert) => (
+        <li key={alert.id} style={{ borderTop: `1px solid ${T.grayLight}` }}>
+          <button
+            type="button"
+            data-testid="alert-summary-item"
+            onClick={() => onOpen(alert.id)}
+            style={{ ...G, display: "flex", width: "100%", alignItems: "center", gap: 10, padding: "12px 0", minHeight: 44, border: "none", background: "none", cursor: "pointer", fontSize: 14, color: T.ink, textAlign: "left" }}
+          >
+            <span style={{ flex: 1 }}><Headline alert={alert} /></span>
+            <ChevronRight size={16} color={T.inkGhost} aria-hidden />
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * Ações do detalhe de um aviso: um ARRAY, para entrarem mais botões sem mudar o desenho
  * ("Ajustar orçamento" #377, "Ignorar este mês" #379, "Avisar se passar de R$ X por dia" #380).
  * Cada item: `{ key, label, variant: "primary" | "secondary", onRun }`; a ordem do array é a da tela.
  */
-export function alertActions(alert, { onOpenTransactions, onAdjustBudget = null, onRegisterIncome = null }) {
+export function alertActions(alert, { onOpenTransactions, onAdjustBudget = null, onRegisterIncome = null, onOpenPeriod = null }) {
   const actions = [];
+  if (onOpenPeriod && alert.type === "rhythm") {
+    actions.push({ key: "period-transactions", label: "Ver lançamentos do período", variant: "primary", onRun: onOpenPeriod });
+  }
   if (onRegisterIncome && alert.type === "no_income") {
     actions.push({ key: "register-income", label: "Registrar receita", variant: "primary", onRun: onRegisterIncome });
   }
@@ -268,14 +364,19 @@ function AlertActions({ actions }) {
   );
 }
 
-function AlertDetail({ alert, month, isMobile, actionsReady, onAdjustBudget, onRegisterIncome, onBack, onOpenTransactions }) {
-  const actions = alertActions(alert, { onOpenTransactions, onAdjustBudget, onRegisterIncome });
+function AlertDetail({ alert, month, isMobile, actionsReady, onAdjustBudget, onRegisterIncome, onBack, onOpenTransactions, onOpenPeriod, onOpen, budgets }) {
+  const actions = alertActions(alert, { onOpenTransactions, onAdjustBudget, onRegisterIncome, onOpenPeriod });
   let body = null;
   let subtitle = null;
   if (alert.type === "budget_exceeded" || alert.type === "budget_near_limit") body = <BudgetBody alert={alert} />;
   else if (alert.type === "category_above_average") body = <TrendBody alert={alert} />;
   else if (alert.type === "spending_above_income") body = <IncomeBody alert={alert} />;
   else if (alert.type === "result_on_track") body = <ResultBody alert={alert} />;
+  else if (alert.type === "rhythm") body = <RhythmBody rhythm={alert.rhythm} />;
+  else if (alert.type === "positive_budgets") {
+    subtitle = "Quanto de cada orçamento já foi usado neste mês";
+    body = <BudgetsBody limits={budgets.limits} loaded={budgets.loaded} isMobile={isMobile} onOpenCategory={onOpenTransactions} />;
+  } else if (alert.type === "ontrack_summary") body = <SummaryBody items={alert.items} onOpen={onOpen} />;
   else if (alert.type === "categories_on_track") {
     const base = baselineText(alert.on_track_baseline_months);
     subtitle = `Gasto de ${month} até hoje${base ? ` · média de ${base}` : ""}`;
@@ -293,7 +394,7 @@ function AlertDetail({ alert, month, isMobile, actionsReady, onAdjustBudget, onR
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <LevelChip level={alert.level} wide />
         <h3 style={{ ...G, margin: 0, fontSize: 20, fontWeight: 700, color: T.ink }}>
-          <Headline alert={alert} fontSize={20} />
+          <Headline alert={alert} parts={alert.parts ?? null} fontSize={20} />
         </h3>
         {subtitle ? <span style={{ ...G, fontSize: 13, color: T.inkLight }}>{subtitle}</span> : null}
       </div>
@@ -316,11 +417,21 @@ function AlertDetail({ alert, month, isMobile, actionsReady, onAdjustBudget, onR
  */
 export function AlertsDrawer({ response, organizationId = null, alertId, isMobile, rhythm = null, onSelect, onClose, onNav, onNewTx = null }) {
   const alerts = response.alerts;
-  const selected = alertId ? alerts.find((a) => a.id === alertId) ?? null : null;
+  // Além dos avisos do servidor, três "detalhes" montados no FE: o ritmo, o positivo e o resumo do Em dia.
+  const onTrackItems = alerts.filter((a) => a.level === "on_track");
+  let selected = alertId ? alerts.find((a) => a.id === alertId) ?? null : null;
+  if (!selected && alertId === RHYTHM_ID && rhythm?.detail) selected = { id: RHYTHM_ID, type: "rhythm", level: rhythm.level, parts: rhythm.parts, rhythm };
+  else if (!selected && alertId === POSITIVE_ID && positiveHasDetail(response)) selected = { id: POSITIVE_ID, type: "positive_budgets", level: "on_track", parts: [{ text: positiveText(response) }] };
+  else if (!selected && alertId === SUMMARY_ID && onTrackItems.length > 0) selected = { id: SUMMARY_ID, type: "ontrack_summary", level: "on_track", parts: onTrackSummary(alerts).slice(0, 1), items: onTrackItems };
   const month = monthName(response.as_of_date);
   const title = `Avisos de ${month}`;
   const openTransactions = (tagId) => {
     onNav("transactions", transactionsNavOpts(response, tagId));
+    onClose();
+  };
+  const openPeriod = () => {
+    const range = rhythm?.detail?.range;
+    onNav("transactions", { txFrom: range?.start ?? response.period_start, txTo: range?.end ?? response.period_end });
     onClose();
   };
   const registerIncome = () => {
@@ -332,7 +443,7 @@ export function AlertsDrawer({ response, organizationId = null, alertId, isMobil
   // O botão "Ajustar orçamento" só existe com o orçamento da categoria em mãos (ele grava de ponta a
   // ponta); as ações esperam essa leitura terminar para entrarem todas de uma vez, na ordem da prancha.
   const isBudgetAlert = Boolean(selected) && (selected.type === "budget_exceeded" || selected.type === "budget_near_limit") && Boolean(selected.category);
-  const { limits, loaded } = useCategoryBudgetsState({ organizationId, enabled: Boolean(organizationId) && isBudgetAlert, today: String(response.as_of_date ?? "").slice(0, 10) || undefined });
+  const { limits, loaded } = useCategoryBudgetsState({ organizationId, enabled: Boolean(organizationId) && (isBudgetAlert || selected?.type === "positive_budgets"), today: String(response.as_of_date ?? "").slice(0, 10) || undefined });
   const budgetRef = isBudgetAlert ? limits.get(String(selected.category.tag_id)) ?? null : null;
   const canAdjust = Boolean(budgetRef?.id);
   const actionsReady = !isBudgetAlert || !organizationId || loaded;
@@ -343,7 +454,7 @@ export function AlertsDrawer({ response, organizationId = null, alertId, isMobil
   const nav = useRef({ key: viewKey, dir: null });
   if (nav.current.key !== viewKey) nav.current = { key: viewKey, dir: viewKey === "list" ? "back" : "fwd" };
   const content = selected
-    ? <AlertDetail alert={selected} month={month} isMobile={isMobile} actionsReady={actionsReady} onAdjustBudget={canAdjust ? () => setAdjusting(true) : null} onRegisterIncome={onNewTx ? registerIncome : null} onBack={() => onSelect(null)} onOpenTransactions={openTransactions} />
+    ? <AlertDetail alert={selected} month={month} isMobile={isMobile} actionsReady={actionsReady} onAdjustBudget={canAdjust ? () => setAdjusting(true) : null} onRegisterIncome={onNewTx ? registerIncome : null} onBack={() => onSelect(null)} onOpenTransactions={openTransactions} onOpenPeriod={openPeriod} onOpen={onSelect} budgets={{ limits, loaded }} />
     : <AlertsList groups={listGroups(response, { rhythm })} onOpen={onSelect} showHint={isMobile} />;
   const wrapped = (
     <div key={viewKey} className="fincla-view" data-testid="alerts-view" data-dir={nav.current.dir ?? undefined} style={{ minHeight: "100%", display: "flex", flexDirection: "column" }}>

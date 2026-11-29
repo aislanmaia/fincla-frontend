@@ -9,7 +9,11 @@ import {
   hiddenText,
   isAllClear,
   onTrackSummary,
+  POSITIVE_ID,
+  positiveHasDetail,
   positiveText,
+  RHYTHM_ID,
+  SUMMARY_ID,
   rhythmLine,
   todayLabel,
 } from "./overviewAlertsView.js";
@@ -33,12 +37,12 @@ function CardLine({ alertId = null, onOpenAlert, children }) {
 /**
  * Avisos de hoje DENTRO do card principal (coluna da direita, abaixo da barra da renda):
  * a linha do ritmo primeiro, depois até 3 de Urgente/Atenção na ordem do servidor e UMA linha
- * resumo do "Em dia". O bloco inteiro é clicável: "Ver detalhes" / "Ver todos os avisos" e o resto do bloco
- * abrem a LISTA completa (Urgente, Atenção e Em dia); tocar numa linha de aviso abre o detalhe dela na
- * mesma gaveta. Sem avisos o positivo é o conteúdo.
+ * resumo do "Em dia". O bloco inteiro é clicável: com UMA linha só abre o detalhe dela (decisão 18), com 2 ou
+ * mais abre a LISTA completa. Toda linha é tocável e abre o próprio detalhe na mesma gaveta (as "Bom" também).
+ * Sem avisos o positivo é o conteúdo.
  */
 export function AlertsBlock({ vm }) {
-  const { organizationId, signals, isMobile, onNav, onNewTx, appliedRange, todayYmd, periodHasToday, pace, exp, paceTone, totalsKnown, fmtAbs } = vm;
+  const { organizationId, signals, isMobile, onNav, onNewTx, appliedRange, todayYmd, periodHasToday, pace, exp, paceTone, totalsKnown, fmtAbs, monthlyIncome } = vm;
   const response = signals?.alertsResponse ?? null;
   const [drawer, setDrawer] = useState({ open: false, alertId: null });
   if (!response) return null;
@@ -49,7 +53,7 @@ export function AlertsBlock({ vm }) {
   const hidden = actionable.slice(CARD_MAX_LINES);
   const summary = allClear ? null : onTrackSummary(response.alerts);
   // Avisos de hoje: com período encerrado o ritmo do período não entra (só o que é de hoje).
-  const rhythm = rhythmLine({ pace: periodHasToday ? pace : null, spent: exp, tone: paceTone, totalsKnown, fmtAbs });
+  const rhythm = rhythmLine({ pace: periodHasToday ? pace : null, spent: exp, tone: paceTone, totalsKnown, fmtAbs, monthlyIncome, range: appliedRange });
   // Etiqueta sempre que o período não é o mês corrente em andamento (encerrado, futuro, vários meses).
   const monthKey = (ymd) => String(ymd).slice(0, 7);
   const isCurrentMonthRunning = Boolean(appliedRange?.start && appliedRange?.end)
@@ -59,6 +63,17 @@ export function AlertsBlock({ vm }) {
   const periodEnded = Boolean(appliedRange?.end) && !isCurrentMonthRunning;
 
   const open = (alertId = null) => setDrawer({ open: true, alertId });
+  // As linhas do card, na ordem da tela, cada uma com o detalhe que abre (`null` = não tem detalhe).
+  // Decisão 18: com UMA linha só (contando as "Bom"), o card e "Ver detalhes" abrem direto o detalhe dela;
+  // com 2 ou mais, abrem a lista.
+  const lineIds = [
+    ...(rhythm ? [RHYTHM_ID] : []),
+    ...(allClear ? [positiveHasDetail(response) ? POSITIVE_ID : null] : []),
+    ...shown.map((a) => a.id),
+    ...(summary ? [SUMMARY_ID] : []),
+  ];
+  const single = lineIds.length === 1;
+  const openCard = () => open(single ? lineIds[0] : null);
 
   return (
     <>
@@ -66,8 +81,8 @@ export function AlertsBlock({ vm }) {
         data-testid="alerts-card"
         role="button"
         tabIndex={0}
-        onClick={() => open()}
-        onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(); } }}
+        onClick={openCard}
+        onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openCard(); } }}
         style={{ display: "flex", flexDirection: "column", gap: 6, cursor: "pointer", minWidth: 0 }}
       >
         {periodEnded ? (
@@ -79,13 +94,13 @@ export function AlertsBlock({ vm }) {
         ) : null}
         <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
           {rhythm ? (
-            <CardLine onOpenAlert={open}>
+            <CardLine alertId={RHYTHM_ID} onOpenAlert={open}>
               <LevelChip level={rhythm.level} />
               <Headline parts={rhythm.parts} />
             </CardLine>
           ) : null}
           {allClear ? (
-            <CardLine onOpenAlert={open}>
+            <CardLine alertId={positiveHasDetail(response) ? POSITIVE_ID : null} onOpenAlert={open}>
               <LevelChip level="on_track" />
               <span data-testid="alerts-positive" style={{ ...G, fontSize: 14, color: T.ink }}>{positiveText(response)}</span>
             </CardLine>
@@ -97,7 +112,7 @@ export function AlertsBlock({ vm }) {
             </CardLine>
           ))}
           {summary ? (
-            <CardLine onOpenAlert={open}>
+            <CardLine alertId={SUMMARY_ID} onOpenAlert={open}>
               <LevelChip level="on_track" />
               <Headline parts={summary} />
             </CardLine>
@@ -106,7 +121,7 @@ export function AlertsBlock({ vm }) {
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
           <span data-testid="alerts-more" style={{ ...G, fontSize: 12, color: T.inkLight }}>{hiddenText(hidden)}</span>
           <span style={{ ...G, display: "inline-flex", alignItems: "center", gap: 2, fontSize: 13, fontWeight: 600, color: T.blue }}>
-            {actionable.length >= 2 ? "Ver todos os avisos" : "Ver detalhes"} <ChevronRight size={14} aria-hidden />
+            {single ? "Ver detalhes" : "Ver todos os avisos"} <ChevronRight size={14} aria-hidden />
           </span>
         </div>
       </div>
