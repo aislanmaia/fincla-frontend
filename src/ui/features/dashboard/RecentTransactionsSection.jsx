@@ -17,7 +17,7 @@ export function RecentTransactionsSection({ vm }) {
   const phase = useSkeletonGate(status === "loading", "recent");
   const skeleton = status === "loading" || phase === "blank" || phase === "skeleton";
   const shapeRows = useMemo(() => readShape(vm.shapeOrgId ?? organizationId).recentRows, [vm.shapeOrgId, organizationId]);  useEffect(() => {
-    if (organizationId && { skeleton }) writeShape(organizationId, { recentRows: recentTransactions.length });
+    if (organizationId && !skeleton && status === "ready") writeShape(organizationId, { recentRows: recentTransactions.length });
   }, [organizationId, skeleton, status, recentTransactions.length]);
   const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? organizationId, `recent${isMobile ? "-m" : ""}`, { skeleton, hidden: phase === "blank" });
   const rowPad = isMobile ? "10px 14px" : "12px 20px";
@@ -25,7 +25,7 @@ export function RecentTransactionsSection({ vm }) {
     <Card
       data-testid={skeleton ? "recent-transactions-skeleton" : "recent-transactions"}
       aria-busy={skeleton || vm.isRefreshing ? "true" : undefined}
-      style={{ overflow: "hidden", ...vm.dimStyle, minHeight: skeleton ? minHeight : undefined }}
+      style={{ overflow: "hidden", minWidth: 0, ...vm.dimStyle, minHeight: skeleton ? minHeight : undefined }}
     >
       {sentinel}
       <div style={{ padding: "16px 20px 12px", display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: `1px solid ${T.border}` }}>
@@ -62,8 +62,9 @@ export function RecentTransactionsSection({ vm }) {
           onSecondary={() => onNav("transactions")}
         />
       ) : (
-        recentTransactions.map((t, i) => (
-          <div key={t.id} data-testid="recent-tx-row" className={phase === "enter" ? "fincla-data-in" : undefined} style={{ display: "flex", alignItems: "center", gap: isMobile ? 8 : 12, padding: isMobile ? "10px 14px" : "12px 20px", borderBottom: i < recentTransactions.length - 1 ? `1px solid ${T.border}` : "none", transition: "background 0.1s" }} onMouseEnter={(e) => (e.currentTarget.style.background = T.surfaceHov)} onMouseLeave={(e) => (e.currentTarget.style.background = "")}>
+        <div className={phase === "enter" ? "fincla-data-in" : undefined}>
+        {recentTransactions.map((t, i) => (
+          <div key={t.id} data-testid="recent-tx-row" style={{ display: "flex", alignItems: "center", gap: isMobile ? 8 : 12, padding: isMobile ? "10px 14px" : "12px 20px", borderBottom: i < recentTransactions.length - 1 ? `1px solid ${T.border}` : "none", transition: "background 0.1s" }} onMouseEnter={(e) => (e.currentTarget.style.background = T.surfaceHov)} onMouseLeave={(e) => (e.currentTarget.style.background = "")}>
             <div
               data-testid="recent-tx-badge"
               aria-hidden="true"
@@ -84,7 +85,8 @@ export function RecentTransactionsSection({ vm }) {
               {fmtRowSgn(t.val, t.currency)}
             </div>
           </div>
-        ))
+        ))}
+        </div>
       )}
     </Card>
   );

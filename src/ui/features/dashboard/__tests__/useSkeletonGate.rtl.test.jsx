@@ -50,6 +50,10 @@ describe("formato guardado", () => {
     spy.mockRestore();
   });
 
+  it("o padrão da 1ª visita é próximo do que a maioria das contas tem (3 linhas de aviso, frase e botão de ação)", () => {
+    expect(DEFAULT_SHAPE).toMatchObject({ alertLines: 3, hasStatement: true, hasAction: true });
+  });
+
   it("guarda por organização e ignora lixo", () => {
     localStorage.clear();
     writeShape("o1", { recentRows: 3, hasStatement: true });

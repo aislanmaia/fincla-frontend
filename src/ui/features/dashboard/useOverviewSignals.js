@@ -6,7 +6,7 @@ import { BUDGETS_CHANGED_EVENT } from "../../../api/budgets";
 import { readSignalsCache, writeSignalsCache } from "./dashboardCache.js";
 
 const NOT_LOADED = { alerts: false, incomeToday: false, dueInvoice: false };
-const EMPTY = { budgetAlert: null, alertsResponse: null, incomeToday: null, dueInvoice: null, loaded: NOT_LOADED };
+const EMPTY = { orgId: null, budgetAlert: null, alertsResponse: null, incomeToday: null, dueInvoice: null, loaded: NOT_LOADED };
 
 /**
  * Os sinais "de hoje" que escolhem a frase do topo da Visão Geral. São independentes
@@ -24,7 +24,7 @@ const EMPTY = { budgetAlert: null, alertsResponse: null, incomeToday: null, dueI
  */
 export function useOverviewSignals({ organizationId, enabled = true, today, refreshKey = 0 }) {
   const [state, setState] = useState(() => {
-    const cached = enabled && organizationId && today ? readSignalsCache(organizationId, today) : null;
+    const cached = enabled && organizationId && today ? readSignalsCache(organizationId, today, refreshKey) : null;
     return cached ?? EMPTY;
   });
   const [version, setVersion] = useState(0);
@@ -43,7 +43,7 @@ export function useOverviewSignals({ organizationId, enabled = true, today, refr
     const key = `${organizationId}|${today}`;
     if (keyRef.current !== key) {
       keyRef.current = key;
-      setState(readSignalsCache(organizationId, today) ?? EMPTY);
+      setState(readSignalsCache(organizationId, today, refreshKey) ?? EMPTY);
     }
     let cancelled = false;
 
@@ -89,16 +89,16 @@ export function useOverviewSignals({ organizationId, enabled = true, today, refr
 
     // Cada sinal entra na tela quando chega: a fatura (3 leituras por cartão) não segura os avisos.
     readAlerts().then(
-      (res) => !cancelled && setState((s) => ({ ...s, budgetAlert: pickBudgetNearLimit(res), alertsResponse: res, loaded: { ...s.loaded, alerts: true } })),
-      () => !cancelled && setState((s) => ({ ...s, budgetAlert: null, alertsResponse: null, loaded: { ...s.loaded, alerts: true } })),
+      (res) => !cancelled && setState((s) => ({ ...s, orgId: organizationId, budgetAlert: pickBudgetNearLimit(res), alertsResponse: res, loaded: { ...s.loaded, alerts: true } })),
+      () => !cancelled && setState((s) => ({ ...s, orgId: organizationId, budgetAlert: null, alertsResponse: null, loaded: { ...s.loaded, alerts: true } })),
     );
     readIncomeToday().then(
-      (v) => !cancelled && setState((s) => ({ ...s, incomeToday: v, loaded: { ...s.loaded, incomeToday: true } })),
-      () => !cancelled && setState((s) => ({ ...s, incomeToday: null, loaded: { ...s.loaded, incomeToday: true } })),
+      (v) => !cancelled && setState((s) => ({ ...s, orgId: organizationId, incomeToday: v, loaded: { ...s.loaded, incomeToday: true } })),
+      () => !cancelled && setState((s) => ({ ...s, orgId: organizationId, incomeToday: null, loaded: { ...s.loaded, incomeToday: true } })),
     );
     readDueInvoice().then(
-      (v) => !cancelled && setState((s) => ({ ...s, dueInvoice: v, loaded: { ...s.loaded, dueInvoice: true } })),
-      () => !cancelled && setState((s) => ({ ...s, dueInvoice: null, loaded: { ...s.loaded, dueInvoice: true } })),
+      (v) => !cancelled && setState((s) => ({ ...s, orgId: organizationId, dueInvoice: v, loaded: { ...s.loaded, dueInvoice: true } })),
+      () => !cancelled && setState((s) => ({ ...s, orgId: organizationId, dueInvoice: null, loaded: { ...s.loaded, dueInvoice: true } })),
     );
     return () => {
       cancelled = true;
@@ -108,9 +108,9 @@ export function useOverviewSignals({ organizationId, enabled = true, today, refr
   // Tudo que chegou vira o "ao voltar" desta organização e deste dia.
   useEffect(() => {
     if (organizationId && today && state.loaded.alerts && state.loaded.incomeToday && state.loaded.dueInvoice) {
-      writeSignalsCache(organizationId, today, state);
+      writeSignalsCache(organizationId, today, state, refreshKey, state.orgId);
     }
-  }, [state, organizationId, today]);
+  }, [state, organizationId, today, refreshKey]);
 
   // Um limite mudou (ex.: "Ajustar orçamento" no aviso): os avisos de hoje são relidos.
   useEffect(() => {

@@ -134,7 +134,7 @@ export function WhereItWentSection({ vm }) {
   const appliedRange = labelRange ?? selectedRange;
   const [detailsOpen, setDetailsOpen] = useState(false);
   const currentMonth = isCurrentCalendarMonth(appliedRange);
-  const { limits, loaded: limitsLoaded } = useCategoryBudgetsState({ organizationId, enabled: Boolean(apiDataEnabled) && currentMonth });
+  const { limits, loaded: limitsLoaded } = useCategoryBudgetsState({ organizationId, enabled: Boolean(apiDataEnabled) && currentMonth, token: vm.transactionsRefreshToken });
   // Só sai do esqueleto com os limites na mão (ou quando não se aplicam): "de R$ 500,00" não entra depois.
   const baseStatus = vm.sections?.where ?? "ready";
   const status = baseStatus === "ready" && currentMonth && apiDataEnabled && !limitsLoaded ? "loading" : baseStatus;
@@ -143,7 +143,7 @@ export function WhereItWentSection({ vm }) {
   const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? organizationId, `where${isMobile ? "-m" : ""}`, { skeleton, hidden: phase === "blank" });
   const shapeRows = useMemo(() => readShape(vm.shapeOrgId ?? organizationId).whereRows, [vm.shapeOrgId, organizationId]);  const visibleCount = Math.min(categoryData.length, CARD_ROWS);
   useEffect(() => {
-    if (organizationId && { skeleton }) writeShape(organizationId, { whereRows: visibleCount });
+    if (organizationId && !skeleton && status === "ready") writeShape(organizationId, { whereRows: visibleCount });
   }, [organizationId, skeleton, status, visibleCount]);
   const total = useMemo(() => sumCategories(categoryData), [categoryData]);
   const shareOf = (c) => (total && total.value > 0 && c.value != null ? c.value / total.value : null);
@@ -166,7 +166,7 @@ export function WhereItWentSection({ vm }) {
     <Card
       data-testid={skeleton ? "where-it-went-skeleton" : "where-it-went"}
       aria-busy={skeleton ? "true" : undefined}
-      style={{ padding: isMobile ? "16px 18px" : "20px 22px", display: "flex", flexDirection: "column", gap: isMobile ? 12 : 14, borderRadius: 16, minHeight: skeleton ? minHeight : undefined }}
+      style={{ padding: isMobile ? "16px 18px" : "20px 22px", display: "flex", flexDirection: "column", gap: isMobile ? 12 : 14, borderRadius: 16, minWidth: 0, minHeight: skeleton ? minHeight : undefined }}
     >
       {sentinel}
       <div data-testid="where-header" style={{ ...G, display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>

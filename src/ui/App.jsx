@@ -11,12 +11,14 @@ import { AnimStyles } from "./animations";
 import { DashboardBootShell } from "./layouts/DashboardBootShell.jsx";
 import { G, S } from "./typography";
 
-import { PageEnter } from "./components/primitives";
 import { Sidebar } from "./layouts/Sidebar.jsx";
 import { Topbar } from "./layouts/Topbar.jsx";
 
 import { MOODS, calcMood } from "./features/moodV4";
 import { MiniChecklist, StatePanelV4 } from "./features/shellExtras.jsx";
+import { shouldShowFirstSteps } from "./features/onboarding/firstStepsVisibility.js";
+import { shouldShowBootShell } from "./layouts/bootRoute.js";
+import { BootAwarePageEnter } from "./layouts/BootAwarePageEnter.jsx";
 
 import { useSession } from "./features/auth/useSession.js";
 import { parseAuthEntryUrl, stripAuthEntryQueryAndHash } from "./features/auth/authEntryUrl.js";
@@ -103,6 +105,11 @@ function todayIsoDate() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+/** Para onde "/" levou da última vez (a casca da Visão Geral não aparece para quem cai na área do consultor). */
+function readLastHome() {
+  try { return window.localStorage.getItem("fincla_last_home"); } catch { return null; }
+}
+
 export default function App() {
   const session = useSession();
   const mockDataEnabled = import.meta.env.VITE_ENABLE_UI_MOCKS === "true";
@@ -115,6 +122,12 @@ export default function App() {
     }),
   });
   useFinclaDocumentTitle(pathname);
+  useEffect(() => {
+    try {
+      if (pathname.startsWith("/dashboard")) window.localStorage.setItem("fincla_last_home", "dashboard");
+      else if (pathname.startsWith("/consultant")) window.localStorage.setItem("fincla_last_home", "consultant");
+    } catch { /* sem storage */ }
+  }, [pathname]);
   useLayoutEffect(() => {
     document.querySelector("[data-fincla-main-scroll]")?.scrollTo?.(0, 0);
   }, [pathname]);
@@ -514,7 +527,7 @@ export default function App() {
   if (pathname === "/checkout") return <CheckoutPage search={searchStr} session={session} />;
 
   // Visão Geral: a casca do app com o esqueleto da página no lugar da tela de sessão (só esta rota).
-  if (session.isBootstrapping && activeSegment === "dashboard" && hasStoredToken()) return <DashboardBootShell isMobile={isMobile} />;
+  if (session.isBootstrapping && shouldShowBootShell({ pathname, hasToken: hasStoredToken(), lastHome: readLastHome() })) return <DashboardBootShell isMobile={isMobile} />;
 
   if (session.isBootstrapping) return (
     <>
@@ -694,7 +707,7 @@ export default function App() {
                 aria-label="Dispensar aviso">✕</button>
             </div>
           )}
-          {activeSegment === "dashboard" && onboardingData && !checklistDismissed && (
+          {shouldShowFirstSteps({ activeSegment, onboardingData, dismissed: checklistDismissed, probe: firstStepsLive }) && (
             <MiniChecklist
               onboardingData={onboardingData}
               completedTx={completedTx}
@@ -703,7 +716,7 @@ export default function App() {
               onNav={(dest) => { if (dest === "_nova_transacao") { openTxModal(); } else { navTo(dest); } }}
             />
           )}
-          <ErrorBoundary key={finclaMainOutletRemountKey(pathname)}><PageEnter key={finclaMainOutletRemountKey(pathname)} fill={selfScrollingScreen} fillMin={fillsHeight}><Outlet /></PageEnter></ErrorBoundary>
+          <ErrorBoundary key={finclaMainOutletRemountKey(pathname)}><BootAwarePageEnter key={finclaMainOutletRemountKey(pathname)} fill={selfScrollingScreen} fillMin={fillsHeight}><Outlet /></BootAwarePageEnter></ErrorBoundary>
         </div>
       </div>
       <NovaTransacaoModal open={txModalOpen} onClose={closeTxModal} onTransactionSaved={bumpTransactionsList} novaRecorrencia={novaRecorrenciaModal} preConfig={modalPreConfig} isMobile={isMobile} organizationId={session.activeOrgId} dataMode={dataMode} />

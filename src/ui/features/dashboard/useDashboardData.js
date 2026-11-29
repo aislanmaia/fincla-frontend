@@ -51,6 +51,10 @@ const EMPTY_STATE = {
   /** Dados vindos do cache da última visita, sendo atualizados em silêncio (não esmaece). */
   silent: false,
   parts: partsOf("loading"),
+  /** Organização de onde vieram os dados em tela (nunca se mostra nem se guarda dado de outra). */
+  orgId: null,
+  /** Moeda base em que o snapshot do cache foi lido. */
+  snapshotCurrency: null,
   /** Intervalo a que os dados EM TELA pertencem (durante um carregamento é o anterior). */
   dataRange: null,
   error: "",
@@ -655,14 +659,27 @@ const DATA_KEYS = [
   "recurringSummary", "recurringInPeriod", "dataRange",
 ];
 
-function initialState(organizationId, enabled, dateStart, dateEnd) {
+function initialState(organizationId, enabled, dateStart, dateEnd, refreshKey, baseCurrency) {
   if (!enabled || !organizationId || !dateStart || !dateEnd) return EMPTY_STATE;
   const cached = readDashboardCache(organizationId, dateStart, dateEnd);
   if (cached) {
-    return { ...EMPTY_STATE, ...cached, parts: partsOf("ready"), isLoading: true, hasLoaded: true, silent: true };
+    // Dado de antes de uma transação salva (token diferente) ou de outra moeda base NÃO é "atual": aparece
+    // esmaecido e com aria-busy, como qualquer recarga, e não em silêncio.
+    const sameToken = cached.token === refreshKey;
+    const sameCurrency = !(baseCurrency && cached.currency && baseCurrency !== cached.currency);
+    return {
+      ...EMPTY_STATE,
+      ...cached.fields,
+      orgId: organizationId,
+      parts: partsOf("ready"),
+      isLoading: true,
+      hasLoaded: true,
+      silent: sameToken && sameCurrency,
+      snapshotCurrency: cached.currency ?? null,
+    };
   }
   // O primeiro quadro já é "carregando": o efeito só roda depois dele.
-  return { ...EMPTY_STATE, isLoading: true };
+  return { ...EMPTY_STATE, orgId: organizationId, isLoading: true };
 }
 
 export function useDashboardData({
@@ -672,8 +689,10 @@ export function useDashboardData({
   dateEnd,
   /** Bumped by the app after any transaction is saved, so the cards never show the state from before it. */
   refreshKey = 0,
+  /** Moeda base lida agora (`null` = ainda não chegou). Diferente da do cache = o cache é de outra moeda. */
+  baseCurrency = null,
 }) {
-  const [state, setState] = useState(() => initialState(organizationId, enabled, dateStart, dateEnd));
+  const [state, setState] = useState(() => initialState(organizationId, enabled, dateStart, dateEnd, refreshKey, baseCurrency));
   const [fetchTick, setFetchTick] = useState(0);
   const autoRetryTimeoutRef = useRef(null);
   const orgRef = useRef(organizationId);
@@ -705,7 +724,7 @@ export function useDashboardData({
     orgRef.current = organizationId;
 
     setState((current) => {
-      const base = orgChanged ? EMPTY_STATE : current;
+      const base = orgChanged || current.orgId !== organizationId ? { ...EMPTY_STATE, orgId: organizationId } : current;
       const sameRange = base.dataRange?.start === start && base.dataRange?.end === end;
       return {
         ...base,
@@ -797,6 +816,7 @@ export function useDashboardData({
         acc.summaryFailed = true;
         setState({
           ...EMPTY_STATE,
+          orgId: organizationId,
           hasLoaded: true,
           error: formatDashboardApiError(reason),
           parts: partsOf("error"),
@@ -813,7 +833,8 @@ export function useDashboardData({
       setState((s) => ({ ...s, parts: { ...s.parts, ...Object.fromEntries(keys.map((k) => [k, status])) } }));
 
     const loadTransactions = (retry = false) => {
-      if (retry) mark(["transactions", "categories"], "loading");
+      // Categorias que falharam por conta própria continuam em erro (não voltam a "carregando" sem ninguém buscá-las).
+      if (retry) mark(acc.catsFailed ? ["transactions"] : ["transactions", "categories"], "loading");
       return fetchWithRetry(() =>
         fetchAllTransactionsPages({
           organization_id: organizationId,
@@ -827,8 +848,8 @@ export function useDashboardData({
           const rawTx = res.data ?? [];
           acc.rawTx = rawTx;
           const { patch, partPatch } = derive();
-          // Se as categorias já falharam por conta própria, o erro delas continua.
-          if (acc.catsFailed) delete partPatch.categories;
+          // Se as categorias já falharam por conta própria, o erro delas continua: nunca "pronto" sem elas.
+          if (acc.catsFailed) partPatch.categories = "error";
           apply({ transactions: rawTx.slice(0, 5).map(mapTransaction), ...patch }, { transactions: "ready", ...partPatch });
         })
         .catch(() => apply({}, { transactions: "error", categories: "error" }))
@@ -902,21 +923,40 @@ export function useDashboardData({
     };
   }, [enabled, organizationId, fetchTick, refreshKey, dateStart, dateEnd]);
 
-  // Última leitura completa e sem falha vira o "ao voltar" desta organização e período.
+  // Última leitura completa e sem falha vira o "ao voltar" desta organização e período — gravada com a
+  // organização de onde ela veio, com a versão (token) e a moeda base em que foi lida.
   useEffect(() => {
     if (state.isLoading || state.error || !state.dataRange || !organizationId) return;
+    if (state.orgId !== organizationId) return;
     if (!PART_KEYS.every((k) => state.parts[k] === "ready")) return;
-    const snapshot = {};
-    for (const k of DATA_KEYS) snapshot[k] = state[k];
-    writeDashboardCache(organizationId, state.dataRange.start, state.dataRange.end, snapshot);
-  }, [state, organizationId]);
+    const fields = {};
+    for (const k of DATA_KEYS) fields[k] = state[k];
+    writeDashboardCache(
+      organizationId,
+      state.dataRange.start,
+      state.dataRange.end,
+      { fields, token: refreshKey, currency: baseCurrency ?? state.snapshotCurrency },
+      state.orgId,
+    );
+  }, [state, organizationId, refreshKey, baseCurrency]);
+
+  // A moeda base chegou e é outra que a do cache: o que está na tela é de outra moeda — vira "recarregando".
+  useEffect(() => {
+    if (state.silent && baseCurrency && state.snapshotCurrency && baseCurrency !== state.snapshotCurrency) {
+      setState((s) => ({ ...s, silent: false }));
+    }
+  }, [state.silent, state.snapshotCurrency, baseCurrency]);
+
+  // Troca de organização sem desmontar: no quadro da troca o estado ainda é o da anterior. Nada dela passa adiante.
+  const foreign = Boolean(enabled && organizationId && state.orgId !== organizationId);
+  const view = foreign ? { ...EMPTY_STATE, orgId: organizationId, isLoading: true } : state;
 
   const hasRealData = useMemo(() => {
-    return Boolean(state.summary);
-  }, [state.summary]);
+    return Boolean(view.summary);
+  }, [view.summary]);
 
   return {
-    ...state,
+    ...view,
     hasRealData,
     refetch,
     refetchPart,

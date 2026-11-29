@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Card } from "../../components/primitives";
-import { SkelPhase, SkelText } from "../../components/Skeleton.jsx";
+import { SkelBlock, SkelPhase, SkelText } from "../../components/Skeleton.jsx";
 import { fmtAbs as fmtAbsIn, fmtSgn as fmtSgnIn } from "../../formatters.js";
 import { UNKNOWN_MONEY } from "../../money/useBaseCurrencyMoney.js";
 import { GoalReserveBreakdown } from "../goals/GoalReserveBreakdown.jsx";
@@ -312,6 +312,11 @@ export function MainCard({ vm }) {
     if (el) writeHeight(shapeOrg, reserveKey, Math.round(el.getBoundingClientRect().height) + 10);
     else if (reserve === null || reserve === undefined) writeHeight(shapeOrg, reserveKey, 0);
   });
+  const orgForShape = vm.organizationId;
+  const hasAction = Boolean(isMobile && statement?.action);
+  useEffect(() => {
+    if (orgForShape && isMobile && !overviewGate.skeleton) writeShape(orgForShape, { hasAction });
+  }, [orgForShape, isMobile, overviewGate.skeleton, hasAction]);
   const anySkeleton = overviewGate.skeleton || balanceGate.skeleton || statsGate.skeleton || alertsGate.skeleton;
   const { sentinel, minHeight } = useSectionHeight(vm.shapeOrgId ?? vm.organizationId, `main${isMobile ? "-m" : ""}`, { skeleton: anySkeleton, hidden: [overviewGate, balanceGate, statsGate, alertsGate].every((g) => !g.skeleton || g.phase === "blank") });
   const gradient = tone === "neutral" || overviewGate.skeleton ? T.surface : `radial-gradient(120% 160% at 0% 0%, ${colors.gradient} 0%, ${T.surface} 55%)`;
@@ -384,6 +389,11 @@ export function MainCard({ vm }) {
         <AlertsBlock vm={vm} />
         {/* No celular a frase do topo some e a ação do estado vem para cá, logo abaixo dos
             avisos (o aviso que ela resolve). */}
+        {isMobile && overviewGate.skeleton && readShape(vm.shapeOrgId ?? vm.organizationId).hasAction ? (
+          <SkelPhase.Provider value={overviewGate.phase}>
+            <div data-testid="overview-mobile-action-skeleton" aria-hidden="true"><SkelBlock height={44} radius={8} /></div>
+          </SkelPhase.Provider>
+        ) : null}
         {isMobile && !overviewGate.skeleton && statement?.action ? (
           <div data-testid="overview-mobile-action" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <StatementAction action={statement.action} tone={tone} onRun={run} pending={pending} fullWidth />

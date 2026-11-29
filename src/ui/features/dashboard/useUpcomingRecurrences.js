@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { getRecurringProjection } from "../../../api/recurringSeries";
 import { buildUpcomingRows, upcomingWindow } from "./upcomingWindow.js";
+import { readCachedUpcoming, writeCachedUpcoming } from "./dashboardCache.js";
+import { writeShape } from "./dashboardShape.js";
 
 /**
  * Despesas recorrentes dos próximos 14 dias, direto da projeção (todas as ocorrências da
@@ -13,7 +15,11 @@ import { buildUpcomingRows, upcomingWindow } from "./upcomingWindow.js";
  */
 export function useUpcomingRecurrences({ organizationId, refreshKey = 0 }) {
   // `org` junto: linhas de outra organização nunca aparecem enquanto as novas não chegam.
-  const [state, setState] = useState({ org: null, status: "loading", rows: [] });
+  const [state, setState] = useState(() => {
+    // Ao voltar à tela valem as linhas da última leitura (do mesmo dia e da mesma versão) até a nova chegar.
+    const cached = organizationId ? readCachedUpcoming(organizationId, upcomingWindow().today, refreshKey) : null;
+    return cached ? { org: organizationId, status: "ready", rows: cached } : { org: null, status: "loading", rows: [] };
+  });
   const [tick, setTick] = useState(0);
   const today = upcomingWindow().today;
   useEffect(() => {
@@ -26,7 +32,12 @@ export function useUpcomingRecurrences({ organizationId, refreshKey = 0 }) {
     // Janela da API: desde hoje (ela só devolve o que é depois de hoje); o corte em amanhã é nosso.
     getRecurringProjection(organizationId, window.today, window.end)
       .then((res) => {
-        if (!cancelled) setState({ org: organizationId, status: "ready", rows: buildUpcomingRows(res.items, window) });
+        if (cancelled) return;
+        const rows = buildUpcomingRows(res.items, window);
+        setState({ org: organizationId, status: "ready", rows });
+        writeCachedUpcoming(organizationId, window.today, rows, refreshKey, organizationId);
+        // O formato da próxima visita (só com a leitura feita: erro não grava "0 linhas").
+        writeShape(organizationId, { upcomingRows: rows.length });
       })
       .catch(() => {
         if (cancelled) return;

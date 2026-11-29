@@ -153,16 +153,17 @@ export function useDashboardModel({
     dateStart: appliedRange.start,
     dateEnd: appliedRange.end,
     refreshKey: transactionsRefreshToken,
+    baseCurrency: liveMoney.status === "ready" ? liveMoney.currency : null,
   });
   // O que está reservado nas metas sai do que dá para gastar (Owner, 2026-11-05).
   const liveReserved = useReservedSummaryState({ organizationId, enabled: apiDataEnabled, refreshKey: transactionsRefreshToken });
   // Ao voltar à tela vale a reserva da última leitura (ou a certeza de que não havia) até a nova chegar.
-  const cachedReserved = apiDataEnabled && !liveReserved.loaded ? readCachedReserved(organizationId) : undefined;
+  const cachedReserved = apiDataEnabled && !liveReserved.loaded ? readCachedReserved(organizationId, transactionsRefreshToken) : undefined;
   const reservedSummary = cachedReserved !== undefined ? cachedReserved : liveReserved.data;
   const reservedLoaded = liveReserved.loaded || cachedReserved !== undefined;
   useEffect(() => {
-    if (apiDataEnabled && liveReserved.loaded) writeCachedReserved(organizationId, liveReserved.data);
-  }, [apiDataEnabled, organizationId, liveReserved.loaded, liveReserved.data]);
+    if (apiDataEnabled && liveReserved.loaded) writeCachedReserved(organizationId, liveReserved.data, transactionsRefreshToken, liveReserved.orgId);
+  }, [apiDataEnabled, organizationId, liveReserved.loaded, liveReserved.data, liveReserved.orgId, transactionsRefreshToken]);
   const reserve = useMemo(
     () => reserveView(dashboardData.balanceSummary, reservedSummary?.summary, reservedSummary?.includedAccountIds),
     [dashboardData.balanceSummary, reservedSummary],
@@ -383,14 +384,14 @@ export function useDashboardModel({
     refreshKey: transactionsRefreshToken,
   });
   // Ao voltar à tela as contas da última leitura valem até a nova chegar (o saldo não vira esqueleto).
-  const cachedAccounts = apiDataEnabled && !liveAccounts.hasLoaded ? readCachedAccounts(organizationId) : null;
+  const cachedAccounts = apiDataEnabled && !liveAccounts.hasLoaded ? readCachedAccounts(organizationId, transactionsRefreshToken) : null;
   const accountsData = useMemo(
     () => (cachedAccounts ? { ...liveAccounts, hasLoaded: true, accounts: cachedAccounts } : liveAccounts),
     [cachedAccounts, liveAccounts],
   );
   useEffect(() => {
-    if (apiDataEnabled && liveAccounts.hasLoaded && !liveAccounts.error) writeCachedAccounts(organizationId, liveAccounts.accounts);
-  }, [apiDataEnabled, organizationId, liveAccounts.hasLoaded, liveAccounts.error, liveAccounts.accounts]);
+    if (apiDataEnabled && liveAccounts.hasLoaded && !liveAccounts.error) writeCachedAccounts(organizationId, liveAccounts.accounts, transactionsRefreshToken, liveAccounts.loadedOrgId);
+  }, [apiDataEnabled, organizationId, liveAccounts.hasLoaded, liveAccounts.error, liveAccounts.accounts, liveAccounts.loadedOrgId, transactionsRefreshToken]);
 
   /**
    * Saldo total = soma das contas que entram no total (sem cartões), POR MOEDA — duas moedas

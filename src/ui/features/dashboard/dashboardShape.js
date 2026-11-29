@@ -5,11 +5,13 @@
  */
 export const DEFAULT_SHAPE = Object.freeze({
   accounts: 1,
-  alertLines: 2,
+  alertLines: 3,
   whereRows: 5,
   recentRows: 5,
   upcomingRows: 2,
   hasStatement: true,
+  /** No celular o botão de ação do estado entra no fim do card (44 px + vão). */
+  hasAction: true,
 });
 
 const keyFor = (orgId) => `fincla:vg-shape:${orgId}`;
@@ -48,27 +50,69 @@ export function writeShape(orgId, patch) {
 // ── Altura final de cada seção ────────────────────────────────────────────────────────────────
 // Linhas que quebram em duas dependem do texto e não dá para adivinhá-las num esqueleto: a altura
 // que a seção teve na última visita (nesta largura de tela) vira o `minHeight` do esqueleto.
+// Chave `nome:largura`. Por organização guardam-se só as 5 últimas larguras; o JSON é lido uma vez e
+// fica em memória (escrever grava junto no storage).
 const heightKey = (orgId) => `fincla:vg-h:${orgId}`;
+const MAX_WIDTHS = 5;
 /** Largura da tela arredondada a 10 px: outra largura, outras quebras de linha, outra altura. */
 export const widthBucket = () => (typeof window === "undefined" ? 0 : Math.round(window.innerWidth / 10) * 10);
 
+/** orgId -> { w: [larguras, a mais recente primeiro], h: { "nome:largura": px } } */
+const heightsMemory = new Map();
+
+function loadHeights(orgId) {
+  let m = heightsMemory.get(orgId);
+  if (m) return m;
+  m = { w: [], h: {} };
+  try {
+    const raw = JSON.parse(window.localStorage.getItem(heightKey(orgId)) || "null");
+    if (raw && typeof raw === "object" && raw.h && typeof raw.h === "object") {
+      m = { w: Array.isArray(raw.w) ? raw.w.filter(Number.isFinite).slice(0, MAX_WIDTHS) : [], h: raw.h };
+    }
+  } catch {
+    /* sem storage: começa vazio */
+  }
+  heightsMemory.set(orgId, m);
+  return m;
+}
+
 export function readHeight(orgId, key) {
   if (!orgId) return 0;
-  try {
-    const v = JSON.parse(window.localStorage.getItem(heightKey(orgId)) || "{}")?.[key];
-    return Number.isFinite(v) && v > 0 && v < 5000 ? v : 0;
-  } catch {
-    return 0;
-  }
+  const v = loadHeights(orgId).h[key];
+  return Number.isFinite(v) && v > 0 && v < 5000 ? v : 0;
 }
 
 export function writeHeight(orgId, key, px) {
   if (!orgId || !(px >= 0)) return;
+  const m = loadHeights(orgId);
+  if (m.h[key] === px) return;
+  m.h[key] = px;
+  const width = Number(String(key).split(":").pop());
+  if (Number.isFinite(width)) {
+    m.w = [width, ...m.w.filter((x) => x !== width)];
+    for (const old of m.w.slice(MAX_WIDTHS)) {
+      for (const k of Object.keys(m.h)) if (Number(k.split(":").pop()) === old) delete m.h[k];
+    }
+    m.w = m.w.slice(0, MAX_WIDTHS);
+  }
   try {
-    const all = JSON.parse(window.localStorage.getItem(heightKey(orgId)) || "{}") || {};
-    if (all[key] === px) return;
-    window.localStorage.setItem(heightKey(orgId), JSON.stringify({ ...all, [key]: px }));
+    window.localStorage.setItem(heightKey(orgId), JSON.stringify(m));
   } catch {
     /* sem storage: o esqueleto fica com a medida natural */
+  }
+}
+
+/** Logout: esquece formato e alturas de todas as organizações (memória e storage). */
+export function clearShapeStorage() {
+  heightsMemory.clear();
+  try {
+    const keys = [];
+    for (let i = 0; i < window.localStorage.length; i += 1) {
+      const k = window.localStorage.key(i);
+      if (k && (k.startsWith("fincla:vg-h:") || k.startsWith("fincla:vg-shape:"))) keys.push(k);
+    }
+    for (const k of keys) window.localStorage.removeItem(k);
+  } catch {
+    /* sem storage */
   }
 }

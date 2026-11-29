@@ -9,11 +9,11 @@ import { G, S, NUM } from "../typography";
  * pode encolher. Sem isso ele cresce com o conteúdo, e uma tela que quer ser
  * autocontida no viewport nunca consegue: a altura vaza por aqui.
  */
-export function PageEnter({ children, fill = false, fillMin = false }) {
+export function PageEnter({ children, fill = false, fillMin = false, instant = false }) {
   return (
     <div
       style={{
-        animation: "fadeIn 0.18s ease both",
+        animation: instant ? "none" : "fadeIn 0.18s ease both",
         ...(fill
           ? { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }
           : fillMin

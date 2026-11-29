@@ -18,10 +18,12 @@ export function useReservedSummary(args) {
 export function useReservedSummaryState({ organizationId, enabled = true, refreshKey = 0 }) {
   const [data, setData] = useState(null);
   const [loaded, setLoaded] = useState(false);
+  const [orgId, setOrgId] = useState(null);
   useEffect(() => {
     if (!enabled || !organizationId) {
       setData(null);
       setLoaded(false);
+      setOrgId(null);
       return undefined;
     }
     let cancelled = false;
@@ -31,9 +33,10 @@ export function useReservedSummaryState({ organizationId, enabled = true, refres
         const included = new Set((accounts || []).filter((a) => a.include_in_total !== false).map((a) => a.id));
         setData({ summary, includedAccountIds: included });
         setLoaded(true);
+        setOrgId(organizationId);
       })
-      .catch(() => { if (!cancelled) { setData(null); setLoaded(true); } });
+      .catch(() => { if (!cancelled) { setData(null); setLoaded(true); setOrgId(organizationId); } });
     return () => { cancelled = true; };
   }, [organizationId, enabled, refreshKey]);
-  return { data, loaded };
+  return { data, loaded, orgId };
 }

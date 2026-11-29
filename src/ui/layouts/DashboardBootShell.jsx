@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { AnimStyles } from "../animations";
 import { FinclaPageContext } from "../routing/finclaPageContext.jsx";
 import { T } from "../tokens";
@@ -7,6 +7,7 @@ import { DashboardPage } from "../pages/DashboardPage.jsx";
 import { Sidebar } from "./Sidebar.jsx";
 import { Topbar } from "./Topbar.jsx";
 import { mainScrollStyle } from "./mainScroll.js";
+import { markBootHandoff } from "./bootRoute.js";
 
 const noop = () => {};
 
@@ -16,6 +17,10 @@ const noop = () => {};
  * "Carregando sua sessão" e do branco inicial. Não sabe quem é a pessoa (sem nome, sem avatar) e não navega.
  */
 export function DashboardBootShell({ isMobile }) {
+  // Quando ela sair, o app que a substitui não repete o fade de entrada da página.
+  useEffect(() => {
+    markBootHandoff();
+  }, []);
   return (
     <>
       <AnimStyles />

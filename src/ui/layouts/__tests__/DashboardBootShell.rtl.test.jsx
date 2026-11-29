@@ -28,7 +28,7 @@ describe("casca da sessão na Visão Geral", () => {
     expect(screen.getByTestId("alerts-skeleton")).toBeTruthy();
     expect(screen.getByTestId("where-it-went-skeleton")).toBeTruthy();
     expect(screen.getByTestId("recent-transactions-skeleton")).toBeTruthy();
-    expect(screen.getByTestId("upcoming-debits-skeleton")).toBeTruthy();
+    expect(screen.getByTestId("upcoming-14-days-skeleton")).toBeTruthy();
     expect(screen.getByTestId("rhythm-skeleton")).toBeTruthy();
   });
 
@@ -54,6 +54,8 @@ describe("casca da sessão na Visão Geral", () => {
   it("no celular não há sidebar fixa, e o esqueleto continua", () => {
     render(<DashboardBootShell isMobile />);
     expect(screen.queryByRole("button", { name: /Relatórios/ })).toBeNull();
+    // o botão de ação do estado entra no fim do card: o esqueleto já reserva a linha dele (era +48 px na 1ª visita)
+    expect(screen.getByTestId("overview-mobile-action-skeleton")).toBeTruthy();
     expect(screen.getByTestId("where-it-went-skeleton")).toBeTruthy();
   });
 });

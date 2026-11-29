@@ -9,6 +9,7 @@ import { RecentTransactionsSection } from "../features/dashboard/RecentTransacti
 import { InvoicesSection } from "../features/dashboard/InvoicesSection.jsx";
 import { UpcomingCard } from "../features/dashboard/UpcomingCard.jsx";
 import { useUpcomingRecurrences } from "../features/dashboard/useUpcomingRecurrences.js";
+import { readShape } from "../features/dashboard/dashboardShape.js";
 import { DashboardEmptyState } from "../features/dashboard/DashboardEmptyState.jsx";
 
 /** `true` só depois de `ms` seguidos de `on` (a barra de progresso não pisca em carga curta). */
@@ -46,7 +47,7 @@ export function DashboardPage({
   sessionSettled = true,
 }) {
   const { mounted, isMobile } = stateCtrl;
-  const upcoming = useUpcomingRecurrences({ organizationId, refreshKey: transactionsRefreshToken });
+  const upcomingLive = useUpcomingRecurrences({ organizationId, refreshKey: transactionsRefreshToken });
   const model = useDashboardModel({ organizationId, declaredMonthlyIncome, transactionsRefreshToken, sessionSettled });
 
   const anim = (d = 0) => ({
@@ -54,12 +55,16 @@ export function DashboardPage({
     transform: mounted ? "translateY(0)" : "translateY(12px)",
     transition: `opacity 0.45s ${d}s, transform 0.45s ${d}s`,
   });
+  // Sessão ainda carregando: os próximos 14 dias também estão por chegar.
+  const upcoming = model.sessionPending ? { ...upcomingLive, status: "loading", rows: [], hasContent: false } : upcomingLive;
   const showLoadbar = useDelayedFlag(model.isRefreshing, 180);
   const vm = { ...model, showLoadbar, isMobile, onNav, onNewTx, anim, extraRecs, onboardingData };
 
   if (model.showEmptyState) return <DashboardEmptyState vm={vm} />;
 
-  const twoCols = isMobile ? "1fr" : "1fr 300px";
+  const twoCols = isMobile ? "minmax(0, 1fr)" : "minmax(0, 1fr) 300px";
+  // A coluna dos "Próximos 14 dias" já fica reservada enquanto se sabe que (na última visita) havia itens.
+  const reserveUpcoming = upcoming.hasContent || (upcoming.status === "loading" && readShape(model.shapeOrgId).upcomingRows > 0);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 18, position: "relative" }}>
       <OverviewHeader vm={vm} />
@@ -80,7 +85,7 @@ export function DashboardPage({
       <InvoicesSection vm={vm} />
 
       {/* Sem nada a vencer o card não existe e a grade não reserva a coluna dele (nem o vão). */}
-      <div data-testid="dashboard-bottom-grid" style={{ ...anim(0.18), display: "grid", gridTemplateColumns: upcoming.hasContent ? twoCols : "1fr", gap: 14, position: "relative", zIndex: 1 }}>
+      <div data-testid="dashboard-bottom-grid" style={{ ...anim(0.18), display: "grid", gridTemplateColumns: reserveUpcoming ? twoCols : "minmax(0, 1fr)", gap: 14, position: "relative", zIndex: 1 }}>
         <RecentTransactionsSection vm={vm} />
         <UpcomingCard vm={vm} upcoming={upcoming} />
       </div>

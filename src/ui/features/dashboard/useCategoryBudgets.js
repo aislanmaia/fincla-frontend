@@ -25,10 +25,11 @@ export function isCurrentCalendarMonth(range, today = new Date()) {
  * que dependem do orçamento espera por ele para não ver botões entrando depois. `today` (data local)
  * é o mês de referência da leitura.
  */
-export function useCategoryBudgetsState({ organizationId, enabled, today }) {
+export function useCategoryBudgetsState({ organizationId, enabled, today, token = 0 }) {
   // Ao voltar à tela valem os limites da última leitura até a nova chegar.
-  const [limits, setLimits] = useState(() => (enabled ? readCachedBudgets(organizationId) : null) ?? new Map());
-  const [loaded, setLoaded] = useState(() => Boolean(enabled && readCachedBudgets(organizationId)));
+  const [limits, setLimits] = useState(() => (enabled ? readCachedBudgets(organizationId, token) : null) ?? new Map());
+  const [loaded, setLoaded] = useState(() => Boolean(enabled && readCachedBudgets(organizationId, token)));
+  const [loadedOrg, setLoadedOrg] = useState(null);
   useEffect(() => {
     if (!organizationId || !enabled) {
       setLimits(new Map());
@@ -59,7 +60,8 @@ export function useCategoryBudgetsState({ organizationId, enabled, today }) {
           }
           setLimits(next);
           setLoaded(true);
-          writeCachedBudgets(organizationId, next);
+          setLoadedOrg(organizationId);
+          writeCachedBudgets(organizationId, next, token, organizationId);
         })
         .catch(() => {
           if (cancelled) return;

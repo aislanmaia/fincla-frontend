@@ -39,6 +39,6 @@ describe("mainScrollStyle", () => {
     const app = fs.readFileSync(path.resolve(__dirname, "..", "..", "App.jsx"), "utf8");
     expect(app).toMatch(/style=\{mainScrollStyle\(\{[^}]*fillsHeight[^}]*\}\)\}/);
     expect(app).toMatch(/const fillsHeight = !selfScrollingScreen && fillsAvailableHeight\(pathname, isMobile\)/);
-    expect(app).toMatch(/<PageEnter [^>]*fillMin=\{fillsHeight\}/);
+    expect(app).toMatch(/<(?:BootAware)?PageEnter [^>]*fillMin=\{fillsHeight\}/);
   });
 });

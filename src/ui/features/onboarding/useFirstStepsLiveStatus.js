@@ -4,7 +4,8 @@ import { listGoals } from "../../../api/goals";
 import { listTransactions } from "../../../api/transactions";
 import { buildTransactionsQuery } from "../../data/transactionsAdapter.js";
 
-const INITIAL = { completedTx: false, completedBudget: false };
+/** `loaded`: a leitura já respondeu. Antes disso `false/false` é só o valor inicial, não uma resposta. */
+const INITIAL = { completedTx: false, completedBudget: false, loaded: false };
 
 /**
  * First-steps checklist completion from the API (live data mode).
@@ -48,6 +49,7 @@ export function useFirstStepsLiveStatus({
         setState({
           completedTx: total > 0,
           completedBudget: hasBudget || hasGoals,
+          loaded: true,
         });
       })
       .catch(() => {

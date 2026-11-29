@@ -141,7 +141,7 @@ export function RhythmSection({ vm }) {
   const toneName = periodInOneMonth ? paceTone : null;
   const tone = { ...(TONE_COLORS[toneName] ?? NEUTRAL_TONE), name: toneName ?? "none" };
   return (
-    <Card style={{ padding: "20px 20px 14px", display: "flex", flexDirection: "column", minHeight: skeletonNow ? minHeight : 0 }}>
+    <Card style={{ padding: "20px 20px 14px", display: "flex", flexDirection: "column", minWidth: 0, minHeight: skeletonNow ? minHeight : 0 }}>
       {sentinel}
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, marginBottom: 10 }}>
         <div>

@@ -1,5 +1,9 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Card } from "../../components/primitives";
+import { SkelPhase, SkelText } from "../../components/Skeleton.jsx";
+import { readShape } from "./dashboardShape.js";
+import { useSectionHeight } from "./useSectionHeight.jsx";
+import { useSkeletonGate } from "./useSkeletonGate.js";
 import { fmtTotals, sumByCurrency } from "../consultant/consultantCurrency.js";
 import { T } from "../../tokens";
 import { G, MONEY } from "../../typography";
@@ -34,19 +38,47 @@ function MobileRow({ row, fmt }) {
   );
 }
 
+/** O esqueleto do card: o mesmo quadro, o mesmo título e as mesmas linhas de 45 px, só que cinza. */
+function UpcomingSkeleton({ vm, phase, rows, minHeight, frame, titleBox }) {
+  const { isMobile } = vm;
+  return (
+    <SkelPhase.Provider value={phase}>
+      <Card as="section" aria-busy="true" data-testid="upcoming-14-days-skeleton" style={{ ...frame, minHeight }}>
+        {titleBox(<span style={{ ...MONEY, fontSize: isMobile ? 12 : 13 }}><SkelText sample="0.000,00" /></span>)}
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} style={{ ...G, display: "flex", alignItems: "center", gap: isMobile ? 10 : 12, minHeight: 45, borderTop: `1px solid ${T.grayLight}`, fontSize: 14 }}>
+            <span style={{ flex: isMobile ? "0 0 48px" : "0 0 44px", fontSize: 12 }}><SkelText sample="20 abr" /></span>
+            <span style={{ flex: 1, minWidth: 0 }}><SkelText sample="Aluguel" /></span>
+            <span style={{ ...MONEY, fontSize: 14 }}><SkelText sample="000,00" /></span>
+          </div>
+        ))}
+        <div style={{ display: "flex", alignItems: "center", minHeight: isMobile ? 41 : undefined, padding: isMobile ? 0 : "10px 0", borderTop: `1px solid ${T.grayLight}` }}>
+          <span style={{ ...LINK, cursor: "default" }}><SkelText sample="Ver recorrências" /></span>
+        </div>
+      </Card>
+    </SkelPhase.Provider>
+  );
+}
+
 /**
  * Card "Próximos 14 dias": as despesas recorrentes que vencem de amanhã a hoje + 14 dias.
  * Autocontido: quem o monta lê `useUpcomingRecurrences` (`hasContent`) para decidir se
  * reserva a coluna dele. Sem nada a vencer o card não existe; erro NÃO é "nada a vencer",
  * por isso tem o próprio estado, com "Tentar de novo".
- * TODO(esqueleto): quando o padrão de carregamento do pacote 1 chegar em feat/visao-geral,
- * trocar o "nada" de `loading` pelo esqueleto com as medidas do card.
+ * Carregando: se na última visita havia itens (formato guardado), desenha o esqueleto com as medidas do card
+ * (e a página já reservou a coluna); sem itens guardados não aparece nada, como antes. Em erro nunca mostra total.
  */
 export function UpcomingCard({ upcoming, vm }) {
   const { fmtRowAbs, baseCode, isMobile, onNav } = vm;
   const { status, rows, retry } = upcoming;
   const [expanded, setExpanded] = useState(false);
-  if (!upcoming.hasContent) return null;
+  const shapeOrg = vm.shapeOrgId ?? vm.organizationId;
+  const shapeRows = useMemo(() => readShape(shapeOrg).upcomingRows, [vm.shapeOrgId, vm.organizationId]);
+  const expectsItems = status === "loading" && shapeRows > 0;
+  const phase = useSkeletonGate(expectsItems, "upcoming-card");
+  const skeleton = expectsItems || (status === "loading" && (phase === "blank" || phase === "skeleton"));
+  const { sentinel, minHeight } = useSectionHeight(shapeOrg, `upcoming${isMobile ? "-m" : ""}`, { skeleton, hidden: phase === "blank", morph: false });
+  if (!skeleton && !upcoming.hasContent) return null;
 
   const frame = {
     borderRadius: 16,
@@ -63,9 +95,14 @@ export function UpcomingCard({ upcoming, vm }) {
     </div>
   );
 
+  if (skeleton) {
+    return <UpcomingSkeleton vm={vm} phase={phase} rows={Math.min(shapeRows, isMobile ? MOBILE_LIMIT : DESKTOP_LIMIT)} minHeight={minHeight} frame={frame} titleBox={titleBox} />;
+  }
+
   if (status === "error") {
     return (
       <Card as="section" aria-labelledby="upcoming-14-title" data-testid="upcoming-14-days" style={frame}>
+        {sentinel}
         {titleBox(null)}
         <div role="alert" style={{ ...G, borderTop: `1px solid ${T.grayLight}`, padding: "12px 0", fontSize: 14, color: T.inkLight }}>
           Não deu para carregar os próximos vencimentos.
@@ -86,6 +123,7 @@ export function UpcomingCard({ upcoming, vm }) {
 
   return (
     <Card as="section" aria-labelledby="upcoming-14-title" data-testid="upcoming-14-days" style={frame}>
+      {sentinel}
       {titleBox(<span data-testid="upcoming-total" style={{ ...MONEY, fontSize: isMobile ? 12 : 13, color: T.inkLight }}>{fmtTotals(totals, fmtRowAbs)}</span>)}
       {shown.map((r) => (
         <Row key={r.key} row={r} fmt={fmtRowAbs} />
