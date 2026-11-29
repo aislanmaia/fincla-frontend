@@ -159,3 +159,10 @@ input[type="range"]::-webkit-slider-thumb {
   border: 2px solid #ffffff;
   box-shadow: 0 1px 4px rgba(0, 0, 0, 0.2);
 }
+
+/* Celular (final-topo-celular): título grande de 34 px (serifa 36) e a migalha "A › B" só do tablet (768 px) para cima. */
+@media (max-width: 767px) {
+  .fincla-breadcrumb { display: none; }
+  .fincla-pt-sans { font-size: 34px !important; }
+  .fincla-pt-serif { font-size: 36px !important; }
+}

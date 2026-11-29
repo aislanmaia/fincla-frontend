@@ -15,7 +15,7 @@ function Count({ children, color = T.amber }) {
 }
 
 /** Barra de app da tela de Lançamentos no celular: voltar, título e ações em ícones; a busca ocupa a barra inteira. */
-export function LedgerAppBar({ subtitle, onBack, hasCard, searchOpen, onSearchOpen, onSearchClose, search, onSearchChange, facetCount, onFilters, filtersOpen, alertCount, onAssistant, onExport, exportDisabled }) {
+export function LedgerAppBar({ nativeTop = false, subtitle, onBack, hasCard, searchOpen, onSearchOpen, onSearchClose, search, onSearchChange, facetCount, onFilters, filtersOpen, alertCount, onAssistant, onExport, exportDisabled }) {
   const inputRef = useRef(null);
   useEffect(() => { if (searchOpen) inputRef.current?.focus(); }, [searchOpen]);
   if (searchOpen) {
@@ -32,11 +32,13 @@ export function LedgerAppBar({ subtitle, onBack, hasCard, searchOpen, onSearchOp
   }
   const searching = Boolean(search);
   return <div style={barStyle}>
-    <button type="button" aria-label="Voltar para o cartão" onClick={onBack} style={iconButton}><ArrowLeft size={20} /></button>
-    <div style={{ flex: 1, minWidth: 0 }}>
-      <h1 style={{ ...G, margin: 0, fontSize: 17, lineHeight: 1.2, fontWeight: 700, letterSpacing: "-.2px" }}>Lançamentos</h1>
-      {subtitle && <span style={{ ...G, ...NUM, display: "block", fontSize: 11, color: T.inkGhost, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{subtitle}</span>}
-    </div>
+    {nativeTop ? <><h1 style={{ position: "absolute", width: 1, height: 1, margin: -1, padding: 0, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0 }}>Lançamentos</h1><div style={{ flex: 1 }} /></> : <>
+      <button type="button" aria-label="Voltar para o cartão" onClick={onBack} style={iconButton}><ArrowLeft size={20} /></button>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <h1 style={{ ...G, margin: 0, fontSize: 17, lineHeight: 1.2, fontWeight: 700, letterSpacing: "-.2px" }}>Lançamentos</h1>
+        {subtitle && <span style={{ ...G, ...NUM, display: "block", fontSize: 11, color: T.inkGhost, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{subtitle}</span>}
+      </div>
+    </>}
     {hasCard && <>
       <button type="button" aria-label={searching ? "Buscar lançamentos, busca ativa" : "Buscar lançamentos"} onClick={onSearchOpen} style={{ ...iconButton, background: searching ? T.ink : "none", color: searching ? T.surface : T.ink }}><Search size={20} />{searching && <span aria-hidden="true" style={{ position: "absolute", top: 8, right: 8, width: 9, height: 9, borderRadius: 99, background: T.blueBar, border: `2px solid ${T.ink}` }} />}</button>
       <button type="button" aria-label={`Filtros${facetCount ? ` (${facetCount})` : ""}`} aria-pressed={filtersOpen} onClick={onFilters} style={iconButton}><Filter size={20} />{facetCount > 0 && <Count color={T.blue}>{facetCount}</Count>}</button>

@@ -52,6 +52,8 @@ import { useOrganizationBaseCurrency } from "../money/useOrganizationBaseCurrenc
 import { formatTransactionsApiError, formatYmdToBrDisplay, pickCategoryTagFromApiTransaction } from "../data/transactionsAdapter.js";
 import { formatMoneyAbs } from "../money/formatMoney.js";
 import { FC, editTransactionSearch } from "../routing/searchContract.js";
+import { cardHubTarget, cardTitleLabel } from "../routing/cardNav.js";
+import { useHasMobileChrome, useMobileTop } from "../layouts/mobileChrome.js";
 import { G, NUM } from "../typography.js";
 import { T } from "../tokens.js";
 import { plural } from "../plural.js";
@@ -622,10 +624,13 @@ export function CardAllTransactionsPage({ organizationId = null, dataMode = "liv
     if (deleteRequest?.inline && inspected?.id !== deleteRequest.row.id && !deleteBusy) setDeleteRequest(null);
   }, [inspected, deleteRequest, deleteBusy]);
   const inlineDeleteFor = (row) => Boolean(deleteRequest?.inline && deleteRequest.row.id === row?.id);
-  const back = () => navigate({ to: "/cards", search: { [FC.VIEW]: "new", [FC.HUB_CARD]: cardId } });
+  const back = () => navigate(cardHubTarget(cardId));
   const closeFilters = () => setFiltersOpen(false);
   const openFacet = (key) => { if (key === "busca") { searchInputRef.current?.focus(); return; } setActiveFacet(key); setMobileFacetOpen(true); setFiltersOpen(true); };
   const card = state.card;
+  // Celular com o topo nativo: "‹ Cartões" e o nome do cartão são do topo; a barra da página fica só com as ações.
+  const nativeTop = useHasMobileChrome() && isMobile;
+  useMobileTop(nativeTop ? { title: cardScope === "all" ? "Todos os cartões" : card ? cardTitleLabel(card) : null, back: { label: "Cartões", run: back } } : null);
   // A seleção de fatura volta ao padrão (a do ciclo atual), como na abertura da tela.
   const clearAll = () => {
     filter.clearAll(); setCardScope("current"); setKind(null); setWeek(null);
@@ -747,7 +752,7 @@ export function CardAllTransactionsPage({ organizationId = null, dataMode = "liv
   const clearSearch = () => { filter.setSearch(""); closeSearch(); };
   const chipPill = { borderRadius: 99, padding: "0 12px", height: 30, boxSizing: "border-box", display: "inline-flex", alignItems: "center", whiteSpace: "nowrap", flex: "none" };
   return <div style={isMobile ? { height: "100%", minHeight: 0, display: "flex", flexDirection: "column", minWidth: 0 } : { padding: 28, display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
-    {isMobile && <LedgerAppBar subtitle={card ? (cardScope === "all" ? "Todos os cartões" : cardLabel(card)) : null} onBack={back} hasCard={Boolean(card)} searchOpen={searchOpen} onSearchOpen={openSearch} onSearchClose={closeSearch} search={filter.search} onSearchChange={filter.setSearch} facetCount={activeFacets.length} filtersOpen={filtersOpen} onFilters={() => { setMobileFacetOpen(false); setFiltersOpen((open) => !open); }} alertCount={alerts.length} onAssistant={openAssistant} onExport={openExport} exportDisabled={!state.total || filterBlocked} />}
+    {isMobile && <LedgerAppBar nativeTop={nativeTop} subtitle={card ? (cardScope === "all" ? "Todos os cartões" : cardLabel(card)) : null} onBack={back} hasCard={Boolean(card)} searchOpen={searchOpen} onSearchOpen={openSearch} onSearchClose={closeSearch} search={filter.search} onSearchChange={filter.setSearch} facetCount={activeFacets.length} filtersOpen={filtersOpen} onFilters={() => { setMobileFacetOpen(false); setFiltersOpen((open) => !open); }} alertCount={alerts.length} onAssistant={openAssistant} onExport={openExport} exportDisabled={!state.total || filterBlocked} />}
     {isMobile && card && alerts.length > 0 && <LedgerAlertStrip label={alertsLabel(alerts.length)} summary={alertSummary} onOpen={openAssistant} />}
     {!isMobile && <button type="button" onClick={back} style={{ ...G, alignSelf: "flex-start", display: "flex", alignItems: "center", gap: 5, border: 0, background: "none", color: T.blue, fontSize: 12, fontWeight: 700, cursor: "pointer" }}><ArrowLeft size={14} /> Voltar para o cartão</button>}
     {!isMobile && <header style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, flexWrap: "wrap" }}>

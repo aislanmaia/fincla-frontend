@@ -42,6 +42,7 @@
 // temporizador, linha parada, rodapé "Falta responder N ↑/↓", atalhos S/N) e a área de envio.
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams } from "@tanstack/react-router";
+import { useHasMobileChrome, useMobileTop } from "../layouts/mobileChrome.js";
 import { AlertTriangle, Check, CreditCard, Info, Undo2 } from "lucide-react";
 
 import { T, TOUCH_TARGET } from "../tokens";
@@ -1172,6 +1173,9 @@ function InvoiceDraftView({ organizationId, card, cardPublicId, importId, isMobi
   useQueueShortcuts(listOpen ? queue : null, shortcutAnswers, { disabled: answering });
 
   const openInvoice = () => navigate({ to: invoiceDashboardPath(cardPublicId, invoiceImport.invoice.year, invoiceImport.invoice.month) });
+  // Celular com o topo nativo: "‹ Fatura" e o nome do cartão são do topo; a trilha da página não aparece.
+  const nativeTop = useHasMobileChrome() && isMobile;
+  useMobileTop(nativeTop && invoiceImport ? { title: invoiceImport.credit_card.name, back: { label: "Fatura", run: openInvoice } } : null);
 
   if (loadError) {
     // Rascunho parado há 30 dias (`draft_expired`) ou que não existe mais: a mensagem do backend e o envio.
@@ -1221,7 +1225,7 @@ function InvoiceDraftView({ organizationId, card, cardPublicId, importId, isMobi
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <Breadcrumb invoiceImport={invoiceImport} touch={isMobile} onCards={() => navigate({ to: "/cards" })} onInvoice={openInvoice} />
+        {nativeTop ? null : <Breadcrumb invoiceImport={invoiceImport} touch={isMobile} onCards={() => navigate({ to: "/cards" })} onInvoice={openInvoice} />}
         <PageTitle sans="Conciliar" serif="fatura" />
         <p style={{ ...G, fontSize: 13, color: T.inkMid, margin: 0 }}>
           {NOTHING_CHANGES} Suas respostas ficam salvas: dá para fechar e continuar depois.
