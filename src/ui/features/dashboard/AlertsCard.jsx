@@ -143,6 +143,7 @@ function AlertsLoaded({ vm, response, enter }) {
       {drawer.open ? (
         <AlertsDrawer
           response={response}
+          organizationId={vm.organizationId}
           alertId={drawer.alertId}
           isMobile={isMobile}
           onSelect={(alertId) => setDrawer({ open: true, alertId })}

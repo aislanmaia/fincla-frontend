@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listCreditCards, getCurrentCreditCardInvoice, getCreditCardInvoice } from "../../../api/creditCards";
 import { getOverviewAlerts, pickBudgetNearLimit } from "../../../api/overviewAlerts";
 import { getTransactionsSummary } from "../../../api/transactions";
+import { BUDGETS_CHANGED_EVENT } from "../../../api/budgets";
 import { readSignalsCache, writeSignalsCache } from "./dashboardCache.js";
 
 const NOT_LOADED = { alerts: false, incomeToday: false, dueInvoice: false };
@@ -110,6 +111,12 @@ export function useOverviewSignals({ organizationId, enabled = true, today, refr
       writeSignalsCache(organizationId, today, state);
     }
   }, [state, organizationId, today]);
+
+  // Um limite mudou (ex.: "Ajustar orçamento" no aviso): os avisos de hoje são relidos.
+  useEffect(() => {
+    window.addEventListener(BUDGETS_CHANGED_EVENT, reload);
+    return () => window.removeEventListener(BUDGETS_CHANGED_EVENT, reload);
+  }, [reload]);
 
   return { ...state, reload };
 }

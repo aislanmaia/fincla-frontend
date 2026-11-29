@@ -1501,7 +1501,11 @@ export interface Budget {
   tag_color: string | null;
   /** Preserved from the canonical amount before unwrapMoney for mixed-currency organizations. */
   currency?: string | null;
+  /** Limite EFETIVO do mês corrente (o ajuste do mês vence o normal). */
   amount: number;
+  /** Limite normal (sem o ajuste de mês). */
+  base_amount?: number;
+  month_limit?: { month: string; amount: number } | null;
   period_type: BudgetPeriodType;
   is_active: boolean;
   spent_amount: number;

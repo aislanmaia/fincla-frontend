@@ -17,11 +17,15 @@ export function isCurrentCalendarMonth(range, today = new Date()) {
 }
 
 /**
- * Limite mensal por categoria: `Map<tagId, { amount, currency }>`.
- * Falha ou período fora do mês corrente = mapa vazio (nenhum limite inventado).
- * Devolve `{ limits, loaded }`: `loaded` falso = ainda não chegou ("de R$ 500,00" não entra depois).
+ * Limite mensal por categoria: `Map<tagId, { amount, currency, id, baseAmount, monthLimit }>`.
+ * `amount` = limite efetivo do mês; `baseAmount` = o normal; `monthLimit` = `{ month, amount }` do
+ * ajuste do mês (ou `null`). Falha ou período fora do mês corrente = mapa vazio (nenhum limite inventado).
+ *
+ * `loaded` fica `true` quando a primeira leitura terminou (com sucesso ou não): quem mostra ações
+ * que dependem do orçamento espera por ele para não ver botões entrando depois. `today` (data local)
+ * é o mês de referência da leitura.
  */
-export function useCategoryBudgets({ organizationId, enabled }) {
+export function useCategoryBudgetsState({ organizationId, enabled, today }) {
   // Ao voltar à tela valem os limites da última leitura até a nova chegar.
   const [limits, setLimits] = useState(() => (enabled ? readCachedBudgets(organizationId) : null) ?? new Map());
   const [loaded, setLoaded] = useState(() => Boolean(enabled && readCachedBudgets(organizationId)));
@@ -33,7 +37,7 @@ export function useCategoryBudgets({ organizationId, enabled }) {
     }
     let cancelled = false;
     const load = () => {
-      listBudgets(organizationId, "monthly", true)
+      listBudgets(organizationId, "monthly", true, today)
         .then((res) => {
           if (cancelled) return;
           const next = new Map();
@@ -41,17 +45,23 @@ export function useCategoryBudgets({ organizationId, enabled }) {
             const amount = Number(b.amount);
             if (b.is_active === false || b.period_type !== "monthly" || !b.tag_id) continue;
             if (!Number.isFinite(amount) || amount <= 0) continue;
-            next.set(String(b.tag_id), { amount, currency: b.currency ?? null });
+            const base = Number(b.base_amount ?? b.amount);
+            next.set(String(b.tag_id), {
+              amount,
+              currency: b.currency ?? null,
+              id: b.id ?? null,
+              baseAmount: Number.isFinite(base) ? base : amount,
+              monthLimit: b.month_limit ? { month: b.month_limit.month, amount: Number(b.month_limit.amount) } : null,
+            });
           }
           setLimits(next);
           setLoaded(true);
           writeCachedBudgets(organizationId, next);
         })
         .catch(() => {
-          if (!cancelled) {
-            setLimits(new Map());
-            setLoaded(true);
-          }
+          if (cancelled) return;
+          setLimits(new Map());
+          setLoaded(true);
         });
     };
     load();
@@ -60,6 +70,10 @@ export function useCategoryBudgets({ organizationId, enabled }) {
       cancelled = true;
       window.removeEventListener(BUDGETS_CHANGED_EVENT, load);
     };
-  }, [organizationId, enabled]);
+  }, [organizationId, enabled, today]);
   return { limits, loaded };
+}
+
+export function useCategoryBudgets(args) {
+  return useCategoryBudgetsState(args).limits;
 }
