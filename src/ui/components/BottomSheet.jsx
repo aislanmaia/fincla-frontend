@@ -35,6 +35,13 @@ export function BottomSheet({
    * vai para o primeiro controle do conteúdo novo.
    */
   contentKey = null,
+  /**
+   * `true` = a folha "de app nativo" (final-decisoes 12): puxador de 36×5, título centralizado
+   * (17/600) e o botão de texto "Fechar" no lugar do ✕, sem linha embaixo do cabeçalho. `sheetHeight`
+   * fixa a altura (ex.: "62dvh"), para o conteúdo poder ancorar a ação principal embaixo.
+   */
+  native = false,
+  sheetHeight = null,
 }) {
   const dismissibleRef = useRef(dismissible);
   dismissibleRef.current = dismissible;
@@ -142,21 +149,34 @@ export function BottomSheet({
       <div data-testid={`${testIdPrefix}-backdrop`} aria-hidden="true" onClick={() => { if (backdropDismissible) requestClose(); }}
         style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.45)", animation: closing ? `backdropOut ${SHEET_SLIDE_MS}ms ease-in both` : "backdropIn 0.22s ease-out both" }} />
       <div ref={sheetRef} role="dialog" aria-modal="true" aria-label={ariaLabel} data-closing={closing ?? ""}
-        style={{ position: "relative", background: T.surface, borderRadius: "24px 24px 0 0", maxHeight: "85dvh", display: "flex", flexDirection: "column",
+        style={{ position: "relative", background: T.surface, borderRadius: native ? "20px 20px 0 0" : "24px 24px 0 0", maxHeight: "85dvh", ...(sheetHeight ? { height: sheetHeight } : {}), display: "flex", flexDirection: "column",
           animation: closing === "animated" ? `sheetDown ${SHEET_SLIDE_MS}ms ${SHEET_EASE} both` : closing ? "none" : `sheetUp 0.5s ${SHEET_EASE} backwards`,
           boxShadow: "0 -8px 32px rgba(0,0,0,0.14)" }}>
         <div data-testid={`${testIdPrefix}-handle`} onTouchStart={onHandleTouchStart} aria-hidden="true"
-          style={{ padding: "12px 0 6px", display: "flex", justifyContent: "center", touchAction: "none", cursor: "grab" }}>
-          <div style={{ width: 36, height: 4, borderRadius: 99, background: "rgba(0,0,0,0.18)" }} />
+          style={{ padding: native ? "10px 0 0" : "12px 0 6px", display: "flex", justifyContent: "center", touchAction: "none", cursor: "grab" }}>
+          {native
+            ? <div style={{ width: 36, height: 5, borderRadius: 3, background: T.borderHov }} />
+            : <div style={{ width: 36, height: 4, borderRadius: 99, background: "rgba(0,0,0,0.18)" }} />}
         </div>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "2px 18px 10px", borderBottom: `1px solid ${T.border}` }}>
-          <div style={{ ...G, fontSize: 15, fontWeight: 800, color: T.ink }}>{title}</div>
-          <button type="button" aria-label={closeLabel} onClick={requestClose}
-            style={{ background: "none", border: "none", cursor: "pointer", padding: 6, borderRadius: 8, display: "flex" }}>
-            <X size={18} color={T.inkMid} />
-          </button>
-        </div>
-        <div ref={bodyRef} className="fincla-scroll" style={{ overflowY: "auto", minHeight: 0, flex: 1, padding: "8px 18px", paddingBottom: "calc(16px + env(safe-area-inset-bottom, 0px))", overscrollBehavior: "contain" }}>
+        {native ? (
+          <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", margin: "0 8px" }}>
+            <span />
+            <h2 style={{ ...G, margin: 0, fontSize: 17, fontWeight: 600, textAlign: "center", color: T.ink }}>{title}</h2>
+            <button type="button" onClick={requestClose}
+              style={{ ...G, justifySelf: "end", height: 44, padding: "0 12px", border: "none", background: "transparent", cursor: "pointer", fontSize: 17, fontWeight: 500, color: T.ink }}>
+              {closeLabel}
+            </button>
+          </div>
+        ) : (
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "2px 18px 10px", borderBottom: `1px solid ${T.border}` }}>
+            <div style={{ ...G, fontSize: 15, fontWeight: 800, color: T.ink }}>{title}</div>
+            <button type="button" aria-label={closeLabel} onClick={requestClose}
+              style={{ background: "none", border: "none", cursor: "pointer", padding: 6, borderRadius: 8, display: "flex" }}>
+              <X size={18} color={T.inkMid} />
+            </button>
+          </div>
+        )}
+        <div ref={bodyRef} className="fincla-scroll" style={{ overflowY: "auto", minHeight: 0, flex: 1, display: native ? "flex" : "block", flexDirection: "column", padding: native ? "0 20px" : "8px 18px", paddingBottom: native ? "calc(28px + env(safe-area-inset-bottom, 0px))" : "calc(16px + env(safe-area-inset-bottom, 0px))", overscrollBehavior: "contain" }}>
           {children}
         </div>
         {footer ? (

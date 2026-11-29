@@ -22,7 +22,7 @@ const LINE_STYLE = { display: "flex", alignItems: "center", gap: 12, padding: "8
  * resumo do "Em dia". O bloco inteiro é clicável e abre a gaveta; sem avisos o positivo é o conteúdo.
  */
 export function AlertsBlock({ vm }) {
-  const { signals, isMobile, onNav, appliedRange, todayYmd, periodHasToday, pace, exp, paceTone, totalsKnown, fmtAbs } = vm;
+  const { organizationId, signals, isMobile, onNav, appliedRange, todayYmd, periodHasToday, pace, exp, paceTone, totalsKnown, fmtAbs } = vm;
   const response = signals?.alertsResponse ?? null;
   const [drawer, setDrawer] = useState({ open: false, alertId: null });
   if (!response) return null;
@@ -100,6 +100,7 @@ export function AlertsBlock({ vm }) {
       {drawer.open ? (
         <AlertsDrawer
           response={response}
+          organizationId={organizationId}
           alertId={drawer.alertId}
           isMobile={isMobile}
           onSelect={(alertId) => setDrawer({ open: true, alertId })}

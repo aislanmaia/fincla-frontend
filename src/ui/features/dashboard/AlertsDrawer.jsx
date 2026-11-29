@@ -1,8 +1,10 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { BottomSheet } from "../../components/BottomSheet.jsx";
 import { SideDrawer } from "../../components/SideDrawer.jsx";
 import { T } from "../../tokens";
+import { AdjustBudgetDialog } from "./AdjustBudgetDialog.jsx";
+import { useCategoryBudgetsState } from "./useCategoryBudgets.js";
 import { G, MONEY } from "../../typography";
 import { BALANCE_TONES } from "./overviewTones.js";
 import {
@@ -225,8 +227,12 @@ function OnTrackBody({ alert, month, onOpenCategory }) {
  * ("Ajustar orçamento" #377, "Ignorar este mês" #379, "Avisar se passar de R$ X por dia" #380).
  * Cada item: `{ key, label, variant: "primary" | "secondary", onRun }`; a ordem do array é a da tela.
  */
-export function alertActions(alert, { onOpenTransactions }) {
+export function alertActions(alert, { onOpenTransactions, onAdjustBudget = null }) {
   const actions = [];
+  // Só com o orçamento da categoria em mãos: o botão não aparece se não puder salvar de ponta a ponta.
+  if (onAdjustBudget && alert.budget && ["budget_exceeded", "budget_near_limit"].includes(alert.type) && alert.category) {
+    actions.push({ key: "adjust-budget", label: "Ajustar orçamento", variant: "primary", onRun: onAdjustBudget });
+  }
   const hasCategory = Boolean(alert.category) && ["budget_exceeded", "budget_near_limit", "category_above_average"].includes(alert.type);
   if (hasCategory) {
     actions.push({
@@ -257,8 +263,8 @@ function AlertActions({ actions }) {
   );
 }
 
-function AlertDetail({ alert, month, onBack, onOpenTransactions }) {
-  const actions = alertActions(alert, { onOpenTransactions });
+function AlertDetail({ alert, month, actionsReady, onAdjustBudget, onBack, onOpenTransactions }) {
+  const actions = alertActions(alert, { onOpenTransactions, onAdjustBudget });
   let body = null;
   if (alert.type === "budget_exceeded" || alert.type === "budget_near_limit") body = <BudgetBody alert={alert} />;
   else if (alert.type === "category_above_average") body = <TrendBody alert={alert} />;
@@ -280,7 +286,9 @@ function AlertDetail({ alert, month, onBack, onOpenTransactions }) {
       </h3>
       {body}
       <LargestTransactions items={alert.largest_transactions} />
-      <AlertActions actions={actions} />
+      {/* As ações ficam ancoradas embaixo (margin-top: auto): quando entram, depois da leitura dos
+          orçamentos, nada do que já está na tela se desloca. */}
+      {actionsReady ? <AlertActions actions={actions} /> : null}
     </div>
   );
 }
@@ -292,7 +300,7 @@ function AlertDetail({ alert, month, onBack, onOpenTransactions }) {
  *
  * `alertId` = aviso aberto no detalhe (`null` = a lista).
  */
-export function AlertsDrawer({ response, alertId, isMobile, onSelect, onClose, onNav }) {
+export function AlertsDrawer({ response, organizationId = null, alertId, isMobile, onSelect, onClose, onNav }) {
   const alerts = response.alerts;
   const selected = alertId ? alerts.find((a) => a.id === alertId) ?? null : null;
   const month = monthName(response.as_of_date);
@@ -301,19 +309,45 @@ export function AlertsDrawer({ response, alertId, isMobile, onSelect, onClose, o
     onNav("transactions", transactionsNavOpts(response, tagId));
     onClose();
   };
+  const [adjusting, setAdjusting] = useState(false);
+  useEffect(() => { setAdjusting(false); }, [selected?.id]);
+  // O botão "Ajustar orçamento" só existe com o orçamento da categoria em mãos (ele grava de ponta a
+  // ponta); as ações esperam essa leitura terminar para entrarem todas de uma vez, na ordem da prancha.
+  const isBudgetAlert = Boolean(selected) && (selected.type === "budget_exceeded" || selected.type === "budget_near_limit") && Boolean(selected.category);
+  const { limits, loaded } = useCategoryBudgetsState({ organizationId, enabled: Boolean(organizationId) && isBudgetAlert, today: String(response.as_of_date ?? "").slice(0, 10) || undefined });
+  const budgetRef = isBudgetAlert ? limits.get(String(selected.category.tag_id)) ?? null : null;
+  const canAdjust = Boolean(budgetRef?.id);
+  const actionsReady = !isBudgetAlert || !organizationId || loaded;
   const content = selected
-    ? <AlertDetail alert={selected} month={month} onBack={() => onSelect(null)} onOpenTransactions={openTransactions} />
+    ? <AlertDetail alert={selected} month={month} actionsReady={actionsReady} onAdjustBudget={canAdjust ? () => setAdjusting(true) : null} onBack={() => onSelect(null)} onOpenTransactions={openTransactions} />
     : <AlertsList alerts={alerts} onOpen={onSelect} positive={isAllClear(response) && !alerts.some((a) => a.level === "on_track") ? positiveText(response) : null} />;
+  const dialog = adjusting && canAdjust ? (
+    <AdjustBudgetDialog
+      alert={selected}
+      budget={budgetRef}
+      organizationId={organizationId}
+      asOfDate={response.as_of_date}
+      isMobile={isMobile}
+      onClose={() => setAdjusting(false)}
+    />
+  ) : null;
   if (isMobile) {
+    // Com a folha de ajuste aberta, a de avisos não fecha nem prende o foco (a de cima é quem responde).
     return (
-      <BottomSheet title={title} testIdPrefix="alerts-sheet" trapFocus contentKey={selected?.id ?? "list"} onClose={onClose}>
-        {content}
-      </BottomSheet>
+      <>
+        <BottomSheet title={title} testIdPrefix="alerts-sheet" trapFocus={!dialog} dismissible={!dialog} contentKey={selected?.id ?? "list"} onClose={onClose}>
+          {content}
+        </BottomSheet>
+        {dialog}
+      </>
     );
   }
   return (
-    <SideDrawer title={title} width={460} testId="alerts-drawer" view={selected?.id ?? "list"} onClose={onClose}>
-      {content}
-    </SideDrawer>
+    <>
+      <SideDrawer title={title} width={460} testId="alerts-drawer" view={selected?.id ?? "list"} onClose={onClose}>
+        {content}
+      </SideDrawer>
+      {dialog}
+    </>
   );
 }
