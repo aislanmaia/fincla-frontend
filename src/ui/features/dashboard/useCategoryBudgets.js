@@ -17,7 +17,7 @@ export function isCurrentCalendarMonth(range, today = new Date()) {
 }
 
 /**
- * Limite mensal por categoria: `Map<tagId, { amount, currency, id, baseAmount, monthLimit }>`.
+ * Limite mensal por categoria: `Map<tagId, { amount, currency, id, baseAmount, monthLimit, name, spent, usagePercent }>`.
  * `amount` = limite efetivo do mês; `baseAmount` = o normal; `monthLimit` = `{ month, amount }` do
  * ajuste do mês (ou `null`). Falha ou período fora do mês corrente = mapa vazio (nenhum limite inventado).
  *
@@ -51,6 +51,9 @@ export function useCategoryBudgetsState({ organizationId, enabled, today }) {
               currency: b.currency ?? null,
               id: b.id ?? null,
               baseAmount: Number.isFinite(base) ? base : amount,
+              name: b.tag_name ?? "",
+              spent: Number.isFinite(Number(b.spent_amount)) ? Number(b.spent_amount) : null,
+              usagePercent: Number.isFinite(Number(b.usage_percent)) ? Number(b.usage_percent) : null,
               monthLimit: b.month_limit ? { month: b.month_limit.month, amount: Number(b.month_limit.amount) } : null,
             });
           }

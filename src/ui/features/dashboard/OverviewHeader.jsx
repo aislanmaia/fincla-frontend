@@ -8,6 +8,7 @@ import { BALANCE_TONES } from "./overviewTones.js";
 import { useOverviewAction } from "./useOverviewAction.js";
 import { readShape, writeShape } from "./dashboardShape.js";
 import { useSkeletonGate } from "./useSkeletonGate.js";
+import { DashboardPeriodSelector } from "./DashboardPeriodSelector.jsx";
 
 /**
  * Botão de contorno (estado urgente) ou link "Ver … →" (os demais) da ação do estado.
@@ -83,44 +84,80 @@ export function OverviewHeader({ vm }) {
   const phase = useSkeletonGate(status === "loading", "header");
   const loading = status === "loading" || phase === "blank" || phase === "skeleton";
   const orgId = vm.organizationId;
-  const hadStatement = useMemo(() => readShape(vm.shapeOrgId ?? orgId).hasStatement, [vm.shapeOrgId, orgId]);  const hasStatement = Boolean(statement);
+  const hadStatement = useMemo(() => readShape(vm.shapeOrgId ?? orgId).hasStatement, [vm.shapeOrgId, orgId]);
+  const hasStatement = Boolean(statement);
   useEffect(() => {
     if (orgId && !loading) writeShape(orgId, { hasStatement });
   }, [orgId, loading, hasStatement]);
 
+  const periodSelector = (
+    <DashboardPeriodSelector
+      showArrows
+      isMobile={isMobile}
+      presetId={vm.periodPreset}
+      onPresetChange={vm.setPeriodPreset}
+      customStart={vm.customStart}
+      customEnd={vm.customEnd}
+      onCustomDatesChange={vm.onCustomDatesChange}
+    />
+  );
+
   return (
-    <div style={{ position: "relative", zIndex: 1, paddingTop: 4 }}>
-      {isMobile ? null : <Breadcrumb label="Início" />}
-      <h1 style={{ margin: 0, lineHeight: 1.1, display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: 7 }}>
-        <span data-testid="overview-greeting" style={{ ...G, fontSize: isMobile ? 34 : 30, fontWeight: 800, color: T.ink, letterSpacing: "-0.025em" }}>
-          {firstName ? `${greeting},` : greeting}
-        </span>
-        {firstName ? <>{" "}<span style={{ ...S, fontSize: isMobile ? 36 : 32, color: T.ink }}>{firstName}</span></> : null}
-      </h1>
-      {isMobile || !loading || !hadStatement ? null : (
-        <SkelPhase.Provider value={phase}>
-          <p data-testid="overview-statement-skeleton" aria-busy="true" style={{ ...G, margin: "6px 0 0", fontSize: 16, lineHeight: 1.6 }}>
-            <SkelText sample="Sua conta está no azul neste mês e nada pede atenção hoje." />
+    <div
+      data-testid="overview-header"
+      style={{
+        position: "relative",
+        zIndex: 1,
+        paddingTop: 4,
+        display: "flex",
+        flexDirection: isMobile ? "column" : "row",
+        alignItems: isMobile ? "stretch" : "flex-start",
+        justifyContent: "space-between",
+        flexWrap: "wrap",
+        gap: isMobile ? 14 : 16,
+      }}
+    >
+      <div style={{ flex: isMobile ? undefined : "1 1 520px", minWidth: 0 }}>
+        {isMobile ? null : <Breadcrumb label="Início" />}
+        <h1 style={{ margin: 0, lineHeight: 1.1, display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: 7 }}>
+          <span data-testid="overview-greeting" style={{ ...G, fontSize: isMobile ? 34 : 30, fontWeight: 800, color: T.ink, letterSpacing: "-0.025em" }}>
+            {firstName ? `${greeting},` : greeting}
+          </span>
+          {firstName ? <>{" "}<span style={{ ...S, fontSize: isMobile ? 36 : 32, color: T.ink }}>{firstName}</span></> : null}
+        </h1>
+        {isMobile || !loading || !hadStatement ? null : (
+          <SkelPhase.Provider value={phase}>
+            <p data-testid="overview-statement-skeleton" aria-busy="true" style={{ ...G, margin: "6px 0 0", fontSize: 16, lineHeight: 1.6 }}>
+              <SkelText sample="Sua conta está no azul neste mês e nada pede atenção hoje." />
+            </p>
+          </SkelPhase.Provider>
+        )}
+        {isMobile || loading || !statement ? null : (
+          <p data-testid="overview-statement" className={phase === "enter" ? "fincla-data-in" : undefined} style={{ ...G, margin: "6px 0 0", fontSize: 16, lineHeight: 1.6, color: T.inkLight }}>
+            {statement.segments.map((s, i) =>
+              s.strong ? (
+                <b key={i} style={{ fontWeight: 600, color: colors.strong }}>{s.text}</b>
+              ) : (
+                <React.Fragment key={i}>{s.text}</React.Fragment>
+              ),
+            )}
+            {statement.action ? (
+              <span style={{ marginLeft: 10, verticalAlign: "middle" }}>
+                <StatementAction action={statement.action} tone={tone} onRun={run} pending={pending} />
+              </span>
+            ) : null}
           </p>
-        </SkelPhase.Provider>
-      )}
-      {isMobile || loading || !statement ? null : (
-        <p data-testid="overview-statement" className={phase === "enter" ? "fincla-data-in" : undefined} style={{ ...G, margin: "6px 0 0", fontSize: 16, lineHeight: 1.6, color: T.inkLight }}>
-          {statement.segments.map((s, i) =>
-            s.strong ? (
-              <b key={i} style={{ fontWeight: 600, color: colors.strong }}>{s.text}</b>
-            ) : (
-              <React.Fragment key={i}>{s.text}</React.Fragment>
-            ),
-          )}
-          {statement.action ? (
-            <span style={{ marginLeft: 10, verticalAlign: "middle" }}>
-              <StatementAction action={statement.action} tone={tone} onRun={run} pending={pending} />
-            </span>
-          ) : null}
-        </p>
-      )}
-      {error && !isMobile ? <div role="alert" style={{ ...G, fontSize: 12, color: T.red, marginTop: 4 }}>{error}</div> : null}
+        )}
+        {error && !isMobile ? <div role="alert" style={{ ...G, fontSize: 12, color: T.red, marginTop: 4 }}>{error}</div> : null}
+      </div>
+      {periodSelector}
+      {/* Barra de direção da troca de período: absoluta, ocupa espaço nenhum (nada se move). */}
+      <div
+        className="fincla-loadbar"
+        aria-hidden="true"
+        data-testid="period-loadbar"
+        style={{ position: "absolute", left: 0, right: 0, bottom: -8, height: 2, borderRadius: 2, visibility: vm.showLoadbar ? "visible" : "hidden", pointerEvents: "none" }}
+      />
     </div>
   );
 }

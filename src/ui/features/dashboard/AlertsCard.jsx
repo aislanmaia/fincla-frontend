@@ -5,11 +5,12 @@ import { G } from "../../typography";
 import { SkelPhase, SkelText } from "../../components/Skeleton.jsx";
 import { AlertsDrawer, Headline, LevelChip } from "./AlertsDrawer.jsx";
 import { readShape, writeShape } from "./dashboardShape.js";
-import { useSkeletonGate } from "./useSkeletonGate.js";
 import { useSectionHeight } from "./useSectionHeight.jsx";
+import { useSkeletonGate } from "./useSkeletonGate.js";
 import {
   CARD_MAX_LINES,
   actionableAlerts,
+  cardLineEntries,
   hiddenText,
   isAllClear,
   onTrackSummary,
@@ -18,36 +19,67 @@ import {
   todayLabel,
 } from "./overviewAlertsView.js";
 
-const LINE_STYLE = { display: "flex", alignItems: "center", gap: 12, padding: "8px 0", borderTop: `1px solid ${T.grayLight}` };
+const LINE_STYLE = { borderTop: `1px solid ${T.grayLight}` };
+// O alvo do toque ocupa a linha e passa 8 px para os lados (a largura do texto não muda).
+const LINE_BUTTON_STYLE = {
+  ...G, display: "flex", alignItems: "center", gap: 12, boxSizing: "border-box", width: "calc(100% + 16px)", margin: "0 -8px", padding: "8px",
+  border: "none", cursor: "pointer", textAlign: "left", color: "inherit", fontSize: "inherit",
+};
 
-/** Mesmo chip e mesma linha dos avisos de verdade, só que cinza: a caixa sai igual por construção. */
+/**
+ * Uma linha do card: um <button> (nome = o texto da linha; Enter e Espaço nativos) que abre o detalhe dela
+ * (`alertId`) na gaveta; a que não tem detalhe (`null`) abre a lista. O toque é da linha inteira e o `press` é por linha.
+ */
+function CardLine({ alertId = null, onOpenAlert, children }) {
+  return (
+    <li style={LINE_STYLE}>
+      <button
+        type="button"
+        data-testid="alerts-line"
+        className="fincla-press"
+        style={LINE_BUTTON_STYLE}
+        onClick={(e) => { e.stopPropagation(); onOpenAlert(alertId); }}
+      >
+        {children}
+      </button>
+    </li>
+  );
+}
+
+/** Mesma linha e mesmo botão dos avisos de verdade, só que cinza: a caixa sai igual por construção. */
 function AlertsSkeleton({ vm, phase }) {
-  const rows = useMemo(() => Math.max(1, readShape(vm.shapeOrgId ?? vm.organizationId).alertLines), [vm.shapeOrgId, vm.organizationId]);  return (
+  const rows = useMemo(() => Math.max(1, readShape(vm.shapeOrgId ?? vm.organizationId).alertLines), [vm.shapeOrgId, vm.organizationId]);
+  return (
     <SkelPhase.Provider value={phase}>
-    <div data-testid="alerts-skeleton" aria-busy="true" style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
-      <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-        {Array.from({ length: rows }, (_, i) => (
-          <li key={i} style={LINE_STYLE}>
-            <SkelText sample="Atenção" style={{ ...G, display: "inline-flex", justifyContent: "center", minWidth: 58, boxSizing: "border-box", padding: "3px 10px", borderRadius: 999, fontSize: 11, fontWeight: 700 }} />
-            <span style={{ ...G, fontSize: 14 }}><SkelText sample="Lazer em 86% do orçamento" /></span>
-          </li>
-        ))}
-      </ul>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
-        <span style={{ ...G, fontSize: 12 }}>{"\u00A0"}</span>
-        <span style={{ ...G, display: "inline-flex", alignItems: "center", gap: 2, fontSize: 13, fontWeight: 600 }}>
-          <SkelText sample="Ver todos os avisos" /><span style={{ width: 14, height: 14 }} />
-        </span>
+      <div data-testid="alerts-skeleton" aria-busy="true" style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
+        <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+          {Array.from({ length: rows }, (_, i) => (
+            <li key={i} style={LINE_STYLE}>
+              <div style={{ ...LINE_BUTTON_STYLE, cursor: "default" }}>
+                <SkelText sample="Atenção" style={{ ...G, display: "inline-flex", justifyContent: "center", minWidth: 58, boxSizing: "border-box", padding: "3px 10px", borderRadius: 999, fontSize: 11, fontWeight: 700 }} />
+                <span style={{ ...G, fontSize: 14 }}><SkelText sample="Lazer em 86% do orçamento" /></span>
+              </div>
+            </li>
+          ))}
+        </ul>
+        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+          <span style={{ ...G, fontSize: 12 }}>{"\u00A0"}</span>
+          <span style={{ ...G, display: "inline-flex", alignItems: "center", gap: 2, margin: "0 -8px 0 0", padding: "4px 8px", fontSize: 13, fontWeight: 600 }}>
+            <SkelText sample="Ver todos os avisos" /><span style={{ width: 14, height: 14 }} />
+          </span>
+        </div>
       </div>
-    </div>
     </SkelPhase.Provider>
   );
 }
 
 /**
- * Avisos de hoje DENTRO do card principal (coluna da direita, abaixo da barra da renda):
- * a linha do ritmo primeiro, depois até 3 de Urgente/Atenção na ordem do servidor e UMA linha
- * resumo do "Em dia". O bloco inteiro é clicável e abre a gaveta; sem avisos o positivo é o conteúdo.
+ * Avisos de hoje DENTRO do card principal (coluna da direita, abaixo da barra da renda): até 3 de Urgente/Atenção
+ * na ordem do servidor, o ritmo na posição do nível dele (Urgente → Atenção → Bom) e UMA linha resumo do "Em dia".
+ * Com UMA linha só (contando as "Bom") o card e "Ver detalhes" abrem direto o detalhe dela (decisão 18); com 2 ou
+ * mais abrem a LISTA completa. Toda linha é um botão e abre o próprio detalhe na mesma gaveta (as "Bom" também).
+ * O card em si não é um botão (nada interativo dentro de outro): o clique no espaço vazio é só do mouse, e o
+ * teclado usa as linhas e o rodapé. Sem avisos o positivo é o conteúdo.
  */
 export function AlertsBlock({ vm }) {
   const response = vm.signals?.alertsResponse ?? null;
@@ -65,7 +97,7 @@ export function AlertsBlock({ vm }) {
 }
 
 function AlertsLoaded({ vm, response, enter }) {
-  const { isMobile, onNav, labelRange, todayYmd, periodHasToday, pace, exp, paceTone, totalsKnown, fmtAbs } = vm;
+  const { organizationId, isMobile, onNav, onNewTx, labelRange, todayYmd, periodHasToday, pace, exp, paceTone, totalsKnown, fmtAbs, monthlyIncome } = vm;
   // Os rótulos do dado seguem o intervalo dos números em tela, não o do seletor.
   const appliedRange = labelRange ?? vm.appliedRange;
   const [drawer, setDrawer] = useState({ open: false, alertId: null });
@@ -75,7 +107,7 @@ function AlertsLoaded({ vm, response, enter }) {
   const hidden = actionable.slice(CARD_MAX_LINES);
   const summary = allClear ? null : onTrackSummary(response.alerts);
   // Avisos de hoje: com período encerrado o ritmo do período não entra (só o que é de hoje).
-  const rhythm = rhythmLine({ pace: periodHasToday ? pace : null, spent: exp, tone: paceTone, totalsKnown, fmtAbs });
+  const rhythm = rhythmLine({ pace: periodHasToday ? pace : null, spent: exp, tone: paceTone, totalsKnown, fmtAbs, monthlyIncome, range: appliedRange });
   // Etiqueta sempre que o período não é o mês corrente em andamento (encerrado, futuro, vários meses).
   const monthKey = (ymd) => String(ymd).slice(0, 7);
   const isCurrentMonthRunning = Boolean(appliedRange?.start && appliedRange?.end)
@@ -84,26 +116,21 @@ function AlertsLoaded({ vm, response, enter }) {
     && monthKey(appliedRange.end) === monthKey(todayYmd);
   const periodEnded = Boolean(appliedRange?.end) && !isCurrentMonthRunning;
 
-  const lineTotal = (rhythm ? 1 : 0) + (allClear ? 1 : 0) + shown.length + (summary ? 1 : 0);
-  const orgId = vm.organizationId;
+  const open = (alertId = null) => setDrawer({ open: true, alertId });
+  const entries = cardLineEntries(response, { rhythm, shown, summary });
+  const single = entries.length === 1;
+  const openCard = () => open(single ? entries[0].alertId : null);
+  // O formato da próxima visita: quantas linhas o card teve.
   useEffect(() => {
-    if (orgId && lineTotal > 0) writeShape(orgId, { alertLines: lineTotal });
-  }, [orgId, lineTotal]);
-
-  const open = () => {
-    // Um aviso só (Urgente ou Atenção): a gaveta abre direto no detalhe dele.
-    setDrawer({ open: true, alertId: actionable.length === 1 ? actionable[0].id : null });
-  };
+    if (organizationId && entries.length > 0) writeShape(organizationId, { alertLines: entries.length });
+  }, [organizationId, entries.length]);
 
   return (
     <>
       <div
         data-testid="alerts-card"
-        role="button"
-        tabIndex={0}
-        onClick={open}
-        onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(); } }}
         className={enter ? "fincla-data-in" : undefined}
+        onClick={openCard}
         style={{ display: "flex", flexDirection: "column", gap: 6, cursor: "pointer", minWidth: 0 }}
       >
         {periodEnded ? (
@@ -114,44 +141,36 @@ function AlertsLoaded({ vm, response, enter }) {
           </div>
         ) : null}
         <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
-          {rhythm ? (
-            <li data-testid="alerts-line" style={LINE_STYLE}>
-              <LevelChip level={rhythm.level} />
-              <Headline parts={rhythm.parts} />
-            </li>
-          ) : null}
-          {allClear ? (
-            <li data-testid="alerts-line" style={LINE_STYLE}>
-              <LevelChip level="on_track" />
-              <span data-testid="alerts-positive" style={{ ...G, fontSize: 14, color: T.ink }}>{positiveText(response)}</span>
-            </li>
-          ) : null}
-          {shown.map((alert) => (
-            <li key={alert.id} data-testid="alerts-line" style={LINE_STYLE}>
-              <LevelChip level={alert.level} />
-              <Headline alert={alert} />
-            </li>
+          {entries.map((entry) => (
+            <CardLine key={entry.alertId ?? entry.kind} alertId={entry.alertId} onOpenAlert={open}>
+              <LevelChip level={entry.level} />
+              {entry.kind === "rhythm" ? <Headline parts={rhythm.parts} /> : null}
+              {entry.kind === "positive" ? <span data-testid="alerts-positive" style={{ ...G, fontSize: 14, color: T.ink }}>{positiveText(response)}</span> : null}
+              {entry.kind === "alert" ? <Headline alert={entry.alert} /> : null}
+              {entry.kind === "summary" ? <Headline parts={summary} /> : null}
+            </CardLine>
           ))}
-          {summary ? (
-            <li data-testid="alerts-line" style={LINE_STYLE}>
-              <LevelChip level="on_track" />
-              <Headline parts={summary} />
-            </li>
-          ) : null}
         </ul>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
           <span data-testid="alerts-more" style={{ ...G, fontSize: 12, color: T.inkLight }}>{hiddenText(hidden)}</span>
-          <span style={{ ...G, display: "inline-flex", alignItems: "center", gap: 2, fontSize: 13, fontWeight: 600, color: T.blue }}>
-            {actionable.length >= 2 ? "Ver todos os avisos" : "Ver detalhes"} <ChevronRight size={14} aria-hidden />
-          </span>
+          <button
+            type="button"
+            className="fincla-press"
+            onClick={(e) => { e.stopPropagation(); openCard(); }}
+            style={{ ...G, display: "inline-flex", alignItems: "center", gap: 2, margin: "0 -8px 0 0", padding: "4px 8px", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, color: T.blue }}
+          >
+            {single ? "Ver detalhes" : "Ver todos os avisos"} <ChevronRight size={14} aria-hidden />
+          </button>
         </div>
       </div>
       {drawer.open ? (
         <AlertsDrawer
           response={response}
-          organizationId={vm.organizationId}
+          organizationId={organizationId}
           alertId={drawer.alertId}
           isMobile={isMobile}
+          rhythm={rhythm}
+          onNewTx={onNewTx}
           onSelect={(alertId) => setDrawer({ open: true, alertId })}
           onClose={() => setDrawer({ open: false, alertId: null })}
           onNav={onNav}

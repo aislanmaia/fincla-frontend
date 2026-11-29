@@ -26,6 +26,7 @@ const e2eReady = Boolean(
 
 test.skip(!e2eReady, "Defina TEST_RESET_SECRET, E2E_TEST_OWNER_EMAIL e E2E_TEST_OWNER_PASSWORD.");
 
+// "Aplicar" já fecha o painel; o Escape só garante, caso o painel tenha ficado aberto.
 async function closePeriodPanelIfOpen(page: Page): Promise<void> {
   await page.keyboard.press("Escape");
 }

@@ -1,8 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { T } from "../tokens";
-import { G } from "../typography";
 import { useDashboardModel } from "../features/dashboard/useDashboardModel.js";
-import { DashboardPeriodSelector } from "../features/dashboard/DashboardPeriodSelector.jsx";
 import { DashboardAlerts } from "../features/dashboard/DashboardAlerts.jsx";
 import { MainCard } from "../features/dashboard/MainCard.jsx";
 import { OverviewHeader } from "../features/dashboard/OverviewHeader.jsx";
@@ -56,7 +53,7 @@ export function DashboardPage({
     transition: `opacity 0.45s ${d}s, transform 0.45s ${d}s`,
   });
   const showLoadbar = useDelayedFlag(model.isRefreshing, 180);
-  const vm = { ...model, isMobile, onNav, onNewTx, anim, extraRecs, onboardingData };
+  const vm = { ...model, showLoadbar, isMobile, onNav, onNewTx, anim, extraRecs, onboardingData };
 
   if (model.showEmptyState) return <DashboardEmptyState vm={vm} />;
 
@@ -67,45 +64,15 @@ export function DashboardPage({
 
       <DashboardAlerts vm={vm} />
 
-      <div style={{ ...anim(0.03), position: "relative", zIndex: 1 }}>
-        <DashboardPeriodSelector
-          isMobile={isMobile}
-          presetId={model.periodPreset}
-          onPresetChange={model.setPeriodPreset}
-          customStart={model.customStart}
-          customEnd={model.customEnd}
-          onCustomDatesChange={model.onCustomDatesChange}
-        />
-        {/* Barra de direção da troca de período: absoluta, ocupa espaço nenhum (nada se move). */}
-        <div
-          className="fincla-loadbar"
-          aria-hidden="true"
-          data-testid="period-loadbar"
-          style={{ position: "absolute", left: 0, right: 0, bottom: -6, height: 2, borderRadius: 2, visibility: showLoadbar ? "visible" : "hidden", pointerEvents: "none" }}
-        />
-        <div
-          style={{
-            ...G,
-            marginTop: 8,
-            fontSize: 11,
-            color: T.inkLight,
-            lineHeight: 1.45,
-            maxWidth: isMobile ? "100%" : 480,
-          }}
-        >
-          Os cards abaixo usam o período escolhido. Próximos débitos: sempre os próximos 14 dias.
-        </div>
-      </div>
-
       <div style={{ ...anim(0.06), position: "relative", zIndex: 1 }}>
         <MainCard vm={vm} />
       </div>
 
       <div data-testid="period-dim" aria-busy={model.isRefreshing ? "true" : undefined} style={{ ...model.dimStyle, position: "relative", zIndex: 1 }}>
-      <div style={{ ...anim(0.14), display: "grid", gridTemplateColumns: twoCols, gap: 14, position: "relative", zIndex: 1, alignItems: "stretch" }}>
-        <RhythmSection vm={vm} />
-        <WhereItWentSection vm={vm} />
-      </div>
+        <div style={{ ...anim(0.14), display: "grid", gridTemplateColumns: twoCols, gap: 14, position: "relative", zIndex: 1, alignItems: "stretch" }}>
+          <RhythmSection vm={vm} />
+          <WhereItWentSection vm={vm} />
+        </div>
       </div>
 
       <InvoicesSection vm={vm} />
