@@ -13,6 +13,7 @@ export function FirstStepsSlot({ organizationId, activeSegment, onboardingData, 
   const key = `first-steps:${widthBucket()}`;
   const reserve = shouldReserveFirstSteps({
     activeSegment, onboardingData, dismissed, probe,
+    hasOrganization: Boolean(organizationId),
     hadFirstSteps: organizationId ? readShape(organizationId).hasFirstSteps : false,
     height: organizationId ? readHeight(organizationId, key) : 0,
   });

@@ -39,21 +39,13 @@ import {
   rangeForDashboardPreset,
   toIsoLocalDate,
 } from "./dashboardDateRange.js";
+import { readStoredActiveOrg } from "./dashboardShape.js";
 import { getDashboardPeriodBootstrap, writeDashboardPeriodToStorage } from "./dashboardPeriodStorage.js";
 
 /**
  * Todo o estado derivado da Visão Geral (período, humor, régua, composição, KPIs).
  * As seções em `features/dashboard/*Section.jsx` só LEEM este modelo e desenham.
  */
-/** A organização da última visita: enquanto a sessão carrega, é dela o formato do esqueleto. */
-function readStoredActiveOrg() {
-  try {
-    return window.localStorage.getItem("fincla_active_org_id");
-  } catch {
-    return null;
-  }
-}
-
 /** Junta o status de várias partes: erro vence, depois carregando. */
 const combine = (...list) => (list.includes("error") ? "error" : list.includes("loading") ? "loading" : "ready");
 

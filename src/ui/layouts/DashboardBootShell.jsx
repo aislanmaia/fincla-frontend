@@ -11,6 +11,8 @@ import { MobileTopBar } from "./MobileTopBar.jsx";
 import { mobileTopConfig } from "./mobileRoutes.js";
 import { mainScrollStyle } from "./mainScroll.js";
 import { markBootHandoff } from "./bootRoute.js";
+import { FirstStepsSlot } from "../features/onboarding/FirstStepsSlot.jsx";
+import { readStoredActiveOrg } from "../features/dashboard/dashboardShape.js";
 
 const noop = () => {};
 
@@ -33,6 +35,8 @@ export function DashboardBootShell({ isMobile }) {
           <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
             {isMobile ? <MobileTopBar config={mobileTopConfig("/")} scrollEl={null} /> : <Topbar onNew={noop} onNav={noop} page="dashboard" user={null} />}
             <div className="fincla-scroll" style={mainScrollStyle({ selfScrolling: false, ledger: false, fillsHeight: false, isMobile, mobileTop: isMobile ? "large" : null })}>
+              {/* O lugar do "Primeiros passos" da última visita (mesma altura guardada que o app reserva): a página não desce quando o app assume. */}
+              <FirstStepsSlot organizationId={readStoredActiveOrg()} activeSegment="dashboard" onboardingData={null} dismissed={false} probe={{ loaded: false }} />
               <DashboardPage
                 onNav={noop}
                 stateCtrl={{ mounted: true, isMobile }}
