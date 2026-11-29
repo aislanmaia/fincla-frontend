@@ -11,7 +11,6 @@ import { InvoicesCard } from "../features/dashboard/InvoicesCard.jsx";
 import { UpcomingCard } from "../features/dashboard/UpcomingCard.jsx";
 import { useUpcomingRecurrences } from "../features/dashboard/useUpcomingRecurrences.js";
 import { readShape, writeShape } from "../features/dashboard/dashboardShape.js";
-import { DashboardEmptyState } from "../features/dashboard/DashboardEmptyState.jsx";
 
 /** `true` só depois de `ms` seguidos de `on` (a barra de progresso não pisca em carga curta). */
 function useDelayedFlag(on, ms) {
@@ -36,8 +35,6 @@ export function DashboardPage({
   onNav,
   stateCtrl,
   dataMode = "live",
-  onboardingData = null,
-  extraRecs = [],
   onNewTx,
   organizationId = null,
   /** Renda mensal DECLARADA da organização (`null` = não declarou). */
@@ -68,7 +65,7 @@ export function DashboardPage({
     transform: mounted ? "translateY(0)" : "translateY(12px)",
     transition: `opacity 0.45s ${d}s, transform 0.45s ${d}s`,
   });
-  const vm = { ...model, showLoadbar, isMobile, onNav, onNewTx, anim, extraRecs, onboardingData };
+  const vm = { ...model, showLoadbar, isMobile, onNav, onNewTx, anim };
 
   // Presença = "tem conteúdo" (nunca "o elemento existe"): bloco sem conteúdo não reserva célula, coluna nem vão.
   // Slot explícito (inclusive `null`) vence; sem slot valem os cards, cada um com o próprio `hasContent`.
@@ -95,8 +92,6 @@ export function DashboardPage({
   const g = gridStyles(band, present);
   const delay = { rhythm: 0.14, where: 0.14, invoices: 0.16, recent: 0.18, upcoming: 0.18 };
   const cell = (k) => (nodes[k] ? <Cell key={k} k={k} g={g} style={anim(delay[k])}>{nodes[k]}</Cell> : null);
-
-  if (model.showEmptyState) return <DashboardEmptyState vm={vm} />;
 
   return (
     <div data-testid="dashboard-page" data-layout={band} ref={pageRef} style={{ display: "flex", flexDirection: "column", gap: 20, position: "relative", minWidth: 0 }}>
@@ -129,7 +124,7 @@ function Cell({ k, g, style, children }) {
 
 /** Faixa de layout pela largura da ÁREA DE CONTEÚDO: mede o elemento e acompanha o redimensionamento. */
 function useContentBand() {
-  const [el, setEl] = useState(null); // ref por callback: a página pode trocar de "vazia" para "com dados"
+  const [el, setEl] = useState(null); // ref por callback: o elemento só existe depois do 1º quadro
   const [band, setBand] = useState(() => bandForWidth(typeof window === "undefined" ? 1200 : window.innerWidth));
   useLayoutEffect(() => {
     if (!el) return undefined;

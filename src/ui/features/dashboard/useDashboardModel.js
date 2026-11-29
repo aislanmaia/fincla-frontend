@@ -552,14 +552,6 @@ export function useDashboardModel({
   const tone = balanceTone({ balanceNegative, verdict, balanceKnown: accountBalances.list?.length > 0 });
   const greeting = greetingFor(now);
 
-  // "Sem dados" só depois de uma resposta real: enquanto a sessão ou os dados carregam, é esqueleto.
-  const showEmptyState =
-    (!organizationId && sessionSettled) ||
-    (dashboardData.hasLoaded &&
-      !dashboardData.isLoading &&
-      !dashboardData.error &&
-      !dashboardData.hasRealData);
-
   // ── Carregamento por seção: "loading" | "ready" | "error" ───────────────────────────
   const { parts } = dashboardData;
   const waiting = (!organizationId && !sessionSettled) || (apiDataEnabled && money.status === "loading");
@@ -609,7 +601,7 @@ export function useDashboardModel({
     showNeutralLiveHero, refetch, envelope, measuresAgainstDeclared,
     projectedExpenseByDay, rhythmSafe, day, timePct, spendPct,
     mood, periodBadge, kpiPeriodPhrase,
-    balance, showEmptyState, shapeOrgId: organizationId ?? readStoredActiveOrg(), sections, sessionPending: !organizationId && !sessionSettled, retry, isRefreshing, dimStyle, labelRange,
+    balance, shapeOrgId: organizationId ?? readStoredActiveOrg(), sections, sessionPending: !organizationId && !sessionSettled, retry, isRefreshing, dimStyle, labelRange,
     // #369
     now, todayYmd, greeting, signals, invoices, dueInvoice, accountBalances, reloadAccounts: accountsData.reload, balanceNegative, monthlyIncome, totalsKnown,
     periodHasToday, periodInOneMonth, pace, paceTone, statement, verdict, tone, statementMonth, openingBalance,

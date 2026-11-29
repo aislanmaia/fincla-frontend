@@ -64,7 +64,6 @@ const EMPTY_TEXT = /Nenhuma despesa categorizada|Nenhuma transação neste mês|
 function violations() {
   const found = [];
   if (screen.queryByText(EMPTY_TEXT)) found.push(`vazio: ${screen.queryByText(EMPTY_TEXT).textContent}`);
-  if (screen.queryByTestId("dashboard-empty-state")) found.push("onboarding");
   const dashes = screen.queryAllByText("—");
   if (dashes.length) found.push(`travessão x${dashes.length}`);
   return found;
@@ -140,10 +139,13 @@ describe("carregando: nunca 'sem dados'", () => {
   it("organização ainda sem resposta da sessão não é 'sem organização'", () => {
     serve();
     const { view } = renderLogged({ organizationId: null, sessionSettled: false });
-    expect(screen.queryByTestId("dashboard-empty-state")).toBeNull();
+    expect(screen.getByTestId("dashboard-page")).toBeTruthy();
     view.unmount();
+    // Sem organização (sessão já respondeu): a mesma casca de seções em esqueleto, nunca uma tela vazia à parte.
     renderLogged({ organizationId: null, sessionSettled: true });
-    expect(screen.getByTestId("dashboard-empty-state")).toBeTruthy();
+    expect(screen.getByTestId("dashboard-page")).toBeTruthy();
+    expect(screen.queryByTestId("dashboard-empty-state")).toBeNull();
+    expect(screen.getByTestId("recent-transactions-skeleton")).toHaveAttribute("aria-busy", "true");
   });
 
   it("a moeda base ainda não chegou: valores são esqueleto, não travessão, MESMO depois de os dados chegarem e o esqueleto cumprir 150 + 300 ms", async () => {
