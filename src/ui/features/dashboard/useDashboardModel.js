@@ -11,6 +11,9 @@ import { useReservedSummaryState } from "../goals/useReservedSummary.js";
 import { useAccountsData } from "../accounts/useAccountsData.js";
 import { useOverviewSignals } from "./useOverviewSignals.js";
 import { useOpeningBalance } from "./useOpeningBalance.js";
+import { useClosingBalances } from "./useClosingBalances.js";
+import { closedPeriodChipLabel, closedPeriodName, closedPeriodStatement } from "./closedPeriod.js";
+import { periodState } from "./dashboardPeriodNav.js";
 import { useInvoicesOverview } from "./useInvoicesOverview.js";
 import { dueTodayInvoice } from "./invoicesView.js";
 import {
@@ -407,7 +410,7 @@ export function useDashboardModel({
    * nunca viram uma soma. A lista por conta é a fonte; se ela não chegar, o total do resumo
    * (`getBalanceSummary`, na moeda base) segura o número principal.
    */
-  const accountBalances = useMemo(() => {
+  const todayAccountBalances = useMemo(() => {
     const loaded = accountsData.hasLoaded && (accountsData.accounts || []).length > 0;
     if (loaded) {
       const included = accountsData.accounts.filter((a) => a.include_in_total);
@@ -435,6 +438,23 @@ export function useDashboardModel({
     }
     return { list: null, count: dashboardData.balanceSummary?.account_count ?? 0, rows: [] };
   }, [accountsData.hasLoaded, accountsData.accounts, dashboardData.balanceSummary, baseCode]);
+  // Período encerrado (#381): o Saldo total e a lista de contas são os do ÚLTIMO DIA do período, nunca
+  // os de hoje. Enquanto o saldo do dia não chega (ou se falha) não há saldo conhecido: travessão.
+  const periodClosed = periodState(appliedRange, todayYmd) === "encerrado";
+  const closing = useClosingBalances({ organizationId, enabled: apiDataEnabled && periodClosed, atDate: appliedRange.end, refreshKey: transactionsRefreshToken });
+  const closedAccountBalances = useMemo(() => {
+    const none = { list: null, count: 0, rows: [] };
+    if (closing.status !== "ready" || !closing.accounts) return none;
+    const included = closing.accounts.filter((a) => a.include_in_total);
+    const byCurrency = balancesByCurrency(included);
+    const institutionOf = Object.fromEntries((accountsData.accounts || []).map((a) => [a.account_id ?? a.id, a.institution || null]));
+    return {
+      list: byCurrency?.length ? byCurrency : null,
+      count: included.length,
+      rows: included.map((a) => ({ id: a.account_id, name: a.name, institution: institutionOf[a.account_id] ?? null, currency: a.currency, balance: a.balance })),
+    };
+  }, [closing.status, closing.accounts, accountsData.accounts]);
+  const accountBalances = periodClosed ? closedAccountBalances : todayAccountBalances;
   const balanceNegative = hasNegativeBalance(accountBalances.list);
 
   const monthlyIncome = toFiniteNumber(declaredMonthlyIncome);
@@ -444,9 +464,9 @@ export function useDashboardModel({
   const periodEndDate = parseLocalYmd(labelRange.end);
   const periodHasToday = labelRange.start <= todayYmd && todayYmd <= labelRange.end;
   // Saldo real no dia anterior ao início: só onde a linha aparece (computador, período que contém
-  // hoje, uma moeda só e ela é a base). Fora disso nem se busca (o encerrado é da #381).
+  // hoje ou encerrado, uma moeda só e ela é a base). Fora disso nem se busca.
   const openingList = accountBalances.list;
-  const openingWanted = apiDataEnabled && accountsData.hasLoaded && !isMobile && periodHasToday && openingList?.length === 1 && Boolean(baseCode) && openingList[0].currency === baseCode;
+  const openingWanted = apiDataEnabled && accountsData.hasLoaded && !isMobile && (periodHasToday || periodClosed) && openingList?.length === 1 && Boolean(baseCode) && openingList[0].currency === baseCode;
   const openingBalance = useOpeningBalance({ organizationId, enabled: openingWanted, periodStart: labelRange.start, refreshKey: transactionsRefreshToken });
   const periodInOneMonth = Boolean(
     periodStartDate &&
@@ -471,7 +491,20 @@ export function useDashboardModel({
   const paceTone = pace ? rhythmToneFromPoints(pace.points) : null;
   const statementMonth = monthName((periodHasToday ? now : periodStartDate ?? now).getMonth());
   const wholeMoney = (v) => fmtAbs(Math.round(Math.abs(v))).replace(/[,.]00$/, "");
-  const statement = pickStatement({
+  // Período encerrado: a frase é o resumo de como ele fechou (sem ação); o veredito do card é só o saldo do último dia.
+  // Sem o resumo do período já chegado (troca de período/organização) ou sem a moeda base, não há frase: nada de número velho ou sem unidade.
+  const closedStatement = periodClosed && !dashboardData.isLoading && baseCode
+    ? closedPeriodStatement({
+        range: appliedRange,
+        today: todayYmd,
+        pace,
+        paceTone,
+        result: totalsKnown ? bal : null,
+        noActivity: isPeriodWithoutActivity,
+        fmt: { whole: wholeMoney, signed: (v) => (v < 0 ? fmtSgn(v) : fmtAbs(v)) },
+      })
+    : null;
+  const statement = periodClosed ? closedStatement : pickStatement({
     fmt: { money: (v, currency) => fmtRowAbs(v, currency), whole: wholeMoney },
     monthName: statementMonth,
     noActivity: isPeriodWithoutActivity,
@@ -485,7 +518,9 @@ export function useDashboardModel({
     dueInvoice,
     budgetAlert: signals.budgetAlert,
   });
-  const verdict = overviewVerdict({ statement, balanceNegative, totalsKnown: totalsKnown && accountBalances.list?.length > 0 });
+  const verdict = periodClosed
+    ? overviewVerdict({ statement: null, balanceNegative, totalsKnown: accountBalances.list?.length > 0 })
+    : overviewVerdict({ statement, balanceNegative, totalsKnown: totalsKnown && accountBalances.list?.length > 0 });
   const tone = balanceTone({ balanceNegative, verdict, balanceKnown: accountBalances.list?.length > 0 });
   const greeting = greetingFor(now);
 
@@ -550,5 +585,9 @@ export function useDashboardModel({
     // #369
     now, todayYmd, greeting, signals, invoices, dueInvoice, accountBalances, reloadAccounts: accountsData.reload, balanceNegative, monthlyIncome, totalsKnown,
     periodHasToday, periodInOneMonth, pace, paceTone, statement, verdict, tone, statementMonth, openingBalance,
+    // #381
+    periodClosed, closedBalanceDate: periodClosed ? appliedRange.end : null,
+    closedChipLabel: periodClosed ? closedPeriodChipLabel(appliedRange) : null,
+    closedName: periodClosed ? closedPeriodName(appliedRange, todayYmd) : null,
   };
 }

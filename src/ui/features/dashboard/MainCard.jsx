@@ -7,6 +7,7 @@ import { GoalReserveBreakdown } from "../goals/GoalReserveBreakdown.jsx";
 import { T } from "../../tokens";
 import { G, MONEY } from "../../typography";
 import { VERDICT_LABEL } from "./overviewRules.js";
+import { closedBalanceCaptionDate } from "./closedPeriod.js";
 import { BALANCE_TONES, RHYTHM_COLORS } from "./overviewTones.js";
 import { AlertsBlock } from "./AlertsCard.jsx";
 import { StatementAction } from "./OverviewHeader.jsx";
@@ -32,14 +33,14 @@ const signed = (amount, currency) => (amount < 0 ? fmtSgnIn(amount, currency) : 
 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
-/** Etiqueta do veredito (Bom / Atenção / Urgente). Veredito neutro não tem etiqueta. */
-function VerdictChip({ verdict, tone, skeleton = false }) {
+/** Etiqueta do veredito (Bom / Atenção / Urgente). Veredito neutro não tem etiqueta. Período encerrado (`closedLabel`): "Mês encerrado" / "Período encerrado". */
+function VerdictChip({ verdict, tone, skeleton = false, closedLabel = null }) {
   if (skeleton) {
     return (
       <SkelText sample={"\u25CF Atenção"} style={{ ...G, display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700 }} />
     );
   }
-  const label = VERDICT_LABEL[verdict];
+  const label = closedLabel ?? VERDICT_LABEL[verdict];
   if (!label) return null;
   const colors = BALANCE_TONES[tone];
   return (
@@ -172,7 +173,11 @@ function AccountsList({ vm, skeleton = false }) {
   const currencies = list?.length ?? 0;
   let caption = null;
   if (count > 0) {
-    caption = currencies > 1 ? `${plural(count, "conta", "contas")} em ${currencies} moedas` : `Soma de ${plural(count, "conta", "contas")}`;
+    const sum = currencies > 1 ? `${plural(count, "conta", "contas")} em ${currencies} moedas` : `Soma de ${plural(count, "conta", "contas")}`;
+    // Período encerrado: a data do saldo vem logo abaixo do número ("em 31/10, último dia do período · soma de 2 contas").
+    caption = vm.closedBalanceDate
+      ? `em ${closedBalanceCaptionDate(vm.closedBalanceDate, vm.todayYmd)}, último dia do período · ${sum.charAt(0).toLowerCase()}${sum.slice(1)}`
+      : sum;
   }
   return (
     <>
@@ -190,13 +195,14 @@ function AccountsList({ vm, skeleton = false }) {
  * "O período começou com saldo de …": o saldo REAL no dia anterior ao início (`openingBalance`,
  * `GET /balances/summary?at_date=`), no mesmo critério do Saldo total. Só com uma moeda que é a
  * base (o resumo vem na base), totais conhecidos e período que inclui hoje. Enquanto o saldo da
- * nova data não chega, a linha não aparece (nunca mostra o número do período anterior).
+ * nova data não chega, a linha não aparece (nunca mostra o número do período anterior). Num período
+ * encerrado ela fecha com "e terminou com" o saldo do último dia (o Saldo total do card).
  */
 /** A linha aparece? (o mesmo critério para desenhá-la e para guardar, no formato, que ela existe) */
 function openingVisible(vm) {
-  const { accountBalances, totalsKnown, periodHasToday, isPeriodWithoutActivity, openingBalance, baseCode } = vm;
+  const { accountBalances, totalsKnown, periodHasToday, periodClosed, isPeriodWithoutActivity, openingBalance, baseCode } = vm;
   const list = accountBalances.list;
-  if (!periodHasToday || !totalsKnown || isPeriodWithoutActivity || vm.sections?.stats === "loading") return false;
+  if (!(periodHasToday || periodClosed) || !totalsKnown || isPeriodWithoutActivity || vm.sections?.stats === "loading") return false;
   if (openingBalance?.status !== "ready" || typeof openingBalance.amount !== "number") return false;
   return Boolean(list && list.length === 1 && baseCode && list[0].currency === baseCode);
 }
@@ -217,6 +223,7 @@ function OpeningBalance({ vm, skeleton = false }) {
       style={{ ...G, fontSize: 13, color: T.inkLight, opacity: openingBalance.stale ? 0.5 : 1, transition: "opacity 0.2s" }}
     >
       O período começou com saldo de <b style={{ color: opening < 0 ? T.red : T.ink }}>{signed(opening, baseCode)}</b>
+      {periodClosed ? <> e terminou com <b style={{ color: list[0].amount < 0 ? T.red : T.ink }}>{signed(list[0].amount, baseCode)}</b></> : null}
     </div>
   );
 }
@@ -225,7 +232,7 @@ function OpeningBalance({ vm, skeleton = false }) {
 export function PeriodStats({ vm, skeleton = false, enter = false }) {
   const { isMobile, fmtAbs, fmtSgn, inc, exp, balance, totalsKnown, periodHasToday, periodInOneMonth, statementMonth, kpiPeriodPhrase, isPeriodWithoutActivity } = vm;
   const monthLabel = `${statementMonth.charAt(0).toUpperCase()}${statementMonth.slice(1)}`;
-  const heading = periodHasToday && periodInOneMonth ? `${monthLabel} até hoje` : kpiPeriodPhrase;
+  const heading = vm.periodClosed ? vm.closedName : periodHasToday && periodInOneMonth ? `${monthLabel} até hoje` : kpiPeriodPhrase;
   const resultLabel = isMobile ? "Resultado" : periodInOneMonth ? "Resultado do mês" : "Resultado do período";
   const SKEL_VALUE = <SkelText sample="0.000,00" />;
   const stat = (label, value, color = T.ink, testId) => (
@@ -241,7 +248,7 @@ export function PeriodStats({ vm, skeleton = false, enter = false }) {
       {isMobile ? null : <div className={enter ? "fincla-data-in" : undefined} style={LABEL}>{skeleton ? <SkelText sample="Novembro até hoje" /> : heading}</div>}
       {isPeriodWithoutActivity && !skeleton ? (
         <div data-testid="overview-no-activity" style={{ ...G, fontSize: 14, lineHeight: 1.5, color: T.inkLight }}>
-          Ainda sem lançamentos neste período. Entradas e saídas aparecem aqui assim que você registrar.
+          {vm.periodClosed ? "Nenhum lançamento neste período." : "Ainda sem lançamentos neste período. Entradas e saídas aparecem aqui assim que você registrar."}
         </div>
       ) : (
         <div data-testid="dashboard-headline-resultado" className={enter ? "fincla-data-in" : undefined} style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(3, auto)" : "repeat(3, minmax(0, 1fr))", justifyContent: isMobile ? "space-between" : undefined, gap: isMobile ? 8 : 12, ...(isMobile ? { paddingTop: 10, borderTop: `1px solid ${T.grayLight}` } : null) }}>
@@ -307,7 +314,8 @@ function IncomeBar({ vm, skeleton = false, enter = false }) {
   const periodIncome = pace?.periodIncome ?? monthlyIncome;
   const fillPct = pace && totalsKnown ? Math.min(100, Math.max(0, (exp / periodIncome) * 100)) : 0;
   const markPct = pace ? Math.min(100, Math.max(0, (pace.expected / pace.periodIncome) * 100)) : null;
-  const tip = pace
+  // O "previsto até hoje" da marca só vale para o período em andamento; no encerrado fica a definição da renda.
+  const tip = pace && !vm.periodClosed
     ? `Renda é o valor mensal que você informou no perfil. A marca na barra mostra quanto teria saído até hoje se você gastasse por igual todos os dias: ${fmtAbs(pace.expected)}.`
     : "Renda é o valor mensal que você informou no perfil.";
   const text = (
@@ -422,7 +430,14 @@ export function MainCard({ vm }) {
       ) : (
         <SkelPhase.Provider value={balanceGate.phase}>
           <BalanceTotal vm={vm} skeleton={balanceGate.skeleton} />
-          {isMobile ? null : <AccountsList vm={vm} skeleton={balanceGate.skeleton} />}
+          {isMobile ? (
+            // Celular sem a lista de contas, mas o saldo de um período encerrado precisa dizer de que dia é.
+            vm.closedBalanceDate && !balanceGate.skeleton ? (
+              <div data-testid="overview-closed-date" style={{ ...G, fontSize: 12, color: T.inkLight }}>
+                em {closedBalanceCaptionDate(vm.closedBalanceDate, vm.todayYmd)}, último dia do período
+              </div>
+            ) : null
+          ) : <AccountsList vm={vm} skeleton={balanceGate.skeleton} />}
         </SkelPhase.Provider>
       )}
     </div>
@@ -451,7 +466,7 @@ export function MainCard({ vm }) {
         <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? 10 : 12, minWidth: 0 }}>
           <div>
             <SkelPhase.Provider value={overviewGate.phase}>
-              <VerdictChip verdict={verdict} tone={tone} skeleton={overviewGate.skeleton} />
+              <VerdictChip verdict={verdict} tone={tone} skeleton={overviewGate.skeleton} closedLabel={vm.closedChipLabel} />
             </SkelPhase.Provider>
           </div>
           {balanceBlock}
@@ -459,7 +474,7 @@ export function MainCard({ vm }) {
             {balanceGate.skeleton && reserveH > 0 ? (
               <div data-testid="goal-reserve-placeholder" aria-hidden="true" style={{ height: reserveH }} />
             ) : (
-              <GoalReserveBreakdown view={reserve} />
+              vm.periodClosed ? null : <GoalReserveBreakdown view={reserve} />
             )}
           </div>
           {isMobile ? null : (

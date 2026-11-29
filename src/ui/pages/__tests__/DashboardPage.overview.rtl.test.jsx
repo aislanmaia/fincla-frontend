@@ -775,7 +775,7 @@ describe("card principal: saldo de abertura vem do saldo real do dia anterior (F
     expect(opening()).toBeNull();
   });
 
-  it("some em período encerrado (é da #381)", async () => {
+  it("em período encerrado some enquanto o saldo do último dia não vem (o resto é do período passado, #381)", async () => {
     serve({ balanceAt: { [AT_MARCH_31]: balanceSummary(1000), "2026-02-28": balanceSummary(900) } });
     await renderDash();
     await waitFor(() => expect(opening()).toBeTruthy());

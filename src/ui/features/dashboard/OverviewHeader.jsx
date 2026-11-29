@@ -79,7 +79,8 @@ export function OverviewHeader({ vm }) {
   const user = useFinclaPages()?.user;
   const firstName = user?.first_name || "";
   const { run, pending, error } = useOverviewAction(vm);
-  const colors = BALANCE_TONES[tone] ?? BALANCE_TONES.neutral;
+  // A frase do período encerrado leva o negrito no tom do RITMO (`strongTone`); as demais, no do saldo.
+  const colors = BALANCE_TONES[statement?.strongTone ?? tone] ?? BALANCE_TONES.neutral;
   const status = vm.sections?.overview ?? "ready";
   const phase = useSkeletonGate(status === "loading", "header");
   const loading = status === "loading" || phase === "blank" || phase === "skeleton";
