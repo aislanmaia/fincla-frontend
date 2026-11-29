@@ -375,7 +375,7 @@ export default function App() {
   };
 
   const pages = {
-    dashboard:    <DashboardPageView onNav={navTo} stateCtrl={stateCtrl} dataMode={dataMode} onboardingData={onboardingData} extraRecs={extraRecs} onNewTx={openNewTxFromDashboard} organizationId={session.activeOrgId} declaredMonthlyIncome={activeOrganization?.monthly_income ?? null} transactionsRefreshToken={transactionsListVersion} />,
+    dashboard:    <DashboardPageView onNav={navTo} stateCtrl={stateCtrl} dataMode={dataMode} onboardingData={onboardingData} extraRecs={extraRecs} onNewTx={openNewTxFromDashboard} organizationId={session.activeOrgId} sessionSettled={!session.isBootstrapping} declaredMonthlyIncome={activeOrganization?.monthly_income ?? null} transactionsRefreshToken={transactionsListVersion} />,
     rhythm: <RitmoPageView
       onNav={navTo}
       isMobile={isMobile}

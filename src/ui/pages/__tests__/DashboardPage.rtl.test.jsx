@@ -176,18 +176,21 @@ describe("DashboardPage — gráfico de ritmo e barra antes de a receita do mês
     expect(screen.getByTestId("overview-income-fill")).toHaveAttribute("data-tone", "green");
   });
 
-  it("durante um carregamento a barra não mede contra totais velhos", async () => {
+  it("durante uma recarga a barra mantém o ritmo anterior inteiro (não esvazia, não mede contra totais velhos)", async () => {
     await renderAt(noIncome, 9200);
     expect(screen.getByTestId("overview-income-fill")).toHaveAttribute("data-tone", "green");
 
-    // Recarga: o resumo anterior segue na tela enquanto o novo não chega; sem o par
-    // certo (gasto do período novo) a barra não afirma tom nenhum.
+    // Recarga: o resumo anterior segue na tela, e o ritmo que o acompanha também — inteiro:
+    // nem a largura nem o tom vão a zero/"none" (a barra não esvazia e reenche a cada recarga).
     api.state.delayMs = 400;
     cleanup();
     const view = render(<DashboardPage {...baseProps} organizationId="org-no-income-yet" declaredMonthlyIncome={9200} transactionsRefreshToken={0} />);
     await loaded();
+    const widthBefore = screen.getByTestId("overview-income-fill").style.width;
     view.rerender(<DashboardPage {...baseProps} organizationId="org-no-income-yet" declaredMonthlyIncome={9200} transactionsRefreshToken={1} />);
-    expect(screen.getByTestId("overview-income-fill")).toHaveAttribute("data-tone", "none");
+    expect(screen.getByTestId("overview-income-fill")).toHaveAttribute("data-tone", "green");
+    expect(screen.getByTestId("overview-income-fill").style.width).toBe(widthBefore);
+    expect(widthBefore).not.toBe("0%");
     await waitFor(() => expect(screen.getByTestId("overview-income-fill")).toHaveAttribute("data-tone", "green"));
   });
 

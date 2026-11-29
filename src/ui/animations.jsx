@@ -47,6 +47,20 @@ export const ANIM_CSS = `
   @media (prefers-reduced-motion: reduce) {
     [data-testid="transactions-skeleton"] > div { animation: none !important; opacity: 0.7; }
   }
+  /* Esqueleto das secoes da Visao Geral: so opacidade (sem shimmer), um pulso por card.
+     "blank" = carga com menos de 150 ms: tem a medida final mas nao mostra cinza (nao pisca);
+     "skeleton" = entra com fade e passa a pulsar. */
+  @keyframes finclaSkelIn { from { opacity: 0; } to { opacity: 1; } }
+  .fincla-skel[data-phase="blank"] { visibility: hidden; }
+  .fincla-skel[data-phase="skeleton"] {
+    animation: finclaSkelIn var(--mo-fast) var(--mo-fast-ease) both,
+               finclaSkelPulse 1.1s ease-in-out var(--mo-fast) infinite;
+  }
+  /* O dado que acaba de substituir o esqueleto: so opacidade, sem deslocamento. */
+  .fincla-data-in { animation: fadeIn var(--mo-base) var(--mo-base-ease) both; }
+  @media (prefers-reduced-motion: reduce) {
+    .fincla-skel[data-phase="skeleton"] { animation: none; opacity: 0.7; }
+  }
   @keyframes fadeSlideUp {
     from { opacity:0; transform:translateY(8px); }
     to   { opacity:1; transform:translateY(0);   }

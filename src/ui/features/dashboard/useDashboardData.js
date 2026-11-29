@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { readDashboardCache, writeDashboardCache } from "./dashboardCache.js";
 import { getBalanceSummary } from "../../../api/balances";
 import { linearProjection } from "./periodYardstick.js";
 import { convertToBase, expensesInBase } from "../../money/convertToBase.js";
@@ -30,28 +31,42 @@ import {
 /** Acima disso, o gráfico de ritmo agrega por semana (legibilidade). */
 const RHYTHM_MAX_DAILY_POINTS = 62;
 
+const EMPTY_RHYTHM_META = {
+  dim: 31,
+  today: 1,
+  showTodayMarker: true,
+  refLabel: "Hoje",
+  progressSuffix: "",
+  rhythmMode: "daily",
+};
+
+/** Cada parte da tela tem o seu status: "loading" (ainda não chegou), "ready" ou "error". */
+export const PART_KEYS = ["summary", "balance", "recurring", "transactions", "categories"];
+const partsOf = (status) => Object.fromEntries(PART_KEYS.map((k) => [k, status]));
+
 const EMPTY_STATE = {
   isLoading: false,
+  /** Alguma resposta já chegou (ou falhou): só então "sem dados" pode ser dito. */
+  hasLoaded: false,
+  /** Dados vindos do cache da última visita, sendo atualizados em silêncio (não esmaece). */
+  silent: false,
+  parts: partsOf("loading"),
+  /** Intervalo a que os dados EM TELA pertencem (durante um carregamento é o anterior). */
+  dataRange: null,
   error: "",
   summary: null,
   balanceSummary: null,
   transactions: [],
   categories: [],
   rhythmChart: [],
-  rhythmMeta: {
-    dim: 31,
-    today: 1,
-    showTodayMarker: true,
-    refLabel: "Hoje",
-    progressSuffix: "",
-    rhythmMode: "daily",
-  },
+  rhythmMeta: EMPTY_RHYTHM_META,
   upcomingDebits: [],
   /** Resumo das séries recorrentes ativas (`GET /recurring-series?is_active=true`). */
   recurringSummary: null,
   /** Projeção no intervalo do dashboard (`GET /transactions/summary` → `recurring_in_period`). */
   recurringInPeriod: null,
 };
+
 
 function formatShortDate(value) {
   const date = new Date(value);
@@ -707,6 +722,21 @@ export function mapUpcomingDebits(recurringResponse, horizonDays = 14) {
     });
 }
 
+const DATA_KEYS = [
+  "summary", "balanceSummary", "transactions", "categories", "rhythmChart", "rhythmMeta",
+  "upcomingDebits", "recurringSummary", "recurringInPeriod", "dataRange",
+];
+
+function initialState(organizationId, enabled, dateStart, dateEnd) {
+  if (!enabled || !organizationId || !dateStart || !dateEnd) return EMPTY_STATE;
+  const cached = readDashboardCache(organizationId, dateStart, dateEnd);
+  if (cached) {
+    return { ...EMPTY_STATE, ...cached, parts: partsOf("ready"), isLoading: true, hasLoaded: true, silent: true };
+  }
+  // O primeiro quadro já é "carregando": o efeito só roda depois dele.
+  return { ...EMPTY_STATE, isLoading: true };
+}
+
 export function useDashboardData({
   organizationId,
   enabled = true,
@@ -715,9 +745,10 @@ export function useDashboardData({
   /** Bumped by the app after any transaction is saved, so the cards never show the state from before it. */
   refreshKey = 0,
 }) {
-  const [state, setState] = useState(EMPTY_STATE);
+  const [state, setState] = useState(() => initialState(organizationId, enabled, dateStart, dateEnd));
   const [fetchTick, setFetchTick] = useState(0);
   const autoRetryTimeoutRef = useRef(null);
+  const orgRef = useRef(organizationId);
 
   const refetch = useCallback(() => {
     if (autoRetryTimeoutRef.current) {
@@ -729,6 +760,7 @@ export function useDashboardData({
 
   useEffect(() => {
     if (!enabled || !organizationId || !dateStart || !dateEnd) {
+      orgRef.current = organizationId;
       setState(EMPTY_STATE);
       return;
     }
@@ -736,18 +768,26 @@ export function useDashboardData({
     let cancelled = false;
     const start = dateStart;
     const end = dateEnd;
+    // Outra organização: nada da anterior fica na tela.
+    const orgChanged = orgRef.current !== organizationId;
+    orgRef.current = organizationId;
 
-    setState((current) => ({
-      ...current,
-      isLoading: true,
-      error: "",
-    }));
+    setState((current) => {
+      const base = orgChanged ? EMPTY_STATE : current;
+      const sameRange = base.dataRange?.start === start && base.dataRange?.end === end;
+      return {
+        ...base,
+        isLoading: true,
+        error: "",
+        silent: base.silent && sameRange,
+        // O que já chegou continua na tela (esmaecido) até o novo chegar; o que não, é esqueleto.
+        parts: Object.fromEntries(PART_KEYS.map((k) => [k, base.parts[k] === "ready" ? "ready" : "loading"])),
+      };
+    });
 
     // Buscas paralelas com retry leve por entrada — a `summary` é a única
-    // bloqueante (sem ela o dashboard cai pro placeholder "—"). Recurring
-    // e saldo são auxiliares: se falharem persistentemente a UI ainda mostra
-    // KPIs reais (somente a listagem de vencimentos fica vazia). Isto elimina o efeito "tudo ou nada" quando
-    // o tunnel/backend dropa 1 request raro sob carga.
+    // bloqueante (sem ela o dashboard cai pro placeholder "—"). Cada resposta entra na tela
+    // quando chega, sem esperar a mais lenta.
     const fetchWithRetry = (fn, { attempts = 3, baseDelayMs = 350 } = {}) => {
       const run = (n) =>
         fn().catch((err) => {
@@ -760,148 +800,131 @@ export function useDashboardData({
       return run(1);
     };
 
-    const summaryPromise = fetchWithRetry(() =>
-      getTransactionsSummary({
-        organization_id: organizationId,
-        date_start: start,
-        date_end: end,
-      }),
-    );
+    const acc = { summary: undefined, rawTx: undefined, catsResp: undefined, summaryFailed: false };
+    let pending = PART_KEYS.length;
+    const settle = () => {
+      pending -= 1;
+      if (pending > 0 || cancelled || acc.summaryFailed) return;
+      setState((s) => ({ ...s, isLoading: false, hasLoaded: true, silent: false }));
+    };
 
-    Promise.allSettled([
-      summaryPromise,
-      fetchWithRetry(() =>
-        fetchAllTransactionsPages({
-          organization_id: organizationId,
-          date_start: start,
-          date_end: end,
-          sort_by: "date",
-          sort_order: "desc",
-        }),
-      ),
-      fetchWithRetry(() =>
-        getByCategory(organizationId, {
-          dateStart: start,
-          dateEnd: end,
-          transactionType: "expense",
-        }),
-      ),
-      fetchWithRetry(() =>
-        listRecurringTransactions(organizationId, {
-          isActive: true,
-          dateStart: start,
-          dateEnd: end,
-        }),
-      ),
-      // Saldo REAL em conta — não depende do período escolhido, é o caixa de hoje.
-      // Entra no `allSettled` justamente para poder falhar sozinho: se o endpoint
-      // cair, o resto do painel continua de pé e só o KPI de saldo fica indisponível.
-      fetchWithRetry(() => getBalanceSummary(organizationId)),
-    ]).then((results) => {
-      if (cancelled) return;
-
-      const [
-        summaryRes,
-        transactionsRes,
-        categoriesRes,
-        recurringRes,
-        balanceRes,
-      ] = results;
-
-      // Se a `summary` falhou MESMO COM retry, é erro real — UI mostra
-      // "Dados indisponíveis" e botão "Tentar novamente". Antes de capitular
-      // agendamos UM auto-retry após 1500ms (dropouts do tunnel sob carga
-      // costumam reabilitar em poucos segundos; sem isso, KPIs ficariam em
-      // "—" até o usuário notar e clicar manualmente em "Tentar novamente").
-      if (summaryRes.status === "rejected") {
-        setState({
-          isLoading: false,
-          error: formatDashboardApiError(summaryRes.reason),
-          summary: null,
-          balanceSummary: null,
-          transactions: [],
-          categories: [],
-          rhythmChart: [],
-          rhythmMeta: {
-            dim: 31,
-            today: 1,
-            showTodayMarker: true,
-            refLabel: "Hoje",
-            progressSuffix: "",
-            rhythmMode: "daily",
-          },
-          upcomingDebits: [],
-          recurringSummary: null,
-          recurringInPeriod: null,
-        });
-        const retryAfterErrorHandle = window.setTimeout(() => {
-          if (!cancelled) setFetchTick((n) => n + 1);
-        }, 1500);
-        autoRetryTimeoutRef.current = retryAfterErrorHandle;
-        return;
-      }
-
-      const summary = summaryRes.value;
-      const transactionsResponse =
-        transactionsRes.status === "fulfilled" ? transactionsRes.value : { data: [] };
-      const categoriesResponse =
-        categoriesRes.status === "fulfilled" ? categoriesRes.value : { categories: [] };
-      const recurring =
-        recurringRes.status === "fulfilled" ? recurringRes.value : null;
-      // `null` (não zero) quando falha: zero é um saldo legítimo, e mostrar
-      // "R$ 0,00" para quem tem dinheiro na conta seria pior que mostrar "—".
-      const balanceSummary =
-        balanceRes.status === "fulfilled" ? balanceRes.value : null;
-
-      const rawTx = transactionsResponse.data ?? [];
-      // Base e taxas: as do recibo do TOTAL do período (`/transactions/summary`), que
-      // cobre também despesa sem categoria; as de `/analytics/by-category` completam
-      // um par que faltar ali. A base é a do resumo.
-      const consolidation = {
-        target_currency:
-          summary?.consolidation?.target_currency ?? categoriesResponse.consolidation?.target_currency ?? null,
-        rates: [...(summary?.consolidation?.rates ?? []), ...(categoriesResponse.consolidation?.rates ?? [])],
-      };
-      const recent = rawTx.slice(0, 5).map(mapTransaction);
-      const rhythm = buildRhythmChart(
-        rawTx,
-        summary,
-        start,
-        end,
-        consolidation?.target_currency ?? null,
-        consolidation?.rates ?? null,
-      );
-
-      const categories = buildDashboardCategoryRows(
-        rawTx,
-        start,
-        end,
-        categoriesResponse.categories,
-        consolidation?.target_currency ?? null,
-        consolidation?.rates ?? null,
-      );
-
-      setState({
-        isLoading: false,
-        error: "",
-        summary,
-        transactions: recent,
-        categories,
-        rhythmChart: rhythm.series,
-        rhythmMeta: {
+    /** Peças que dependem de mais de uma resposta: só saem quando todas as suas entradas chegaram. */
+    const derive = () => {
+      const patch = {};
+      const partPatch = {};
+      const { summary, rawTx, catsResp } = acc;
+      const consolidation = summary
+        ? {
+            target_currency: summary?.consolidation?.target_currency ?? catsResp?.consolidation?.target_currency ?? null,
+            rates: [...(summary?.consolidation?.rates ?? []), ...(catsResp?.consolidation?.rates ?? [])],
+          }
+        : null;
+      if (summary && rawTx) {
+        const rhythm = buildRhythmChart(rawTx, summary, start, end, consolidation?.target_currency ?? null, consolidation?.rates ?? null);
+        patch.rhythmChart = rhythm.series;
+        patch.rhythmMeta = {
           dim: rhythm.dim,
           today: rhythm.today,
           showTodayMarker: rhythm.showTodayMarker,
           refLabel: rhythm.refLabel,
           progressSuffix: rhythm.progressSuffix,
           rhythmMode: rhythm.rhythmMode,
-        },
-        upcomingDebits: recurring ? mapUpcomingDebits(recurring) : [],
-        recurringSummary: recurring?.summary ?? null,
-        balanceSummary,
-        recurringInPeriod: summary?.recurring_in_period ?? null,
-      });
-    });
+        };
+      }
+      if (summary && rawTx && catsResp) {
+        patch.categories = buildDashboardCategoryRows(
+          rawTx, start, end, catsResp.categories,
+          consolidation?.target_currency ?? null, consolidation?.rates ?? null,
+        );
+        partPatch.categories = "ready";
+      }
+      return { patch, partPatch };
+    };
+
+    const apply = (patch, partPatch) => {
+      if (cancelled || acc.summaryFailed) return;
+      setState((s) => ({ ...s, ...patch, parts: { ...s.parts, ...partPatch } }));
+    };
+
+    fetchWithRetry(() =>
+      getTransactionsSummary({ organization_id: organizationId, date_start: start, date_end: end }),
+    )
+      .then((summary) => {
+        acc.summary = summary;
+        const { patch, partPatch } = derive();
+        apply(
+          { summary, recurringInPeriod: summary?.recurring_in_period ?? null, dataRange: { start, end }, error: "", ...patch },
+          { summary: "ready", ...partPatch },
+        );
+      })
+      .catch((reason) => {
+        if (cancelled) return;
+        // Se a `summary` falhou MESMO COM retry, é erro real — UI mostra "Dados indisponíveis"
+        // e botão "Tentar novamente". Antes de capitular agendamos UM auto-retry após 1500ms
+        // (dropouts do tunnel sob carga costumam reabilitar em poucos segundos).
+        acc.summaryFailed = true;
+        setState({
+          ...EMPTY_STATE,
+          hasLoaded: true,
+          error: formatDashboardApiError(reason),
+          parts: partsOf("error"),
+        });
+        autoRetryTimeoutRef.current = window.setTimeout(() => {
+          if (!cancelled) setFetchTick((n) => n + 1);
+        }, 1500);
+      })
+      .finally(settle);
+
+    fetchWithRetry(() =>
+      fetchAllTransactionsPages({
+        organization_id: organizationId,
+        date_start: start,
+        date_end: end,
+        sort_by: "date",
+        sort_order: "desc",
+      }),
+    )
+      .then((res) => {
+        const rawTx = res.data ?? [];
+        acc.rawTx = rawTx;
+        const { patch, partPatch } = derive();
+        apply({ transactions: rawTx.slice(0, 5).map(mapTransaction), ...patch }, { transactions: "ready", ...partPatch });
+      })
+      .catch(() => apply({}, { transactions: "error", categories: "error" }))
+      .finally(settle);
+
+    fetchWithRetry(() =>
+      getByCategory(organizationId, { dateStart: start, dateEnd: end, transactionType: "expense" }),
+    )
+      .then((catsResp) => {
+        acc.catsResp = catsResp;
+        const { patch, partPatch } = derive();
+        apply(patch, partPatch);
+      })
+      .catch(() => apply({}, { categories: "error" }))
+      .finally(settle);
+
+    fetchWithRetry(() =>
+      listRecurringTransactions(organizationId, { isActive: true, dateStart: start, dateEnd: end }),
+    )
+      .then((recurring) =>
+        apply(
+          {
+            upcomingDebits: recurring ? mapUpcomingDebits(recurring) : [],
+            recurringSummary: recurring?.summary ?? null,
+          },
+          { recurring: "ready" },
+        ),
+      )
+      .catch(() => apply({ upcomingDebits: [], recurringSummary: null }, { recurring: "error" }))
+      .finally(settle);
+
+    // Saldo REAL em conta — não depende do período escolhido, é o caixa de hoje. Falha sozinho:
+    // `null` (não zero) — zero é um saldo legítimo, e "R$ 0,00" para quem tem dinheiro seria pior que "—".
+    fetchWithRetry(() => getBalanceSummary(organizationId))
+      .then((balanceSummary) => apply({ balanceSummary }, { balance: "ready" }))
+      .catch(() => apply({ balanceSummary: null }, { balance: "error" }))
+      .finally(settle);
 
     return () => {
       cancelled = true;
@@ -911,6 +934,15 @@ export function useDashboardData({
       }
     };
   }, [enabled, organizationId, fetchTick, refreshKey, dateStart, dateEnd]);
+
+  // Última leitura completa e sem falha vira o "ao voltar" desta organização e período.
+  useEffect(() => {
+    if (state.isLoading || state.error || !state.dataRange || !organizationId) return;
+    if (!PART_KEYS.every((k) => state.parts[k] === "ready")) return;
+    const snapshot = {};
+    for (const k of DATA_KEYS) snapshot[k] = state[k];
+    writeDashboardCache(organizationId, state.dataRange.start, state.dataRange.end, snapshot);
+  }, [state, organizationId]);
 
   const hasRealData = useMemo(() => {
     return Boolean(state.summary);

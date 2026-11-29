@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { T } from "../tokens";
 import { G } from "../typography";
 import { useDashboardModel } from "../features/dashboard/useDashboardModel.js";
@@ -12,6 +12,20 @@ import { RecentTransactionsSection } from "../features/dashboard/RecentTransacti
 import { InvoicesSection } from "../features/dashboard/InvoicesSection.jsx";
 import { UpcomingSection } from "../features/dashboard/UpcomingSection.jsx";
 import { DashboardEmptyState } from "../features/dashboard/DashboardEmptyState.jsx";
+
+/** `true` só depois de `ms` seguidos de `on` (a barra de progresso não pisca em carga curta). */
+function useDelayedFlag(on, ms) {
+  const [flag, setFlag] = useState(false);
+  useEffect(() => {
+    if (!on) {
+      setFlag(false);
+      return undefined;
+    }
+    const id = window.setTimeout(() => setFlag(true), ms);
+    return () => window.clearTimeout(id);
+  }, [on, ms]);
+  return flag;
+}
 
 /**
  * Visão Geral = esqueleto de seções. Cada seção vive no próprio arquivo em
@@ -30,15 +44,18 @@ export function DashboardPage({
   declaredMonthlyIncome = null,
   /** Sobe a cada transação salva (App): recarrega os cards da Visão Geral. */
   transactionsRefreshToken = 0,
+  /** A sessão terminou de carregar? Sem isso, "sem organização" seria confundido com "ainda carregando". */
+  sessionSettled = true,
 }) {
   const { mounted, isMobile } = stateCtrl;
-  const model = useDashboardModel({ organizationId, declaredMonthlyIncome, transactionsRefreshToken });
+  const model = useDashboardModel({ organizationId, declaredMonthlyIncome, transactionsRefreshToken, sessionSettled });
 
   const anim = (d = 0) => ({
     opacity: mounted ? 1 : 0,
     transform: mounted ? "translateY(0)" : "translateY(12px)",
     transition: `opacity 0.45s ${d}s, transform 0.45s ${d}s`,
   });
+  const showLoadbar = useDelayedFlag(model.isRefreshing, 180);
   const vm = { ...model, isMobile, onNav, onNewTx, anim, extraRecs, onboardingData };
 
   if (model.showEmptyState) return <DashboardEmptyState vm={vm} />;
@@ -59,6 +76,13 @@ export function DashboardPage({
           customEnd={model.customEnd}
           onCustomDatesChange={model.onCustomDatesChange}
         />
+        {/* Barra de direção da troca de período: absoluta, ocupa espaço nenhum (nada se move). */}
+        <div
+          className="fincla-loadbar"
+          aria-hidden="true"
+          data-testid="period-loadbar"
+          style={{ position: "absolute", left: 0, right: 0, bottom: -6, height: 2, borderRadius: 2, visibility: showLoadbar ? "visible" : "hidden", pointerEvents: "none" }}
+        />
         <div
           style={{
             ...G,
@@ -77,9 +101,11 @@ export function DashboardPage({
         <MainCard vm={vm} />
       </div>
 
+      <div data-testid="period-dim" aria-busy={model.isRefreshing ? "true" : undefined} style={{ ...model.dimStyle, position: "relative", zIndex: 1 }}>
       <div style={{ ...anim(0.14), display: "grid", gridTemplateColumns: twoCols, gap: 14, position: "relative", zIndex: 1, alignItems: "stretch" }}>
         <RhythmSection vm={vm} />
         <WhereItWentSection vm={vm} />
+      </div>
       </div>
 
       <InvoicesSection vm={vm} />

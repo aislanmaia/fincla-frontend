@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fmtAbs as fmtAbsIn, fmtSgn as fmtSgnIn } from "../../formatters.js";
 import { sumByCurrency } from "../consultant/consultantCurrency.js";
-import { UNKNOWN_MONEY, useBaseCurrencyMoney } from "../../money/useBaseCurrencyMoney.js";
+import { UNKNOWN_MONEY, baseMoneyFormatters, useBaseCurrencyMoney } from "../../money/useBaseCurrencyMoney.js";
+import { readCachedBaseCurrency, writeCachedBaseCurrency } from "./dashboardCache.js";
 import { MOODS, calcMood } from "../moodV4";
 import { useDashboardData } from "./useDashboardData.js";
 import { linearProjection, periodYardstick } from "./periodYardstick.js";
@@ -35,7 +36,16 @@ import { getDashboardPeriodBootstrap, writeDashboardPeriodToStorage } from "./da
  * Todo o estado derivado da Visão Geral (período, humor, régua, composição, KPIs).
  * As seções em `features/dashboard/*Section.jsx` só LEEM este modelo e desenham.
  */
-export function useDashboardModel({ organizationId = null, declaredMonthlyIncome = null, transactionsRefreshToken = 0 }) {
+/** Junta o status de várias partes: erro vence, depois carregando. */
+const combine = (...list) => (list.includes("error") ? "error" : list.includes("loading") ? "loading" : "ready");
+
+export function useDashboardModel({
+  organizationId = null,
+  declaredMonthlyIncome = null,
+  transactionsRefreshToken = 0,
+  /** A sessão já terminou de carregar? Antes disso, sem organização NÃO é "sem organização". */
+  sessionSettled = true,
+}) {
   const apiDataEnabled = Boolean(organizationId);
   /**
    * Todo valor desta tela é um agregado que a API já devolve na moeda BASE da
@@ -43,7 +53,16 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
    * Enquanto a moeda não chega, travessão: "R$" num valor em dólar é o número certo
    * com a unidade errada.
    */
-  const money = useBaseCurrencyMoney(organizationId, { live: apiDataEnabled });
+  const liveMoney = useBaseCurrencyMoney(organizationId, { live: apiDataEnabled });
+  // Ao voltar à tela a moeda da última visita vale até a leitura nova chegar (nada vira esqueleto à toa).
+  const cachedCurrency = apiDataEnabled && liveMoney.status === "loading" ? readCachedBaseCurrency(organizationId) : null;
+  const money = useMemo(
+    () => (cachedCurrency ? { ...baseMoneyFormatters(cachedCurrency), status: "ready" } : liveMoney),
+    [cachedCurrency, liveMoney],
+  );
+  useEffect(() => {
+    if (apiDataEnabled && liveMoney.status === "ready" && liveMoney.currency) writeCachedBaseCurrency(organizationId, liveMoney.currency);
+  }, [apiDataEnabled, organizationId, liveMoney.status, liveMoney.currency]);
   const { fmtAbs, fmtSgn, fmtK } = money;
   /**
    * Uma LINHA (lançamento, débito, categoria) se escreve na moeda dela; só sem
@@ -133,6 +152,13 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     () => reserveView(dashboardData.balanceSummary, reservedSummary?.summary, reservedSummary?.includedAccountIds),
     [dashboardData.balanceSummary, reservedSummary],
   );
+  /**
+   * O intervalo a que os números EM TELA pertencem. Durante a troca de período o seletor já
+   * mostra a escolha nova (`appliedRange`), mas os números ainda são do período anterior:
+   * todo rótulo do dado (título, "hoje", mês da frase) usa este, para nunca dizer "Outubro"
+   * sobre números de novembro.
+   */
+  const labelRange = dashboardData.dataRange ?? appliedRange;
   const recentTransactions = dashboardData.transactions;
   const categoryData = dashboardData.categories;
   const rhythmData = dashboardData.rhythmChart;
@@ -206,9 +232,9 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     // Durante um carregamento o resumo e o `rhythmMeta` ainda são do período (ou da
     // organização) anterior, enquanto o intervalo e a renda declarada já são os
     // novos — misturá-los aplicaria a renda de uma org/período aos totais de outro.
-    declaredMonthlyIncome: dashboardData.isLoading ? null : declaredMonthlyIncome,
-    rangeStartYmd: appliedRange.start,
-    rangeEndYmd: appliedRange.end,
+    declaredMonthlyIncome: dashboardData.parts.summary === "loading" ? null : declaredMonthlyIncome,
+    rangeStartYmd: labelRange.start,
+    rangeEndYmd: labelRange.end,
     periodContainsToday,
   };
   // `null` segue `null`: sem os totais (multi-moeda sem cotação) a renda
@@ -343,15 +369,15 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
   const kpiPeriodPhrase = useMemo(
     () =>
       formatDashboardKpiPeriodPhrase(
-        appliedRange.start,
-        appliedRange.end,
+        labelRange.start,
+        labelRange.end,
         "pt-BR",
       ),
-    [appliedRange.start, appliedRange.end],
+    [labelRange.start, labelRange.end],
   );
   const periodBadge = useMemo(
-    () => formatDashboardRangeBadge(appliedRange.start, appliedRange.end),
-    [appliedRange.start, appliedRange.end],
+    () => formatDashboardRangeBadge(labelRange.start, labelRange.end),
+    [labelRange.start, labelRange.end],
   );
 
   const balance = bal;
@@ -411,24 +437,25 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
   const monthlyIncome = toFiniteNumber(declaredMonthlyIncome);
   const totalsKnown =
     Boolean(summary) && summary.total_income != null && summary.total_expenses != null;
-  const periodStartDate = parseLocalYmd(appliedRange.start);
-  const periodEndDate = parseLocalYmd(appliedRange.end);
-  const periodHasToday = appliedRange.start <= todayYmd && todayYmd <= appliedRange.end;
+  const periodStartDate = parseLocalYmd(labelRange.start);
+  const periodEndDate = parseLocalYmd(labelRange.end);
+  const periodHasToday = labelRange.start <= todayYmd && todayYmd <= labelRange.end;
   const periodInOneMonth = Boolean(
     periodStartDate &&
       periodEndDate &&
       periodStartDate.getFullYear() === periodEndDate.getFullYear() &&
       periodStartDate.getMonth() === periodEndDate.getMonth(),
   );
-  // Durante um carregamento o resumo ainda é do período anterior: não se mede o ritmo com ele.
+  // O resumo e o intervalo (`labelRange`) andam juntos: na troca de período o ritmo anterior
+  // fica inteiro (a barra não esvazia) até o resumo novo chegar; antes da 1ª resposta não há ritmo.
   const spentKnown = totalsKnown ? exp : null;
-  const pace = dashboardData.isLoading
+  const pace = dashboardData.parts.summary === "loading"
     ? null
     : periodRhythm({
         spent: spentKnown,
         monthlyIncome,
-        rangeStart: appliedRange.start,
-        rangeEnd: appliedRange.end,
+        rangeStart: labelRange.start,
+        rangeEnd: labelRange.end,
         today: now,
       });
   // Tom do ritmo: os mesmos pontos da renda mensal que a frase usa (`pace.points`); uma conta só.
@@ -453,11 +480,39 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
   const tone = balanceTone({ balanceNegative, verdict, balanceKnown: accountBalances.list?.length > 0 });
   const greeting = greetingFor(now);
 
+  // "Sem dados" só depois de uma resposta real: enquanto a sessão ou os dados carregam, é esqueleto.
   const showEmptyState =
-    !organizationId ||
-    (!dashboardData.isLoading &&
+    (!organizationId && sessionSettled) ||
+    (dashboardData.hasLoaded &&
+      !dashboardData.isLoading &&
       !dashboardData.error &&
       !dashboardData.hasRealData);
+
+  // ── Carregamento por seção: "loading" | "ready" | "error" ───────────────────────────
+  const { parts } = dashboardData;
+  const waiting = (!organizationId && !sessionSettled) || (apiDataEnabled && money.status === "loading");
+  const part = (p) => (waiting ? "loading" : p);
+  const accountsPending = waiting || (apiDataEnabled && (!accountsData.hasLoaded || parts.balance === "loading"));
+  const signalsPending = waiting || !signals.loaded.alerts || !signals.loaded.incomeToday || !signals.loaded.dueInvoice;
+  const stats = part(parts.summary);
+  const sections = {
+    stats,
+    balance: accountsPending ? "loading" : "ready",
+    // A linha do ritmo do card usa o resumo do período: sem ele a linha entraria depois e empurraria o resto.
+    alerts: waiting || !signals.loaded.alerts || stats === "loading" ? "loading" : "ready",
+    // Veredito e frase do topo juntam resumo, contas e todos os sinais de hoje.
+    overview: stats === "loading" || accountsPending || signalsPending ? "loading" : "ready",
+    rhythm: combine(stats, part(parts.transactions)),
+    where: combine(stats, part(parts.categories)),
+    recent: part(parts.transactions),
+    upcoming: part(parts.recurring),
+  };
+  // Atualização com dado já na tela (troca de período): esmaece em vez de esvaziar.
+  const isRefreshing = dashboardData.isLoading && dashboardData.hasLoaded && !dashboardData.silent;
+  const dimStyle = {
+    opacity: isRefreshing ? 0.55 : 1,
+    transition: "opacity var(--mo-fast, 120ms) var(--mo-fast-ease, ease-out)",
+  };
 
   return {
     organizationId, transactionsRefreshToken,
@@ -470,7 +525,7 @@ export function useDashboardModel({ organizationId = null, declaredMonthlyIncome
     showNeutralLiveHero, refetch, envelope, measuresAgainstDeclared,
     projectedExpenseByDay, rhythmSafe, day, timePct, spendPct,
     mood, periodBadge, kpiPeriodPhrase,
-    balance, showEmptyState,
+    balance, showEmptyState, sections, isRefreshing, dimStyle, labelRange,
     // #369
     now, todayYmd, greeting, signals, accountBalances, reloadAccounts: accountsData.reload, balanceNegative, monthlyIncome, totalsKnown,
     periodHasToday, periodInOneMonth, pace, paceTone, statement, verdict, tone, statementMonth,

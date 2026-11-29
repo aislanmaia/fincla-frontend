@@ -138,11 +138,12 @@ describe("DashboardPage — valores na moeda base da organização (#310)", () =
     expect(screen.getByTestId("rhythm-tooltip")).toHaveTextContent("R$ 12,50");
   });
 
-  it("enquanto a base não chega, nenhum valor aparece em R$ — travessão", async () => {
+  it("enquanto a base não chega, nenhum valor aparece em R$ e nenhum travessão afirma 'sem valor': é esqueleto", async () => {
     api.state.orgDelayMs = 200;
     const { container } = renderDash();
-    expect(screen.getByTestId("dashboard-headline-saldo-conta")).toHaveTextContent("—");
     expect(container.textContent).not.toMatch(/R\$/);
+    expect(screen.getByTestId("dashboard-headline-saldo-conta")).not.toHaveTextContent("—");
+    expect(screen.getByTestId("dashboard-headline-saldo-conta")).toHaveAttribute("aria-busy", "true");
     await vi.waitFor(() =>
       expect(screen.getByTestId("dashboard-headline-saldo-conta")).toHaveTextContent("US$ 5.092,19"),
     );

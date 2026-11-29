@@ -1,5 +1,8 @@
 import React, { useLayoutEffect, useRef, useState } from "react";
 import { Card } from "../../components/primitives";
+import { SkelBlock, SkelPhase } from "../../components/Skeleton.jsx";
+import { SectionError } from "./SectionError.jsx";
+import { useSkeletonGate } from "./useSkeletonGate.js";
 import { CartesianGrid, ComposedChart, Line, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts";
 import { RhythmTooltipV4 } from "../moodV4";
 import { T } from "../../tokens";
@@ -116,7 +119,12 @@ function RhythmChart({ vm, tone, expectedSeries }) {
 
 /** Seção "ritmo": gasto acumulado vs. projeção linear. */
 export function RhythmSection({ vm }) {
-  const { apiFailedNoSummary, isPeriodWithoutActivity, refetch, rhythmSafe, monthlyIncome, appliedRange, isMobile, onNewTx, onNav, periodInOneMonth, paceTone } = vm;
+  const { apiFailedNoSummary, isPeriodWithoutActivity, refetch, rhythmSafe, monthlyIncome, labelRange, appliedRange: selectedRange, isMobile, onNewTx, onNav, periodInOneMonth, paceTone } = vm;
+  // Os números em tela são do `labelRange`; o seletor pode já estar no período seguinte.
+  const appliedRange = labelRange ?? selectedRange;
+  const status = vm.sections?.rhythm ?? "ready";
+  const phase = useSkeletonGate(status === "loading");
+  const chartHeight = isMobile ? 170 : 210;
   // O previsto é da RENDA MENSAL do perfil (renda ÷ dias do mês × dia), não da receita do período nem do gasto.
   const start = parseLocalYmd(appliedRange?.start);
   const end = parseLocalYmd(appliedRange?.end);
@@ -163,6 +171,14 @@ export function RhythmSection({ vm }) {
             Tentar novamente
           </button>
         </>
+      ) : status === "loading" || phase === "blank" || phase === "skeleton" ? (
+        <SkelPhase.Provider value={phase}>
+          <div data-testid="rhythm-skeleton" aria-busy="true">
+            <SkelBlock height={chartHeight} />
+          </div>
+        </SkelPhase.Provider>
+      ) : status === "error" ? (
+        <SectionError text="Não foi possível carregar o ritmo de gastos." onRetry={refetch} minHeight={chartHeight} />
       ) : isPeriodWithoutActivity ? (
         <>
           <div style={{ background: T.bg, borderRadius: 10, padding: "10px 10px 0", marginBottom: 12, position: "relative", overflow: "hidden", height: isMobile ? 120 : 150 }}>
@@ -181,9 +197,9 @@ export function RhythmSection({ vm }) {
           </button>
         </>
       ) : (
-        <>
+        <div className={phase === "enter" ? "fincla-data-in" : undefined}>
           <RhythmChart vm={vm} tone={tone} expectedSeries={expectedSeries} />
-        </>
+        </div>
       )}
     </Card>
   );

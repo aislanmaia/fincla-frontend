@@ -1,5 +1,6 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Card } from "../../components/primitives";
+import { SkelBlock, SkelPhase, SkelText } from "../../components/Skeleton.jsx";
 import { SideDrawer } from "../../components/SideDrawer";
 import { BottomSheet } from "../../components/BottomSheet";
 import { fmtTotals } from "../consultant/consultantCurrency.js";
@@ -7,6 +8,9 @@ import { CardEmptyWithCta } from "../shellExtras.jsx";
 import { T } from "../../tokens";
 import { G, MONEY } from "../../typography";
 import { isCurrentCalendarMonth, useCategoryBudgets } from "./useCategoryBudgets.js";
+import { SectionError } from "./SectionError.jsx";
+import { readShape, writeShape } from "./dashboardShape.js";
+import { useSkeletonGate } from "./useSkeletonGate.js";
 
 const MUTED = "#646E7C";
 
@@ -35,6 +39,37 @@ function isSingleCalendarMonth(range) {
 function roundedMoney(c, fmtRowAbs) {
   if (c.value == null) return c.byCurrency ? fmtTotals(c.byCurrency, fmtRowAbs) : fmtRowAbs(null);
   return fmtRowAbs(Math.round(c.value), c.currency).replace(/,0+$/, "");
+}
+
+/** Mesma linha da categoria (nome, valor, barra de 8 px), cinza. */
+function CategoryRowSkeleton() {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <div style={{ ...G, display: "flex", justifyContent: "space-between", gap: 8, fontSize: 14 }}>
+        <span><SkelText sample="Alimentação" /></span>
+        <span style={{ ...MONEY, textAlign: "right" }}><SkelText sample="000,00 de 000,00" /></span>
+      </div>
+      <SkelBlock height={8} radius={999} />
+    </div>
+  );
+}
+
+/** Celular: a mesma barra empilhada e a mesma grade de 2 colunas, cinza. */
+function MobileSummarySkeleton({ rows }) {
+  return (
+    <>
+      <SkelBlock height={10} radius={999} />
+      <div style={{ ...G, display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: "8px 12px", fontSize: 13 }}>
+        {Array.from({ length: rows }, (_, i) => (
+          <div key={i} style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+            <span style={{ width: 8, height: 8, flex: "none" }} />
+            <span style={{ flex: 1, minWidth: 0 }}><SkelText sample="Alimentação" /></span>
+            <b style={{ ...MONEY, fontWeight: 700 }}><SkelText sample="333" /></b>
+          </div>
+        ))}
+      </div>
+    </>
+  );
 }
 
 function CategoryRow({ c, share, limit, fmtRowAbs }) {
@@ -94,10 +129,21 @@ function MobileSummary({ rows, shareOf, fmtRowAbs }) {
 
 /** Seção "para onde foi": gastos por categoria, com valor, fatia do período e limite quando há orçamento. */
 export function WhereItWentSection({ vm }) {
-  const { fmtRowAbs, categoryData, appliedRange, organizationId, apiDataEnabled, isMobile, onNewTx } = vm;
+  const { fmtRowAbs, categoryData, labelRange, appliedRange: selectedRange, organizationId, apiDataEnabled, isMobile, onNewTx, refetch } = vm;
+  const appliedRange = labelRange ?? selectedRange;
   const [detailsOpen, setDetailsOpen] = useState(false);
   const currentMonth = isCurrentCalendarMonth(appliedRange);
-  const limits = useCategoryBudgets({ organizationId, enabled: Boolean(apiDataEnabled) && currentMonth });
+  const { limits, loaded: limitsLoaded } = useCategoryBudgets({ organizationId, enabled: Boolean(apiDataEnabled) && currentMonth });
+  // Só sai do esqueleto com os limites na mão (ou quando não se aplicam): "de R$ 500,00" não entra depois.
+  const baseStatus = vm.sections?.where ?? "ready";
+  const status = baseStatus === "ready" && currentMonth && apiDataEnabled && !limitsLoaded ? "loading" : baseStatus;
+  const phase = useSkeletonGate(status === "loading");
+  const skeleton = status === "loading" || phase === "blank" || phase === "skeleton";
+  const shapeRows = useMemo(() => readShape(organizationId).whereRows, [organizationId]);
+  const visibleCount = Math.min(categoryData.length, CARD_ROWS);
+  useEffect(() => {
+    if (organizationId && !skeleton && status === "ready") writeShape(organizationId, { whereRows: visibleCount });
+  }, [organizationId, skeleton, status, visibleCount]);
   const total = useMemo(() => sumCategories(categoryData), [categoryData]);
   const shareOf = (c) => (total && total.value > 0 && c.value != null ? c.value / total.value : null);
   const limitOf = (c) => (currentMonth && c.tagId ? limits.get(String(c.tagId)) ?? null : null);
@@ -117,16 +163,20 @@ export function WhereItWentSection({ vm }) {
 
   return (
     <Card
-      data-testid="where-it-went"
+      data-testid={skeleton ? "where-it-went-skeleton" : "where-it-went"}
+      aria-busy={skeleton ? "true" : undefined}
       style={{ padding: isMobile ? "16px 18px" : "20px 22px", display: "flex", flexDirection: "column", gap: isMobile ? 12 : 14, borderRadius: 16 }}
     >
       <div data-testid="where-header" style={{ ...G, display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12 }}>
         <h2 style={{ margin: 0, fontSize: isMobile ? 15 : 16, fontWeight: 600, color: T.ink }}>Para onde foi</h2>
         <span style={{ display: "flex", alignItems: "baseline", gap: 12 }}>
-          {!isMobile && totalLabel && (
+          {!isMobile && skeleton && (
+            <SkelPhase.Provider value={phase}><span style={{ ...MONEY, fontSize: 13 }}><SkelText sample="0.000,00 no mês" /></span></SkelPhase.Provider>
+          )}
+          {!isMobile && !skeleton && totalLabel && (
             <span data-testid="where-total" style={{ ...MONEY, fontSize: 13, color: "#4B5563" }}>{totalLabel}</span>
           )}
-          {categoryData.length > 0 && (
+          {!skeleton && categoryData.length > 0 && (
             <button
               type="button"
               onClick={() => setDetailsOpen(true)}
@@ -137,7 +187,13 @@ export function WhereItWentSection({ vm }) {
           )}
         </span>
       </div>
-      {categoryData.length === 0 ? (
+      {skeleton ? (
+        <SkelPhase.Provider value={phase}>
+          {isMobile ? <MobileSummarySkeleton rows={Math.max(1, shapeRows)} /> : Array.from({ length: Math.max(1, shapeRows) }, (_, i) => <CategoryRowSkeleton key={i} />)}
+        </SkelPhase.Provider>
+      ) : status === "error" ? (
+        <SectionError text="Não foi possível carregar os gastos por categoria." onRetry={refetch} minHeight={shapeRows * 40} />
+      ) : categoryData.length === 0 ? (
         <CardEmptyWithCta
           icon="📭"
           title="Nenhuma despesa categorizada"
@@ -147,9 +203,13 @@ export function WhereItWentSection({ vm }) {
           primaryVariant="redLight"
         />
       ) : isMobile ? (
-        <MobileSummary rows={visible} shareOf={shareOf} fmtRowAbs={fmtRowAbs} />
+        <div className={phase === "enter" ? "fincla-data-in" : undefined} style={{ display: "flex", flexDirection: "column", gap: 12 }}>
+          <MobileSummary rows={visible} shareOf={shareOf} fmtRowAbs={fmtRowAbs} />
+        </div>
       ) : (
-        renderRows(visible)
+        <div className={phase === "enter" ? "fincla-data-in" : undefined} style={{ display: "flex", flexDirection: "column", gap: 14 }}>
+          {renderRows(visible)}
+        </div>
       )}
       {detailsOpen && (
         <Details title="Para onde foi" onClose={() => setDetailsOpen(false)} {...detailsProps}>

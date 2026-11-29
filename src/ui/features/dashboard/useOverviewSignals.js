@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { listCreditCards, getCurrentCreditCardInvoice, getCreditCardInvoice } from "../../../api/creditCards";
 import { getOverviewAlerts, pickBudgetNearLimit } from "../../../api/overviewAlerts";
 import { getTransactionsSummary } from "../../../api/transactions";
+import { readSignalsCache, writeSignalsCache } from "./dashboardCache.js";
 
-const EMPTY = { budgetAlert: null, alertsResponse: null, incomeToday: null, dueInvoice: null };
+const NOT_LOADED = { alerts: false, incomeToday: false, dueInvoice: false };
+const EMPTY = { budgetAlert: null, alertsResponse: null, incomeToday: null, dueInvoice: null, loaded: NOT_LOADED };
 
 /**
  * Os sinais "de hoje" que escolhem a frase do topo da Visão Geral. São independentes
@@ -14,11 +16,16 @@ const EMPTY = { budgetAlert: null, alertsResponse: null, incomeToday: null, dueI
  *  - `alertsResponse`: a resposta inteira desse endpoint (o card de avisos, #376), na ordem do servidor;
  *  - `incomeToday`: receita que entrou hoje (resumo de transações do dia), `null` se não leu;
  *  - `dueInvoice`: fatura atual de algum cartão que vence hoje e ainda não foi paga.
+ *  - `loaded`: `{ alerts, incomeToday, dueInvoice }` — cada sinal chega sozinho; `false` = ainda não
+ *    chegou (a tela mostra esqueleto), `true` com valor `null` = chegou e não há (ou falhou).
  *
  * `today` é a data LOCAL ("YYYY-MM-DD"); `refreshKey` sobe a cada transação salva.
  */
 export function useOverviewSignals({ organizationId, enabled = true, today, refreshKey = 0 }) {
-  const [state, setState] = useState(EMPTY);
+  const [state, setState] = useState(() => {
+    const cached = enabled && organizationId && today ? readSignalsCache(organizationId, today) : null;
+    return cached ?? EMPTY;
+  });
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
   // Organização + dia da última leitura: outra chave = outros dados, e os da anterior não podem
@@ -35,7 +42,7 @@ export function useOverviewSignals({ organizationId, enabled = true, today, refr
     const key = `${organizationId}|${today}`;
     if (keyRef.current !== key) {
       keyRef.current = key;
-      setState(EMPTY);
+      setState(readSignalsCache(organizationId, today) ?? EMPTY);
     }
     let cancelled = false;
 
@@ -79,21 +86,30 @@ export function useOverviewSignals({ organizationId, enabled = true, today, refr
       };
     };
 
-    Promise.allSettled([readAlerts(), readIncomeToday(), readDueInvoice()]).then(
-      ([alertsRes, incomeRes, invoiceRes]) => {
-        if (cancelled) return;
-        setState({
-          budgetAlert: alertsRes.status === "fulfilled" ? pickBudgetNearLimit(alertsRes.value) : null,
-          alertsResponse: alertsRes.status === "fulfilled" ? alertsRes.value : null,
-          incomeToday: incomeRes.status === "fulfilled" ? incomeRes.value : null,
-          dueInvoice: invoiceRes.status === "fulfilled" ? invoiceRes.value : null,
-        });
-      },
+    // Cada sinal entra na tela quando chega: a fatura (3 leituras por cartão) não segura os avisos.
+    readAlerts().then(
+      (res) => !cancelled && setState((s) => ({ ...s, budgetAlert: pickBudgetNearLimit(res), alertsResponse: res, loaded: { ...s.loaded, alerts: true } })),
+      () => !cancelled && setState((s) => ({ ...s, budgetAlert: null, alertsResponse: null, loaded: { ...s.loaded, alerts: true } })),
+    );
+    readIncomeToday().then(
+      (v) => !cancelled && setState((s) => ({ ...s, incomeToday: v, loaded: { ...s.loaded, incomeToday: true } })),
+      () => !cancelled && setState((s) => ({ ...s, incomeToday: null, loaded: { ...s.loaded, incomeToday: true } })),
+    );
+    readDueInvoice().then(
+      (v) => !cancelled && setState((s) => ({ ...s, dueInvoice: v, loaded: { ...s.loaded, dueInvoice: true } })),
+      () => !cancelled && setState((s) => ({ ...s, dueInvoice: null, loaded: { ...s.loaded, dueInvoice: true } })),
     );
     return () => {
       cancelled = true;
     };
   }, [enabled, organizationId, today, refreshKey, version]);
+
+  // Tudo que chegou vira o "ao voltar" desta organização e deste dia.
+  useEffect(() => {
+    if (organizationId && today && state.loaded.alerts && state.loaded.incomeToday && state.loaded.dueInvoice) {
+      writeSignalsCache(organizationId, today, state);
+    }
+  }, [state, organizationId, today]);
 
   return { ...state, reload };
 }

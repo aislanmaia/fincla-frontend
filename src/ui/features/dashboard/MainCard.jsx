@@ -1,5 +1,6 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Card } from "../../components/primitives";
+import { SkelPhase, SkelText } from "../../components/Skeleton.jsx";
 import { fmtAbs as fmtAbsIn, fmtSgn as fmtSgnIn } from "../../formatters.js";
 import { UNKNOWN_MONEY } from "../../money/useBaseCurrencyMoney.js";
 import { GoalReserveBreakdown } from "../goals/GoalReserveBreakdown.jsx";
@@ -10,6 +11,17 @@ import { BALANCE_TONES, RHYTHM_COLORS } from "./overviewTones.js";
 import { AlertsBlock } from "./AlertsCard.jsx";
 import { StatementAction } from "./OverviewHeader.jsx";
 import { useOverviewAction } from "./useOverviewAction.js";
+import { readShape, writeShape } from "./dashboardShape.js";
+import { useSkeletonGate } from "./useSkeletonGate.js";
+
+/** Status de uma parte do card: o esqueleto fica até o dado chegar (e ao menos 300 ms depois de visível). */
+function useLoadingPhase(vm, key) {
+  const status = vm.sections?.[key] ?? "ready";
+  const phase = useSkeletonGate(status === "loading");
+  const skeleton = status === "loading" || phase === "blank" || phase === "skeleton";
+  return { skeleton, phase, enter: phase === "enter" };
+}
+
 
 const LABEL = { ...G, fontSize: 12, fontWeight: 600, letterSpacing: "0.06em", textTransform: "uppercase", color: T.inkLight };
 
@@ -19,7 +31,12 @@ const signed = (amount, currency) => (amount < 0 ? fmtSgnIn(amount, currency) : 
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
 /** Etiqueta do veredito (Bom / Atenção / Urgente). Veredito neutro não tem etiqueta. */
-function VerdictChip({ verdict, tone }) {
+function VerdictChip({ verdict, tone, skeleton = false }) {
+  if (skeleton) {
+    return (
+      <SkelText sample={"\u25CF Atenção"} style={{ ...G, display: "inline-flex", alignItems: "center", gap: 6, padding: "4px 10px", borderRadius: 999, fontSize: 12, fontWeight: 700 }} />
+    );
+  }
   const label = VERDICT_LABEL[verdict];
   if (!label) return null;
   const colors = BALANCE_TONES[tone];
@@ -67,10 +84,17 @@ function IncomeTip({ text }) {
 }
 
 /** Saldo total: um número, ou um saldo por moeda (nunca uma soma entre moedas). */
-function BalanceTotal({ vm }) {
+function BalanceTotal({ vm, skeleton = false }) {
   const { accountBalances, isMobile } = vm;
   const list = accountBalances.list;
   const size = isMobile ? "2.6rem" : "3.25rem";
+  if (skeleton) {
+    return (
+      <div style={{ ...MONEY, fontWeight: 600, fontSize: size, lineHeight: 1, letterSpacing: "-0.03em" }}>
+        <SkelText sample="00.000,00" />
+      </div>
+    );
+  }
   if (!list || list.length === 0) {
     return <div style={{ ...MONEY, fontWeight: 600, fontSize: size, lineHeight: 1, letterSpacing: "-0.03em", color: T.ink }}>{UNKNOWN_MONEY}</div>;
   }
@@ -90,7 +114,15 @@ function BalanceTotal({ vm }) {
   );
 }
 
-function AccountRow({ account, last }) {
+function AccountRow({ account, last, skeleton = false }) {
+  if (skeleton) {
+    return (
+      <li style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderTop: `1px solid ${T.grayLight}`, borderBottom: last ? `1px solid ${T.grayLight}` : undefined }}>
+        <span style={{ ...G, flex: 1, minWidth: 0, fontSize: 14 }}><SkelText sample="Conta corrente · Banco" /></span>
+        <span style={{ ...MONEY, fontSize: 14, fontWeight: 600 }}><SkelText sample="0.000,00" /></span>
+      </li>
+    );
+  }
   const negative = typeof account.balance === "number" && account.balance < 0;
   return (
     <li
@@ -109,8 +141,21 @@ function AccountRow({ account, last }) {
 }
 
 /** "Soma de N contas" e a lista das contas que entram no total. */
-function AccountsList({ vm }) {
+function AccountsList({ vm, skeleton = false }) {
   const { accountBalances } = vm;
+  const shapeRows = useMemo(() => readShape(vm.organizationId).accounts, [vm.organizationId]);
+  if (skeleton) {
+    return (
+      <>
+        <div style={{ ...G, fontSize: 13 }}><SkelText sample="Soma de 2 contas" /></div>
+        {shapeRows > 0 ? (
+          <ul style={{ listStyle: "none", margin: 0, padding: 0, maxWidth: 380 }}>
+            {Array.from({ length: shapeRows }, (_, i) => <AccountRow key={i} skeleton last={i === shapeRows - 1} />)}
+          </ul>
+        ) : null}
+      </>
+    );
+  }
   const { count, rows, list } = accountBalances;
   const currencies = list?.length ?? 0;
   let caption = null;
@@ -130,28 +175,29 @@ function AccountsList({ vm }) {
 }
 
 /** Entrou · Saiu · Resultado do período — a única vez que aparecem na tela. */
-export function PeriodStats({ vm }) {
+export function PeriodStats({ vm, skeleton = false, enter = false }) {
   const { isMobile, fmtAbs, fmtSgn, inc, exp, balance, totalsKnown, periodHasToday, periodInOneMonth, statementMonth, kpiPeriodPhrase, isPeriodWithoutActivity } = vm;
   const monthLabel = `${statementMonth.charAt(0).toUpperCase()}${statementMonth.slice(1)}`;
   const heading = periodHasToday && periodInOneMonth ? `${monthLabel} até hoje` : kpiPeriodPhrase;
   const resultLabel = periodInOneMonth ? "Resultado do mês" : "Resultado do período";
+  const SKEL_VALUE = <SkelText sample="0.000,00" />;
   const stat = (label, value, color = T.ink, testId) => (
     <div style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
       <span style={{ ...G, fontSize: isMobile ? 12 : 13, color: T.inkLight }}>{label}</span>
       {/* Dinheiro nunca parte linha: "R$" numa linha e o número na outra lê como dois valores.
           No celular o número encolhe (16px, como na prancha) em vez de quebrar. */}
-      <span data-testid={testId} style={{ ...MONEY, fontSize: isMobile ? 16 : 22, fontWeight: 600, color, whiteSpace: "nowrap" }}>{value}</span>
+      <span data-testid={skeleton ? undefined : testId} style={{ ...MONEY, fontSize: isMobile ? 16 : 22, fontWeight: 600, color, whiteSpace: "nowrap" }}>{skeleton ? SKEL_VALUE : value}</span>
     </div>
   );
   return (
     <>
-      <div style={LABEL}>{heading}</div>
-      {isPeriodWithoutActivity ? (
+      <div className={enter ? "fincla-data-in" : undefined} style={LABEL}>{skeleton ? <SkelText sample="Novembro até hoje" /> : heading}</div>
+      {isPeriodWithoutActivity && !skeleton ? (
         <div data-testid="overview-no-activity" style={{ ...G, fontSize: 14, lineHeight: 1.5, color: T.inkLight }}>
           Ainda sem lançamentos neste período. Entradas e saídas aparecem aqui assim que você registrar.
         </div>
       ) : (
-        <div data-testid="dashboard-headline-resultado" style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(3, auto)" : "repeat(3, minmax(0, 1fr))", justifyContent: isMobile ? "space-between" : undefined, gap: 12 }}>
+        <div data-testid="dashboard-headline-resultado" className={enter ? "fincla-data-in" : undefined} style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(3, auto)" : "repeat(3, minmax(0, 1fr))", justifyContent: isMobile ? "space-between" : undefined, gap: 12 }}>
           {stat("Entrou", totalsKnown ? fmtAbs(inc) : UNKNOWN_MONEY, T.ink, "overview-entrou")}
           {stat("Saiu", totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY, T.ink, "overview-saiu")}
           {stat(
@@ -171,7 +217,7 @@ export function PeriodStats({ vm }) {
  * que mede gasto contra previsto — não a cor do card, que mede o saldo. A marca é o previsto
  * até hoje. Sem renda no perfil, o convite para informá-la.
  */
-function IncomeBar({ vm }) {
+function IncomeBar({ vm, skeleton = false, enter = false }) {
   const { fmtAbs, exp, totalsKnown, monthlyIncome, pace, paceTone, periodInOneMonth, onNav } = vm;
   if (monthlyIncome === null || monthlyIncome <= 0) {
     return (
@@ -189,6 +235,17 @@ function IncomeBar({ vm }) {
   }
   // A régua é mensal: um período que cruza meses não tem renda definida.
   if (!periodInOneMonth) return null;
+  if (skeleton) {
+    return (
+      <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+        <div style={{ ...G, display: "flex", alignItems: "center", gap: 6, fontSize: 14, flexWrap: "wrap" }}>
+          <span><SkelText sample="0.000,00 de 0.000,00 da sua renda" /></span>
+          <span style={{ width: 20, height: 20 }} />
+        </div>
+        <div style={{ position: "relative", height: 10, borderRadius: 999, background: T.grayLight }} />
+      </div>
+    );
+  }
   const periodIncome = pace?.periodIncome ?? monthlyIncome;
   const fillPct = pace && totalsKnown ? Math.min(100, Math.max(0, (exp / periodIncome) * 100)) : 0;
   const markPct = pace ? Math.min(100, Math.max(0, (pace.expected / pace.periodIncome) * 100)) : null;
@@ -196,7 +253,7 @@ function IncomeBar({ vm }) {
     ? `Renda é o valor mensal que você informou no perfil. A marca na barra mostra quanto teria saído até hoje se você gastasse por igual todos os dias: ${fmtAbs(pace.expected)}.`
     : "Renda é o valor mensal que você informou no perfil.";
   return (
-    <div data-testid="overview-income-bar" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+    <div data-testid="overview-income-bar" className={enter ? "fincla-data-in" : undefined} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
       <div style={{ ...G, display: "flex", alignItems: "center", gap: 6, fontSize: 14, color: T.inkMid, flexWrap: "wrap" }}>
         <span>
           <b style={{ color: T.ink, ...MONEY }}>{totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY}</b> de <span style={MONEY}>{fmtAbs(periodIncome)}</span> da sua renda
@@ -207,10 +264,10 @@ function IncomeBar({ vm }) {
         <div
           data-testid="overview-income-fill"
           data-tone={paceTone ?? "none"}
-          style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${fillPct}%`, borderRadius: 999, background: paceTone ? RHYTHM_COLORS[paceTone] : T.inkFaint, transition: "width 0.6s" }}
+          style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: `${fillPct}%`, borderRadius: 999, background: paceTone ? RHYTHM_COLORS[paceTone] : T.inkFaint, transition: "width var(--mo-panel, 300ms) var(--mo-panel-ease, ease), background-color var(--mo-fast, 120ms) var(--mo-fast-ease, ease-out)" }}
         />
         {markPct === null ? null : (
-          <div data-testid="overview-income-mark" aria-hidden style={{ position: "absolute", left: `${markPct}%`, top: -4, width: 2, height: 18, background: T.ink }} />
+          <div data-testid="overview-income-mark" aria-hidden style={{ position: "absolute", left: `${markPct}%`, top: -4, width: 2, height: 18, background: T.ink, transition: "left var(--mo-panel, 300ms) var(--mo-panel-ease, ease)" }} />
         )}
       </div>
     </div>
@@ -226,7 +283,10 @@ export function MainCard({ vm }) {
   const { isMobile, tone, verdict, statement, reserve, onNav, apiFailedNoSummary } = vm;
   const colors = BALANCE_TONES[tone] ?? BALANCE_TONES.neutral;
   const { run, pending, error } = useOverviewAction(vm);
-  const gradient = tone === "neutral" ? T.surface : `radial-gradient(120% 160% at 0% 0%, ${colors.gradient} 0%, ${T.surface} 55%)`;
+  const overviewGate = useLoadingPhase(vm, "overview");
+  const balanceGate = useLoadingPhase(vm, "balance");
+  const statsGate = useLoadingPhase(vm, "stats");
+  const gradient = tone === "neutral" || overviewGate.skeleton ? T.surface : `radial-gradient(120% 160% at 0% 0%, ${colors.gradient} 0%, ${T.surface} 55%)`;
 
   return (
     <Card
@@ -244,11 +304,22 @@ export function MainCard({ vm }) {
       }}
     >
       <div style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
-        <div><VerdictChip verdict={verdict} tone={tone} /></div>
-        <div data-testid="dashboard-headline-saldo-conta" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+        <div>
+          <SkelPhase.Provider value={overviewGate.phase}>
+            <VerdictChip verdict={verdict} tone={tone} skeleton={overviewGate.skeleton} />
+          </SkelPhase.Provider>
+        </div>
+        <div
+          data-testid="dashboard-headline-saldo-conta"
+          aria-busy={balanceGate.skeleton ? "true" : undefined}
+          className={balanceGate.enter ? "fincla-data-in" : undefined}
+          style={{ display: "flex", flexDirection: "column", gap: 10 }}
+        >
           <div style={LABEL}>Saldo total</div>
-          <BalanceTotal vm={vm} />
-          <AccountsList vm={vm} />
+          <SkelPhase.Provider value={balanceGate.phase}>
+            <BalanceTotal vm={vm} skeleton={balanceGate.skeleton} />
+            <AccountsList vm={vm} skeleton={balanceGate.skeleton} />
+          </SkelPhase.Provider>
         </div>
         <GoalReserveBreakdown view={reserve} />
         <button
@@ -260,22 +331,22 @@ export function MainCard({ vm }) {
         </button>
       </div>
 
-      <div style={{ display: "flex", flexDirection: "column", gap: 14, minWidth: 0, borderLeft: isMobile ? "none" : `1px solid ${T.border}`, paddingLeft: isMobile ? 0 : 28, borderTop: isMobile ? `1px solid ${T.border}` : "none", paddingTop: isMobile ? 14 : 0 }}>
+      <div data-testid="main-card-period" aria-busy={vm.isRefreshing ? "true" : undefined} style={{ ...vm.dimStyle, display: "flex", flexDirection: "column", gap: 14, minWidth: 0, borderLeft: isMobile ? "none" : `1px solid ${T.border}`, paddingLeft: isMobile ? 0 : 28, borderTop: isMobile ? `1px solid ${T.border}` : "none", paddingTop: isMobile ? 14 : 0 }}>
         {apiFailedNoSummary ? (
           <div role="status" style={{ ...G, fontSize: 14, lineHeight: 1.55, color: T.inkMid }}>
             <b style={{ color: T.ink }}>Dados do mês indisponíveis</b>
             <div>Não foi possível buscar o resumo na API. Verifique a conexão ou tente de novo em instantes.</div>
           </div>
         ) : (
-          <>
-            <PeriodStats vm={vm} />
-            <IncomeBar vm={vm} />
-          </>
+          <SkelPhase.Provider value={statsGate.phase}>
+            <PeriodStats vm={vm} skeleton={statsGate.skeleton} enter={statsGate.enter} />
+            <IncomeBar vm={vm} skeleton={statsGate.skeleton} enter={statsGate.enter} />
+          </SkelPhase.Provider>
         )}
         <AlertsBlock vm={vm} />
         {/* No celular a frase do topo some e a ação do estado vem para cá, logo abaixo dos
             avisos (o aviso que ela resolve). */}
-        {isMobile && statement?.action ? (
+        {isMobile && !overviewGate.skeleton && statement?.action ? (
           <div data-testid="overview-mobile-action" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
             <StatementAction action={statement.action} tone={tone} onRun={run} pending={pending} fullWidth />
             {error ? <div role="alert" style={{ ...G, fontSize: 12, color: T.red }}>{error}</div> : null}

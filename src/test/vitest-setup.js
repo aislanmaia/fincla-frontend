@@ -1,5 +1,10 @@
 import { configure } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
+import { afterEach } from "vitest";
+import { clearDashboardCache } from "../ui/features/dashboard/dashboardCache.js";
+
+/* O cache "ao voltar" da Visão Geral é de módulo: sem zerar, um teste herdaria os dados do anterior. */
+afterEach(() => clearDashboardCache());
 
 /* O `testTimeout` do Vitest (45 s, em `vite.config.ts`) NÃO governa sozinho.
  *

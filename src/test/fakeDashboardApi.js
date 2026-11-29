@@ -59,6 +59,10 @@ const unavailable = () => HttpResponse.json({ detail: "fora do ar" }, { status: 
  * @param {Object<string, object|null>} [overrides.invoices] fatura atual por id do cartão (`null` = sem fatura)
  * @param {number} [overrides.orgDelayMs]     atraso da moeda base da organização
  * @param {number} [overrides.delayMs]        atraso dos endpoints do período (carregando)
+ * @param {Promise} [overrides.gate]          promessa que segura TODAS as respostas até ser resolvida (carregamento adiado, sem relógio)
+ * @param {Object<string, Promise>} [overrides.gates] idem por endpoint: summary, transactions, categories, recurring,
+ *   balance, alerts, org, accounts, cards (o teste resolve cada uma quando quiser)
+ * @param {Object<string, object>} [overrides.summaryByStart] resumo por `date_start` (troca de período)
  * @param {object} [overrides.consolidation]  `consolidation` do resumo (base e cotações)
  */
 export function dashboardApi(overrides = {}) {
@@ -85,9 +89,15 @@ export function dashboardApi(overrides = {}) {
     ...overrides,
   };
   const calls = { projection: 0, summary: 0, alerts: [], markPaid: [] };
+  /** Segura a resposta enquanto o teste não resolver `gate` (todas) ou `gates[nome]` (a deste endpoint). */
+  const hold = async (name) => {
+    if (state.gate) await state.gate;
+    if (state.gates?.[name]) await state.gates[name];
+  };
 
   const handlers = [
     http.get("*/v1/organizations/:id", async ({ params }) => {
+      await hold("org");
       if (state.orgDelayMs) await delay(state.orgDelayMs);
       return HttpResponse.json({ id: params.id, name: "Org", base_currency: state.baseCurrency });
     }),
@@ -104,13 +114,15 @@ export function dashboardApi(overrides = {}) {
         });
       }
       calls.summary += 1;
+      await hold("summary");
       if (state.delayMs) await delay(state.delayMs);
       if (state.summary === null) return unavailable();
-      return HttpResponse.json(
-        state.consolidation ? { ...state.summary, consolidation: state.consolidation } : state.summary,
-      );
+      const body = state.summaryByStart?.[q.get("date_start")] ?? state.summary;
+      return HttpResponse.json(state.consolidation ? { ...body, consolidation: state.consolidation } : body);
     }),
     http.get("*/v1/transactions", async () => {
+      await hold("transactions");
+      if (state.transactions === null) return unavailable();
       if (state.delayMs) await delay(state.delayMs);
       return HttpResponse.json({
         data: state.transactions,
@@ -118,6 +130,7 @@ export function dashboardApi(overrides = {}) {
       });
     }),
     http.get("*/v1/analytics/by-category", async ({ request }) => {
+      await hold("categories");
       if (state.delayMs) await delay(state.delayMs);
       // O período atual começa em abril; o anterior (março) alimenta o comparativo.
       const isPrev = new URL(request.url).searchParams.get("date_start") !== DEFAULT_PERIOD.start_date;
@@ -131,6 +144,7 @@ export function dashboardApi(overrides = {}) {
       return state.projection === null ? unavailable() : HttpResponse.json({ items: state.projection });
     }),
     http.get("*/v1/recurring-series", async () => {
+      await hold("recurring");
       if (state.delayMs) await delay(state.delayMs);
       return HttpResponse.json({
         series: state.recurringSeries,
@@ -138,13 +152,16 @@ export function dashboardApi(overrides = {}) {
       });
     }),
     http.get("*/v1/balances/summary", async () => {
+      await hold("balance");
       if (state.delayMs) await delay(state.delayMs);
       return state.balanceSummary === null ? unavailable() : HttpResponse.json(state.balanceSummary);
     }),
-    http.get("*/v1/balances", () =>
-      state.orgBalances === null ? unavailable() : HttpResponse.json(state.orgBalances),
-    ),
-    http.get("*/v1/overview/alerts", ({ request }) => {
+    http.get("*/v1/balances", async () => {
+      await hold("accounts");
+      return state.orgBalances === null ? unavailable() : HttpResponse.json(state.orgBalances);
+    }),
+    http.get("*/v1/overview/alerts", async ({ request }) => {
+      await hold("alerts");
       calls.alerts.push(Object.fromEntries(new URL(request.url).searchParams));
       return HttpResponse.json({
         organization_id: "org",
@@ -171,7 +188,10 @@ export function dashboardApi(overrides = {}) {
       calls.markPaid.push({ cardId: params.id, year: params.year, month: params.month });
       return HttpResponse.json({ status: "paid" });
     }),
-    http.get("*/v1/credit-cards", () => HttpResponse.json(state.cards)),
+    http.get("*/v1/credit-cards", async () => {
+      await hold("cards");
+      return HttpResponse.json(state.cards);
+    }),
     http.get("*/v1/goals/reserved", () =>
       state.reserved === null ? unavailable() : HttpResponse.json(state.reserved),
     ),

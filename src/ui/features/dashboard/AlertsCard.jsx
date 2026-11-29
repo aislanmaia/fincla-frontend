@@ -1,8 +1,11 @@
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { T } from "../../tokens";
 import { G } from "../../typography";
+import { SkelPhase, SkelText } from "../../components/Skeleton.jsx";
 import { AlertsDrawer, Headline, LevelChip } from "./AlertsDrawer.jsx";
+import { readShape, writeShape } from "./dashboardShape.js";
+import { useSkeletonGate } from "./useSkeletonGate.js";
 import {
   CARD_MAX_LINES,
   actionableAlerts,
@@ -16,17 +19,50 @@ import {
 
 const LINE_STYLE = { display: "flex", alignItems: "center", gap: 12, padding: "8px 0", borderTop: `1px solid ${T.grayLight}` };
 
+/** Mesmo chip e mesma linha dos avisos de verdade, só que cinza: a caixa sai igual por construção. */
+function AlertsSkeleton({ vm, phase }) {
+  const rows = useMemo(() => Math.max(1, readShape(vm.organizationId).alertLines), [vm.organizationId]);
+  return (
+    <SkelPhase.Provider value={phase}>
+    <div data-testid="alerts-skeleton" aria-busy="true" style={{ display: "flex", flexDirection: "column", gap: 6, minWidth: 0 }}>
+      <ul style={{ listStyle: "none", margin: 0, padding: 0 }}>
+        {Array.from({ length: rows }, (_, i) => (
+          <li key={i} style={LINE_STYLE}>
+            <SkelText sample="Atenção" style={{ ...G, display: "inline-flex", justifyContent: "center", minWidth: 58, boxSizing: "border-box", padding: "3px 10px", borderRadius: 999, fontSize: 11, fontWeight: 700 }} />
+            <span style={{ ...G, fontSize: 14 }}><SkelText sample="Lazer em 86% do orçamento" /></span>
+          </li>
+        ))}
+      </ul>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
+        <span style={{ ...G, fontSize: 12 }}>{"\u00A0"}</span>
+        <span style={{ ...G, display: "inline-flex", alignItems: "center", gap: 2, fontSize: 13, fontWeight: 600 }}>
+          <SkelText sample="Ver todos os avisos" /><span style={{ width: 14, height: 14 }} />
+        </span>
+      </div>
+    </div>
+    </SkelPhase.Provider>
+  );
+}
+
 /**
  * Avisos de hoje DENTRO do card principal (coluna da direita, abaixo da barra da renda):
  * a linha do ritmo primeiro, depois até 3 de Urgente/Atenção na ordem do servidor e UMA linha
  * resumo do "Em dia". O bloco inteiro é clicável e abre a gaveta; sem avisos o positivo é o conteúdo.
  */
 export function AlertsBlock({ vm }) {
-  const { signals, isMobile, onNav, appliedRange, todayYmd, periodHasToday, pace, exp, paceTone, totalsKnown, fmtAbs } = vm;
-  const response = signals?.alertsResponse ?? null;
-  const [drawer, setDrawer] = useState({ open: false, alertId: null });
+  const response = vm.signals?.alertsResponse ?? null;
+  const status = vm.sections?.alerts ?? "ready";
+  const phase = useSkeletonGate(status === "loading");
+  if (status === "loading" || phase === "blank" || phase === "skeleton") return <AlertsSkeleton vm={vm} phase={phase} />;
   if (!response) return null;
+  return <AlertsLoaded vm={vm} response={response} enter={phase === "enter"} />;
+}
 
+function AlertsLoaded({ vm, response, enter }) {
+  const { isMobile, onNav, labelRange, todayYmd, periodHasToday, pace, exp, paceTone, totalsKnown, fmtAbs } = vm;
+  // Os rótulos do dado seguem o intervalo dos números em tela, não o do seletor.
+  const appliedRange = labelRange ?? vm.appliedRange;
+  const [drawer, setDrawer] = useState({ open: false, alertId: null });
   const allClear = isAllClear(response);
   const actionable = actionableAlerts(response.alerts);
   const shown = actionable.slice(0, CARD_MAX_LINES);
@@ -42,6 +78,12 @@ export function AlertsBlock({ vm }) {
     && monthKey(appliedRange.end) === monthKey(todayYmd);
   const periodEnded = Boolean(appliedRange?.end) && !isCurrentMonthRunning;
 
+  const lineTotal = (rhythm ? 1 : 0) + (allClear ? 1 : 0) + shown.length + (summary ? 1 : 0);
+  const orgId = vm.organizationId;
+  useEffect(() => {
+    if (orgId && lineTotal > 0) writeShape(orgId, { alertLines: lineTotal });
+  }, [orgId, lineTotal]);
+
   const open = () => {
     // Um aviso só (Urgente ou Atenção): a gaveta abre direto no detalhe dele.
     setDrawer({ open: true, alertId: actionable.length === 1 ? actionable[0].id : null });
@@ -55,6 +97,7 @@ export function AlertsBlock({ vm }) {
         tabIndex={0}
         onClick={open}
         onKeyDown={(e) => { if (e.target === e.currentTarget && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); open(); } }}
+        className={enter ? "fincla-data-in" : undefined}
         style={{ display: "flex", flexDirection: "column", gap: 6, cursor: "pointer", minWidth: 0 }}
       >
         {periodEnded ? (

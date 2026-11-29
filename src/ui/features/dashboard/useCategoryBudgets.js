@@ -18,12 +18,15 @@ export function isCurrentCalendarMonth(range, today = new Date()) {
 /**
  * Limite mensal por categoria: `Map<tagId, { amount, currency }>`.
  * Falha ou período fora do mês corrente = mapa vazio (nenhum limite inventado).
+ * Devolve `{ limits, loaded }`: `loaded` falso = ainda não chegou ("de R$ 500,00" não entra depois).
  */
 export function useCategoryBudgets({ organizationId, enabled }) {
   const [limits, setLimits] = useState(() => new Map());
+  const [loaded, setLoaded] = useState(false);
   useEffect(() => {
     if (!organizationId || !enabled) {
       setLimits(new Map());
+      setLoaded(false);
       return undefined;
     }
     let cancelled = false;
@@ -39,9 +42,13 @@ export function useCategoryBudgets({ organizationId, enabled }) {
             next.set(String(b.tag_id), { amount, currency: b.currency ?? null });
           }
           setLimits(next);
+          setLoaded(true);
         })
         .catch(() => {
-          if (!cancelled) setLimits(new Map());
+          if (!cancelled) {
+            setLimits(new Map());
+            setLoaded(true);
+          }
         });
     };
     load();
@@ -51,5 +58,5 @@ export function useCategoryBudgets({ organizationId, enabled }) {
       window.removeEventListener(BUDGETS_CHANGED_EVENT, load);
     };
   }, [organizationId, enabled]);
-  return limits;
+  return { limits, loaded };
 }

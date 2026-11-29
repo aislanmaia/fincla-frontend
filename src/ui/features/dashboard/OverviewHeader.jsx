@@ -1,10 +1,13 @@
-import React from "react";
+import React, { useEffect, useMemo } from "react";
 import { Breadcrumb } from "../../components/primitives";
+import { SkelPhase, SkelText } from "../../components/Skeleton.jsx";
 import { useFinclaPages } from "../../routing/finclaPageContext.jsx";
 import { T } from "../../tokens";
 import { G, S } from "../../typography";
 import { BALANCE_TONES } from "./overviewTones.js";
 import { useOverviewAction } from "./useOverviewAction.js";
+import { readShape, writeShape } from "./dashboardShape.js";
+import { useSkeletonGate } from "./useSkeletonGate.js";
 
 /**
  * Botão de contorno (estado urgente) ou link "Ver … →" (os demais) da ação do estado.
@@ -76,6 +79,15 @@ export function OverviewHeader({ vm }) {
   const firstName = user?.first_name || "";
   const { run, pending, error } = useOverviewAction(vm);
   const colors = BALANCE_TONES[tone] ?? BALANCE_TONES.neutral;
+  const status = vm.sections?.overview ?? "ready";
+  const phase = useSkeletonGate(status === "loading");
+  const loading = status === "loading" || phase === "blank" || phase === "skeleton";
+  const orgId = vm.organizationId;
+  const hadStatement = useMemo(() => readShape(orgId).hasStatement, [orgId]);
+  const hasStatement = Boolean(statement);
+  useEffect(() => {
+    if (orgId && !loading) writeShape(orgId, { hasStatement });
+  }, [orgId, loading, hasStatement]);
 
   return (
     <div style={{ position: "relative", zIndex: 1, paddingTop: 4 }}>
@@ -86,8 +98,15 @@ export function OverviewHeader({ vm }) {
         </span>
         {firstName ? <>{" "}<span style={{ ...S, fontSize: isMobile ? 36 : 32, color: T.ink }}>{firstName}</span></> : null}
       </h1>
-      {isMobile || !statement ? null : (
-        <p data-testid="overview-statement" style={{ ...G, margin: "6px 0 0", fontSize: 16, lineHeight: 1.6, color: T.inkLight }}>
+      {isMobile || !loading || !hadStatement ? null : (
+        <SkelPhase.Provider value={phase}>
+          <p data-testid="overview-statement-skeleton" aria-busy="true" style={{ ...G, margin: "6px 0 0", fontSize: 16, lineHeight: 1.6 }}>
+            <SkelText sample="Sua conta está no azul neste mês e nada pede atenção hoje." />
+          </p>
+        </SkelPhase.Provider>
+      )}
+      {isMobile || loading || !statement ? null : (
+        <p data-testid="overview-statement" className={phase === "enter" ? "fincla-data-in" : undefined} style={{ ...G, margin: "6px 0 0", fontSize: 16, lineHeight: 1.6, color: T.inkLight }}>
           {statement.segments.map((s, i) =>
             s.strong ? (
               <b key={i} style={{ fontWeight: 600, color: colors.strong }}>{s.text}</b>

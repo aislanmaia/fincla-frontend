@@ -1,5 +1,9 @@
-import React from "react";
+import React, { useEffect, useMemo } from "react";
 import { Badge, Card } from "../../components/primitives";
+import { SkelBlock, SkelPhase, SkelText } from "../../components/Skeleton.jsx";
+import { SectionError } from "./SectionError.jsx";
+import { readShape, writeShape } from "./dashboardShape.js";
+import { useSkeletonGate } from "./useSkeletonGate.js";
 import { Repeat } from "lucide-react";
 import { CardEmptyWithCta } from "../shellExtras.jsx";
 import { T } from "../../tokens";
@@ -7,16 +11,45 @@ import { G, MONEY } from "../../typography";
 
 /** Seção "últimas transações". */
 export function RecentTransactionsSection({ vm }) {
-  const { fmtRowSgn, recentTransactions, isMobile, onNav, onNewTx } = vm;
+  const { fmtRowSgn, recentTransactions, isMobile, onNav, onNewTx, organizationId, refetch } = vm;
+  const status = vm.sections?.recent ?? "ready";
+  const phase = useSkeletonGate(status === "loading");
+  const skeleton = status === "loading" || phase === "blank" || phase === "skeleton";
+  const shapeRows = useMemo(() => readShape(organizationId).recentRows, [organizationId]);
+  useEffect(() => {
+    if (organizationId && !skeleton && status === "ready") writeShape(organizationId, { recentRows: recentTransactions.length });
+  }, [organizationId, skeleton, status, recentTransactions.length]);
+  const rowPad = isMobile ? "10px 14px" : "12px 20px";
   return (
-    <Card data-testid="recent-transactions" style={{ overflow: "hidden" }}>
+    <Card
+      data-testid={skeleton ? "recent-transactions-skeleton" : "recent-transactions"}
+      aria-busy={skeleton || vm.isRefreshing ? "true" : undefined}
+      style={{ overflow: "hidden", ...vm.dimStyle }}
+    >
       <div style={{ padding: "16px 20px 12px", display: "flex", justifyContent: "space-between", alignItems: "center", borderBottom: `1px solid ${T.border}` }}>
         <span style={{ ...G, fontSize: 14, fontWeight: 700, color: T.ink }}>Últimas transações</span>
         <button onClick={() => onNav("transactions")} style={{ ...G, display: "flex", alignItems: "center", gap: 4, background: "none", border: "none", fontSize: 12, fontWeight: 600, color: T.blue, cursor: "pointer" }}>
           Ver todas
         </button>
       </div>
-      {recentTransactions.length === 0 ? (
+      {skeleton ? (
+        <SkelPhase.Provider value={phase}>
+          {Array.from({ length: Math.max(1, shapeRows) }, (_, i) => (
+            <div key={i} style={{ display: "flex", alignItems: "center", gap: isMobile ? 8 : 12, padding: rowPad, borderBottom: i < Math.max(1, shapeRows) - 1 ? `1px solid ${T.border}` : "none" }}>
+              <SkelBlock width={34} height={34} radius={10} />
+              <div style={{ flex: 1 }}>
+                <div style={{ ...G, fontSize: 13, fontWeight: 600 }}><SkelText sample="Mercado do bairro" /></div>
+                <div style={{ ...G, fontSize: 11, marginTop: 1 }}><SkelText sample="Alimentação · 10/04" /></div>
+              </div>
+              <div style={{ ...MONEY, fontSize: 14, fontWeight: 700 }}><SkelText sample="000,00" /></div>
+            </div>
+          ))}
+        </SkelPhase.Provider>
+      ) : status === "error" ? (
+        <div style={{ padding: rowPad }}>
+          <SectionError text="Não foi possível carregar as últimas transações." onRetry={refetch} minHeight={Math.max(1, shapeRows) * 59 - 24} />
+        </div>
+      ) : recentTransactions.length === 0 ? (
         <CardEmptyWithCta
           icon="📭"
           title="Nenhuma transação neste mês"
@@ -28,7 +61,7 @@ export function RecentTransactionsSection({ vm }) {
         />
       ) : (
         recentTransactions.map((t, i) => (
-          <div key={t.id} data-testid="recent-tx-row" style={{ display: "flex", alignItems: "center", gap: isMobile ? 8 : 12, padding: isMobile ? "10px 14px" : "12px 20px", borderBottom: i < recentTransactions.length - 1 ? `1px solid ${T.border}` : "none", transition: "background 0.1s" }} onMouseEnter={(e) => (e.currentTarget.style.background = T.surfaceHov)} onMouseLeave={(e) => (e.currentTarget.style.background = "")}>
+          <div key={t.id} data-testid="recent-tx-row" className={phase === "enter" ? "fincla-data-in" : undefined} style={{ display: "flex", alignItems: "center", gap: isMobile ? 8 : 12, padding: isMobile ? "10px 14px" : "12px 20px", borderBottom: i < recentTransactions.length - 1 ? `1px solid ${T.border}` : "none", transition: "background 0.1s" }} onMouseEnter={(e) => (e.currentTarget.style.background = T.surfaceHov)} onMouseLeave={(e) => (e.currentTarget.style.background = "")}>
             <div
               data-testid="recent-tx-badge"
               aria-hidden="true"

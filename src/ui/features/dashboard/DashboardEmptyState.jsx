@@ -14,7 +14,7 @@ export function DashboardEmptyState({ vm }) {
   const fmtR = (v) => (money.currency ? formatMoney(Math.abs(v), money.currency) : UNKNOWN_MONEY);
   const zeroLabel = money.symbol ? `${money.symbol} 0` : UNKNOWN_MONEY;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+    <div data-testid="dashboard-empty-state" style={{ display: "flex", flexDirection: "column", gap: 16 }}>
       <div
         style={{
           display: "flex",
