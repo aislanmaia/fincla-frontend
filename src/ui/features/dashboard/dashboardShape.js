@@ -14,6 +14,8 @@ export const DEFAULT_SHAPE = Object.freeze({
   hasStatement: true,
   /** No celular o botão de ação do estado entra no fim do card (44 px + vão). */
   hasAction: true,
+  /** Computador: a linha "O período começou com saldo de …" do card principal (vem de outra leitura, depois do resto). */
+  hasOpening: false,
 });
 
 const keyFor = (orgId) => `fincla:vg-shape:${orgId}`;

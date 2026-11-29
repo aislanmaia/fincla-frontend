@@ -406,12 +406,14 @@ export function MainCard({ vm }) {
   const orgForShape = vm.organizationId;
   const hasAction = Boolean(isMobile && statement?.action);
   const hasOpening = !isMobile && openingVisible(vm);
+  const openingPending = !isMobile && !statsGate.skeleton && vm.openingBalance?.status === "loading" && readShape(shapeOrg).hasOpening;
   useEffect(() => {
     if (orgForShape && isMobile && !overviewGate.skeleton) writeShape(orgForShape, { hasAction });
   }, [orgForShape, isMobile, overviewGate.skeleton, hasAction]);
   useEffect(() => {
-    if (orgForShape && !isMobile && !statsGate.skeleton) writeShape(orgForShape, { hasOpening });
-  }, [orgForShape, isMobile, statsGate.skeleton, hasOpening]);
+    // Enquanto a leitura do saldo de abertura não voltou, o formato guardado não muda.
+    if (orgForShape && !isMobile && !statsGate.skeleton && vm.openingBalance?.status !== "loading") writeShape(orgForShape, { hasOpening });
+  }, [orgForShape, isMobile, statsGate.skeleton, hasOpening, vm.openingBalance?.status]);
   const anySkeleton = overviewGate.skeleton || balanceGate.skeleton || statsGate.skeleton || alertsGate.skeleton;
   const { sentinel, minHeight } = useSectionHeight(shapeOrg, `main${isMobile ? "-m" : ""}`, { skeleton: anySkeleton, hidden: [overviewGate, balanceGate, statsGate, alertsGate].every((g) => !g.skeleton || g.phase === "blank") });
   const alertsShown = Boolean(vm.signals?.alertsResponse);
@@ -513,7 +515,10 @@ export function MainCard({ vm }) {
           ) : (
             <SkelPhase.Provider value={statsGate.phase}>
               <PeriodStats vm={vm} skeleton={statsGate.skeleton} enter={statsGate.enter} />
-              {isMobile || (statsGate.skeleton && !readShape(shapeOrg).hasOpening) ? null : <OpeningBalance vm={vm} skeleton={statsGate.skeleton} />}
+              {isMobile || (statsGate.skeleton && !readShape(shapeOrg).hasOpening) ? null : openingPending ? (
+                // O saldo de abertura vem de outra leitura, depois do resto: o lugar da linha já está reservado.
+                <SkelPhase.Provider value="skeleton"><OpeningBalance vm={vm} skeleton /></SkelPhase.Provider>
+              ) : <OpeningBalance vm={vm} skeleton={statsGate.skeleton} />}
               <IncomeBar vm={vm} skeleton={statsGate.skeleton} enter={statsGate.enter} />
             {vm.isPeriodWithoutActivity || statsGate.skeleton ? null : <ConversionReceipt text={vm.periodMoney?.receipt} />}
             </SkelPhase.Provider>
