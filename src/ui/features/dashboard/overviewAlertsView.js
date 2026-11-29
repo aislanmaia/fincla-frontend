@@ -121,6 +121,26 @@ export function groupByLevel(alerts) {
   })).filter((g) => g.items.length > 0);
 }
 
+/**
+ * A lista da gaveta (final-avisos: "Todos os avisos por nível"). Mostra TUDO o que o card mostra:
+ * - a linha do ritmo (`rhythm`, do card) vai primeiro no nível dela, sem detalhe (`alertId: null`);
+ * - sem Urgente nem Atenção, o positivo do card ("Todos os orçamentos abaixo de 70%") entra no Em dia;
+ * - o "Em dia" aparece SEMPRE (decisão do Owner, 28/11), mesmo com 0 itens; Urgente e Atenção só se houver.
+ * Dentro de cada nível a ordem é a do servidor. Cada item: `{ key, level, alertId, alert?, parts? }`.
+ */
+export function listGroups(response, { rhythm = null } = {}) {
+  const alerts = response?.alerts ?? [];
+  return LEVEL_ORDER.map((level) => {
+    const items = [];
+    if (rhythm && rhythm.level === level) items.push({ key: "rhythm", level, alertId: null, parts: rhythm.parts });
+    if (level === "on_track" && isAllClear(response)) {
+      items.push({ key: "positive", level, alertId: null, parts: [{ text: positiveText(response) }] });
+    }
+    for (const alert of alerts) if (alert.level === level) items.push({ key: alert.id, level, alertId: alert.id, alert });
+    return { level, heading: LEVEL_HEADING[level], items };
+  }).filter((g) => g.items.length > 0 || g.level === "on_track");
+}
+
 /** Opções do `onNav("transactions", …)`: categoria (por id) e o período do aviso. */
 export function transactionsNavOpts(response, categoryTagId) {
   return { filterCat: categoryTagId, txFrom: response.period_start, txTo: response.period_end };

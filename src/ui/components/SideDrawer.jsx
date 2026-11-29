@@ -1,4 +1,4 @@
-import React, { useEffect, useRef } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
@@ -21,8 +21,19 @@ import { G } from "../typography";
  * o painel que cresce com a tela. Sem `footer`, o próprio conteúdo põe as ações onde quiser.
  *
  * `view` troca o que o painel mostra sem desmontá-lo (ex.: os passos ↔ a prévia): a cada troca o foco volta ao
- * painel, para não ficar num controle que saiu da tela. `closeIcon` troca o ✕ (ex.: uma seta de "voltar").
+ * painel, para não ficar num controle que saiu da tela, e a rolagem do corpo volta ao topo. `closeIcon` troca o ✕
+ * (ex.: uma seta de "voltar").
+ *
+ * Movimento (P2): entra pela direita e o fundo esmaece junto (transição CSS em `animations.jsx`); Esc, ✕ e fundo
+ * pedem a saída, que dura 200 ms e só então chama `onClose` (por TIMER, nunca por `onTransitionEnd`, que não é
+ * garantido). Quem fecha para navegar chama o próprio `onClose` direto: animar a saída sobre a troca de tela é ruído.
+ *
+ * `appearance="card"` é a gaveta de cartão da prancha de avisos: borda, cantos de 16 px à esquerda, sombra, título
+ * de 20 px com `subtitle` logo abaixo e o ✕ num quadrado de 40 px com borda. `hideHeader` tira o topo (o detalhe
+ * traz o próprio "‹ Avisos"); o diálogo segue com nome pelo `ariaLabel`.
  */
+const EXIT_MS = 200;
+
 export function SideDrawer({
   title,
   ariaLabel = title,
@@ -34,27 +45,49 @@ export function SideDrawer({
   closeIcon: CloseIcon = X,
   testId = "side-drawer",
   view = null,
+  appearance = "plain",
+  subtitle = null,
+  hideHeader = false,
   children,
 }) {
   const panelRef = useRef(null);
+  const bodyRef = useRef(null);
+  const [closing, setClosing] = useState(false);
+  const closingRef = useRef(false);
+  const timerRef = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useFocusTrap(panelRef, true);
+
+  const requestClose = useCallback(() => {
+    if (closingRef.current) return;
+    closingRef.current = true;
+    setClosing(true);
+    timerRef.current = window.setTimeout(() => onCloseRef.current(), EXIT_MS);
+  }, []);
+  useEffect(() => () => window.clearTimeout(timerRef.current), []);
 
   useEffect(() => {
     const onKey = (event) => {
-      if (event.key === "Escape") onClose();
+      if (event.key === "Escape") requestClose();
     };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [requestClose]);
 
   useEffect(() => {
     panelRef.current?.focus();
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
   }, [view]);
+
+  const card = appearance === "card";
 
   return createPortal(
     <div
       data-testid={`${testId}-backdrop`}
-      onClick={onClose}
+      className="fincla-drawer-backdrop"
+      data-state={closing ? "closing" : "open"}
+      onClick={requestClose}
       style={{
         position: "fixed",
         inset: 0,
@@ -67,6 +100,7 @@ export function SideDrawer({
     >
       <div
         ref={panelRef}
+        className="fincla-drawer-panel"
         role="dialog"
         aria-modal="true"
         aria-label={ariaLabel}
@@ -80,37 +114,63 @@ export function SideDrawer({
           width: fullScreen ? "100%" : typeof width === "number" ? `min(100%, ${width}px)` : width,
           height: "100%",
           boxSizing: "border-box",
-          boxShadow: fullScreen ? "none" : T.lg,
+          boxShadow: fullScreen ? "none" : card ? "0 16px 48px rgba(0,0,0,0.10)" : T.lg,
+          ...(card ? { border: `1px solid ${T.border}`, borderRadius: "16px 0 0 16px", overflow: "hidden" } : {}),
           display: "flex",
           flexDirection: "column",
           minHeight: 0,
           outline: "none",
         }}
       >
-        <div
-          data-testid={`${testId}-header`}
-          style={{
-            display: "flex",
-            justifyContent: "space-between",
-            alignItems: "center",
-            gap: 12,
-            padding: "16px 20px",
-            ...(fullScreen ? { paddingTop: "calc(16px + env(safe-area-inset-top, 0px))" } : {}),
-            borderBottom: `1px solid ${T.border}`,
-            flex: "none",
-          }}
-        >
-          <h2 style={{ ...G, margin: 0, fontSize: 16, fontWeight: 700, color: T.ink }}>{title}</h2>
-          <button
-            type="button"
-            aria-label={closeLabel}
-            onClick={onClose}
-            style={{ border: 0, background: "none", cursor: "pointer", color: T.inkMid, display: "flex", padding: 4 }}
+        {hideHeader ? null : card ? (
+          <div
+            data-testid={`${testId}-header`}
+            style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "24px 28px 0", flex: "none" }}
           >
-            <CloseIcon size={18} />
-          </button>
-        </div>
-        <div className="fincla-scroll" style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", padding: 20 }}>
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <h2 style={{ ...G, margin: 0, fontSize: 20, fontWeight: 700, color: T.ink }}>{title}</h2>
+              {subtitle ? <span style={{ ...G, display: "block", fontSize: 13, color: T.inkLight }}>{subtitle}</span> : null}
+            </div>
+            <button
+              type="button"
+              aria-label={closeLabel}
+              onClick={requestClose}
+              style={{ width: 40, height: 40, flex: "none", border: `1px solid ${T.border}`, borderRadius: 10, background: T.surface, cursor: "pointer", color: T.inkMid, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}
+            >
+              <CloseIcon size={18} />
+            </button>
+          </div>
+        ) : (
+          <div
+            data-testid={`${testId}-header`}
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              gap: 12,
+              padding: "16px 20px",
+              ...(fullScreen ? { paddingTop: "calc(16px + env(safe-area-inset-top, 0px))" } : {}),
+              borderBottom: `1px solid ${T.border}`,
+              flex: "none",
+            }}
+          >
+            <h2 style={{ ...G, margin: 0, fontSize: 16, fontWeight: 700, color: T.ink }}>{title}</h2>
+            <button
+              type="button"
+              aria-label={closeLabel}
+              onClick={requestClose}
+              style={{ border: 0, background: "none", cursor: "pointer", color: T.inkMid, display: "flex", padding: 4 }}
+            >
+              <CloseIcon size={18} />
+            </button>
+          </div>
+        )}
+        <div
+          ref={bodyRef}
+          data-testid={`${testId}-body`}
+          className="fincla-scroll"
+          style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", padding: card ? (hideHeader ? "24px 28px" : "18px 28px 24px") : 20 }}
+        >
           {children}
         </div>
         {footer && (

@@ -213,8 +213,8 @@ describe("card de avisos", () => {
     expect(screen.getByText("Ver detalhes")).toBeInTheDocument();
     openCard();
     const drawer = await screen.findByTestId("alerts-drawer");
-    expect(within(drawer).getByRole("heading", { level: 3, name: "Em dia" })).toBeInTheDocument();
-    expect(within(drawer).getByText("Todos os orçamentos abaixo de 70%")).toBeInTheDocument();
+    expect(within(drawer).getByRole("heading", { level: 3, name: "Em dia · 2" })).toBeInTheDocument();
+    expect(within(drawer).getAllByTestId("alerts-row").map(norm)).toEqual(["BomGastou R$ 2.000,00 a menos que o previsto até hoje", "BomTodos os orçamentos abaixo de 70%"]);
   });
 
   it("sem orçamentos não afirma 'abaixo de 70%'", async () => {
@@ -240,18 +240,21 @@ describe("gaveta A", () => {
     const drawer = await screen.findByTestId("alerts-drawer");
     expect(within(drawer).getByRole("heading", { name: "Avisos de abril" })).toBeInTheDocument();
     const headings = within(drawer).getAllByRole("heading", { level: 3 }).map(norm);
-    expect(headings).toEqual(["Urgente · 1", "Atenção · 2", "Em dia · 2"]);
+    expect(headings).toEqual(["Urgente · 1", "Atenção · 2", "Em dia · 3"]);
     const rows = within(drawer).getAllByTestId("alerts-row").map(norm);
     expect(rows).toEqual([
       "UrgenteDelivery passou R$ 140 do limite",
       "AtençãoLazer em 86% do orçamento",
       "AtençãoAlimentação subiu 38%",
+      "BomGastou R$ 2.000,00 a menos que o previsto até hoje",
       "BomResultado do mês +R$ 2.080",
       "Bom2 categorias no nível de sempre",
     ]);
     // Só o ✕ do cabeçalho é botão: as linhas não têm botões.
     expect(within(drawer).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toContain("Fechar");
     for (const row of within(drawer).getAllByTestId("alerts-row")) expect(within(row).queryByRole("button")).toBeNull();
+    // O 'Bom' do ritmo não tem detalhe: a linha não é um botão.
+    expect(within(drawer).getAllByTestId("alerts-row")[3]).not.toHaveAttribute("role");
   });
 
   it("Esc fecha a gaveta e o foco volta ao card", async () => {
@@ -324,7 +327,7 @@ describe("gaveta A", () => {
     openCard();
     fireEvent.click((await screen.findAllByTestId("alerts-row"))[1]);
     fireEvent.click(within(await screen.findByTestId("alert-detail")).getByRole("button", { name: "Avisos" }));
-    expect(await screen.findAllByTestId("alerts-row")).toHaveLength(5);
+    expect(await screen.findAllByTestId("alerts-row")).toHaveLength(6);
     expect(screen.queryByTestId("alert-detail")).toBeNull();
   });
 
@@ -339,22 +342,55 @@ describe("gaveta A", () => {
     await waitFor(() => expect(screen.queryByTestId("alerts-drawer")).toBeNull());
   });
 
-  it("com um aviso só (Urgente/Atenção), o card abre direto no detalhe e '‹ Avisos' leva à lista com o Em dia", async () => {
+  it("com um aviso só, 'Ver detalhes' e o card abrem a LISTA (com o Em dia); tocar na linha do aviso abre o detalhe", async () => {
     serve({ alerts: [LAZER, RESULTADO, EM_DIA] });
     await renderDash();
+    fireEvent.click(screen.getByText("Ver detalhes"));
+    expect((await screen.findAllByRole("heading", { level: 3 })).map(norm)).toEqual(["Atenção · 1", "Em dia · 3"]);
+    expect(screen.queryByTestId("alert-detail")).toBeNull();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("alerts-drawer")).toBeNull());
     openCard();
+    expect(await screen.findByText("Toque num aviso para ver o detalhe")).toBeInTheDocument();
+  });
+
+  it("tocar numa linha do card abre o detalhe dela na mesma gaveta; '‹ Avisos' leva à lista", async () => {
+    serve();
+    await renderDash();
+    fireEvent.click(screen.getAllByTestId("alerts-line")[2]);
     const detail = await screen.findByTestId("alert-detail");
     expect(within(detail).getByTestId("alert-spent")).toHaveTextContent("R$ 516");
+    expect(screen.getAllByTestId("alerts-drawer")).toHaveLength(1);
     fireEvent.click(within(detail).getByRole("button", { name: "Avisos" }));
-    const headings = (await screen.findAllByRole("heading", { level: 3 })).map(norm);
-    expect(headings).toEqual(["Atenção · 1", "Em dia · 2"]);
+    expect((await screen.findAllByRole("heading", { level: 3 })).map(norm)).toEqual(["Urgente · 1", "Atenção · 2", "Em dia · 3"]);
+  });
+
+  it("as linhas do card que não são um aviso (ritmo, resumo do Em dia) abrem a lista", async () => {
+    serve();
+    await renderDash();
+    fireEvent.click(screen.getAllByTestId("alerts-line")[0]);
+    expect(await screen.findByText("Toque num aviso para ver o detalhe")).toBeInTheDocument();
+    fireEvent.keyDown(document, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByTestId("alerts-drawer")).toBeNull());
+    fireEvent.click(screen.getAllByTestId("alerts-line")[4]);
+    expect(await screen.findByText("Toque num aviso para ver o detalhe")).toBeInTheDocument();
+    expect(screen.queryByTestId("alert-detail")).toBeNull();
+  });
+
+  it("as linhas do card respondem ao toque (P7) e não são botões", async () => {
+    serve();
+    await renderDash();
+    for (const line of screen.getAllByTestId("alerts-line")) {
+      expect(line.firstElementChild).toHaveClass("fincla-press");
+      expect(within(line).queryByRole("button")).toBeNull();
+    }
   });
 
   it("'Em dia' abre as categorias com o gasto e a média; tocar numa abre os lançamentos dela", async () => {
     serve();
     await renderDash();
     openCard();
-    fireEvent.click((await screen.findAllByTestId("alerts-row"))[4]);
+    fireEvent.click((await screen.findAllByTestId("alerts-row"))[5]);
     const detail = await screen.findByTestId("alert-detail");
     expect(norm(detail)).toContain("Gasto de abril até hoje · média de ago a out");
     expect(within(detail).getAllByTestId("alert-ontrack-category").map(norm)).toEqual([
@@ -384,7 +420,7 @@ describe("gaveta A", () => {
     openCard();
     const sheet = await screen.findByRole("dialog");
     expect(within(sheet).getByText("Avisos de abril")).toBeInTheDocument();
-    expect(within(sheet).getAllByTestId("alerts-row")).toHaveLength(5);
+    expect(within(sheet).getAllByTestId("alerts-row")).toHaveLength(6);
   });
 });
 
