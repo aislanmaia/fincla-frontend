@@ -7,12 +7,14 @@ const data = new Map();
 const signals = new Map();
 let cachedOrg = null;
 let currency = null;
+let accounts = null;
 
 function scope(orgId) {
   if (cachedOrg !== orgId) {
     data.clear();
     signals.clear();
     currency = null;
+    accounts = null;
     cachedOrg = orgId;
   }
 }
@@ -51,7 +53,19 @@ export function writeCachedBaseCurrency(orgId, code) {
   scope(orgId);
   currency = code;
 }
+/** Lista de contas da última leitura bem-sucedida (o saldo do card ao voltar à tela). */
+export function readCachedAccounts(orgId) {
+  if (!orgId) return null;
+  scope(orgId);
+  return accounts;
+}
+export function writeCachedAccounts(orgId, list) {
+  if (!orgId || !Array.isArray(list)) return;
+  scope(orgId);
+  accounts = list;
+}
 export function clearDashboardCache() {
+  accounts = null;
   currency = null;
   data.clear();
   signals.clear();

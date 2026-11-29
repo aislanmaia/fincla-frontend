@@ -2,7 +2,7 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } fr
 import { fmtAbs as fmtAbsIn, fmtSgn as fmtSgnIn } from "../../formatters.js";
 import { sumByCurrency } from "../consultant/consultantCurrency.js";
 import { UNKNOWN_MONEY, baseMoneyFormatters, useBaseCurrencyMoney } from "../../money/useBaseCurrencyMoney.js";
-import { readCachedBaseCurrency, writeCachedBaseCurrency } from "./dashboardCache.js";
+import { readCachedAccounts, readCachedBaseCurrency, writeCachedAccounts, writeCachedBaseCurrency } from "./dashboardCache.js";
 import { MOODS, calcMood } from "../moodV4";
 import { useDashboardData } from "./useDashboardData.js";
 import { linearProjection, periodYardstick } from "./periodYardstick.js";
@@ -393,11 +393,20 @@ export function useDashboardModel({
     today: todayYmd,
     refreshKey: transactionsRefreshToken,
   });
-  const accountsData = useAccountsData({
+  const liveAccounts = useAccountsData({
     organizationId,
     enabled: apiDataEnabled,
     refreshKey: transactionsRefreshToken,
   });
+  // Ao voltar à tela as contas da última leitura valem até a nova chegar (o saldo não vira esqueleto).
+  const cachedAccounts = apiDataEnabled && !liveAccounts.hasLoaded ? readCachedAccounts(organizationId) : null;
+  const accountsData = useMemo(
+    () => (cachedAccounts ? { ...liveAccounts, hasLoaded: true, accounts: cachedAccounts } : liveAccounts),
+    [cachedAccounts, liveAccounts],
+  );
+  useEffect(() => {
+    if (apiDataEnabled && liveAccounts.hasLoaded && !liveAccounts.error) writeCachedAccounts(organizationId, liveAccounts.accounts);
+  }, [apiDataEnabled, organizationId, liveAccounts.hasLoaded, liveAccounts.error, liveAccounts.accounts]);
 
   /**
    * Saldo total = soma das contas que entram no total (sem cartões), POR MOEDA — duas moedas
