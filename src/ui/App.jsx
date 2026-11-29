@@ -14,7 +14,7 @@ import { G, S } from "./typography";
 import { Sidebar } from "./layouts/Sidebar.jsx";
 import { Topbar } from "./layouts/Topbar.jsx";
 
-import { MOODS, calcMood } from "./features/moodV4";
+import { calcMood } from "./features/moodV4";
 import { MiniChecklist, StatePanelV4 } from "./features/shellExtras.jsx";
 import { shouldShowFirstSteps } from "./features/onboarding/firstStepsVisibility.js";
 import { shouldShowBootShell } from "./layouts/bootRoute.js";
@@ -227,7 +227,6 @@ export default function App() {
   }, []);
 
   const moodKey  = useMemo(() => calcMood(day, budgetPct, freePct), [day, budgetPct, freePct]);
-  const mood     = MOODS[moodKey];
   const stateCtrl= { day, budgetPct, freePct, mounted, isMobile };
   const activeOrganization = useMemo(
     () =>
@@ -665,11 +664,6 @@ export default function App() {
           user={session.user}
         />
 
-
-        {/* Mood top border on dashboard */}
-        {activeSegment === "dashboard" && mood.topBorder !== "transparent" && (
-          <div style={{ height:2, background:mood.topBorder, transition:"background 0.18s", flexShrink:0 }} />
-        )}
 
         {/* Legado: toggle flutuante do painel de estado — desligado na UI; ver `showLegacyStatePanelFloatButton` */}
         {showLegacyStatePanelFloatButton && activeSegment === "dashboard" && !isMobile && (

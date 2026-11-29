@@ -1,4 +1,5 @@
 import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { DESKTOP_PAD_X } from "../layouts/mainScroll.js";
 import { Download, X } from "lucide-react";
 import {
   BarChart as ReBarChart,
@@ -122,7 +123,7 @@ function getDesktopLayout() {
   if (typeof window === "undefined") return { h: 240, cols: 2 };
   const w = window.innerWidth;
   const cols = w >= 1600 ? 3 : 2;
-  const contentW = w - 195 - 56; // sidebar (195) + padding lateral (28×2)
+  const contentW = w - 195 - 2 * DESKTOP_PAD_X; // sidebar (195) + padding lateral (2 × 32)
   const colW = (contentW - (cols - 1) * 16) / cols;
   const h = Math.max(200, Math.min(300, Math.round(colW * 0.35)));
   return { h, cols };

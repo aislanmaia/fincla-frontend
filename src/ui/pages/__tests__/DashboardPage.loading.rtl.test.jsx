@@ -556,7 +556,7 @@ describe("Próximos 14 dias: esqueleto e grade (r1-4)", () => {
     server.use(http.get("*/v1/recurring-series/projection", async () => { await proj.promise; return HttpResponse.json({ items: [{ series_id: "s1", description: "Aluguel", type: "expense", date: "2026-04-20", value: 1200 }] }); }));
     renderLogged();
     await waitFor(() => expect(screen.getByTestId("overview-saiu")).toHaveTextContent("400"), { timeout: 5000 });
-    expect(screen.getByTestId("dashboard-bottom-grid").style.gridTemplateColumns).toBe("minmax(0, 1fr) 300px");
+    expect(document.querySelector("[data-dash-cell='upcoming']")).toBeTruthy(); // o lugar já está reservado
     expect(screen.getByTestId("upcoming-14-days-skeleton")).toHaveAttribute("aria-busy", "true");
     proj.resolve();
     await screen.findByTestId("upcoming-14-days");
@@ -570,19 +570,10 @@ describe("Próximos 14 dias: esqueleto e grade (r1-4)", () => {
     renderLogged();
     await settle(400);
     expect(screen.queryByTestId("upcoming-14-days-skeleton")).toBeNull();
-    expect(screen.getByTestId("dashboard-bottom-grid").style.gridTemplateColumns).toBe("minmax(0, 1fr)");
+    expect(document.querySelector("[data-dash-cell='upcoming']")).toBeNull(); // sem itens guardados nada é reservado
   });
 });
 
-describe("colunas que podem encolher (r1-8)", () => {
-  it("as grades usam minmax(0, 1fr) e os cartões minWidth 0 (um gráfico de 600 px não alarga a coluna no celular)", async () => {
-    serve();
-    renderLogged({ stateCtrl: { mounted: true, isMobile: true } });
-    await waitFor(() => expect(screen.getByTestId("overview-saiu")).toBeTruthy(), { timeout: 5000 });
-    expect(screen.getByTestId("period-dim").firstChild.style.gridTemplateColumns).toBe("minmax(0, 1fr)");
-    expect(screen.getByTestId("dashboard-bottom-grid").style.gridTemplateColumns).toBe("minmax(0, 1fr)");
-  });
-});
 
 describe("uma entrada por contêiner (r1-12)", () => {
   it("as linhas de 'Últimas transações' não ganham fade uma a uma: o contêiner entra, as linhas não", async () => {
@@ -596,7 +587,13 @@ describe("uma entrada por contêiner (r1-12)", () => {
 
 /* ───────────────────── rodada de revisão: falso-verdes do cético ───────────────────── */
 const retryIn = (card) => within(card).getByRole("button", { name: "Tentar de novo" });
-const cardOf = (title) => screen.getByText(title).closest("section, [data-testid], div[style*='padding']");
+/** A seção que tem o título: sobe do título até o primeiro ancestral que contém o erro da seção. */
+const cardOf = (title) => {
+  let el = screen.getByText(title);
+  while (el && !el.querySelector("[data-testid='section-error']")) el = el.parentElement;
+  if (!el) throw new Error(`sem erro de seção em "${title}"`);
+  return el;
+};
 const noneBusy = () => document.querySelectorAll("[aria-busy='true']").length;
 
 describe("erros viram erro na seção (cético M10, M11)", () => {
@@ -656,8 +653,8 @@ describe("'Tentar de novo' refaz só a parte da seção (cético M16–M19)", ()
       }),
     );
     renderLogged();
-    await screen.findByText("Ritmo de Gastos", {}, { timeout: 15000 });
-    const rhythm = (await waitFor(() => { const c = cardOf("Ritmo de Gastos"); within(c).getByTestId("section-error"); return c; }, { timeout: 20000 }));
+    await screen.findByText("Ritmo de gastos", {}, { timeout: 15000 });
+    const rhythm = (await waitFor(() => { const c = cardOf("Ritmo de gastos"); within(c).getByTestId("section-error"); return c; }, { timeout: 20000 }));
     await settle(600);
     const before = { s: api.calls.summary, c: api.calls.byCategory, b: api.calls.balance, r: api.calls.recurring };
     fireEvent.click(retryIn(rhythm));

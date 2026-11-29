@@ -207,23 +207,6 @@ describe("DashboardPage — Próximos 14 dias (#375)", () => {
     }
   });
 
-  it("sem ocorrência na janela a grade de baixo não reserva a coluna do card (nem o vão)", async () => {
-    serve([]);
-    await renderDash();
-    await waitFor(() => expect(api.calls.projectionParams.some((p) => p.date_end === "2026-04-29")).toBe(true));
-    await new Promise((r) => setTimeout(r, 50));
-    const grid = screen.getByTestId("dashboard-bottom-grid");
-    expect(grid.style.gridTemplateColumns).toBe("minmax(0, 1fr)");
-    expect(grid.children).toHaveLength(1);
-  });
-
-  it("com ocorrências a grade reserva a coluna lateral", async () => {
-    serve(SEMANAL);
-    await renderDash();
-    await card();
-    expect(screen.getByTestId("dashboard-bottom-grid").style.gridTemplateColumns).toBe("minmax(0, 1fr) 300px");
-  });
-
   it("erro na projeção: mostra o erro com 'Tentar de novo' (não parece 'nada a vencer') e a nova tentativa carrega", async () => {
     serve(null);
     await renderDash();
@@ -231,7 +214,6 @@ describe("DashboardPage — Próximos 14 dias (#375)", () => {
     expect(within(el).getByRole("heading", { name: "Próximos 14 dias" })).toBeInTheDocument();
     expect(el).toHaveTextContent("Não deu para carregar os próximos vencimentos.");
     expect(within(el).queryByTestId("upcoming-total")).toBeNull();
-    expect(screen.getByTestId("dashboard-bottom-grid").style.gridTemplateColumns).toBe("minmax(0, 1fr) 300px");
     api.state.projection = SEMANAL;
     fireEvent.click(within(el).getByRole("button", { name: "Tentar de novo" }));
     await waitFor(() => expect(within(screen.getByTestId("upcoming-14-days")).getAllByTestId("upcoming-row")).toHaveLength(3));

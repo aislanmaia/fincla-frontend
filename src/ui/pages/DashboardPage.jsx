@@ -1,4 +1,5 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useLayoutEffect, useState } from "react";
+import { bandForWidth, gridStyles } from "../features/dashboard/dashboardLayout.js";
 import { useDashboardModel } from "../features/dashboard/useDashboardModel.js";
 import { DashboardAlerts } from "../features/dashboard/DashboardAlerts.jsx";
 import { MainCard } from "../features/dashboard/MainCard.jsx";
@@ -43,20 +44,17 @@ export function DashboardPage({
   declaredMonthlyIncome = null,
   /** Sobe a cada transação salva (App): recarrega os cards da Visão Geral. */
   transactionsRefreshToken = 0,
+  /** Lugares reservados na grade: `{ invoices, upcoming }` (nós React). `null` = sem conteúdo (o bloco sai da grade). Sem slot valem o card de faturas e o de próximos 14 dias. */
+  slots = {},
   /** A sessão terminou de carregar? Sem isso, "sem organização" seria confundido com "ainda carregando". */
   sessionSettled = true,
 }) {
   const { mounted, isMobile } = stateCtrl;
+  const [pageRef, band] = useContentBand();
   const upcomingLive = useUpcomingRecurrences({ organizationId, refreshKey: transactionsRefreshToken });
   const model = useDashboardModel({ organizationId, declaredMonthlyIncome, transactionsRefreshToken, sessionSettled, isMobile });
-
-  const anim = (d = 0) => ({
-    opacity: mounted ? 1 : 0,
-    transform: mounted ? "translateY(0)" : "translateY(12px)",
-    transition: `opacity 0.45s ${d}s, transform 0.45s ${d}s`,
-  });
   // Sessão ainda carregando: os próximos 14 dias também estão por chegar.
-  const upcoming = model.sessionPending ? { ...upcomingLive, status: "loading", rows: [], hasContent: false } : upcomingLive;
+  const upcomingData = model.sessionPending ? { ...upcomingLive, status: "loading", rows: [], hasContent: false } : upcomingLive;
   // O formato da próxima visita: havia faturas dos cartões? (só com a leitura feita)
   const invoicesStatus = model.invoices.status;
   const invoiceCount = model.invoices.entries?.length ?? 0;
@@ -64,16 +62,46 @@ export function DashboardPage({
     if (organizationId && invoicesStatus === "ready") writeShape(organizationId, { invoiceRows: invoiceCount });
   }, [organizationId, invoicesStatus, invoiceCount]);
   const showLoadbar = useDelayedFlag(model.isRefreshing, 180);
+
+  const anim = (d = 0) => ({
+    opacity: mounted ? 1 : 0,
+    transform: mounted ? "translateY(0)" : "translateY(12px)",
+    transition: `opacity 0.45s ${d}s, transform 0.45s ${d}s`,
+  });
   const vm = { ...model, showLoadbar, isMobile, onNav, onNewTx, anim, extraRecs, onboardingData };
+
+  // Presença = "tem conteúdo" (nunca "o elemento existe"): bloco sem conteúdo não reserva célula, coluna nem vão.
+  // Slot explícito (inclusive `null`) vence; sem slot valem os cards, cada um com o próprio `hasContent`.
+  // Carregando, o lugar já fica reservado quando na última visita havia conteúdo (esqueleto no próprio card).
+  const shape = readShape(model.shapeOrgId);
+  const reserveInvoices = model.invoices.status === "loading" && shape.invoiceRows > 0;
+  const reserveUpcoming = upcomingData.status === "loading" && shape.upcomingRows > 0;
+  const invoices = "invoices" in slots
+    ? slots.invoices
+    : model.invoices.hasContent || reserveInvoices ? <div data-testid="invoices-slot"><InvoicesCard vm={vm} /></div> : null;
+  const upcoming = "upcoming" in slots ? slots.upcoming : upcomingData.hasContent || reserveUpcoming ? <UpcomingCard vm={vm} upcoming={upcomingData} /> : null;
+  // Troca de período: o que é do período fica no lugar, esmaecido (nunca esvazia).
+  const dim = (testId, node) => (
+    <div data-testid={testId} aria-busy={model.isRefreshing ? "true" : undefined} style={model.dimStyle}>{node}</div>
+  );
+  const nodes = {
+    rhythm: dim("period-dim", <RhythmSection vm={vm} />),
+    where: dim("period-dim-where", <WhereItWentSection vm={vm} />),
+    recent: <RecentTransactionsSection vm={vm} />,
+    invoices,
+    upcoming,
+  };
+  const present = Object.keys(nodes).filter((k) => nodes[k]);
+  const g = gridStyles(band, present);
+  const delay = { rhythm: 0.14, where: 0.14, invoices: 0.16, recent: 0.18, upcoming: 0.18 };
+  const cell = (k) => (nodes[k] ? <Cell key={k} k={k} g={g} style={anim(delay[k])}>{nodes[k]}</Cell> : null);
 
   if (model.showEmptyState) return <DashboardEmptyState vm={vm} />;
 
-  const twoCols = isMobile ? "minmax(0, 1fr)" : "minmax(0, 1fr) 300px";
-  // A coluna dos "Próximos 14 dias" já fica reservada enquanto se sabe que (na última visita) havia itens.
-  const reserveUpcoming = upcoming.hasContent || (upcoming.status === "loading" && readShape(model.shapeOrgId).upcomingRows > 0);
-  const reserveInvoices = model.invoices.status === "loading" && readShape(model.shapeOrgId).invoiceRows > 0;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 18, position: "relative" }}>
+    <div data-testid="dashboard-page" data-layout={band} ref={pageRef} style={{ display: "flex", flexDirection: "column", gap: 20, position: "relative", minWidth: 0 }}>
+      {/* Bloco sem conteúdo (seção que devolve null) não ocupa vão na grade. */}
+      <style>{"[data-dash-cell]:empty{display:none!important}"}</style>
       <OverviewHeader vm={vm} />
 
       <DashboardAlerts vm={vm} />
@@ -82,26 +110,38 @@ export function DashboardPage({
         <MainCard vm={vm} />
       </div>
 
-      <div data-testid="period-dim" aria-busy={model.isRefreshing ? "true" : undefined} style={{ ...model.dimStyle, position: "relative", zIndex: 1 }}>
-        <div style={{ ...anim(0.14), display: "grid", gridTemplateColumns: twoCols, gap: 14, position: "relative", zIndex: 1, alignItems: "stretch" }}>
-          <RhythmSection vm={vm} />
-          <WhereItWentSection vm={vm} />
-        </div>
-      </div>
-
-      {/* Sem faturas a mostrar o card não existe: nenhuma célula, nenhum vão. Carregando, o espaço já fica reservado
-          quando na última visita havia faturas (esqueleto no próprio card). */}
-      {model.invoices.hasContent || reserveInvoices ? (
-        <div data-testid="invoices-slot">
-          <InvoicesCard vm={vm} />
-        </div>
-      ) : null}
-
-      {/* Sem nada a vencer o card não existe e a grade não reserva a coluna dele (nem o vão). */}
-      <div data-testid="dashboard-bottom-grid" style={{ ...anim(0.18), display: "grid", gridTemplateColumns: reserveUpcoming ? twoCols : "minmax(0, 1fr)", gap: 14, position: "relative", zIndex: 1 }}>
-        <RecentTransactionsSection vm={vm} />
-        <UpcomingCard vm={vm} upcoming={upcoming} />
+      <div data-dash-grid style={g.root}>
+        <div data-dash-col="main" style={g.col}>{["rhythm", "recent"].map(cell)}</div>
+        <div data-dash-col="side" style={g.col}>{["where", "invoices", "upcoming"].map(cell)}</div>
       </div>
     </div>
   );
+}
+
+/** Lugar de um bloco na grade (nível do módulo: nunca definido dentro de outro componente). */
+function Cell({ k, g, style, children }) {
+  return (
+    <div data-dash-cell={k} style={{ ...g.cell(k), ...style }}>
+      {children}
+    </div>
+  );
+}
+
+/** Faixa de layout pela largura da ÁREA DE CONTEÚDO: mede o elemento e acompanha o redimensionamento. */
+function useContentBand() {
+  const [el, setEl] = useState(null); // ref por callback: a página pode trocar de "vazia" para "com dados"
+  const [band, setBand] = useState(() => bandForWidth(typeof window === "undefined" ? 1200 : window.innerWidth));
+  useLayoutEffect(() => {
+    if (!el) return undefined;
+    const measure = () => {
+      const w = Math.round(el.clientWidth);
+      if (w > 0) setBand(bandForWidth(w));
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [el]);
+  return [setEl, band];
 }
