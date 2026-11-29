@@ -716,7 +716,7 @@ describe("150 ms e 300 ms na TELA, em todas as seções (cético M26–M28)", ()
     expect(blank().recent).toBeGreaterThan(0);
     await waitFor(() => expect(visibleSkel().recent).toBeGreaterThan(0), { timeout: 3000 });
     gate.resolve();
-    await settle(40); // o dado já chegou, mas o esqueleto cumpre os 300 ms mínimos de tela
+    await settle(150); // o dado já chegou (MSW responde em dezenas de ms), mas o esqueleto cumpre os 300 ms mínimos de tela
     const mid = visibleSkel();
     expect(mid.recent).toBeGreaterThan(0);
     expect(mid.where).toBeGreaterThan(0);
