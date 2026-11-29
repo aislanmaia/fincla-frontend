@@ -393,7 +393,7 @@ describe("card principal — veredito, Saldo total e cor", () => {
     expect(screen.getByTestId("overview-balance-BRL")).toHaveTextContent("R$ 5.000,00");
     expect(screen.getByTestId("overview-accounts-caption")).toHaveTextContent("Soma de 2 contas");
     // Na ordem em que a API devolve: nome · banco à esquerda, saldo na moeda da conta à direita.
-    const rows = screen.getAllByTestId("overview-account-row").map((r) => [r.children[0].textContent, r.children[1].textContent]);
+    const rows = screen.getAllByTestId("overview-account-row").map((r) => [r.children[1].textContent, r.children[2].textContent]);
     expect(rows).toEqual([
       ["Conta corrente · Banco Principal", "R$ 4.000,00"],
       ["Poupança · Banco Principal", "R$ 1.000,00"],
@@ -674,5 +674,149 @@ describe("celular — a frase sai e a ação vai para dentro do card", () => {
     serve({ summary: summaryWith({ income: 5000, expenses: PREVISTO_HOJE - 613 }) });
     await renderDash(mobile);
     expect(screen.queryByTestId("overview-statement-action")).toBeNull();
+  });
+});
+
+/* ---- Pacote 6 (fidelidade do card principal): F-13, F-14, F-17, F-18, F-19 ---- */
+const before = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+describe("card principal: saldo de abertura e lista de contas (F-13, F-14)", () => {
+  it("mostra 'O período começou com saldo de …' entre Entrou/Saiu/Resultado e a barra", async () => {
+    serve({
+      summary: summaryWith({ income: 0, expenses: 512.4 }),
+      ...accountsFor([["Conta corrente", -2385.29], ["Poupança", 380]]),
+    });
+    await renderDash();
+    const line = screen.getByTestId("overview-opening-balance");
+    expect(line.textContent).toBe("O período começou com saldo de −R$ 1.492,89");
+    expect(within(line).getByText("−R$ 1.492,89").tagName).toBe("B");
+    expect(before(screen.getByTestId("dashboard-headline-resultado"), line)).toBe(true);
+    expect(before(line, screen.getByTestId("overview-income-bar"))).toBe(true);
+  });
+
+  it("saldo de abertura positivo: saldo de hoje menos o resultado do período", async () => {
+    serve({ summary: summaryWith({ income: 1000, expenses: 400 }) });
+    await renderDash();
+    expect(screen.getByTestId("overview-opening-balance").textContent).toBe("O período começou com saldo de R$ 4.400,00");
+  });
+
+  it("não inventa a linha com duas moedas, nem com totais desconhecidos, nem no celular", async () => {
+    serve({ ...accountsFor([["Conta corrente", 2000], ["Conta nos EUA", 300, "USD"]]) });
+    const { unmount } = await renderDash();
+    expect(screen.queryByTestId("overview-opening-balance")).toBeNull();
+    unmount();
+    serve();
+    await renderDash({ stateCtrl: { mounted: true, isMobile: true } });
+    expect(screen.queryByTestId("overview-opening-balance")).toBeNull();
+  });
+
+  it("cada conta tem o quadradinho de cor, estável entre renderizações e uma cor por conta", async () => {
+    serve();
+    const first = await renderDash();
+    const colors = () => screen.getAllByTestId("overview-account-swatch").map((s) => s.style.background);
+    const a = colors();
+    expect(a).toHaveLength(2);
+    expect(a[0]).not.toBe("");
+    expect(a[0]).not.toBe(a[1]);
+    const sw = screen.getAllByTestId("overview-account-swatch")[0];
+    expect([sw.style.width, sw.style.height, sw.style.borderRadius]).toEqual(["8px", "8px", "2px"]);
+    // O quadradinho vem antes do nome.
+    const row = screen.getAllByTestId("overview-account-row")[0];
+    expect(row.firstElementChild).toBe(sw);
+    first.unmount();
+    serve();
+    await renderDash();
+    expect(colors()).toEqual(a);
+  });
+});
+
+describe("card principal no celular: ordem e conteúdo da prancha (F-18, F-19)", () => {
+  const mobile = { stateCtrl: { mounted: true, isMobile: true } };
+  const redAccounts = () => serve({
+    summary: summaryWith({ income: 0, expenses: 512.4 }),
+    ...accountsFor([["Conta corrente", -2385.29], ["Poupança", 380]]),
+  });
+
+  it("não tem 'Soma de N contas', lista de contas nem 'Projeção do mês'", async () => {
+    redAccounts();
+    await renderDash(mobile);
+    expect(screen.queryByTestId("overview-accounts-caption")).toBeNull();
+    expect(screen.queryByTestId("overview-accounts")).toBeNull();
+    expect(within(card()).queryByText(/Projeção do mês/)).toBeNull();
+  });
+
+  it("a ordem é etiqueta, saldo, Entrou/Saiu/Resultado, barra, texto da renda, avisos, ação, Ver detalhes", async () => {
+    redAccounts();
+    await renderDash(mobile);
+    const lines = screen.getAllByTestId("alerts-line");
+    const seq = [
+      screen.getByTestId("overview-verdict"),
+      screen.getByTestId("overview-balance-BRL"),
+      screen.getByTestId("dashboard-headline-resultado"),
+      screen.getByTestId("overview-income-track"),
+      screen.getByTestId("overview-income-text"),
+      lines[0],
+      lines[lines.length - 1],
+      screen.getByTestId("overview-statement-action"),
+      within(card()).getByText("Ver detalhes"),
+    ];
+    for (let i = 0; i < seq.length - 1; i += 1) expect([i, before(seq[i], seq[i + 1])]).toEqual([i, true]);
+    expect(screen.getByTestId("overview-income-text").textContent.replace(/\s+/g, " ")).toContain("R$ 512,40 de R$ 4.800,00 da sua renda");
+  });
+
+  it("tocar na ação não abre a gaveta de avisos", async () => {
+    redAccounts();
+    await renderDash(mobile);
+    fireEvent.click(screen.getByTestId("overview-statement-action"));
+    expect(onNewTx).toHaveBeenCalledWith({ tipo: "receita" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("no computador o texto da renda continua acima da barra e a lista de contas existe", async () => {
+    redAccounts();
+    await renderDash();
+    expect(before(screen.getByTestId("overview-income-text"), screen.getByTestId("overview-income-track"))).toBe(true);
+    expect(screen.getByTestId("overview-accounts")).toBeInTheDocument();
+    expect(within(card()).getByText(/Projeção do mês/)).toBeInTheDocument();
+  });
+});
+
+describe("card principal: linha entre as colunas só quando elas estão lado a lado (F-17)", () => {
+  const widthOf = new Map();
+  let origRO;
+  let origOffset;
+  beforeEach(() => {
+    origRO = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class { observe() {} disconnect() {} unobserve() {} };
+    origOffset = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetWidth");
+    Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
+      configurable: true,
+      get() { return this.dataset?.testid === "overview-main-card-frame" ? widthOf.get("card") ?? 0 : 0; },
+    });
+  });
+  afterEach(() => {
+    globalThis.ResizeObserver = origRO;
+    if (origOffset) Object.defineProperty(HTMLElement.prototype, "offsetWidth", origOffset);
+    else delete HTMLElement.prototype.offsetWidth;
+  });
+
+  const divider = () => screen.getByTestId("overview-card-right-column");
+
+  it("card de 600 px: colunas empilhadas e sem a linha vertical", async () => {
+    widthOf.set("card", 600);
+    serve();
+    await renderDash();
+    expect(card().style.gridTemplateColumns).toBe("1fr");
+    expect(divider().style.borderLeft).not.toContain("1px solid");
+    expect(divider().style.paddingLeft).toBe("0px");
+  });
+
+  it("card de 1100 px: duas colunas e a linha vertical", async () => {
+    widthOf.set("card", 1100);
+    serve();
+    await renderDash();
+    expect(card().style.gridTemplateColumns).toBe("1fr 1fr");
+    expect(divider().style.borderLeft).toContain("1px solid");
+    expect(divider().style.paddingLeft).toBe("28px");
   });
 });

@@ -19,9 +19,10 @@ const LINE_STYLE = { display: "flex", alignItems: "center", gap: 12, padding: "8
 /**
  * Avisos de hoje DENTRO do card principal (coluna da direita, abaixo da barra da renda):
  * a linha do ritmo primeiro, depois até 3 de Urgente/Atenção na ordem do servidor e UMA linha
- * resumo do "Em dia". O bloco inteiro é clicável e abre a gaveta; sem avisos o positivo é o conteúdo.
+ * resumo do "Em dia". `afterLines` (celular: a ação do estado) fica entre as linhas e "Ver detalhes".
+ * O bloco inteiro é clicável e abre a gaveta; sem avisos o positivo é o conteúdo.
  */
-export function AlertsBlock({ vm }) {
+export function AlertsBlock({ vm, afterLines = null }) {
   const { organizationId, signals, isMobile, onNav, appliedRange, todayYmd, periodHasToday, pace, exp, paceTone, totalsKnown, fmtAbs } = vm;
   const response = signals?.alertsResponse ?? null;
   const [drawer, setDrawer] = useState({ open: false, alertId: null });
@@ -90,6 +91,7 @@ export function AlertsBlock({ vm }) {
             </li>
           ) : null}
         </ul>
+        {afterLines ? <div data-testid="alerts-after-lines" onClick={(e) => e.stopPropagation()} style={{ cursor: "default" }}>{afterLines}</div> : null}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12 }}>
           <span data-testid="alerts-more" style={{ ...G, fontSize: 12, color: T.inkLight }}>{hiddenText(hidden)}</span>
           <span style={{ ...G, display: "inline-flex", alignItems: "center", gap: 2, fontSize: 13, fontWeight: 600, color: T.blue }}>
