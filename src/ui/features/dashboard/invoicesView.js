@@ -1,4 +1,5 @@
 import { fmtAbs } from "../../formatters.js";
+import { invoiceDashboardPath } from "../../routing/invoiceRoute.js";
 
 /**
  * Regras puras do card "Faturas dos cartões" (#374) e do aviso "Fatura do X vence em N dias".
@@ -59,6 +60,7 @@ export function buildEntries(reads) {
     const [year, month] = String(inv.month).split("-").map(Number);
     entries.push({
       cardId: card.id,
+      publicId: card.public_id ?? null,
       name: cardName(card),
       color: card.color || FALLBACK_COLORS[i % FALLBACK_COLORS.length],
       currency: card.currency ?? inv.currency ?? null,
@@ -131,3 +133,6 @@ export function invoiceAlerts(entries, today) {
       invoice: { card_id: e.cardId, card_name: e.name, due_date: e.dueDate, days_until_due: days, amount: e.amount, currency: e.currency },
     }));
 }
+
+/** Opções do `onNav("cards", …)` que abrem a fatura DAQUELE cartão; sem o id público, o hub. */
+export const invoiceNavOpts = (e) => (e.publicId ? { path: invoiceDashboardPath(e.publicId, e.year, e.month) } : {});

@@ -35,3 +35,11 @@ it("rotas atuais continuam iguais", () => {
   navTo()("transactions");
   expect(navigate.mock.calls[0][0].to).toBe("/transactions");
 });
+
+it("navTo('cards', { path }) abre o caminho pedido dentro de Cartões (ex.: a fatura de um cartão)", () => {
+  navTo()("cards", { path: "/cards/00000000-0000-4000-8000-000000000001/invoices/2026/11" });
+  expect(navigate.mock.calls[0][0].to).toBe("/cards/00000000-0000-4000-8000-000000000001/invoices/2026/11");
+  navigate.mockClear();
+  navTo()("cards");
+  expect(navigate.mock.calls[0][0].to).toBe("/cards");
+});

@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { T } from "../../tokens";
 import { G, MONEY } from "../../typography";
-import { canMarkPaid, describeEntry, money, totalText } from "./invoicesView.js";
+import { canMarkPaid, describeEntry, invoiceNavOpts, money, totalText } from "./invoicesView.js";
 
 const CHIP_TONES = {
   neutral: { bg: T.grayLight, fg: T.inkMid },
@@ -36,7 +36,12 @@ function Tab({ entry, selected, onPick, mobile }) {
   );
 }
 
-function Detail({ entry, today, mobile, invoices, onNav }) {
+/**
+ * O que se vê de UMA fatura: status, vencimento, % do limite e limite livre, e as ações. Usado pelo card
+ * e pelo detalhe do aviso "Fatura do X vence…" na gaveta. `showAmount` põe o valor em destaque (a gaveta
+ * não tem as abas do card); `bare` tira a linha e o respiro de cima.
+ */
+export function InvoiceDetail({ entry, today, mobile = false, invoices, onNav, showAmount = false, bare = false }) {
   const { chip, status, dueLabel } = describeEntry(entry, today);
   const tone = CHIP_TONES[chip.tone];
   const paid = entry.status === "paid";
@@ -70,7 +75,7 @@ function Detail({ entry, today, mobile, invoices, onNav }) {
     </button>
   ) : null;
   const link = (
-    <button type="button" onClick={() => onNav("cards")} style={{ ...G, background: "none", border: 0, padding: 0, fontSize: 13, fontWeight: 600, color: T.blue, cursor: "pointer" }}>
+    <button type="button" onClick={() => onNav("cards", invoiceNavOpts(entry))} style={{ ...G, background: "none", border: 0, padding: 0, fontSize: 13, fontWeight: 600, color: T.blue, cursor: "pointer" }}>
       Ver fatura
     </button>
   );
@@ -94,10 +99,11 @@ function Detail({ entry, today, mobile, invoices, onNav }) {
     );
   }
   return (
-    <div data-testid="invoice-detail" style={{ display: "flex", flexDirection: "column", gap: 12, paddingTop: 14, borderTop: `1px solid ${T.grayLight}` }}>
+    <div data-testid="invoice-detail" style={{ display: "flex", flexDirection: "column", gap: 12, ...(bare ? {} : { paddingTop: 14, borderTop: `1px solid ${T.grayLight}` }) }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 10 }}>
         <span style={{ ...G, fontSize: 14, fontWeight: 600 }}>{entry.name}</span>{chipEl}
       </div>
+      {showAmount ? <div data-testid="invoice-amount" style={{ ...MONEY, fontSize: 20, fontWeight: 700, color: T.ink }}>{money(entry.amount, entry.currency)}</div> : null}
       <div style={{ ...G, display: "flex", justifyContent: "space-between", fontSize: 13, color: T.inkLight }}>
         <span>{status}</span><span>{dueLabel}</span>
       </div>
@@ -163,7 +169,7 @@ export function InvoicesCard({ vm }) {
           ) : null}
         </div>
       )}
-      <Detail entry={selected} today={today} mobile={isMobile} invoices={inv} onNav={onNav} />
+      <InvoiceDetail entry={selected} today={today} mobile={isMobile} invoices={inv} onNav={onNav} />
     </section>
   );
 }

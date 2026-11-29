@@ -49,7 +49,10 @@ export function useNavTo({ session, setCenarioId, onSignOutReset }) {
             ? "/profile/account"
             : target === "planning" && isPlanningArea(opts.area)
               ? `/planning/${opts.area}`
-              : `/${target}`;
+              // `path` só vale dentro de Cartões: a fatura de um cartão (`/cards/:id/invoices/:ano/:mês`).
+              : target === "cards" && typeof opts.path === "string" && opts.path.startsWith("/cards/")
+                ? opts.path
+                : `/${target}`;
         navigate({
           to,
           search: (prev) => mergeNavSearch(prev, target, opts),

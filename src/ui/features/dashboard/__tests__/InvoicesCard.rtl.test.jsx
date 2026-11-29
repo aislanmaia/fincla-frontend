@@ -29,8 +29,8 @@ afterEach(() => {
 });
 
 const money = (amount, currency = "BRL") => ({ amount, currency });
-const card = (over) => ({
-  id: 1, public_id: "00000000-0000-4000-8000-000000000001", organization_id: ORG,
+const card = (over = {}) => ({
+  id: 1, public_id: `00000000-0000-4000-8000-00000000000${over.id ?? 1}`, organization_id: ORG,
   last4: "1093", brand: "Visa", due_day: 2, closing_day: 25, description: "Viagem", color: "#2563EB",
   currency: "BRL", credit_limit: money("3000.00"), available_limit: money("2687.10"), used_limit: money("312.90"),
   limit_usage_percent: 10, ...over,
@@ -118,7 +118,8 @@ describe("Faturas dos cartões (#374)", () => {
     expect(within(d).getByText("46% do limite · R$ 2.157,70 livres")).toBeInTheDocument();
     expect(within(d).queryByRole("button", { name: "Marcar como paga" })).toBeNull();
     fireEvent.click(within(d).getByRole("button", { name: "Ver fatura" }));
-    expect(onNav).toHaveBeenCalledWith("cards");
+    // Deep link da fatura DAQUELE cartão (rota /cards/:id/invoices/:ano/:mês), não o hub.
+    expect(onNav).toHaveBeenCalledWith("cards", { path: "/cards/00000000-0000-4000-8000-000000000002/invoices/2026/12" });
     fireEvent.click(tabs()[2]);
     expect(within(detail()).getByText("Aberta · fecha 10 dez")).toBeInTheDocument();
   });

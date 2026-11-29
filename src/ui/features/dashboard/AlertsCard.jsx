@@ -121,6 +121,9 @@ export function AlertsBlock({ vm }) {
           isMobile={isMobile}
           rhythm={rhythm}
           onNewTx={onNewTx}
+          invoices={vm.invoices}
+          todayYmd={todayYmd}
+          onInvoicePaidChanged={() => { vm.refetch?.(); vm.reloadAccounts?.(); }}
           onSelect={(alertId) => setDrawer({ open: true, alertId })}
           onClose={() => setDrawer({ open: false, alertId: null })}
           onNav={onNav}
