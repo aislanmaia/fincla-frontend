@@ -31,7 +31,7 @@ export function DashboardPage({
 }) {
   const { mounted, isMobile } = stateCtrl;
   const upcoming = useUpcomingRecurrences({ organizationId, refreshKey: transactionsRefreshToken });
-  const model = useDashboardModel({ organizationId, declaredMonthlyIncome, transactionsRefreshToken });
+  const model = useDashboardModel({ organizationId, declaredMonthlyIncome, transactionsRefreshToken, isMobile });
 
   const anim = (d = 0) => ({
     opacity: mounted ? 1 : 0,
