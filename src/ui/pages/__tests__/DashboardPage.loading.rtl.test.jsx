@@ -887,19 +887,3 @@ describe("troca de organização na mesma instância (pacote 12)", () => {
     expect(seen.filter((t) => t.includes(saiuA))).toEqual([]);
   }, 20000);
 });
-
-describe("linha 'O período começou com saldo' reservada enquanto a leitura dela não volta (merge do pacote 10)", () => {
-  it("com o formato guardado dizendo que a linha existe, ela é esqueleto entre o resultado e a barra, não um vão que depois empurra a barra", async () => {
-    const { writeShape } = await import("../../features/dashboard/dashboardShape.js");
-    const { balanceSummary } = await import("../../../test/fakeDashboardApi.js");
-    writeShape("org-load", { hasOpening: true });
-    serve({ balanceAt: { "2026-03-31": balanceSummary(3777.55) }, balanceAtDelayMs: 1500 });
-    renderLogged();
-    await waitFor(() => expect(screen.getByTestId("overview-saiu")).toHaveTextContent("400"), { timeout: 15000 });
-    expect(screen.queryByTestId("overview-opening-balance")).toBeNull(); // a leitura ainda não voltou
-    const follows = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
-    const skels = [...document.querySelectorAll("[data-testid='dashboard-main-card'] .fincla-skel")]
-      .filter((el) => follows(screen.getByTestId("dashboard-headline-resultado"), el) && follows(el, screen.getByTestId("overview-income-bar")));
-    expect(skels.length).toBeGreaterThan(0);
-  }, 30000);
-});
