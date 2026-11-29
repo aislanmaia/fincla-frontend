@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { T } from "../../tokens";
 import { G } from "../../typography";
@@ -48,7 +48,12 @@ function CardLine({ alertId = null, onOpenAlert, children }) {
 
 /** Mesma linha e mesmo botão dos avisos de verdade, só que cinza: a caixa sai igual por construção. */
 function AlertsSkeleton({ vm, phase }) {
-  const rows = useMemo(() => Math.max(1, readShape(vm.shapeOrgId ?? vm.organizationId).alertLines), [vm.shapeOrgId, vm.organizationId]);
+  const shape = readShape(vm.shapeOrgId ?? vm.organizationId);
+  const rows = Math.max(1, vm.isMobile ? shape.alertLinesMobile : shape.alertLines);
+  // Celular: o texto quebra em duas linhas (53 px a linha, não 37); a última costuma ser curta ("1 ponto em dia: resultado").
+  const wrapped = (i) => vm.isMobile && i < rows - 1;
+  // A ação do estado (64 px) entra no fim do bloco: com o resumo ainda por vir vale o formato guardado; com ele pronto, o que ele disse.
+  const reserveAction = vm.isMobile && (vm.sections?.overview === "loading" ? shape.hasAction : Boolean(vm.statement?.action));
   return (
     <SkelPhase.Provider value={phase}>
       <div data-testid="alerts-skeleton" aria-busy="true" style={{ display: "flex", flexDirection: "column", gap: 0, minWidth: 0 }}>
@@ -57,12 +62,12 @@ function AlertsSkeleton({ vm, phase }) {
             <li key={i} style={LINE_STYLE}>
               <div style={{ ...LINE_BUTTON_STYLE, cursor: "default" }}>
                 <SkelText sample="Atenção" style={{ ...G, display: "inline-flex", justifyContent: "center", minWidth: 58, boxSizing: "border-box", padding: "3px 10px", borderRadius: 999, fontSize: 11, fontWeight: 700 }} />
-                <span style={{ ...G, fontSize: 14 }}><SkelText sample="Lazer em 86% do orçamento" /></span>
+                <span style={{ ...G, fontSize: 14 }}><SkelText sample={wrapped(i) ? "Compras pessoais passou de R$ 000 do limite do orçamento do mês" : "Lazer em 86% do orçamento"} /></span>
               </div>
             </li>
           ))}
         </ul>
-        {vm.isMobile && vm.sections?.overview === "loading" && readShape(vm.shapeOrgId ?? vm.organizationId).hasAction ? (
+        {reserveAction ? (
           <div data-testid="overview-mobile-action-skeleton" aria-hidden="true" style={{ padding: "10px 0" }}><SkelBlock height={44} radius={8} /></div>
         ) : null}
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, paddingTop: vm.isMobile ? 8 : 12, borderTop: `1px solid ${T.grayLight}` }}>
@@ -125,8 +130,8 @@ function AlertsLoaded({ vm, response, enter, afterLines }) {
   const openCard = () => open(single ? entries[0].alertId : null);
   // O formato da próxima visita: quantas linhas o card teve.
   useEffect(() => {
-    if (organizationId && entries.length > 0) writeShape(organizationId, { alertLines: entries.length });
-  }, [organizationId, entries.length]);
+    if (organizationId && entries.length > 0) writeShape(organizationId, isMobile ? { alertLinesMobile: entries.length } : { alertLines: entries.length });
+  }, [organizationId, entries.length, isMobile]);
 
   return (
     <>

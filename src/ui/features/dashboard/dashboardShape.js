@@ -6,6 +6,8 @@
 export const DEFAULT_SHAPE = Object.freeze({
   accounts: 1,
   alertLines: 3,
+  /** Celular: a conta comum tem 3 a 4 linhas (medido a 390 px: 53 px com 2 linhas de texto, 37 px com 1). */
+  alertLinesMobile: 4,
   whereRows: 5,
   recentRows: 4,
   upcomingRows: 2,
