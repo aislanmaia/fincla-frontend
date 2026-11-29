@@ -227,6 +227,40 @@ export const ANIM_CSS = `
     from { transform: translateX(100%); }
     to   { transform: translateX(0);    }
   }
+  /* Gaveta lateral (P2): TRANSIÇÃO, não keyframe, para fechar no meio da entrada sem salto.
+     Entra pela direita em --mo-panel; sai pelo mesmo lado em 200 ms (o desmonte vem por timer
+     no SideDrawer). Em repouso o painel fica sem transform (translateX(0) viraria o bloco de
+     contenção de qualquer filho fixed). */
+  .fincla-drawer-backdrop { opacity: 1; transition: opacity var(--mo-panel) var(--mo-panel-ease); }
+  .fincla-drawer-panel { transform: none; transition: transform var(--mo-panel) var(--mo-panel-ease); }
+  @starting-style {
+    .fincla-drawer-backdrop { opacity: 0; }
+    .fincla-drawer-panel { transform: translateX(100%); }
+  }
+  .fincla-drawer-backdrop[data-state="closing"] { opacity: 0; transition-duration: 200ms; }
+  .fincla-drawer-backdrop[data-state="closing"] .fincla-drawer-panel { transform: translateX(100%); transition-duration: 200ms; }
+  @media (prefers-reduced-motion: reduce) {
+    .fincla-drawer-panel { transform: none; opacity: 1; transition: opacity 120ms ease-out; }
+    @starting-style { .fincla-drawer-panel { transform: none; opacity: 0; } }
+    .fincla-drawer-backdrop[data-state="closing"] .fincla-drawer-panel { transform: none; opacity: 0; }
+  }
+  /* Lista ↔ detalhe na mesma gaveta (P3): o conteúdo novo entra do lado de onde veio a ação e o
+     antigo some na hora (cada troca remonta o nó pela key). Sem cascata nas linhas. */
+  @keyframes finclaViewFwd  { from { opacity: 0; transform: translateX(24px); } }
+  @keyframes finclaViewBack { from { opacity: 0; transform: translateX(-24px); } }
+  .fincla-view[data-dir="fwd"]  { animation: finclaViewFwd  var(--mo-base) var(--mo-base-ease) both; }
+  .fincla-view[data-dir="back"] { animation: finclaViewBack var(--mo-base) var(--mo-base-ease) both; }
+  @media (prefers-reduced-motion: reduce) {
+    .fincla-view[data-dir] { animation-name: fadeIn; }
+  }
+  /* Retorno de toque no que é clicável (P7): o fundo muda AO TOCAR (:active sem transição) e solta
+     em 120 ms. Sem scale: um bloco grande dentro de um card encolhendo lê como "o card treme". */
+  .fincla-press { border-radius: 10px; background-color: transparent; -webkit-tap-highlight-color: transparent; transition: background-color var(--mo-fast) var(--mo-fast-ease); }
+  @media (hover: hover) and (pointer: fine) {
+    .fincla-press:hover { background-color: rgba(15,15,13,0.03); }
+  }
+  .fincla-press:active { background-color: rgba(15,15,13,0.06); transition-duration: 0ms; }
+  .fincla-press:focus-visible { outline: 2px solid #2563EB; outline-offset: 2px; }
   /* ── Movimento da lista de Transações ────────────────────────────────
      Sair da lista é um COLAPSO DE ALTURA, não só um fade: sem ele as linhas
      de baixo pulam de uma vez para o lugar da que saiu, e o olho perde onde
