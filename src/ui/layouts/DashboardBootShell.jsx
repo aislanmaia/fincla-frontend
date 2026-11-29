@@ -6,6 +6,7 @@ import { G } from "../typography";
 import { DashboardPage } from "../pages/DashboardPage.jsx";
 import { Sidebar } from "./Sidebar.jsx";
 import { Topbar } from "./Topbar.jsx";
+import { BottomTabBar } from "./BottomTabBar.jsx";
 import { mainScrollStyle } from "./mainScroll.js";
 import { markBootHandoff } from "./bootRoute.js";
 
@@ -26,10 +27,10 @@ export function DashboardBootShell({ isMobile }) {
       <AnimStyles />
       <FinclaPageContext.Provider value={{ pages: {}, user: null }}>
         <div data-testid="dashboard-boot-shell" style={{ ...G, display: "flex", height: "100dvh", background: T.bg, overflow: "hidden" }}>
-          <Sidebar page="dashboard" onNav={noop} isMobile={isMobile} open={false} onClose={noop} user={null} />
+          {isMobile ? null : <Sidebar page="dashboard" onNav={noop} user={null} />}
           <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
-            <Topbar onNew={noop} isMobile={isMobile} onMenuOpen={noop} onNav={noop} page="dashboard" user={null} />
-            <div className="fincla-scroll" style={mainScrollStyle({ selfScrolling: false, ledger: false, fillsHeight: false, isMobile })}>
+            {isMobile ? null : <Topbar onNew={noop} onNav={noop} page="dashboard" user={null} />}
+            <div className="fincla-scroll" style={mainScrollStyle({ selfScrolling: false, ledger: false, fillsHeight: false, isMobile, mobileTop: isMobile ? "large" : null })}>
               <DashboardPage
                 onNav={noop}
                 stateCtrl={{ mounted: true, isMobile }}
@@ -39,6 +40,7 @@ export function DashboardBootShell({ isMobile }) {
                 onNewTx={noop}
               />
             </div>
+            {isMobile ? <BottomTabBar page="dashboard" onNav={noop} onNew={noop} user={null} /> : null}
           </div>
         </div>
       </FinclaPageContext.Provider>
