@@ -330,6 +330,8 @@ export function MainCard({ vm }) {
         position: "relative",
         zIndex: 1,
         minHeight: anySkeleton ? minHeight : undefined,
+        // A sobra do minHeight fica embaixo: sem isto as linhas da grade esticam (no celular, a coluna de baixo desce ao chegar o dado).
+        alignContent: "start",
       }}
     >
       {sentinel}

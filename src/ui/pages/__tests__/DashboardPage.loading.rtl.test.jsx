@@ -369,3 +369,12 @@ describe("espaço da reserva das metas no esqueleto", () => {
     expect(screen.queryByTestId("goal-reserve-placeholder")).toBeNull();
   });
 });
+
+describe("altura mínima do esqueleto do card principal", () => {
+  it("a sobra da altura mínima fica embaixo: as linhas da grade não esticam (senão a coluna da direita desce ao chegar o dado)", async () => {
+    serve({ gate: deferred().promise });
+    renderLogged();
+    const card = await screen.findByTestId("dashboard-main-card", {}, { timeout: 5000 });
+    expect(card.style.alignContent).toBe("start");
+  });
+});
