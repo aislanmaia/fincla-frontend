@@ -156,6 +156,26 @@ describe("DashboardPeriodSelector panel", () => {
       expect(day("2026-09-12")).toBeTruthy();
     });
 
+    it("draws the calendar as the board does: month title, Monday-first weekdays, plain day numbers, blue ends", () => {
+      openCustom();
+      expect(screen.getByTestId("period-calendar-title")).toHaveTextContent("setembro de 2026");
+      expect(screen.getByTestId("period-calendar-weekdays").textContent).toBe("STQQSSD");
+      // 01/09/2026 é terça: a segunda célula da primeira semana (a primeira é vazia).
+      const cells = [...screen.getByTestId("period-calendar-days").children];
+      expect(cells[0].textContent).toBe("");
+      expect(cells[1]).toBe(day("2026-09-01"));
+      // número puro, sem as marcas "de" / "até"
+      expect(day("2026-09-12").textContent).toBe("12");
+      expect(day("2026-09-30").textContent).toBe("30");
+      // início e fim em azul cheio com o canto arredondado só do lado de fora; o meio em azul claro
+      expect(day("2026-09-12").style.background).toBe("rgb(37, 99, 235)");
+      expect(day("2026-09-12").style.borderRadius).toBe("8px 0px 0px 8px");
+      expect(day("2026-09-30").style.background).toBe("rgb(37, 99, 235)");
+      expect(day("2026-09-30").style.borderRadius).toBe("0px 8px 8px 0px");
+      expect(day("2026-09-20").style.background).toBe("rgb(239, 246, 255)");
+      expect(day("2026-09-05").style.background).toBe("transparent");
+    });
+
     it("the first tap only marks the start; the second closes the range", () => {
       const { onPresetChange, onCustomDatesChange } = openCustom();
       fireEvent.click(day("2026-09-03"));

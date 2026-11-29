@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { T } from "../../tokens";
 import { G } from "../../typography";
-import { RangeCalendarGrid } from "../../components/RangeCalendarGrid.jsx";
+import { PeriodCalendar } from "./PeriodCalendar.jsx";
 import { formatYmdToLocaleDisplay } from "../../data/transactionsAdapter.js";
 import { parseBrDateLooseOnCommit, maskBrDateInput } from "../../components/localeDateInputParse.js";
 import { APP_UI_LOCALE } from "../../appLocale.js";
@@ -64,10 +64,10 @@ function DateField({ label, id, value, maxYmd, onCommit }) {
 
 /**
  * Intervalo livre do seletor de período: dois campos digitáveis e o calendário de intervalo
- * de produção (`RangeCalendarGrid`). O primeiro toque marca o início, o segundo o fim (se vier
+ * da prancha (`PeriodCalendar`). O primeiro toque marca o início, o segundo o fim (se vier
  * antes, trocam de lugar); dias depois de hoje ficam desligados. O intervalo só muda ao fechar.
  */
-export function PeriodRangePicker({ start, end, maxYmd, touch, onChange }) {
+export function PeriodRangePicker({ start, end, maxYmd, onChange }) {
   const [draftStart, setDraftStart] = useState(null);
   const [hoverYmd, setHoverYmd] = useState(null);
   const [cursor, setCursor] = useState(() => ({ y: Number(end.slice(0, 4)), m: Number(end.slice(5, 7)) - 1 }));
@@ -103,21 +103,16 @@ export function PeriodRangePicker({ start, end, maxYmd, touch, onChange }) {
         <DateField id="period-start" label="Data inicial" value={fromYmd} maxYmd={maxYmd} onCommit={typed("start")} />
         <DateField id="period-end" label="Data final" value={draftStart ? "" : end} maxYmd={maxYmd} onCommit={typed("end")} />
       </div>
-      <RangeCalendarGrid
-        cursorYear={cursor.y}
-        cursorMonth={cursor.m}
-        monthCount={1}
-        fromYmd={fromYmd}
-        toYmd={toYmd}
-        hoverYmd={draftStart ? hoverYmd : null}
-        minYmd={MIN_YMD}
+      <PeriodCalendar
+        year={cursor.y}
+        month={cursor.m}
+        from={draftStart && hoverYmd ? (draftStart <= hoverYmd ? draftStart : hoverYmd) : fromYmd}
+        to={draftStart ? (hoverYmd ? (draftStart <= hoverYmd ? hoverYmd : draftStart) : draftStart) : toYmd}
         maxYmd={maxYmd}
-        locale={APP_UI_LOCALE}
-        onDayClick={onDay}
-        onDayHover={setHoverYmd}
-        onPrevMonth={() => shift(-1)}
-        onNextMonth={() => shift(1)}
-        touch={touch}
+        onDay={onDay}
+        onHover={setHoverYmd}
+        onPrev={() => shift(-1)}
+        onNext={() => shift(1)}
       />
     </>
   );

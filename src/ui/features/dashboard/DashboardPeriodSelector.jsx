@@ -338,7 +338,6 @@ export function DashboardPeriodSelector({
         start={applied.start}
         end={applied.end}
         maxYmd={maxYmd}
-        touch={isMobile}
         onChange={({ start, end }) => {
           onPresetChange("personalizado");
           onCustomDatesChange({ start, end });
