@@ -122,10 +122,11 @@ export function AdjustBudgetDialog({ alert, budget, organizationId, asOfDate, is
   const symbol = currency ? currencyInfo(currency).symbol : "";
   const hoje = isMobile ? `Hoje: ${moneyRound(b.limit)}` : `Hoje: ${moneyRound(b.limit)} por mês`;
   const title = `Ajustar orçamento de ${alert.category.name}`;
-  const fieldH = isMobile ? 52 : 48;
+  // Na prancha o campo tem `height: 48` (52 no celular) em caixa de conteúdo + borda de 2px: 52/56 de fora a fora.
+  const fieldH = isMobile ? 56 : 52;
   const fieldFont = isMobile ? 22 : 20;
 
-  useEffect(() => { inputRef.current?.focus(); inputRef.current?.select(); }, []);
+  useEffect(() => { inputRef.current?.focus(); if (!isMobile) inputRef.current?.select(); }, []);
 
   const field = (
     <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
