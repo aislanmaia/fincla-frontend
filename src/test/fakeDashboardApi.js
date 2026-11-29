@@ -61,6 +61,8 @@ const unavailable = () => HttpResponse.json({ detail: "fora do ar" }, { status: 
  * @param {number} [overrides.delayMs]        atraso dos endpoints do período (carregando)
  * @param {object} [overrides.balanceAt]      `GET /balances/summary?at_date=…`: mapa data → resumo (ou `"fail"`); data fora do mapa = fora do ar
  * @param {number} [overrides.balanceAtDelayMs] atraso do saldo numa data
+ * @param {object} [overrides.orgBalancesAt]  `GET /balances?at_date=…` (saldo por conta num dia): mapa data → corpo (ou `"fail"`); data fora do mapa = fora do ar
+ * @param {number} [overrides.orgBalancesAtDelayMs] atraso do saldo por conta numa data
  * @param {"fail"|number} [overrides.alertsMode] `/overview/alerts`: `"fail"` = 500; número = atraso em ms
  * @param {object} [overrides.consolidation]  `consolidation` do resumo (base e cotações)
  */
@@ -87,10 +89,12 @@ export function dashboardApi(overrides = {}) {
     orgDelayMs: 0,
     balanceAt: {},
     balanceAtDelayMs: 0,
+    orgBalancesAt: {},
+    orgBalancesAtDelayMs: 0,
     alertsMode: null,
     ...overrides,
   };
-  const calls = { projection: 0, projectionParams: [], summary: 0, alerts: [], markPaid: [], paidDates: [], unmarkPaid: [], balanceAt: [] };
+  const calls = { projection: 0, projectionParams: [], summary: 0, alerts: [], markPaid: [], paidDates: [], unmarkPaid: [], balanceAt: [], orgBalancesAt: [] };
 
   const handlers = [
     http.get("*/v1/organizations/:id", async ({ params }) => {
@@ -155,9 +159,16 @@ export function dashboardApi(overrides = {}) {
       if (state.delayMs) await delay(state.delayMs);
       return state.balanceSummary === null ? unavailable() : HttpResponse.json(state.balanceSummary);
     }),
-    http.get("*/v1/balances", () =>
-      state.orgBalances === null ? unavailable() : HttpResponse.json(state.orgBalances),
-    ),
+    http.get("*/v1/balances", async ({ request }) => {
+      const at = new URL(request.url).searchParams.get("at_date");
+      if (at) {
+        calls.orgBalancesAt.push(at);
+        if (state.orgBalancesAtDelayMs) await delay(state.orgBalancesAtDelayMs);
+        const found = state.orgBalancesAt[at];
+        return !found || found === "fail" ? unavailable() : HttpResponse.json(found);
+      }
+      return state.orgBalances === null ? unavailable() : HttpResponse.json(state.orgBalances);
+    }),
     http.get("*/v1/overview/alerts", async ({ request }) => {
       calls.alerts.push(Object.fromEntries(new URL(request.url).searchParams));
       if (state.alertsMode === "fail") return HttpResponse.json({ detail: "erro" }, { status: 500 });
