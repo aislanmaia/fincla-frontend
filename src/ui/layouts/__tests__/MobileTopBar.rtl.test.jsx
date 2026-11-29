@@ -54,6 +54,15 @@ describe("<MobileTopBar> main screen", () => {
   });
 });
 
+describe("<MobileTopBar> main screen with page actions", () => {
+  it("shows ⋯ on the right of the compact bar when the page registered actions", () => {
+    const el = scroller();
+    render(<MobileTopBar config={{ kind: "main", title: "Transações" }} scrollEl={el} menuActions={[{ key: "g", label: "Agrupar por data", onRun: vi.fn() }]} />);
+    scrollTo(el, 80);
+    expect(screen.getByRole("button", { name: "Mais ações" })).toBeInTheDocument();
+  });
+});
+
 describe("<MobileTopBar> inner screen", () => {
   const run = vi.fn();
   const config = { kind: "inner", title: "Fatura", back: { label: "Cartões", run } };

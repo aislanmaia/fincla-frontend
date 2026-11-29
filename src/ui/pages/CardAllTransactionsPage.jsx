@@ -630,7 +630,7 @@ export function CardAllTransactionsPage({ organizationId = null, dataMode = "liv
   const card = state.card;
   // Celular com o topo nativo: "‹ Cartões" e o nome do cartão são do topo; a barra da página fica só com as ações.
   const nativeTop = useHasMobileChrome() && isMobile;
-  useMobileTop(nativeTop ? { title: card ? cardTitleLabel(card) : null, back: { label: "Cartões", run: back } } : null);
+  useMobileTop(nativeTop ? { title: cardScope === "all" ? "Todos os cartões" : card ? cardTitleLabel(card) : null, back: { label: "Cartões", run: back } } : null);
   // A seleção de fatura volta ao padrão (a do ciclo atual), como na abertura da tela.
   const clearAll = () => {
     filter.clearAll(); setCardScope("current"); setKind(null); setWeek(null);

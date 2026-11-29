@@ -32,7 +32,7 @@ export function LedgerAppBar({ nativeTop = false, subtitle, onBack, hasCard, sea
   }
   const searching = Boolean(search);
   return <div style={barStyle}>
-    {nativeTop ? <div style={{ flex: 1 }} /> : <>
+    {nativeTop ? <><h1 style={{ position: "absolute", width: 1, height: 1, margin: -1, padding: 0, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0 }}>Lançamentos</h1><div style={{ flex: 1 }} /></> : <>
       <button type="button" aria-label="Voltar para o cartão" onClick={onBack} style={iconButton}><ArrowLeft size={20} /></button>
       <div style={{ flex: 1, minWidth: 0 }}>
         <h1 style={{ ...G, margin: 0, fontSize: 17, lineHeight: 1.2, fontWeight: 700, letterSpacing: "-.2px" }}>Lançamentos</h1>

@@ -94,7 +94,7 @@ import { listCreditCards } from "../../api/creditCards";
 import { listOrgBalanceAdjustments } from "../../api/balanceAdjustments";
 import { anchorCovering, latestAnchorByAccount } from "../features/accounts/balanceAnchors.js";
 import { transactionAccountLabel } from "../features/transactions/shared/transactionAccountLabel.js";
-import { useHasMobileChrome, useMobileScroller, useMobileSelection } from "../layouts/mobileChrome.js";
+import { useHasMobileChrome, useMobileMenu, useMobileScroller, useMobileSelection } from "../layouts/mobileChrome.js";
 import { BulkActionsToolbar, RowCheckbox, SelectionCount, bulkButton } from "../features/selection/BulkSelection.jsx";
 import { BulkMoveDialog } from "../features/transactions/bulkMove/BulkMoveDialog.jsx";
 import { mergeTransferRows, transfersToRows } from "../features/transactions/transferRows.js";
@@ -683,6 +683,9 @@ const DetailPanel = ({
   );
 };
 
+/** Quanto a linha do título sobe (e some sob a barra compacta de 44 px) enquanto a lista rola. */
+const TITLE_SLIDE_PX = 48;
+
 export function TransacoesPage(props) {
   if (props.dataMode === "empty") {
     return <TransactionsEmptyState extraTx={props.extraTx ?? []} onNewTx={props.onNewTx} organizationId={props.organizationId} />;
@@ -1038,6 +1041,7 @@ function TransacoesPageBody({
   const listScrollRef = useRef(null);
   // Celular: o título grande vira a barra compacta quando a LISTA rola (ela é quem rola; o shell não).
   useMobileScroller(listScrollRef);
+  const titleRowRef = useRef(null);
   const savedViewsSectionRef = useRef(null);
   /** Snapshot imediatamente anterior à aplicação da view ativa (para desaplicar). */
   const snapshotBeforeViewRef = useRef(null);
@@ -4189,6 +4193,26 @@ function TransacoesPageBody({
   };
 
 
+  // Celular com o topo nativo (final-decisoes 12): a linha do título sobe junto com a lista e some por baixo da barra
+  // compacta, e o "⋯" da página passa para a barra quando ela aparece (a barra o cobriria).
+  const nativeTop = useHasMobileChrome() && isMobile;
+  const slideAttached = useRef(null);
+  useEffect(() => {
+    const list = nativeTop ? listScrollRef.current : null;
+    const row = titleRowRef.current;
+    if (!list || !row || slideAttached.current === list) return;
+    slideAttached.current = list;
+    const slide = () => { row.style.transform = `translateY(${-Math.min(list.scrollTop, TITLE_SLIDE_PX)}px)`; };
+    list.addEventListener("scroll", slide, { passive: true });
+    slide();
+  });
+  useEffect(() => () => { slideAttached.current = null; }, [nativeTop]);
+  useMobileMenu(nativeTop ? [
+    ...(canGroup ? [{ key: "group", label: isGrouped ? "Desfazer agrupamento por data" : "Agrupar por data", onRun: () => setListPrefs({ grouped: !listPrefs.grouped }) }] : []),
+    ...(canExport ? [{ key: "export", label: "Exportar", onRun: () => setExportOpen(true) }] : []),
+    ...(reconcileShortcutOn ? [{ key: "reconcile", label: "Conciliar extrato…", onRun: onMobileReconcileItem }] : []),
+  ] : null);
+
   return (
     /* No mobile a raiz OCUPA a altura que o shell deu e pode encolher, em vez
        de crescer com a lista. É o que torna a tela autocontida: a barra de
@@ -4251,7 +4275,7 @@ function TransacoesPageBody({
           A faixa de KPIs de 87 px e o aviso de "a pagar" de 16 px saíram: os
           três números vieram para cá (a linha era quase toda espaço vazio) e a
           contagem foi para o cabeçalho da lista, que é o que ela descreve. */}
-      <div style={{ display:"flex", alignItems: statsExpanded ? "flex-start" : "center",
+      <div ref={titleRowRef} data-testid="transactions-title-row" style={{ display:"flex", alignItems: statsExpanded ? "flex-start" : "center",
         justifyContent:"space-between", flexWrap:"wrap", gap:12 }}>
         <PageTitle sans="Minhas" serif="Transações"/>
         {!isMobile && (

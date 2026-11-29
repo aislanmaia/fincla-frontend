@@ -1871,10 +1871,25 @@ describe("CardAllTransactionsPage · ações do ledger", () => {
     render(<NativeTopShell config={mobileTopConfig(`/cards/${CARD_ID}/transactions`)} goTo={vi.fn()}><CardAllTransactionsPage organizationId={ORG_ID} isMobile /></NativeTopShell>);
     await screen.findByRole("button", { name: "Filtros" });
     expect(screen.queryByRole("button", { name: "Voltar para o cartão" })).toBeNull();
-    expect(screen.queryByRole("heading", { name: "Lançamentos" })).toBeNull();
+    // O título da tela continua no documento (leitor de tela), só que sem ocupar lugar: o do topo é o nome do cartão.
+    const h1 = screen.getByRole("heading", { level: 1, name: "Lançamentos" });
+    expect(h1.style.position).toBe("absolute");
+    expect(h1.style.width).toBe("1px");
+    expect(within(screen.getByTestId("mobile-top-bar")).getByText(/••\d{4}$/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Buscar lançamentos" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Exportar" })).toBeInTheDocument();
     await user.click(within(screen.getByTestId("mobile-top-bar")).getByRole("button", { name: /Cartões/ }));
     expect(navigate).toHaveBeenCalledWith({ to: "/cards", search: { view: "new", card: CARD_ID } });
+  });
+
+  it("celular com o topo nativo: no recorte 'Todos os cartões' o título do topo diz isso, não o nome de um cartão", async () => {
+    const user = userEvent.setup();
+    render(<NativeTopShell config={mobileTopConfig(`/cards/${CARD_ID}/transactions`)} goTo={vi.fn()}><CardAllTransactionsPage organizationId={ORG_ID} isMobile /></NativeTopShell>);
+    await user.click(await screen.findByRole("button", { name: "Filtros" }));
+    const sheet = screen.getByRole("dialog", { name: "Filtros dos lançamentos" });
+    await user.click(within(sheet).getByRole("button", { name: /^Cartão: / }));
+    await user.click(within(sheet).getByRole("button", { name: /Todos os cartões/ }));
+    expect(within(screen.getByTestId("mobile-top-bar")).getByText("Todos os cartões")).toBeInTheDocument();
+    expect(within(screen.getByTestId("mobile-top-bar")).queryByText(/••\d{4}$/)).toBeNull();
   });
 });

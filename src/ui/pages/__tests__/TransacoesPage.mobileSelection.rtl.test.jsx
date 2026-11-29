@@ -97,7 +97,7 @@ function Shell({ children }) {
   const chrome = useMobileChromeStore();
   return (
     <MobileChromeContext.Provider value={chrome.api}>
-      <MobileTopBar config={{ kind: "main", title: "Transações" }} scrollEl={chrome.scroller ?? null} selection={chrome.selection} />
+      <MobileTopBar config={{ kind: "main", title: "Transações" }} scrollEl={chrome.scroller ?? null} selection={chrome.selection} menuActions={chrome.menu} />
       {children}
       <BottomTabBar page="transactions" onNav={vi.fn()} onNew={vi.fn()} selectionActions={chrome.selection?.actions} />
     </MobileChromeContext.Provider>
@@ -122,6 +122,38 @@ describe("<TransacoesPage> no celular — título grande e a rolagem da LISTA", 
     act(() => { list.dispatchEvent(new Event("scroll")); });
     expect(bar).toHaveAttribute("data-compact", "true");
     expect(within(bar).getByText("Transações")).toBeInTheDocument();
+  });
+});
+
+describe("<TransacoesPage> no celular — a linha do título sai com a rolagem e o ⋯ passa para a barra", () => {
+  const scrollList = (list, top) => {
+    Object.defineProperty(list, "scrollTop", { value: top, writable: true, configurable: true });
+    act(() => { list.dispatchEvent(new Event("scroll")); });
+  };
+
+  it("a linha do título sobe junto com a lista (1 px por px), até sumir por baixo da barra", async () => {
+    renderMobile();
+    const list = await screen.findByTestId("transactions-list-scroll");
+    const row = screen.getByTestId("transactions-title-row");
+    scrollList(list, 20);
+    expect(row.style.transform).toBe("translateY(-20px)");
+    scrollList(list, 300);
+    expect(row.style.transform).toBe("translateY(-48px)");
+    scrollList(list, 0);
+    expect(row.style.transform).toBe("translateY(0px)");
+  });
+
+  it("com a barra compacta visível, o ⋯ dela leva as ações da página (Agrupar, Exportar) e elas funcionam", async () => {
+    const user = userEvent.setup();
+    renderMobile();
+    const list = await screen.findByTestId("transactions-list-scroll");
+    scrollList(list, 120);
+    const bar = screen.getByTestId("mobile-top-bar");
+    expect(bar).toHaveAttribute("data-compact", "true");
+    await user.click(within(bar).getByRole("button", { name: "Mais ações" }));
+    expect(within(bar).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Agrupar por data", "Exportar"]);
+    await user.click(within(bar).getByRole("menuitem", { name: "Agrupar por data" }));
+    expect(JSON.parse(localStorage.getItem("fincla:transactions:list-prefs"))).toMatchObject({ grouped: true });
   });
 });
 
