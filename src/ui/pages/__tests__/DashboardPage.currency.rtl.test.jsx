@@ -175,11 +175,11 @@ describe("DashboardPage — cada linha na moeda dela (BUG-05)", () => {
     await vi.waitFor(() =>
       expect(screen.getByTestId("dashboard-headline-saldo-conta")).toHaveTextContent("R$ 5.092,19"),
     );
+    await vi.waitFor(() => expect(container.textContent).toContain("R$ 100,00 + US$ 20,00"));
     expect(container.textContent).toContain("−US$ 50,00");
     expect(container.textContent).not.toContain("R$ 50,00");
     expect(container.textContent).toContain("−R$ 30,00");
     expect(container.textContent).toContain("US$ 20,00");
-    expect(container.textContent).toContain("R$ 100,00 + US$ 20,00");
     expect(container.textContent).not.toContain("R$ 120,00");
   });
 

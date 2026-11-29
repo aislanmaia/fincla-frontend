@@ -3,7 +3,6 @@ import { Card } from "../../components/primitives";
 import { fmtTotals, sumByCurrency } from "../consultant/consultantCurrency.js";
 import { T } from "../../tokens";
 import { G, MONEY } from "../../typography";
-import { useUpcomingRecurrences } from "./useUpcomingRecurrences.js";
 
 const DESKTOP_LIMIT = 3;
 const MOBILE_LIMIT = 2;
@@ -35,16 +34,47 @@ function MobileRow({ row, fmt }) {
 }
 
 /**
- * Card "Próximos 14 dias": as despesas recorrentes que vencem de hoje a hoje + 14 dias.
- * Sem nenhuma, o card não existe (nem espaço). Faturas não se repetem aqui.
- * TODO(#365 esqueleto): quando o padrão de carregamento do pacote 1 chegar em feat/visao-geral,
- * trocar o `null` de "carregando" pelo esqueleto com as medidas do card.
+ * Card "Próximos 14 dias": as despesas recorrentes que vencem de amanhã a hoje + 14 dias.
+ * Autocontido: quem o monta lê `useUpcomingRecurrences` (`hasContent`) para decidir se
+ * reserva a coluna dele. Sem nada a vencer o card não existe; erro NÃO é "nada a vencer",
+ * por isso tem o próprio estado, com "Tentar de novo".
+ * TODO(esqueleto): quando o padrão de carregamento do pacote 1 chegar em feat/visao-geral,
+ * trocar o "nada" de `loading` pelo esqueleto com as medidas do card.
  */
-export function UpcomingCard({ vm, organizationId, refreshKey = 0 }) {
+export function UpcomingCard({ upcoming, vm }) {
   const { fmtRowAbs, baseCode, isMobile, onNav } = vm;
-  const rows = useUpcomingRecurrences({ organizationId, refreshKey });
+  const { status, rows, retry } = upcoming;
   const [expanded, setExpanded] = useState(false);
-  if (!rows || rows.length === 0) return null;
+  if (!upcoming.hasContent) return null;
+
+  const frame = {
+    borderRadius: 16,
+    boxShadow: "none",
+    alignSelf: "start",
+    padding: isMobile ? "12px 16px 4px" : "18px 22px 8px",
+    display: "flex",
+    flexDirection: "column",
+  };
+  const titleBox = (right) => (
+    <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", paddingBottom: isMobile ? 4 : 6 }}>
+      <h2 id="upcoming-14-title" style={{ ...G, margin: 0, fontSize: isMobile ? 15 : 16, fontWeight: 600, color: T.ink }}>Próximos 14 dias</h2>
+      {right}
+    </div>
+  );
+
+  if (status === "error") {
+    return (
+      <Card as="section" aria-labelledby="upcoming-14-title" data-testid="upcoming-14-days" style={frame}>
+        {titleBox(null)}
+        <div role="alert" style={{ ...G, borderTop: `1px solid ${T.grayLight}`, padding: "12px 0", fontSize: 14, color: T.inkLight }}>
+          Não deu para carregar os próximos vencimentos.
+        </div>
+        <div style={{ borderTop: `1px solid ${T.grayLight}`, padding: "10px 0" }}>
+          <button type="button" style={LINK} onClick={retry}>Tentar de novo</button>
+        </div>
+      </Card>
+    );
+  }
 
   const limit = isMobile ? MOBILE_LIMIT : DESKTOP_LIMIT;
   const hidden = expanded ? 0 : Math.max(0, rows.length - limit);
@@ -54,20 +84,12 @@ export function UpcomingCard({ vm, organizationId, refreshKey = 0 }) {
   const Row = isMobile ? MobileRow : DesktopRow;
 
   return (
-    <Card
-      as="section"
-      aria-labelledby="upcoming-14-title"
-      data-testid="upcoming-14-days"
-      style={{ borderRadius: 16, boxShadow: "none", padding: isMobile ? "12px 16px 4px" : "18px 22px 8px", display: "flex", flexDirection: "column" }}
-    >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", paddingBottom: isMobile ? 4 : 6 }}>
-        <h2 id="upcoming-14-title" style={{ ...G, margin: 0, fontSize: isMobile ? 15 : 16, fontWeight: 600, color: T.ink }}>Próximos 14 dias</h2>
-        <span data-testid="upcoming-total" style={{ ...MONEY, fontSize: isMobile ? 12 : 13, color: T.inkLight }}>{fmtTotals(totals, fmtRowAbs)}</span>
-      </div>
+    <Card as="section" aria-labelledby="upcoming-14-title" data-testid="upcoming-14-days" style={frame}>
+      {titleBox(<span data-testid="upcoming-total" style={{ ...MONEY, fontSize: isMobile ? 12 : 13, color: T.inkLight }}>{fmtTotals(totals, fmtRowAbs)}</span>)}
       {shown.map((r) => (
         <Row key={r.key} row={r} fmt={fmtRowAbs} />
       ))}
-      <div style={{ display: "flex", alignItems: "center", minHeight: isMobile ? 40 : 44, borderTop: `1px solid ${T.grayLight}` }}>
+      <div style={{ display: "flex", alignItems: "center", minHeight: isMobile ? 40 : undefined, padding: isMobile ? 0 : "10px 0", borderTop: `1px solid ${T.grayLight}` }}>
         {hidden > 0 ? (
           <button type="button" style={LINK} onClick={() => setExpanded(true)}>Ver mais {hidden}</button>
         ) : (

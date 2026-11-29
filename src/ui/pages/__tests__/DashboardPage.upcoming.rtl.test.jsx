@@ -103,7 +103,8 @@ describe("DashboardPage — Próximos 14 dias (#375)", () => {
     const el = await card();
     expect(rowsOf(el)).toEqual(["17 abrFeiraR$ 120,00", "19 abrFaxinaR$ 150,00"]);
     fireEvent.click(within(el).getByRole("button", { name: "Ver mais 2" }));
-    expect(rowsOf(el)).toHaveLength(4);
+    expect(rowsOf(el)).toEqual(["17 abrFeiraR$ 120,00", "19 abrFaxinaR$ 150,00", "20 abrAcademiaR$ 99,90", "24 abrFeiraR$ 120,00"]);
+    expect(within(el).getByRole("button", { name: "Ver recorrências" })).toBeInTheDocument();
   });
 
   it("até 3 itens no desktop: sem 'Ver mais', o rodapé é 'Ver recorrências' e leva à tela de recorrências", async () => {
@@ -163,11 +164,77 @@ describe("DashboardPage — Próximos 14 dias (#375)", () => {
     expect(rowsOf(el)[0].replace(/\s/g, " ")).toBe("18abrNetflixUS$ 20,00");
   });
 
-  it("projeção fora do ar: o card não aparece (nada de card vazio nem de zero)", async () => {
+
+  it("uma ocorrência de HOJE não aparece, mesmo que a API a mande: a janela começa amanhã", async () => {
+    serve([
+      item("h", "2026-04-15", "Vence hoje", "77.00"),
+      item("a", "2026-04-16", "Amanhã", "10.00"),
+    ]);
+    await renderDash();
+    const el = await card();
+    expect(rowsOf(el)).toEqual(["16abrAmanhãR$ 10,00"]);
+    expect(within(el).getByTestId("upcoming-total")).toHaveTextContent("R$ 10,00");
+    expect(el).not.toHaveTextContent("Vence hoje");
+  });
+
+  it("virada de mês: de 25/01 a 08/02 as datas saem em ordem, com o mês certo", async () => {
+    vi.setSystemTime(new Date(2026, 0, 25, 10, 0, 0));
+    serve([
+      item("c", "2026-02-08", "Borda", "3.00"),
+      item("b", "2026-02-01", "Fevereiro", "2.00"),
+      item("a", "2026-01-31", "Janeiro", "1.00"),
+      item("d", "2026-02-09", "Fora", "9.00"),
+    ]);
+    await renderDash();
+    const el = await card();
+    await waitFor(() => expect(api.calls.projectionParams.some((p) => p.date_start === "2026-01-25" && p.date_end === "2026-02-08")).toBe(true));
+    expect(rowsOf(el)).toEqual(["31janJaneiroR$ 1,00", "1fevFevereiroR$ 2,00", "8fevBordaR$ 3,00"]);
+    expect(within(el).getByTestId("upcoming-total")).toHaveTextContent("R$ 6,00");
+  });
+
+  it("às 23:30 locais a janela é a do dia local, não a do dia UTC", async () => {
+    const prev = process.env.TZ;
+    process.env.TZ = "America/Sao_Paulo";
+    try {
+      vi.setSystemTime(new Date(2026, 3, 15, 23, 30, 0)); // 15/04 23:30 local = 16/04 02:30 UTC
+      serve([item("a", "2026-04-16", "Amanhã", "10.00"), item("b", "2026-04-29", "Borda", "5.00"), item("c", "2026-04-30", "Fora", "1.00")]);
+      await renderDash();
+      const el = await card();
+      await waitFor(() => expect(api.calls.projectionParams.some((p) => p.date_start === "2026-04-15" && p.date_end === "2026-04-29")).toBe(true));
+      expect(rowsOf(el)).toEqual(["16abrAmanhãR$ 10,00", "29abrBordaR$ 5,00"]);
+    } finally {
+      if (prev === undefined) delete process.env.TZ; else process.env.TZ = prev;
+    }
+  });
+
+  it("sem ocorrência na janela a grade de baixo não reserva a coluna do card (nem o vão)", async () => {
+    serve([]);
+    await renderDash();
+    await waitFor(() => expect(api.calls.projectionParams.some((p) => p.date_end === "2026-04-29")).toBe(true));
+    await new Promise((r) => setTimeout(r, 50));
+    const grid = screen.getByTestId("dashboard-bottom-grid");
+    expect(grid.style.gridTemplateColumns).toBe("1fr");
+    expect(grid.children).toHaveLength(1);
+  });
+
+  it("com ocorrências a grade reserva a coluna lateral", async () => {
+    serve(SEMANAL);
+    await renderDash();
+    await card();
+    expect(screen.getByTestId("dashboard-bottom-grid").style.gridTemplateColumns).toBe("1fr 300px");
+  });
+
+  it("erro na projeção: mostra o erro com 'Tentar de novo' (não parece 'nada a vencer') e a nova tentativa carrega", async () => {
     serve(null);
     await renderDash();
-    await waitFor(() => expect(api.calls.projection).toBeGreaterThan(0));
-    await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByTestId("upcoming-14-days")).toBeNull();
+    const el = await card();
+    expect(within(el).getByRole("heading", { name: "Próximos 14 dias" })).toBeInTheDocument();
+    expect(el).toHaveTextContent("Não deu para carregar os próximos vencimentos.");
+    expect(within(el).queryByTestId("upcoming-total")).toBeNull();
+    expect(screen.getByTestId("dashboard-bottom-grid").style.gridTemplateColumns).toBe("1fr 300px");
+    api.state.projection = SEMANAL;
+    fireEvent.click(within(el).getByRole("button", { name: "Tentar de novo" }));
+    await waitFor(() => expect(within(screen.getByTestId("upcoming-14-days")).getAllByTestId("upcoming-row")).toHaveLength(3));
+    expect(screen.getByTestId("upcoming-14-days")).not.toHaveTextContent("Não deu para carregar");
   });
 });

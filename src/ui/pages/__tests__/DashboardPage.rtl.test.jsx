@@ -177,14 +177,16 @@ describe("DashboardPage — gráfico de ritmo e barra antes de a receita do mês
 });
 
 describe("DashboardPage — recarrega a projeção de recorrências depois de uma transação (#264)", () => {
-  it("o token de transação salva relê a projeção", async () => {
+  it("o token de transação salva relê a projeção do PERÍODO (a do card de 14 dias tem o próprio teste)", async () => {
     api.state.projection = [];
     const props = { ...baseProps, organizationId: "org-refresh" };
+    // A projeção do período vai até o fim de abril; a do card "Próximos 14 dias", até 29/04.
+    const periodCalls = () => api.calls.projectionParams.filter((p) => p.date_end === "2026-04-30").length;
     const { rerender } = render(<DashboardPage {...props} transactionsRefreshToken={0} />);
-    await waitFor(() => expect(api.calls.projection).toBeGreaterThan(0));
-    const before = api.calls.projection;
+    await waitFor(() => expect(periodCalls()).toBeGreaterThan(0));
+    await loaded();
+    const before = periodCalls();
     rerender(<DashboardPage {...props} transactionsRefreshToken={1} />);
-    await waitFor(() => expect(api.calls.projection).toBeGreaterThan(before));
+    await waitFor(() => expect(periodCalls()).toBeGreaterThan(before));
   });
 });
-
