@@ -118,13 +118,15 @@ describe("seletor de período na Visão Geral", () => {
     expect(trigger()).toHaveTextContent("01/03 – 31/03 · encerrado");
   });
 
-  it("› de volta ao mês corrente volta ao atalho 'Este mês' com a janela de dados do mês inteiro", async () => {
+  it("› de volta ao mês corrente: o rótulo vira o nome do mês e a consulta vai só até hoje", async () => {
     await renderDash();
     fireEvent.click(screen.getByRole("button", { name: "Período anterior" }));
     await waitFor(() => expect(trigger()).toHaveTextContent("Março"));
     fireEvent.click(screen.getByRole("button", { name: "Próximo período" }));
-    await waitFor(() => expect(trigger()).toHaveTextContent("Este mês"));
+    await waitFor(() => expect(trigger()).toHaveTextContent("Abril"));
+    expect(trigger()).not.toHaveTextContent("Este mês");
     expect(trigger()).toHaveTextContent("01/04 – 15/04 · em andamento");
-    await waitFor(() => expect(summaryRequests.at(-1)).toEqual(["2026-04-01", "2026-04-30"]));
+    await waitFor(() => expect(summaryRequests.at(-1)).toEqual(["2026-04-01", "2026-04-15"]));
+    expect(screen.getByRole("button", { name: /Próximo período/ })).toBeDisabled();
   });
 });

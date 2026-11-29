@@ -3,8 +3,7 @@ import { createPortal } from "react-dom";
 import { Calendar, Check, ChevronDown } from "lucide-react";
 import { T } from "../../tokens";
 import { G } from "../../typography";
-import { LocaleDatePicker } from "../../components/LocaleDatePicker.jsx";
-import { APP_UI_LOCALE } from "../../appLocale.js";
+import { PeriodRangePicker } from "./PeriodRangePicker.jsx";
 import { todayLocalYmd } from "../../data/transactionsAdapter.js";
 import {
   DASHBOARD_PERIOD_PRESETS,
@@ -93,7 +92,7 @@ export function DashboardPeriodSelector({
   const goToPeriod = (dir) => {
     const next = shiftPeriod(applied, dir, maxYmd);
     if (!next) return;
-    const sel = selectionForRange(next, maxYmd);
+    const sel = selectionForRange(next);
     onPresetChange(sel.presetId);
     onCustomDatesChange({ start: sel.start, end: sel.end });
     setPanelOpen(false);
@@ -334,40 +333,17 @@ export function DashboardPeriodSelector({
       <p style={{ ...G, fontSize: 12, color: T.inkLight, lineHeight: 1.5, margin: "2px 2px 4px" }}>
         Defina o primeiro e o último dia. KPIs, ritmo e categorias usam esse intervalo.
       </p>
-      <div>
-        <div style={{ ...G, fontSize: 12, fontWeight: 600, color: T.inkLight, marginBottom: 4 }}>
-          Data inicial
-        </div>
-        <LocaleDatePicker
-          value={applied.start}
-          onChange={(ymd) => {
-            onPresetChange("personalizado");
-            onCustomDatesChange({ start: ymd, end: applied.end });
-          }}
-          min="2000-01-01"
-          max={applied.end <= maxYmd ? applied.end : maxYmd}
-          locale={APP_UI_LOCALE}
-          variant={isMobile ? "mobile" : "desktop"}
-          popoverMode="expand"
-        />
-      </div>
-      <div>
-        <div style={{ ...G, fontSize: 12, fontWeight: 600, color: T.inkLight, marginBottom: 4 }}>
-          Data final
-        </div>
-        <LocaleDatePicker
-          value={applied.end}
-          onChange={(ymd) => {
-            onPresetChange("personalizado");
-            onCustomDatesChange({ start: applied.start, end: ymd });
-          }}
-          min={applied.start}
-          max={maxYmd}
-          locale={APP_UI_LOCALE}
-          variant={isMobile ? "mobile" : "desktop"}
-          popoverMode="expand"
-        />
-      </div>
+      <PeriodRangePicker
+        key={`${applied.start}|${applied.end}`}
+        start={applied.start}
+        end={applied.end}
+        maxYmd={maxYmd}
+        touch={isMobile}
+        onChange={({ start, end }) => {
+          onPresetChange("personalizado");
+          onCustomDatesChange({ start, end });
+        }}
+      />
       <div
         style={{
           display: "flex",

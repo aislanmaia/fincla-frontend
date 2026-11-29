@@ -108,14 +108,16 @@ export function canShiftPeriod(range, dir, todayYmd) {
 
 /**
  * Rótulo do gatilho. Atalho: o nome dele. Personalizado: o nome do mês quando o intervalo
- * é um mês inteiro ("Setembro"), senão "Período…". Com `todayYmd`, mês de outro ano leva o ano.
+ * é um mês inteiro ("Setembro"; o mês corrente cortado em hoje conta, "Novembro"), senão
+ * "Período…". Com `todayYmd`, mês de outro ano leva o ano.
  */
 export function periodLabelFor(presetId, range, todayYmd) {
   if (presetId !== "personalizado") {
     return DASHBOARD_PERIOD_PRESETS.find((p) => p.id === presetId)?.label ?? "Período…";
   }
   const s = parseLocalYmd(range.start);
-  if (s && s.getDate() === 1 && range.end === toIsoLocalDate(lastDayOfMonth(range.start))) {
+  const cutToday = Boolean(todayYmd) && isWholeMonth(range, todayYmd);
+  if (s && s.getDate() === 1 && (range.end === toIsoLocalDate(lastDayOfMonth(range.start)) || cutToday)) {
     const name = MONTH_NAMES[s.getMonth()];
     return todayYmd && range.start.slice(0, 4) !== todayYmd.slice(0, 4)
       ? `${name} de ${s.getFullYear()}`
@@ -124,12 +126,8 @@ export function periodLabelFor(presetId, range, todayYmd) {
   return "Período…";
 }
 
-/** O mês corrente cortado em hoje volta a ser o atalho "Este mês"; o resto é intervalo livre. */
-export function selectionForRange(range, todayYmd) {
-  const thisMonthStart = `${todayYmd.slice(0, 7)}-01`;
-  if (range.start === thisMonthStart && range.end === todayYmd) {
-    return { presetId: "este_mes", start: range.start, end: range.end };
-  }
+/** Escolher pelas setas sempre dá um intervalo livre: "Este mês" só existe como atalho escolhido. */
+export function selectionForRange(range) {
   return { presetId: "personalizado", start: range.start, end: range.end };
 }
 

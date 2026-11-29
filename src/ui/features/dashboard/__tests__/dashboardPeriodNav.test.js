@@ -101,18 +101,19 @@ describe("periodLabelFor", () => {
   it("names a whole month in a custom range and falls back to 'Período…'", () => {
     expect(periodLabelFor("personalizado", { start: "2026-09-01", end: "2026-09-30" })).toBe("Setembro");
     expect(periodLabelFor("personalizado", { start: "2026-09-12", end: "2026-09-30" })).toBe("Período…");
+    // o mês corrente cortado em hoje também é "mês inteiro"
+    expect(periodLabelFor("personalizado", { start: "2026-11-01", end: "2026-11-28" }, TODAY)).toBe("Novembro");
+    expect(periodLabelFor("personalizado", { start: "2026-11-01", end: "2026-11-20" }, TODAY)).toBe("Período…");
     expect(periodLabelFor("personalizado", { start: "2026-09-01", end: "2026-10-31" })).toBe("Período…");
   });
 });
 
 describe("selectionForRange", () => {
-  it("turns the current month cut at today back into the 'Este mês' shortcut", () => {
-    expect(selectionForRange({ start: "2026-11-01", end: "2026-11-28" }, TODAY)).toEqual({
-      presetId: "este_mes", start: "2026-11-01", end: "2026-11-28",
+  it("never turns a range back into a shortcut: arrows always land on a custom range", () => {
+    expect(selectionForRange({ start: "2026-11-01", end: "2026-11-28" })).toEqual({
+      presetId: "personalizado", start: "2026-11-01", end: "2026-11-28",
     });
-  });
-  it("keeps every other range as a custom one", () => {
-    expect(selectionForRange({ start: "2026-09-01", end: "2026-09-30" }, TODAY)).toEqual({
+    expect(selectionForRange({ start: "2026-09-01", end: "2026-09-30" })).toEqual({
       presetId: "personalizado", start: "2026-09-01", end: "2026-09-30",
     });
   });
