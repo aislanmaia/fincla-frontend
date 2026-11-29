@@ -18,6 +18,8 @@ export const DEFAULT_SHAPE = Object.freeze({
   hasAction: true,
   /** Computador: a linha "O período começou com saldo de …" do card principal (vem de outra leitura, depois do resto). */
   hasOpening: false,
+  /** O bloco "Primeiros passos" estava na tela na última visita (a altura dele vem de `readHeight`, chave `first-steps:largura`). */
+  hasFirstSteps: false,
 });
 
 const keyFor = (orgId) => `fincla:vg-shape:${orgId}`;

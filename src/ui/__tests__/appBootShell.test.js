@@ -33,6 +33,6 @@ describe("App — casca da Visão Geral enquanto a sessão carrega", () => {
   });
 
   it("'Primeiros passos' só pela regra de visibilidade (nunca por padrão)", () => {
-    expect(APP).toMatch(/shouldShowFirstSteps\(\{[^}]*probe:\s*firstStepsLive/);
+    expect(APP).toMatch(/<FirstStepsSlot [^>]*probe=\{firstStepsLive\}/);
   });
 });

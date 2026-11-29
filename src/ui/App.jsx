@@ -21,7 +21,7 @@ import { useEdgeSwipeBack } from "./layouts/useEdgeSwipeBack.js";
 
 import { calcMood } from "./features/moodV4";
 import { MiniChecklist, StatePanelV4 } from "./features/shellExtras.jsx";
-import { shouldShowFirstSteps } from "./features/onboarding/firstStepsVisibility.js";
+import { FirstStepsSlot } from "./features/onboarding/FirstStepsSlot.jsx";
 import { shouldShowBootShell } from "./layouts/bootRoute.js";
 import { BootAwarePageEnter } from "./layouts/BootAwarePageEnter.jsx";
 
@@ -713,7 +713,7 @@ export default function App() {
                 aria-label="Dispensar aviso">✕</button>
             </div>
           )}
-          {shouldShowFirstSteps({ activeSegment, onboardingData, dismissed: checklistDismissed, probe: firstStepsLive }) && (
+          <FirstStepsSlot organizationId={session.activeOrgId} activeSegment={activeSegment} onboardingData={onboardingData} dismissed={checklistDismissed} probe={firstStepsLive}>
             <MiniChecklist
               onboardingData={onboardingData}
               completedTx={completedTx}
@@ -721,7 +721,7 @@ export default function App() {
               onDismiss={() => setChecklistDismissed(true)}
               onNav={(dest) => { if (dest === "_nova_transacao") { openTxModal(); } else { navTo(dest); } }}
             />
-          )}
+          </FirstStepsSlot>
           <ErrorBoundary key={finclaMainOutletRemountKey(pathname)}><BootAwarePageEnter key={finclaMainOutletRemountKey(pathname)} fill={selfScrollingScreen} fillMin={fillsHeight}><Outlet /></BootAwarePageEnter></ErrorBoundary>
         </div>
         {isMobile ? (
