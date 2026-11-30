@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { listCreditCards, onCreditCardCreated, getCurrentCreditCardInvoice, getCreditCardInvoice, markInvoicePaid, unmarkInvoicePaid } from "../../../api/creditCards";
+import { listCreditCards, getCurrentCreditCardInvoice, getCreditCardInvoice, markInvoicePaid, unmarkInvoicePaid } from "../../../api/creditCards";
+import { onCreditCardCreated } from "../../../api/creditCardEvents";
 import { buildEntries, buildRows, toFailed } from "./invoicesView.js";
 import { invalidateCachedInvoices, readCachedInvoices, writeCachedInvoices } from "./dashboardCache.js";
 

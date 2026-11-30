@@ -1,4 +1,4 @@
-import { onCreditCardCreated } from "../../../api/creditCards";
+import { onCreditCardCreated } from "../../../api/creditCardEvents";
 import { clearShapeStorage } from "./dashboardShape.js";
 
 /**
