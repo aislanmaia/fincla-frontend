@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FC, FC_MODAL, isRealYmd } from "./searchContract.js";
+import { FC, FC_MODAL, NEW_VALUE, isRealYmd } from "./searchContract.js";
 
 /**
  * Converte string vazia / só espaços em `undefined` para não poluir o estado tipado.
@@ -105,8 +105,11 @@ const viewSchema = z.preprocess((val) => {
   return s === "new" ? s : undefined;
 }, z.literal("new").optional());
 
-/** `card` (abre o diálogo de novo cartão em /cards) ou `undefined`: qualquer outro valor é descartado. */
-const newCardSchema = z.preprocess((val) => (typeof val === "string" && val.trim() === "card" ? "card" : undefined), z.literal("card").optional());
+/** `new`: `card` (diálogo de novo cartão em /cards) ou `budget` (novo orçamento em /planning/budgets); qualquer outro valor é descartado. */
+const newItemSchema = z.preprocess((val) => {
+  const s = typeof val === "string" ? val.trim() : "";
+  return s === NEW_VALUE.CARD || s === NEW_VALUE.BUDGET ? s : undefined;
+}, z.enum([NEW_VALUE.CARD, NEW_VALUE.BUDGET]).optional());
 
 /** Identificador público opaco do cartão selecionado no Hub. */
 const hubCardSchema = optionalUuidParam();
@@ -126,7 +129,7 @@ export const finclaRootSearchSchema = z.object({
   [FC.MODAL]: fcModalSchema,
   [FC.TX]: optionalTxIdParam(),
   [FC.CARD]: optionalUuidParam(),
-  [FC.CATEGORY]: optionalTrimmedString(256),
+  [FC.CATEGORY]: optionalTrimmedString(1024),
   [FC.ADD]: fcUrlFlagOneSchema,
   [FC.SIM_OPEN]: fcUrlFlagOneSchema,
   [FC.SIM_ITEM]: fcSimItemSchema,
@@ -144,7 +147,7 @@ export const finclaRootSearchSchema = z.object({
   [FC.TX_ACCOUNT]: optionalTrimmedString(1024),
   [FC.VIEW]: viewSchema,
   [FC.HUB_CARD]: hubCardSchema,
-  [FC.NEW_CARD]: newCardSchema,
+  [FC.NEW_CARD]: newItemSchema,
   [FC.LEDGER_INVOICE]: fcYmSchema,
   [FC.LEDGER_CATEGORY]: optionalUuidParam(),
   [FC.LEDGER_SEARCH]: optionalTrimmedString(120),

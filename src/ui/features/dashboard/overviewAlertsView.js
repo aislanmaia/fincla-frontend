@@ -288,6 +288,11 @@ export function transactionsHref(opts) {
   return query ? `/transactions?${query}` : "/transactions";
 }
 
+/** Clique normal navega pelo app; com Ctrl/Cmd/Shift/Alt, botão do meio ou alvo próprio, o navegador abre a nova aba pelo `href`. */
+export function isPlainClick(ev) {
+  return ev.button === 0 && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && !ev.altKey;
+}
+
 /** "2 pontos em dia: resultado e 6 categorias": UMA linha para todo o "Em dia" do card. */
 export function onTrackSummary(alerts) {
   const items = (alerts ?? []).filter((a) => a.level === "on_track");

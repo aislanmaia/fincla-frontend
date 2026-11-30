@@ -25,6 +25,7 @@ import {
 } from "../features/transactions/filters/tagCatalogResolution.js";
 import { useTransactionsData } from "../features/transactions/useTransactionsData.js";
 import { resolveTransactionsDeepLink } from "../features/transactions/transactionsDeepLink.js";
+import { categorySlug, nextSearchForFilters } from "../features/transactions/transactionsUrlSync.js";
 import { TAG_MODE_LABELS } from "../features/transactions/filters/tagModeLabels.js";
 import { exportTexts } from "../features/export/exportTexts.js";
 import { useTransactionsFacetCounts } from "../features/transactions/useTransactionsFacetCounts.js";
@@ -1629,8 +1630,11 @@ function TransacoesPageBody({
   );
   const [consumedCategoryLink, setConsumedCategoryLink] = useState(null);
   const categoryLinkSlug = String(urlSearch[FC.CATEGORY] ?? "").trim();
-  const categoryLinkPending = categoryLinkSlug !== "" && consumedCategoryLink !== categoryLinkSlug;
-  // O link foi aplicado e tirado da URL: um link igual, mais tarde, volta a valer (e a esperar).
+  /* O link está na URL e o filtro ainda não o reflete: a lista não sai antes (senão apareceria sem filtro sob o chip).
+     "Reflete" = o filtro já tem exatamente essas categorias, ou o link já foi resolvido (nome → id, ids fora do catálogo). */
+  const categoryLinkPending =
+    categoryLinkSlug !== "" && consumedCategoryLink !== categoryLinkSlug && categorySlug(filter.cats) !== categoryLinkSlug;
+  // O parâmetro saiu da URL (filtro limpo): um link igual, mais tarde, volta a valer (e a esperar).
   useEffect(() => { if (categoryLinkSlug === "") setConsumedCategoryLink(null); }, [categoryLinkSlug]);
   const transactionsData = useTransactionsData({
     organizationId,
@@ -2000,20 +2004,18 @@ function TransacoesPageBody({
   }, [shouldUseRealData, orgCards, txList]);
 
   const categoryFromUrl = urlSearch[FC.CATEGORY];
+  // Último valor de `fc_category` já tratado. Cada valor da URL entra no filtro UMA vez: sem isto, limpar o chip (o estado
+  // some antes da URL) faria o valor ainda presente na URL voltar para o filtro.
+  const importedSlugRef = useRef(null);
   useEffect(() => {
-    if (!categoryFromUrl || String(categoryFromUrl).trim() === "") return;
+    if (!categoryFromUrl || String(categoryFromUrl).trim() === "") { importedSlugRef.current = null; return; }
     const slug = String(categoryFromUrl).trim();
-    const strip = () => {
-      setConsumedCategoryLink(slug);
-      navigate({
-        replace: true,
-        search: (prev) => {
-          const next = { ...prev };
-          delete next[FC.CATEGORY];
-          return next;
-        },
-      });
-    };
+    if (importedSlugRef.current === slug) return;
+    // O parâmetro FICA na URL (recarregar/colar o endereço reproduz a lista). Aqui só se marca o link como resolvido;
+    // o efeito de escrita abaixo troca nome por id e tira o que não existe no catálogo.
+    const consume = () => { importedSlugRef.current = slug; setConsumedCategoryLink(slug); };
+    // O próprio filtro escreveu este valor (ou ele já é o que está aplicado): nada a importar.
+    if (categorySlug(filter.cats) === slug) { consume(); return; }
 
     // O link profundo leva UMA categoria (nome ou id) ou VÁRIAS ids de tag separados por vírgula. Só separa quando TODAS as
     // partes são ids (um nome pode ter vírgula); parte que não está no catálogo é descartada: nada cru vai para o filtro.
@@ -2030,7 +2032,7 @@ function TransacoesPageBody({
         filter.setCats(parts);
       }
       setFiltersOpen(false);
-      strip();
+      consume();
       return;
     }
     if (shouldUseRealData) {
@@ -2040,13 +2042,13 @@ function TransacoesPageBody({
         const hit = list.find((c) => c.id === slug) ?? list.find((c) => c.labelPt === slug);
         filter.setCats([hit ? hit.id : slug]);
         setFiltersOpen(false);
-        strip();
+        consume();
         return;
       }
     }
     filter.setCats([slug]);
     setFiltersOpen(false);
-    strip();
+    consume();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     categoryFromUrl,
@@ -2055,6 +2057,19 @@ function TransacoesPageBody({
     categoryTagsData.categories,
     navigate,
   ]);
+
+  /* Filtro → URL. Só reage a MUDANÇA DO FILTRO (não da URL): voltar no histórico não deve ser desfeito por aqui.
+     Enquanto o link ainda não foi aplicado (`categoryLinkPending`) nada é escrito — senão o link seria apagado antes de valer. */
+  const urlSearchRef = useRef(urlSearch);
+  urlSearchRef.current = urlSearch;
+  const catsSlug = categorySlug(filter.cats);
+  useEffect(() => {
+    if (categoryLinkPending) return;
+    const state = { cats: filter.cats, period: filter.period, customFrom: filter.customFrom, customTo: filter.customTo };
+    if (!nextSearchForFilters(urlSearchRef.current ?? {}, state)) return;
+    navigate({ replace: true, search: (prev) => nextSearchForFilters(prev ?? {}, state) ?? prev });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [catsSlug, filter.period, filter.customFrom, filter.customTo, categoryLinkPending]);
 
   // Period presets
   const TODAY = new Date();

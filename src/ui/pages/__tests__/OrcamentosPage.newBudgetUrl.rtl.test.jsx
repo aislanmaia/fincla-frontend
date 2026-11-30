@@ -1,0 +1,155 @@
+/** @vitest-environment jsdom */
+
+import React, { useSyncExternalStore } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+/**
+ * "Criar orçamento para X" do detalhe do aviso: `/planning/budgets?new=budget&fc_category=<id da categoria>`.
+ * O modal é CONTROLADO pela URL (mesmo padrão de `/cards?new=card`): fechar/salvar tira os parâmetros (replace), o "voltar"
+ * do navegador (parâmetro some) fecha, recarregar reabre. Hook de dados REAL; o dublê fica nos leitores da API.
+ */
+const router = {
+  search: {},
+  calls: [],
+  listeners: new Set(),
+  set(next) { this.search = next; this.listeners.forEach((l) => l()); },
+};
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => (opts) => {
+    router.calls.push(opts);
+    if (typeof opts?.search === "function") router.set(opts.search(router.search));
+  },
+  useSearch: () => useSyncExternalStore((l) => { router.listeners.add(l); return () => router.listeners.delete(l); }, () => router.search),
+}));
+vi.mock("../../features/budgets/BudgetHistoryChart.jsx", () => ({ BudgetHistoryChart: () => null }));
+vi.mock("../../../api/organizations", () => ({ getOrganization: vi.fn(() => Promise.resolve({ id: "org-1", base_currency: "BRL" })) }));
+
+const tag = (id, name) => ({ id, name, tag_type: { name: "categoria" }, sort_order: 1 });
+const existing = { id: "b-fun", tag_id: "t-fun", tag_name: "Lazer", tag_type: { name: "categoria" }, amount: "600", base_amount: "600", spent_amount: "100", currency: "BRL", period_type: "monthly", is_active: true };
+let budgets = [];
+let releaseBudgets = null;
+const createBudgetMock = vi.fn(() => Promise.resolve({}));
+vi.mock("../../data/budgetsAdapter.js", async (importOriginal) => ({
+  ...(await importOriginal()),
+  listBudgetsForUi: () => (releaseBudgets ? releaseBudgets.promise.then(() => ({ budgets })) : Promise.resolve({ budgets })),
+  listBudgetCategoryChoicesForUi: () => Promise.resolve([tag("t-food", "Alimentação"), tag("t-fun", "Lazer")]),
+  listBudgetHistoryForUi: () => Promise.resolve({ months: [] }),
+  createBudgetForUi: (...a) => createBudgetMock(...a),
+}));
+
+import { OrcamentosPage } from "../OrcamentosPage.jsx";
+
+beforeEach(() => { budgets = []; releaseBudgets = null; });
+afterEach(() => { cleanup(); vi.clearAllMocks(); router.search = {}; router.calls = []; });
+const page = () => render(<OrcamentosPage organizationId="org-1" dataMode="live" />);
+const NEW = { new: "budget", fc_category: "t-food" };
+
+describe("Orçamentos — o novo orçamento vem da URL", () => {
+  it("abre 'Novo Orçamento' com a categoria escolhida e o limite sugerido; os parâmetros seguem na URL (recarregar reabre)", async () => {
+    router.search = { ...NEW };
+    page();
+    expect(await screen.findByRole("dialog", { name: "Novo orçamento" })).toBeInTheDocument();
+    expect(await screen.findByText(/Limite mensal — Alimentação/)).toBeInTheDocument();
+    expect(screen.getByLabelText("Limite mensal")).toHaveValue("1200");
+    expect(router.search).toEqual(NEW);
+    expect(router.calls).toHaveLength(0);
+  });
+
+  it("recarregar (montar de novo com a mesma URL) reabre o mesmo modal com a mesma categoria", async () => {
+    router.search = { ...NEW };
+    const first = page();
+    await screen.findByText(/Limite mensal — Alimentação/);
+    first.unmount();
+    page();
+    expect(await screen.findByText(/Limite mensal — Alimentação/)).toBeInTheDocument();
+  });
+
+  it("sem categoria no link abre a criação sem escolher nada", async () => {
+    router.search = { new: "budget" };
+    page();
+    expect(await screen.findByText("Selecione a categoria")).toBeInTheDocument();
+    await waitFor(() => expect(screen.getAllByText("Lazer").length).toBeGreaterThan(0));
+    expect(screen.queryByText(/Limite mensal —/)).toBeNull();
+  });
+
+  it("sem `new=budget` não abre nada (nem com fc_category, nem com new=card)", async () => {
+    router.search = { fc_category: "t-food" };
+    const { rerender } = page();
+    await new Promise((r) => setTimeout(r, 80));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    router.set({ new: "card" });
+    rerender(<OrcamentosPage organizationId="org-1" dataMode="live" />);
+    await new Promise((r) => setTimeout(r, 80));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("categoria que já tem orçamento: abre a EDIÇÃO desse orçamento (não a criação)", async () => {
+    budgets = [existing];
+    router.search = { new: "budget", fc_category: "t-fun" };
+    page();
+    const dialog = await screen.findByRole("dialog", { name: "Editar orçamento" });
+    expect(dialog).toHaveTextContent("Lazer");
+    expect(screen.queryByText("Selecione a categoria")).toBeNull();
+  });
+
+  it("espera o orçamento carregar para decidir criar × editar: nada abre antes, e a edição aparece no fim", async () => {
+    budgets = [existing];
+    let resolve;
+    releaseBudgets = { promise: new Promise((r) => { resolve = r; }) };
+    router.search = { new: "budget", fc_category: "t-fun" };
+    page();
+    await new Promise((r) => setTimeout(r, 80));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    resolve();
+    expect(await screen.findByRole("dialog", { name: "Editar orçamento" })).toBeInTheDocument();
+    expect(screen.queryByText("Selecione a categoria")).toBeNull();
+  });
+
+  it("fechar (×) tira new e fc_category da URL com replace e mantém o resto", async () => {
+    router.search = { ...NEW, keep: "1" };
+    page();
+    await screen.findByText(/Limite mensal — Alimentação/);
+    fireEvent.click(screen.getByText("×"));
+    await waitFor(() => expect(router.search).toEqual({ keep: "1" }));
+    expect(router.calls.every((c) => c.replace === true)).toBe(true);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("fechar a edição também tira os parâmetros", async () => {
+    budgets = [existing];
+    router.search = { new: "budget", fc_category: "t-fun" };
+    page();
+    await screen.findByRole("dialog", { name: "Editar orçamento" });
+    fireEvent.click(screen.getByText("×"));
+    await waitFor(() => expect(router.search).toEqual({}));
+  });
+
+  it("salvar o novo orçamento fecha o modal e tira os parâmetros", async () => {
+    router.search = { ...NEW };
+    page();
+    await screen.findByText(/Limite mensal — Alimentação/);
+    fireEvent.click(screen.getByRole("button", { name: /Criar orçamento/ }));
+    await waitFor(() => expect(createBudgetMock).toHaveBeenCalled());
+    await waitFor(() => expect(router.search).toEqual({}));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("o 'voltar' do navegador (os parâmetros somem da URL) fecha o modal", async () => {
+    router.search = { ...NEW };
+    page();
+    await screen.findByText(/Limite mensal — Alimentação/);
+    router.set({});
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("abrir pelo botão 'Novo' da tela não mexe na URL (só o link controla a URL)", async () => {
+    router.search = {};
+    page();
+    fireEvent.click(await screen.findByRole("button", { name: /Novo/ }));
+    expect(await screen.findByText("Selecione a categoria")).toBeInTheDocument();
+    expect(router.calls).toHaveLength(0);
+    fireEvent.click(screen.getByText("×"));
+    expect(router.calls).toHaveLength(0);
+  });
+});

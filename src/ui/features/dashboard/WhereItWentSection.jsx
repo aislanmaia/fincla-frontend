@@ -15,7 +15,7 @@ import { readShape, writeShape } from "./dashboardShape.js";
 import { useSkeletonGate } from "./useSkeletonGate.js";
 import { useSectionHeight } from "./useSectionHeight.jsx";
 import { touchHeight } from "./touchTarget.js";
-import { transactionsHref, transactionsNavForRange } from "./overviewAlertsView.js";
+import { isPlainClick, transactionsHref, transactionsNavForRange } from "./overviewAlertsView.js";
 
 const MUTED = "#646E7C";
 
@@ -73,11 +73,6 @@ function CategoryRowSkeleton() {
       <SkelBlock height={8} radius={999} />
     </div>
   );
-}
-
-/** Clique normal navega pelo app; com Ctrl/Cmd/Shift, botão do meio ou alvo próprio, o navegador abre a nova aba. */
-function isPlainClick(ev) {
-  return ev.button === 0 && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && !ev.altKey;
 }
 
 function CategoryRow({ c, share, limit, fmtRowAbs, range, periodPhrase, isMobile, onOpen }) {

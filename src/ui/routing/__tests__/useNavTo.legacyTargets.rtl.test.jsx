@@ -25,11 +25,11 @@ it.each([
   expect(navigate.mock.calls[0][0].to).toBe(to);
 });
 
-it("navTo('planning', { area: 'budgets', autoOpenAdd, filterCat }) abre /planning/budgets com fc_add e fc_category (Criar orçamento)", () => {
-  navTo()("planning", { area: "budgets", autoOpenAdd: true, filterCat: "t1" });
+it("navTo('planning', { area: 'budgets', newBudget, filterCat }) abre /planning/budgets com new=budget e fc_category (Criar orçamento)", () => {
+  navTo()("planning", { area: "budgets", newBudget: true, filterCat: "t1" });
   const call = navigate.mock.calls[0][0];
   expect(call.to).toBe("/planning/budgets");
-  expect(call.search({})).toMatchObject({ fc_add: "1", fc_category: "t1" });
+  expect(call.search({})).toMatchObject({ new: "budget", fc_category: "t1" });
 });
 
 it("mantém os parâmetros do simulador (abrir já preenchido)", () => {

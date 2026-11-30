@@ -369,7 +369,7 @@ export function AlertsDrawer({ response, organizationId = null, alertId, isMobil
     onClose();
   };
   const createBudget = () => {
-    onNav("planning", { area: "budgets", autoOpenAdd: true, filterCat: selected.category.tag_id });
+    onNav("planning", { area: "budgets", newBudget: true, filterCat: selected.category.tag_id });
     onClose();
   };
   const registerIncome = () => {

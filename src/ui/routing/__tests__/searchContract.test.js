@@ -52,10 +52,17 @@ describe("searchContract", () => {
     expect(out[FC.CATEGORY]).toBe("a,b");
   });
 
-  it("mergeNavSearch para Planejamento: 'Criar orçamento' leva fc_add e a categoria", () => {
-    const out = mergeNavSearch({}, "planning", { area: "budgets", autoOpenAdd: true, filterCat: "t1" });
-    expect(out[FC.ADD]).toBe("1");
+  it("mergeNavSearch para Planejamento: 'Criar orçamento' leva new=budget e a categoria (sem fc_add)", () => {
+    const out = mergeNavSearch({}, "planning", { area: "budgets", newBudget: true, filterCat: "t1" });
+    expect(out[FC.NEW_CARD]).toBe("budget");
+    expect(out.new).toBe("budget");
     expect(out[FC.CATEGORY]).toBe("t1");
+    expect(out[FC.ADD]).toBeUndefined();
+  });
+
+  it("mergeNavSearch: new=budget não vaza para a próxima navegação, e newCard continua new=card", () => {
+    expect(mergeNavSearch({ new: "budget", [FC.CATEGORY]: "t1" }, "cards", {})).toEqual({});
+    expect(mergeNavSearch({}, "cards", { newCard: true }).new).toBe("card");
   });
 
   it("mergeNavSearch define simulação com autoOpenModal + autoTipo", () => {

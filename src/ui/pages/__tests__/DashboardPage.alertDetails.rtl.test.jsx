@@ -150,7 +150,7 @@ describe("A · categoria em alta", () => {
     await renderDash();
     const detail = await openLine("Alimentação subiu 38%");
     fireEvent.click(await within(detail).findByRole("button", { name: "Criar orçamento para Alimentação" }));
-    expect(onNav).toHaveBeenCalledWith("planning", { area: "budgets", autoOpenAdd: true, filterCat: ALIMENTACAO.category.tag_id });
+    expect(onNav).toHaveBeenCalledWith("planning", { area: "budgets", newBudget: true, filterCat: ALIMENTACAO.category.tag_id });
     await waitFor(() => expect(screen.queryByTestId("alerts-drawer")).toBeNull());
   });
 
