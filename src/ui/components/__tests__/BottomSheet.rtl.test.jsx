@@ -205,3 +205,20 @@ describe("<BottomSheet> medição de altura", () => {
   });
 });
 
+
+describe("<BottomSheet panel> title placement", () => {
+  it("with `back` the title is centered on the bar (absolute, symmetric inset, ellipsis) and clears both buttons", () => {
+    setup({ panel: true, title: "Aviso", back: { label: "Avisos", onClick: vi.fn() } });
+    const h = screen.getByRole("heading", { name: "Aviso" });
+    expect(h.style.position).toBe("absolute");
+    expect(h.style.left).toBe(h.style.right);
+    expect(h.style.textAlign).toBe("center");
+    expect(h.style.textOverflow).toBe("ellipsis");
+    expect(h.style.whiteSpace).toBe("nowrap");
+    expect(parseInt(h.style.left, 10)).toBeGreaterThanOrEqual(100);
+  });
+  it("without `back` the title keeps the panel's left alignment", () => {
+    setup({ panel: true, title: "Avisos de novembro" });
+    expect(screen.getByRole("heading", { name: "Avisos de novembro" }).style.position).not.toBe("absolute");
+  });
+});
