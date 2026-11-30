@@ -3,10 +3,13 @@ import { ChevronLeft } from "lucide-react";
 
 import { T } from "../tokens";
 import { G } from "../typography";
-import { SAFE_TOP } from "./safeArea.js";
+import { SAFE_LEFT, SAFE_RIGHT, SAFE_TOP } from "./safeArea.js";
 
 /** Só o que o aparelho informa (0 no navegador, o entalhe no app instalado); ver `safeArea.js`. */
 export const TOP_SAFE_AREA = SAFE_TOP;
+// A barra sangra até as bordas; os botões das pontas recuam do entalhe quando o aparelho está deitado.
+const SAFE_LEFT_PAD = `calc(4px + ${SAFE_LEFT})`;
+const SAFE_RIGHT_PAD = `calc(4px + ${SAFE_RIGHT})`;
 export const TOP_BAR_ROW = 44;
 /** Rolagem a partir da qual o título grande da tela "virou" a barra compacta. */
 export const COMPACT_AFTER_PX = 40;
@@ -121,7 +124,7 @@ export function MobileTopBar({ config, scrollEl, menuActions = null, selection =
       }}>
       <div data-testid="mobile-top-bar-safe" style={{ height: TOP_SAFE_AREA }} />
       <div data-testid="mobile-top-bar-row" onClick={scrollToTop}
-        style={{ height: TOP_BAR_ROW, display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", padding: "0 4px", cursor: "default" }}>
+        style={{ height: TOP_BAR_ROW, display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", padding: `0 ${SAFE_RIGHT_PAD} 0 ${SAFE_LEFT_PAD}`, cursor: "default" }}>
         {row}
       </div>
     </div>

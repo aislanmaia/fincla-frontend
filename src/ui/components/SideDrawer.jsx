@@ -5,7 +5,7 @@ import { X } from "lucide-react";
 import { useFocusTrap } from "./useFocusTrap.js";
 import { T } from "../tokens";
 import { G } from "../typography";
-import { SAFE_TOP } from "../layouts/safeArea.js";
+import { SAFE_LEFT, SAFE_RIGHT, SAFE_TOP } from "../layouts/safeArea.js";
 
 /**
  * Painel lateral à direita, sobre a tela, sem tirar a pessoa dela.
@@ -135,6 +135,9 @@ export function SideDrawer({
           width: fullScreen ? "100%" : typeof width === "number" ? `min(100%, ${width}px)` : width,
           height: "100%",
           boxSizing: "border-box",
+          // Aparelho deitado: o painel encosta na borda direita (e a tela cheia, nas duas); o fundo sangra, o conteúdo recua.
+          paddingRight: SAFE_RIGHT,
+          ...(fullScreen ? { paddingLeft: SAFE_LEFT } : {}),
           boxShadow: fullScreen ? "none" : panel ? T.dark : card ? "0 16px 48px rgba(0,0,0,0.10)" : T.lg,
           ...(panel ? { borderLeft: `1px solid ${T.border}` } : {}),
           ...(card ? { border: `1px solid ${T.border}`, borderRadius: "16px 0 0 16px", overflow: "hidden" } : {}),

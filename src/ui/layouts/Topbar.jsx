@@ -3,6 +3,7 @@ import { Search, Plus, Bell, ChevronRight } from "lucide-react";
 import { T } from "../tokens";
 import { DESKTOP_PAD_X, DESKTOP_TOPBAR_HEIGHT } from "./mainScroll.js";
 import { G } from "../typography";
+import { SAFE_RIGHT } from "./safeArea.js";
 import {
   getDisplayName,
   getInitials,
@@ -107,7 +108,8 @@ export function Topbar({ onNew, onNav, page: _page, user }) {
           display: "flex",
           alignItems: "center",
           justifyContent: "space-between",
-          padding: `0 ${DESKTOP_PAD_X}px`,
+          // O menu lateral à esquerda já absorve o entalhe esquerdo; à direita a barra sangra e o avatar recua.
+          padding: `0 calc(${DESKTOP_PAD_X}px + ${SAFE_RIGHT}) 0 ${DESKTOP_PAD_X}px`,
           flexShrink: 0,
         }}
       >
