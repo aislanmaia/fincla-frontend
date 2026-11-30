@@ -48,15 +48,14 @@ export function AnchoredMenu({ anchorRef, onClose, width, menuRef: externalRef =
     const a = anchorRef.current?.getBoundingClientRect();
     const box = boxRef.current?.getBoundingClientRect();
     const menu = menuRef.current;
-    if (!a || !box || !menu) { setPos({ left: MARGIN, top: MARGIN, maxHeight: 0 }); return; }
-    const aLeft = a.left - box.left, aRight = a.right - box.left, aTop = a.top - box.top, aBottom = a.bottom - box.top;
+    if (!a || !box || !menu) { setPos({ left: MARGIN, top: MARGIN, maxHeight: 0, maxWidth: undefined }); return; }
+    const aRight = a.right - box.left, aTop = a.top - box.top, aBottom = a.bottom - box.top;
     const below = box.height - aBottom - GAP - MARGIN;
     const above = aTop - GAP - MARGIN;
     const flipUp = menu.scrollHeight > below && above > below;
     const maxHeight = Math.max(0, flipUp ? above : below);
     const left = Math.max(MARGIN, Math.min(aRight - width, box.width - width - MARGIN));
-    void aLeft;
-    setPos({ left, maxHeight, ...(flipUp ? { bottom: box.height - aTop + GAP } : { top: aBottom + GAP }) });
+    setPos({ left, maxHeight, maxWidth: Math.max(0, box.width - 2 * MARGIN), ...(flipUp ? { bottom: box.height - aTop + GAP } : { top: aBottom + GAP }) });
   }, [anchorRef, menuRef, width]);
 
   const initialWidth = React.useRef(typeof window === "undefined" ? 0 : window.innerWidth);
@@ -110,7 +109,7 @@ export function AnchoredMenu({ anchorRef, onClose, width, menuRef: externalRef =
         onWheel={onClose} onTouchMove={onClose}
         style={{ position: "fixed", inset: 0, zIndex: ANCHORED_MENU_Z - 1, background: "transparent" }} />
       {/* Caixa de referência = a área segura: as medidas do menu saem dela e nunca passam do entalhe. */}
-      <div ref={boxRef} aria-hidden="false"
+      <div ref={boxRef}
         style={{ position: "fixed", top: SAFE_TOP, left: SAFE_LEFT, right: SAFE_RIGHT, bottom: SAFE_BOTTOM, zIndex: ANCHORED_MENU_Z, pointerEvents: "none" }}>
         <div ref={menuRef} role="menu" {...rest}
           onKeyDown={onMenuKeyDown}
@@ -118,7 +117,7 @@ export function AnchoredMenu({ anchorRef, onClose, width, menuRef: externalRef =
           onBlur={(e) => { if (!menuRef.current?.contains(e.relatedTarget)) focusInsideRef.current = false; }}
           style={{ position: "absolute", pointerEvents: "auto", width, boxSizing: "border-box", overflowY: "auto", overscrollBehavior: "contain",
             background: T.surface, border: `1px solid ${T.border}`, ...style,
-            ...(pos ? { left: pos.left, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxHeight } : { left: 0, top: 0, visibility: "hidden" }) }}>
+            ...(pos ? { left: pos.left, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxHeight, maxWidth: pos.maxWidth } : { left: 0, top: 0, visibility: "hidden" }) }}>
           {children}
         </div>
       </div>

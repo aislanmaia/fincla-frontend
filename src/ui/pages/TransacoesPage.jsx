@@ -4377,10 +4377,10 @@ function TransacoesPageBody({
               <AnchoredMenu anchorRef={mobileMenuButtonRef} id={mobileMenuId} onClose={closeMobileMenu} width={246}
                   style={{ borderRadius:13, boxShadow:"0 16px 44px rgba(0,0,0,.18)", padding:6,
                     display:"flex", flexDirection:"column", gap:2 }}>
-                  <div style={{ ...G, fontFamily:"'Geist Mono',monospace", fontSize:11,
+                  <div style={{ flexShrink:0, ...G, fontFamily:"'Geist Mono',monospace", fontSize:11,
                     letterSpacing:"0.09em", textTransform:"uppercase", color:T.inkGhost,
                     padding:"8px 10px 4px" }}>Densidade</div>
-                  <div style={{ display:"flex", gap:4, padding:"0 4px 6px" }}>
+                  <div style={{ display:"flex", gap:4, padding:"0 4px 6px", flexShrink:0 }}>
                     {Object.entries(DENSITIES).map(([key, d]) => (
                       <button key={key} type="button" role="menuitemradio"
                         onClick={() => setListPrefs({ density: key })}
@@ -4394,12 +4394,12 @@ function TransacoesPageBody({
                       </button>
                     ))}
                   </div>
-                  <div style={{ height:1, background:T.border, margin:"3px 4px" }}/>
+                  <div style={{ flexShrink:0, height:1, background:T.border, margin:"3px 4px" }}/>
                   <button type="button" role="menuitemcheckbox"
                     aria-checked={isGrouped}
                     disabled={!canGroup}
                     onClick={() => setListPrefs({ grouped: !listPrefs.grouped })}
-                    style={{ ...G, height:38, borderRadius:9, display:"flex", alignItems:"center",
+                    style={{ ...G, flexShrink:0, height:38, borderRadius:9, display:"flex", alignItems:"center",
                       gap:10, padding:"0 10px", fontSize:12.5, border:"none", textAlign:"left",
                       cursor: canGroup ? "pointer" : "not-allowed",
                       opacity: canGroup ? 1 : 0.45,
@@ -4416,7 +4416,7 @@ function TransacoesPageBody({
                   <button type="button" role="menuitem"
                     disabled={!canExport}
                     onClick={() => { setMobileMenuOpen(false); setExportOpen(true); }}
-                    style={{ ...G, height:38, borderRadius:9, display:"flex", alignItems:"center",
+                    style={{ ...G, flexShrink:0, height:38, borderRadius:9, display:"flex", alignItems:"center",
                       gap:10, padding:"0 10px", fontSize:12.5, border:"none", background:"none",
                       color:T.inkMid, cursor:"pointer", textAlign:"left" }}>
                     <Download size={13}/> Exportar
@@ -4424,9 +4424,9 @@ function TransacoesPageBody({
                   {/* Último item (M2): o atalho de conciliação, só para o dono com conta elegível. */}
                   {reconcileShortcutOn ? (
                     <>
-                      <div role="separator" style={{ height:1, background:T.border, margin:"3px 4px" }}/>
+                      <div role="separator" style={{ flexShrink:0, height:1, background:T.border, margin:"3px 4px" }}/>
                       <button type="button" role="menuitem" onClick={onMobileReconcileItem}
-                        style={{ ...G, height:42, borderRadius:9, display:"flex", alignItems:"center",
+                        style={{ ...G, flexShrink:0, height:42, borderRadius:9, display:"flex", alignItems:"center",
                           gap:10, padding:"0 10px", fontSize:12.5, fontWeight:600, border:"none", background:"none",
                           color:T.ink, cursor:"pointer", textAlign:"left" }}>
                         <span style={{ color:T.blue, display:"flex" }}><ReconcileIcon size={14}/></span>

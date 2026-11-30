@@ -440,7 +440,7 @@ describe("<TransacoesPage> — atalho Conciliar extrato no CELULAR", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("M2, nada começado e várias contas: sem chip; 'Conciliar extrato…' é o ÚLTIMO item do ⋯ (depois de Exportar CSV) e abre a escolha", async () => {
+  it("M2, nada começado e várias contas: sem chip; 'Conciliar extrato…' é o ÚLTIMO item do ⋯ (depois de Exportar) e abre a escolha", async () => {
     const onReconcile = renderMobile();
     await waitFor(() => expect(listDraftsMock).toHaveBeenCalled());
     await screen.findAllByText("Mercado");
@@ -466,6 +466,8 @@ describe("<TransacoesPage> — atalho Conciliar extrato no CELULAR", () => {
     expect(menu.parentElement.parentElement).toBe(document.body);
     expect(trigger).toHaveAttribute("aria-expanded", "true");
     expect(trigger).toHaveAttribute("aria-controls", menu.id);
+    // Com a altura limitada o menu ROLA; os itens não encolhem.
+    for (const item of within(menu).getAllByRole("menuitem")) expect(item.style.flexShrink).toBe("0");
     expect(within(menu).getByRole("menuitemradio", { checked: true })).toHaveFocus();
     await userEvent.click(within(menu).getByRole("menuitemradio", { name: "Compacto" }));
     expect(screen.queryByRole("menu")).not.toBeNull();

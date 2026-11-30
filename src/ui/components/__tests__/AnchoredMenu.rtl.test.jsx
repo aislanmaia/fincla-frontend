@@ -49,7 +49,7 @@ describe("<AnchoredMenu>", () => {
     render(<Host />);
     const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function rect() {
       if (this.tagName === "BUTTON" && this.textContent === "gatilho") return { left: 340, right: 380, top: 20, bottom: 56, width: 40, height: 36 };
-      if (this.getAttribute("aria-hidden") === "false") return { left: 0, right: 390, top: 0, bottom: 300, width: 390, height: 300 };
+      if (this.parentElement === document.body && this.style.position === "fixed" && this.style.zIndex === String(ANCHORED_MENU_Z)) return { left: 0, right: 390, top: 0, bottom: 300, width: 390, height: 300 };
       return { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 };
     });
     const menu = await openIt(user);
@@ -58,6 +58,7 @@ describe("<AnchoredMenu>", () => {
     expect(parseInt(menu.style.top, 10)).toBe(62);
     expect(parseInt(menu.style.maxHeight, 10)).toBe(300 - 56 - 6 - 8);
     expect(menu.style.overflowY).toBe("auto");
+    expect(menu.style.maxWidth).toBe("374px"); // never wider than the safe box minus the margins
   });
 
   it("focus enters on the checked item, Arrow/Home/End walk the items", async () => {
