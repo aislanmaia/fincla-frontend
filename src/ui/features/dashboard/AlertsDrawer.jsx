@@ -437,7 +437,7 @@ export function AlertsDrawer({ response, organizationId = null, alertId, isMobil
     // Com a folha de ajuste aberta, a de avisos não fecha nem prende o foco (a de cima é quem responde).
     return (
       <>
-        <BottomSheet native tall={Boolean(selected)} title={selected ? "Aviso" : title} ariaLabel={title}
+        <BottomSheet native panel tall={Boolean(selected)} title={selected ? "Aviso" : title} ariaLabel={title}
           subtitle={selected ? null : "Toque num aviso para ver o detalhe"}
           back={selected ? { label: "Avisos", onClick: () => onSelect(null) } : null}
           testIdPrefix="alerts-sheet" trapFocus={!dialog} dismissible={!dialog} contentKey={viewKey} onClose={onClose}>
@@ -449,7 +449,7 @@ export function AlertsDrawer({ response, organizationId = null, alertId, isMobil
   }
   return (
     <>
-      <SideDrawer title={title} subtitle={selected ? null : "Toque num aviso para ver o detalhe"} hideHeader={Boolean(selected)} appearance="card" width={460} testId="alerts-drawer" view={viewKey} onClose={onClose}>
+      <SideDrawer title={title} subtitle={selected ? null : "Toque num aviso para ver o detalhe"} hideHeader={Boolean(selected)} appearance="panel" width={460} testId="alerts-drawer" view={viewKey} onClose={onClose}>
         {wrapped}
       </SideDrawer>
       {dialog}

@@ -1,0 +1,151 @@
+/** @vitest-environment jsdom */
+
+import React from "react";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, it, expect, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { http, HttpResponse } from "msw";
+import { setupServer } from "msw/node";
+import { DashboardPage } from "../DashboardPage.jsx";
+import { FAKE_TODAY, apiCategory, dashboardApi } from "../../../test/fakeDashboardApi.js";
+
+/**
+ * "Para onde foi": cada categoria com id é um link para os Lançamentos, já com a categoria e o período
+ * aplicado na Visão Geral (o que o seletor mostra). API dublada por MSW.
+ */
+vi.mock("recharts", () => ({
+  ResponsiveContainer: ({ children }) => <div>{children}</div>,
+  CartesianGrid: () => null,
+  ComposedChart: ({ children }) => <div>{children}</div>,
+  Line: () => null,
+  ReferenceLine: () => null,
+  Tooltip: () => null,
+  XAxis: () => null,
+  YAxis: () => null,
+}));
+
+const server = setupServer();
+beforeAll(() => server.listen({ onUnhandledRequest: "error" }));
+afterAll(() => server.close());
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(FAKE_TODAY);
+  localStorage.clear();
+});
+afterEach(() => {
+  server.resetHandlers();
+  cleanup();
+  vi.useRealTimers();
+});
+
+const CATEGORIES = [
+  apiCategory({ id: "c-lazer", name: "Lazer e entretenimento", total: 86 }),
+  apiCategory({ id: "c-alim", name: "Alimentação", total: 333.1 }),
+  apiCategory({ id: null, name: "Sem categoria", total: 40 }),
+];
+
+function serve(overrides) {
+  const api = dashboardApi(overrides);
+  server.resetHandlers(
+    http.get("*/v1/budgets", () =>
+      HttpResponse.json({ budgets: [], summary: { total_budgeted: 0, total_spent: 0, total_remaining: 0, budgets_exceeded: 0, budgets_warning: 0, budgets_ok: 0 } }),
+    ),
+    ...api.handlers,
+  );
+}
+
+function storePeriod(presetId) {
+  localStorage.setItem("fincla.dashboard.period.v1", JSON.stringify({ version: 1, orgs: { "org-rtl": { presetId, customStart: "2026-04-01", customEnd: "2026-04-30" } } }));
+}
+
+async function renderDash(onNav, mobile = false) {
+  render(<DashboardPage onNav={onNav} stateCtrl={{ mounted: true, isMobile: mobile }} dataMode="live" organizationId="org-rtl" onNewTx={vi.fn()} />);
+  const card = await screen.findByTestId("where-it-went");
+  await waitFor(() => expect(within(card).getAllByTestId("where-row")).toHaveLength(3));
+  return card;
+}
+
+const linkOf = (root, name) => within(root).getAllByTestId("where-row").find((r) => r.textContent.startsWith(name));
+
+describe("Para onde foi: categorias clicáveis", () => {
+  it("clique no card vai para os Lançamentos com a categoria e o mês aplicado (este mês)", async () => {
+    serve({ categories: CATEGORIES });
+    const onNav = vi.fn();
+    const card = await renderDash(onNav);
+    const row = linkOf(card, "Alimentação");
+    expect(row.tagName).toBe("A");
+    expect(row).toHaveAttribute("href", "/transactions?fc_category=c-alim&fc_from=2026-04-01&fc_to=2026-04-30");
+    expect(row).toHaveAttribute("aria-label", "Ver lançamentos de Alimentação em abril de 2026");
+    fireEvent.click(row);
+    expect(onNav).toHaveBeenCalledTimes(1);
+    expect(onNav).toHaveBeenCalledWith("transactions", { filterCat: "c-alim", txFrom: "2026-04-01", txTo: "2026-04-30" });
+  });
+
+  it("em 'Mês passado' o período do link é março", async () => {
+    storePeriod("mes_passado");
+    serve({ prevCategories: CATEGORIES });
+    const onNav = vi.fn();
+    const card = await renderDash(onNav);
+    const row = linkOf(card, "Lazer");
+    expect(row).toHaveAttribute("href", "/transactions?fc_category=c-lazer&fc_from=2026-03-01&fc_to=2026-03-31");
+    fireEvent.click(row);
+    expect(onNav).toHaveBeenCalledWith("transactions", { filterCat: "c-lazer", txFrom: "2026-03-01", txTo: "2026-03-31" });
+  });
+
+  it("clique com Ctrl/Cmd não navega pelo app (o navegador abre a nova aba)", async () => {
+    serve({ categories: CATEGORIES });
+    const onNav = vi.fn();
+    const card = await renderDash(onNav);
+    fireEvent.click(linkOf(card, "Alimentação"), { ctrlKey: true });
+    expect(onNav).not.toHaveBeenCalled();
+  });
+
+  it("linha sem categoria (sem id) não é link e não navega", async () => {
+    serve({ categories: CATEGORIES });
+    const onNav = vi.fn();
+    const card = await renderDash(onNav);
+    const row = linkOf(card, "Sem categoria");
+    expect(row.tagName).not.toBe("A");
+    expect(within(row).queryByRole("link")).toBeNull();
+    fireEvent.click(row);
+    expect(onNav).not.toHaveBeenCalled();
+  });
+
+  it("no detalhe a linha também é link com o mesmo período, e a gaveta fecha ao navegar", async () => {
+    storePeriod("mes_passado");
+    serve({ prevCategories: CATEGORIES });
+    const onNav = vi.fn();
+    const card = await renderDash(onNav);
+    fireEvent.click(within(card).getByRole("button", { name: "Detalhes" }));
+    const drawer = await screen.findByTestId("where-details-backdrop");
+    const rows = within(drawer).getAllByTestId("where-row");
+    expect(rows.map((r) => r.tagName)).toEqual(["A", "A", "DIV"]);
+    fireEvent.click(rows[0]);
+    expect(onNav).toHaveBeenCalledWith("transactions", { filterCat: "c-alim", txFrom: "2026-03-01", txTo: "2026-03-31" });
+    await waitFor(() => expect(screen.queryByTestId("where-details-backdrop")).toBeNull());
+  });
+});
+
+describe("Para onde foi: a gaveta e a folha seguem o padrão dos Avisos", () => {
+  it("computador: casco de Nova transação, 460 px, com o subtítulo", async () => {
+    serve({ categories: CATEGORIES });
+    const card = await renderDash(vi.fn());
+    fireEvent.click(within(card).getByRole("button", { name: "Detalhes" }));
+    const drawer = await screen.findByTestId("where-details");
+    expect(drawer.style.borderLeft).toContain("1px solid");
+    expect(drawer.style.borderRadius).toBe("");
+    expect(drawer.style.boxShadow).toBe("0 8px 32px rgba(0,0,0,0.35)");
+    expect(within(drawer).getByText("Toque numa categoria para ver os lançamentos")).toBeInTheDocument();
+    expect(screen.getByTestId("where-details-header").style.borderBottom).toContain("1px solid");
+  });
+
+  it("celular: mesma folha de cantos de 24 px e ✕ cinza dos Avisos, com o mesmo subtítulo", async () => {
+    serve({ categories: CATEGORIES });
+    const card = await renderDash(vi.fn(), true);
+    fireEvent.click(within(card).getByRole("button", { name: "Detalhes" }));
+    const sheet = await screen.findByTestId("where-details-backdrop");
+    expect(screen.getByText("Toque numa categoria para ver os lançamentos")).toBeInTheDocument();
+    const dialog = within(sheet.parentElement).getByRole("dialog");
+    expect(dialog.style.borderRadius).toBe("24px 24px 0 0");
+    expect(within(dialog).getByRole("button", { name: "Fechar" }).style.borderRadius).toBe("9px");
+  });
+});

@@ -86,11 +86,12 @@ describe("AlertsDrawer — lista (F-22, F-28)", () => {
 describe("AlertsDrawer — formato da gaveta (F-24, F-25)", () => {
   const response = { as_of_date: "2026-11-20", counts: { urgent: 0, attention: 1, on_track: 0 }, alerts: [ATT] };
 
-  it("a lista tem título, o subtítulo logo abaixo e o ✕ com borda", () => {
+  it("a lista tem título, o subtítulo logo abaixo e o ✕ do casco de Nova transação (sem caixa, topo com linha)", () => {
     mount(response);
     expect(screen.getByRole("heading", { level: 2, name: "Avisos de novembro" })).toBeInTheDocument();
     expect(screen.getByText("Toque num aviso para ver o detalhe")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Fechar" }).style.width).toBe("40px");
+    expect(screen.getByRole("button", { name: "Fechar" }).style.padding).toBe("14px 16px 0px");
+    expect(screen.getByTestId("alerts-drawer-header").style.borderBottom).toContain("1px solid");
   });
 
   it("o detalhe não repete o topo: só '‹ Avisos', e o título do aviso tem 20 px", () => {

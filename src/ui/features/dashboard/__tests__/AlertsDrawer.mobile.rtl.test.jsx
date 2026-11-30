@@ -18,14 +18,15 @@ function open(props = {}) {
 }
 
 describe("AlertsDrawer on the phone", () => {
-  it("the list is a native sheet: centered title, Fechar, centered hint under the title (not a ✕)", () => {
+  it("the list is the Nova-transação shell: left title, hint under it, grey ✕ named Fechar", () => {
     open();
     const sheet = screen.getByRole("dialog", { name: "Avisos de novembro" });
-    expect(within(sheet).getByRole("heading", { name: "Avisos de novembro" }).style.textAlign).toBe("center");
-    expect(within(sheet).getByRole("button", { name: "Fechar" })).toBeTruthy();
+    expect(within(sheet).getByRole("heading", { name: "Avisos de novembro" }).style.fontWeight).toBe("800");
+    expect(within(sheet).getByRole("button", { name: "Fechar" }).style.borderRadius).toBe("9px");
     const hints = within(sheet).getAllByText("Toque num aviso para ver o detalhe");
     expect(hints).toHaveLength(1);
-    expect(hints[0].style.textAlign).toBe("center");
+    expect(hints[0].style.textAlign).toBe("");
+    expect(sheet.style.borderRadius).toBe("24px 24px 0 0");
     expect(sheet.style.height).toBe("");
   });
 
@@ -38,7 +39,8 @@ describe("AlertsDrawer on the phone", () => {
     expect(backs).toHaveLength(1);
     fireEvent.click(backs[0]);
     expect(onSelect).toHaveBeenCalledWith(null);
-    expect(within(sheet).queryByRole("button", { name: "Fechar" })).toBeNull();
+    // O ✕ do casco único fica também no detalhe; o "voltar" continua sendo só o "‹ Avisos".
+    expect(within(sheet).getAllByRole("button", { name: "Fechar" })).toHaveLength(1);
   });
 
   it("on the phone the level chip in the detail is a small pill, not a full-width bar", () => {
