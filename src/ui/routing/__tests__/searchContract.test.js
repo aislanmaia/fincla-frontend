@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { FC, FC_MODAL, editTransactionSearch, isRealYmd, mergeNavSearch, simulationTipoFromUrl, simulationTipoToUrl } from "../searchContract.js";
 
 describe("searchContract", () => {
+  it("mergeNavSearch põe new=card só quando pedido e não deixa o parâmetro vazar para outra tela", () => {
+    expect(mergeNavSearch({}, "cards", { newCard: true })).toMatchObject({ new: "card" });
+    expect(mergeNavSearch({ new: "card" }, "cards", {})).not.toHaveProperty("new");
+    expect(mergeNavSearch({ new: "card" }, "dashboard", {})).not.toHaveProperty("new");
+  });
+
   it("mergeNavSearch abre /transactions num período e conta (conciliação concluída, fincla-api#508)", () => {
     const next = mergeNavSearch({}, "transactions", { accountId: "acc-1", txFrom: "2026-09-01", txTo: "2026-09-24" });
     expect(next).toEqual({ [FC.TX_ACCOUNT]: "acc-1", [FC.TX_FROM]: "2026-09-01", [FC.TX_TO]: "2026-09-24" });

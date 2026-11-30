@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
 import { listCreditCards, getCurrentCreditCardInvoice, getCreditCardInvoice, markInvoicePaid, unmarkInvoicePaid } from "../../../api/creditCards";
-import { buildEntries, buildRows } from "./invoicesView.js";
+import { buildEntries, buildRows, toFailed } from "./invoicesView.js";
 import { readCachedInvoices, writeCachedInvoices } from "./dashboardCache.js";
 
 const NO_ENTRIES = [];
-const LOADING = { status: "loading", entries: NO_ENTRIES, rows: NO_ENTRIES, failedCards: 0 };
-const IDLE = { status: "idle", entries: NO_ENTRIES, rows: NO_ENTRIES, failedCards: 0 };
+const LOADING = { status: "loading", entries: NO_ENTRIES, rows: NO_ENTRIES, failedCards: 0, failed: NO_ENTRIES, cardCount: null };
+const IDLE = { status: "idle", entries: NO_ENTRIES, rows: NO_ENTRIES, failedCards: 0, failed: NO_ENTRIES, cardCount: null };
 
 /**
  * Faturas a pagar de cada cartão (Visão Geral, #374). Independente do período do seletor.
@@ -34,6 +34,11 @@ export function useInvoicesOverview({ organizationId, enabled = true, today, ref
   const setAct = useCallback((forKey, changes) => setAction((a) => (a.key === forKey || changes.reset ? { key: forKey, busyId: null, error: null, ...changes, reset: undefined } : a)), []);
   const [version, setVersion] = useState(0);
   const reload = useCallback(() => setVersion((v) => v + 1), []);
+  // "Tentar de novo": volta a carregar (o erro antigo não fica na tela) e lê as faturas de novo.
+  const retry = useCallback(() => {
+    setStored({ key: null, ...LOADING });
+    setVersion((v) => v + 1);
+  }, []);
 
   useEffect(() => {
     if (!live) return undefined;
@@ -43,7 +48,7 @@ export function useInvoicesOverview({ organizationId, enabled = true, today, ref
     const done = (next) => {
       if (cancelled) return;
       setStored({ key, ...next });
-      if (next.status === "ready") writeCachedInvoices(organizationId, today, { status: "ready", entries: next.entries, rows: next.rows, failedCards: next.failedCards }, refreshKey, organizationId);
+      if (next.status === "ready") writeCachedInvoices(organizationId, today, { status: "ready", entries: next.entries, rows: next.rows, failedCards: next.failedCards, failed: next.failed, cardCount: next.cardCount }, refreshKey, organizationId);
     };
 
     (async () => {
@@ -51,12 +56,13 @@ export function useInvoicesOverview({ organizationId, enabled = true, today, ref
       try {
         cards = (await listCreditCards(organizationId)) || [];
       } catch {
-        done({ status: "error", entries: NO_ENTRIES, rows: NO_ENTRIES, failedCards: 0 });
+        done({ status: "error", entries: NO_ENTRIES, rows: NO_ENTRIES, failedCards: 0, failed: NO_ENTRIES, cardCount: null });
         return;
       }
       let failedCards = 0;
+      const failed = [];
       const reads = await Promise.all(
-        cards.map(async (card) => {
+        cards.map(async (card, index) => {
           try {
             const list = await Promise.all([
               getCurrentCreditCardInvoice(card.id, organizationId, { emptyAsNull: true }),
@@ -68,11 +74,12 @@ export function useInvoicesOverview({ organizationId, enabled = true, today, ref
             return { card, invoices };
           } catch {
             failedCards += 1;
+            failed.push(toFailed(card, index));
             return { card, invoices: [] };
           }
         }),
       );
-      done({ status: "ready", entries: buildEntries(reads), rows: buildRows(reads), failedCards });
+      done({ status: "ready", entries: buildEntries(reads), rows: buildRows(reads), failedCards, failed, cardCount: cards.length });
     })();
     return () => {
       cancelled = true;
@@ -112,5 +119,5 @@ export function useInvoicesOverview({ organizationId, enabled = true, today, ref
   }, [key, organizationId, patch, setAct]);
 
   const hasContent = state.status === "ready" && state.entries.length > 0;
-  return { ...state, hasContent, busyId, actionError, markPaid, undoPaid, reload };
+  return { ...state, hasContent, busyId, actionError, markPaid, undoPaid, reload, retry };
 }

@@ -135,6 +135,8 @@ function mockApi({ cards = [cardFixture()], history, current, future, patch, tra
   const posted = [];
   let currentCards = cards;
   server.use(
+    // A moeda base da organização (o diálogo de novo cartão a lê).
+    http.get("*/v1/organizations/:id", ({ params }) => HttpResponse.json({ id: params.id, name: "Org", base_currency: "BRL" })),
     http.get("*/v1/credit-cards", () => (cards === "fail"
       ? HttpResponse.json({ detail: "boom" }, { status: 500 })
       : HttpResponse.json(currentCards))),
@@ -1074,4 +1076,58 @@ describe("CardHubPage — faturas vencidas: falha ao atualizar", () => {
     rerender(<CardHubPage organizationId={ORG} dataMode="live" onNewItem={vi.fn()} transactionsRefreshToken={1} />);
     await waitFor(() => expect(screen.queryByTestId("insight-overdue_invoices")).toBeNull());
   });
+describe("/cards?new=card (o convite do card de faturas da Visão Geral)", () => {
+  const dialogOpen = () => screen.queryByPlaceholderText("1234");
+  const lastNav = () => navigateMock.mock.calls.at(-1)?.[0];
+
+  it("abrir (ou recarregar) com ?new=card abre o diálogo de novo cartão; fechar tira só o parâmetro, com replace", async () => {
+    mockApi();
+    searchMock.value = { new: "card" };
+    const user = userEvent.setup();
+    renderHub();
+    await waitFor(() => expect(dialogOpen()).not.toBeNull());
+    await user.click(screen.getByRole("button", { name: "Fechar" }));
+    expect(dialogOpen()).toBeNull();
+    expect(lastNav().to).toBe("/cards");
+    expect(lastNav().replace).toBe(true);
+    expect(lastNav().search({ new: "card", fc_q: "x" })).toEqual({ fc_q: "x" });
+  });
+
+  it("sem cartão nenhum o diálogo também abre pelo endereço", async () => {
+    mockApi({ cards: [] });
+    searchMock.value = { new: "card" };
+    renderHub();
+    await waitFor(() => expect(dialogOpen()).not.toBeNull());
+  });
+
+  it("o voltar do navegador (o parâmetro some) fecha o diálogo; sem o parâmetro nada abre sozinho", async () => {
+    mockApi();
+    renderHub();
+    await screen.findByTestId("hub-current-invoice");
+    expect(dialogOpen()).toBeNull();
+    cleanup();
+    searchMock.value = { new: "card" };
+    const view = renderHub();
+    await waitFor(() => expect(dialogOpen()).not.toBeNull());
+    searchMock.value = {};
+    view.rerender(<CardHubPage organizationId={ORG} dataMode="live" onNewItem={vi.fn()} />);
+    await waitFor(() => expect(dialogOpen()).toBeNull());
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  it("salvar o cartão novo troca o endereço por replace, sem levar o ?new junto", async () => {
+    mockApi();
+    searchMock.value = { new: "card" };
+    const user = userEvent.setup();
+    renderHub();
+    await waitFor(() => expect(dialogOpen()).not.toBeNull());
+    await fillCardForm(user);
+    await user.click(screen.getByRole("button", { name: "Adicionar cartão" }));
+    await waitFor(() => expect(navigateMock).toHaveBeenCalled());
+    expect(lastNav().replace).toBe(true);
+    const next = lastNav().search({ new: "card" });
+    expect(next).not.toHaveProperty("new");
+    expect(next).toMatchObject({ view: "new" });
+  });
+});
 });

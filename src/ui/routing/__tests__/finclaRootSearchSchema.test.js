@@ -14,6 +14,11 @@ describe("finclaRootSearchSchema", () => {
     expect(parseFinclaRootSearch({ view: "new", card: "2abc" }).card).toBeUndefined();
     expect(parseFinclaRootSearch({ view: "new", card: "2" }).card).toBeUndefined();
   });
+  it("aceita new=card (abre o diálogo de novo cartão) e descarta qualquer outro valor", () => {
+    expect(parseFinclaRootSearch({ new: "card" }).new).toBe("card");
+    expect(parseFinclaRootSearch({ new: " card " }).new).toBe("card");
+    for (const bad of ["account", "CARD", "1", "", true, ["card"]]) expect(parseFinclaRootSearch({ new: bad }).new).toBeUndefined();
+  });
   it("remove chaves fora da allowlist", () => {
     const out = parseFinclaRootSearch({
       invite_token: "abc",

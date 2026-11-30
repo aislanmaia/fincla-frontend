@@ -58,7 +58,8 @@ const unavailable = () => HttpResponse.json({ detail: "fora do ar" }, { status: 
  * @param {number|null} [overrides.highestBudgetUsage] `highest_budget_usage_percent` (padrão null: sem orçamentos)
  * @param {number} [overrides.incomeToday]    `total_income` do resumo de UM dia (a receita de hoje; padrão 0)
  * @param {Object<string, Object<string, object>>} [overrides.closedInvoices] fatura por cartão e mês (`"2026-03"`) de `GET /credit-cards/:id/invoices/:ano/:mês`
- * @param {object[]} [overrides.cards]        `GET /credit-cards`
+ * @param {object[]|null} [overrides.cards]  `GET /credit-cards` (`null` = fora do ar; lista vazia = a org não tem cartão)
+ * @param {string[]} [overrides.failInvoicesFor] ids de cartão cujas faturas respondem 503 (falha de leitura por cartão)
  * @param {Object<string, object|null>} [overrides.invoices] fatura atual por id do cartão (`null` = sem fatura)
  * @param {number} [overrides.orgDelayMs]     atraso da moeda base da organização
  * @param {number} [overrides.delayMs]        atraso dos endpoints do período (carregando)
@@ -106,7 +107,7 @@ export function dashboardApi(overrides = {}) {
     alertsMode: null,
     ...overrides,
   };
-  const calls = { summaryRanges: [], summaryUpTo: 0, projection: 0, projectionParams: [], summary: 0, transactions: 0, byCategory: 0, recurring: 0, balance: 0, alerts: [], budgets: [], markPaid: [], paidDates: [], unmarkPaid: [], balanceAt: [], orgBalancesAt: [] };
+  const calls = { summaryRanges: [], summaryUpTo: 0, projection: 0, projectionParams: [], summary: 0, transactions: 0, byCategory: 0, recurring: 0, balance: 0, alerts: [], budgets: [], cardsList: 0, markPaid: [], paidDates: [], unmarkPaid: [], balanceAt: [], orgBalancesAt: [] };
 
   /** Segura a resposta enquanto o teste não resolver `gate` (todas) ou `gates[nome]` (a deste endpoint). */
   const hold = async (name) => {
@@ -248,10 +249,10 @@ export function dashboardApi(overrides = {}) {
       return HttpResponse.json(typeof state.budgets === "function" ? state.budgets(today) : state.budgets);
     }),
     http.get("*/v1/credit-cards/:id/invoices/current", ({ params }) =>
-      HttpResponse.json(state.invoices[params.id] ?? null),
+      state.failInvoicesFor?.includes(params.id) ? unavailable() : HttpResponse.json(state.invoices[params.id] ?? null),
     ),
     http.get("*/v1/credit-cards/:id/invoices/:year/:month", ({ params }) =>
-      HttpResponse.json(state.closedInvoices[params.id]?.[`${params.year}-${String(params.month).padStart(2, "0")}`] ?? null),
+      state.failInvoicesFor?.includes(params.id) ? unavailable() : HttpResponse.json(state.closedInvoices[params.id]?.[`${params.year}-${String(params.month).padStart(2, "0")}`] ?? null),
     ),
     http.patch("*/v1/credit-cards/:id/invoices/:year/:month/mark-paid", async ({ params, request }) => {
       calls.markPaid.push({ cardId: params.id, year: params.year, month: params.month });
@@ -264,8 +265,9 @@ export function dashboardApi(overrides = {}) {
       return HttpResponse.json({ status: "closed", paid_date: null });
     }),
     http.get("*/v1/credit-cards", async () => {
+      calls.cardsList += 1;
       await hold("cards");
-      return HttpResponse.json(state.cards);
+      return state.cards === null ? unavailable() : HttpResponse.json(state.cards);
     }),
     http.get("*/v1/goals/reserved", async () => {
       await hold("reserved");

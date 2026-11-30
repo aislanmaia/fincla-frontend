@@ -78,6 +78,9 @@ function toEntry(card, inv, i, duplicated) {
   };
 }
 
+/** O cartão que não pôde ser lido: o chip tracejado "não carregou" mostra nome e cor dele. */
+export const toFailed = (card, i) => ({ cardId: card.id, name: cardName(card), color: card.color || FALLBACK_COLORS[i % FALLBACK_COLORS.length] });
+
 const duplicatedShortNames = (reads) => {
   const counts = new Map();
   reads.forEach(({ card }) => counts.set(cardShortName(card), (counts.get(cardShortName(card)) ?? 0) + 1));
@@ -105,6 +108,25 @@ export function buildRows(reads) {
   const rows = [];
   reads.forEach(({ card, invoices }, i) => (invoices ?? []).forEach((inv) => inv?.due_date && rows.push(toEntry(card, inv, i, dup(card)))));
   return rows.sort(byDue);
+}
+
+/**
+ * O que o card "Faturas dos cartões" mostra (ele existe sempre que há organização):
+ * "hidden" (sem organização), "loading", "error" (lista de cartões ou TODOS os cartões falharam: nunca vira vazio),
+ * "no-card", "none-due", "invoices" e "partial" (alguns cartões não carregaram; mostra o que veio).
+ * `cardCount` ausente (leitura guardada antiga) = ainda não se sabe: com faturas vale o que veio, sem faturas segue carregando.
+ */
+export function invoicesCardState({ status, entries, cardCount, failedCards = 0 }) {
+  if (status === "idle") return "hidden";
+  if (status === "loading") return "loading";
+  if (status === "error") return "error";
+  const hasEntries = (entries?.length ?? 0) > 0;
+  const known = Number.isInteger(cardCount);
+  if (!known) return hasEntries ? (failedCards > 0 ? "partial" : "invoices") : "loading";
+  if (cardCount === 0) return "no-card";
+  if (failedCards > 0 && failedCards >= cardCount) return "error";
+  if (failedCards > 0) return "partial";
+  return hasEntries ? "invoices" : "none-due";
 }
 
 export const canMarkPaid = (e) => e.status !== "paid" && (e.status === "closed" || e.isOverdue);

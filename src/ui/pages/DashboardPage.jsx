@@ -10,6 +10,7 @@ import { RecentTransactionsSection } from "../features/dashboard/RecentTransacti
 import { InvoicesCard } from "../features/dashboard/InvoicesCard.jsx";
 import { UpcomingCard } from "../features/dashboard/UpcomingCard.jsx";
 import { useUpcomingRecurrences } from "../features/dashboard/useUpcomingRecurrences.js";
+import { invoicesCardState } from "../features/dashboard/invoicesView.js";
 import { readShape, writeShape } from "../features/dashboard/dashboardShape.js";
 
 /** `true` só depois de `ms` seguidos de `on` (a barra de progresso não pisca em carga curta). */
@@ -53,11 +54,13 @@ export function DashboardPage({
   // Sessão ainda carregando: os próximos 14 dias também estão por chegar.
   const upcomingData = model.sessionPending ? { ...upcomingLive, status: "loading", rows: [], hasContent: false } : upcomingLive;
   // O formato da próxima visita: havia faturas dos cartões? (só com a leitura feita)
-  const invoicesStatus = model.invoices.status;
+  // Só leituras que se sabem completas guardam o formato (erro e falha parcial não dizem quantas faturas há).
+  const invoicesKind = invoicesCardState(model.invoices);
   const invoiceCount = model.invoices.entries?.length ?? 0;
+  const invoicesShapeKnown = invoicesKind === "invoices" || invoicesKind === "none-due" || invoicesKind === "no-card";
   useEffect(() => {
-    if (organizationId && invoicesStatus === "ready") writeShape(organizationId, { invoiceRows: invoiceCount });
-  }, [organizationId, invoicesStatus, invoiceCount]);
+    if (organizationId && invoicesShapeKnown) writeShape(organizationId, { invoiceRows: invoiceCount });
+  }, [organizationId, invoicesShapeKnown, invoiceCount]);
   const showLoadbar = useDelayedFlag(model.isRefreshing, 180);
 
   const anim = (d = 0) => ({
@@ -69,13 +72,12 @@ export function DashboardPage({
 
   // Presença = "tem conteúdo" (nunca "o elemento existe"): bloco sem conteúdo não reserva célula, coluna nem vão.
   // Slot explícito (inclusive `null`) vence; sem slot valem os cards, cada um com o próprio `hasContent`.
-  // Carregando, o lugar já fica reservado quando na última visita havia conteúdo (esqueleto no próprio card).
+  // O card de faturas está sempre presente (com organização); os próximos 14 dias reservam o lugar se na última visita havia itens.
   const shape = readShape(model.shapeOrgId);
-  const reserveInvoices = model.invoices.status === "loading" && shape.invoiceRows > 0;
   const reserveUpcoming = upcomingData.status === "loading" && shape.upcomingRows > 0;
   const invoices = "invoices" in slots
     ? slots.invoices
-    : model.invoices.hasContent || reserveInvoices ? <div data-testid="invoices-slot"><InvoicesCard vm={vm} /></div> : null;
+    : model.invoices.status !== "idle" || model.sessionPending ? <div data-testid="invoices-slot"><InvoicesCard vm={vm} /></div> : null;
   const upcoming = "upcoming" in slots ? slots.upcoming : upcomingData.hasContent || reserveUpcoming ? <UpcomingCard vm={vm} upcoming={upcomingData} /> : null;
   // Troca de período: o que é do período fica no lugar, esmaecido (nunca esvazia).
   const dim = (testId, node) => (
