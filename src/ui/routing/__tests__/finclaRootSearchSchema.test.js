@@ -17,7 +17,9 @@ describe("finclaRootSearchSchema", () => {
   it("aceita new=card (abre o diálogo de novo cartão) e descarta qualquer outro valor", () => {
     expect(parseFinclaRootSearch({ new: "card" }).new).toBe("card");
     expect(parseFinclaRootSearch({ new: " card " }).new).toBe("card");
-    for (const bad of ["account", "CARD", "1", "", true, ["card"]]) expect(parseFinclaRootSearch({ new: bad }).new).toBeUndefined();
+    for (const bad of ["account", "CARD", "1", "", true, ["card"], "Budget"]) expect(parseFinclaRootSearch({ new: bad }).new).toBeUndefined();
+    // `budget` abre o novo orçamento em /planning/budgets (com fc_category = a categoria).
+    expect(parseFinclaRootSearch({ new: "budget", fc_category: "t1" })).toMatchObject({ new: "budget", fc_category: "t1" });
   });
   it("remove chaves fora da allowlist", () => {
     const out = parseFinclaRootSearch({

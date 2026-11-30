@@ -1,6 +1,6 @@
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
-import { FC } from "../routing/searchContract.js";
+import { FC, NEW_VALUE } from "../routing/searchContract.js";
 import {
   ArrowRight,
   BarChart2,
@@ -10,6 +10,7 @@ import {
   Plus,
 } from "lucide-react";
 import { T } from "../tokens";
+import { SAFE_BOTTOM } from "../layouts/safeArea.js";
 import { G, NUM } from "../typography";
 import { buildCreateBudgetPayload, parseBudgetAmountInput } from "../data/budgetsAdapter.js";
 import { CategoryLucideIcon } from "../components/CategoryLucideIcon.jsx";
@@ -99,25 +100,58 @@ export function OrcamentosPage({
     refreshKey: transactionsRefreshToken,
   });
 
-  // "Criar orçamento para X" (detalhe do aviso): `fc_add=1` + `fc_category=<id da categoria>` abre a criação já com ela escolhida.
+  // "Criar orçamento para X" (detalhe do aviso): `?new=budget&fc_category=<id da categoria>`. O modal é controlado pela URL
+  // (mesmo padrão de `/cards?new=card`): fechar/salvar tira os parâmetros com replace, o "voltar" do navegador (os parâmetros
+  // somem) fecha, e recarregar reabre. A categoria vira a escolhida; se ela já tem orçamento, abre a edição desse orçamento.
   const [preselectTag, setPreselectTag] = useState(null);
+  const newBudgetFromUrl = urlSearch[FC.NEW_CARD] === NEW_VALUE.BUDGET;
+  const wantedTag = String(urlSearch[FC.CATEGORY] ?? "").trim();
+  // false | "opening" (pedido feito, modal ainda não renderizou) | "open" (renderizado: fechar passa a tirar a URL).
+  const openedByUrl = useRef(false);
+  const dropNewParams = () => navigate({
+    replace: true,
+    search: (prev) => {
+      const next = { ...prev };
+      delete next[FC.NEW_CARD];
+      delete next[FC.CATEGORY];
+      return next;
+    },
+  });
+  // Sem ler os orçamentos não dá para saber se a categoria já tem um (criar × editar): espera a leitura (ou o erro dela).
+  const budgetsReady = !shouldUseRealData || Boolean(budgetsData.data) || Boolean(budgetsData.error);
   useEffect(() => {
-    if (urlSearch[FC.ADD] !== "1") return;
+    if (!newBudgetFromUrl) {
+      if (openedByUrl.current) {
+        openedByUrl.current = false;
+        setShowAdd(false);
+        setShowEdit(false);
+        resetAddForm();
+        resetEditForm();
+      }
+      return;
+    }
+    if (!budgetsReady || openedByUrl.current) return;
+    openedByUrl.current = "opening";
+    const owned = wantedTag ? (budgetsData.data?.cats ?? []).find((c) => c.tagId === wantedTag) : null;
+    if (owned) {
+      openEditBudget(owned);
+      return;
+    }
     resetEditForm();
     setShowEdit(false);
     setShowAdd(true);
-    const wanted = String(urlSearch[FC.CATEGORY] ?? "").trim();
-    if (wanted) setPreselectTag(wanted);
-    navigate({
-      replace: true,
-      search: (prev) => {
-        const next = { ...prev };
-        delete next[FC.ADD];
-        delete next[FC.CATEGORY];
-        return next;
-      },
-    });
-  }, [urlSearch[FC.ADD], navigate]);
+    if (wantedTag) setPreselectTag(wantedTag);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [newBudgetFromUrl, wantedTag, budgetsReady]);
+  // Fechou (×, fundo, salvar): se foi a URL que abriu, ela perde os parâmetros.
+  useEffect(() => {
+    if (openedByUrl.current === "opening" && (showAdd || showEdit)) openedByUrl.current = "open";
+    else if (openedByUrl.current === "open" && !showAdd && !showEdit) {
+      openedByUrl.current = false;
+      dropNewParams();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showAdd, showEdit]);
   useEffect(() => {
     if (!preselectTag || !shouldUseRealData) return;
     const choice = budgetsData.choices.find((c) => c.id === preselectTag);
@@ -126,7 +160,7 @@ export function OrcamentosPage({
       setAddLimStr(String(choice.suggestedLimit || ""));
       setPreselectTag(null);
     } else if (budgetsData.data) {
-      // Lido e a categoria não está entre as que aceitam orçamento novo (já tem um): fica a escolha manual.
+      // Lido e a categoria não está entre as que aceitam orçamento novo: fica a escolha manual.
       setPreselectTag(null);
     }
   }, [preselectTag, budgetsData.choices, budgetsData.data, shouldUseRealData]);
@@ -532,12 +566,14 @@ export function OrcamentosPage({
             justifyContent:"center",
             padding: isMobile ? 0 : 24 }}
             onClick={() => { if (!budgetsData.isSaving) { setShowAdd(false); resetAddForm(); } }}>
-            <div style={{ width:"100%", maxWidth: isMobile ? "100%" : 460,
+            <div role="dialog" aria-modal="true" aria-label="Novo orçamento" style={{ width:"100%", maxWidth: isMobile ? "100%" : 460,
               maxHeight: isMobile ? "min(88dvh, 720px)" : "min(90dvh, 640px)",
               display:"flex", flexDirection:"column", overflow:"hidden",
               background:T.surface,
               borderRadius: isMobile ? "18px 18px 0 0" : 18,
               padding: isMobile ? "20px 20px 32px" : "26px 26px 22px",
+              // Celular: a folha encosta no pé da tela; o respiro soma a barra de início do aparelho.
+              ...(isMobile ? { paddingBottom: `calc(32px + ${SAFE_BOTTOM})` } : null),
               boxShadow:"0 -4px 40px rgba(0,0,0,0.15)" }}
               onClick={e => e.stopPropagation()}>
               {isMobile && <div style={{ width:36, height:4, background:T.border, borderRadius:99, margin:"0 auto 18px" }}/>}
@@ -653,12 +689,14 @@ export function OrcamentosPage({
             justifyContent:"center",
             padding: isMobile ? 0 : 24 }}
             onClick={closeEdit}>
-            <div style={{ width:"100%", maxWidth: isMobile ? "100%" : 460,
+            <div role="dialog" aria-modal="true" aria-label="Editar orçamento" style={{ width:"100%", maxWidth: isMobile ? "100%" : 460,
               maxHeight: isMobile ? "min(88dvh, 720px)" : "min(90dvh, 640px)",
               display:"flex", flexDirection:"column", overflow:"hidden",
               background:T.surface,
               borderRadius: isMobile ? "18px 18px 0 0" : 18,
               padding: isMobile ? "20px 20px 32px" : "26px 26px 22px",
+              // Celular: a folha encosta no pé da tela; o respiro soma a barra de início do aparelho.
+              ...(isMobile ? { paddingBottom: `calc(32px + ${SAFE_BOTTOM})` } : null),
               boxShadow:"0 -4px 40px rgba(0,0,0,0.15)" }}
               onClick={e => e.stopPropagation()}>
               {isMobile && <div style={{ width:36, height:4, background:T.border, borderRadius:99, margin:"0 auto 18px" }}/>}

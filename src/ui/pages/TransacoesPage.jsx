@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DESKTOP_CHROME_HEIGHT } from "../layouts/mainScroll.js";
+import { SAFE_TOP } from "../layouts/safeArea.js";
 import { useNavigate, useRouterState, useSearch } from "@tanstack/react-router";
 import { FC } from "../routing/searchContract.js";
 import {
@@ -24,6 +25,7 @@ import {
 } from "../features/transactions/filters/tagCatalogResolution.js";
 import { useTransactionsData } from "../features/transactions/useTransactionsData.js";
 import { resolveTransactionsDeepLink } from "../features/transactions/transactionsDeepLink.js";
+import { categorySlug, nextSearchForFilters } from "../features/transactions/transactionsUrlSync.js";
 import { TAG_MODE_LABELS } from "../features/transactions/filters/tagModeLabels.js";
 import { exportTexts } from "../features/export/exportTexts.js";
 import { useTransactionsFacetCounts } from "../features/transactions/useTransactionsFacetCounts.js";
@@ -683,8 +685,13 @@ const DetailPanel = ({
   );
 };
 
-/** Quanto a linha do título sobe (51 px de área segura + 40 da linha: sai da tela, sem sobrar borrão sob a barra translúcida) enquanto a lista rola. */
-const TITLE_SLIDE_PX = 96;
+/* Topo nativo no celular: a linha do título (16 px de respiro do título grande + 40 px da linha) sobe com a lista e sai da tela
+   por inteiro enquanto a barra compacta (44 px + 1 de borda) entra; a área segura do aparelho é só `env()` e fica fora da conta.
+   Sobrar menos que isso deixa o título borrado sob a barra translúcida. A linha continua ocupando o lugar no layout, então o
+   que ela deixa vazio acima da busca (o que passa da barra: 56 − 45 = 11 px) é recolhido com margem negativa: a busca fica
+   a um respiro normal da barra, sem faixa vazia. Medido em 390×844: 24,6 px de vão barra→busca com a constante antiga (96). */
+const TITLE_SLIDE_PX = 56;
+const TITLE_COLLAPSE_PX = 11;
 
 export function TransacoesPage(props) {
   if (props.dataMode === "empty") {
@@ -789,6 +796,10 @@ function TransacoesPageBody({
   }, [fcDate, filter]);
 
   const periodPersistFingerprintRef = useRef("");
+  /* A tela foi aberta por um link com período (fc_from/fc_to ou fc_date): enquanto ela vive, o período NÃO vira o padrão do
+     usuário — nem quando ele tira o chip ou escolhe um predefinido (a URL deixa de ter o par, mas a origem foi o link). */
+  const periodFromLinkRef = useRef(false);
+  if (fcDate || deepLinkPeriod) periodFromLinkRef.current = true;
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [viewportWidth, setViewportWidth] = useState(
     () => (typeof window !== "undefined" ? window.innerWidth : DESKTOP_FILTERS_EXPAND_BREAKPOINT),
@@ -1168,7 +1179,7 @@ function TransacoesPageBody({
     if (!organizationId) return;
     // Deep-link do calendário (`?fc_date=`) é um filtro transiente: não persistir
     // como período padrão do usuário (senão `/transactions` fica preso naquele dia).
-    if (fcDate || deepLinkPeriod) return;
+    if (fcDate || deepLinkPeriod || periodFromLinkRef.current) return;
     const fp = JSON.stringify({
       org: organizationId,
       period: filter.period,
@@ -1628,8 +1639,11 @@ function TransacoesPageBody({
   );
   const [consumedCategoryLink, setConsumedCategoryLink] = useState(null);
   const categoryLinkSlug = String(urlSearch[FC.CATEGORY] ?? "").trim();
-  const categoryLinkPending = categoryLinkSlug !== "" && consumedCategoryLink !== categoryLinkSlug;
-  // O link foi aplicado e tirado da URL: um link igual, mais tarde, volta a valer (e a esperar).
+  /* O link está na URL e o filtro ainda não o reflete: a lista não sai antes (senão apareceria sem filtro sob o chip).
+     "Reflete" = o filtro já tem exatamente essas categorias, ou o link já foi resolvido (nome → id, ids fora do catálogo). */
+  const categoryLinkPending =
+    categoryLinkSlug !== "" && consumedCategoryLink !== categoryLinkSlug && categorySlug(filter.cats) !== categoryLinkSlug;
+  // O parâmetro saiu da URL (filtro limpo): um link igual, mais tarde, volta a valer (e a esperar).
   useEffect(() => { if (categoryLinkSlug === "") setConsumedCategoryLink(null); }, [categoryLinkSlug]);
   const transactionsData = useTransactionsData({
     organizationId,
@@ -1999,20 +2013,18 @@ function TransacoesPageBody({
   }, [shouldUseRealData, orgCards, txList]);
 
   const categoryFromUrl = urlSearch[FC.CATEGORY];
+  // Último valor de `fc_category` já tratado. Cada valor da URL entra no filtro UMA vez: sem isto, limpar o chip (o estado
+  // some antes da URL) faria o valor ainda presente na URL voltar para o filtro.
+  const importedSlugRef = useRef(null);
   useEffect(() => {
-    if (!categoryFromUrl || String(categoryFromUrl).trim() === "") return;
+    if (!categoryFromUrl || String(categoryFromUrl).trim() === "") { importedSlugRef.current = null; return; }
     const slug = String(categoryFromUrl).trim();
-    const strip = () => {
-      setConsumedCategoryLink(slug);
-      navigate({
-        replace: true,
-        search: (prev) => {
-          const next = { ...prev };
-          delete next[FC.CATEGORY];
-          return next;
-        },
-      });
-    };
+    if (importedSlugRef.current === slug) return;
+    // O parâmetro FICA na URL (recarregar/colar o endereço reproduz a lista). Aqui só se marca o link como resolvido;
+    // o efeito de escrita abaixo troca nome por id e tira o que não existe no catálogo.
+    const consume = () => { importedSlugRef.current = slug; setConsumedCategoryLink(slug); };
+    // O próprio filtro escreveu este valor (ou ele já é o que está aplicado): nada a importar.
+    if (categorySlug(filter.cats) === slug) { consume(); return; }
 
     // O link profundo leva UMA categoria (nome ou id) ou VÁRIAS ids de tag separados por vírgula. Só separa quando TODAS as
     // partes são ids (um nome pode ter vírgula); parte que não está no catálogo é descartada: nada cru vai para o filtro.
@@ -2029,7 +2041,7 @@ function TransacoesPageBody({
         filter.setCats(parts);
       }
       setFiltersOpen(false);
-      strip();
+      consume();
       return;
     }
     if (shouldUseRealData) {
@@ -2037,15 +2049,17 @@ function TransacoesPageBody({
       const list = categoryTagsData.categories ?? [];
       if (list.length) {
         const hit = list.find((c) => c.id === slug) ?? list.find((c) => c.labelPt === slug);
+        // Um id que o catálogo não conhece (categoria apagada) não vira filtro cru: o link é ignorado e o parâmetro sai da URL.
+        if (!hit && isUuidString(slug)) { setFiltersOpen(false); consume(); return; }
         filter.setCats([hit ? hit.id : slug]);
         setFiltersOpen(false);
-        strip();
+        consume();
         return;
       }
     }
     filter.setCats([slug]);
     setFiltersOpen(false);
-    strip();
+    consume();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     categoryFromUrl,
@@ -2054,6 +2068,23 @@ function TransacoesPageBody({
     categoryTagsData.categories,
     navigate,
   ]);
+
+  /* Filtro → URL. Só reage a MUDANÇA DO FILTRO (não da URL): voltar no histórico não deve ser desfeito por aqui.
+     Enquanto o link ainda não foi aplicado (`categoryLinkPending`) nada é escrito — senão o link seria apagado antes de valer. */
+  const urlSearchRef = useRef(urlSearch);
+  urlSearchRef.current = urlSearch;
+  const catsSlug = categorySlug(filter.cats);
+  const accountsSlug = filter.accountSel.join(",");
+  useEffect(() => {
+    if (categoryLinkPending) return;
+    const state = {
+      cats: filter.cats, period: filter.period, customFrom: filter.customFrom, customTo: filter.customTo,
+      type: filter.type, settlement: filter.settlement, accountSel: filter.accountSel,
+    };
+    if (!nextSearchForFilters(urlSearchRef.current ?? {}, state)) return;
+    navigate({ replace: true, search: (prev) => nextSearchForFilters(prev ?? {}, state) ?? prev });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [catsSlug, filter.period, filter.customFrom, filter.customTo, filter.type, filter.settlement, accountsSlug, categoryLinkPending]);
 
   // Period presets
   const TODAY = new Date();
@@ -4209,7 +4240,11 @@ function TransacoesPageBody({
     const list = nativeTop ? listScrollRef.current : null;
     const row = titleRowRef.current;
     if (!list || !row) return undefined;
-    const slide = () => { row.style.transform = `translateY(${-Math.min(list.scrollTop, TITLE_SLIDE_PX)}px)`; };
+    const slide = () => {
+      const s = Math.min(list.scrollTop, TITLE_SLIDE_PX);
+      row.style.transform = `translateY(${-s}px)`;
+      row.style.marginBottom = `${-Math.min(s, TITLE_COLLAPSE_PX)}px`;
+    };
     list.addEventListener("scroll", slide, { passive: true });
     slide();
     // Deixou de ser celular (ou a lista trocou): o ouvinte sai e o título volta ao lugar, para não subir no computador
@@ -4217,6 +4252,7 @@ function TransacoesPageBody({
     return () => {
       list.removeEventListener("scroll", slide);
       row.style.transform = "";
+      row.style.marginBottom = "";
     };
   });
   useMobileMenu(nativeTop ? [
@@ -4642,7 +4678,7 @@ function TransacoesPageBody({
                  região que rola) e o puxador continua reduzindo o sheet no
                  arrasto para baixo. */
               maxHeight: snapFull ? "100dvh" : "72dvh",
-              paddingTop: snapFull ? "env(safe-area-inset-top, 0px)" : 0,
+              paddingTop: snapFull ? SAFE_TOP : 0,
               transition: "max-height 0.38s cubic-bezier(0.32,0.72,0,1), border-radius 0.2s ease",
               display:"flex", flexDirection:"column",
               animation: sheetClosing

@@ -137,10 +137,11 @@ describe("<BottomSheet> reduced motion", () => {
 });
 
 describe("<BottomSheet> sizes", () => {
-  it("tall fills the screen minus the 47 px top of the device (P8)", () => {
+  it("tall fills the screen minus the device top inset and a small gap (no 47 px floor)", () => {
     const { sheet } = setup({ tall: true });
     expect(sheet.style.height).toContain("100dvh");
-    expect(sheet.style.height).toContain("47px");
+    expect(sheet.style.height).toContain("safe-area-inset-top");
+    expect(sheet.style.height).not.toContain("47px");
   });
   it("not tall keeps max 85dvh", () => {
     const { sheet } = setup();

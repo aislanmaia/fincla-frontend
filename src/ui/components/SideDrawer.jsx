@@ -5,6 +5,7 @@ import { X } from "lucide-react";
 import { useFocusTrap } from "./useFocusTrap.js";
 import { T } from "../tokens";
 import { G } from "../typography";
+import { SAFE_TOP } from "../layouts/safeArea.js";
 
 /**
  * Painel lateral à direita, sobre a tela, sem tirar a pessoa dela.
@@ -190,7 +191,7 @@ export function SideDrawer({
               alignItems: "center",
               gap: 12,
               padding: "16px 20px",
-              ...(fullScreen ? { paddingTop: "calc(16px + env(safe-area-inset-top, 0px))" } : {}),
+              ...(fullScreen ? { paddingTop: `calc(16px + ${SAFE_TOP})` } : {}),
               borderBottom: `1px solid ${T.border}`,
               flex: "none",
             }}

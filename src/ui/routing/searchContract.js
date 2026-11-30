@@ -40,6 +40,9 @@ export const FC = {
   LEDGER_KIND: "fc_kind", // "one_off" | "installment" | "recurring" | "refund"
 };
 
+/** Valores de `new` (sem prefixo `fc_`): o que o diálogo controlado pela URL deve abrir. `budget` leva `fc_category` (a categoria). */
+export const NEW_VALUE = { CARD: "card", BUDGET: "budget" };
+
 /** `true` só para `YYYY-MM-DD` que existe no calendário (rejeita 2026-02-31, 2026-13-01). */
 export function isRealYmd(value) {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -92,7 +95,7 @@ export function editTransactionSearch(previous, transactionId) {
  * Preserva chaves de auth (`invite_token`, …) e `fc_*` não listados aqui (futuro).
  * @param {Record<string, unknown>} previous — search já validado (saída Zod)
  * @param {string} _targetSegment — segmento destino (reservado p. políticas por rota)
- * @param {Record<string, unknown>} opts — `filterCat` (fc_category), `autoOpenAdd` (fc_add em /budgets, /cards, /goals), `autoOpenModal`+`autoTipo` (simulação: fc_sim_open + fc_sim_item), `cenarioId` (estado React)
+ * @param {Record<string, unknown>} opts — `filterCat` (fc_category), `autoOpenAdd` (fc_add em /cards, /goals), `newBudget` (`new=budget` + fc_category em /planning/budgets), `newCard` (`new=card` em /cards), `autoOpenModal`+`autoTipo` (simulação: fc_sim_open + fc_sim_item), `cenarioId` (estado React)
  */
 export function mergeNavSearch(previous, _targetSegment, opts = {}) {
   const next = { ...previous };
@@ -131,7 +134,9 @@ export function mergeNavSearch(previous, _targetSegment, opts = {}) {
     next[FC.TX_FROM] = opts.txFrom;
     next[FC.TX_TO] = opts.txTo;
   }
-  if (opts.newCard) next[FC.NEW_CARD] = "card";
+  if (opts.newCard) next[FC.NEW_CARD] = NEW_VALUE.CARD;
+  // `/planning/budgets?new=budget&fc_category=<id>`: abre o novo orçamento (ou a edição, se a categoria já tem um).
+  if (opts.newBudget) next[FC.NEW_CARD] = NEW_VALUE.BUDGET;
   if (opts.autoOpenAdd) {
     next[FC.ADD] = "1";
   }

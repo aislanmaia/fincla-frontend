@@ -147,7 +147,8 @@ describe("Visão Geral no celular — alvos de toque de 44 px", () => {
     const names = ["Abrir ritmo", "Ver todas", "Detalhes", "O que é a marca na barra", "Ver recorrências", "Ver mais"];
     const small = smallTouchTargets(view.container).filter((n) => names.some((name) => n.startsWith(name)));
     expect(small).toEqual([]);
-    for (const name of names.slice(0, 4)) expect(screen.getByRole("button", { name })).toBeTruthy();
+    // "Ver todas" é um link (abre os Lançamentos do período, aceita Ctrl/Cmd+clique); os outros são botões.
+    for (const name of names.slice(0, 4)) expect(screen.getByRole(name === "Ver todas" ? "link" : "button", { name })).toBeTruthy();
     // O link do rodapé dos próximos 14 dias ("Ver recorrências" ou "Ver mais N") também é conferido.
     expect(within(screen.getByTestId("upcoming-14-days")).getAllByRole("button").map((b) => b.style.minHeight)).toEqual(["44px"]);
   });
