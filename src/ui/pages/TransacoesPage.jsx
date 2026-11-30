@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DESKTOP_CHROME_HEIGHT } from "../layouts/mainScroll.js";
+import { SAFE_TOP } from "../layouts/safeArea.js";
 import { useNavigate, useRouterState, useSearch } from "@tanstack/react-router";
 import { FC } from "../routing/searchContract.js";
 import {
@@ -4642,7 +4643,7 @@ function TransacoesPageBody({
                  região que rola) e o puxador continua reduzindo o sheet no
                  arrasto para baixo. */
               maxHeight: snapFull ? "100dvh" : "72dvh",
-              paddingTop: snapFull ? "env(safe-area-inset-top, 0px)" : 0,
+              paddingTop: snapFull ? SAFE_TOP : 0,
               transition: "max-height 0.38s cubic-bezier(0.32,0.72,0,1), border-radius 0.2s ease",
               display:"flex", flexDirection:"column",
               animation: sheetClosing

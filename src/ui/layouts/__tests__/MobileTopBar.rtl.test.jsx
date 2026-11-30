@@ -32,10 +32,12 @@ describe("<MobileTopBar> main screen", () => {
     expect(bar()).toHaveAttribute("data-compact", "false");
   });
 
-  it("reserves the 47 px of the device above the bar", () => {
+  it("reserves only the device-reported inset above the bar (no 47 px floor)", () => {
     render(<MobileTopBar config={{ kind: "main", title: "Início" }} scrollEl={scroller(100)} />);
     // O jsdom descarta `max()`/`env()`; a medida vale no navegador (conferida na captura).
-    expect(TOP_SAFE_AREA).toBe("max(47px, env(safe-area-inset-top, 0px))");
+    expect(TOP_SAFE_AREA).toBe("env(safe-area-inset-top, 0px)");
+    expect(TOP_SAFE_AREA).not.toMatch(/47|max\(/);
+    expect(screen.getByTestId("mobile-top-bar").style.top).toBe("0px");
     expect(screen.getByTestId("mobile-top-bar-safe")).toBeInTheDocument();
   });
 

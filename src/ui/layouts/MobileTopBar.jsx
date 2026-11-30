@@ -3,9 +3,10 @@ import { ChevronLeft } from "lucide-react";
 
 import { T } from "../tokens";
 import { G } from "../typography";
+import { SAFE_TOP } from "./safeArea.js";
 
-/** Topo do aparelho que fica livre (final-decisoes 12); em aparelho com entalhe vale o maior. */
-export const TOP_SAFE_AREA = "max(47px, env(safe-area-inset-top, 0px))";
+/** Só o que o aparelho informa (0 no navegador, o entalhe no app instalado); ver `safeArea.js`. */
+export const TOP_SAFE_AREA = SAFE_TOP;
 export const TOP_BAR_ROW = 44;
 /** Rolagem a partir da qual o título grande da tela "virou" a barra compacta. */
 export const COMPACT_AFTER_PX = 40;
@@ -56,7 +57,7 @@ function MenuButton({ actions }) {
 }
 
 /**
- * Topo do celular (final-topo-celular): os 47 px do aparelho livres e, abaixo, a barra de 44 px.
+ * Topo do celular (final-topo-celular): a barra de 44 px colada no topo da tela (abaixo só da área segura que o aparelho informar, 0 no navegador).
  * - tela principal: a barra só aparece ao rolar (o título grande de 34 px é o da própria tela), com o título
  *   de 17 px centralizado, fundo translúcido e linha fina; tocar nela volta ao topo;
  * - tela de dentro: barra desde o início, "‹ <tela de cima>" (44×44), título no centro e "⋯" com as ações;
