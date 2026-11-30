@@ -15,11 +15,18 @@ import { readShape, writeShape } from "./dashboardShape.js";
 import { useSkeletonGate } from "./useSkeletonGate.js";
 import { useSectionHeight } from "./useSectionHeight.jsx";
 import { touchHeight } from "./touchTarget.js";
+import { transactionsHref, transactionsNavForRange } from "./overviewAlertsView.js";
 
 const MUTED = "#646E7C";
 
 /** Quantas categorias o card mostra; o resto fica em "Detalhes". */
 const CARD_ROWS = 5;
+
+/** Folga do alvo da linha-link (hover e toque): a margem negativa devolve o espaço. */
+const HIT_Y = 6;
+const HIT_X = 8;
+
+const DETAILS_SUBTITLE = "Toque numa categoria para ver os lançamentos";
 
 /** Soma das categorias com número, ou `null` se alguma não tem (ausência nunca vira zero) ou as moedas diferem. */
 function sumCategories(categories) {
@@ -68,18 +75,26 @@ function CategoryRowSkeleton() {
   );
 }
 
-function CategoryRow({ c, share, limit, fmtRowAbs }) {
+/** Clique normal navega pelo app; com Ctrl/Cmd/Shift, botão do meio ou alvo próprio, o navegador abre a nova aba. */
+function isPlainClick(ev) {
+  return ev.button === 0 && !ev.ctrlKey && !ev.metaKey && !ev.shiftKey && !ev.altKey;
+}
+
+function CategoryRow({ c, share, limit, fmtRowAbs, range, periodPhrase, isMobile, onOpen }) {
   const pct = share != null ? Math.round(share * 100) : null;
   // Limite só para linha com número, na mesma moeda do orçamento.
   const showLimit = Boolean(limit) && c.value != null && (c.currency == null || limit.currency == null || c.currency === limit.currency);
-  return (
-    <div data-testid="where-row" style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+  const valueText = c.value == null && c.byCurrency ? fmtTotals(c.byCurrency, fmtRowAbs) : fmtRowAbs(c.value, c.currency);
+  const shareText = showLimit ? `de ${fmtRowAbs(limit.amount, limit.currency ?? c.currency)}` : pct != null ? `${pct}%` : null;
+  const linkOpts = c.tagId && onOpen ? transactionsNavForRange(range, c.tagId) : null;
+  const content = (
+    <>
       <div style={{ ...G, display: "flex", justifyContent: "space-between", gap: 8, fontSize: 14, color: T.ink }}>
         <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span>
         {" "}
         <span style={{ ...MONEY, textAlign: "right", whiteSpace: "nowrap", flex: "none" }}>
           <b style={{ fontWeight: 700 }}>
-            {c.value == null && c.byCurrency ? fmtTotals(c.byCurrency, fmtRowAbs) : fmtRowAbs(c.value, c.currency)}
+            {valueText}
           </b>
           {showLimit ? (
             <span style={{ color: MUTED }}> de {fmtRowAbs(limit.amount, limit.currency ?? c.currency)}</span>
@@ -93,7 +108,27 @@ function CategoryRow({ c, share, limit, fmtRowAbs }) {
           <div data-testid="where-bar" style={{ width: `${Math.max(share * 100, 2)}%`, height: 8, borderRadius: 999, background: c.color }} />
         )}
       </div>
-    </div>
+    </>
+  );
+  if (!linkOpts) {
+    return <div data-testid="where-row" style={{ display: "flex", flexDirection: "column", gap: 6 }}>{content}</div>;
+  }
+  // A caixa cresce 6 px por lado (hover e alvo de toque) e a margem negativa devolve o espaço: a medida visual não muda.
+  return (
+    <a
+      data-testid="where-row"
+      className="fincla-press"
+      href={transactionsHref(linkOpts)}
+      aria-label={`${[c.name, valueText, shareText].filter(Boolean).join(", ")}${periodPhrase ? ` — ver lançamentos em ${periodPhrase}` : " — ver lançamentos"}`}
+      onClick={(ev) => {
+        if (!isPlainClick(ev)) return;
+        ev.preventDefault();
+        onOpen(linkOpts);
+      }}
+      style={{ display: "flex", flexDirection: "column", justifyContent: "center", gap: 6, boxSizing: "border-box", padding: `${HIT_Y}px ${HIT_X}px`, margin: `-${HIT_Y}px -${HIT_X}px`, color: "inherit", textDecoration: "none", cursor: "pointer", ...(isMobile ? { minHeight: 44 } : null) }}
+    >
+      {content}
+    </a>
   );
 }
 
@@ -117,14 +152,31 @@ export function WhereItWentSection({ vm }) {
   const total = useMemo(() => sumCategories(categoryData), [categoryData]);
   const shareOf = (c) => (total && total.value > 0 && c.value != null ? c.value / total.value : null);
   const limitOf = (c) => (currentMonth && c.tagId ? limits.get(String(c.tagId)) ?? null : null);
-  const renderRows = (list) =>
+  // O link leva o período que a tela mostra (o intervalo dos dados exibidos), nunca o "hoje".
+  const periodPhrase = (vm.kpiPeriodPhrase ?? vm.periodBadge ?? "").toLowerCase();
+  const openCategory = (opts, closeDetails) => {
+    vm.onNav?.("transactions", opts);
+    if (closeDetails) setDetailsOpen(false);
+  };
+  const renderRows = (list, closeDetails = false) =>
     list.map((c) => (
-      <CategoryRow key={c.tagId || c.name} c={c} share={shareOf(c)} limit={limitOf(c)} fmtRowAbs={fmtRowAbs} />
+      <CategoryRow
+        key={c.tagId || c.name}
+        c={c}
+        share={shareOf(c)}
+        limit={limitOf(c)}
+        fmtRowAbs={fmtRowAbs}
+        range={appliedRange}
+        periodPhrase={periodPhrase}
+        isMobile={isMobile}
+        onOpen={(opts) => openCategory(opts, closeDetails)}
+      />
     ));
   const Details = isMobile ? BottomSheet : SideDrawer;
+  // Mesmo padrão da gaveta de Avisos: cartão de 460 px no computador, folha "native" no celular.
   const detailsProps = isMobile
-    ? { testIdPrefix: "where-details" }
-    : { testId: "where-details", width: 460 };
+    ? { testIdPrefix: "where-details", trapFocus: true, panel: true, native: true, subtitle: DETAILS_SUBTITLE }
+    : { testId: "where-details", width: 460, appearance: "panel", subtitle: DETAILS_SUBTITLE };
 
   const whenLabel = isSingleCalendarMonth(appliedRange) ? "no mês" : "no período";
   // Sem total único: as moedas lado a lado, nunca a soma só da base nem um zero.
@@ -188,11 +240,11 @@ export function WhereItWentSection({ vm }) {
       <ConversionReceipt testId="where-receipt" text={receipt} />
       {detailsOpen && (
         <Details title="Para onde foi" onClose={() => setDetailsOpen(false)} {...detailsProps}>
-          <div style={{ padding: isMobile ? "4px 16px 16px" : 20, display: "flex", flexDirection: "column", gap: 14 }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: 14 }}>
             {totalLabel && (
               <div data-testid="where-details-total" style={{ ...MONEY, fontSize: 13, color: "#4B5563" }}>{totalLabel}</div>
             )}
-            {renderRows(categoryData)}
+            {renderRows(categoryData, true)}
             <ConversionReceipt testId="where-details-receipt" text={receipt} />
           </div>
         </Details>

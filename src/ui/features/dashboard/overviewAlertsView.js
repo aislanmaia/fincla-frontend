@@ -1,4 +1,5 @@
 import { fmtAbs, fmtSgn } from "../../formatters.js";
+import { mergeNavSearch } from "../../routing/searchContract.js";
 import { invoiceAlerts } from "./invoicesView.js";
 import { consolidationReceipt } from "../accounts/accountMeta.js";
 import { filterConsolidation } from "./periodMoney.js";
@@ -271,9 +272,20 @@ export function actionLineId(action, { alerts = null, dueInvoice = null } = {}) 
   }
 }
 
-/** Opções do `onNav("transactions", …)`: categoria (por id) e o período do aviso. */
+/** Opções do `onNav("transactions", …)`: categoria (por id) e um intervalo `{ start, end }` (YYYY-MM-DD). */
+export function transactionsNavForRange(range, categoryTagId) {
+  return { filterCat: categoryTagId, txFrom: range?.start, txTo: range?.end };
+}
+
+/** O mesmo, com o período do aviso (a resposta de avisos traz `period_start`/`period_end`). */
 export function transactionsNavOpts(response, categoryTagId) {
-  return { filterCat: categoryTagId, txFrom: response.period_start, txTo: response.period_end };
+  return transactionsNavForRange({ start: response.period_start, end: response.period_end }, categoryTagId);
+}
+
+/** Endereço real dos Lançamentos para essas opções (um `<a href>` abre em nova aba); as regras são as do clique. */
+export function transactionsHref(opts) {
+  const query = new URLSearchParams(mergeNavSearch({}, "transactions", opts)).toString();
+  return query ? `/transactions?${query}` : "/transactions";
 }
 
 /** "2 pontos em dia: resultado e 6 categorias": UMA linha para todo o "Em dia" do card. */

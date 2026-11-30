@@ -33,8 +33,13 @@ import { G } from "../typography";
  * `appearance="card"` é a gaveta de cartão da prancha de avisos: borda, cantos de 16 px à esquerda, sombra, título
  * de 20 px com `subtitle` logo abaixo e o ✕ num quadrado de 40 px com borda. `hideHeader` tira o topo (o detalhe
  * traz o próprio "‹ Avisos"); o diálogo segue com nome pelo `ariaLabel`.
+ *
+ * `appearance="panel"` é o casco do painel de Nova transação (só a APARÊNCIA; o movimento é o do `SideDrawer`, rápido):
+ * altura toda, sem cantos arredondados, só a borda esquerda, sombra `T.dark`, fundo escurecido azulado (0.18), topo de
+ * 50 px com a linha embaixo, título de 16 px/800 com `subtitle` logo abaixo e o ✕ de 16 px sem caixa.
  */
 const EXIT_MS = 200;
+const PANEL_SCRIM = "rgba(15,23,35,0.18)";
 
 export function SideDrawer({
   title,
@@ -95,6 +100,7 @@ export function SideDrawer({
   }, [view]);
 
   const card = appearance === "card";
+  const panel = appearance === "panel";
 
   return createPortal(
     <div
@@ -106,7 +112,7 @@ export function SideDrawer({
         position: "fixed",
         inset: 0,
         zIndex: 60,
-        background: "rgba(15,15,13,.35)",
+        background: panel ? PANEL_SCRIM : "rgba(15,15,13,.35)",
         display: "flex",
         justifyContent: "flex-end",
         alignItems: "stretch",
@@ -128,7 +134,8 @@ export function SideDrawer({
           width: fullScreen ? "100%" : typeof width === "number" ? `min(100%, ${width}px)` : width,
           height: "100%",
           boxSizing: "border-box",
-          boxShadow: fullScreen ? "none" : card ? "0 16px 48px rgba(0,0,0,0.10)" : T.lg,
+          boxShadow: fullScreen ? "none" : panel ? T.dark : card ? "0 16px 48px rgba(0,0,0,0.10)" : T.lg,
+          ...(panel ? { borderLeft: `1px solid ${T.border}` } : {}),
           ...(card ? { border: `1px solid ${T.border}`, borderRadius: "16px 0 0 16px", overflow: "hidden" } : {}),
           display: "flex",
           flexDirection: "column",
@@ -138,7 +145,25 @@ export function SideDrawer({
           pointerEvents: closing ? "none" : undefined,
         }}
       >
-        {hideHeader ? null : card ? (
+        {hideHeader ? null : panel ? (
+          <div
+            data-testid={`${testId}-header`}
+            style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 50, padding: "0 0 0 20px", borderBottom: `1px solid ${T.border}`, flex: "none", boxSizing: "border-box" }}
+          >
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <h2 style={{ ...G, margin: 0, fontSize: 16, fontWeight: 800, color: T.ink }}>{title}</h2>
+              {subtitle ? <span style={{ ...G, display: "block", fontSize: 12, lineHeight: "15px", color: T.inkLight }}>{subtitle}</span> : null}
+            </div>
+            <button
+              type="button"
+              aria-label={closeLabel}
+              onClick={requestClose}
+              style={{ alignSelf: "stretch", flex: "none", border: 0, background: "none", cursor: "pointer", color: T.inkLight, display: "flex", alignItems: "flex-start", padding: "14px 16px 0" }}
+            >
+              <CloseIcon size={16} />
+            </button>
+          </div>
+        ) : card ? (
           <div
             data-testid={`${testId}-header`}
             style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "24px 28px 0", flex: "none" }}
@@ -185,7 +210,7 @@ export function SideDrawer({
           ref={bodyRef}
           data-testid={`${testId}-body`}
           className="fincla-scroll"
-          style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", padding: card ? (hideHeader ? "24px 28px" : "18px 28px 24px") : 20 }}
+          style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", padding: panel ? (hideHeader ? 20 : "18px 20px") : card ? (hideHeader ? "24px 28px" : "18px 28px 24px") : 20 }}
         >
           {children}
         </div>

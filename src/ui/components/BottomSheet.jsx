@@ -12,6 +12,8 @@ const SHEET_EASE = "cubic-bezier(0.32,0.72,0,1)";
 export const SHEET_TOP_GAP = 47;
 const SHEET_TALL_HEIGHT = `calc(100dvh - ${SHEET_TOP_GAP}px)`;
 const SHEET_RESIZE_MS = 300;
+/** Sombra do casco de Nova transação no celular (`panel`). */
+const PANEL_SHADOW = "0 -2px 0 rgba(0,0,0,0.05), 0 -8px 32px rgba(0,0,0,0.14), 0 -24px 80px rgba(0,0,0,0.08)";
 /** Soltar com velocidade média acima disto (px/ms) e passando de 16 px dispensa, mesmo curto. */
 const FLICK_VELOCITY = 0.11;
 const DRAG_NO_START = "[data-no-drag], button, a, input, select, textarea";
@@ -67,6 +69,12 @@ export function BottomSheet({
    * ex.: o detalhe de um aviso, "‹ Avisos | Aviso"), sem puxador e com linha fina embaixo.
    */
   back = null,
+  /**
+   * `true` (com `native`) = o casco do painel de Nova transação no celular, só na APARÊNCIA (o movimento é o da folha):
+   * cantos de 24 px, alça 36×4, fundo azulado 0.5, topo com linha embaixo, título 16/800 à esquerda (com `subtitle`
+   * sob ele) e o ✕ numa caixa cinza de 30 px. O botão "‹ voltar" do `back` fica à esquerda do título.
+   */
+  panel = false,
 }) {
   const dismissibleRef = useRef(dismissible);
   dismissibleRef.current = dismissible;
@@ -247,15 +255,40 @@ export function BottomSheet({
   return createPortal(
     <div style={{ position: "fixed", inset: 0, zIndex: 60, display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
       <div ref={backdropRef} className="fincla-sheet-backdrop" data-testid={`${testIdPrefix}-backdrop`} aria-hidden="true" onClick={() => { if (backdropDismissible) requestClose(); }}
-        style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.45)", animation: closing === "animated" ? `backdropOut ${SHEET_SLIDE_MS}ms ${SHEET_EASE} both` : closing ? "none" : "backdropIn 0.22s ease-out both" }} />
+        style={{ position: "absolute", inset: 0, background: panel ? "rgba(15,23,35,0.5)" : "rgba(0,0,0,0.45)", animation: closing === "animated" ? `backdropOut ${SHEET_SLIDE_MS}ms ${SHEET_EASE} both` : closing ? "none" : "backdropIn 0.22s ease-out both" }} />
       {/* Entra e sai SÓLIDA pela borda (sem fade): `finclaSheetIn/Out` são exclusivos da primitiva. */}
       <div ref={sheetRef} className="fincla-sheet" role="dialog" aria-modal="true" aria-label={ariaLabel} data-closing={closing ?? ""}
-        style={{ position: "relative", background: T.surface, borderRadius: native ? "20px 20px 0 0" : "24px 24px 0 0", maxHeight: tall ? "none" : "85dvh", ...(heightValue ? { height: heightValue } : {}), display: "flex", flexDirection: "column",
+        style={{ position: "relative", background: T.surface, borderRadius: native && !panel ? "20px 20px 0 0" : "24px 24px 0 0", maxHeight: tall ? "none" : "85dvh", ...(heightValue ? { height: heightValue } : {}), display: "flex", flexDirection: "column",
           animation: closing === "animated" ? `finclaSheetOut ${SHEET_SLIDE_MS}ms ${SHEET_EASE} both` : closing ? "none" : `finclaSheetIn 0.5s ${SHEET_EASE} backwards`,
-          boxShadow: T.sheet }}>
+          boxShadow: panel ? PANEL_SHADOW : T.sheet }}>
         {/* Área de arrasto: o puxador E a faixa do título (menos os botões). */}
         <div data-testid={`${testIdPrefix}-drag-zone`} onTouchStart={onDragStart} style={{ touchAction: "none", cursor: "grab", flex: "none" }}>
-          {back && native ? <div style={{ height: 8 }} /> : (
+          {panel ? (
+            <>
+              <div data-testid={`${testIdPrefix}-handle`} aria-hidden="true" style={{ display: "flex", justifyContent: "center", padding: "10px 0 4px" }}>
+                <div style={{ width: 36, height: 4, borderRadius: 99, background: T.inkFaint }} />
+              </div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 20px 12px", borderBottom: `1px solid ${T.border}` }}>
+                {back ? (
+                  <button type="button" onClick={back.onClick}
+                    style={{ ...G, display: "inline-flex", alignItems: "center", gap: 4, minWidth: 44, height: 44, margin: "-7px 0", padding: "0 8px 0 0", border: "none", background: "transparent", cursor: "pointer", fontSize: 15, fontWeight: 600, color: T.ink }}>
+                    <ChevronLeft size={20} aria-hidden="true" />{back.label}
+                  </button>
+                ) : null}
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <h2 style={{ ...G, margin: 0, fontSize: 16, fontWeight: 800, color: T.ink }}>{title}</h2>
+                  {subtitle ? <div style={{ ...G, fontSize: 12, lineHeight: "15px", color: T.inkLight }}>{subtitle}</div> : null}
+                </div>
+                {/* Visual de 30×30 (igual à Nova transação); o toque vale 44×44 (a margem negativa devolve o espaço). */}
+                <button type="button" aria-label={closeLabel} onClick={requestClose} data-testid={`${testIdPrefix}-close`}
+                  style={{ width: 44, height: 44, margin: -7, padding: 0, border: "none", background: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>
+                  <span style={{ background: T.grayLight, borderRadius: 9, padding: 7, display: "flex" }}>
+                    <X size={16} color={T.inkMid} />
+                  </span>
+                </button>
+              </div>
+            </>
+          ) : back && native ? <div style={{ height: 8 }} /> : (
             <div data-testid={`${testIdPrefix}-handle`} aria-hidden="true"
               style={{ padding: native ? "10px 0 0" : "12px 0 6px", display: "flex", justifyContent: "center" }}>
               {native
@@ -263,7 +296,7 @@ export function BottomSheet({
                 : <div style={{ width: 36, height: 4, borderRadius: 99, background: "rgba(0,0,0,0.18)" }} />}
             </div>
           )}
-          {native ? (
+          {panel ? null : native ? (
             <>
               <div style={{ display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", margin: "0 8px", ...(back ? { borderBottom: `1px solid ${T.border}`, paddingBottom: 4 } : {}) }}>
                 {back ? (
@@ -292,7 +325,7 @@ export function BottomSheet({
             </div>
           )}
         </div>
-        <div ref={bodyRef} className="fincla-scroll" style={{ overflowY: "auto", minHeight: 0, flex: 1, display: native ? "flex" : "block", flexDirection: "column", padding: native ? `${back ? 12 : 0}px 20px 0` : "8px 18px", paddingBottom: native ? "calc(28px + env(safe-area-inset-bottom, 0px))" : "calc(16px + env(safe-area-inset-bottom, 0px))", overscrollBehavior: "contain" }}>
+        <div ref={bodyRef} className="fincla-scroll" style={{ overflowY: "auto", minHeight: 0, flex: 1, display: native ? "flex" : "block", flexDirection: "column", padding: panel ? "18px 20px 0" : native ? `${back ? 12 : 0}px 20px 0` : "8px 18px", paddingBottom: native ? "calc(28px + env(safe-area-inset-bottom, 0px))" : "calc(16px + env(safe-area-inset-bottom, 0px))", overscrollBehavior: "contain" }}>
           {children}
         </div>
         {footer ? (
