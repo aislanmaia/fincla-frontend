@@ -22,7 +22,7 @@ describe("AlertsDrawer on the phone", () => {
     open();
     const sheet = screen.getByRole("dialog", { name: "Avisos de novembro" });
     expect(within(sheet).getByRole("heading", { name: "Avisos de novembro" }).style.fontWeight).toBe("800");
-    expect(within(sheet).getByRole("button", { name: "Fechar" }).style.borderRadius).toBe("9px");
+    expect(within(sheet).getByRole("button", { name: "Fechar" }).firstElementChild.style.borderRadius).toBe("9px");
     const hints = within(sheet).getAllByText("Toque num aviso para ver o detalhe");
     expect(hints).toHaveLength(1);
     expect(hints[0].style.textAlign).toBe("");

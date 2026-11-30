@@ -84,6 +84,8 @@ function CategoryRow({ c, share, limit, fmtRowAbs, range, periodPhrase, isMobile
   const pct = share != null ? Math.round(share * 100) : null;
   // Limite só para linha com número, na mesma moeda do orçamento.
   const showLimit = Boolean(limit) && c.value != null && (c.currency == null || limit.currency == null || c.currency === limit.currency);
+  const valueText = c.value == null && c.byCurrency ? fmtTotals(c.byCurrency, fmtRowAbs) : fmtRowAbs(c.value, c.currency);
+  const shareText = showLimit ? `de ${fmtRowAbs(limit.amount, limit.currency ?? c.currency)}` : pct != null ? `${pct}%` : null;
   const linkOpts = c.tagId && onOpen ? transactionsNavForRange(range, c.tagId) : null;
   const content = (
     <>
@@ -92,7 +94,7 @@ function CategoryRow({ c, share, limit, fmtRowAbs, range, periodPhrase, isMobile
         {" "}
         <span style={{ ...MONEY, textAlign: "right", whiteSpace: "nowrap", flex: "none" }}>
           <b style={{ fontWeight: 700 }}>
-            {c.value == null && c.byCurrency ? fmtTotals(c.byCurrency, fmtRowAbs) : fmtRowAbs(c.value, c.currency)}
+            {valueText}
           </b>
           {showLimit ? (
             <span style={{ color: MUTED }}> de {fmtRowAbs(limit.amount, limit.currency ?? c.currency)}</span>
@@ -117,7 +119,7 @@ function CategoryRow({ c, share, limit, fmtRowAbs, range, periodPhrase, isMobile
       data-testid="where-row"
       className="fincla-press"
       href={transactionsHref(linkOpts)}
-      aria-label={`Ver lançamentos de ${c.name}${periodPhrase ? ` em ${periodPhrase}` : ""}`}
+      aria-label={`${[c.name, valueText, shareText].filter(Boolean).join(", ")}${periodPhrase ? ` — ver lançamentos em ${periodPhrase}` : " — ver lançamentos"}`}
       onClick={(ev) => {
         if (!isPlainClick(ev)) return;
         ev.preventDefault();
@@ -173,7 +175,7 @@ export function WhereItWentSection({ vm }) {
   const Details = isMobile ? BottomSheet : SideDrawer;
   // Mesmo padrão da gaveta de Avisos: cartão de 460 px no computador, folha "native" no celular.
   const detailsProps = isMobile
-    ? { testIdPrefix: "where-details", panel: true, native: true, subtitle: DETAILS_SUBTITLE }
+    ? { testIdPrefix: "where-details", trapFocus: true, panel: true, native: true, subtitle: DETAILS_SUBTITLE }
     : { testId: "where-details", width: 460, appearance: "panel", subtitle: DETAILS_SUBTITLE };
 
   const whenLabel = isSingleCalendarMonth(appliedRange) ? "no mês" : "no período";

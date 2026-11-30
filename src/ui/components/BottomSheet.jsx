@@ -279,9 +279,12 @@ export function BottomSheet({
                   <h2 style={{ ...G, margin: 0, fontSize: 16, fontWeight: 800, color: T.ink }}>{title}</h2>
                   {subtitle ? <div style={{ ...G, fontSize: 12, lineHeight: "15px", color: T.inkLight }}>{subtitle}</div> : null}
                 </div>
-                <button type="button" aria-label={closeLabel} onClick={requestClose}
-                  style={{ background: T.grayLight, border: "none", cursor: "pointer", padding: 7, borderRadius: 9, display: "flex", flex: "none" }}>
-                  <X size={16} color={T.inkMid} />
+                {/* Visual de 30×30 (igual à Nova transação); o toque vale 44×44 (a margem negativa devolve o espaço). */}
+                <button type="button" aria-label={closeLabel} onClick={requestClose} data-testid={`${testIdPrefix}-close`}
+                  style={{ width: 44, height: 44, margin: -7, padding: 0, border: "none", background: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>
+                  <span style={{ background: T.grayLight, borderRadius: 9, padding: 7, display: "flex" }}>
+                    <X size={16} color={T.inkMid} />
+                  </span>
                 </button>
               </div>
             </>

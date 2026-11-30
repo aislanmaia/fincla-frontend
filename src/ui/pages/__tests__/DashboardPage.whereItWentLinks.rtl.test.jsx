@@ -74,8 +74,9 @@ describe("Para onde foi: categorias clicáveis", () => {
     const row = linkOf(card, "Alimentação");
     expect(row.tagName).toBe("A");
     expect(row).toHaveAttribute("href", "/transactions?fc_category=c-alim&fc_from=2026-04-01&fc_to=2026-04-30");
-    expect(row).toHaveAttribute("aria-label", "Ver lançamentos de Alimentação em abril de 2026");
-    fireEvent.click(row);
+    expect(row).toHaveAttribute("aria-label", "Alimentação, R$ 333,10, 73% — ver lançamentos em abril de 2026");
+    // clique normal: o app navega (onNav) e o navegador NÃO segue o href (preventDefault → fireEvent devolve false)
+    expect(fireEvent.click(row)).toBe(false);
     expect(onNav).toHaveBeenCalledTimes(1);
     expect(onNav).toHaveBeenCalledWith("transactions", { filterCat: "c-alim", txFrom: "2026-04-01", txTo: "2026-04-30" });
   });
@@ -95,7 +96,8 @@ describe("Para onde foi: categorias clicáveis", () => {
     serve({ categories: CATEGORIES });
     const onNav = vi.fn();
     const card = await renderDash(onNav);
-    fireEvent.click(linkOf(card, "Alimentação"), { ctrlKey: true });
+    // sem preventDefault: o navegador abre a nova aba pelo href
+    expect(fireEvent.click(linkOf(card, "Alimentação"), { ctrlKey: true })).toBe(true);
     expect(onNav).not.toHaveBeenCalled();
   });
 
@@ -146,6 +148,33 @@ describe("Para onde foi: a gaveta e a folha seguem o padrão dos Avisos", () => 
     expect(screen.getByText("Toque numa categoria para ver os lançamentos")).toBeInTheDocument();
     const dialog = within(sheet.parentElement).getByRole("dialog");
     expect(dialog.style.borderRadius).toBe("24px 24px 0 0");
-    expect(within(dialog).getByRole("button", { name: "Fechar" }).style.borderRadius).toBe("9px");
+    const close = within(dialog).getByRole("button", { name: "Fechar" });
+    // visual 30×30 (7 + 16 + 7, raio 9), toque 44×44
+    expect(close.style.width).toBe("44px");
+    expect(close.style.height).toBe("44px");
+    expect(close.firstElementChild.style.borderRadius).toBe("9px");
+    expect(close.firstElementChild.style.padding).toBe("7px");
+  });
+
+  it("celular: ao abrir o detalhe o foco entra na folha e o Tab não sai dela", async () => {
+    // jsdom não calcula layout: sem isto o laço do Tab não enxerga nenhum controle
+    const desc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "offsetParent");
+    Object.defineProperty(HTMLElement.prototype, "offsetParent", { configurable: true, get() { return this.parentNode; } });
+    try {
+      serve({ categories: CATEGORIES });
+      const card = await renderDash(vi.fn(), true);
+      fireEvent.click(within(card).getByRole("button", { name: "Detalhes" }));
+      const backdrop = await screen.findByTestId("where-details-backdrop");
+      const dialog = within(backdrop.parentElement).getByRole("dialog");
+      await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+      const focusables = [...dialog.querySelectorAll("a[href], button")];
+      const last = focusables[focusables.length - 1];
+      last.focus();
+      fireEvent.keyDown(last, { key: "Tab" });
+      expect(document.activeElement).toBe(focusables[0]);
+      expect(dialog.contains(document.activeElement)).toBe(true);
+    } finally {
+      if (desc) Object.defineProperty(HTMLElement.prototype, "offsetParent", desc); else delete HTMLElement.prototype.offsetParent;
+    }
   });
 });
