@@ -1,16 +1,11 @@
 import { configure } from "@testing-library/react";
 import "@testing-library/jest-dom/vitest";
 import { afterEach } from "vitest";
+import { clearDashboardCache } from "../ui/features/dashboard/dashboardCache.js";
 import { clearSkeletonMemory } from "../ui/features/dashboard/useSkeletonGate.js";
 
-/* O cache "ao voltar" da Visão Geral é de módulo: sem zerar, um teste herdaria os dados do anterior.
- *
- * O import é DINÂMICO de propósito: `dashboardCache` importa `api/creditCards` (que importa `api/client`), e um import
- * estático aqui roda ANTES do `vi.mock("…/api/client")` de cada arquivo de teste — o módulo da API ficava guardado
- * com o axios REAL e o mock do teste não o alcançava ("Network Error" em NovaTransacaoModal.rtl.test.jsx). Importando
- * no `afterEach`, o módulo já nasce sob os mocks do arquivo. */
-afterEach(async () => {
-  const { clearDashboardCache } = await import("../ui/features/dashboard/dashboardCache.js");
+/* O cache "ao voltar" da Visão Geral é de módulo: sem zerar, um teste herdaria os dados do anterior. */
+afterEach(() => {
   clearDashboardCache();
   clearSkeletonMemory();
 });

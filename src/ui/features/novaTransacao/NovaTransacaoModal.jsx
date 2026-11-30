@@ -3445,7 +3445,7 @@ export const NovaTransacaoModal = ({
                         transition:"border-color 0.15s" }}
                       onFocus={e=>e.target.style.borderColor=T.blue}
                       onBlur={e=>e.target.style.borderColor=T.border}/>
-                    <div data-testid="quick-card-last4-brand-row" style={{ display:"grid", gridTemplateColumns:"minmax(0, 1.4fr) minmax(0, 1fr)", gap:8 }}>
+                    <div data-testid="quick-card-last4-brand-row" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(min(100%, 130px), 1fr))", gap:8 }}>
                       <input value={quickAddCardLast4}
                         onChange={e=>setQuickAddCardLast4(e.target.value.replace(/\D/g, "").slice(0,4))}
                         placeholder="4 últimos dígitos" maxLength={4} disabled={quickAddCardSaving}
@@ -3454,7 +3454,7 @@ export const NovaTransacaoModal = ({
                           transition:"border-color 0.15s" }}
                         onFocus={e=>e.target.style.borderColor=T.blue}
                         onBlur={e=>e.target.style.borderColor=T.border}/>
-                      <select value={quickAddCardBrand} onChange={e=>setQuickAddCardBrand(e.target.value)}
+                      <select title={quickAddCardBrand} value={quickAddCardBrand} onChange={e=>setQuickAddCardBrand(e.target.value)}
                         disabled={quickAddCardSaving}
                         style={{ ...G, minWidth:0, width:"100%", boxSizing:"border-box", padding:"8px 6px", borderRadius:8, border:`1px solid ${T.border}`,
                           fontSize:12, color:T.ink, outline:"none", background:T.surface, cursor:"pointer" }}>
