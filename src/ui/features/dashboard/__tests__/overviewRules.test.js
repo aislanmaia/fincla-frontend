@@ -175,6 +175,13 @@ describe("pickStatement — a primeira linha da tabela que se aplica", () => {
     expect(text(st)).not.toMatch(/faltam|0 dias/);
   });
 
+  it("sem a contagem de dias (null/undefined): a frase não cita dias, nunca 'hoje é o null'", () => {
+    for (const daysRemaining of [null, undefined]) {
+      const st = pickStatement(base({ budgetAlert: { categoryName: "Lazer", categoryTagId: "tag-lazer", usagePercent: 86, daysRemaining } }));
+      expect(text(st)).toBe("Lazer já usou 86% do orçamento.");
+    }
+  });
+
   it("falta 1 dia no singular; o percentual é arredondado", () => {
     const st = pickStatement(base({ budgetAlert: { categoryName: "Lazer", usagePercent: 85.6, daysRemaining: 1 } }));
     expect(text(st)).toBe("Lazer já usou 86% do orçamento e falta 1 dia.");

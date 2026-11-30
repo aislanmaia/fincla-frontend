@@ -165,15 +165,20 @@ export function pickStatement({
 
   if (budgetAlert) {
     const { categoryName, categoryTagId = null, usagePercent, daysRemaining } = budgetAlert;
+    // Sem a contagem de dias (null/undefined/NaN) a frase não afirma nada sobre dias.
+    const daysKnown = typeof daysRemaining === "number" && Number.isFinite(daysRemaining);
+    // Hoje não conta: no último dia do mês não "faltam 0 dias" — a mesma regra do detalhe do aviso (`daysLeftText`).
+    const daysClause = !daysKnown
+      ? ""
+      : daysRemaining <= 0
+        ? ` e hoje é o ${daysLeftText(daysRemaining)}`
+        : ` e ${plural(daysRemaining, "falta", "faltam")} ${daysRemaining} ${plural(daysRemaining, "dia", "dias")}`;
     return {
       id: "budget-near-limit",
       level: "attention",
       segments: [
         seg(categoryName, true),
-        seg(
-          // Hoje não conta: no último dia do mês não "faltam 0 dias" — a mesma regra do detalhe do aviso (`daysLeftText`).
-          ` já usou ${Math.round(usagePercent)}% do orçamento e ${daysRemaining <= 0 ? `hoje é o ${daysLeftText(daysRemaining)}` : `${plural(daysRemaining, "falta", "faltam")} ${daysRemaining} ${plural(daysRemaining, "dia", "dias")}`}.`,
-        ),
+        seg(` já usou ${Math.round(usagePercent)}% do orçamento${daysClause}.`),
       ],
       action: { kind: "view-category", label: `Ver ${categoryName} →`, style: "link", categoryName, categoryTagId },
     };
