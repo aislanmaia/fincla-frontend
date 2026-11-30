@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { setupServer } from "msw/node";
 import { HttpResponse, http } from "msw";
 import { DashboardPage } from "../DashboardPage.jsx";
+import { readShape, writeShape } from "../../features/dashboard/dashboardShape.js";
 import { clearDashboardCache } from "../../features/dashboard/dashboardCache.js";
 import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
 import { FAKE_TODAY, apiAccountBalance, balanceSummary, dashboardApi, defaultSummary } from "../../../test/fakeDashboardApi.js";
@@ -158,6 +159,56 @@ describe("Card Faturas dos cartões sempre presente", () => {
     fireEvent.click(within(partial).getByRole("button", { name: "Tentar de novo" }));
     await waitFor(() => expect(inCard().getByRole("tab", { name: /Reserva/ })).toHaveTextContent("R$ 90,10"));
     expect(screen.queryByTestId("invoices-partial")).toBeNull();
+  });
+
+  describe("formato guardado (invoiceRows) só em leitura completa", () => {
+    const shapeRows = () => readShape("org-faturas").invoiceRows;
+    const seed = () => writeShape("org-faturas", { invoiceRows: 3 });
+
+    it("erro e falha parcial não gravam; a leitura completa grava o número de faturas", async () => {
+      seed();
+      serve({ cards: null });
+      mount();
+      await screen.findByTestId("invoices-error");
+      await new Promise((r) => setTimeout(r, 50));
+      expect(shapeRows()).toBe(3);
+      cleanup();
+
+      serve({ cards: [card(7, "Principal"), card(8, "Reserva")], failInvoicesFor: ["7", "8"] });
+      mount();
+      await screen.findByTestId("invoices-error");
+      await new Promise((r) => setTimeout(r, 50));
+      expect(shapeRows()).toBe(3);
+      cleanup();
+
+      serve({ cards: [card(7, "Principal"), card(8, "Reserva")], closedInvoices: { 7: { "2026-04": invoice("1638.25") } }, failInvoicesFor: ["8"] });
+      mount();
+      await screen.findByTestId("invoices-partial");
+      await new Promise((r) => setTimeout(r, 50));
+      expect(shapeRows()).toBe(3);
+      cleanup();
+
+      serve({ cards: [card(7, "Principal")], closedInvoices: { 7: { "2026-04": invoice("1638.25") } } });
+      mount();
+      await screen.findByRole("tab", { name: /Principal/ });
+      await waitFor(() => expect(shapeRows()).toBe(1));
+    });
+  });
+
+  it("'Tentar de novo' passa pelo esqueleto antes do resultado (o erro antigo não fica na tela)", async () => {
+    serve({ cards: null });
+    mount();
+    await screen.findByTestId("invoices-error");
+    let release;
+    api.state.cards = [card(7, "Principal")];
+    api.state.closedInvoices = { 7: { "2026-04": invoice("90.10") } };
+    api.state.gates = { cards: new Promise((r) => { release = r; }) };
+    fireEvent.click(inCard().getByRole("button", { name: "Tentar de novo" }));
+    await screen.findByTestId("invoices-card-skeleton");
+    expect(screen.queryByTestId("invoices-error")).toBeNull();
+    release();
+    await waitFor(() => expect(inCard().getByRole("tab", { name: /Principal/ })).toHaveTextContent("R$ 90,10"));
+    expect(screen.queryByTestId("invoices-card-skeleton")).toBeNull();
   });
 
   it("carregando: esqueleto do próprio card (com o título), e nenhum estado vazio antes da resposta", async () => {

@@ -99,6 +99,9 @@ export const readCachedInvoices = (orgId, today, token) => {
 };
 export const writeCachedInvoices = (orgId, today, state, token = 0, dataOrgId = orgId) => writeSlot("invoices", orgId, dataOrgId, token, { today, state });
 
+/** Um cartão novo muda o que o card de faturas mostra ("sem cartão" deixa de valer): a leitura guardada vai embora e o card relê. */
+export const invalidateCachedInvoices = (orgId) => { if (orgId && cachedOrg === orgId) slots.invoices = null; };
+
 export function clearDashboardCache() {
   data.clear();
   signals.clear();

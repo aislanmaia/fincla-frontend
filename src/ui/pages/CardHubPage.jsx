@@ -10,6 +10,7 @@ import { KebabMenu } from "../components/KebabMenu.jsx";
 import { DragScrollTabs } from "../layouts/DragScrollTabs.jsx";
 import { useHasMobileChrome, useMobileMenu } from "../layouts/mobileChrome.js";
 import { COMPACT_AFTER_PX } from "../layouts/MobileTopBar.jsx";
+import { invalidateCachedInvoices } from "../features/dashboard/dashboardCache.js";
 import { shouldUseRealData } from "../dataMode.js";
 import { FC } from "../routing/searchContract.js";
 import { cardAllTransactionsPath } from "../routing/invoiceRoute.js";
@@ -215,6 +216,7 @@ export function CardHubPage({
   }, [newCardFromUrl, canOpenCreate]);
   // Cartão criado: segue para ele (o parâmetro do convite não vai junto).
   const afterCreate = (created) => {
+    invalidateCachedInvoices(organizationId);
     openedByUrl.current = false;
     navigate({ to: "/cards", search: (prev) => ({ ...withoutNewParam(prev), [FC.VIEW]: "new", [FC.HUB_CARD]: created.public_id }), replace: newCardFromUrl || undefined });
   };

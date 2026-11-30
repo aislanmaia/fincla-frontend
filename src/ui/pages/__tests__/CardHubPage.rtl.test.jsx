@@ -15,6 +15,7 @@ vi.mock("@tanstack/react-router", () => ({
 
 import { CardHubPage } from "../CardHubPage.jsx";
 import { T } from "../../tokens";
+import { clearDashboardCache, readCachedInvoices, writeCachedInvoices } from "../../features/dashboard/dashboardCache.js";
 import { MobileChromeContext, useMobileChromeStore } from "../../layouts/mobileChrome.js";
 import { MobileTopBar } from "../../layouts/MobileTopBar.jsx";
 
@@ -1076,6 +1077,8 @@ describe("CardHubPage — faturas vencidas: falha ao atualizar", () => {
     rerender(<CardHubPage organizationId={ORG} dataMode="live" onNewItem={vi.fn()} transactionsRefreshToken={1} />);
     await waitFor(() => expect(screen.queryByTestId("insight-overdue_invoices")).toBeNull());
   });
+});
+
 describe("/cards?new=card (o convite do card de faturas da Visão Geral)", () => {
   const dialogOpen = () => screen.queryByPlaceholderText("1234");
   const lastNav = () => navigateMock.mock.calls.at(-1)?.[0];
@@ -1115,7 +1118,12 @@ describe("/cards?new=card (o convite do card de faturas da Visão Geral)", () =>
     expect(navigateMock).not.toHaveBeenCalled();
   });
 
-  it("salvar o cartão novo troca o endereço por replace, sem levar o ?new junto", async () => {
+  const NO_CARD_READ = { status: "ready", entries: [], rows: [], failedCards: 0, failed: [], cardCount: 0 };
+
+  it("salvar o cartão novo troca o endereço por replace, sem levar o ?new junto, e apaga a leitura guardada de 'sem cartão' das faturas", async () => {
+    clearDashboardCache();
+    writeCachedInvoices(ORG, "2026-10-04", NO_CARD_READ, 0, ORG);
+    expect(readCachedInvoices(ORG, "2026-10-04", 0)).not.toBeNull();
     mockApi();
     searchMock.value = { new: "card" };
     const user = userEvent.setup();
@@ -1128,6 +1136,19 @@ describe("/cards?new=card (o convite do card de faturas da Visão Geral)", () =>
     const next = lastNav().search({ new: "card" });
     expect(next).not.toHaveProperty("new");
     expect(next).toMatchObject({ view: "new" });
+    // A Visão Geral não pode voltar mostrando "Nenhum cartão cadastrado" a partir da leitura de antes do cartão.
+    expect(readCachedInvoices(ORG, "2026-10-04", 0)).toBeNull();
   });
-});
+
+  it("fechar sem salvar não mexe na leitura guardada das faturas", async () => {
+    clearDashboardCache();
+    writeCachedInvoices(ORG, "2026-10-04", NO_CARD_READ, 0, ORG);
+    mockApi();
+    searchMock.value = { new: "card" };
+    const user = userEvent.setup();
+    renderHub();
+    await waitFor(() => expect(dialogOpen()).not.toBeNull());
+    await user.click(screen.getByRole("button", { name: "Fechar" }));
+    expect(readCachedInvoices(ORG, "2026-10-04", 0)).not.toBeNull();
+  });
 });
