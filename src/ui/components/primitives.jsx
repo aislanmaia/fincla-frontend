@@ -13,7 +13,7 @@ export function PageEnter({ children, fill = false, fillMin = false, instant = f
   return (
     <div
       style={{
-        animation: instant ? "none" : "fadeIn 0.18s ease both",
+        animation: instant ? "none" : "fadeIn 0.18s ease backwards",
         ...(fill
           ? { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }
           : fillMin
