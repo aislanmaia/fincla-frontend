@@ -80,7 +80,7 @@ export const onCreditCardCreated = (listener: CreditCardCreatedListener): (() =>
 };
 
 const notifyCreditCardCreated = (organizationId: string) => {
-  for (const listener of [...creditCardCreatedListeners]) {
+  for (const listener of Array.from(creditCardCreatedListeners)) {
     try { listener(organizationId); } catch { /* um assinante com defeito não desfaz a criação */ }
   }
 };
