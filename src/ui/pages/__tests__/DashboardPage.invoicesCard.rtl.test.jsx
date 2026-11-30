@@ -224,4 +224,18 @@ describe("Card Faturas dos cartões sempre presente", () => {
     await screen.findByTestId("invoices-no-card");
     expect(screen.queryByTestId("invoices-card-skeleton")).toBeNull();
   });
+
+  // QA4 BUG-02: the skeleton's (invisible) placeholder text used the real invite wording, so any reader of the DOM
+  // (text search, QA sampling, screen-copy) saw "no card" for the whole loading time after a card was created.
+  for (const isMobile of [false, true]) {
+    it(`carregando (${isMobile ? "celular" : "computador"}): o esqueleto não carrega o texto do convite 'sem cartão' nem do 'em dia'`, async () => {
+      let release;
+      serve({ cards: [card(7, "Principal")], gates: { cards: new Promise((r) => { release = r; }) } });
+      mount({ isMobile });
+      const skeleton = await screen.findByTestId("invoices-card-skeleton");
+      expect(skeleton.textContent).not.toMatch(/n[aã]o cadastrou|Nenhum cart[aã]o cadastrado|cadastre e veja|Veja faturas/i);
+      release();
+      await waitFor(() => expect(screen.queryByTestId("invoices-card-skeleton")).toBeNull());
+    });
+  }
 });
