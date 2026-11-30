@@ -24,8 +24,9 @@ Todos os parâmetros são opcionais e independentes (exceto o par de datas).
 
 O valor é casado primeiro contra o **id** da categoria no catálogo da organização
 (`categoryTagsData.categories[].id`) e, se não houver, contra o **nome em português** (`labelPt`, comparação exata,
-sensível a maiúsculas/acentos — ex.: `Alimentação`, URL-encoded `Alimenta%C3%A7%C3%A3o`). Sem correspondência no
-catálogo, o valor cru é usado como id. Aceita qualquer um dos dois; **o backend pode emitir o id (preferível, estável)
+sensível a maiúsculas/acentos — ex.: `Alimentação`, URL-encoded `Alimenta%C3%A7%C3%A3o`). Um **nome** sem
+correspondência no catálogo é usado cru (o catálogo pode não o conhecer); um **id** (UUID) que o catálogo não conhece
+(categoria apagada) **não** vira filtro: o link é ignorado e o parâmetro sai da URL, como no caso de vários ids. Aceita qualquer um dos dois; **o backend pode emitir o id (preferível, estável)
 ou o nome**. Várias categorias: só ids, separados por vírgula (ids fora do catálogo são descartados).
 
 **O parâmetro fica na URL enquanto o filtro de categoria está ativo** (antes era de uso único e saía da URL depois de
@@ -53,7 +54,8 @@ aplicado). Regras:
 - Os parâmetros ficam na URL enquanto o usuário está na tela (como `fc_date`). Navegar para outra tela pelo menu os descarta (`mergeNavSearch`).
 - A página mantém a URL coerente com o filtro, só com `replace`: `fc_category` (ver acima) e, **apenas se o período veio do link**,
   `fc_from`/`fc_to` — mudar o intervalo atualiza o par; escolher um período predefinido (Este mês, Mês anterior…) ou remover o chip do
-  período tira o par. Um período escolhido na tela sem link nunca vira parâmetro. `fc_type`/`fc_status`/`fc_account` não são reescritos.
+  período tira o par. Um período escolhido na tela sem link nunca vira parâmetro.
+- `fc_type`, `fc_status` e `fc_account` seguem a mesma regra de `fc_category`: ficam na URL enquanto o filtro está ativo; remover o chip ou "Limpar tudo" tira o parâmetro (replace) e recarregar não reaplica o filtro removido.
 - A origem de um link na Visão Geral ("Para onde foi", avisos, "Ver todas" de Últimas transações) usa `fc_from`/`fc_to` do período
   selecionado lá (ver `transactionsNavForRange` em `overviewAlertsView.js`).
 

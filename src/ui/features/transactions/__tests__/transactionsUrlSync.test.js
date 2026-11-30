@@ -46,4 +46,15 @@ describe("nextSearchForFilters", () => {
     expect(nextSearchForFilters(url, { ...base, period: "rel", customFrom: "2026-09-01", customTo: "2026-11-30" }))
       .toEqual({ ...url, fc_from: "2026-09-01", fc_to: "2026-11-30" });
   });
+
+  it("tipo, situação e conta: ficam enquanto ativos e saem com o filtro", () => {
+    const withLink = { ...url, fc_type: "expense", fc_status: "paid", fc_account: "a1,a2" };
+    const filters = { ...base, type: "despesa", settlement: "pagas", accountSel: ["a1", "a2"] };
+    expect(nextSearchForFilters(withLink, filters)).toBeNull();
+    expect(nextSearchForFilters(withLink, { ...filters, type: "todos" })).toEqual((({ fc_type, ...r }) => r)(withLink));
+    expect(nextSearchForFilters(withLink, { ...filters, settlement: "todas" })).toEqual((({ fc_status, ...r }) => r)(withLink));
+    expect(nextSearchForFilters(withLink, { ...filters, accountSel: [] })).toEqual((({ fc_account, ...r }) => r)(withLink));
+    expect(nextSearchForFilters(url, { ...base, type: "receita" })).toEqual({ ...url, fc_type: "income" });
+    expect(nextSearchForFilters(url, { ...base, settlement: "a-pagar", accountSel: ["x"] })).toEqual({ ...url, fc_status: "to_pay", fc_account: "x" });
+  });
 });

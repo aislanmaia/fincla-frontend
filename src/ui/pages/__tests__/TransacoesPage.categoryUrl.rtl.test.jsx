@@ -33,7 +33,10 @@ const getCategoryCatalogMock = vi.fn();
 vi.mock("../../../api/tags", () => ({ getCategoryCatalog: (...a) => getCategoryCatalogMock(...a) }));
 vi.mock("../../features/transactions/filters/useTransactionsTagCatalog.js", () => ({ useTransactionsTagCatalog: () => ({ rows: [], loading: false, error: "" }) }));
 vi.mock("../../../api/balanceAdjustments", () => ({ listOrgBalanceAdjustments: vi.fn().mockResolvedValue([]) }));
-vi.mock("../../../api/accounts", () => ({ listAccounts: vi.fn().mockResolvedValue([]) }));
+const ACC_A = "11111111-1111-4111-8111-111111111111";
+const ACC_B = "22222222-2222-4222-8222-222222222222";
+const listAccountsMock = vi.fn();
+vi.mock("../../../api/accounts", () => ({ listAccounts: (...a) => listAccountsMock(...a) }));
 
 beforeAll(() => { globalThis.IntersectionObserver ??= class { observe() {} unobserve() {} disconnect() {} }; });
 
@@ -51,6 +54,10 @@ beforeEach(() => {
   Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 1440 });
   Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: 900 });
   getCategoryCatalogMock.mockResolvedValue(CATALOG);
+  listAccountsMock.mockResolvedValue([
+    { id: ACC_A, name: "Conta A", type: "checking", is_active: true, currency: "BRL" },
+    { id: ACC_B, name: "Conta B", type: "checking", is_active: true, currency: "BRL" },
+  ]);
   listTransactionsMock.mockResolvedValue({ data: [], pagination: { total: 0, page: 1, limit: 20 } });
 });
 afterEach(() => { cleanup(); localStorage.clear(); vi.clearAllMocks(); router.search = {}; router.calls = []; });
@@ -136,5 +143,87 @@ describe("<TransacoesPage> — o período do link acompanha o que a pessoa escol
     await waitFor(() => expect(lastQuery()?.category).toEqual(["leisure_entertainment"]));
     await settle();
     expect(router.search).toEqual({ fc_category: LEISURE_ID });
+  });
+});
+
+const settled = async () => { await waitFor(() => expect(listTransactionsMock).toHaveBeenCalled()); await settle(); };
+
+describe("<TransacoesPage> — fc_type, fc_status e fc_account seguem a mesma regra de fc_category", () => {
+  it("o link aplicado fica na URL e filtra a lista", async () => {
+    router.search = { fc_type: "expense", fc_status: "paid", fc_account: ACC_B, ...PERIOD };
+    renderPage();
+    await settled();
+    expect(router.search).toEqual({ fc_type: "expense", fc_status: "paid", fc_account: ACC_B, ...PERIOD });
+    expect(lastQuery()).toMatchObject({ type: "expense", settled: true });
+  });
+
+  it("remover o chip de Tipo tira fc_type da URL e recarregar NÃO reaplica o tipo", async () => {
+    router.search = { fc_type: "expense", ...PERIOD };
+    const first = renderPage();
+    await settled();
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Remover filtro Tipo/ }))[0]);
+    await waitFor(() => expect(router.search.fc_type).toBeUndefined());
+    expect(router.search).toEqual(PERIOD);
+    expect(router.calls.every((c) => c.replace === true)).toBe(true);
+    first.unmount();
+    listTransactionsMock.mockClear();
+    renderPage();
+    await settled();
+    expect(lastQuery().type).toBeUndefined();
+  });
+
+  it("remover o chip de Situação tira fc_status da URL", async () => {
+    router.search = { fc_status: "to_pay", ...PERIOD };
+    renderPage();
+    await settled();
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Remover filtro Situa/ }))[0]);
+    await waitFor(() => expect(router.search.fc_status).toBeUndefined());
+  });
+
+  it("'Limpar filtros' tira TODOS os fc_* do link (categoria, tipo, situação, conta, período)", async () => {
+    router.search = { fc_category: LEISURE_ID, fc_type: "income", fc_status: "paid", fc_account: ACC_A, other: "keep", ...PERIOD };
+    renderPage();
+    await settled();
+    fireEvent.click((await screen.findAllByRole("button", { name: "Limpar filtros" }))[0]);
+    await waitFor(() => expect(router.search).toEqual({ other: "keep" }));
+  });
+});
+
+describe("<TransacoesPage> — fc_category com UM id que não existe mais no catálogo", () => {
+  it("não aplica o id cru: lista sem filtro de categoria e o parâmetro sai da URL", async () => {
+    const gone = "9b1c2d3e-0000-4000-8000-00000000dead";
+    router.search = { fc_category: gone, ...PERIOD };
+    renderPage();
+    await waitFor(() => expect(router.search.fc_category).toBeUndefined());
+    await settle();
+    for (const [q] of listTransactionsMock.mock.calls) {
+      expect(q.category).toBeUndefined();
+      expect(q.tag_id).toBeUndefined();
+    }
+    expect(router.search).toEqual(PERIOD);
+  });
+});
+
+describe("<TransacoesPage> — período vindo do link não sobrescreve o período padrão salvo", () => {
+  it("remover o chip do período (modo link) mantém o padrão salvo do usuário", async () => {
+    const { writeTransactionsPeriodToStorage, getTransactionsPeriodBootstrap } = await import("../../features/transactions/transactionsPeriodStorage.js");
+    writeTransactionsPeriodToStorage("org-test", { period: "3m", customFrom: "", customTo: "" });
+    router.search = { ...PERIOD };
+    renderPage();
+    await settled();
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Remover filtro Per/ }))[0]);
+    await waitFor(() => expect(router.search.fc_from).toBeUndefined());
+    await settle();
+    expect(getTransactionsPeriodBootstrap("org-test").period).toBe("3m");
+  });
+
+  it("sem link, remover o chip do período continua salvando como padrão (como antes)", async () => {
+    const { writeTransactionsPeriodToStorage, getTransactionsPeriodBootstrap } = await import("../../features/transactions/transactionsPeriodStorage.js");
+    writeTransactionsPeriodToStorage("org-test", { period: "3m", customFrom: "", customTo: "" });
+    router.search = {};
+    renderPage();
+    await settled();
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Remover filtro Per/ }))[0]);
+    await waitFor(() => expect(getTransactionsPeriodBootstrap("org-test").period).toBe("mes"));
   });
 });

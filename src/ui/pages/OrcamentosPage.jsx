@@ -10,6 +10,7 @@ import {
   Plus,
 } from "lucide-react";
 import { T } from "../tokens";
+import { SAFE_BOTTOM } from "../layouts/safeArea.js";
 import { G, NUM } from "../typography";
 import { buildCreateBudgetPayload, parseBudgetAmountInput } from "../data/budgetsAdapter.js";
 import { CategoryLucideIcon } from "../components/CategoryLucideIcon.jsx";
@@ -571,6 +572,8 @@ export function OrcamentosPage({
               background:T.surface,
               borderRadius: isMobile ? "18px 18px 0 0" : 18,
               padding: isMobile ? "20px 20px 32px" : "26px 26px 22px",
+              // Celular: a folha encosta no pé da tela; o respiro soma a barra de início do aparelho.
+              ...(isMobile ? { paddingBottom: `calc(32px + ${SAFE_BOTTOM})` } : null),
               boxShadow:"0 -4px 40px rgba(0,0,0,0.15)" }}
               onClick={e => e.stopPropagation()}>
               {isMobile && <div style={{ width:36, height:4, background:T.border, borderRadius:99, margin:"0 auto 18px" }}/>}
@@ -692,6 +695,8 @@ export function OrcamentosPage({
               background:T.surface,
               borderRadius: isMobile ? "18px 18px 0 0" : 18,
               padding: isMobile ? "20px 20px 32px" : "26px 26px 22px",
+              // Celular: a folha encosta no pé da tela; o respiro soma a barra de início do aparelho.
+              ...(isMobile ? { paddingBottom: `calc(32px + ${SAFE_BOTTOM})` } : null),
               boxShadow:"0 -4px 40px rgba(0,0,0,0.15)" }}
               onClick={e => e.stopPropagation()}>
               {isMobile && <div style={{ width:36, height:4, background:T.border, borderRadius:99, margin:"0 auto 18px" }}/>}

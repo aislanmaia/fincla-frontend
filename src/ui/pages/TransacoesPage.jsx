@@ -685,8 +685,13 @@ const DetailPanel = ({
   );
 };
 
-/** Quanto a linha do título sobe (51 px de área segura + 40 da linha: sai da tela, sem sobrar borrão sob a barra translúcida) enquanto a lista rola. */
-const TITLE_SLIDE_PX = 96;
+/* Topo nativo no celular: a linha do título (16 px de respiro do título grande + 40 px da linha) sobe com a lista e sai da tela
+   por inteiro enquanto a barra compacta (44 px + 1 de borda) entra; a área segura do aparelho é só `env()` e fica fora da conta.
+   Sobrar menos que isso deixa o título borrado sob a barra translúcida. A linha continua ocupando o lugar no layout, então o
+   que ela deixa vazio acima da busca (o que passa da barra: 56 − 45 = 11 px) é recolhido com margem negativa: a busca fica
+   a um respiro normal da barra, sem faixa vazia. Medido em 390×844: 24,6 px de vão barra→busca com a constante antiga (96). */
+const TITLE_SLIDE_PX = 56;
+const TITLE_COLLAPSE_PX = 11;
 
 export function TransacoesPage(props) {
   if (props.dataMode === "empty") {
@@ -791,6 +796,10 @@ function TransacoesPageBody({
   }, [fcDate, filter]);
 
   const periodPersistFingerprintRef = useRef("");
+  /* A tela foi aberta por um link com período (fc_from/fc_to ou fc_date): enquanto ela vive, o período NÃO vira o padrão do
+     usuário — nem quando ele tira o chip ou escolhe um predefinido (a URL deixa de ter o par, mas a origem foi o link). */
+  const periodFromLinkRef = useRef(false);
+  if (fcDate || deepLinkPeriod) periodFromLinkRef.current = true;
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [viewportWidth, setViewportWidth] = useState(
     () => (typeof window !== "undefined" ? window.innerWidth : DESKTOP_FILTERS_EXPAND_BREAKPOINT),
@@ -1170,7 +1179,7 @@ function TransacoesPageBody({
     if (!organizationId) return;
     // Deep-link do calendário (`?fc_date=`) é um filtro transiente: não persistir
     // como período padrão do usuário (senão `/transactions` fica preso naquele dia).
-    if (fcDate || deepLinkPeriod) return;
+    if (fcDate || deepLinkPeriod || periodFromLinkRef.current) return;
     const fp = JSON.stringify({
       org: organizationId,
       period: filter.period,
@@ -2040,6 +2049,8 @@ function TransacoesPageBody({
       const list = categoryTagsData.categories ?? [];
       if (list.length) {
         const hit = list.find((c) => c.id === slug) ?? list.find((c) => c.labelPt === slug);
+        // Um id que o catálogo não conhece (categoria apagada) não vira filtro cru: o link é ignorado e o parâmetro sai da URL.
+        if (!hit && isUuidString(slug)) { setFiltersOpen(false); consume(); return; }
         filter.setCats([hit ? hit.id : slug]);
         setFiltersOpen(false);
         consume();
@@ -2063,13 +2074,17 @@ function TransacoesPageBody({
   const urlSearchRef = useRef(urlSearch);
   urlSearchRef.current = urlSearch;
   const catsSlug = categorySlug(filter.cats);
+  const accountsSlug = filter.accountSel.join(",");
   useEffect(() => {
     if (categoryLinkPending) return;
-    const state = { cats: filter.cats, period: filter.period, customFrom: filter.customFrom, customTo: filter.customTo };
+    const state = {
+      cats: filter.cats, period: filter.period, customFrom: filter.customFrom, customTo: filter.customTo,
+      type: filter.type, settlement: filter.settlement, accountSel: filter.accountSel,
+    };
     if (!nextSearchForFilters(urlSearchRef.current ?? {}, state)) return;
     navigate({ replace: true, search: (prev) => nextSearchForFilters(prev ?? {}, state) ?? prev });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catsSlug, filter.period, filter.customFrom, filter.customTo, categoryLinkPending]);
+  }, [catsSlug, filter.period, filter.customFrom, filter.customTo, filter.type, filter.settlement, accountsSlug, categoryLinkPending]);
 
   // Period presets
   const TODAY = new Date();
@@ -4225,7 +4240,11 @@ function TransacoesPageBody({
     const list = nativeTop ? listScrollRef.current : null;
     const row = titleRowRef.current;
     if (!list || !row) return undefined;
-    const slide = () => { row.style.transform = `translateY(${-Math.min(list.scrollTop, TITLE_SLIDE_PX)}px)`; };
+    const slide = () => {
+      const s = Math.min(list.scrollTop, TITLE_SLIDE_PX);
+      row.style.transform = `translateY(${-s}px)`;
+      row.style.marginBottom = `${-Math.min(s, TITLE_COLLAPSE_PX)}px`;
+    };
     list.addEventListener("scroll", slide, { passive: true });
     slide();
     // Deixou de ser celular (ou a lista trocou): o ouvinte sai e o título volta ao lugar, para não subir no computador
@@ -4233,6 +4252,7 @@ function TransacoesPageBody({
     return () => {
       list.removeEventListener("scroll", slide);
       row.style.transform = "";
+      row.style.marginBottom = "";
     };
   });
   useMobileMenu(nativeTop ? [
