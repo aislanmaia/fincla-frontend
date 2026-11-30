@@ -440,7 +440,7 @@ describe("<TransacoesPage> — atalho Conciliar extrato no CELULAR", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   });
 
-  it("M2, nada começado e várias contas: sem chip; 'Conciliar extrato…' é o ÚLTIMO item do ⋯ (depois de Exportar CSV) e abre a escolha", async () => {
+  it("M2, nada começado e várias contas: sem chip; 'Conciliar extrato…' é o ÚLTIMO item do ⋯ (depois de Exportar) e abre a escolha", async () => {
     const onReconcile = renderMobile();
     await waitFor(() => expect(listDraftsMock).toHaveBeenCalled());
     await screen.findAllByText("Mercado");
@@ -448,8 +448,8 @@ describe("<TransacoesPage> — atalho Conciliar extrato no CELULAR", () => {
     expect(screen.queryByRole("button", { name: /Continuar/ })).toBeNull();
     const menu = await openListOptions();
     const items = [...menu.querySelectorAll("[role^='menuitem']")];
-    expect(items.map((i) => i.textContent.trim())).toEqual(["▦ Agrupar por data", "Exportar CSV", "Conciliar extrato…"]);
-    // Separador entre Exportar CSV e o atalho.
+    expect(items.map((i) => i.textContent.trim())).toEqual(["▦ Agrupar por data", "Exportar", "Conciliar extrato…"]);
+    // Separador entre Exportar e o atalho.
     expect(items.at(-1).previousElementSibling).toHaveAttribute("role", "separator");
     await userEvent.click(items.at(-1));
     expect(screen.queryByRole("menu")).toBeNull();
