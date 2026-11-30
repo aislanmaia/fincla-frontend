@@ -24,8 +24,9 @@ Todos os parâmetros são opcionais e independentes (exceto o par de datas).
 
 O valor é casado primeiro contra o **id** da categoria no catálogo da organização
 (`categoryTagsData.categories[].id`) e, se não houver, contra o **nome em português** (`labelPt`, comparação exata,
-sensível a maiúsculas/acentos — ex.: `Alimentação`, URL-encoded `Alimenta%C3%A7%C3%A3o`). Sem correspondência no
-catálogo, o valor cru é usado como id. Aceita qualquer um dos dois; **o backend pode emitir o id (preferível, estável)
+sensível a maiúsculas/acentos — ex.: `Alimentação`, URL-encoded `Alimenta%C3%A7%C3%A3o`). Um **nome** sem
+correspondência no catálogo é usado cru (o catálogo pode não o conhecer); um **id** (UUID) que o catálogo não conhece
+(categoria apagada) **não** vira filtro: o link é ignorado e o parâmetro sai da URL, como no caso de vários ids. Aceita qualquer um dos dois; **o backend pode emitir o id (preferível, estável)
 ou o nome**. Várias categorias: só ids, separados por vírgula (ids fora do catálogo são descartados).
 
 **O parâmetro fica na URL enquanto o filtro de categoria está ativo** (antes era de uso único e saía da URL depois de

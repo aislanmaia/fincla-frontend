@@ -188,3 +188,18 @@ describe("<TransacoesPage> — fc_type, fc_status e fc_account seguem a mesma re
     await waitFor(() => expect(router.search).toEqual({ other: "keep" }));
   });
 });
+
+describe("<TransacoesPage> — fc_category com UM id que não existe mais no catálogo", () => {
+  it("não aplica o id cru: lista sem filtro de categoria e o parâmetro sai da URL", async () => {
+    const gone = "9b1c2d3e-0000-4000-8000-00000000dead";
+    router.search = { fc_category: gone, ...PERIOD };
+    renderPage();
+    await waitFor(() => expect(router.search.fc_category).toBeUndefined());
+    await settle();
+    for (const [q] of listTransactionsMock.mock.calls) {
+      expect(q.category).toBeUndefined();
+      expect(q.tag_id).toBeUndefined();
+    }
+    expect(router.search).toEqual(PERIOD);
+  });
+});

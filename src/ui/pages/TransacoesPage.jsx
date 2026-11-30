@@ -2040,6 +2040,8 @@ function TransacoesPageBody({
       const list = categoryTagsData.categories ?? [];
       if (list.length) {
         const hit = list.find((c) => c.id === slug) ?? list.find((c) => c.labelPt === slug);
+        // Um id que o catálogo não conhece (categoria apagada) não vira filtro cru: o link é ignorado e o parâmetro sai da URL.
+        if (!hit && isUuidString(slug)) { setFiltersOpen(false); consume(); return; }
         filter.setCats([hit ? hit.id : slug]);
         setFiltersOpen(false);
         consume();
