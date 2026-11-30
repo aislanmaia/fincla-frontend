@@ -135,6 +135,8 @@ function mockApi({ cards = [cardFixture()], history, current, future, patch, tra
   const posted = [];
   let currentCards = cards;
   server.use(
+    // A moeda base da organização (o diálogo de novo cartão a lê).
+    http.get("*/v1/organizations/:id", ({ params }) => HttpResponse.json({ id: params.id, name: "Org", base_currency: "BRL" })),
     http.get("*/v1/credit-cards", () => (cards === "fail"
       ? HttpResponse.json({ detail: "boom" }, { status: 500 })
       : HttpResponse.json(currentCards))),

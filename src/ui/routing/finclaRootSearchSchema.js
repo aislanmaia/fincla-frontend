@@ -105,6 +105,9 @@ const viewSchema = z.preprocess((val) => {
   return s === "new" ? s : undefined;
 }, z.literal("new").optional());
 
+/** `card` (abre o diálogo de novo cartão em /cards) ou `undefined`: qualquer outro valor é descartado. */
+const newCardSchema = z.preprocess((val) => (typeof val === "string" && val.trim() === "card" ? "card" : undefined), z.literal("card").optional());
+
 /** Identificador público opaco do cartão selecionado no Hub. */
 const hubCardSchema = optionalUuidParam();
 
@@ -141,6 +144,7 @@ export const finclaRootSearchSchema = z.object({
   [FC.TX_ACCOUNT]: optionalTrimmedString(1024),
   [FC.VIEW]: viewSchema,
   [FC.HUB_CARD]: hubCardSchema,
+  [FC.NEW_CARD]: newCardSchema,
   [FC.LEDGER_INVOICE]: fcYmSchema,
   [FC.LEDGER_CATEGORY]: optionalUuidParam(),
   [FC.LEDGER_SEARCH]: optionalTrimmedString(120),

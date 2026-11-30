@@ -82,7 +82,7 @@ function HubCardOption({ card, selected, mobile = false, onSelect }) {
   );
 }
 
-const NEW_CARD_PARAM = "new";
+const NEW_CARD_PARAM = FC.NEW_CARD;
 const NEW_CARD_VALUE = "card";
 const withoutNewParam = (prev) => {
   const { [NEW_CARD_PARAM]: _dropped, ...rest } = prev ?? {};
