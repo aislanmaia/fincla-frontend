@@ -1,4 +1,6 @@
 // A área de conteúdo do shell: a região que rola, abaixo da barra do topo.
+import { SAFE_TOP as SAFE } from "./safeArea.js";
+import { SPACE } from "../tokens";
 
 /** Barra global do computador (decisão 13): 64 px, a mesma altura do bloco da logo. */
 export const DESKTOP_TOPBAR_HEIGHT = 64;
@@ -8,15 +10,15 @@ const DESKTOP_PAD_BOTTOM = 40;
 /** O que o shell do computador gasta na vertical (barra + respiro): telas de altura travada usam `100dvh - isto`. */
 export const DESKTOP_CHROME_HEIGHT = DESKTOP_TOPBAR_HEIGHT + DESKTOP_PAD_TOP + DESKTOP_PAD_BOTTOM;
 
-/** Topo do aparelho que fica livre (final-decisoes 12) e a barra compacta de 44 px; ver `MobileTopBar`. */
-const SAFE = "max(47px, env(safe-area-inset-top, 0px))";
+/** Respiro entre o topo e o título grande das telas principais (a barra compacta de 44 px só aparece ao rolar). */
+const LARGE_TITLE_GAP = SPACE[16];
 
 /**
- * `mobileTop` (celular): "large" = tela principal, o título grande começa logo abaixo da área segura;
+ * `mobileTop` (celular): "large" = tela principal, o título grande começa abaixo da área segura do aparelho (0 no navegador) com um respiro;
  * "compact" = a barra de 44 px está sempre ali (tela de dentro, tela que rola sozinha), o conteúdo começa abaixo dela.
  */
 function mobilePadding({ selfScrolling, ledger, mobileTop }) {
-  if (mobileTop === "large") return selfScrolling ? `calc(${SAFE} + 4px) 14px 0` : `calc(${SAFE} + 4px) 14px 40px`;
+  if (mobileTop === "large") return selfScrolling ? `calc(${SAFE} + ${LARGE_TITLE_GAP}px) 14px 0` : `calc(${SAFE} + ${LARGE_TITLE_GAP}px) 14px 40px`;
   if (selfScrolling) return ledger ? `calc(${SAFE} + 44px) 0 0` : `calc(${SAFE} + 44px + 14px) 14px 0`;
   return `calc(${SAFE} + 44px + 14px) 14px 40px`;
 }

@@ -35,15 +35,21 @@ describe("mainScrollStyle", () => {
     expect(mainScrollStyle({ selfScrolling: false, ledger: false, fillsHeight: false, isMobile: true }).padding).toBe("14px 14px 40px");
   });
 
-  it("celular: o topo do conteúdo desce a área segura (47 px) e, nas telas de dentro, a barra de 44 px", () => {
+  it("celular: o topo do conteúdo desce só a área segura do aparelho (sem piso de 47 px) mais o respiro e, nas telas de dentro, a barra de 44 px", () => {
     const main = mainScrollStyle({ selfScrolling: false, ledger: false, fillsHeight: false, isMobile: true, mobileTop: "large" });
-    expect(main.padding).toBe("calc(max(47px, env(safe-area-inset-top, 0px)) + 4px) 14px 40px");
+    expect(main.padding).toBe("calc(env(safe-area-inset-top, 0px) + 16px) 14px 40px");
     const inner = mainScrollStyle({ selfScrolling: false, ledger: false, fillsHeight: false, isMobile: true, mobileTop: "compact" });
-    expect(inner.padding).toBe("calc(max(47px, env(safe-area-inset-top, 0px)) + 44px + 14px) 14px 40px");
+    expect(inner.padding).toBe("calc(env(safe-area-inset-top, 0px) + 44px + 14px) 14px 40px");
     const own = mainScrollStyle({ selfScrolling: true, ledger: false, fillsHeight: false, isMobile: true, mobileTop: "compact" });
-    expect(own.padding).toBe("calc(max(47px, env(safe-area-inset-top, 0px)) + 44px + 14px) 14px 0");
+    expect(own.padding).toBe("calc(env(safe-area-inset-top, 0px) + 44px + 14px) 14px 0");
     const ledger = mainScrollStyle({ selfScrolling: true, ledger: true, fillsHeight: false, isMobile: true, mobileTop: "compact" });
-    expect(ledger.padding).toBe("calc(max(47px, env(safe-area-inset-top, 0px)) + 44px) 0 0");
+    expect(ledger.padding).toBe("calc(env(safe-area-inset-top, 0px) + 44px) 0 0");
+  });
+
+  it("nenhum padding do celular carrega piso fixo de 47 px", () => {
+    for (const mobileTop of ["large", "compact"]) for (const selfScrolling of [false, true]) {
+      expect(String(mainScrollStyle({ selfScrolling, ledger: false, fillsHeight: false, isMobile: true, mobileTop }).padding)).not.toMatch(/47|max\(/);
+    }
   });
 
   it("coerência: o espaço reservado bate com a barra visível (grande = só área segura; compacta = área segura + 44 + respiro)", () => {
@@ -51,7 +57,7 @@ describe("mainScrollStyle", () => {
     // Título grande: a barra só aparece depois de rolar, então nada de faixa vazia (nem 44 px de barra) no topo.
     expect(pad("large")).not.toContain("44px");
     expect(pad("large", true)).not.toContain("44px");
-    expect(mainScrollStyle({ selfScrolling: true, ledger: false, fillsHeight: false, isMobile: true, mobileTop: "large" }).padding).toBe("calc(max(47px, env(safe-area-inset-top, 0px)) + 4px) 14px 0");
+    expect(mainScrollStyle({ selfScrolling: true, ledger: false, fillsHeight: false, isMobile: true, mobileTop: "large" }).padding).toBe("calc(env(safe-area-inset-top, 0px) + 16px) 14px 0");
     // Barra compacta sempre visível: o conteúdo começa abaixo dela.
     expect(pad("compact")).toContain("+ 44px");
     expect(pad("compact", true)).toContain("+ 44px");

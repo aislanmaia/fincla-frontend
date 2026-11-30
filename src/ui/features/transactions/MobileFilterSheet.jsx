@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
 import { T } from "../../tokens.js";
 import { G } from "../../typography.js";
+import { SAFE_TOP } from "../../layouts/safeArea.js";
 import { DisclosureChevron } from "../../components/DisclosureChevron.jsx";
 
 // Durações das animações de saída: o desmonte (EXIT_MS) espera a animação (SLIDE_MS) terminar.
@@ -94,7 +95,7 @@ export function MobileFilterSheet({ dialogRef, closeRef, requestCloseRef, ariaLa
     <div ref={(node) => { sheetRef.current = node; if (dialogRef) dialogRef.current = node; }} role="dialog" aria-modal="true" aria-label={ariaLabel}
       style={{ position: "relative", background: T.surface, display: "flex", flexDirection: "column", willChange: "transform",
         borderRadius: full ? 0 : "24px 24px 0 0", height: full ? "100dvh" : "72dvh", maxHeight: "100dvh",
-        paddingTop: full ? "env(safe-area-inset-top, 0px)" : 0, transition: SHEET_TRANSITION,
+        paddingTop: full ? SAFE_TOP : 0, transition: SHEET_TRANSITION,
         // A entrada preenche só para trás: um `forwards` seguraria o transform e o arrasto não moveria o sheet.
         animation: closing === "animated" ? `sheetDown ${SLIDE_MS}ms cubic-bezier(0.32,0.72,0,1) both` : closing ? "none" : "sheetUp 0.5s cubic-bezier(0.32,0.72,0,1) backwards",
         boxShadow: "0 -2px 0 rgba(0,0,0,0.05), 0 -8px 32px rgba(0,0,0,0.14), 0 -24px 80px rgba(0,0,0,0.08)" }}>
@@ -109,7 +110,7 @@ export function MobileFilterSheet({ dialogRef, closeRef, requestCloseRef, ariaLa
           <button ref={closeRef} type="button" aria-label="Fechar filtros" onClick={requestClose} style={{ background: "none", border: "none", cursor: "pointer", padding: 6, borderRadius: 8, display: "flex" }}><X size={18} color={T.inkMid} /></button>
         </div>
       </div>
-      <div className="fincla-scroll" style={{ overflowY: "auto", flex: 1, minHeight: 0, padding: "16px 16px 20px", overscrollBehavior: "contain", display: "flex", flexDirection: "column" }}>{children}</div>
+      <div className="fincla-scroll" style={{ overflowY: "auto", flex: 1, minHeight: 0, padding: "16px 16px 20px", paddingBottom: footer ? 20 : "calc(20px + env(safe-area-inset-bottom, 0px))", overscrollBehavior: "contain", display: "flex", flexDirection: "column" }}>{children}</div>
       {footer && <div style={{ padding: "12px 20px", paddingBottom: "calc(12px + env(safe-area-inset-bottom, 0px))", borderTop: `1px solid ${T.border}`, background: T.surface, flex: "none" }}>
         <button type="button" onClick={requestClose} style={{ ...G, width: "100%", background: T.ink, color: T.surface, border: "none", borderRadius: 12, padding: 15, fontSize: 15, fontWeight: 800, cursor: "pointer", opacity: footerLoading ? 0.7 : 1 }}>{footer}</button>
       </div>}

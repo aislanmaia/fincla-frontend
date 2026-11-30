@@ -5,12 +5,13 @@ import { ChevronLeft, X } from "lucide-react";
 import { T } from "../tokens";
 import { G } from "../typography";
 import { useFocusTrap } from "./useFocusTrap.js";
+import { SAFE_TOP } from "../layouts/safeArea.js";
 
 const SHEET_SLIDE_MS = 380;
 const SHEET_EASE = "cubic-bezier(0.32,0.72,0,1)";
-/** Topo do aparelho que a folha alta deixa livre (final-decisoes 12). */
-export const SHEET_TOP_GAP = 47;
-const SHEET_TALL_HEIGHT = `calc(100dvh - ${SHEET_TOP_GAP}px)`;
+/** Respiro que a folha alta deixa no topo, além da área segura do aparelho (0 no navegador). */
+export const SHEET_TOP_GAP = 12;
+const SHEET_TALL_HEIGHT = `calc(100dvh - ${SAFE_TOP} - ${SHEET_TOP_GAP}px)`;
 const SHEET_RESIZE_MS = 300;
 /** Sombra do casco de Nova transação no celular (`panel`). */
 const PANEL_SHADOW = "0 -2px 0 rgba(0,0,0,0.05), 0 -8px 32px rgba(0,0,0,0.14), 0 -24px 80px rgba(0,0,0,0.08)";
@@ -60,7 +61,7 @@ export function BottomSheet({
    */
   native = false,
   sheetHeight = null,
-  /** `true` = a folha cresce até a tela toda (menos os 47 px do topo): o detalhe de um aviso. A mudança de altura anima. */
+  /** `true` = a folha cresce até a tela toda (menos a área segura e um respiro no topo): o detalhe de um aviso. A mudança de altura anima. */
   tall = false,
   /** Só com `native`: frase centralizada sob o título (ex.: "Toque num aviso para ver o detalhe"). */
   subtitle = null,
