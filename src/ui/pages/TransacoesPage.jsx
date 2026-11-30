@@ -791,6 +791,10 @@ function TransacoesPageBody({
   }, [fcDate, filter]);
 
   const periodPersistFingerprintRef = useRef("");
+  /* A tela foi aberta por um link com período (fc_from/fc_to ou fc_date): enquanto ela vive, o período NÃO vira o padrão do
+     usuário — nem quando ele tira o chip ou escolhe um predefinido (a URL deixa de ter o par, mas a origem foi o link). */
+  const periodFromLinkRef = useRef(false);
+  if (fcDate || deepLinkPeriod) periodFromLinkRef.current = true;
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [viewportWidth, setViewportWidth] = useState(
     () => (typeof window !== "undefined" ? window.innerWidth : DESKTOP_FILTERS_EXPAND_BREAKPOINT),
@@ -1170,7 +1174,7 @@ function TransacoesPageBody({
     if (!organizationId) return;
     // Deep-link do calendário (`?fc_date=`) é um filtro transiente: não persistir
     // como período padrão do usuário (senão `/transactions` fica preso naquele dia).
-    if (fcDate || deepLinkPeriod) return;
+    if (fcDate || deepLinkPeriod || periodFromLinkRef.current) return;
     const fp = JSON.stringify({
       org: organizationId,
       period: filter.period,

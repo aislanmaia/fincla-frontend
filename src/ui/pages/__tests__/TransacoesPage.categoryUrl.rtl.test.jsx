@@ -203,3 +203,27 @@ describe("<TransacoesPage> — fc_category com UM id que não existe mais no cat
     expect(router.search).toEqual(PERIOD);
   });
 });
+
+describe("<TransacoesPage> — período vindo do link não sobrescreve o período padrão salvo", () => {
+  it("remover o chip do período (modo link) mantém o padrão salvo do usuário", async () => {
+    const { writeTransactionsPeriodToStorage, getTransactionsPeriodBootstrap } = await import("../../features/transactions/transactionsPeriodStorage.js");
+    writeTransactionsPeriodToStorage("org-test", { period: "3m", customFrom: "", customTo: "" });
+    router.search = { ...PERIOD };
+    renderPage();
+    await settled();
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Remover filtro Per/ }))[0]);
+    await waitFor(() => expect(router.search.fc_from).toBeUndefined());
+    await settle();
+    expect(getTransactionsPeriodBootstrap("org-test").period).toBe("3m");
+  });
+
+  it("sem link, remover o chip do período continua salvando como padrão (como antes)", async () => {
+    const { writeTransactionsPeriodToStorage, getTransactionsPeriodBootstrap } = await import("../../features/transactions/transactionsPeriodStorage.js");
+    writeTransactionsPeriodToStorage("org-test", { period: "3m", customFrom: "", customTo: "" });
+    router.search = {};
+    renderPage();
+    await settled();
+    fireEvent.click((await screen.findAllByRole("button", { name: /^Remover filtro Per/ }))[0]);
+    await waitFor(() => expect(getTransactionsPeriodBootstrap("org-test").period).toBe("mes"));
+  });
+});
