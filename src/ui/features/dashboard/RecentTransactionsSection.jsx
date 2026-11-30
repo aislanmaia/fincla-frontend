@@ -10,12 +10,16 @@ import { CardEmptyWithCta } from "../shellExtras.jsx";
 import { T } from "../../tokens";
 import { G, MONEY } from "../../typography";
 import { touchHeight } from "./touchTarget.js";
+import { isPlainClick, transactionsHref, transactionsNavForRange } from "./overviewAlertsView.js";
 
 /** Seção "últimas transações". */
 export function RecentTransactionsSection({ vm }) {
   const { fmtRowSgn, recentTransactions, isMobile, onNav, onNewTx, organizationId, refetch } = vm;
   const sideX = isMobile ? 18 : 22;
   const avatar = isMobile ? 32 : 34;
+  // "Ver todas" abre os Lançamentos NO período que a Visão Geral mostra (o mesmo recorte de "Para onde foi").
+  const range = vm.labelRange ?? vm.appliedRange;
+  const allOpts = transactionsNavForRange(range);
   const status = vm.sections?.recent ?? "ready";
   const phase = useSkeletonGate(status === "loading", "recent");
   const skeleton = status === "loading" || phase === "blank" || phase === "skeleton";
@@ -33,9 +37,17 @@ export function RecentTransactionsSection({ vm }) {
       {sentinel}
       <div data-testid="recent-tx-header" style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", padding: isMobile ? "10px 18px 6px" : "12px 22px 8px" }}>
         <h2 style={{ ...G, margin: 0, fontSize: isMobile ? 15 : 16, fontWeight: 600, color: T.ink }}>Últimas transações</h2>
-        <button type="button" onClick={() => onNav("transactions")} style={{ ...G, background: "none", border: "none", padding: 0, fontSize: 13, fontWeight: 600, color: T.blue, cursor: "pointer", ...(isMobile ? touchHeight(17) : null) }}>
+        <a
+          href={transactionsHref(allOpts)}
+          onClick={(ev) => {
+            if (!isPlainClick(ev)) return;
+            ev.preventDefault();
+            onNav("transactions", allOpts);
+          }}
+          style={{ ...G, textDecoration: "none", fontSize: 13, fontWeight: 600, color: T.blue, cursor: "pointer", ...(isMobile ? touchHeight(17) : null) }}
+        >
           Ver todas
-        </button>
+        </a>
       </div>
       {skeleton ? (
         <SkelPhase.Provider value={phase}>
@@ -62,7 +74,7 @@ export function RecentTransactionsSection({ vm }) {
           primaryLabel="+ Nova transação"
           onPrimary={onNewTx}
           secondaryLabel="Ver todas"
-          onSecondary={() => onNav("transactions")}
+          onSecondary={() => onNav("transactions", allOpts)}
         />
       ) : (
         <div className={phase === "enter" ? "fincla-data-in" : undefined}>
