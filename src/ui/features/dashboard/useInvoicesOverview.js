@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { listCreditCards, getCurrentCreditCardInvoice, getCreditCardInvoice, markInvoicePaid, unmarkInvoicePaid } from "../../../api/creditCards";
+import { listCreditCards, onCreditCardCreated, getCurrentCreditCardInvoice, getCreditCardInvoice, markInvoicePaid, unmarkInvoicePaid } from "../../../api/creditCards";
 import { buildEntries, buildRows, toFailed } from "./invoicesView.js";
-import { readCachedInvoices, writeCachedInvoices } from "./dashboardCache.js";
+import { invalidateCachedInvoices, readCachedInvoices, writeCachedInvoices } from "./dashboardCache.js";
 
 const NO_ENTRIES = [];
 const LOADING = { status: "loading", entries: NO_ENTRIES, rows: NO_ENTRIES, failedCards: 0, failed: NO_ENTRIES, cardCount: null };
@@ -39,6 +39,18 @@ export function useInvoicesOverview({ organizationId, enabled = true, today, ref
     setStored({ key: null, ...LOADING });
     setVersion((v) => v + 1);
   }, []);
+
+  // Cartão criado em qualquer tela (Nova Transação, Cartões, onboarding) com esta leitura montada: a contagem
+  // guardada ("0 cartões") deixou de valer. Apaga a leitura guardada e volta ao esqueleto até reler.
+  useEffect(() => {
+    if (!organizationId) return undefined;
+    return onCreditCardCreated((createdOrgId) => {
+      if (createdOrgId !== organizationId) return;
+      invalidateCachedInvoices(organizationId);
+      setStored({ key: null, ...LOADING });
+      setVersion((v) => v + 1);
+    });
+  }, [organizationId]);
 
   useEffect(() => {
     if (!live) return undefined;
