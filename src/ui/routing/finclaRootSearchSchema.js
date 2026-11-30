@@ -126,7 +126,7 @@ export const finclaRootSearchSchema = z.object({
   [FC.MODAL]: fcModalSchema,
   [FC.TX]: optionalTxIdParam(),
   [FC.CARD]: optionalUuidParam(),
-  [FC.CATEGORY]: optionalTrimmedString(256),
+  [FC.CATEGORY]: optionalTrimmedString(1024),
   [FC.ADD]: fcUrlFlagOneSchema,
   [FC.SIM_OPEN]: fcUrlFlagOneSchema,
   [FC.SIM_ITEM]: fcSimItemSchema,
