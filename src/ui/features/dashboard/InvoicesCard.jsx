@@ -50,6 +50,12 @@ function StateBlock({ tone, icon, title, text, mobile, children, testId, alert =
   );
 }
 
+/**
+ * Skeleton text keeps the MEASURES of the invite copy but never its words: the placeholder is invisible, yet it is in
+ * the DOM, and a skeleton that reads "Você ainda não cadastrou cartão" says "no card" while the cards are still loading.
+ */
+const neutralSample = (copy) => copy.replace(/\S/g, "x");
+
 const buttonHeight = (mobile) => (mobile ? TOUCH_TARGET : 40);
 
 /** Org sem nenhum cartão: o convite. O botão fica sozinho, à esquerda (não há outra ação). */
@@ -257,8 +263,8 @@ export function InvoicesCard({ vm }) {
               <div style={{ display: "flex", gap: isMobile ? SPACE[12] : SPACE[14], alignItems: "flex-start" }}>
                 <SkelBlock width={isMobile ? 40 : 44} height={isMobile ? 40 : 44} radius={12} style={{ flex: "none" }} />
                 <div style={{ display: "flex", flexDirection: "column", gap: SPACE[4] }}>
-                  <SkelText sample="Você ainda não cadastrou cartão de crédito" />
-                  <SkelText sample={isMobile ? "Veja faturas, vencimentos e limite aqui." : "Cadastre e veja aqui quanto vem em cada fatura, quando vence"} />
+                  <SkelText sample={neutralSample("Você ainda não cadastrou cartão de crédito")} />
+                  <SkelText sample={neutralSample(isMobile ? "Veja faturas, vencimentos e limite aqui." : "Cadastre e veja aqui quanto vem em cada fatura, quando vence")} />
                 </div>
               </div>
               <SkelBlock width={150} height={isMobile ? 44 : 40} radius={10} />

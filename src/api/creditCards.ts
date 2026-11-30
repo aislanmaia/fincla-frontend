@@ -62,7 +62,27 @@ export const createCreditCard = async (
     '/credit-cards',
     card
   );
-  return unwrapMoney(response.data);
+  const created = unwrapMoney(response.data);
+  notifyCreditCardCreated(card.organization_id);
+  return created;
+};
+
+type CreditCardCreatedListener = (organizationId: string) => void;
+const creditCardCreatedListeners = new Set<CreditCardCreatedListener>();
+
+/**
+ * Único ponto de "um cartão foi criado": quem guarda uma leitura que depende da contagem de cartões
+ * (a Visão Geral) assina aqui, em vez de cada tela de criação lembrar de avisar. Devolve o cancelamento.
+ */
+export const onCreditCardCreated = (listener: CreditCardCreatedListener): (() => void) => {
+  creditCardCreatedListeners.add(listener);
+  return () => { creditCardCreatedListeners.delete(listener); };
+};
+
+const notifyCreditCardCreated = (organizationId: string) => {
+  for (const listener of [...creditCardCreatedListeners]) {
+    try { listener(organizationId); } catch { /* um assinante com defeito não desfaz a criação */ }
+  }
 };
 
 /**

@@ -163,3 +163,28 @@ describe("<TransacoesPage> — 'Ver lançamentos' da Visão Geral (BUG-01)", () 
     expect(q.tag_id).toBeUndefined();
   });
 });
+
+/* QA4 BUG-03: o link profundo chegava a pedir (e mostrar) a lista SEM o filtro enquanto o catálogo
+   carregava — o chip já aplicado e "19 transações" do mês inteiro por baixo. A 1ª consulta tem de
+   sair já com a categoria; até lá a tela mostra o carregando, nunca a lista sem filtro. */
+describe("<TransacoesPage> — categoria do link: nunca a lista sem filtro sob o chip (QA4 BUG-03)", () => {
+  const period = { fc_from: "2026-11-01", fc_to: "2026-11-30" };
+
+  it("com o catálogo ainda carregando, nenhuma consulta de lista sai; todas as que saem levam a categoria", async () => {
+    let release;
+    const catalog = new Promise((resolve) => {
+      release = () => resolve({ categories: [{ id: LEISURE_ID, label: "Lazer e entretenimento", system_key: "leisure_entertainment", icon_key: "party-popper", details: [] },
+        { id: TRANSPORT_ID, label: "Transporte", system_key: "transport", icon_key: "car", details: [] }] });
+    });
+    getCategoryCatalogMock.mockImplementation(() => catalog);
+    mockSearch = { fc_category: LEISURE_ID, ...period };
+    renderPage();
+    await waitFor(() => expect(getCategoryCatalogMock).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 150));
+    expect(listTransactionsMock).not.toHaveBeenCalled();
+    release();
+    await settledQuery();
+    for (const [q] of listTransactionsMock.mock.calls) expect(q.category ?? q.tag_id).toBeDefined();
+  });
+});
+

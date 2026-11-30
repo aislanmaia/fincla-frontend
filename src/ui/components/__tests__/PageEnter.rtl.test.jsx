@@ -31,4 +31,14 @@ describe("PageEnter", () => {
     expect(w.style.minHeight).toBe("");
     expect(w.style.display).toBe("");
   });
+
+  // Um fade com `both`/`forwards` segura o estado final e MANTÉM o contexto de empilhamento do wrapper depois de
+  // acabar: todo `position: fixed` dentro da página (folhas, diálogos) fica preso abaixo da barra de baixo do celular.
+  // `fadeIn` termina em opacity 1 (o estilo natural), então `backwards` basta: só vale antes/durante.
+  it("o fade de entrada não usa fill-mode both/forwards (não prende folhas fixas sob a barra de baixo)", () => {
+    render(<PageEnter><span>conteúdo</span></PageEnter>);
+    const animation = wrapperOf("conteúdo").style.animation;
+    expect(animation).toContain("fadeIn");
+    expect(animation).not.toMatch(/\b(both|forwards)\b/);
+  });
 });

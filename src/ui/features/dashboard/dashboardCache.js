@@ -1,3 +1,4 @@
+import { onCreditCardCreated } from "../../../api/creditCards";
 import { clearShapeStorage } from "./dashboardShape.js";
 
 /**
@@ -101,6 +102,9 @@ export const writeCachedInvoices = (orgId, today, state, token = 0, dataOrgId = 
 
 /** Um cartão novo muda o que o card de faturas mostra ("sem cartão" deixa de valer): a leitura guardada vai embora e o card relê. */
 export const invalidateCachedInvoices = (orgId) => { if (orgId && cachedOrg === orgId) slots.invoices = null; };
+
+/** Cartão criado em qualquer tela, com a Visão Geral desmontada: ao voltar, a leitura de "0 cartões" não pode estar guardada. */
+onCreditCardCreated(invalidateCachedInvoices);
 
 export function clearDashboardCache() {
   data.clear();

@@ -7,6 +7,7 @@ import { setupServer } from "msw/node";
 import { HttpResponse, http } from "msw";
 import { DashboardPage } from "../DashboardPage.jsx";
 import { readShape, writeShape } from "../../features/dashboard/dashboardShape.js";
+import { createCreditCardForUi } from "../../data/creditCardsAdapter.js";
 import { clearDashboardCache } from "../../features/dashboard/dashboardCache.js";
 import { FinclaPageContext } from "../../routing/finclaPageContext.jsx";
 import { FAKE_TODAY, apiAccountBalance, balanceSummary, dashboardApi, defaultSummary } from "../../../test/fakeDashboardApi.js";
@@ -223,5 +224,35 @@ describe("Card Faturas dos cartões sempre presente", () => {
     release();
     await screen.findByTestId("invoices-no-card");
     expect(screen.queryByTestId("invoices-card-skeleton")).toBeNull();
+  });
+
+  // QA4 BUG-02: the skeleton's (invisible) placeholder text used the real invite wording, so any reader of the DOM
+  // (text search, QA sampling, screen-copy) saw "no card" for the whole loading time after a card was created.
+  for (const isMobile of [false, true]) {
+    it(`carregando (${isMobile ? "celular" : "computador"}): o esqueleto não carrega o texto do convite 'sem cartão' nem do 'em dia'`, async () => {
+      let release;
+      serve({ cards: [card(7, "Principal")], gates: { cards: new Promise((r) => { release = r; }) } });
+      mount({ isMobile });
+      const skeleton = await screen.findByTestId("invoices-card-skeleton");
+      expect(skeleton.textContent).not.toMatch(/n[aã]o cadastrou|Nenhum cart[aã]o cadastrado|cadastre e veja|Veja faturas/i);
+      release();
+      await waitFor(() => expect(screen.queryByTestId("invoices-card-skeleton")).toBeNull());
+    });
+  }
+
+  // QA4 BUG-02 (R02): the card can be created from anywhere (Nova Transação quick-add, Cartões, onboarding) while
+  // the Visão Geral stays mounted underneath with its stored "0 cards" read. Any creation must drop that read and
+  // make the mounted card read again; the invite never stays (nor comes back) after a card exists.
+  it("cartão criado por qualquer caminho com a Visão Geral montada: o convite 'sem cartão' sai e não volta", async () => {
+    serve({ cards: [] });
+    mount();
+    await screen.findByTestId("invoices-no-card");
+    api.state.cards = [card(7, "Principal")];
+    api.state.closedInvoices = {};
+    server.use(http.post("*/v1/credit-cards", () => HttpResponse.json(card(7, "Principal"), { status: 201 })));
+    await createCreditCardForUi({ organization_id: "org-faturas", last4: "4871", brand: "Visa", due_day: 10 });
+    await waitFor(() => expect(screen.queryByTestId("invoices-no-card")).toBeNull());
+    await screen.findByTestId("invoices-none-due");
+    expect(screen.queryByTestId("invoices-no-card")).toBeNull();
   });
 });
