@@ -2063,13 +2063,17 @@ function TransacoesPageBody({
   const urlSearchRef = useRef(urlSearch);
   urlSearchRef.current = urlSearch;
   const catsSlug = categorySlug(filter.cats);
+  const accountsSlug = filter.accountSel.join(",");
   useEffect(() => {
     if (categoryLinkPending) return;
-    const state = { cats: filter.cats, period: filter.period, customFrom: filter.customFrom, customTo: filter.customTo };
+    const state = {
+      cats: filter.cats, period: filter.period, customFrom: filter.customFrom, customTo: filter.customTo,
+      type: filter.type, settlement: filter.settlement, accountSel: filter.accountSel,
+    };
     if (!nextSearchForFilters(urlSearchRef.current ?? {}, state)) return;
     navigate({ replace: true, search: (prev) => nextSearchForFilters(prev ?? {}, state) ?? prev });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [catsSlug, filter.period, filter.customFrom, filter.customTo, categoryLinkPending]);
+  }, [catsSlug, filter.period, filter.customFrom, filter.customTo, filter.type, filter.settlement, accountsSlug, categoryLinkPending]);
 
   // Period presets
   const TODAY = new Date();
