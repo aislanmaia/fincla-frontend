@@ -137,10 +137,16 @@ describe("<TransacoesPage> no celular — a linha do título sai com a rolagem e
     const row = screen.getByTestId("transactions-title-row");
     scrollList(list, 20);
     expect(row.style.transform).toBe("translateY(-20px)");
+    expect(row.style.marginBottom).toBe("-11px");
     scrollList(list, 300);
-    expect(row.style.transform).toBe("translateY(-96px)");
+    // 56 px = 16 de respiro + 40 da linha: sai da tela por inteiro; 11 px de margem negativa tiram o vão sob a barra (45 px)
+    expect(row.style.transform).toBe("translateY(-56px)");
+    expect(row.style.marginBottom).toBe("-11px");
+    scrollList(list, 5);
+    expect(row.style.marginBottom).toBe("-5px");
     scrollList(list, 0);
     expect(row.style.transform).toBe("translateY(0px)");
+    expect(row.style.marginBottom).toBe("0px");
   });
 
   // Revisão de conjunto, achado 8: virar o aparelho para ≥768 não pode deixar o título subindo nem somar um 2º ouvinte na volta.

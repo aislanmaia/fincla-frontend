@@ -685,8 +685,13 @@ const DetailPanel = ({
   );
 };
 
-/** Quanto a linha do título sobe (51 px de área segura + 40 da linha: sai da tela, sem sobrar borrão sob a barra translúcida) enquanto a lista rola. */
-const TITLE_SLIDE_PX = 96;
+/* Topo nativo no celular: a linha do título (16 px de respiro do título grande + 40 px da linha) sobe com a lista e sai da tela
+   por inteiro enquanto a barra compacta (44 px + 1 de borda) entra; a área segura do aparelho é só `env()` e fica fora da conta.
+   Sobrar menos que isso deixa o título borrado sob a barra translúcida. A linha continua ocupando o lugar no layout, então o
+   que ela deixa vazio acima da busca (o que passa da barra: 56 − 45 = 11 px) é recolhido com margem negativa: a busca fica
+   a um respiro normal da barra, sem faixa vazia. Medido em 390×844: 24,6 px de vão barra→busca com a constante antiga (96). */
+const TITLE_SLIDE_PX = 56;
+const TITLE_COLLAPSE_PX = 11;
 
 export function TransacoesPage(props) {
   if (props.dataMode === "empty") {
@@ -4235,7 +4240,11 @@ function TransacoesPageBody({
     const list = nativeTop ? listScrollRef.current : null;
     const row = titleRowRef.current;
     if (!list || !row) return undefined;
-    const slide = () => { row.style.transform = `translateY(${-Math.min(list.scrollTop, TITLE_SLIDE_PX)}px)`; };
+    const slide = () => {
+      const s = Math.min(list.scrollTop, TITLE_SLIDE_PX);
+      row.style.transform = `translateY(${-s}px)`;
+      row.style.marginBottom = `${-Math.min(s, TITLE_COLLAPSE_PX)}px`;
+    };
     list.addEventListener("scroll", slide, { passive: true });
     slide();
     // Deixou de ser celular (ou a lista trocou): o ouvinte sai e o título volta ao lugar, para não subir no computador
@@ -4243,6 +4252,7 @@ function TransacoesPageBody({
     return () => {
       list.removeEventListener("scroll", slide);
       row.style.transform = "";
+      row.style.marginBottom = "";
     };
   });
   useMobileMenu(nativeTop ? [
