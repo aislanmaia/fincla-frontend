@@ -5,6 +5,8 @@ import { SPACE } from "../tokens";
 /** Barra global do computador (decisão 13): 64 px, a mesma altura do bloco da logo. */
 export const DESKTOP_TOPBAR_HEIGHT = 64;
 export const DESKTOP_PAD_X = 32;
+/** Largura do menu lateral do computador, SEM o recuo do entalhe: o CSS soma `SAFE_LEFT` por cima (só em aparelho deitado), então estas contas em JS usam a base. */
+export const SIDEBAR_BASE_WIDTH = 195;
 const DESKTOP_PAD_TOP = 20;
 const DESKTOP_PAD_BOTTOM = 40;
 /** O que o shell do computador gasta na vertical (barra + respiro): telas de altura travada usam `100dvh - isto`. */

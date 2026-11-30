@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 
 /**
@@ -448,14 +448,36 @@ describe("<TransacoesPage> — atalho Conciliar extrato no CELULAR", () => {
     expect(screen.queryByRole("button", { name: /Continuar/ })).toBeNull();
     const menu = await openListOptions();
     const items = [...menu.querySelectorAll("[role^='menuitem']")];
-    expect(items.map((i) => i.textContent.trim())).toEqual(["▦ Agrupar por data", "Exportar CSV", "Conciliar extrato…"]);
-    // Separador entre Exportar CSV e o atalho.
+    expect(items.map((i) => i.textContent.trim())).toEqual(["Confortável", "Padrão", "Compacto", "▦ Agrupar por data", "Exportar", "Conciliar extrato…"]);
+    // Separador entre Exportar e o atalho.
     expect(items.at(-1).previousElementSibling).toHaveAttribute("role", "separator");
     await userEvent.click(items.at(-1));
     expect(screen.queryByRole("menu")).toBeNull();
     const choice = await screen.findByRole("dialog", { name: "Conciliar o extrato de qual conta?" });
     await userEvent.click(within(choice).getByRole("button", { name: /Conta B Nubank/ }));
     expect(onReconcile).toHaveBeenCalledWith(ACC_B, null);
+  });
+
+  it("o ⋯ abre em portal no body, com o foco no item marcado; tocar na densidade não fecha; tocar fora fecha, devolve o foco e não vaza para a linha", async () => {
+    renderMobile();
+    await screen.findAllByText("Mercado");
+    const trigger = await screen.findByRole("button", { name: "Opções da lista" });
+    const menu = await openListOptions();
+    expect(menu.parentElement.parentElement).toBe(document.body);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(trigger).toHaveAttribute("aria-controls", menu.id);
+    expect(within(menu).getByRole("menuitemradio", { checked: true })).toHaveFocus();
+    await userEvent.click(within(menu).getByRole("menuitemradio", { name: "Compacto" }));
+    expect(screen.queryByRole("menu")).not.toBeNull();
+    // O toque fora cai na camada transparente (acima da lista), não na linha.
+    const rowClick = vi.fn();
+    document.addEventListener("click", rowClick);
+    fireEvent.click(screen.getByTestId("anchored-menu-backdrop"));
+    document.removeEventListener("click", rowClick);
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(trigger).toHaveFocus();
+    expect(rowClick).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("M2, conta filtrada sem rascunho: o item do ⋯ vai direto, sem escolha", async () => {

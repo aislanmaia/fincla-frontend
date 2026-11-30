@@ -14,6 +14,7 @@ import {
 import { T } from "../tokens";
 import { G } from "../typography";
 import { SAFE_LEFT } from "./safeArea.js";
+import { SIDEBAR_BASE_WIDTH } from "./mainScroll.js";
 import { AccountAreaSwitcher } from "../features/consultant/AccountAreaSwitcher.jsx";
 import {
   getDisplayName,
@@ -41,8 +42,8 @@ function SidebarInner({ page, onNav, user, hasPersonalArea }) {
     <div
       style={{
         // Aparelho deitado: o fundo branco sangra até a borda e a logo e os itens recuam do entalhe.
-        width: `calc(195px + ${SAFE_LEFT})`,
-        minWidth: `calc(195px + ${SAFE_LEFT})`,
+        width: `calc(${SIDEBAR_BASE_WIDTH}px + ${SAFE_LEFT})`,
+        minWidth: `calc(${SIDEBAR_BASE_WIDTH}px + ${SAFE_LEFT})`,
         paddingLeft: SAFE_LEFT,
         boxSizing: "border-box",
         background: T.surface,

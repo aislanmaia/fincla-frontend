@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { DESKTOP_CHROME_HEIGHT } from "../layouts/mainScroll.js";
+import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { DESKTOP_CHROME_HEIGHT, SIDEBAR_BASE_WIDTH } from "../layouts/mainScroll.js";
 import { SAFE_TOP } from "../layouts/safeArea.js";
 import { useNavigate, useRouterState, useSearch } from "@tanstack/react-router";
 import { FC } from "../routing/searchContract.js";
@@ -173,7 +173,7 @@ export const ROW_LEAVE_MS = 260;
 
 /** Largura da barra lateral do app — descontada para saber quanto de conteúdo
  *  sobra de verdade ao dimensionar o painel ancorado. */
-const SIDEBAR_WIDTH = 195;
+const SIDEBAR_WIDTH = SIDEBAR_BASE_WIDTH;
 
 
 /** Piso e teto da primeira página. O teto é o `limit` máximo que
@@ -973,6 +973,7 @@ function TransacoesPageBody({
   const [panelFacet, setPanelFacet] = useState("periodo");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const mobileMenuButtonRef = useRef(null);
+  const mobileMenuId = useId();
   const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
   /**
    * Folha do atalho de conciliação no celular: `{ mode: "started"|"choose", origin: "chip"|"menu",
@@ -4365,6 +4366,7 @@ function TransacoesPageBody({
               onClick={() => setMobileMenuOpen((v) => !v)}
               aria-haspopup="menu"
               aria-expanded={mobileMenuOpen}
+              aria-controls={mobileMenuOpen ? mobileMenuId : undefined}
               aria-label="Opções da lista"
               style={{ ...G, width:36, height:36, borderRadius:10, background:T.surface,
                 border:`1px solid ${T.border}`, color:T.inkMid, cursor:"pointer",
@@ -4372,7 +4374,7 @@ function TransacoesPageBody({
               ⋯
             </button>
             {mobileMenuOpen && (
-              <AnchoredMenu anchorRef={mobileMenuButtonRef} onClose={closeMobileMenu} width={246}
+              <AnchoredMenu anchorRef={mobileMenuButtonRef} id={mobileMenuId} onClose={closeMobileMenu} width={246}
                   style={{ borderRadius:13, boxShadow:"0 16px 44px rgba(0,0,0,.18)", padding:6,
                     display:"flex", flexDirection:"column", gap:2 }}>
                   <div style={{ ...G, fontFamily:"'Geist Mono',monospace", fontSize:11,
@@ -4380,9 +4382,9 @@ function TransacoesPageBody({
                     padding:"8px 10px 4px" }}>Densidade</div>
                   <div style={{ display:"flex", gap:4, padding:"0 4px 6px" }}>
                     {Object.entries(DENSITIES).map(([key, d]) => (
-                      <button key={key} type="button"
+                      <button key={key} type="button" role="menuitemradio"
                         onClick={() => setListPrefs({ density: key })}
-                        aria-pressed={listPrefs.density === key}
+                        aria-checked={listPrefs.density === key}
                         style={{ ...G, flex:1, height:32, borderRadius:8, cursor:"pointer",
                           fontSize:11, fontWeight:600, whiteSpace:"nowrap",
                           border:`1px solid ${listPrefs.density === key ? T.ink : T.border}`,

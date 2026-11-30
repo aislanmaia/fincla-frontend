@@ -207,18 +207,32 @@ describe("<BottomSheet> medição de altura", () => {
 
 
 describe("<BottomSheet panel> title placement", () => {
-  it("with `back` the title is centered on the bar (absolute, symmetric inset, ellipsis) and clears both buttons", () => {
+  it("with `back` the bar is three columns (back | title | close) with equal 1fr sides, so the title is centered on the bar", () => {
     setup({ panel: true, title: "Aviso", back: { label: "Avisos", onClick: vi.fn() } });
     const h = screen.getByRole("heading", { name: "Aviso" });
-    expect(h.style.position).toBe("absolute");
-    expect(h.style.left).toBe(h.style.right);
-    expect(h.style.textAlign).toBe("center");
+    const bar = h.parentElement.parentElement;
+    expect(bar.style.display).toBe("grid");
+    expect(bar.style.gridTemplateColumns).toBe("1fr minmax(0, auto) 1fr");
+    expect(h.parentElement.style.textAlign).toBe("center");
+  });
+  it("a long title truncates (ellipsis) in its own column, next to a wide back label that never wraps", () => {
+    setup({ panel: true, title: "Um título bem comprido para a barra do celular", back: { label: "Conciliação de extrato", onClick: vi.fn() } });
+    const h = screen.getByRole("heading");
     expect(h.style.textOverflow).toBe("ellipsis");
     expect(h.style.whiteSpace).toBe("nowrap");
-    expect(parseInt(h.style.left, 10)).toBeGreaterThanOrEqual(100);
+    expect(h.style.overflow).toBe("hidden");
+    expect(h.parentElement.style.minWidth).toBe("0px");
+    expect(screen.getByRole("button", { name: /Conciliação de extrato/ }).style.whiteSpace).toBe("nowrap");
   });
-  it("without `back` the title keeps the panel's left alignment", () => {
+  it("keeps the subtitle under the title, centered, when there is a back button", () => {
+    setup({ panel: true, title: "Aviso", subtitle: "Detalhe", back: { label: "Avisos", onClick: vi.fn() } });
+    expect(screen.getByText("Detalhe").parentElement).toBe(screen.getByRole("heading", { name: "Aviso" }).parentElement);
+    expect(screen.getByText("Detalhe").parentElement.style.textAlign).toBe("center");
+  });
+  it("without `back` the title keeps the panel's left alignment in a flex bar", () => {
     setup({ panel: true, title: "Avisos de novembro" });
-    expect(screen.getByRole("heading", { name: "Avisos de novembro" }).style.position).not.toBe("absolute");
+    const h = screen.getByRole("heading", { name: "Avisos de novembro" });
+    expect(h.parentElement.parentElement.style.display).toBe("flex");
+    expect(h.parentElement.style.textAlign).toBe("");
   });
 });

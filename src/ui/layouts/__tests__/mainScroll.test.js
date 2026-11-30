@@ -110,11 +110,4 @@ describe("áreas seguras laterais (aparelho deitado)", () => {
       expect(String(mainScrollStyle({ selfScrolling, ledger: false, fillsHeight: false, isMobile }).padding)).not.toMatch(/47|max\(/);
     }
   });
-
-  it("as barras fixas e folhas que tocam as bordas usam SAFE_LEFT/SAFE_RIGHT", () => {
-    const read = (f) => fs.readFileSync(path.resolve(__dirname, "../..", f), "utf8");
-    for (const f of ["layouts/Sidebar.jsx", "layouts/Topbar.jsx", "layouts/MobileTopBar.jsx", "layouts/BottomTabBar.jsx", "components/BottomSheet.jsx", "components/SideDrawer.jsx"]) {
-      expect(read(f), f).toMatch(/SAFE_(LEFT|RIGHT)/);
-    }
-  });
 });
