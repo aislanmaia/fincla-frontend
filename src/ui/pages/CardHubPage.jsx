@@ -2,12 +2,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, Pencil, Pin, Plus } from "lucide-react";
 
-import { T } from "../tokens";
+import { T, TOUCH_TARGET } from "../tokens";
 import { plural } from "../plural.js";
 import { G } from "../typography";
 import { PageTitle } from "../components/primitives";
 import { KebabMenu } from "../components/KebabMenu.jsx";
 import { DragScrollTabs } from "../layouts/DragScrollTabs.jsx";
+import { useHasMobileChrome, useMobileMenu } from "../layouts/mobileChrome.js";
+import { COMPACT_AFTER_PX } from "../layouts/MobileTopBar.jsx";
+import { invalidateCachedInvoices } from "../features/dashboard/dashboardCache.js";
 import { shouldUseRealData } from "../dataMode.js";
 import { FC } from "../routing/searchContract.js";
 import { cardAllTransactionsPath } from "../routing/invoiceRoute.js";
@@ -79,6 +82,13 @@ function HubCardOption({ card, selected, mobile = false, onSelect }) {
     </button>
   );
 }
+
+const NEW_CARD_PARAM = FC.NEW_CARD;
+const NEW_CARD_VALUE = "card";
+const withoutNewParam = (prev) => {
+  const { [NEW_CARD_PARAM]: _dropped, ...rest } = prev ?? {};
+  return rest;
+};
 
 export function CardHubPage({
   isMobile = false,
@@ -180,37 +190,73 @@ export function CardHubPage({
     navigate({ to: "/cards", search: (prev) => ({ ...prev, [FC.VIEW]: "new", [FC.HUB_CARD]: publicId }) });
   };
   const formatMoneyForCard = (v) => formatMoneyAbs(v, currency) ?? "—";
-  const closeDialog = () => setDialog(null);
+  // `/cards?new=card` (o convite do card de faturas da Visão Geral) abre o diálogo de novo cartão. Fechar ou salvar tira
+  // o parâmetro com replace; o "voltar" do navegador (parâmetro some sozinho) fecha o diálogo.
+  const newCardFromUrl = search?.[NEW_CARD_PARAM] === NEW_CARD_VALUE;
+  const openedByUrl = useRef(false);
+  const dropNewParam = () => navigate({ to: "/cards", search: withoutNewParam, replace: true });
+  const closeDialog = () => {
+    setDialog(null);
+    if (openedByUrl.current) {
+      openedByUrl.current = false;
+      dropNewParam();
+    }
+  };
+  const canOpenCreate = canCreateCard && !hub.isLoading && !hub.error;
+  useEffect(() => {
+    if (newCardFromUrl) {
+      if (canOpenCreate) {
+        openedByUrl.current = true;
+        setDialog("create-card");
+      }
+    } else if (openedByUrl.current) {
+      openedByUrl.current = false;
+      setDialog((d) => (d === "create-card" ? null : d));
+    }
+  }, [newCardFromUrl, canOpenCreate]);
+  // Cartão criado: segue para ele (o parâmetro do convite não vai junto).
+  const afterCreate = (created) => {
+    invalidateCachedInvoices(organizationId);
+    openedByUrl.current = false;
+    navigate({ to: "/cards", search: (prev) => ({ ...withoutNewParam(prev), [FC.VIEW]: "new", [FC.HUB_CARD]: created.public_id }), replace: newCardFromUrl || undefined });
+  };
   const scrollCards = (direction) => {
     const scroller = desktopCardsRef.current;
     const step = (scroller?.firstElementChild?.getBoundingClientRect().width ?? 218) + 14;
     scroller?.scrollBy?.({ left: direction * step, behavior: "smooth" });
   };
 
-  // Mobile: a top bar, one row. The title on the left, the primary action ("Item") and a "⋮" menu with the rest
-  // on the right. Five labelled buttons wrapped under the title read as a form, not as an app.
+  // Mobile (final-decisoes 12): nada de "+" no topo. A ação de novo item e as demais ficam no "⋯" (alvo de 44 px), que
+  // também é registrado no topo nativo (aparece quando a barra compacta entra, ao rolar).
   const mobileMenuItems = [
+    selectedCard && onNewItem && { key: "new-item", label: "Novo item", onSelect: () => onNewItem(selectedCard.id) },
     canCreateCard && !hub.isLoading && !hub.error && { key: "create-card", label: "Novo cartão", onSelect: () => setDialog("create-card") },
     selectedCard && insights.length > 0 && { key: "insights", label: "Insights", badge: String(insights.length), onSelect: () => setDialog("insights") },
     selectedCard && { key: "edit-card", label: "Editar cartão", onSelect: () => setDialog("edit-card") },
     selectedCard?.public_id && { key: "commitments", label: "Parcelas & Compromissos", onSelect: openCommitments },
     selectedCard && { key: "notes", label: "Anotações", testId: "card-notes-open", onSelect: () => setDialog("notes") },
   ].filter(Boolean);
+  const nativeTop = useHasMobileChrome() && isMobile;
+  useMobileMenu(nativeTop ? mobileMenuItems.map((item) => ({ key: item.key, label: item.label, onRun: item.onSelect })) : null);
+  // UM menu "⋯" por vez: no alto da tela é o da página (a barra compacta ainda está escondida); ao rolar a barra entra com o dela e este sai.
+  const headerRef = useRef(null);
+  const [pageScrolled, setPageScrolled] = useState(false);
+  useEffect(() => {
+    const scroller = nativeTop ? headerRef.current?.closest("main") : null;
+    if (!scroller) { setPageScrolled(false); return undefined; }
+    const read = () => setPageScrolled(scroller.scrollTop > COMPACT_AFTER_PX);
+    read();
+    scroller.addEventListener("scroll", read, { passive: true });
+    return () => scroller.removeEventListener("scroll", read);
+  }, [nativeTop]);
 
   const header = isMobile ? (
-    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "nowrap", gap: 8, marginBottom: 12 }}>
+    <div ref={headerRef} style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "nowrap", gap: 8, marginBottom: 12 }}>
       <div style={{ minWidth: 0 }}><PageTitle sans="Meus" serif="Cartões" /></div>
       <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
-        {selectedCard && onNewItem && (
-          <button type="button" onClick={() => onNewItem(selectedCard.id)}
-            aria-label="Novo item" title="Novo item"
-            style={{ ...OUTLINE_BTN, background: T.green, border: "none", color: "#fff", width: 40, height: 40, padding: 0, justifyContent: "center" }}>
-            <Plus size={18} />
-          </button>
-        )}
-        {mobileMenuItems.length > 0 && (
+        {mobileMenuItems.length > 0 && !(nativeTop && pageScrolled) && (
           <KebabMenu ariaLabel="Mais ações do cartão" items={mobileMenuItems} width={230} triggerTestId="card-hub-more" triggerDot={insights.length > 0}
-            triggerStyle={{ ...OUTLINE_BTN, width: 40, height: 40, minHeight: 40, padding: 0, justifyContent: "center", fontSize: 18, lineHeight: 1 }} />
+            triggerStyle={{ ...OUTLINE_BTN, width: TOUCH_TARGET, height: TOUCH_TARGET, minHeight: TOUCH_TARGET, padding: 0, justifyContent: "center", fontSize: 18, lineHeight: 1 }} />
         )}
       </div>
     </div>
@@ -266,7 +312,7 @@ export function CardHubPage({
         </button>
         {dialog === "create-card" && <CreateCardDialog organizationId={organizationId} isMobile={isMobile} onCreate={async (payload) => {
           const created = await hub.createCard(payload);
-          navigate({ to: "/cards", search: (prev) => ({ ...prev, [FC.VIEW]: "new", [FC.HUB_CARD]: created.public_id }) });
+          afterCreate(created);
           return created;
         }} onClose={closeDialog} />}
       </div>
@@ -419,7 +465,7 @@ export function CardHubPage({
       {dialog === "create-card" && (
         <CreateCardDialog organizationId={organizationId} isMobile={isMobile} onCreate={async (payload) => {
           const created = await hub.createCard(payload);
-          navigate({ to: "/cards", search: (prev) => ({ ...prev, [FC.VIEW]: "new", [FC.HUB_CARD]: created.public_id }) });
+          afterCreate(created);
           return created;
         }} onClose={closeDialog} />
       )}

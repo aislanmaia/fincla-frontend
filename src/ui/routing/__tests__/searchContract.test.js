@@ -2,6 +2,12 @@ import { describe, expect, it } from "vitest";
 import { FC, FC_MODAL, editTransactionSearch, isRealYmd, mergeNavSearch, simulationTipoFromUrl, simulationTipoToUrl } from "../searchContract.js";
 
 describe("searchContract", () => {
+  it("mergeNavSearch põe new=card só quando pedido e não deixa o parâmetro vazar para outra tela", () => {
+    expect(mergeNavSearch({}, "cards", { newCard: true })).toMatchObject({ new: "card" });
+    expect(mergeNavSearch({ new: "card" }, "cards", {})).not.toHaveProperty("new");
+    expect(mergeNavSearch({ new: "card" }, "dashboard", {})).not.toHaveProperty("new");
+  });
+
   it("mergeNavSearch abre /transactions num período e conta (conciliação concluída, fincla-api#508)", () => {
     const next = mergeNavSearch({}, "transactions", { accountId: "acc-1", txFrom: "2026-09-01", txTo: "2026-09-24" });
     expect(next).toEqual({ [FC.TX_ACCOUNT]: "acc-1", [FC.TX_FROM]: "2026-09-01", [FC.TX_TO]: "2026-09-24" });
@@ -39,6 +45,17 @@ describe("searchContract", () => {
     expect(out.invite_token).toBe("keep");
     expect(out[FC.CATEGORY]).toBe("Alimentação");
     expect(out[FC.ADD]).toBe("1");
+  });
+
+  it("mergeNavSearch leva várias categorias juntas, separadas por vírgula", () => {
+    const out = mergeNavSearch({}, "transactions", { filterCat: ["a", " b ", "", null] });
+    expect(out[FC.CATEGORY]).toBe("a,b");
+  });
+
+  it("mergeNavSearch para Planejamento: 'Criar orçamento' leva fc_add e a categoria", () => {
+    const out = mergeNavSearch({}, "planning", { area: "budgets", autoOpenAdd: true, filterCat: "t1" });
+    expect(out[FC.ADD]).toBe("1");
+    expect(out[FC.CATEGORY]).toBe("t1");
   });
 
   it("mergeNavSearch define simulação com autoOpenModal + autoTipo", () => {

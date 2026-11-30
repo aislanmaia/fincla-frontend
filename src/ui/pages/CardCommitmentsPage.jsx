@@ -9,6 +9,8 @@ import { G, NUM } from "../typography";
 import { Btn, Card, PageTitle, ProgBar, Select } from "../components/primitives";
 import { formatMoney } from "../money/formatMoney";
 import { FC } from "../routing/searchContract";
+import { cardHubTarget, cardTitleLabel } from "../routing/cardNav.js";
+import { useHasMobileChrome, useMobileTop } from "../layouts/mobileChrome.js";
 import { cardAllTransactionsPath } from "../routing/invoiceRoute";
 import { shouldUseRealData } from "../dataMode";
 import { formatYmdToBrDisplay } from "../data/transactionsAdapter.js";
@@ -355,7 +357,9 @@ export function CardCommitmentsPage({ organizationId, dataMode = "live", isMobil
   });
   const largestCommitment = Math.max(0, ...timeline.map((entry) => entry.value > 0 ? entry.value : 0));
   const seriesById = new Map(series.map((item) => [item.id, item]));
-  const back = () => navigate({ to: "/cards", search: { [FC.VIEW]: "new", [FC.HUB_CARD]: cardId } });
+  const back = () => navigate(cardHubTarget(cardId));
+  const nativeTop = useHasMobileChrome() && isMobile;
+  useMobileTop(nativeTop ? { title: card ? cardTitleLabel(card) : null, back: { label: "Cartões", run: back } } : null);
   const handleInventory = (change) => {
     if (change.groupBy) setGroupBy(change.groupBy);
     if (change.sortBy) setSortBy(change.sortBy);
@@ -382,10 +386,10 @@ export function CardCommitmentsPage({ organizationId, dataMode = "live", isMobil
   const moveOptions = rows.filter((row) => keyOf(row) > nowKey && keyOf(row) !== `${moveItem?.firstYear}-${String(moveItem?.firstMonth).padStart(2, "0")}`);
   const gap = isMobile ? 12 : 16;
   return <div style={{ ...G, padding: isMobile ? "8px 16px 16px" : "8px 28px 28px", display: "flex", flexDirection: "column", gap, minWidth: 0 }}>
-    <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 10 }}>
+    {nativeTop ? null : <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 10 }}>
       <Btn variant="ghost" onClick={back} style={{ color: T.blue, paddingLeft: 0 }}><ArrowLeft size={14} /> Cartão</Btn>
       {!state.loading && card && <span style={{ fontSize: 12, color: T.inkLight }}>· {card.brand} •{card.last4} · {card.description}</span>}
-    </div>
+    </div>}
     <PageTitle sans="Parcelas &" serif="Compromissos" />
     {state.loading && <p role="status">Carregando compromissos…</p>}
     {state.error && <p role="alert">{state.error}</p>}

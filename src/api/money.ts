@@ -9,7 +9,7 @@
  * Consequências reais já vistas em produção, ambas com a API respondendo 200:
  *  - o saldo em conta sumiu da Visão Geral quando o código passou a checar
  *    `typeof === "number"` para distinguir "não sei" de "zero" (fincla-frontend#76);
- *  - o total de "Próximos Débitos" virou NaN, porque `reduce((s, d) => s + d.value, 0)`
+ *  - o total do antigo card "Próximos Débitos" (hoje "Próximos 14 dias") virou NaN, porque `reduce((s, d) => s + d.value, 0)`
  *    concatena strings: `0 + "120.00"` → `"0120.00"` (fincla-frontend#88).
  *
  * O segundo é pior que o primeiro: some sem erro nenhum, e os itens individuais

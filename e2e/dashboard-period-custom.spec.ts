@@ -9,7 +9,6 @@ import {
   seedDashboardRecurringPeriodData,
 } from "./helpers/dashboard-period-seed";
 import {
-  expectComprometido,
   expectKpiCard,
   fillDashboardCustomRange,
   openDashboardPeriodMenu,
@@ -27,6 +26,7 @@ const e2eReady = Boolean(
 
 test.skip(!e2eReady, "Defina TEST_RESET_SECRET, E2E_TEST_OWNER_EMAIL e E2E_TEST_OWNER_PASSWORD.");
 
+// "Aplicar" já fecha o painel; o Escape só garante, caso o painel tenha ficado aberto.
 async function closePeriodPanelIfOpen(page: Page): Promise<void> {
   await page.keyboard.press("Escape");
 }
@@ -42,7 +42,7 @@ test.describe("dashboard — período personalizado (org limpa)", () => {
     await seedDashboardRecurringPeriodData(orgId);
   });
 
-  test("intervalo personalizado igual ao mês passado coincide com KPIs e Comprometido", async ({
+  test("intervalo personalizado igual ao mês passado coincide com KPIs", async ({
     page,
   }) => {
     const exp = buildDashboardPeriodExpectations();
@@ -59,11 +59,10 @@ test.describe("dashboard — período personalizado (org limpa)", () => {
     await expect(async () => {
       await expectKpiCard(page, /^Receitas ·/, exp.prev.receitas);
       await expectKpiCard(page, /^Despesas ·/, exp.prev.despesas);
-      await expectComprometido(page, exp.prev.comprometido);
     }).toPass({ timeout: 40_000 });
   });
 
-  test("Personalizado — fatia do mês passado (dias 1–5) recalcula KPIs e Comprometido", async ({
+  test("Personalizado — fatia do mês passado (dias 1–5) recalcula KPIs", async ({
     page,
   }) => {
     const expSlice = expectedKpisPrevMonthFirstFiveDays();
@@ -80,7 +79,6 @@ test.describe("dashboard — período personalizado (org limpa)", () => {
     await expect(async () => {
       await expectKpiCard(page, /^Receitas ·/, expSlice.receitas);
       await expectKpiCard(page, /^Despesas ·/, expSlice.despesas);
-      await expectComprometido(page, expSlice.comprometido);
     }).toPass({ timeout: 40_000 });
   });
 
@@ -100,7 +98,6 @@ test.describe("dashboard — período personalizado (org limpa)", () => {
     await expect(async () => {
       await expectKpiCard(page, /^Receitas ·/, expCycle.receitas);
       await expectKpiCard(page, /^Despesas ·/, expCycle.despesas);
-      await expectComprometido(page, expCycle.comprometido);
     }).toPass({ timeout: 40_000 });
   });
 });

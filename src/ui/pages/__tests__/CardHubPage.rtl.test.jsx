@@ -15,6 +15,9 @@ vi.mock("@tanstack/react-router", () => ({
 
 import { CardHubPage } from "../CardHubPage.jsx";
 import { T } from "../../tokens";
+import { clearDashboardCache, readCachedInvoices, writeCachedInvoices } from "../../features/dashboard/dashboardCache.js";
+import { MobileChromeContext, useMobileChromeStore } from "../../layouts/mobileChrome.js";
+import { MobileTopBar } from "../../layouts/MobileTopBar.jsx";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 const server = setupServer();
@@ -133,6 +136,8 @@ function mockApi({ cards = [cardFixture()], history, current, future, patch, tra
   const posted = [];
   let currentCards = cards;
   server.use(
+    // A moeda base da organização (o diálogo de novo cartão a lê).
+    http.get("*/v1/organizations/:id", ({ params }) => HttpResponse.json({ id: params.id, name: "Org", base_currency: "BRL" })),
     http.get("*/v1/credit-cards", () => (cards === "fail"
       ? HttpResponse.json({ detail: "boom" }, { status: 500 })
       : HttpResponse.json(currentCards))),
@@ -865,14 +870,13 @@ describe("CardHubPage — navegação e atualização", () => {
 });
 
 describe("CardHubPage — barra do topo", () => {
-  it("mobile: título, Item e o menu ⋮ ficam na mesma linha; as demais ações moram no menu", async () => {
+  it("mobile: título e o menu ⋮ ficam na mesma linha, sem '+' no topo (decisão 12); as ações moram no menu", async () => {
     mockApi();
     const user = userEvent.setup();
     renderHub({ isMobile: true });
     await screen.findByTestId("hub-current-invoice");
     const more = screen.getByTestId("card-hub-more");
-    const item = screen.getByRole("button", { name: "Novo item" });
-    expect(more.parentElement).toBe(item.parentElement);
+    expect(screen.queryByRole("button", { name: "Novo item" })).toBeNull();
     expect(more.parentElement.parentElement).toHaveTextContent("Meus");
     expect(more.parentElement.parentElement.style.flexWrap).toBe("nowrap");
     for (const name of ["Editar cartão", "Parcelas & Compromissos", "Anotações"]) {
@@ -880,7 +884,7 @@ describe("CardHubPage — barra do topo", () => {
     }
     await user.click(more);
     expect(screen.getAllByRole("menuitem").map((entry) => entry.textContent)).toEqual(
-      expect.arrayContaining(["Novo cartão", "Editar cartão", "Parcelas & Compromissos", "Anotações"]),
+      expect.arrayContaining(["Novo item", "Novo cartão", "Editar cartão", "Parcelas & Compromissos", "Anotações"]),
     );
     await user.click(screen.getByRole("menuitem", { name: "Parcelas & Compromissos" }));
     expect(navigateMock).toHaveBeenCalledWith({ to: "/cards/$cardId/commitments", params: { cardId: publicIdFor(1) } });
@@ -904,6 +908,83 @@ describe("CardHubPage — barra do topo", () => {
     for (const name of ["Editar cartão", "Parcelas & Compromissos", "Anotações", "Novo item"]) {
       expect(screen.getByRole("button", { name })).toBeInTheDocument();
     }
+  });
+});
+
+describe("CardHubPage — topo do celular sem '+' (decisão 12)", () => {
+  it("390: nenhum botão '+' no topo e o '⋯' da página tem alvo de 44×44", async () => {
+    mockApi();
+    renderHub({ isMobile: true });
+    const more = await screen.findByTestId("card-hub-more");
+    expect(more.style.width).toBe("44px");
+    expect(more.style.height).toBe("44px");
+    const row = more.parentElement.parentElement;
+    expect(within(row).queryByRole("button", { name: /novo item|\+/i })).toBeNull();
+    expect(row.querySelector("svg.lucide-plus")).toBeNull();
+  });
+
+  it("a tela registra as ações no '⋯' do topo, na ordem: Novo item, Novo cartão, Editar, Parcelas, Anotações", async () => {
+    mockApi();
+    const user = userEvent.setup();
+    const onNewItem = vi.fn();
+    function ShellWithSpy() {
+      const chrome = useMobileChromeStore();
+      return (
+        <MobileChromeContext.Provider value={chrome.api}>
+          <MobileTopBar config={{ kind: "inner", title: "Cartões", back: null }} scrollEl={null} menuActions={chrome.menu} />
+          <CardHubPage organizationId={ORG} dataMode="live" isMobile onNewItem={onNewItem} />
+        </MobileChromeContext.Provider>
+      );
+    }
+    render(<ShellWithSpy />);
+    await screen.findByTestId("hub-current-invoice");
+    const bar = screen.getByTestId("mobile-top-bar");
+    const trigger = within(bar).getByRole("button", { name: "Mais ações" });
+    expect(trigger.style.width).toBe("44px");
+    expect(trigger.style.height).toBe("44px");
+    await user.click(trigger);
+    expect(within(bar).getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Novo item", "Novo cartão", "Editar cartão", "Parcelas & Compromissos", "Anotações"]);
+    await user.click(within(bar).getByRole("menuitem", { name: "Novo item" }));
+    expect(onNewItem).toHaveBeenCalledWith(1);
+  });
+
+  it("390: exatamente UM menu '⋯' no topo por vez (44×44), com 'Novo item' e as ações de sempre; ao rolar ele passa para a barra", async () => {
+    mockApi();
+    function Shell() {
+      const chrome = useMobileChromeStore();
+      const [el, setEl] = React.useState(null);
+      return (
+        <MobileChromeContext.Provider value={chrome.api}>
+          <MobileTopBar config={{ kind: "main", title: "Cartões" }} scrollEl={el} menuActions={chrome.menu} />
+          <main ref={setEl} data-testid="shell-main"><CardHubPage organizationId={ORG} dataMode="live" isMobile onNewItem={vi.fn()} /></main>
+        </MobileChromeContext.Provider>
+      );
+    }
+    const user = userEvent.setup();
+    render(<Shell />);
+    await screen.findByTestId("hub-current-invoice");
+    const menus = () => screen.getAllByRole("button", { name: /Mais ações/ });
+    expect(menus()).toHaveLength(1);
+    expect(menus()[0]).toBe(screen.getByTestId("card-hub-more"));
+    expect(menus()[0].style.width).toBe("44px");
+    expect(menus()[0].style.height).toBe("44px");
+    // Rolou além da barra compacta: o da página sai e o da barra entra, ainda um só.
+    const main = screen.getByTestId("shell-main");
+    main.scrollTop = 120;
+    fireEvent.scroll(main);
+    await waitFor(() => expect(screen.queryByTestId("card-hub-more")).toBeNull());
+    expect(menus()).toHaveLength(1);
+    expect(menus()[0].style.width).toBe("44px");
+    await user.click(menus()[0]);
+    expect(screen.getAllByRole("menuitem").map((m) => m.textContent)).toEqual(["Novo item", "Novo cartão", "Editar cartão", "Parcelas & Compromissos", "Anotações"]);
+  });
+
+  it("no computador o topo do chrome não existe e os botões com texto continuam", async () => {
+    mockApi();
+    renderHub({ isMobile: false });
+    await screen.findByTestId("hub-current-invoice");
+    expect(screen.queryByTestId("mobile-top-bar")).toBeNull();
+    expect(screen.getByRole("button", { name: "Novo item" })).toBeInTheDocument();
   });
 });
 
@@ -995,5 +1076,79 @@ describe("CardHubPage — faturas vencidas: falha ao atualizar", () => {
     mockApi({ overdue: "fail" });
     rerender(<CardHubPage organizationId={ORG} dataMode="live" onNewItem={vi.fn()} transactionsRefreshToken={1} />);
     await waitFor(() => expect(screen.queryByTestId("insight-overdue_invoices")).toBeNull());
+  });
+});
+
+describe("/cards?new=card (o convite do card de faturas da Visão Geral)", () => {
+  const dialogOpen = () => screen.queryByPlaceholderText("1234");
+  const lastNav = () => navigateMock.mock.calls.at(-1)?.[0];
+
+  it("abrir (ou recarregar) com ?new=card abre o diálogo de novo cartão; fechar tira só o parâmetro, com replace", async () => {
+    mockApi();
+    searchMock.value = { new: "card" };
+    const user = userEvent.setup();
+    renderHub();
+    await waitFor(() => expect(dialogOpen()).not.toBeNull());
+    await user.click(screen.getByRole("button", { name: "Fechar" }));
+    expect(dialogOpen()).toBeNull();
+    expect(lastNav().to).toBe("/cards");
+    expect(lastNav().replace).toBe(true);
+    expect(lastNav().search({ new: "card", fc_q: "x" })).toEqual({ fc_q: "x" });
+  });
+
+  it("sem cartão nenhum o diálogo também abre pelo endereço", async () => {
+    mockApi({ cards: [] });
+    searchMock.value = { new: "card" };
+    renderHub();
+    await waitFor(() => expect(dialogOpen()).not.toBeNull());
+  });
+
+  it("o voltar do navegador (o parâmetro some) fecha o diálogo; sem o parâmetro nada abre sozinho", async () => {
+    mockApi();
+    renderHub();
+    await screen.findByTestId("hub-current-invoice");
+    expect(dialogOpen()).toBeNull();
+    cleanup();
+    searchMock.value = { new: "card" };
+    const view = renderHub();
+    await waitFor(() => expect(dialogOpen()).not.toBeNull());
+    searchMock.value = {};
+    view.rerender(<CardHubPage organizationId={ORG} dataMode="live" onNewItem={vi.fn()} />);
+    await waitFor(() => expect(dialogOpen()).toBeNull());
+    expect(navigateMock).not.toHaveBeenCalled();
+  });
+
+  const NO_CARD_READ = { status: "ready", entries: [], rows: [], failedCards: 0, failed: [], cardCount: 0 };
+
+  it("salvar o cartão novo troca o endereço por replace, sem levar o ?new junto, e apaga a leitura guardada de 'sem cartão' das faturas", async () => {
+    clearDashboardCache();
+    writeCachedInvoices(ORG, "2026-10-04", NO_CARD_READ, 0, ORG);
+    expect(readCachedInvoices(ORG, "2026-10-04", 0)).not.toBeNull();
+    mockApi();
+    searchMock.value = { new: "card" };
+    const user = userEvent.setup();
+    renderHub();
+    await waitFor(() => expect(dialogOpen()).not.toBeNull());
+    await fillCardForm(user);
+    await user.click(screen.getByRole("button", { name: "Adicionar cartão" }));
+    await waitFor(() => expect(navigateMock).toHaveBeenCalled());
+    expect(lastNav().replace).toBe(true);
+    const next = lastNav().search({ new: "card" });
+    expect(next).not.toHaveProperty("new");
+    expect(next).toMatchObject({ view: "new" });
+    // A Visão Geral não pode voltar mostrando "Nenhum cartão cadastrado" a partir da leitura de antes do cartão.
+    expect(readCachedInvoices(ORG, "2026-10-04", 0)).toBeNull();
+  });
+
+  it("fechar sem salvar não mexe na leitura guardada das faturas", async () => {
+    clearDashboardCache();
+    writeCachedInvoices(ORG, "2026-10-04", NO_CARD_READ, 0, ORG);
+    mockApi();
+    searchMock.value = { new: "card" };
+    const user = userEvent.setup();
+    renderHub();
+    await waitFor(() => expect(dialogOpen()).not.toBeNull());
+    await user.click(screen.getByRole("button", { name: "Fechar" }));
+    expect(readCachedInvoices(ORG, "2026-10-04", 0)).not.toBeNull();
   });
 });

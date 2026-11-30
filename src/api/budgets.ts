@@ -15,7 +15,7 @@ import type {
 } from './types';
 
 export const BUDGETS_CHANGED_EVENT = 'fincla:budgets-changed';
-const notifyBudgetsChanged = () => {
+export const notifyBudgetsChanged = () => {
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(BUDGETS_CHANGED_EVENT));
 };
 
@@ -39,13 +39,16 @@ export const createBudget = async (
 export const listBudgets = async (
   organizationId: string,
   periodType?: string,
-  isActive?: boolean
+  isActive?: boolean,
+  /** Data LOCAL de hoje (YYYY-MM-DD): o mês de referência do limite efetivo e do gasto. */
+  today?: string
 ): Promise<BudgetListResponse> => {
   const response = await apiClient.get<BudgetListResponse>('/budgets', {
     params: {
       organization_id: organizationId,
       ...(periodType !== undefined && periodType !== '' ? { period_type: periodType } : {}),
       ...(isActive !== undefined ? { is_active: isActive } : {}),
+      ...(today ? { today } : {}),
     },
   });
   const unwrapped = unwrapMoney(response.data);
@@ -77,15 +80,48 @@ export const getBudget = async (
 export const updateBudget = async (
   budgetId: string,
   organizationId: string,
-  data: UpdateBudgetRequest
+  data: UpdateBudgetRequest,
+  /** Data LOCAL de hoje (YYYY-MM-DD): define o "mês corrente" de quem chama (limite "daqui em diante"). */
+  today?: string
 ): Promise<Budget> => {
   const response = await apiClient.patch<Budget>(
     `/budgets/${budgetId}`,
     data,
+    { params: { organization_id: organizationId, ...(today ? { today } : {}) } }
+  );
+  notifyBudgetsChanged();
+  return unwrapMoney(response.data);
+};
+
+/**
+ * Limite só de UM mês (`month` = "YYYY-MM"); o limite normal e os outros meses não mudam.
+ * Chamar de novo para o mesmo mês substitui o valor (fincla-api#582).
+ */
+export const setBudgetMonthLimit = async (
+  budgetId: string,
+  organizationId: string,
+  month: string,
+  amount: number
+): Promise<Budget> => {
+  const response = await apiClient.put<Budget>(
+    `/budgets/${budgetId}/month-limits/${month}`,
+    { amount },
     { params: { organization_id: organizationId } }
   );
   notifyBudgetsChanged();
   return unwrapMoney(response.data);
+};
+
+/** Volta ao limite normal naquele mês (`month` = "YYYY-MM"): apaga o ajuste. 404 se não havia. */
+export const deleteBudgetMonthLimit = async (
+  budgetId: string,
+  organizationId: string,
+  month: string
+): Promise<void> => {
+  await apiClient.delete(`/budgets/${budgetId}/month-limits/${month}`, {
+    params: { organization_id: organizationId },
+  });
+  notifyBudgetsChanged();
 };
 
 /**

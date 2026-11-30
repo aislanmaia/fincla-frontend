@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { DESKTOP_CHROME_HEIGHT } from "../layouts/mainScroll.js";
 import { useNavigate, useRouterState, useSearch } from "@tanstack/react-router";
 import { FC } from "../routing/searchContract.js";
 import {
@@ -93,11 +94,12 @@ import { listCreditCards } from "../../api/creditCards";
 import { listOrgBalanceAdjustments } from "../../api/balanceAdjustments";
 import { anchorCovering, latestAnchorByAccount } from "../features/accounts/balanceAnchors.js";
 import { transactionAccountLabel } from "../features/transactions/shared/transactionAccountLabel.js";
+import { useHasMobileChrome, useMobileMenu, useMobileScroller, useMobileSelection } from "../layouts/mobileChrome.js";
 import { BulkActionsToolbar, RowCheckbox, SelectionCount, bulkButton } from "../features/selection/BulkSelection.jsx";
 import { BulkMoveDialog } from "../features/transactions/bulkMove/BulkMoveDialog.jsx";
 import { mergeTransferRows, transfersToRows } from "../features/transactions/transferRows.js";
 import { listTransfers } from "../../api/transfers";
-import { buildTransactionsSummaryQuery, transactionsDateRangeFor } from "../data/transactionsAdapter.js";
+import { buildTransactionsSummaryQuery, isUuidString, transactionsDateRangeFor } from "../data/transactionsAdapter.js";
 import {
   filtersToLegacyParams,
   matchesValueRange,
@@ -681,6 +683,9 @@ const DetailPanel = ({
   );
 };
 
+/** Quanto a linha do título sobe (51 px de área segura + 40 da linha: sai da tela, sem sobrar borrão sob a barra translúcida) enquanto a lista rola. */
+const TITLE_SLIDE_PX = 96;
+
 export function TransacoesPage(props) {
   if (props.dataMode === "empty") {
     return <TransactionsEmptyState extraTx={props.extraTx ?? []} onNewTx={props.onNewTx} organizationId={props.organizationId} />;
@@ -1034,6 +1039,9 @@ function TransacoesPageBody({
   }, []);
   const [visible,     setVisible]     = useState(PAGE_SIZE);
   const listScrollRef = useRef(null);
+  // Celular: o título grande vira a barra compacta quando a LISTA rola (ela é quem rola; o shell não).
+  useMobileScroller(listScrollRef);
+  const titleRowRef = useRef(null);
   const savedViewsSectionRef = useRef(null);
   /** Snapshot imediatamente anterior à aplicação da view ativa (para desaplicar). */
   const snapshotBeforeViewRef = useRef(null);
@@ -1618,13 +1626,20 @@ function TransacoesPageBody({
       resolvedTagIds,
     ],
   );
+  const [consumedCategoryLink, setConsumedCategoryLink] = useState(null);
+  const categoryLinkSlug = String(urlSearch[FC.CATEGORY] ?? "").trim();
+  const categoryLinkPending = categoryLinkSlug !== "" && consumedCategoryLink !== categoryLinkSlug;
+  // O link foi aplicado e tirado da URL: um link igual, mais tarde, volta a valer (e a esperar).
+  useEffect(() => { if (categoryLinkSlug === "") setConsumedCategoryLink(null); }, [categoryLinkSlug]);
   const transactionsData = useTransactionsData({
     organizationId,
     // Achado 4 (fail-closed): com uma tag selecionada que ainda não resolveu
     // para um id, NÃO disparamos a busca com o filtro "esquecido" — melhor
     // mostrar nada por um instante (com aviso, ver `tagFilterStatus` abaixo)
     // do que mostrar a lista inteira se passando por filtrada.
-    enabled: shouldUseRealData && !tagFilterBlocked,
+    // `fc_category` ainda na URL = o link profundo não virou chip: pedir agora leria a lista SEM o filtro
+    // e a deixaria à vista sob o chip assim que ele aparecesse. A 1ª consulta sai já filtrada (QA4 BUG-03).
+    enabled: shouldUseRealData && !tagFilterBlocked && !categoryLinkPending,
     filters: transactionsFilters,
     refreshToken: transactionsRefreshToken,
   });
@@ -1987,7 +2002,8 @@ function TransacoesPageBody({
   useEffect(() => {
     if (!categoryFromUrl || String(categoryFromUrl).trim() === "") return;
     const slug = String(categoryFromUrl).trim();
-    const strip = () =>
+    const strip = () => {
+      setConsumedCategoryLink(slug);
       navigate({
         replace: true,
         search: (prev) => {
@@ -1996,24 +2012,35 @@ function TransacoesPageBody({
           return next;
         },
       });
+    };
 
+    // O link profundo leva UMA categoria (nome ou id) ou VÁRIAS ids de tag separados por vírgula. Só separa quando TODAS as
+    // partes são ids (um nome pode ter vírgula); parte que não está no catálogo é descartada: nada cru vai para o filtro.
+    const parts = slug.split(",").map((p) => p.trim()).filter(Boolean);
+    const multi = parts.length > 1 && parts.every(isUuidString);
+    if (multi) {
+      if (shouldUseRealData) {
+        if (categoryTagsData.isLoading) return;
+        const known = (categoryTagsData.categories ?? []).map((c) => c.id);
+        const found = parts.filter((id) => known.includes(id));
+        // Nenhuma do link está no catálogo: o link é ignorado (sem filtro de categoria) e a URL é limpa.
+        if (found.length > 0) filter.setCats(found);
+      } else {
+        filter.setCats(parts);
+      }
+      setFiltersOpen(false);
+      strip();
+      return;
+    }
     if (shouldUseRealData) {
       if (categoryTagsData.isLoading) return;
-      if (categoryTagsData.categories?.length) {
-        const byId = categoryTagsData.categories.find((c) => c.id === slug);
-        if (byId) {
-          filter.setCats([byId.id]);
-          setFiltersOpen(false);
-          strip();
-          return;
-        }
-        const byLabel = categoryTagsData.categories.find((c) => c.labelPt === slug);
-        if (byLabel) {
-          filter.setCats([byLabel.id]);
-          setFiltersOpen(false);
-          strip();
-          return;
-        }
+      const list = categoryTagsData.categories ?? [];
+      if (list.length) {
+        const hit = list.find((c) => c.id === slug) ?? list.find((c) => c.labelPt === slug);
+        filter.setCats([hit ? hit.id : slug]);
+        setFiltersOpen(false);
+        strip();
+        return;
       }
     }
     filter.setCats([slug]);
@@ -2939,6 +2966,17 @@ function TransacoesPageBody({
     () => (organizationId ? buildTransactionsSummaryQuery({ organizationId, ...transactionsFilters }) : null),
     [organizationId, transactionsFilters],
   );
+  // Celular: "Cancelar · N selecionados · Concluir" no topo e as ações no lugar da barra de baixo (final-topo-celular 4).
+  const shellDrawsSelection = useHasMobileChrome() && isMobile;
+  useMobileSelection(shellDrawsSelection && selectionEnabled ? {
+    count: bulkSelectedRows.length,
+    onCancel: () => setBulkSelected([]),
+    onDone: () => setBulkSelected([]),
+    actions: [
+      ...(bulkMoveEnabled ? [{ key: "move", label: "Mover para conta…", onRun: () => setBulkMoveRows(bulkSelectedRows) }] : []),
+      ...(exportFilterParams ? [{ key: "export", label: "Exportar seleção", onRun: openSelectionExport }] : []),
+    ],
+  } : null);
   /* O período recorta sempre (mesmo o padrão, que não acende chip), então o arquivo o diz sempre — nas DATAS que o
      pedido leva, com ano: o arquivo é lido depois e fora da tela, onde "Este mês" não diz nada (QA BUG-04).
      As etiquetas saem numa linha só, com o modo (todas × qualquer) no texto do painel de Tags (QA BUG-01). */
@@ -3762,7 +3800,7 @@ function TransacoesPageBody({
         compact={isMobile}
       />
       {/* Seleção em lote (#281): mesmo contador e mesma barra dos Lançamentos do cartão. */}
-      {selectionEnabled && bulkSelectedRows.length > 0 ? (
+      {selectionEnabled && bulkSelectedRows.length > 0 && !shellDrawsSelection ? (
         <div data-testid="bulk-selection-bar" style={{ ...G, display: "flex", alignItems: "center", flexWrap: "wrap", gap: "6px 10px",
           padding: isMobile ? "8px 12px" : "8px 16px", borderBottom: `1px solid ${T.border}`, fontSize: 12, fontWeight: 700 }}>
           <SelectionCount count={bulkSelectedRows.length} />
@@ -4164,13 +4202,36 @@ function TransacoesPageBody({
   };
 
 
+  // Celular com o topo nativo (final-decisoes 12): a linha do título sobe junto com a lista e some por baixo da barra
+  // compacta, e o "⋯" da página passa para a barra quando ela aparece (a barra o cobriria).
+  const nativeTop = useHasMobileChrome() && isMobile;
+  useEffect(() => {
+    const list = nativeTop ? listScrollRef.current : null;
+    const row = titleRowRef.current;
+    if (!list || !row) return undefined;
+    const slide = () => { row.style.transform = `translateY(${-Math.min(list.scrollTop, TITLE_SLIDE_PX)}px)`; };
+    list.addEventListener("scroll", slide, { passive: true });
+    slide();
+    // Deixou de ser celular (ou a lista trocou): o ouvinte sai e o título volta ao lugar, para não subir no computador
+    // nem entrar um 2º ouvinte na volta.
+    return () => {
+      list.removeEventListener("scroll", slide);
+      row.style.transform = "";
+    };
+  });
+  useMobileMenu(nativeTop ? [
+    ...(canGroup ? [{ key: "group", label: isGrouped ? "Desfazer agrupamento por data" : "Agrupar por data", onRun: () => setListPrefs({ grouped: !listPrefs.grouped }) }] : []),
+    ...(canExport ? [{ key: "export", label: "Exportar", onRun: () => setExportOpen(true) }] : []),
+    ...(reconcileShortcutOn ? [{ key: "reconcile", label: "Conciliar extrato…", onRun: onMobileReconcileItem }] : []),
+  ] : null);
+
   return (
     /* No mobile a raiz OCUPA a altura que o shell deu e pode encolher, em vez
        de crescer com a lista. É o que torna a tela autocontida: a barra de
        comando e o botão de filtros ficam sempre à vista, e quem rola é a
        lista. No desktop a altura já vinha travada por `calc`. */
     <div style={{ display:"flex", flexDirection:"column", gap:14,
-      ...(isMobile ? { flex:1, minHeight:0 } : { height:"calc(100dvh - 116px)" }) }}>
+      ...(isMobile ? { flex:1, minHeight:0 } : { height:`calc(100dvh - ${DESKTOP_CHROME_HEIGHT}px)` }) }}>
       {shouldUseRealData && transactionsData.error && (
         <div style={{ ...G, fontSize:13, color:T.red, background:T.redLight, border:`1px solid ${T.red}22`, borderRadius:12, padding:"12px 14px" }}>
           {transactionsData.error}
@@ -4226,7 +4287,7 @@ function TransacoesPageBody({
           A faixa de KPIs de 87 px e o aviso de "a pagar" de 16 px saíram: os
           três números vieram para cá (a linha era quase toda espaço vazio) e a
           contagem foi para o cabeçalho da lista, que é o que ela descreve. */}
-      <div style={{ display:"flex", alignItems: statsExpanded ? "flex-start" : "center",
+      <div ref={titleRowRef} data-testid="transactions-title-row" style={{ display:"flex", alignItems: statsExpanded ? "flex-start" : "center",
         justifyContent:"space-between", flexWrap:"wrap", gap:12 }}>
         <PageTitle sans="Minhas" serif="Transações"/>
         {!isMobile && (
@@ -4749,6 +4810,7 @@ function TransacoesPageBody({
         position:"relative" }}>
         <div
           ref={listScrollRef}
+          data-testid="transactions-list-scroll"
           /* No mobile a lista NÃO é uma região de rolagem própria: quem rola é
              a página. Marcá-la como `.fincla-scroll` aqui aplicava
              `overscroll-behavior: contain` num container que não precisa

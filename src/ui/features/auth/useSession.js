@@ -19,6 +19,7 @@ import { clearAllPortfolioSummaries } from "../consultant/portfolioSummaryStore.
 import { clearAllPortfolioTrends } from "../consultant/portfolioTrendsStore.js";
 import { clearCopiloto } from "../consultant/copilotoStore.js";
 import { clearPostLoginRedirect } from "../../routing/postLoginRedirect.js";
+import { clearDashboardCache } from "../dashboard/dashboardCache.js";
 
 const ACTIVE_ORG_KEY = "fincla_active_org_id";
 
@@ -85,6 +86,8 @@ export function useSession() {
     // A conversa do Copiloto (A4) vive fora do React pela MESMA razão — sem isto,
     // o próximo consultor a logar nesta aba herdaria o thread do anterior.
     clearCopiloto();
+    // Os dados da Visão Geral (cache, formato e alturas guardados) são da pessoa que saiu.
+    clearDashboardCache();
     setSession({
       ...EMPTY_SESSION,
       isBootstrapping: false,

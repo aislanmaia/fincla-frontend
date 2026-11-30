@@ -3,9 +3,10 @@ import { T } from "../tokens";
 import { G, NUM } from "../typography";
 import { Badge } from "../components/primitives";
 import { MOODS, M_MONO } from "./moodV4";
+import { touchBox, touchHeight } from "./dashboard/touchTarget.js";
 
 /* ─── ONBOARDING MINI-CHECKLIST ─────────────────────────────── */
-export const MiniChecklist = ({ onboardingData, completedTx, completedBudget, onDismiss, onNav }) => {
+export const MiniChecklist = ({ onboardingData, completedTx, completedBudget, onDismiss, onNav, isMobile = typeof window !== "undefined" && window.innerWidth < 768 }) => {
   if (!onboardingData) return null;
   const items = [
     {
@@ -73,10 +74,12 @@ export const MiniChecklist = ({ onboardingData, completedTx, completedBudget, on
             </span>
             {!it.done && it.cta && (
               <button onClick={it.cta.action}
-                style={{ ...G, fontSize:11, fontWeight:700, color: T.blue,
-                  background: T.blueLight, border:"none", borderRadius:6,
-                  padding:"2px 8px", cursor:"pointer" }}>
-                {it.cta.label}
+                style={{ ...G, background:"none", border:"none", padding:0, cursor:"pointer",
+                  ...(isMobile ? touchHeight(20) : null) }}>
+                <span style={{ ...G, display:"inline-block", fontSize:11, fontWeight:700, color: T.blue,
+                  background: T.blueLight, borderRadius:6, padding:"2px 8px", lineHeight:"16px" }}>
+                  {it.cta.label}
+                </span>
               </button>
             )}
             {i < items.length - 1 && (
@@ -88,7 +91,8 @@ export const MiniChecklist = ({ onboardingData, completedTx, completedBudget, on
       {/* Dismiss */}
       <button onClick={onDismiss} style={{ background:"none", border:"none",
         cursor:"pointer", color:T.inkLight, fontSize:16, lineHeight:1,
-        flexShrink:0, padding:"0 2px" }}>✕</button>
+        flexShrink:0, padding:"0 2px",
+        ...(isMobile ? { ...touchBox(20), display:"grid", placeItems:"center", padding:0 } : null) }}>✕</button>
     </div>
   );
 };

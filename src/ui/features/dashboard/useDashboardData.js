@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { readDashboardCache, writeDashboardCache } from "./dashboardCache.js";
 import { getBalanceSummary } from "../../../api/balances";
 import { linearProjection } from "./periodYardstick.js";
 import { convertToBase, expensesInBase } from "../../money/convertToBase.js";
+import { filterConsolidation, mergeConsolidations } from "./periodMoney.js";
+import { upToTodayRange } from "./spendToDate.js";
 import {
   fetchAllTransactionsPages,
   formatDashboardApiError,
@@ -14,6 +17,7 @@ import {
   resolveCategoryColorForTag,
 } from "../../data/categoryLabels.js";
 import {
+  ymdFromAnyDateInput,
   expandExpenseTxToAttributedParts,
   pickCategoryTagFromApiTransaction,
   pickDisplayAmount,
@@ -23,47 +27,76 @@ import {
   addLocalDays,
   daysInclusive,
   parseLocalYmd,
-  previousPeriodRange,
   startOfLocalDay,
   toIsoLocalDate,
 } from "./dashboardDateRange.js";
 
-/** Máximo de linhas no card Gastos por Categoria (dashboard). */
-const DASHBOARD_CATEGORY_CARD_LIMIT = 8;
-
 /** Acima disso, o gráfico de ritmo agrega por semana (legibilidade). */
 const RHYTHM_MAX_DAILY_POINTS = 62;
 
+const EMPTY_RHYTHM_META = {
+  dim: 31,
+  today: 1,
+  showTodayMarker: true,
+  refLabel: "Hoje",
+  progressSuffix: "",
+  rhythmMode: "daily",
+};
+
+/** Cada parte da tela tem o seu status: "loading" (ainda não chegou), "ready" ou "error". */
+export const PART_KEYS = ["summary", "balance", "recurring", "transactions", "categories"];
+const partsOf = (status) => Object.fromEntries(PART_KEYS.map((k) => [k, status]));
+
 const EMPTY_STATE = {
   isLoading: false,
+  /** Alguma resposta já chegou (ou falhou): só então "sem dados" pode ser dito. */
+  hasLoaded: false,
+  /** Versão (`refreshKey`) com que o dado na tela foi LIDO por inteiro (`null` = recarga incompleta): o cache grava com ela. */
+  readToken: null,
+  /** Dados vindos do cache da última visita, sendo atualizados em silêncio (não esmaece). */
+  silent: false,
+  parts: partsOf("loading"),
+  /** Organização de onde vieram os dados em tela (nunca se mostra nem se guarda dado de outra). */
+  orgId: null,
+  /** Moeda base em que o snapshot do cache foi lido. */
+  snapshotCurrency: null,
+  /** Intervalo a que os dados EM TELA pertencem (durante um carregamento é o anterior). */
+  dataRange: null,
   error: "",
   summary: null,
+  /**
+   * O resumo do recorte "início do período → hoje" (`{ upTo, summary }`), só quando hoje está dentro do período
+   * e antes do fim: a base de todo número "até hoje" (`spendToDate.js`). `null` = o resumo do período já é "até hoje".
+   */
+  summaryUpTo: null,
+  /** Recibo das cotações usadas nas somas por categoria (resumo + `by-category`, sem par repetido). */
+  consolidation: null,
+  categoriesConsolidation: null,
   balanceSummary: null,
   transactions: [],
   categories: [],
   rhythmChart: [],
-  rhythmMeta: {
-    dim: 31,
-    today: 1,
-    showTodayMarker: true,
-    refLabel: "Hoje",
-    progressSuffix: "",
-    rhythmMode: "daily",
-  },
-  upcomingDebits: [],
+  rhythmMeta: EMPTY_RHYTHM_META,
   /** Resumo das séries recorrentes ativas (`GET /recurring-series?is_active=true`). */
   recurringSummary: null,
   /** Projeção no intervalo do dashboard (`GET /transactions/summary` → `recurring_in_period`). */
   recurringInPeriod: null,
 };
 
+/** Centavos preservados (sem arredondar para o real). */
+const cents = (v) => Math.round(v * 100) / 100;
+
+/** Quantas linhas "Últimas transações" mostra (prancha: 4, em qualquer largura). */
+const RECENT_ROWS = 4;
+const SHORT_MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+/** "2 nov": dia sem zero e mês abreviado, como na prancha. Data pura (AAAA-MM-DD) não passa por fuso. */
 function formatShortDate(value) {
+  const ymd = typeof value === "string" ? /^(\d{4})-(\d{2})-(\d{2})/.exec(value) : null;
+  if (ymd && value.length === 10) return `${Number(ymd[3])} ${SHORT_MONTHS[Number(ymd[2]) - 1]}`;
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString("pt-BR", {
-    day: "2-digit",
-    month: "2-digit",
-  });
+  return `${date.getDate()} ${SHORT_MONTHS[date.getMonth()]}`;
 }
 
 function transactionDayKey(isoDate) {
@@ -123,21 +156,26 @@ function pickCategoryColor(category) {
   return resolveCategoryColorForTag(category);
 }
 
-function pickTransactionIcon(transaction) {
-  if (transaction.type === "income") return "💸";
-  if (transaction.payment_method?.toLowerCase().includes("credito")) return "💳";
-  if (transaction.payment_method?.toLowerCase().includes("pix")) return "⚡";
-  return "🧾";
+/** Cor da categoria da transação (a mesma da lista de categorias) e a inicial do nome dela. */
+function pickTransactionCategoryBadge(transaction, categoryName) {
+  const tag = pickCategoryTagFromApiTransaction(transaction);
+  const color = resolveCategoryColorForTag(
+    tag ? { ...tag, name: tag.name || transaction.category || categoryName } : { name: transaction.category || categoryName },
+  );
+  const initial = String(categoryName || "").trim().charAt(0).toLocaleUpperCase("pt-BR");
+  return { color, initial };
 }
 
 export function mapTransaction(transaction) {
   const dateRaw = pickTransactionListDateRawForDisplay(transaction);
   const expenseAmt =
     transaction.type === "expense" ? pickDisplayAmount(transaction) : 0;
+  const cat = pickCategoryName(transaction);
+  const badge = pickTransactionCategoryBadge(transaction, cat);
   return {
     id: transaction.id,
     desc: transaction.description,
-    cat: pickCategoryName(transaction),
+    cat,
     // A moeda DESTA linha (a da conta). A lista não é um total: um gasto de
     // US$ 50 é escrito "US$ 50,00", nunca na moeda base da organização.
     currency: transaction.value_currency ?? null,
@@ -146,7 +184,8 @@ export function mapTransaction(transaction) {
       transaction.type === "income"
         ? Number(transaction.value) || 0
         : -expenseAmt,
-    icon: pickTransactionIcon(transaction),
+    catColor: badge.color,
+    catInitial: badge.initial,
     rec: transaction.recurring,
     status: transaction.status === "pending" ? "pendente" : "confirmado",
     method: transaction.payment_method,
@@ -248,7 +287,8 @@ export function resolveRowMoney(parts, target, rates) {
       }
       sum += converted;
     }
-    if (ok) return { value: Math.round(sum * 100) / 100, currency: target, byCurrency: null };
+    // `converted`: alguma parte vinha de outra moeda — o número só vale com o recibo.
+    if (ok) return { value: Math.round(sum * 100) / 100, currency: target, byCurrency: null, converted: list.some((p) => p.currency !== target) };
   }
   if (list.length === 1) return { value: list[0].amount, currency: list[0].currency, byCurrency: null };
   const byCurrency = list.sort((a, b) =>
@@ -271,9 +311,10 @@ export function buildDashboardCategoryRows(
   rangeStartYmd,
   rangeEndYmd,
   apiCategories,
-  prevTotalByTagId,
   baseCurrency = null,
   rates = null,
+  /** Cotações do recibo de `/analytics/by-category` (marca como convertido o total que a própria API converteu). */
+  consolidationRates = null,
 ) {
   const fromTx = aggregateExpenseCategoriesFromTransactions(rawTx, baseCurrency);
   const apiList = apiCategories ?? [];
@@ -322,6 +363,8 @@ export function buildDashboardCategoryRows(
           total: c.total,
           // Total da API: já na base (ou `null`, sem cotação).
           parts: new Map([[baseCurrency, c.total]]),
+          // Com cotação usada (`rates` não vazio) o total da API É uma conversão: só vale com o recibo.
+          convertedByApi: (consolidationRates ?? []).length > 0,
         }));
 
   return sourceRows
@@ -329,11 +372,10 @@ export function buildDashboardCategoryRows(
     .map((r) =>
       r.total === null
         ? { ...r, money: { value: null, currency: baseCurrency, byCurrency: null } }
-        : { ...r, money: resolveRowMoney(r.parts, baseCurrency, rates) },
+        : { ...r, money: r.convertedByApi ? { value: r.total, currency: baseCurrency, byCurrency: null, converted: true } : resolveRowMoney(r.parts, baseCurrency, rates) },
     )
     // Valores conhecidos primeiro, do maior; os sem número honesto depois.
     .sort((a, b) => (b.money.value ?? -1) - (a.money.value ?? -1))
-    .slice(0, DASHBOARD_CATEGORY_CARD_LIMIT)
     .map((row) => {
       // Mesma chamada de `apiJoinKey` acima — de propósito SEM `is_default`
       // (só serve pra casar com `apiColorByName`/`apiMetaByName`, que nunca
@@ -363,23 +405,14 @@ export function buildDashboardCategoryRows(
           is_default: row.isDefault ?? null,
           total: row.money.value,
         },
-        // O comparativo vem da API, na moeda base: só vale para uma linha na base.
-        // O comparativo é na base: vale para linha com número e na base (ou sem
-        // moeda declarada, que é a base por convenção). Sem número, nada a desenhar.
-        row.money.value != null &&
-          (row.money.currency == null || row.money.currency === baseCurrency)
-          ? prevTotalByTagId
-          : new Map(),
         row.money.currency,
         row.money.byCurrency,
+        { converted: Boolean(row.money.converted), parts: [...row.parts.entries()].map(([currency, amount]) => ({ currency, amount })) },
       );
     });
 }
 
-export function mapCategory(category, prevTotalByTagId, currency = null, byCurrency = null) {
-  const prev = category.tag_id ? prevTotalByTagId.get(category.tag_id) : undefined;
-  const avg = typeof prev === "number" && prev > 0 ? prev : null;
-
+export function mapCategory(category, currency = null, byCurrency = null, extra = {}) {
   return {
     tagId: category.tag_id,
     // Repassa `is_default` (achado 1, rodada 4 de review #100) — sem ele, a
@@ -393,11 +426,14 @@ export function mapCategory(category, prevTotalByTagId, currency = null, byCurre
       is_default: category.is_default ?? null,
     }),
     value: category.total,
-    /** Moeda de `value`/`avg`; `null` = a base da organização. */
+    /** Moeda de `value`; `null` = a base da organização. */
     currency,
     /** Com `value: null`: as somas por moeda, para mostrar lado a lado. */
     byCurrency,
-    avg,
+    /** `value` soma moedas diferentes pela cotação do recibo (sem o recibo ele não pode aparecer). */
+    converted: Boolean(extra.converted),
+    /** A soma por moeda, sem conversão (de onde sai o total lado a lado quando falta cotação). */
+    parts: extra.parts ?? null,
     color: pickCategoryColor(category),
   };
 }
@@ -418,7 +454,7 @@ const RITMO_VAZIO = {
  * estrangeiras entram convertidas pelas taxas do mesmo total (`expensesInBase`).
  * Sem taxa → a curva não é desenhada.
  */
-export function buildRhythmChart(transactions, summary, rangeStartYmd, rangeEndYmd, baseCurrency = null, rates = null) {
+export function buildRhythmChart(transactions, summary, rangeStartYmd, rangeEndYmd, baseCurrency = null, rates = null, upToSummary = null) {
   const startD = parseLocalYmd(rangeStartYmd);
   const endD = parseLocalYmd(rangeEndYmd);
   if (!startD || !endD) return { ...RITMO_VAZIO };
@@ -436,8 +472,14 @@ export function buildRhythmChart(transactions, summary, rangeStartYmd, rangeEndY
   if (summary && (summary.total_expenses == null || summary.total_income == null)) {
     return { ...RITMO_VAZIO };
   }
+  // A curva é o gasto ATÉ HOJE (líquido de estorno), a regra única da tela (`spendToDate.js`): a escala é o
+  // resumo do recorte "início → hoje" quando o período ainda não acabou; senão, o do período.
+  const scaleSummary = upToSummary ?? summary;
+  if (scaleSummary && scaleSummary.total_expenses == null) return { ...RITMO_VAZIO };
   const expenses = expensesInBase(transactions, baseCurrency, rates, pickDisplayAmount);
   if (expenses === null) return { ...RITMO_VAZIO };
+  const refunds = refundsInBase(transactions, baseCurrency, rates);
+  if (refunds === null) return { ...RITMO_VAZIO };
 
   const D = daysInclusive(startD, endD);
   const now = new Date();
@@ -448,7 +490,7 @@ export function buildRhythmChart(transactions, summary, rangeStartYmd, rangeEndY
   ).getTime();
 
   if (D <= RHYTHM_MAX_DAILY_POINTS) {
-    return buildRhythmDaily(expenses, summary, startD, D, todayStartMs);
+    return buildRhythmDaily(expenses, summary, startD, D, todayStartMs, scaleSummary, refunds);
   }
   return buildRhythmWeekly(
     expenses,
@@ -457,11 +499,61 @@ export function buildRhythmChart(transactions, summary, rangeStartYmd, rangeEndY
     endD,
     D,
     todayStartMs,
+    scaleSummary,
+    refunds,
   );
 }
 
-function buildRhythmDaily(transactions, summary, startD, D, todayStartMs) {
+/**
+ * Os estornos do período na moeda base, `{ date, amount }` cada um no SEU dia. Estorno em outra moeda sem
+ * cotação: `null` (como as despesas, a curva não se desenha com um número que não se sabe).
+ */
+function refundsInBase(transactions, target, rates) {
+  const out = [];
+  for (const tx of transactions ?? []) {
+    if (tx?.type !== "refund") continue;
+    const amount = tx.value_currency && target && tx.value_currency !== target
+      ? convertToBase(pickDisplayAmount(tx), tx.value_currency, target, rates)
+      : pickDisplayAmount(tx);
+    if (amount == null || !Number.isFinite(amount)) return null;
+    const date = ymdFromAnyDateInput(tx.date) || String(tx.date ?? "").slice(0, 10);
+    if (date) out.push({ date, amount });
+  }
+  return out;
+}
+
+/**
+ * A curva "gasto líquido": o bruto acumulado (escalado ao total até hoje) menos o estorno acumulado (escalado
+ * ao total de estornos até hoje), nunca abaixo de zero. `rawCum`/`refundCum` são acumulados por posição.
+ */
+function netCurve({ rawCum, refundCum, upTo, scaleSummary }) {
+  if (upTo < 0) return () => null;
+  const targetGross = scaleSummary?.total_expenses ?? 0;
+  const targetRefunds = Number(scaleSummary?.total_refunds) > 0 ? Number(scaleSummary.total_refunds) : 0;
+  const grossAtToday = rawCum[upTo] ?? 0;
+  const refundAtToday = refundCum[upTo] ?? 0;
+  const gross = (i) => {
+    const raw = rawCum[i] ?? 0;
+    if (grossAtToday > 0) return raw * (targetGross / grossAtToday);
+    if (targetGross > 0) return targetGross * ((i + 1) / (upTo + 1));
+    return raw;
+  };
+  const refund = (i) => {
+    if (targetRefunds <= 0) return 0;
+    if (refundAtToday > 0) return (refundCum[i] ?? 0) * (targetRefunds / refundAtToday);
+    // O servidor diz que há estorno e nenhum chegou na lista: ele só pode aparecer no ponto de hoje.
+    return i === upTo ? targetRefunds : 0;
+  };
+  return (i) => (i > upTo ? null : cents(Math.max(0, gross(i) - refund(i))));
+}
+
+function buildRhythmDaily(transactions, summary, startD, D, todayStartMs, scaleSummary, refunds) {
   const daily = Array(D).fill(0);
+  const dailyRefund = Array(D).fill(0);
+  for (const { date, amount } of refunds) {
+    const idx = dayIndexInRange(date, startD, D);
+    if (idx >= 0) dailyRefund[idx] += amount;
+  }
   for (const tx of transactions) {
     if (tx.type !== "expense") continue;
     for (const { date, amount } of expandExpenseTxToAttributedParts(tx)) {
@@ -471,10 +563,14 @@ function buildRhythmDaily(transactions, summary, startD, D, todayStartMs) {
   }
 
   const rawCum = [];
+  const refundCum = [];
   let acc = 0;
+  let accRefund = 0;
   for (let i = 0; i < D; i++) {
     acc += daily[i];
+    accRefund += dailyRefund[i];
     rawCum.push(acc);
+    refundCum.push(accRefund);
   }
 
   let todayIdx = -1;
@@ -484,23 +580,15 @@ function buildRhythmDaily(transactions, summary, startD, D, todayStartMs) {
     else break;
   }
 
-  const targetExpenses = summary?.total_expenses ?? 0;
-  const atToday = todayIdx >= 0 ? rawCum[todayIdx] : 0;
   const envelope = Math.max(
     summary?.total_income ?? 0,
     summary?.total_expenses ?? 0,
     1,
   );
 
-  const scaledReal = (i) => {
-    if (todayIdx < 0 || i > todayIdx) return null;
-    const raw = rawCum[i] ?? 0;
-    if (atToday > 0) return Math.round(raw * (targetExpenses / atToday));
-    if (todayIdx >= 0 && targetExpenses > 0) {
-      return Math.round(targetExpenses * ((i + 1) / (todayIdx + 1)));
-    }
-    return Math.round(raw);
-  };
+  // Centavos preservados: o ponto de hoje tem de ser o mesmo número do card ("Saiu"), e o
+  // arredondamento para o real fica só na hora de escrever o rótulo.
+  const scaledReal = netCurve({ rawCum, refundCum, upTo: todayIdx, scaleSummary });
 
   const series = [];
   for (let i = 0; i < D; i++) {
@@ -554,26 +642,12 @@ function buildRhythmWeekly(
   endD,
   D,
   todayStartMs,
+  scaleSummary,
+  refunds,
 ) {
   const nB = Math.ceil(D / 7);
   const bucketSum = Array(nB).fill(0);
-
-  for (const tx of transactions) {
-    if (tx.type !== "expense") continue;
-    for (const { date, amount } of expandExpenseTxToAttributedParts(tx)) {
-      const idx = dayIndexInRange(date, startD, D);
-      if (idx < 0) continue;
-      const b = Math.floor(idx / 7);
-      bucketSum[b] += amount;
-    }
-  }
-
-  const rawCum = [];
-  let acc = 0;
-  for (let b = 0; b < nB; b++) {
-    acc += bucketSum[b];
-    rawCum.push(acc);
-  }
+  const bucketRefund = Array(nB).fill(0);
 
   let todayIdx = -1;
   for (let i = 0; i < D; i++) {
@@ -583,23 +657,39 @@ function buildRhythmWeekly(
   }
   const todayBucket = todayIdx >= 0 ? Math.floor(todayIdx / 7) : -1;
 
-  const targetExpenses = summary?.total_expenses ?? 0;
-  const atToday = todayBucket >= 0 ? rawCum[todayBucket] : 0;
+  // Só entra o que tem data até hoje: a semana de hoje não leva os dias que ainda não chegaram.
+  for (const tx of transactions) {
+    if (tx.type !== "expense") continue;
+    for (const { date, amount } of expandExpenseTxToAttributedParts(tx)) {
+      const idx = dayIndexInRange(date, startD, D);
+      if (idx < 0 || idx > todayIdx) continue;
+      bucketSum[Math.floor(idx / 7)] += amount;
+    }
+  }
+  for (const { date, amount } of refunds) {
+    const idx = dayIndexInRange(date, startD, D);
+    if (idx < 0 || idx > todayIdx) continue;
+    bucketRefund[Math.floor(idx / 7)] += amount;
+  }
+
+  const rawCum = [];
+  const refundCum = [];
+  let acc = 0;
+  let accRefund = 0;
+  for (let b = 0; b < nB; b++) {
+    acc += bucketSum[b];
+    accRefund += bucketRefund[b];
+    rawCum.push(acc);
+    refundCum.push(accRefund);
+  }
+
   const envelope = Math.max(
     summary?.total_income ?? 0,
     summary?.total_expenses ?? 0,
     1,
   );
 
-  const scaledRealBucket = (b) => {
-    if (todayBucket < 0 || b > todayBucket) return null;
-    const raw = rawCum[b] ?? 0;
-    if (atToday > 0) return Math.round(raw * (targetExpenses / atToday));
-    if (todayBucket >= 0 && targetExpenses > 0) {
-      return Math.round(targetExpenses * ((b + 1) / (todayBucket + 1)));
-    }
-    return Math.round(raw);
-  };
+  const scaledRealBucket = netCurve({ rawCum, refundCum, upTo: todayBucket, scaleSummary });
 
   const series = [];
   for (let b = 0; b < nB; b++) {
@@ -647,75 +737,36 @@ function buildRhythmWeekly(
   };
 }
 
-function startOfToday() {
-  const t = new Date();
-  t.setHours(0, 0, 0, 0);
-  return t;
-}
+const DATA_KEYS = [
+  "summary", "summaryUpTo", "balanceSummary", "transactions", "categories", "rhythmChart", "rhythmMeta",
+  "recurringSummary", "recurringInPeriod", "dataRange", "consolidation", "categoriesConsolidation",
+];
 
-/**
- * `r.tags` traz qualquer tipo de tag anexada à série (categoria/detalhe/
- * contexto/local...), não só a de categoria — pegar `tags?.[0]` cegamente e
- * aplicar o tradutor de CATEGORIA nela traduz o que não é categoria. Mesmo
- * padrão de `firstCategoryTag` em `recurringSeriesAdapter.js`.
- */
-function firstCategoryTagFromSeries(tags) {
-  if (!tags?.length) return null;
-  const typeName = (t) => (t.tag_type?.name || "").toLowerCase();
-  return tags.find((t) => typeName(t) === "categoria" || typeName(t) === "category") ?? null;
-}
-
-/**
- * @param {unknown} recurringResponse
- * @param {number} horizonDays
- */
-export function mapUpcomingDebits(recurringResponse, horizonDays = 14) {
-  const list = recurringResponse?.series ?? [];
-  const start = startOfToday();
-  const end = new Date(start);
-  end.setDate(end.getDate() + horizonDays);
-
-  return list
-    .filter((r) => r.type === "expense" && r.is_active !== false)
-    .map((r) => {
-      const occ = new Date(`${String(r.next_occurrence).slice(0, 10)}T12:00:00`);
-      return { r, occ };
-    })
-    .filter(
-      ({ occ }) =>
-        !Number.isNaN(occ.getTime()) && occ >= start && occ <= end,
-    )
-    .sort((a, b) => a.occ - b.occ)
-    .map(({ r, occ }) => {
-      const daysLeft = Math.max(
-        0,
-        Math.ceil((occ - start) / 86400000),
-      );
-      const tag = firstCategoryTagFromSeries(r.tags);
-      return {
-        id: r.id,
-        name: r.description,
-        value: r.value,
-        currency: r.value_currency ?? null,
-        day: occ.getDate(),
-        monthShort: occ
-          .toLocaleDateString("pt-BR", { month: "short" })
-          .replace(".", ""),
-        // `tag.name` vem cru do seed (`Food & Groceries`...); traduz antes de
-        // exibir. Sem tag de categoria (ou sem tags), mantém o fallback
-        // original — nunca mostra o literal "Categoria".
-        cat: tag
-          ? categoryLabelPtForTag(tag)
-          : r.category?.trim()
-            ? categoryLabelPtForTag({ name: r.category.trim() })
-            : "Recorrente",
-        daysLeft,
-        dateLabel: occ.toLocaleDateString("pt-BR", {
-          day: "2-digit",
-          month: "2-digit",
-        }),
-      };
-    });
+function initialState(organizationId, enabled, dateStart, dateEnd, refreshKey, baseCurrency, today = toIsoLocalDate(new Date())) {
+  if (!enabled || !organizationId || !dateStart || !dateEnd) return EMPTY_STATE;
+  const cached = readDashboardCache(organizationId, dateStart, dateEnd);
+  // O "até hoje" guardado é de OUTRO dia (a tela ficou fechada de ontem para hoje): o dado todo é velho.
+  const upTo = upToTodayRange({ start: dateStart, end: dateEnd }, today);
+  const cacheUsable = cached && (cached.fields?.summaryUpTo?.upTo ?? null) === (upTo?.end ?? null);
+  if (cacheUsable) {
+    // Dado de antes de uma transação salva (token diferente) ou de outra moeda base NÃO é "atual": aparece
+    // esmaecido e com aria-busy, como qualquer recarga, e não em silêncio.
+    const sameToken = cached.token === refreshKey;
+    const sameCurrency = !(baseCurrency && cached.currency && baseCurrency !== cached.currency);
+    return {
+      ...EMPTY_STATE,
+      ...cached.fields,
+      orgId: organizationId,
+      parts: partsOf("ready"),
+      isLoading: true,
+      hasLoaded: true,
+      silent: sameToken && sameCurrency,
+      snapshotCurrency: cached.currency ?? null,
+      readToken: cached.token ?? null,
+    };
+  }
+  // O primeiro quadro já é "carregando": o efeito só roda depois dele.
+  return { ...EMPTY_STATE, orgId: organizationId, isLoading: true };
 }
 
 export function useDashboardData({
@@ -725,10 +776,16 @@ export function useDashboardData({
   dateEnd,
   /** Bumped by the app after any transaction is saved, so the cards never show the state from before it. */
   refreshKey = 0,
+  /** Moeda base lida agora (`null` = ainda não chegou). Diferente da do cache = o cache é de outra moeda. */
+  baseCurrency = null,
+  /** Hoje (data local, AAAA-MM-DD): o corte do "até hoje". A virada do dia refaz a leitura. */
+  today = toIsoLocalDate(new Date()),
 }) {
-  const [state, setState] = useState(EMPTY_STATE);
+  const [state, setState] = useState(() => initialState(organizationId, enabled, dateStart, dateEnd, refreshKey, baseCurrency, today));
   const [fetchTick, setFetchTick] = useState(0);
   const autoRetryTimeoutRef = useRef(null);
+  const orgRef = useRef(organizationId);
+  const loadersRef = useRef({});
 
   const refetch = useCallback(() => {
     if (autoRetryTimeoutRef.current) {
@@ -738,8 +795,12 @@ export function useDashboardData({
     setFetchTick((n) => n + 1);
   }, []);
 
+  /** "Tentar de novo" de UMA parte (transactions, categories, recurring, balance): as outras não são tocadas. */
+  const refetchPart = useCallback((part) => loadersRef.current?.[part]?.(), []);
+
   useEffect(() => {
     if (!enabled || !organizationId || !dateStart || !dateEnd) {
+      orgRef.current = organizationId;
       setState(EMPTY_STATE);
       return;
     }
@@ -747,20 +808,29 @@ export function useDashboardData({
     let cancelled = false;
     const start = dateStart;
     const end = dateEnd;
-    const prevPeriod = previousPeriodRange(start, end);
+    const token = refreshKey;
+    const upTo = upToTodayRange({ start, end }, today);
+    // Outra organização: nada da anterior fica na tela.
+    const orgChanged = orgRef.current !== organizationId;
+    orgRef.current = organizationId;
 
-    setState((current) => ({
-      ...current,
-      isLoading: true,
-      error: "",
-    }));
+    setState((current) => {
+      // Outra organização: vale o cache da nova (se houver), senão esqueleto; nada da anterior.
+      const base = orgChanged || current.orgId !== organizationId ? initialState(organizationId, true, start, end, refreshKey, baseCurrency, today) : current;
+      const sameRange = base.dataRange?.start === start && base.dataRange?.end === end;
+      return {
+        ...base,
+        isLoading: true,
+        error: "",
+        silent: base.silent && sameRange,
+        // O que já chegou continua na tela (esmaecido) até o novo chegar; o que não, é esqueleto.
+        parts: Object.fromEntries(PART_KEYS.map((k) => [k, base.parts[k] === "ready" ? "ready" : "loading"])),
+      };
+    });
 
     // Buscas paralelas com retry leve por entrada — a `summary` é a única
-    // bloqueante (sem ela o dashboard cai pro placeholder "—"). Categorias
-    // do mês anterior + recurring são auxiliares: se falharem persistentemente
-    // a UI ainda mostra KPIs reais (somente "vs mês passado" e listagem de
-    // vencimentos ficam vazios). Isto elimina o efeito "tudo ou nada" quando
-    // o tunnel/backend dropa 1 request raro sob carga.
+    // bloqueante (sem ela o dashboard cai pro placeholder "—"). Cada resposta entra na tela
+    // quando chega, sem esperar a mais lenta.
     const fetchWithRetry = (fn, { attempts = 3, baseDelayMs = 350 } = {}) => {
       const run = (n) =>
         fn().catch((err) => {
@@ -773,17 +843,112 @@ export function useDashboardData({
       return run(1);
     };
 
-    const summaryPromise = fetchWithRetry(() =>
-      getTransactionsSummary({
-        organization_id: organizationId,
-        date_start: start,
-        date_end: end,
-      }),
-    );
+    const acc = { summary: undefined, summaryUpTo: undefined, rawTx: undefined, catsResp: undefined, summaryFailed: false, catsFailed: false };
+    let pending = PART_KEYS.length;
+    const settle = () => {
+      pending -= 1;
+      if (pending > 0 || cancelled || acc.summaryFailed) return;
+      // Só uma recarga em que TODAS as partes voltaram marca o dado com a versão lida; senão o cache continua velho.
+      setState((s) => ({ ...s, isLoading: false, hasLoaded: true, silent: false, readToken: PART_KEYS.every((k) => s.parts[k] === "ready") ? token : null }));
+    };
 
-    Promise.allSettled([
-      summaryPromise,
-      fetchWithRetry(() =>
+    /** Peças que dependem de mais de uma resposta: só saem quando todas as suas entradas chegaram. */
+    const derive = () => {
+      const patch = {};
+      const partPatch = {};
+      const { summary, summaryUpTo, rawTx, catsResp } = acc;
+      const consolidation = summary
+        ? {
+            target_currency: summary?.consolidation?.target_currency ?? catsResp?.consolidation?.target_currency ?? null,
+            rates: [...(summary?.consolidation?.rates ?? []), ...(catsResp?.consolidation?.rates ?? [])],
+          }
+        : null;
+      if (summary && rawTx) {
+        const rhythm = buildRhythmChart(rawTx, summary, start, end, consolidation?.target_currency ?? null, consolidation?.rates ?? null, summaryUpTo ?? null);
+        patch.rhythmChart = rhythm.series;
+        patch.rhythmMeta = {
+          dim: rhythm.dim,
+          today: rhythm.today,
+          showTodayMarker: rhythm.showTodayMarker,
+          refLabel: rhythm.refLabel,
+          progressSuffix: rhythm.progressSuffix,
+          rhythmMode: rhythm.rhythmMode,
+        };
+      }
+      if (summary) patch.consolidation = mergeConsolidations(summary.consolidation, catsResp?.consolidation);
+      // O novo resumo chegou e as categorias do período novo ainda não: o recibo velho não fica ao lado de valor novo.
+      if (summary && !catsResp) patch.categoriesConsolidation = null;
+      if (summary && rawTx && catsResp) {
+        patch.categories = buildDashboardCategoryRows(
+          rawTx, start, end, catsResp.categories,
+          consolidation?.target_currency ?? null, consolidation?.rates ?? null,
+          catsResp.consolidation?.rates ?? null,
+        );
+        // O recibo de "Para onde foi" é o da conversão que produziu AQUELES números: com linhas somadas das
+        // transações, as cotações do resumo só para as moedas presentes; com linhas que a própria API converteu
+        // (`by-category`), o recibo dessa resposta.
+        const txRowCurrencies = new Set(
+          patch.categories.filter((c) => c.converted).flatMap((c) => (c.parts ?? []).map((p) => p.currency)).filter((cur) => cur && cur !== consolidation.target_currency),
+        );
+        patch.categoriesConsolidation = !patch.categories.some((c) => c.converted)
+          ? null
+          : txRowCurrencies.size > 0
+            ? filterConsolidation(mergeConsolidations(summary.consolidation, catsResp.consolidation), txRowCurrencies)
+            : catsResp.consolidation ?? null;
+        partPatch.categories = "ready";
+      }
+      return { patch, partPatch };
+    };
+
+    const apply = (patch, partPatch) => {
+      if (cancelled || acc.summaryFailed) return;
+      setState((s) => ({ ...s, ...patch, parts: { ...s.parts, ...partPatch } }));
+    };
+
+    // O resumo do período e o do recorte "até hoje" chegam juntos: nunca um número de cada regra na tela.
+    fetchWithRetry(() =>
+      Promise.all([
+        getTransactionsSummary({ organization_id: organizationId, date_start: start, date_end: end }),
+        upTo ? getTransactionsSummary({ organization_id: organizationId, date_start: upTo.start, date_end: upTo.end }) : null,
+      ]),
+    )
+      .then(([summary, summaryUpTo]) => {
+        acc.summary = summary;
+        acc.summaryUpTo = summaryUpTo;
+        const { patch, partPatch } = derive();
+        apply(
+          { summary, summaryUpTo: summaryUpTo ? { upTo: upTo.end, summary: summaryUpTo } : null, recurringInPeriod: summary?.recurring_in_period ?? null, dataRange: { start, end }, error: "", ...patch },
+          { summary: "ready", ...partPatch },
+        );
+      })
+      .catch((reason) => {
+        if (cancelled) return;
+        // Se a `summary` falhou MESMO COM retry, é erro real — UI mostra "Dados indisponíveis"
+        // e botão "Tentar novamente". Antes de capitular agendamos UM auto-retry após 1500ms
+        // (dropouts do tunnel sob carga costumam reabilitar em poucos segundos).
+        acc.summaryFailed = true;
+        setState({
+          ...EMPTY_STATE,
+          orgId: organizationId,
+          hasLoaded: true,
+          error: formatDashboardApiError(reason),
+          parts: partsOf("error"),
+        });
+        autoRetryTimeoutRef.current = window.setTimeout(() => {
+          if (!cancelled) setFetchTick((n) => n + 1);
+        }, 1500);
+      })
+      .finally(settle);
+
+    // Cada parte tem o seu carregador: o mesmo código serve à carga inicial e ao "Tentar de novo" daquela
+    // parte (`retry`), que não toca nas outras.
+    const mark = (keys, status) =>
+      setState((s) => ({ ...s, parts: { ...s.parts, ...Object.fromEntries(keys.map((k) => [k, status])) } }));
+
+    const loadTransactions = (retry = false) => {
+      // Categorias que falharam por conta própria continuam em erro (não voltam a "carregando" sem ninguém buscá-las).
+      if (retry) mark(acc.catsFailed ? ["transactions"] : ["transactions", "categories"], "loading");
+      return fetchWithRetry(() =>
         fetchAllTransactionsPages({
           organization_id: organizationId,
           date_start: start,
@@ -791,149 +956,76 @@ export function useDashboardData({
           sort_by: "date",
           sort_order: "desc",
         }),
-      ),
-      fetchWithRetry(() =>
-        getByCategory(organizationId, {
-          dateStart: start,
-          dateEnd: end,
-          transactionType: "expense",
-        }),
-      ),
-      fetchWithRetry(() =>
-        getByCategory(organizationId, {
-          dateStart: prevPeriod.start,
-          dateEnd: prevPeriod.end,
-          transactionType: "expense",
-        }),
-      ),
-      fetchWithRetry(() =>
-        listRecurringTransactions(organizationId, {
-          isActive: true,
-          dateStart: start,
-          dateEnd: end,
-        }),
-      ),
-      // Saldo REAL em conta — não depende do período escolhido, é o caixa de hoje.
-      // Entra no `allSettled` justamente para poder falhar sozinho: se o endpoint
-      // cair, o resto do painel continua de pé e só o KPI de saldo fica indisponível.
-      fetchWithRetry(() => getBalanceSummary(organizationId)),
-    ]).then((results) => {
-      if (cancelled) return;
+      )
+        .then((res) => {
+          const rawTx = res.data ?? [];
+          acc.rawTx = rawTx;
+          const { patch, partPatch } = derive();
+          // Se as categorias já falharam por conta própria, o erro delas continua: nunca "pronto" sem elas.
+          if (acc.catsFailed) partPatch.categories = "error";
+          apply({ transactions: rawTx.slice(0, RECENT_ROWS).map(mapTransaction), ...patch }, { transactions: "ready", ...partPatch });
+        })
+        .catch(() => apply({}, { transactions: "error", categories: "error" }))
+        .finally(retry ? undefined : settle);
+    };
 
-      const [
-        summaryRes,
-        transactionsRes,
-        categoriesRes,
-        prevCategoriesRes,
-        recurringRes,
-        balanceRes,
-      ] = results;
-
-      // Se a `summary` falhou MESMO COM retry, é erro real — UI mostra
-      // "Dados indisponíveis" e botão "Tentar novamente". Antes de capitular
-      // agendamos UM auto-retry após 1500ms (dropouts do tunnel sob carga
-      // costumam reabilitar em poucos segundos; sem isso, KPIs ficariam em
-      // "—" até o usuário notar e clicar manualmente em "Tentar novamente").
-      if (summaryRes.status === "rejected") {
-        setState({
-          isLoading: false,
-          error: formatDashboardApiError(summaryRes.reason),
-          summary: null,
-          balanceSummary: null,
-          transactions: [],
-          categories: [],
-          rhythmChart: [],
-          rhythmMeta: {
-            dim: 31,
-            today: 1,
-            showTodayMarker: true,
-            refLabel: "Hoje",
-            progressSuffix: "",
-            rhythmMode: "daily",
-          },
-          upcomingDebits: [],
-          recurringSummary: null,
-          recurringInPeriod: null,
-        });
-        const retryAfterErrorHandle = window.setTimeout(() => {
-          if (!cancelled) setFetchTick((n) => n + 1);
-        }, 1500);
-        autoRetryTimeoutRef.current = retryAfterErrorHandle;
-        return;
+    const loadCategories = (retry = false) => {
+      if (retry) {
+        acc.catsFailed = false;
+        mark(["categories"], "loading");
       }
+      return fetchWithRetry(() =>
+        getByCategory(organizationId, { dateStart: start, dateEnd: end, transactionType: "expense" }),
+      )
+        .then((catsResp) => {
+          acc.catsResp = catsResp;
+          const { patch, partPatch } = derive();
+          apply(patch, partPatch);
+        })
+        .catch(() => {
+          acc.catsFailed = true;
+          apply({}, { categories: "error" });
+        })
+        .finally(retry ? undefined : settle);
+    };
 
-      const summary = summaryRes.value;
-      const transactionsResponse =
-        transactionsRes.status === "fulfilled" ? transactionsRes.value : { data: [] };
-      const categoriesResponse =
-        categoriesRes.status === "fulfilled" ? categoriesRes.value : { categories: [] };
-      const prevCategoriesResponse =
-        prevCategoriesRes.status === "fulfilled"
-          ? prevCategoriesRes.value
-          : { categories: [] };
-      const recurring =
-        recurringRes.status === "fulfilled" ? recurringRes.value : null;
-      // `null` (não zero) quando falha: zero é um saldo legítimo, e mostrar
-      // "R$ 0,00" para quem tem dinheiro na conta seria pior que mostrar "—".
-      const balanceSummary =
-        balanceRes.status === "fulfilled" ? balanceRes.value : null;
+    const loadRecurring = (retry = false) => {
+      if (retry) mark(["recurring"], "loading");
+      return fetchWithRetry(() =>
+        listRecurringTransactions(organizationId, { isActive: true, dateStart: start, dateEnd: end }),
+      )
+        .then((recurring) =>
+          apply(
+            {
+              recurringSummary: recurring?.summary ?? null,
+            },
+            { recurring: "ready" },
+          ),
+        )
+        .catch(() => apply({ recurringSummary: null }, { recurring: "error" }))
+        .finally(retry ? undefined : settle);
+    };
 
-      const rawTx = transactionsResponse.data ?? [];
-      // Base e taxas: as do recibo do TOTAL do período (`/transactions/summary`), que
-      // cobre também despesa sem categoria; as de `/analytics/by-category` completam
-      // um par que faltar ali. A base é a do resumo.
-      const consolidation = {
-        target_currency:
-          summary?.consolidation?.target_currency ?? categoriesResponse.consolidation?.target_currency ?? null,
-        rates: [...(summary?.consolidation?.rates ?? []), ...(categoriesResponse.consolidation?.rates ?? [])],
-      };
-      const recent = rawTx.slice(0, 5).map(mapTransaction);
-      const rhythm = buildRhythmChart(
-        rawTx,
-        summary,
-        start,
-        end,
-        consolidation?.target_currency ?? null,
-        consolidation?.rates ?? null,
-      );
+    // Saldo REAL em conta — não depende do período escolhido, é o caixa de hoje. Falha sozinho:
+    // `null` (não zero) — zero é um saldo legítimo, e "R$ 0,00" para quem tem dinheiro seria pior que "—".
+    const loadBalance = (retry = false) => {
+      if (retry) mark(["balance"], "loading");
+      return fetchWithRetry(() => getBalanceSummary(organizationId))
+        .then((balanceSummary) => apply({ balanceSummary }, { balance: "ready" }))
+        .catch(() => apply({ balanceSummary: null }, { balance: "error" }))
+        .finally(retry ? undefined : settle);
+    };
 
-      const prevTotalByTagId = new Map(
-        (prevCategoriesResponse.categories ?? []).map((c) => [
-          c.tag_id,
-          Number(c.total) || 0,
-        ]),
-      );
-      const categories = buildDashboardCategoryRows(
-        rawTx,
-        start,
-        end,
-        categoriesResponse.categories,
-        prevTotalByTagId,
-        consolidation?.target_currency ?? null,
-        consolidation?.rates ?? null,
-      );
-
-      setState({
-        isLoading: false,
-        error: "",
-        summary,
-        transactions: recent,
-        categories,
-        rhythmChart: rhythm.series,
-        rhythmMeta: {
-          dim: rhythm.dim,
-          today: rhythm.today,
-          showTodayMarker: rhythm.showTodayMarker,
-          refLabel: rhythm.refLabel,
-          progressSuffix: rhythm.progressSuffix,
-          rhythmMode: rhythm.rhythmMode,
-        },
-        upcomingDebits: recurring ? mapUpcomingDebits(recurring) : [],
-        recurringSummary: recurring?.summary ?? null,
-        balanceSummary,
-        recurringInPeriod: summary?.recurring_in_period ?? null,
-      });
-    });
+    loadTransactions();
+    loadCategories();
+    loadRecurring();
+    loadBalance();
+    loadersRef.current = {
+      transactions: () => loadTransactions(true),
+      categories: () => loadCategories(true),
+      recurring: () => loadRecurring(true),
+      balance: () => loadBalance(true),
+    };
 
     return () => {
       cancelled = true;
@@ -942,16 +1034,48 @@ export function useDashboardData({
         autoRetryTimeoutRef.current = null;
       }
     };
-  }, [enabled, organizationId, fetchTick, refreshKey, dateStart, dateEnd]);
+  }, [enabled, organizationId, fetchTick, refreshKey, dateStart, dateEnd, today]);
+
+  // Última leitura completa e sem falha vira o "ao voltar" desta organização e período — gravada com a
+  // organização de onde ela veio, com a versão (token) e a moeda base em que foi lida.
+  useEffect(() => {
+    if (state.isLoading || state.error || !state.dataRange || !organizationId) return;
+    if (state.orgId !== organizationId) return;
+    if (!PART_KEYS.every((k) => state.parts[k] === "ready")) return;
+    if (state.readToken === null) return; // recarga incompleta: o que já estava guardado continua marcado como velho
+    const fields = {};
+    for (const k of DATA_KEYS) fields[k] = state[k];
+    writeDashboardCache(
+      organizationId,
+      state.dataRange.start,
+      state.dataRange.end,
+      { fields, token: state.readToken, currency: baseCurrency ?? state.snapshotCurrency },
+      state.orgId,
+    );
+  }, [state, organizationId, baseCurrency]);
+
+  // A moeda base chegou e é outra que a do cache: o que está na tela é de outra moeda — vira "recarregando".
+  useEffect(() => {
+    if (state.silent && baseCurrency && state.snapshotCurrency && baseCurrency !== state.snapshotCurrency) {
+      setState((s) => ({ ...s, silent: false }));
+    }
+  }, [state.silent, state.snapshotCurrency, baseCurrency]);
+
+  // Troca de organização sem desmontar: no quadro da troca o estado ainda é o da anterior. Nada dela passa adiante.
+  const foreign = Boolean(enabled && organizationId && state.orgId !== organizationId);
+  const view = foreign ? initialState(organizationId, enabled, dateStart, dateEnd, refreshKey, baseCurrency, today) : state;
 
   const hasRealData = useMemo(() => {
-    return Boolean(state.summary);
-  }, [state.summary]);
+    return Boolean(view.summary);
+  }, [view.summary]);
 
   return {
-    ...state,
+    ...view,
     hasRealData,
+    /** O resumo de TODO número "até hoje": o do recorte início → hoje quando há, senão o do período (`spendToDate.js`). */
+    spendSummary: view.summaryUpTo?.summary ?? view.summary,
     refetch,
+    refetchPart,
     rangeStart: dateStart ?? null,
     rangeEnd: dateEnd ?? null,
   };

@@ -30,6 +30,8 @@ export const FC = {
   // Sem prefixo `fc_` de propósito: é o contrato público `/cards?view=new` do Hub de Cartões.
   VIEW: "view",
   HUB_CARD: "card",
+  // `/cards?new=card`: abre o diálogo de novo cartão (convite do card de faturas da Visão Geral). Sem prefixo, como `view`.
+  NEW_CARD: "new",
   INVOICE_MODALITY: "fc_invoice_modality",
   // Deep link para os Lançamentos do cartão (`/cards/:id/transactions`): fatura, categoria, busca e tipo.
   LEDGER_INVOICE: "fc_inv", // "YYYY-MM" — a fatura
@@ -109,14 +111,17 @@ export function mergeNavSearch(previous, _targetSegment, opts = {}) {
   delete next[FC.CARD];
   delete next[FC.VIEW];
   delete next[FC.HUB_CARD];
+  delete next[FC.NEW_CARD];
   delete next[FC.LEDGER_INVOICE];
   delete next[FC.LEDGER_CATEGORY];
   delete next[FC.LEDGER_SEARCH];
   delete next[FC.LEDGER_KIND];
 
-  if (opts.filterCat != null && String(opts.filterCat).trim() !== "") {
-    next[FC.CATEGORY] = String(opts.filterCat).trim();
-  }
+  // Uma categoria, ou várias (lista): vão juntas, separadas por vírgula.
+  const cats = (Array.isArray(opts.filterCat) ? opts.filterCat : [opts.filterCat])
+    .filter((v) => v != null && String(v).trim() !== "")
+    .map((v) => String(v).trim());
+  if (cats.length > 0) next[FC.CATEGORY] = cats.join(",");
   // Minhas Contas → /transactions já filtrado naquela conta (#268).
   if (opts.accountId != null && String(opts.accountId).trim() !== "") {
     next[FC.TX_ACCOUNT] = String(opts.accountId).trim();
@@ -126,6 +131,7 @@ export function mergeNavSearch(previous, _targetSegment, opts = {}) {
     next[FC.TX_FROM] = opts.txFrom;
     next[FC.TX_TO] = opts.txTo;
   }
+  if (opts.newCard) next[FC.NEW_CARD] = "card";
   if (opts.autoOpenAdd) {
     next[FC.ADD] = "1";
   }

@@ -18,6 +18,8 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 
 import { CardTransactionsPage } from "../CardTransactionsPage.jsx";
+import { NativeTopShell } from "../../../test/nativeTopShell.jsx";
+import { mobileTopConfig } from "../../layouts/mobileRoutes.js";
 
 const money = (amount) => ({ amount, currency: "BRL" });
 const item = (id, description, amount, date, category, modality = "cash") => ({
@@ -402,5 +404,17 @@ describe("Lançamentos da fatura — exportar com os filtros da tela (fincla-api
     render(<CardTransactionsPage organizationId={ORG_ID} />);
     await screen.findByText("Mercado");
     expect(screen.getByRole("button", { name: "Exportar" })).toBeDisabled();
+  });
+
+  it("celular com o topo nativo: sem o 'Voltar para a fatura' da página; o voltar do topo leva à fatura", async () => {
+    serve();
+    const goTo = vi.fn();
+    const user = userEvent.setup();
+    render(<NativeTopShell config={mobileTopConfig(`/cards/${CARD_ID}/invoices/2026/10/transactions`)} goTo={goTo}><CardTransactionsPage organizationId={ORG_ID} isMobile /></NativeTopShell>);
+    await screen.findByText("Mercado");
+    expect(screen.queryByRole("button", { name: /Voltar para a fatura/ })).toBeNull();
+    await user.click(within(screen.getByTestId("mobile-top-bar")).getByRole("button", { name: /Fatura/ }));
+    expect(navigate).toHaveBeenCalledWith({ to: `/cards/${CARD_ID}/invoices/2026/10` });
+    expect(goTo).not.toHaveBeenCalled();
   });
 });

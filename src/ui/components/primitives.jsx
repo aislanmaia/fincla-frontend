@@ -9,11 +9,11 @@ import { G, S, NUM } from "../typography";
  * pode encolher. Sem isso ele cresce com o conteúdo, e uma tela que quer ser
  * autocontida no viewport nunca consegue: a altura vaza por aqui.
  */
-export function PageEnter({ children, fill = false, fillMin = false }) {
+export function PageEnter({ children, fill = false, fillMin = false, instant = false }) {
   return (
     <div
       style={{
-        animation: "fadeIn 0.18s ease both",
+        animation: instant ? "none" : "fadeIn 0.18s ease backwards",
         ...(fill
           ? { flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }
           : fillMin
@@ -220,7 +220,7 @@ export function Badge({ children, color, bg }) {
 
 export function Breadcrumb({ label }) {
   return (
-    <div style={{ ...G, fontSize: 11, fontWeight: 500, color: T.inkLight, marginBottom: 6, letterSpacing: "0.02em" }}>
+    <div className="fincla-breadcrumb" style={{ ...G, fontSize: 11, fontWeight: 500, color: T.inkLight, marginBottom: 6, letterSpacing: "0.02em" }}>
       {label}
     </div>
   );
@@ -229,8 +229,8 @@ export function Breadcrumb({ label }) {
 export function PageTitle({ sans, serif: serifWord }) {
   return (
     <h1 style={{ margin: 0, lineHeight: 1.1, display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: 7 }}>
-      <span style={{ ...G, fontSize: 30, fontWeight: 800, color: T.ink, letterSpacing: "-0.025em" }}>{sans}</span>
-      {serifWord && <>{" "}<span style={{ ...S, fontSize: 32, color: T.ink }}>{serifWord}</span></>}
+      <span className="fincla-pt-sans" style={{ ...G, fontSize: 30, fontWeight: 800, color: T.ink, letterSpacing: "-0.025em" }}>{sans}</span>
+      {serifWord && <>{" "}<span className="fincla-pt-serif" style={{ ...S, fontSize: 32, color: T.ink }}>{serifWord}</span></>}
     </h1>
   );
 }

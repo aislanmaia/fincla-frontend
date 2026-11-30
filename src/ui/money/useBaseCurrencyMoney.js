@@ -54,5 +54,7 @@ export function baseMoneyFormatters(currency) {
 export function useBaseCurrencyMoney(organizationId, { live = true } = {}) {
   const base = useOrganizationBaseCurrency(organizationId, { enabled: live });
   const currency = live ? base.currency : MOEDA_PADRAO;
-  return useMemo(() => baseMoneyFormatters(currency), [currency]);
+  const status = live ? base.status : "ready";
+  // `status`: "loading" enquanto a moeda não chegou — a tela mostra esqueleto, não travessão.
+  return useMemo(() => ({ ...baseMoneyFormatters(currency), status }), [currency, status]);
 }

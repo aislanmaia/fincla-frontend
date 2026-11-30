@@ -14,7 +14,12 @@ const EMPTY_STATE = {
 };
 
 export function useCategoryTagsData({ organizationId, transactionType = "expense", enabled = true }) {
-  const [state, setState] = useState(EMPTY_STATE);
+  /* Com o hook ligado, o primeiro render JÁ é "carregando". Começar em "parado e vazio" deixava
+     quem lê o catálogo no mesmo commit (o deep link da Visão Geral em /transactions) concluir que
+     a categoria não existe, cair no nome cru e limpar a URL antes de o catálogo chegar. */
+  const [state, setState] = useState(() =>
+    enabled && organizationId ? { ...EMPTY_STATE, isLoading: true } : EMPTY_STATE,
+  );
 
   useEffect(() => {
     if (!enabled || !organizationId) {

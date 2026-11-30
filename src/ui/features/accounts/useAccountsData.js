@@ -26,6 +26,10 @@ const EMPTY = {
   consolidation: null,
   asOf: null,
   hasLoaded: false,
+  /** Organização de onde vieram os saldos (o cache da Visão Geral só guarda os da organização em tela). */
+  loadedOrgId: null,
+  /** Versão (`refreshKey`) com que os saldos foram LIDOS: o cache da Visão Geral grava com ela, nunca com a da tela. */
+  loadedToken: null,
 };
 
 /**
@@ -102,6 +106,8 @@ export function useAccountsData({
           consolidation: balances.consolidation || null,
           asOf: balances.as_of || null,
           hasLoaded: true,
+          loadedOrgId: organizationId,
+          loadedToken: refreshKey,
         });
         loadedKeyRef.current = key;
       })

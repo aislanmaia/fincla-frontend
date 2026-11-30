@@ -15,7 +15,7 @@ export async function waitForDashboardSummary(page: Page): Promise<void> {
     .catch(() => undefined);
 
   const alreadyLoadedPromise = expect(
-    page.getByTestId("dashboard-kpi-receitas").locator("> div").nth(1),
+    page.getByTestId("overview-entrou"),
   )
     .not.toHaveText("—", { timeout: 45_000 })
     .catch(() => undefined);
@@ -23,11 +23,10 @@ export async function waitForDashboardSummary(page: Page): Promise<void> {
   await Promise.race([responsePromise, alreadyLoadedPromise]);
 }
 
-/** Gatilho do datepicker (presets ou personalizado já aplicado). */
+/** Gatilho do seletor (atalho ou intervalo já aplicado). */
 export async function openDashboardPeriodMenu(page: Page): Promise<void> {
-  const trigger = page.getByRole("button", {
-    name: /Este mês|Mês passado|Período personalizado|Personalizado|Mês atual|30 dias|3 meses|6 meses|12 meses|Ano \(YTD\)/,
-  });
+  // O gatilho tem nome fixo ("Trocar período"); o atalho e os dias ficam no texto dele (#370).
+  const trigger = page.getByRole("button", { name: "Trocar período" });
   await expect(trigger.first()).toBeVisible({ timeout: 30_000 });
   await trigger.first().click();
   await expect(page.getByRole("tab", { name: "Predefinido" })).toBeVisible();
@@ -44,31 +43,17 @@ export async function selectDashboardPreset(
 export async function expectKpiCard(page: Page, titleRx: RegExp, value: string): Promise<void> {
   const src = titleRx.source;
   if (src.startsWith("^Receitas")) {
-    await expect(page.getByTestId("dashboard-kpi-receitas").locator("> div").nth(1)).toHaveText(value);
+    // A fileira de KPIs saiu (#369): "Entrou" e "Saiu" vivem dentro do card principal.
+    await expect(page.getByTestId("overview-entrou")).toHaveText(value);
     return;
   }
   if (src.startsWith("^Despesas")) {
-    await expect(page.getByTestId("dashboard-kpi-despesas").locator("> div").nth(1)).toHaveText(value);
+    await expect(page.getByTestId("overview-saiu")).toHaveText(value);
     return;
   }
   const title = page.getByText(titleRx).first();
   await expect(title).toBeVisible();
   await expect(title.locator("..").getByText(value, { exact: true })).toBeVisible();
-}
-
-/**
- * O "comprometido" passou a ser lido no KPI, não na legenda da barra.
- *
- * A legenda só renderiza quando o endpoint de projeção respondeu e desaparece em
- * período encerrado; o número nela é o íntegro (só a LARGURA da fatia é clampada).
- * O KPI existe nos dois regimes: período aberto mostra o que ainda vai vencer;
- * período fechado mostra o comprometido DO período (`recurring_in_period`), porque
- * num mês encerrado "a vencer" não quer dizer nada. Por isso as asserções vão nele.
- */
-export async function expectComprometido(page: Page, value: string): Promise<void> {
-  await expect(
-    page.getByTestId("dashboard-kpi-comprometido").locator("> div").nth(1),
-  ).toHaveText(value);
 }
 
 function pad2(n: number): string {
@@ -83,8 +68,10 @@ export function ymdToBrInput(ymd: string): string {
 }
 
 /**
- * Aba Personalizado: preenche data inicial e final (Enter confirma) e espera o summary.
- * Não fecha o painel — o caller pode dar Escape ou clicar fora.
+ * Aba Personalizado: preenche o RASCUNHO (data inicial e final, Enter confirma cada campo) e
+ * clica em "Aplicar" — só então a Visão Geral consulta o intervalo (#370). O painel fecha sozinho.
+ * Ordem dos campos: início em 2000 (nunca passa do fim), depois o fim, depois o início de verdade,
+ * porque uma ponta digitada que cruza a outra faz as duas trocarem de lugar.
  */
 export async function fillDashboardCustomRange(
   page: Page,
@@ -93,20 +80,29 @@ export async function fillDashboardCustomRange(
 ): Promise<void> {
   await page.getByRole("tab", { name: "Personalizado" }).click();
 
-  const ini = page.getByText("Data inicial", { exact: true }).locator("..");
-  const fim = page.getByText("Data final", { exact: true }).locator("..");
+  const startInput = page.getByLabel("Data inicial", { exact: true });
+  const endInput = page.getByLabel("Data final", { exact: true });
 
-  const startInput = ini.locator('input[placeholder="dd/mm/aaaa"]');
-  const endInput = fim.locator('input[placeholder="dd/mm/aaaa"]');
+  for (const [input, ymd] of [
+    [startInput, "2000-01-01"],
+    [endInput, endYmd],
+    [startInput, startYmd],
+  ] as const) {
+    await input.click();
+    await input.fill(ymdToBrInput(ymd));
+    await input.press("Enter");
+  }
 
-  await startInput.click();
-  await startInput.fill(ymdToBrInput(startYmd));
-  await startInput.press("Enter");
+  const apply = page.getByRole("button", { name: "Aplicar", exact: true });
+  await expect(apply).toBeEnabled();
+  await apply.click();
+  await waitForDashboardSummary(page);
+}
 
-  await endInput.click();
-  await endInput.fill(ymdToBrInput(endYmd));
-  await endInput.press("Enter");
-
+/** Seta ‹ (-1) ou › (+1) ao lado do selo: pula um período do mesmo tamanho, sem abrir o painel. */
+export async function shiftDashboardPeriod(page: Page, dir: -1 | 1): Promise<void> {
+  const name = dir < 0 ? "Período anterior" : "Próximo período";
+  await page.getByRole("button", { name: new RegExp(`^${name}`) }).click();
   await waitForDashboardSummary(page);
 }
 

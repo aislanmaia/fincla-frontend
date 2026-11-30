@@ -25,6 +25,13 @@ it.each([
   expect(navigate.mock.calls[0][0].to).toBe(to);
 });
 
+it("navTo('planning', { area: 'budgets', autoOpenAdd, filterCat }) abre /planning/budgets com fc_add e fc_category (Criar orçamento)", () => {
+  navTo()("planning", { area: "budgets", autoOpenAdd: true, filterCat: "t1" });
+  const call = navigate.mock.calls[0][0];
+  expect(call.to).toBe("/planning/budgets");
+  expect(call.search({})).toMatchObject({ fc_add: "1", fc_category: "t1" });
+});
+
 it("mantém os parâmetros do simulador (abrir já preenchido)", () => {
   navTo()("simulation", { autoOpenModal: true, autoTipo: "despesa_recorrente" });
   const search = navigate.mock.calls[0][0].search({});
@@ -34,4 +41,24 @@ it("mantém os parâmetros do simulador (abrir já preenchido)", () => {
 it("rotas atuais continuam iguais", () => {
   navTo()("transactions");
   expect(navigate.mock.calls[0][0].to).toBe("/transactions");
+});
+
+it("navTo('cards', { path }) abre o caminho pedido dentro de Cartões (ex.: a fatura de um cartão)", () => {
+  navTo()("cards", { path: "/cards/00000000-0000-4000-8000-000000000001/invoices/2026/11" });
+  expect(navigate.mock.calls[0][0].to).toBe("/cards/00000000-0000-4000-8000-000000000001/invoices/2026/11");
+  navigate.mockClear();
+  navTo()("cards");
+  expect(navigate.mock.calls[0][0].to).toBe("/cards");
+});
+
+it.each([
+  ["/profile/account"],
+  ["/cards/../profile"],
+  ["/cards/%2e%2e/profile"],
+  ["/cards//evil.com"],
+  ["/cards/x?next=/profile"],
+  ["https://evil.example/cards/x"],
+])("navTo('cards', { path: %s }) fora do formato de fatura cai em /cards", (path) => {
+  navTo()("cards", { path });
+  expect(navigate.mock.calls[0][0].to).toBe("/cards");
 });

@@ -8,14 +8,22 @@ import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import "./injectFonts";
 import { T } from "./tokens";
 import { AnimStyles } from "./animations";
+import { DashboardBootShell } from "./layouts/DashboardBootShell.jsx";
 import { G, S } from "./typography";
 
-import { PageEnter } from "./components/primitives";
 import { Sidebar } from "./layouts/Sidebar.jsx";
 import { Topbar } from "./layouts/Topbar.jsx";
+import { MobileTopBar } from "./layouts/MobileTopBar.jsx";
+import { BottomTabBar } from "./layouts/BottomTabBar.jsx";
+import { MobileChromeContext, resolveMobileTop, useMobileChromeStore } from "./layouts/mobileChrome.js";
+import { mobileTopConfig, mobileTopMode } from "./layouts/mobileRoutes.js";
+import { useEdgeSwipeBack } from "./layouts/useEdgeSwipeBack.js";
 
-import { MOODS, calcMood } from "./features/moodV4";
+import { calcMood } from "./features/moodV4";
 import { MiniChecklist, StatePanelV4 } from "./features/shellExtras.jsx";
+import { FirstStepsSlot } from "./features/onboarding/FirstStepsSlot.jsx";
+import { shouldShowBootShell } from "./layouts/bootRoute.js";
+import { BootAwarePageEnter } from "./layouts/BootAwarePageEnter.jsx";
 
 import { useSession } from "./features/auth/useSession.js";
 import { parseAuthEntryUrl, stripAuthEntryQueryAndHash } from "./features/auth/authEntryUrl.js";
@@ -27,7 +35,7 @@ import { AccessPage } from "./pages/AccessPage.jsx";
 import { AccessNotice } from "./features/subscription/AccessNotice.jsx";
 import { SignupChoicePage } from "./pages/SignupChoicePage.jsx";
 import { PasswordResetPage } from "./features/auth/PasswordResetPage.jsx";
-import { validateResetToken } from "../api/auth";
+import { validateResetToken, isAuthenticated as hasStoredToken } from "../api/auth";
 import { ErrorBoundary } from "./features/auth/ErrorBoundary.jsx";
 
 import { OnboardingFlow } from "./features/onboarding/OnboardingFlow.jsx";
@@ -102,6 +110,11 @@ function todayIsoDate() {
   return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}`;
 }
 
+/** Para onde "/" levou da última vez (a casca da Visão Geral não aparece para quem cai na área do consultor). */
+function readLastHome() {
+  try { return window.localStorage.getItem("fincla_last_home"); } catch { return null; }
+}
+
 export default function App() {
   const session = useSession();
   const mockDataEnabled = import.meta.env.VITE_ENABLE_UI_MOCKS === "true";
@@ -114,6 +127,12 @@ export default function App() {
     }),
   });
   useFinclaDocumentTitle(pathname);
+  useEffect(() => {
+    try {
+      if (pathname.startsWith("/dashboard")) window.localStorage.setItem("fincla_last_home", "dashboard");
+      else if (pathname.startsWith("/consultant")) window.localStorage.setItem("fincla_last_home", "consultant");
+    } catch { /* sem storage */ }
+  }, [pathname]);
   useLayoutEffect(() => {
     document.querySelector("[data-fincla-main-scroll]")?.scrollTo?.(0, 0);
   }, [pathname]);
@@ -168,7 +187,16 @@ export default function App() {
   // A tela inicial do Conciliar extrato no computador ocupa a altura que sobra (área de soltar grande).
   const fillsHeight = !selfScrollingScreen && fillsAvailableHeight(pathname, isMobile);
 
-  const [sidebarOpen, setSidebarOpen] = useState(false);
+  // Celular (final-topo-celular): topo nativo + barra de baixo. As telas pedem seleção e "⋯" pelo contexto.
+  const chrome = useMobileChromeStore();
+  const [mainEl, setMainEl] = useState(null);
+  const topConfig = useMemo(() => mobileTopConfig(pathname), [pathname]);
+  const mobileTop = isMobile ? mobileTopMode(topConfig) : null;
+  const goTo = useCallback((target) => navigate(target.search ? { to: target.to, search: target.search } : { to: target.to }), [navigate]);
+  const topResolved = useMemo(() => resolveMobileTop(topConfig, chrome.top, goTo), [topConfig, chrome.top, goTo]);
+  // O deslizar da borda e o "‹" do topo levam ao MESMO destino: o do voltar que a tela registrou (ou o da rota).
+  useEdgeSwipeBack(() => topResolved.back?.run?.(), isMobile && topConfig.kind === "inner");
+
   const [transactionsListVersion, setTransactionsListVersion] = useState(0);
   const bumpTransactionsList = useCallback(() => {
     setTransactionsListVersion((n) => n + 1);
@@ -213,7 +241,6 @@ export default function App() {
   }, []);
 
   const moodKey  = useMemo(() => calcMood(day, budgetPct, freePct), [day, budgetPct, freePct]);
-  const mood     = MOODS[moodKey];
   const stateCtrl= { day, budgetPct, freePct, mounted, isMobile };
   const activeOrganization = useMemo(
     () =>
@@ -333,6 +360,14 @@ export default function App() {
     },
     [openTxModal, setModalPreConfig],
   );
+  /** Visão Geral: "Registrar receita" pede `{ tipo: "receita" }`; sem argumento, abre como sempre. */
+  const openNewTxFromDashboard = useCallback(
+    (pre) => {
+      if (pre?.tipo === "receita") setModalPreConfig({ tipo: "receita" });
+      openTxModal();
+    },
+    [openTxModal, setModalPreConfig],
+  );
   /* Transações filtradas em UMA conta (#268): "+ Transação" nasce nessa conta. A
      página avisa o recorte; o resto do app segue abrindo o lançamento na padrão. */
   const [txAccountScope, setTxAccountScope] = useState(null);
@@ -380,7 +415,7 @@ export default function App() {
   };
 
   const pages = {
-    dashboard:    <DashboardPageView onNav={navTo} stateCtrl={stateCtrl} dataMode={dataMode} onboardingData={onboardingData} extraRecs={extraRecs} onNewTx={()=>openTxModal()} organizationId={session.activeOrgId} declaredMonthlyIncome={activeOrganization?.monthly_income ?? null} transactionsRefreshToken={transactionsListVersion} />,
+    dashboard:    <DashboardPageView onNav={navTo} stateCtrl={stateCtrl} dataMode={dataMode} onboardingData={onboardingData} extraRecs={extraRecs} onNewTx={openNewTxFromDashboard} organizationId={session.activeOrgId} sessionSettled={!session.isBootstrapping} declaredMonthlyIncome={activeOrganization?.monthly_income ?? null} transactionsRefreshToken={transactionsListVersion} />,
     rhythm: <RitmoPageView
       onNav={navTo}
       isMobile={isMobile}
@@ -517,6 +552,9 @@ export default function App() {
   if (pathname === "/consultant-checkout") return <ConsultantCheckoutPage session={session} />;
   if (pathname === "/checkout") return <CheckoutPage search={searchStr} session={session} />;
 
+  // Visão Geral: a casca do app com o esqueleto da página no lugar da tela de sessão (só esta rota).
+  if (session.isBootstrapping && shouldShowBootShell({ pathname, hasToken: hasStoredToken(), lastHome: readLastHome() })) return <DashboardBootShell isMobile={isMobile} />;
+
   if (session.isBootstrapping) return (
     <>
       <AnimStyles/>
@@ -637,32 +675,23 @@ export default function App() {
     <>
     <AnimStyles/>
     <FinclaPageContext.Provider value={{ pages, user: session.user, hasPersonalArea }}>
+    <MobileChromeContext.Provider value={chrome.api}>
     {/* Shell: ocupa exatamente a viewport e não rola — quem rola é a região
         de conteúdo abaixo. Reset, scrollbars e inputs vivem em `app-shell.css`. */}
     <div style={{ ...G, display:"flex", height:"100dvh", background:T.bg, overflow:"hidden" }}>
-      <Sidebar
-        page={activeSegment} onNav={navTo}
-        isMobile={isMobile}
-        open={sidebarOpen}
-        onClose={() => setSidebarOpen(false)}
-        user={session.user}
-        hasPersonalArea={hasPersonalArea}
-      />
-      <div style={{ flex:1, display:"flex", flexDirection:"column", overflow:"hidden" }}>
-        <Topbar
-          onNew={() => (activeSegment === "transactions" && txAccountScope ? openNewTxFromTransactions() : onNewTransaction(calDay))}
-          isMobile={isMobile}
-          onMenuOpen={() => setSidebarOpen(true)}
-          onNav={navTo}
-          page={activeSegment}
-          user={session.user}
-        />
-
-
-        {/* Mood top border on dashboard */}
-        {activeSegment === "dashboard" && mood.topBorder !== "transparent" && (
-          <div style={{ height:2, background:mood.topBorder, transition:"background 0.18s", flexShrink:0 }} />
+      {isMobile ? null : <Sidebar page={activeSegment} onNav={navTo} user={session.user} hasPersonalArea={hasPersonalArea} />}
+      <div style={{ flex:1, display:"flex", flexDirection:"column", overflow:"hidden", position:"relative" }}>
+        {isMobile ? (
+          <MobileTopBar config={topResolved} scrollEl={chrome.scroller ?? mainEl} menuActions={chrome.menu} selection={chrome.selection} />
+        ) : (
+          <Topbar
+            onNew={() => (activeSegment === "transactions" && txAccountScope ? openNewTxFromTransactions() : onNewTransaction(calDay))}
+            onNav={navTo}
+            page={activeSegment}
+            user={session.user}
+          />
         )}
+
 
         {/* Legado: toggle flutuante do painel de estado — desligado na UI; ver `showLegacyStatePanelFloatButton` */}
         {showLegacyStatePanelFloatButton && activeSegment === "dashboard" && !isMobile && (
@@ -681,8 +710,9 @@ export default function App() {
             de fato rola. As demais telas seguem com o scroll do shell. */}
         <div
           data-fincla-main-scroll
+          ref={setMainEl}
           className={selfScrollingScreen ? undefined : "fincla-scroll"}
-          style={mainScrollStyle({ selfScrolling: selfScrollingScreen, ledger: ledgerScreen, fillsHeight, isMobile })}>
+          style={mainScrollStyle({ selfScrolling: selfScrollingScreen, ledger: ledgerScreen, fillsHeight, isMobile, mobileTop })}>
           <AccessNotice user={session.user} />
           {activeSegment === "dashboard" && onboardingWarnings.length > 0 && (
             <div style={{ display:"flex", alignItems:"flex-start", gap:10, background:T.amberLight, border:`1px solid ${T.amberBorder}`, borderRadius:11, padding:"12px 14px", marginBottom:14 }}>
@@ -700,7 +730,7 @@ export default function App() {
                 aria-label="Dispensar aviso">✕</button>
             </div>
           )}
-          {activeSegment === "dashboard" && onboardingData && !checklistDismissed && (
+          <FirstStepsSlot organizationId={session.activeOrgId} activeSegment={activeSegment} onboardingData={onboardingData} dismissed={checklistDismissed} probe={firstStepsLive}>
             <MiniChecklist
               onboardingData={onboardingData}
               completedTx={completedTx}
@@ -708,12 +738,23 @@ export default function App() {
               onDismiss={() => setChecklistDismissed(true)}
               onNav={(dest) => { if (dest === "_nova_transacao") { openTxModal(); } else { navTo(dest); } }}
             />
-          )}
-          <ErrorBoundary key={finclaMainOutletRemountKey(pathname)}><PageEnter key={finclaMainOutletRemountKey(pathname)} fill={selfScrollingScreen} fillMin={fillsHeight}><Outlet /></PageEnter></ErrorBoundary>
+          </FirstStepsSlot>
+          <ErrorBoundary key={finclaMainOutletRemountKey(pathname)}><BootAwarePageEnter key={finclaMainOutletRemountKey(pathname)} fill={selfScrollingScreen} fillMin={fillsHeight}><Outlet /></BootAwarePageEnter></ErrorBoundary>
         </div>
+        {isMobile ? (
+          <BottomTabBar
+            page={activeSegment}
+            onNav={navTo}
+            onNew={() => (activeSegment === "transactions" && txAccountScope ? openNewTxFromTransactions() : onNewTransaction(calDay))}
+            user={session.user}
+            hasPersonalArea={hasPersonalArea}
+            selectionActions={chrome.selection?.actions}
+          />
+        ) : null}
       </div>
       <NovaTransacaoModal open={txModalOpen} onClose={closeTxModal} onTransactionSaved={bumpTransactionsList} novaRecorrencia={novaRecorrenciaModal} preConfig={modalPreConfig} isMobile={isMobile} organizationId={session.activeOrgId} dataMode={dataMode} />
     </div>
+    </MobileChromeContext.Provider>
     </FinclaPageContext.Provider>
     </>
   );

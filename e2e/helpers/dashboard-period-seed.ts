@@ -5,6 +5,7 @@
  */
 import {
   fetchFirstCategoriaTagId,
+  listCategoriaTags,
   loginOwnerBearer,
   postRecurringSeries,
   postTransaction,
@@ -155,6 +156,11 @@ export function buildDashboardPeriodExpectations(): DashboardPeriodExpectations 
 export async function seedDashboardRecurringPeriodData(organizationId: string): Promise<void> {
   const bearer = await loginOwnerBearer();
   const tagId = await fetchFirstCategoriaTagId(bearer, organizationId);
+  const incomeTag = (await listCategoriaTags(bearer, organizationId)).find((t) =>
+    (t.allowed_transaction_types ?? []).includes("income"),
+  );
+  if (!incomeTag) throw new Error("Nenhuma categoria aceita receita");
+  const incomeTagId: string = incomeTag.id;
 
   const now = new Date();
   const y = now.getFullYear();
@@ -172,7 +178,7 @@ export async function seedDashboardRecurringPeriodData(organizationId: string): 
     frequency: "monthly",
     start_date: "2020-01-02",
     day_of_month: 2,
-    tag_ids: [],
+    tag_ids: [tagId],
   });
 
   await postRecurringSeries(bearer, organizationId, {
@@ -183,7 +189,7 @@ export async function seedDashboardRecurringPeriodData(organizationId: string): 
     frequency: "monthly",
     start_date: firstThisYmd,
     day_of_month: 3,
-    tag_ids: [],
+    tag_ids: [tagId],
   });
 
   await postRecurringSeries(bearer, organizationId, {
@@ -194,7 +200,7 @@ export async function seedDashboardRecurringPeriodData(organizationId: string): 
     frequency: "monthly",
     start_date: "2020-01-01",
     day_of_month: 1,
-    tag_ids: [],
+    tag_ids: [incomeTagId],
   });
 
   await postRecurringSeries(bearer, organizationId, {
@@ -205,7 +211,7 @@ export async function seedDashboardRecurringPeriodData(organizationId: string): 
     frequency: "monthly",
     start_date: firstThisYmd,
     day_of_month: 3,
-    tag_ids: [],
+    tag_ids: [incomeTagId],
   });
 
   await postTransaction(bearer, {
@@ -234,7 +240,7 @@ export async function seedDashboardRecurringPeriodData(organizationId: string): 
     organization_id: organizationId,
     type: "income",
     description: "E2E dash — avulsa mês atual",
-    tag_ids: [tagId],
+    tag_ids: [incomeTagId],
     category: "salário",
     value: VAL.manualIncThis,
     payment_method: "PIX",
