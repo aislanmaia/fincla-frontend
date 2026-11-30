@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import { T } from "../tokens";
 import { G } from "../typography";
+import { SAFE_LEFT } from "./safeArea.js";
 import { AccountAreaSwitcher } from "../features/consultant/AccountAreaSwitcher.jsx";
 import {
   getDisplayName,
@@ -39,8 +40,11 @@ function SidebarInner({ page, onNav, user, hasPersonalArea }) {
   return (
     <div
       style={{
-        width: 195,
-        minWidth: 195,
+        // Aparelho deitado: o fundo branco sangra até a borda e a logo e os itens recuam do entalhe.
+        width: `calc(195px + ${SAFE_LEFT})`,
+        minWidth: `calc(195px + ${SAFE_LEFT})`,
+        paddingLeft: SAFE_LEFT,
+        boxSizing: "border-box",
         background: T.surface,
         borderRight: `1px solid ${T.border}`,
         display: "flex",

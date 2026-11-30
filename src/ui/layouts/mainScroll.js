@@ -1,5 +1,5 @@
 // A área de conteúdo do shell: a região que rola, abaixo da barra do topo.
-import { SAFE_TOP as SAFE } from "./safeArea.js";
+import { SAFE_TOP as SAFE, SAFE_LEFT, SAFE_RIGHT } from "./safeArea.js";
 import { SPACE } from "../tokens";
 
 /** Barra global do computador (decisão 13): 64 px, a mesma altura do bloco da logo. */
@@ -10,6 +10,9 @@ const DESKTOP_PAD_BOTTOM = 40;
 /** O que o shell do computador gasta na vertical (barra + respiro): telas de altura travada usam `100dvh - isto`. */
 export const DESKTOP_CHROME_HEIGHT = DESKTOP_TOPBAR_HEIGHT + DESKTOP_PAD_TOP + DESKTOP_PAD_BOTTOM;
 
+/** Respiro lateral `px` somado à área segura daquele lado (entalhe com o aparelho deitado; 0 em pé). */
+const side = (px, inset) => (px === 0 ? inset : `calc(${px}px + ${inset})`);
+
 /** Respiro entre o topo e o título grande das telas principais (a barra compacta de 44 px só aparece ao rolar). */
 const LARGE_TITLE_GAP = SPACE[16];
 
@@ -18,9 +21,10 @@ const LARGE_TITLE_GAP = SPACE[16];
  * "compact" = a barra de 44 px está sempre ali (tela de dentro, tela que rola sozinha), o conteúdo começa abaixo dela.
  */
 function mobilePadding({ selfScrolling, ledger, mobileTop }) {
-  if (mobileTop === "large") return selfScrolling ? `calc(${SAFE} + ${LARGE_TITLE_GAP}px) 14px 0` : `calc(${SAFE} + ${LARGE_TITLE_GAP}px) 14px 40px`;
-  if (selfScrolling) return ledger ? `calc(${SAFE} + 44px) 0 0` : `calc(${SAFE} + 44px + 14px) 14px 0`;
-  return `calc(${SAFE} + 44px + 14px) 14px 40px`;
+  // Sem menu lateral: aparelho deitado, os dois lados recuam do entalhe (0 em pé).
+  if (mobileTop === "large") return selfScrolling ? `calc(${SAFE} + ${LARGE_TITLE_GAP}px) ${side(14, SAFE_RIGHT)} 0 ${side(14, SAFE_LEFT)}` : `calc(${SAFE} + ${LARGE_TITLE_GAP}px) ${side(14, SAFE_RIGHT)} 40px ${side(14, SAFE_LEFT)}`;
+  if (selfScrolling) return ledger ? `calc(${SAFE} + 44px) ${side(0, SAFE_RIGHT)} 0 ${side(0, SAFE_LEFT)}` : `calc(${SAFE} + 44px + 14px) ${side(14, SAFE_RIGHT)} 0 ${side(14, SAFE_LEFT)}`;
+  return `calc(${SAFE} + 44px + 14px) ${side(14, SAFE_RIGHT)} 40px ${side(14, SAFE_LEFT)}`;
 }
 
 /**
@@ -41,10 +45,11 @@ export function mainScrollStyle({ selfScrolling, ledger, fillsHeight, isMobile, 
     overflowX: selfScrolling ? "clip" : "hidden",
     display: column ? "flex" : undefined,
     flexDirection: column ? "column" : undefined,
+    // O menu lateral do computador já absorve o entalhe da esquerda; ali só a direita recua.
     padding: isMobile && mobileTop
       ? mobilePadding({ selfScrolling, ledger, mobileTop })
       : selfScrolling
-      ? (ledger ? 0 : "14px 14px 0")
-      : isMobile ? "14px 14px 40px" : `${DESKTOP_PAD_TOP}px ${DESKTOP_PAD_X}px ${DESKTOP_PAD_BOTTOM}px`,
+      ? (ledger ? `0 ${SAFE_RIGHT} 0 ${isMobile ? SAFE_LEFT : 0}` : `14px ${side(14, SAFE_RIGHT)} 0 ${isMobile ? side(14, SAFE_LEFT) : "14px"}`)
+      : isMobile ? `14px ${side(14, SAFE_RIGHT)} 40px ${side(14, SAFE_LEFT)}` : `${DESKTOP_PAD_TOP}px ${side(DESKTOP_PAD_X, SAFE_RIGHT)} ${DESKTOP_PAD_BOTTOM}px ${DESKTOP_PAD_X}px`,
   };
 }

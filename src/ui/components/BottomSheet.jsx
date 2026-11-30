@@ -5,7 +5,7 @@ import { ChevronLeft, X } from "lucide-react";
 import { T } from "../tokens";
 import { G } from "../typography";
 import { useFocusTrap } from "./useFocusTrap.js";
-import { SAFE_TOP } from "../layouts/safeArea.js";
+import { SAFE_LEFT, SAFE_RIGHT, SAFE_TOP } from "../layouts/safeArea.js";
 
 const SHEET_SLIDE_MS = 380;
 const SHEET_EASE = "cubic-bezier(0.32,0.72,0,1)";
@@ -262,6 +262,8 @@ export function BottomSheet({
       {/* Entra e sai SÓLIDA pela borda (sem fade): `finclaSheetIn/Out` são exclusivos da primitiva. */}
       <div ref={sheetRef} className="fincla-sheet" role="dialog" aria-modal="true" aria-label={ariaLabel} data-closing={closing ?? ""}
         style={{ position: "relative", background: T.surface, borderRadius: native && !panel ? "20px 20px 0 0" : "24px 24px 0 0", maxHeight: tall ? "none" : "85dvh", ...(heightValue ? { height: heightValue } : {}), display: "flex", flexDirection: "column",
+          // Aparelho deitado: a folha sangra até as bordas, mas o conteúdo recua do entalhe.
+          paddingLeft: SAFE_LEFT, paddingRight: SAFE_RIGHT, boxSizing: "border-box",
           animation: closing === "animated" ? `finclaSheetOut ${SHEET_SLIDE_MS}ms ${SHEET_EASE} both` : closing ? "none" : `finclaSheetIn 0.5s ${SHEET_EASE} backwards`,
           boxShadow: panel ? PANEL_SHADOW : T.sheet }}>
         {/* Área de arrasto: o puxador E a faixa do título (menos os botões). */}
