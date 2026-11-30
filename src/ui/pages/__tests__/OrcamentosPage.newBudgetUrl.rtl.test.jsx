@@ -22,6 +22,8 @@ vi.mock("@tanstack/react-router", () => ({
   },
   useSearch: () => useSyncExternalStore((l) => { router.listeners.add(l); return () => router.listeners.delete(l); }, () => router.search),
 }));
+// jsdom descarta `env()`: a área segura vira 7px e o teste confere que o respiro de baixo (32px) a SOMA (jsdom já resolve o calc: 39px).
+vi.mock("../../layouts/safeArea.js", () => ({ SAFE_TOP: "0px", SAFE_BOTTOM: "7px" }));
 vi.mock("../../features/budgets/BudgetHistoryChart.jsx", () => ({ BudgetHistoryChart: () => null }));
 vi.mock("../../../api/organizations", () => ({ getOrganization: vi.fn(() => Promise.resolve({ id: "org-1", base_currency: "BRL" })) }));
 
@@ -151,5 +153,32 @@ describe("Orçamentos — o novo orçamento vem da URL", () => {
     expect(router.calls).toHaveLength(0);
     fireEvent.click(screen.getByText("×"));
     expect(router.calls).toHaveLength(0);
+  });
+});
+
+describe("Orçamentos — a folha do celular respeita a área segura de baixo", () => {
+  const mobile = () => render(<OrcamentosPage organizationId="org-1" dataMode="live" isMobile />);
+  const bottomPad = (dialog) => dialog.style.paddingBottom;
+
+  it("novo orçamento: o respiro de baixo soma a área segura de baixo (SAFE_BOTTOM)", async () => {
+    router.search = { ...NEW };
+    mobile();
+    const dialog = await screen.findByRole("dialog", { name: "Novo orçamento" });
+    expect(bottomPad(dialog)).toBe("calc(39px)");
+  });
+
+  it("edição: idem", async () => {
+    budgets = [existing];
+    router.search = { new: "budget", fc_category: "t-fun" };
+    mobile();
+    const dialog = await screen.findByRole("dialog", { name: "Editar orçamento" });
+    expect(bottomPad(dialog)).toBe("calc(39px)");
+  });
+
+  it("computador: sem área segura (o padding não muda)", async () => {
+    router.search = { ...NEW };
+    page();
+    const dialog = await screen.findByRole("dialog", { name: "Novo orçamento" });
+    expect(bottomPad(dialog)).toBe("22px");
   });
 });
