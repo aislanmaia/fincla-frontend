@@ -1626,13 +1626,20 @@ function TransacoesPageBody({
       resolvedTagIds,
     ],
   );
+  const [consumedCategoryLink, setConsumedCategoryLink] = useState(null);
+  const categoryLinkSlug = String(urlSearch[FC.CATEGORY] ?? "").trim();
+  const categoryLinkPending = categoryLinkSlug !== "" && consumedCategoryLink !== categoryLinkSlug;
+  // O link foi aplicado e tirado da URL: um link igual, mais tarde, volta a valer (e a esperar).
+  useEffect(() => { if (categoryLinkSlug === "") setConsumedCategoryLink(null); }, [categoryLinkSlug]);
   const transactionsData = useTransactionsData({
     organizationId,
     // Achado 4 (fail-closed): com uma tag selecionada que ainda não resolveu
     // para um id, NÃO disparamos a busca com o filtro "esquecido" — melhor
     // mostrar nada por um instante (com aviso, ver `tagFilterStatus` abaixo)
     // do que mostrar a lista inteira se passando por filtrada.
-    enabled: shouldUseRealData && !tagFilterBlocked,
+    // `fc_category` ainda na URL = o link profundo não virou chip: pedir agora leria a lista SEM o filtro
+    // e a deixaria à vista sob o chip assim que ele aparecesse. A 1ª consulta sai já filtrada (QA4 BUG-03).
+    enabled: shouldUseRealData && !tagFilterBlocked && !categoryLinkPending,
     filters: transactionsFilters,
     refreshToken: transactionsRefreshToken,
   });
@@ -1995,7 +2002,8 @@ function TransacoesPageBody({
   useEffect(() => {
     if (!categoryFromUrl || String(categoryFromUrl).trim() === "") return;
     const slug = String(categoryFromUrl).trim();
-    const strip = () =>
+    const strip = () => {
+      setConsumedCategoryLink(slug);
       navigate({
         replace: true,
         search: (prev) => {
@@ -2004,6 +2012,7 @@ function TransacoesPageBody({
           return next;
         },
       });
+    };
 
     // O link profundo leva UMA categoria (nome ou id) ou VÁRIAS ids de tag separados por vírgula. Só separa quando TODAS as
     // partes são ids (um nome pode ter vírgula); parte que não está no catálogo é descartada: nada cru vai para o filtro.
