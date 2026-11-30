@@ -191,15 +191,17 @@ describe("grade da Visão Geral", () => {
     expect([rows("rhythm"), rows("where"), rows("recent"), rows("invoices"), rows("upcoming")]).toEqual(["1", "1", "2", "2", "2"]);
   });
 
-  it("projeção vazia + faturas sem conteúdo (API vazia): sem células, sem coluna reservada em larga e em duas colunas", async () => {
+  it("projeção vazia + sem faturas (API vazia): o card de faturas fica (sem cartão), os próximos não; 7 + 5 em larga e where + invoices em duas colunas", async () => {
     await renderAt(1700, {}, [], { invoices: {} });
-    expect(cellKeys()).toEqual(["rhythm", "recent", "where"]);
-    expect(col("recent")).toBe("1 / 13");
+    await screen.findByTestId("invoices-no-card");
+    expect(cellKeys()).toEqual(["rhythm", "recent", "where", "invoices"]);
+    expect([col("recent"), col("invoices")]).toEqual(["1 / 8", "8 / 13"]);
     expect(screen.queryByTestId("upcoming-14-days")).toBeNull();
     cleanup();
     const root = await renderAt(1164, {}, [], { invoices: {} });
+    await screen.findByTestId("invoices-no-card");
     const side = root.querySelector("[data-dash-col=side]");
-    expect([...side.querySelectorAll("[data-dash-cell]")].map((e) => e.dataset.dashCell)).toEqual(["where"]);
+    expect([...side.querySelectorAll("[data-dash-cell]")].map((e) => e.dataset.dashCell)).toEqual(["where", "invoices"]);
     expect(root.querySelectorAll("[data-dash-cell]:empty")).toHaveLength(0);
   });
 
@@ -213,14 +215,15 @@ describe("grade da Visão Geral", () => {
     expect([col("recent"), col("invoices"), col("upcoming")]).toEqual(["1 / 6", "6 / 10", "10 / 13"]);
   });
 
-  it("API sem cartões e sem próximos: nenhuma célula extra, transações nas 12 colunas (larga) e lateral só com 'Para onde foi' (duas colunas)", async () => {
+  it("API sem cartões e sem próximos: só o card de faturas (sem cartão) além do básico; nenhuma célula de próximos", async () => {
     await renderAt(1700, {}, [], { cards: [] });
-    expect(screen.queryByTestId("invoices-slot")).toBeNull();
-    expect(cellKeys()).toEqual(["rhythm", "recent", "where"]);
-    expect(col("recent")).toBe("1 / 13");
+    await screen.findByTestId("invoices-no-card");
+    expect(cellKeys()).toEqual(["rhythm", "recent", "where", "invoices"]);
+    expect(col("recent")).toBe("1 / 8");
     cleanup();
     const root = await renderAt(1164, {}, [], { cards: [] });
-    expect([...root.querySelector("[data-dash-col=side]").querySelectorAll("[data-dash-cell]")].map((e) => e.dataset.dashCell)).toEqual(["where"]);
+    await screen.findByTestId("invoices-no-card");
+    expect([...root.querySelector("[data-dash-col=side]").querySelectorAll("[data-dash-cell]")].map((e) => e.dataset.dashCell)).toEqual(["where", "invoices"]);
   });
 
   it("API só com faturas (projeção vazia): transações 7 + faturas 5; em duas colunas a lateral empilha onde foi + faturas", async () => {
@@ -238,9 +241,10 @@ describe("grade da Visão Geral", () => {
     expect([col("recent"), col("invoices")]).toEqual(["1 / 8", "8 / 13"]);
   });
 
-  it("larga: só próximos com conteúdo (sem faturas) => transações 7 + próximos 5", async () => {
+  it("larga: próximos com conteúdo e faturas sem cartão (o card fica) => transações 5 + faturas 4 + próximos 3", async () => {
     await renderAt(1700, {});
-    expect([col("recent"), col("upcoming")]).toEqual(["1 / 8", "8 / 13"]);
+    await screen.findByTestId("invoices-no-card");
+    expect([col("recent"), col("invoices"), col("upcoming")]).toEqual(["1 / 6", "6 / 10", "10 / 13"]);
   });
 
   it("a faixa muda quando a área de conteúdo muda, sem mudar a janela", async () => {

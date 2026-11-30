@@ -707,19 +707,18 @@ describe("aviso de fatura e fonte única das faturas (#374)", () => {
 });
 
 describe("célula de faturas na página (#374)", () => {
-  it("com a API devolvendo nenhum cartão, nenhuma célula de faturas aparece", async () => {
+  it("com a API devolvendo nenhum cartão, a célula existe e o card diz que não há cartão", async () => {
     serve({ cards: [] });
     await renderDash();
-    await new Promise((r) => setTimeout(r, 100));
-    expect(screen.queryByTestId("invoices-slot")).toBeNull();
-    expect(screen.queryByTestId("invoices-card")).toBeNull();
+    const slot = await screen.findByTestId("invoices-slot");
+    expect(within(slot).getByTestId("invoices-no-card")).toHaveTextContent("Você ainda não cadastrou cartão de crédito");
   });
 
-  it("cartões só com fatura vazia no ciclo também não ocupam célula", async () => {
+  it("cartões só com fatura vazia no ciclo: a célula existe e o card diz que não há fatura a pagar", async () => {
     serve({ cards: [{ id: 7, description: "Principal", brand: "Visa", last4: "4821", currency: "BRL" }] });
     await renderDash();
-    await new Promise((r) => setTimeout(r, 100));
-    expect(screen.queryByTestId("invoices-slot")).toBeNull();
+    const slot = await screen.findByTestId("invoices-slot");
+    expect(within(slot).getByTestId("invoices-none-due")).toHaveTextContent("Nenhuma fatura a pagar agora");
   });
 
   it("com fatura a mostrar a célula existe e traz o card", async () => {

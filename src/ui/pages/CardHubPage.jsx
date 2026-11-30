@@ -82,6 +82,13 @@ function HubCardOption({ card, selected, mobile = false, onSelect }) {
   );
 }
 
+const NEW_CARD_PARAM = "new";
+const NEW_CARD_VALUE = "card";
+const withoutNewParam = (prev) => {
+  const { [NEW_CARD_PARAM]: _dropped, ...rest } = prev ?? {};
+  return rest;
+};
+
 export function CardHubPage({
   isMobile = false,
   onNewItem,
@@ -182,7 +189,35 @@ export function CardHubPage({
     navigate({ to: "/cards", search: (prev) => ({ ...prev, [FC.VIEW]: "new", [FC.HUB_CARD]: publicId }) });
   };
   const formatMoneyForCard = (v) => formatMoneyAbs(v, currency) ?? "—";
-  const closeDialog = () => setDialog(null);
+  // `/cards?new=card` (o convite do card de faturas da Visão Geral) abre o diálogo de novo cartão. Fechar ou salvar tira
+  // o parâmetro com replace; o "voltar" do navegador (parâmetro some sozinho) fecha o diálogo.
+  const newCardFromUrl = search?.[NEW_CARD_PARAM] === NEW_CARD_VALUE;
+  const openedByUrl = useRef(false);
+  const dropNewParam = () => navigate({ to: "/cards", search: withoutNewParam, replace: true });
+  const closeDialog = () => {
+    setDialog(null);
+    if (openedByUrl.current) {
+      openedByUrl.current = false;
+      dropNewParam();
+    }
+  };
+  const canOpenCreate = canCreateCard && !hub.isLoading && !hub.error;
+  useEffect(() => {
+    if (newCardFromUrl) {
+      if (canOpenCreate) {
+        openedByUrl.current = true;
+        setDialog("create-card");
+      }
+    } else if (openedByUrl.current) {
+      openedByUrl.current = false;
+      setDialog((d) => (d === "create-card" ? null : d));
+    }
+  }, [newCardFromUrl, canOpenCreate]);
+  // Cartão criado: segue para ele (o parâmetro do convite não vai junto).
+  const afterCreate = (created) => {
+    openedByUrl.current = false;
+    navigate({ to: "/cards", search: (prev) => ({ ...withoutNewParam(prev), [FC.VIEW]: "new", [FC.HUB_CARD]: created.public_id }), replace: newCardFromUrl || undefined });
+  };
   const scrollCards = (direction) => {
     const scroller = desktopCardsRef.current;
     const step = (scroller?.firstElementChild?.getBoundingClientRect().width ?? 218) + 14;
@@ -275,7 +310,7 @@ export function CardHubPage({
         </button>
         {dialog === "create-card" && <CreateCardDialog organizationId={organizationId} isMobile={isMobile} onCreate={async (payload) => {
           const created = await hub.createCard(payload);
-          navigate({ to: "/cards", search: (prev) => ({ ...prev, [FC.VIEW]: "new", [FC.HUB_CARD]: created.public_id }) });
+          afterCreate(created);
           return created;
         }} onClose={closeDialog} />}
       </div>
@@ -428,7 +463,7 @@ export function CardHubPage({
       {dialog === "create-card" && (
         <CreateCardDialog organizationId={organizationId} isMobile={isMobile} onCreate={async (payload) => {
           const created = await hub.createCard(payload);
-          navigate({ to: "/cards", search: (prev) => ({ ...prev, [FC.VIEW]: "new", [FC.HUB_CARD]: created.public_id }) });
+          afterCreate(created);
           return created;
         }} onClose={closeDialog} />
       )}

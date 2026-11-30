@@ -240,13 +240,11 @@ describe("Faturas dos cartões (#374)", () => {
     expect(buttons()).toEqual(["Ver fatura"]);
   });
 
-  it("sem nenhuma fatura com lançamentos o card não aparece, nem enquanto carrega", async () => {
+  it("sem nenhuma fatura com lançamentos o card fica, com o texto de sem fatura a pagar (e sem abas)", async () => {
     serve({ invoices: { 1: { current: null }, 2: { current: null }, 3: { current: null }, 4: { current: null } } });
-    const { container } = render(<Harness />);
-    expect(container).toBeEmptyDOMElement();
-    await waitFor(() => expect(container.ownerDocument.defaultView).toBeTruthy());
-    await new Promise((r) => setTimeout(r, 50));
-    expect(screen.queryByText("Faturas dos cartões")).toBeNull();
+    render(<Harness />);
+    expect(await screen.findByTestId("invoices-none-due")).toHaveTextContent("Nenhuma fatura a pagar agora");
+    expect(screen.queryAllByRole("tab")).toHaveLength(0);
   });
 
   it("marcar como paga manda a data de HOJE (local) como data do pagamento", async () => {
@@ -280,7 +278,7 @@ describe("Faturas dos cartões (#374)", () => {
     expect(screen.queryByText(/Viagem/)).toBeNull();
   });
 
-  it("ao trocar de organização, enquanto a nova carrega não sobra fatura da anterior (card some)", async () => {
+  it("ao trocar de organização, enquanto a nova carrega não sobra fatura da anterior (o card vira esqueleto)", async () => {
     const ORG_B = "22222222-2222-4222-8222-222222222222";
     serve();
     server.use(http.get("*/v1/credit-cards", async ({ request }) => {
@@ -295,7 +293,9 @@ describe("Faturas dos cartões (#374)", () => {
     // Nem no primeiro render depois da troca: a chave org|dia vem junto do dado e é conferida no render.
     expect(renders.filter((r) => r.org === ORG_B).every((r) => r.names.length === 0)).toBe(true);
     expect(screen.queryAllByRole("tab")).toHaveLength(0);
-    expect(screen.queryByText("Faturas dos cartões")).toBeNull();
+    expect(screen.queryByTestId("invoices-card")).toBeNull();
+    expect(screen.queryByTestId("invoices-card-skeleton")).not.toBeNull();
+    await screen.findByTestId("invoices-no-card");
   });
 
   it("ao trocar a chave org|dia, o erro e o 'ocupado' da ação anterior são limpos", async () => {
