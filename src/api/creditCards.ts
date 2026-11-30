@@ -5,6 +5,7 @@
 // onde se esquece um, e um esquecido vira "R$ NaN" na tela.
 import apiClient from './client';
 import { toCurrency, unwrapMoney } from './money';
+import { emitCreditCardCreated, onCreditCardCreated } from './creditCardEvents';
 import type {
   CreateCreditCardRequest,
   UpdateCreditCardRequest,
@@ -63,27 +64,11 @@ export const createCreditCard = async (
     card
   );
   const created = unwrapMoney(response.data);
-  notifyCreditCardCreated(card.organization_id);
+  emitCreditCardCreated(card.organization_id);
   return created;
 };
 
-type CreditCardCreatedListener = (organizationId: string) => void;
-const creditCardCreatedListeners = new Set<CreditCardCreatedListener>();
-
-/**
- * Único ponto de "um cartão foi criado": quem guarda uma leitura que depende da contagem de cartões
- * (a Visão Geral) assina aqui, em vez de cada tela de criação lembrar de avisar. Devolve o cancelamento.
- */
-export const onCreditCardCreated = (listener: CreditCardCreatedListener): (() => void) => {
-  creditCardCreatedListeners.add(listener);
-  return () => { creditCardCreatedListeners.delete(listener); };
-};
-
-const notifyCreditCardCreated = (organizationId: string) => {
-  for (const listener of Array.from(creditCardCreatedListeners)) {
-    try { listener(organizationId); } catch { /* um assinante com defeito não desfaz a criação */ }
-  }
-};
+export { onCreditCardCreated };
 
 /**
  * Atualiza um cartão de crédito existente

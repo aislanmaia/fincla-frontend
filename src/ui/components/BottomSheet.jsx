@@ -5,7 +5,7 @@ import { ChevronLeft, X } from "lucide-react";
 import { T } from "../tokens";
 import { G } from "../typography";
 import { useFocusTrap } from "./useFocusTrap.js";
-import { SAFE_TOP } from "../layouts/safeArea.js";
+import { SAFE_LEFT, SAFE_RIGHT, SAFE_TOP } from "../layouts/safeArea.js";
 
 const SHEET_SLIDE_MS = 380;
 const SHEET_EASE = "cubic-bezier(0.32,0.72,0,1)";
@@ -260,6 +260,8 @@ export function BottomSheet({
       {/* Entra e sai SÓLIDA pela borda (sem fade): `finclaSheetIn/Out` são exclusivos da primitiva. */}
       <div ref={sheetRef} className="fincla-sheet" role="dialog" aria-modal="true" aria-label={ariaLabel} data-closing={closing ?? ""}
         style={{ position: "relative", background: T.surface, borderRadius: native && !panel ? "20px 20px 0 0" : "24px 24px 0 0", maxHeight: tall ? "none" : "85dvh", ...(heightValue ? { height: heightValue } : {}), display: "flex", flexDirection: "column",
+          // Aparelho deitado: a folha sangra até as bordas, mas o conteúdo recua do entalhe.
+          paddingLeft: SAFE_LEFT, paddingRight: SAFE_RIGHT, boxSizing: "border-box",
           animation: closing === "animated" ? `finclaSheetOut ${SHEET_SLIDE_MS}ms ${SHEET_EASE} both` : closing ? "none" : `finclaSheetIn 0.5s ${SHEET_EASE} backwards`,
           boxShadow: panel ? PANEL_SHADOW : T.sheet }}>
         {/* Área de arrasto: o puxador E a faixa do título (menos os botões). */}
@@ -269,20 +271,23 @@ export function BottomSheet({
               <div data-testid={`${testIdPrefix}-handle`} aria-hidden="true" style={{ display: "flex", justifyContent: "center", padding: "10px 0 4px" }}>
                 <div style={{ width: 36, height: 4, borderRadius: 99, background: T.inkFaint }} />
               </div>
-              <div style={{ display: "flex", alignItems: "center", gap: 8, padding: "4px 20px 12px", borderBottom: `1px solid ${T.border}` }}>
+              <div style={{ display: back ? "grid" : "flex", ...(back ? { gridTemplateColumns: "1fr minmax(0, auto) 1fr" } : {}), alignItems: "center", gap: 8, padding: "4px 20px 12px", borderBottom: `1px solid ${T.border}` }}>
                 {back ? (
                   <button type="button" onClick={back.onClick}
-                    style={{ ...G, display: "inline-flex", alignItems: "center", gap: 4, minWidth: 44, height: 44, margin: "-7px 0", padding: "0 8px 0 0", border: "none", background: "transparent", cursor: "pointer", fontSize: 15, fontWeight: 600, color: T.ink }}>
+                    style={{ ...G, justifySelf: "start", display: "inline-flex", alignItems: "center", gap: 4, minWidth: 44, height: 44, margin: "-7px 0", padding: "0 8px 0 0", border: "none", background: "transparent", cursor: "pointer", fontSize: 15, fontWeight: 600, color: T.ink, whiteSpace: "nowrap" }}>
                     <ChevronLeft size={20} aria-hidden="true" />{back.label}
                   </button>
                 ) : null}
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <h2 style={{ ...G, margin: 0, fontSize: 16, fontWeight: 800, color: T.ink }}>{title}</h2>
-                  {subtitle ? <div style={{ ...G, fontSize: 12, lineHeight: "15px", color: T.inkLight }}>{subtitle}</div> : null}
+                {/* Com `back` é a barra de navegação do iOS: três colunas (voltar | título | fechar), as laterais iguais
+                    (`1fr`) e nunca menores que o próprio conteúdo, então o título fica centrado na barra e, se for longo,
+                    trunca com reticências SEM passar por baixo de um rótulo de voltar largo. */}
+                <div style={{ minWidth: 0, ...(back ? { textAlign: "center" } : { flex: 1 }) }}>
+                  <h2 style={{ ...G, margin: 0, fontSize: 16, fontWeight: 800, color: T.ink, ...(back ? { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } : {}) }}>{title}</h2>
+                  {subtitle ? <div style={{ ...G, fontSize: 12, lineHeight: "15px", color: T.inkLight, ...(back ? { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } : {}) }}>{subtitle}</div> : null}
                 </div>
                 {/* Visual de 30×30 (igual à Nova transação); o toque vale 44×44 (a margem negativa devolve o espaço). */}
                 <button type="button" aria-label={closeLabel} onClick={requestClose} data-testid={`${testIdPrefix}-close`}
-                  style={{ width: 44, height: 44, margin: -7, padding: 0, border: "none", background: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>
+                  style={{ justifySelf: "end", width: 44, height: 44, margin: -7, padding: 0, border: "none", background: "none", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", flex: "none" }}>
                   <span style={{ background: T.grayLight, borderRadius: 9, padding: 7, display: "flex" }}>
                     <X size={16} color={T.inkMid} />
                   </span>

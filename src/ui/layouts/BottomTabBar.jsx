@@ -5,6 +5,7 @@ import { BottomSheet } from "../components/BottomSheet.jsx";
 import { AccountAreaSwitcher } from "../features/consultant/AccountAreaSwitcher.jsx";
 import { T } from "../tokens";
 import { G } from "../typography";
+import { SAFE_LEFT, SAFE_RIGHT } from "./safeArea.js";
 import { SIDEBAR_NAV } from "./Sidebar.jsx";
 
 /** Barra de baixo do celular (final-topo-celular, decisões 8 e 12): 76 px, cinco colunas, o "+" no centro. */
@@ -77,7 +78,7 @@ export function BottomTabBar({ page, onNav, onNew, user = null, hasPersonalArea,
   const [moreOpen, setMoreOpen] = useState(false);
   if (selectionActions?.length) {
     return (
-      <div data-testid="selection-actions" style={{ ...BAR_BASE, background: "#fff", padding: "12px 16px", paddingBottom: "max(22px, env(safe-area-inset-bottom, 0px))", display: "flex", gap: 8 }}>
+      <div data-testid="selection-actions" style={{ ...BAR_BASE, background: "#fff", padding: "12px 16px", paddingLeft: `calc(16px + ${SAFE_LEFT})`, paddingRight: `calc(16px + ${SAFE_RIGHT})`, paddingBottom: "max(22px, env(safe-area-inset-bottom, 0px))", display: "flex", gap: 8 }}>
         {selectionActions.map((a) => (
           <button key={a.key} type="button" onClick={a.onRun}
             style={{ ...G, flex: 1, height: 44, border: `1px solid ${a.danger ? T.red : T.border}`, borderRadius: 10, background: "#fff", fontSize: 14, fontWeight: 600, color: a.danger ? T.red : T.ink, cursor: "pointer" }}>
@@ -90,7 +91,7 @@ export function BottomTabBar({ page, onNav, onNew, user = null, hasPersonalArea,
   return (
     <>
       <nav aria-label="Navegação principal" data-testid="bottom-tab-bar"
-        style={{ ...BAR_BASE, minHeight: BOTTOM_BAR_HEIGHT, padding: "6px 8px", paddingBottom: "max(14px, env(safe-area-inset-bottom, 0px))", background: "rgba(255,255,255,0.96)", display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", alignItems: "center" }}>
+        style={{ ...BAR_BASE, minHeight: BOTTOM_BAR_HEIGHT, padding: "6px 8px", paddingLeft: `calc(8px + ${SAFE_LEFT})`, paddingRight: `calc(8px + ${SAFE_RIGHT})`, paddingBottom: "max(14px, env(safe-area-inset-bottom, 0px))", background: "rgba(255,255,255,0.96)", display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", alignItems: "center" }}>
         <Tab id="dashboard" page={page} onNav={onNav} />
         <Tab id="transactions" page={page} onNav={onNav} />
         <button type="button" aria-label="Nova transação" onClick={onNew}

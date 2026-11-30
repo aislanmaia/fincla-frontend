@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { TransactionsListDisplayControls } from "../TransactionsListDisplayControls.jsx";
 
@@ -52,16 +52,28 @@ describe("TransactionsListDisplayControls · teclado do menu", () => {
     expect(trigger).toHaveFocus();
   });
 
-  it("trocar direto de um menu para o outro não rouba o foco, e Home/End no botão ficam com o navegador", async () => {
+  it("tocar no outro botão com um menu aberto só fecha (o toque é engolido); Home/End no botão ficam com o navegador", async () => {
     const user = userEvent.setup();
     setup();
     await user.click(screen.getByRole("button", { name: /Densidade da lista/ }));
+    fireEvent.click(screen.getByTestId("anchored-menu-backdrop"));
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
     const grouping = screen.getByRole("button", { name: /Agrupamento da lista/ });
     await user.click(grouping);
     expect(screen.getByRole("menu", { name: "Agrupamento da lista" })).toBeInTheDocument();
-    expect(grouping).toHaveFocus();
+    expect(grouping).toHaveAttribute("aria-controls", screen.getByRole("menu").id);
     const event = new KeyboardEvent("keydown", { key: "End", bubbles: true, cancelable: true });
     grouping.dispatchEvent(event);
     expect(event.defaultPrevented).toBe(false);
+  });
+
+  it("Tab no último item sai do menu: fecha e o foco volta ao botão", async () => {
+    const user = userEvent.setup();
+    setup();
+    const trigger = screen.getByRole("button", { name: /Densidade da lista/ });
+    await user.click(trigger);
+    await user.keyboard("{End}{Tab}");
+    expect(screen.queryByRole("menu")).not.toBeInTheDocument();
+    expect(trigger).toHaveFocus();
   });
 });

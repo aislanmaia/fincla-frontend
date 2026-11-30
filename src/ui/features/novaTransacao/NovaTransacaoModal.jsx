@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { SAFE_BOTTOM, SAFE_TOP } from "../../layouts/safeArea.js";
 import {
   AlertTriangle, Check, ChevronDown, ChevronLeft, ChevronRight, ChevronUp,
   CreditCard, Plus, Repeat, RotateCcw, Search, Star, X, Zap,
@@ -2695,10 +2696,10 @@ export const NovaTransacaoModal = ({
 
         {/* Sheet — re-habilita pointer-events caso o container externo esteja
             com `pointer-events:none` durante o overlay de sucesso. */}
-        <div style={{ position:"relative", background:T.surface, borderRadius:"24px 24px 0 0", maxHeight:"94dvh", display:"flex", flexDirection:"column", pointerEvents: "auto", animation: drawerClosing ? "sheetDown 0.32s cubic-bezier(0.32,0.72,0,1) forwards" : "sheetUp 0.5s cubic-bezier(0.32,0.72,0,1) both", boxShadow:"0 -2px 0 rgba(0,0,0,0.05), 0 -8px 32px rgba(0,0,0,0.14), 0 -24px 80px rgba(0,0,0,0.08)" }}>
+        <div style={{ position:"relative", background:T.surface, borderRadius:"24px 24px 0 0", maxHeight:`min(94dvh, calc(100dvh - ${SAFE_TOP} - 8px))`, display:"flex", flexDirection:"column", pointerEvents: "auto", animation: drawerClosing ? "sheetDown 0.32s cubic-bezier(0.32,0.72,0,1) forwards" : "sheetUp 0.5s cubic-bezier(0.32,0.72,0,1) both", boxShadow:"0 -2px 0 rgba(0,0,0,0.05), 0 -8px 32px rgba(0,0,0,0.14), 0 -24px 80px rgba(0,0,0,0.08)" }}>
 
           {successOverlay && (
-            <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:"40px 28px 36px" }}>
+            <div style={{ flex:1, display:"flex", flexDirection:"column", alignItems:"center", justifyContent:"center", padding:`40px 28px calc(36px + ${SAFE_BOTTOM})` }}>
               <div style={{ display:"flex", flexDirection:"column", alignItems:"center", width:"100%", animation:"overlayContentIn 0.3s cubic-bezier(0.32,0.72,0,1)" }}>
                 <div style={{ width:80, height:80, borderRadius:"50%", background:T.greenLight, display:"flex", alignItems:"center", justifyContent:"center", marginBottom:22, animation:"checkBounce 0.55s cubic-bezier(0.34,1.56,0.64,1) 0.1s both" }}>
                   <Check size={36} color={T.green} strokeWidth={2.5} />
@@ -3180,8 +3181,8 @@ export const NovaTransacaoModal = ({
 
           </div>
 
-          {/* Footer with navigation */}
-          <div style={{ padding:"14px 20px", borderTop:`1px solid ${T.border}`, background:T.surface, flexShrink:0 }}>
+          {/* Footer with navigation. A barrinha de início do iPhone (área segura de baixo) fica FORA do botão. */}
+          <div style={{ padding:"14px 20px", paddingBottom:`calc(14px + ${SAFE_BOTTOM})`, borderTop:`1px solid ${T.border}`, background:T.surface, flexShrink:0 }}>
             {txSubmitError && (
               <div style={{ ...G, fontSize:12, fontWeight:600, color:T.red, marginBottom:10, textAlign:"center" }}>{txSubmitError}</div>
             )}
@@ -3445,18 +3446,18 @@ export const NovaTransacaoModal = ({
                         transition:"border-color 0.15s" }}
                       onFocus={e=>e.target.style.borderColor=T.blue}
                       onBlur={e=>e.target.style.borderColor=T.border}/>
-                    <div style={{ display:"grid", gridTemplateColumns:"1fr 1fr", gap:8 }}>
+                    <div data-testid="quick-card-last4-brand-row" style={{ display:"grid", gridTemplateColumns:"repeat(auto-fit, minmax(min(100%, 130px), 1fr))", gap:8 }}>
                       <input value={quickAddCardLast4}
                         onChange={e=>setQuickAddCardLast4(e.target.value.replace(/\D/g, "").slice(0,4))}
                         placeholder="4 últimos dígitos" maxLength={4} disabled={quickAddCardSaving}
-                        style={{ ...G, ...NUM, padding:"8px 10px", borderRadius:8, border:`1px solid ${T.border}`,
+                        style={{ ...G, ...NUM, minWidth:0, width:"100%", boxSizing:"border-box", padding:"8px 8px", borderRadius:8, border:`1px solid ${T.border}`,
                           fontSize:12, color:T.ink, outline:"none", background:T.surface,
                           transition:"border-color 0.15s" }}
                         onFocus={e=>e.target.style.borderColor=T.blue}
                         onBlur={e=>e.target.style.borderColor=T.border}/>
-                      <select value={quickAddCardBrand} onChange={e=>setQuickAddCardBrand(e.target.value)}
+                      <select title={quickAddCardBrand} value={quickAddCardBrand} onChange={e=>setQuickAddCardBrand(e.target.value)}
                         disabled={quickAddCardSaving}
-                        style={{ ...G, padding:"8px 10px", borderRadius:8, border:`1px solid ${T.border}`,
+                        style={{ ...G, minWidth:0, width:"100%", boxSizing:"border-box", padding:"8px 6px", borderRadius:8, border:`1px solid ${T.border}`,
                           fontSize:12, color:T.ink, outline:"none", background:T.surface, cursor:"pointer" }}>
                         {CARD_BRAND_OPTIONS.map((b) => <option key={b} value={b}>{b}</option>)}
                       </select>

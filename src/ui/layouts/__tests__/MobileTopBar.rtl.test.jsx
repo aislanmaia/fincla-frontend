@@ -103,9 +103,25 @@ describe("<MobileTopBar> inner screen", () => {
     expect(document.activeElement).toBe(more);
     fireEvent.click(more);
     expect(screen.getByRole("menu")).toBeInTheDocument();
-    fireEvent.mouseDown(screen.getByRole("button", { name: "fora" }));
+    // O toque fora cai na camada transparente do AnchoredMenu (acima da tela), não no que está embaixo.
+    const underneath = vi.fn();
+    document.addEventListener("click", underneath);
+    fireEvent.click(screen.getByTestId("anchored-menu-backdrop"));
+    document.removeEventListener("click", underneath);
     expect(screen.queryByRole("menu")).toBeNull();
+    expect(underneath).not.toHaveBeenCalled();
     expect(document.activeElement).toBe(more);
+  });
+
+  it("the ⋯ menu is the shared AnchoredMenu: portaled to body, controlled by the button, closes on a wheel gesture", () => {
+    render(<MobileTopBar config={config} scrollEl={scroller()} menuActions={[{ key: "a", label: "Editar cartão", onRun: vi.fn() }]} />);
+    const more = screen.getByRole("button", { name: "Mais ações" });
+    fireEvent.click(more);
+    const menu = screen.getByRole("menu");
+    expect(menu.parentElement.parentElement).toBe(document.body);
+    expect(more).toHaveAttribute("aria-controls", menu.id);
+    fireEvent.wheel(screen.getByTestId("anchored-menu-backdrop"));
+    expect(screen.queryByRole("menu")).toBeNull();
   });
 
   it("every control in the bar is at least 44 px", () => {
