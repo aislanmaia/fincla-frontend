@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
 import { T } from "../../tokens";
@@ -36,7 +37,7 @@ export function HubDialog({ title, isMobile, onClose, children, footer = null, w
   const panelProps = { ref: panelRef, role: "dialog", "aria-modal": "true", "aria-label": title, tabIndex: -1 };
 
   if (isMobile) {
-    return (
+    return createPortal(
       <div style={{ position: "fixed", inset: 0, zIndex: 400, overflow: "hidden", display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
         <div onClick={onClose} style={{ position: "absolute", inset: 0, background: "rgba(15,23,35,0.5)" }} />
         <div {...panelProps} style={{ position: "relative", background: T.surface, borderRadius: "24px 24px 0 0", maxHeight: "85dvh", display: "flex", flexDirection: "column", outline: "none", animation: "sheetUp 0.4s cubic-bezier(0.32,0.72,0,1) both" }}>
@@ -45,16 +46,18 @@ export function HubDialog({ title, isMobile, onClose, children, footer = null, w
           </div>
           {inner}
         </div>
-      </div>
+      </div>,
+      document.body,
     );
   }
 
-  return (
+  return createPortal(
     <div style={{ position: "fixed", inset: 0, zIndex: 400, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}>
       <div onClick={onClose} style={{ position: "absolute", inset: 0, background: "rgba(15,23,35,0.38)" }} />
       <div {...panelProps} style={{ position: "relative", width, maxWidth: "92%", maxHeight: "80dvh", background: T.surface, borderRadius: 18, boxShadow: T.dark, display: "flex", flexDirection: "column", overflow: "hidden", outline: "none" }}>
         {inner}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }

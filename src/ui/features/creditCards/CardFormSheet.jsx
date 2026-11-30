@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
 import { Check, ChevronDown, X } from "lucide-react";
 
 import { T } from "../../tokens";
@@ -231,7 +232,7 @@ export function CardFormSheet({
   );
 
   if (isMobile) {
-    return (
+    return createPortal(
       <div style={{ position: "fixed", inset: 0, zIndex: 400, overflow: "hidden", display: "flex", flexDirection: "column", justifyContent: "flex-end" }}>
         <div onClick={onCancel} style={{ position: "absolute", inset: 0, background: "rgba(15,23,35,0.5)" }} />
         <div ref={panelRef} role="dialog" aria-modal="true" aria-label={isEdit ? "Editar cartão" : "Adicionar cartão"} tabIndex={-1} style={{ outline: "none", position: "relative", background: T.surface, borderRadius: "24px 24px 0 0", maxHeight: "95dvh", display: "flex", flexDirection: "column", animation: "sheetUp 0.5s cubic-bezier(0.32,0.72,0,1) both" }}>
@@ -240,16 +241,18 @@ export function CardFormSheet({
           </div>
           {inner}
         </div>
-      </div>
+      </div>,
+      document.body,
     );
   }
 
-  return (
+  return createPortal(
     <div style={{ position: "fixed", inset: 0, zIndex: 400, overflow: "hidden", display: "flex", alignItems: "center", justifyContent: "center" }}>
       <div onClick={onCancel} style={{ position: "absolute", inset: 0, background: "rgba(15,23,35,0.38)" }} />
       <div ref={panelRef} role="dialog" aria-modal="true" aria-label={isEdit ? "Editar cartão" : "Adicionar cartão"} tabIndex={-1} style={{ outline: "none", position: "relative", width: 460, maxHeight: "88dvh", background: T.surface, borderRadius: 18, boxShadow: T.dark, display: "flex", flexDirection: "column", overflow: "hidden" }}>
         {inner}
       </div>
-    </div>
+    </div>,
+    document.body,
   );
 }
