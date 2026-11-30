@@ -33,6 +33,7 @@ import { useNarrowestFilter } from "../features/transactions/useNarrowestFilter.
 import { resolveLocalData, shouldUseRealData as shouldUseRealDataForMode } from "../dataMode.js";
 import { TransactionsEmptyState } from "../features/transactions/TransactionsEmptyState.jsx";
 import { TransactionsSkeleton } from "../features/transactions/TransactionsSkeleton.jsx";
+import { AnchoredMenu } from "../components/AnchoredMenu.jsx";
 import { TransactionsListDisplayControls } from "../features/transactions/TransactionsListDisplayControls.jsx";
 import { ConfirmActionInline, ConfirmActionModal } from "../features/transactions/ConfirmAction.jsx";
 import { settlementCopy } from "../features/transactions/settlementCopy.js";
@@ -972,6 +973,7 @@ function TransacoesPageBody({
   const [panelFacet, setPanelFacet] = useState("periodo");
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const mobileMenuButtonRef = useRef(null);
+  const closeMobileMenu = useCallback(() => setMobileMenuOpen(false), []);
   /**
    * Folha do atalho de conciliação no celular: `{ mode: "started"|"choose", origin: "chip"|"menu",
    * returnFocusTo }`.
@@ -4370,18 +4372,8 @@ function TransacoesPageBody({
               ⋯
             </button>
             {mobileMenuOpen && (
-              <>
-                <button
-                  type="button"
-                  aria-label="Fechar menu"
-                  onClick={() => setMobileMenuOpen(false)}
-                  style={{ position:"fixed", inset:0, zIndex:11, border:"none",
-                    background:"transparent", cursor:"default" }}
-                />
-                <div role="menu"
-                  style={{ position:"absolute", right:0, top:"calc(100% + 8px)", zIndex:12,
-                    width:246, background:T.surface, border:`1px solid ${T.border}`,
-                    borderRadius:13, boxShadow:"0 16px 44px rgba(0,0,0,.18)", padding:6,
+              <AnchoredMenu anchorRef={mobileMenuButtonRef} onClose={closeMobileMenu} width={246}
+                  style={{ borderRadius:13, boxShadow:"0 16px 44px rgba(0,0,0,.18)", padding:6,
                     display:"flex", flexDirection:"column", gap:2 }}>
                   <div style={{ ...G, fontFamily:"'Geist Mono',monospace", fontSize:11,
                     letterSpacing:"0.09em", textTransform:"uppercase", color:T.inkGhost,
@@ -4440,8 +4432,7 @@ function TransacoesPageBody({
                       </button>
                     </>
                   ) : null}
-                </div>
-              </>
+              </AnchoredMenu>
             )}
           </div>
         ) : (

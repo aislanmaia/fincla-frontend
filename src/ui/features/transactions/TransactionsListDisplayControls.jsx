@@ -1,22 +1,22 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DENSITIES } from "./listPrefs.js";
 import { G } from "../../typography.js";
 import { T } from "../../tokens.js";
+import { AnchoredMenu } from "../../components/AnchoredMenu.jsx";
 
 export function TransactionsListDisplayControls({ density, grouped, canGroup, onDensityChange, onGroupChange, onCollapseAll, onExpandAll }) {
   const [open, setOpen] = useState(null);
   const containerRef = useRef(null);
+  const menuRef = useRef(null);
   const densityTriggerRef = useRef(null);
   const groupingTriggerRef = useRef(null);
 
+  const closeMenu = useCallback(() => setOpen(null), []);
   const wasOpenRef = useRef(false);
   useEffect(() => {
     if (!open) { wasOpenRef.current = false; return undefined; }
-    const onPointerDown = (event) => {
-      if (!containerRef.current?.contains(event.target)) setOpen(null);
-    };
     // Padrão WAI-ARIA de menu: abrir leva o foco ao item marcado (ou ao primeiro); setas, Home e End percorrem os itens.
-    const menuItems = () => [...(containerRef.current?.querySelectorAll('[role="menu"] [role^="menuitem"]') ?? [])];
+    const menuItems = () => [...(menuRef.current?.querySelectorAll('[role^="menuitem"]') ?? [])];
     // Só ao ABRIR: trocar direto de um menu para o outro não rouba o foco de quem clicou com o mouse.
     if (!wasOpenRef.current) {
       const initial = menuItems();
@@ -31,7 +31,7 @@ export function TransactionsListDisplayControls({ density, grouped, canGroup, on
       }
       if (!["ArrowDown", "ArrowRight", "ArrowUp", "ArrowLeft", "Home", "End"].includes(event.key)) return;
       const items = menuItems();
-      if (!items.length || !containerRef.current?.contains(document.activeElement)) return;
+      if (!items.length || !(menuRef.current?.contains(document.activeElement) || containerRef.current?.contains(document.activeElement))) return;
       // Home/End só valem dentro do menu; no botão continuam sendo do navegador.
       if ((event.key === "Home" || event.key === "End") && !document.activeElement.closest('[role="menu"]')) return;
       const index = items.indexOf(document.activeElement);
@@ -41,10 +41,8 @@ export function TransactionsListDisplayControls({ density, grouped, canGroup, on
       event.preventDefault();
       items[next].focus();
     };
-    document.addEventListener("pointerdown", onPointerDown);
     document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
       document.removeEventListener("keydown", onKeyDown);
     };
   }, [open]);
@@ -60,10 +58,8 @@ export function TransactionsListDisplayControls({ density, grouped, canGroup, on
         display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12 }}>
       ▤
     </button>
-    {open === "density" && <div role="menu" aria-label="Densidade da lista"
-      style={{ position: "absolute", right: 0, top: "calc(100% + 6px)", zIndex: 30,
-        width: 230, background: T.surface, border: `1px solid ${T.border}`,
-        borderRadius: 12, boxShadow: "0 14px 40px rgba(0,0,0,.16)", padding: 6 }}>
+    {open === "density" && <AnchoredMenu anchorRef={densityTriggerRef} menuRef={menuRef} ignoreRef={containerRef} onClose={closeMenu} width={230} aria-label="Densidade da lista"
+      style={{ borderRadius: 12, boxShadow: "0 14px 40px rgba(0,0,0,.16)", padding: 6 }}>
       <div style={{ ...G, fontFamily: "'Geist Mono',monospace", fontSize: 11,
         letterSpacing: "0.09em", textTransform: "uppercase", color: T.inkGhost,
         padding: "7px 9px 3px" }}>Densidade</div>
@@ -79,7 +75,7 @@ export function TransactionsListDisplayControls({ density, grouped, canGroup, on
           {option.label}
         </button>)}
       </div>
-    </div>}
+    </AnchoredMenu>}
     </div>
     <div style={{ position: "relative", flex: "none" }}>
     <button ref={groupingTriggerRef} type="button" disabled={!canGroup}
@@ -94,10 +90,8 @@ export function TransactionsListDisplayControls({ density, grouped, canGroup, on
         display: "flex", alignItems: "center", justifyContent: "center", fontSize: 12 }}>
       ▦
     </button>
-    {open === "grouping" && <div role="menu" aria-label="Agrupamento da lista"
-      style={{ position: "absolute", right: 0, top: "calc(100% + 6px)", zIndex: 30,
-        width: 230, background: T.surface, border: `1px solid ${T.border}`,
-        borderRadius: 12, boxShadow: "0 14px 40px rgba(0,0,0,.16)", padding: 6 }}>
+    {open === "grouping" && <AnchoredMenu anchorRef={groupingTriggerRef} menuRef={menuRef} ignoreRef={containerRef} onClose={closeMenu} width={230} aria-label="Agrupamento da lista"
+      style={{ borderRadius: 12, boxShadow: "0 14px 40px rgba(0,0,0,.16)", padding: 6 }}>
       <div style={{ ...G, fontFamily: "'Geist Mono',monospace", fontSize: 11,
         letterSpacing: "0.09em", textTransform: "uppercase", color: T.inkGhost,
         padding: "7px 9px 3px" }}>Agrupamento</div>
@@ -119,7 +113,7 @@ export function TransactionsListDisplayControls({ density, grouped, canGroup, on
             onClick={() => { action(); setOpen(null); groupingTriggerRef.current?.focus(); }}
             style={{ ...G, display: "block", width: "100%", minHeight: 36, padding: "7px 9px", border: 0, borderRadius: 9, textAlign: "left", cursor: "pointer", fontSize: 12.5, fontWeight: 500, background: T.surface, color: T.inkMid }}>{label}</button>)}
       </div>}
-    </div>}
+    </AnchoredMenu>}
     </div>
   </div>;
 }
