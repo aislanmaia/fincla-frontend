@@ -551,7 +551,7 @@ export function MainCard({ vm }) {
           {isMobile ? null : (
             <button
               type="button"
-              onClick={() => onNav("planning", { area: "simulator" })}
+              onClick={() => onNav("rhythm")}
               style={{ ...G, alignSelf: "flex-start", marginTop: 4, padding: 0, border: "none", background: "none", color: T.blue, fontSize: 13, fontWeight: 600, cursor: "pointer" }}
             >
               Projeção do mês →

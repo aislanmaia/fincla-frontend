@@ -87,7 +87,7 @@ describe("card principal clicável inteiro", () => {
     serve({ alerts: [DELIVERY, LAZER] });
     await renderDash();
     fireEvent.click(screen.getByRole("button", { name: "Projeção do mês →" }));
-    expect(onNav).toHaveBeenCalledWith("planning", { area: "simulator" });
+    expect(onNav).toHaveBeenCalledWith("rhythm");
     fireEvent.click(screen.getByRole("button", { name: "O que é a marca na barra" }));
     expect(screen.queryByTestId("alerts-drawer")).toBeNull();
   });

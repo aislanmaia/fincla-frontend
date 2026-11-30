@@ -642,7 +642,7 @@ describe("card principal — Entrou · Saiu · Resultado e a barra da renda", ()
     });
     await renderDash();
     fireEvent.click(within(card()).getByRole("button", { name: "Projeção do mês →" }));
-    expect(onNav).toHaveBeenCalledWith("planning", { area: "simulator" });
+    expect(onNav).toHaveBeenCalledWith("rhythm");
     // A ação do estado ("Registrar receita") está ao lado da frase, não no card.
     expect(within(card()).queryByRole("button", { name: /Registrar receita/ })).toBeNull();
     expect(screen.getByTestId("overview-statement-action")).toBeInTheDocument();
