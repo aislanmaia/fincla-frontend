@@ -169,6 +169,12 @@ describe("pickStatement — a primeira linha da tabela que se aplica", () => {
     expect(st.action).toEqual({ kind: "view-category", label: "Ver Lazer →", style: "link", categoryName: "Lazer", categoryTagId: "tag-lazer" });
   });
 
+  it("último dia do mês (0 dias restantes): 'hoje é o último dia do mês', nunca 'faltam 0 dias' (QA4 BUG-04)", () => {
+    const st = pickStatement(base({ budgetAlert: { categoryName: "Lazer", categoryTagId: "tag-lazer", usagePercent: 86, daysRemaining: 0 } }));
+    expect(text(st)).toBe("Lazer já usou 86% do orçamento e hoje é o último dia do mês.");
+    expect(text(st)).not.toMatch(/faltam|0 dias/);
+  });
+
   it("falta 1 dia no singular; o percentual é arredondado", () => {
     const st = pickStatement(base({ budgetAlert: { categoryName: "Lazer", usagePercent: 85.6, daysRemaining: 1 } }));
     expect(text(st)).toBe("Lazer já usou 86% do orçamento e falta 1 dia.");

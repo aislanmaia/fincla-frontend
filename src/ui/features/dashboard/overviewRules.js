@@ -10,6 +10,7 @@
  *  - o TOM DO RITMO (cor da barra "da sua renda"): `rhythmTone` e seus limites em `overviewThresholds.js`.
  */
 import { daysInclusive, parseLocalYmd } from "./dashboardDateRange.js";
+import { daysLeftText } from "./overviewDetailFigures.js";
 
 const MONTH_NAMES = [
   "janeiro", "fevereiro", "março", "abril", "maio", "junho",
@@ -170,7 +171,8 @@ export function pickStatement({
       segments: [
         seg(categoryName, true),
         seg(
-          ` já usou ${Math.round(usagePercent)}% do orçamento e ${plural(daysRemaining, "falta", "faltam")} ${daysRemaining} ${plural(daysRemaining, "dia", "dias")}.`,
+          // Hoje não conta: no último dia do mês não "faltam 0 dias" — a mesma regra do detalhe do aviso (`daysLeftText`).
+          ` já usou ${Math.round(usagePercent)}% do orçamento e ${daysRemaining <= 0 ? `hoje é o ${daysLeftText(daysRemaining)}` : `${plural(daysRemaining, "falta", "faltam")} ${daysRemaining} ${plural(daysRemaining, "dia", "dias")}`}.`,
         ),
       ],
       action: { kind: "view-category", label: `Ver ${categoryName} →`, style: "link", categoryName, categoryTagId },
