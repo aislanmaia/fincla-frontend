@@ -7,6 +7,9 @@ vi.mock("../../../../api/creditCards", () => ({}));
 
 describe("dashboardCache não depende de api/creditCards", () => {
   it("importa mesmo com api/creditCards mockado sem onCreditCardCreated", async () => {
+    // O setup do Vitest já carregou dashboardCache antes do vi.mock deste arquivo: sem zerar o registro, o import
+    // abaixo devolveria o módulo em cache e o teste passaria mesmo com a aresta de volta.
+    vi.resetModules();
     const mod = await import("../dashboardCache.js");
     expect(typeof mod.invalidateCachedInvoices).toBe("function");
   });
