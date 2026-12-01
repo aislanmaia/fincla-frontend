@@ -15,6 +15,7 @@ import { T } from "../tokens";
 import { G } from "../typography";
 import { SAFE_LEFT } from "./safeArea.js";
 import { SIDEBAR_BASE_WIDTH } from "./mainScroll.js";
+import { useClientView } from "../features/clientView/clientViewContext.js";
 import { AccountAreaSwitcher } from "../features/consultant/AccountAreaSwitcher.jsx";
 import {
   getDisplayName,
@@ -37,7 +38,15 @@ export const SIDEBAR_NAV = [
   { id: "profile", label: "Perfil", Icon: Settings },
 ];
 
+/** O que o menu mostra: na visão do cliente o Perfil (e a seção dele) não existe. */
+export function navFor(isClientView) {
+  return isClientView ? SIDEBAR_NAV.filter((item) => item.id !== "profile" && item.sec !== "CONFIGURAÇÕES") : SIDEBAR_NAV;
+}
+
 function SidebarInner({ page, onNav, user, hasPersonalArea }) {
+  const { isClientView } = useClientView();
+  // O rodapé é sempre de quem está logado (o consultor); na visão do cliente não leva ao Perfil.
+  const footerGradient = isClientView ? `linear-gradient(135deg,${T.ink},${T.purple})` : `linear-gradient(135deg,${T.blue},${T.purple})`;
   return (
     <div
       style={{
@@ -80,7 +89,7 @@ function SidebarInner({ page, onNav, user, hasPersonalArea }) {
       </div>
 
       <nav className="fincla-scroll" style={{ flex: 1, minHeight: 0, padding: "6px 8px", overflowY: "auto" }}>
-        {SIDEBAR_NAV.map((item, i) => {
+        {navFor(isClientView).map((item, i) => {
           if (item.sec) {
             return (
               <div
@@ -165,7 +174,7 @@ function SidebarInner({ page, onNav, user, hasPersonalArea }) {
             gap: 8,
             padding: "6px 8px",
             borderRadius: 9,
-            cursor: "pointer",
+            cursor: isClientView ? "default" : "pointer",
             transition: "background 0.13s",
           }}
           onMouseEnter={(e) => {
@@ -178,7 +187,7 @@ function SidebarInner({ page, onNav, user, hasPersonalArea }) {
             const lb = e.currentTarget.querySelector(".sb-logout");
             if (lb) lb.style.opacity = "0";
           }}
-          onClick={() => onNav("profile")}
+          onClick={isClientView ? undefined : () => onNav("profile")}
         >
           {user?.avatar_url ? (
             <img
@@ -194,7 +203,7 @@ function SidebarInner({ page, onNav, user, hasPersonalArea }) {
                 width: 28,
                 height: 28,
                 borderRadius: 9999,
-                background: `linear-gradient(135deg,${T.blue},${T.purple})`,
+                background: footerGradient,
                 display: "flex",
                 alignItems: "center",
                 justifyContent: "center",
@@ -222,7 +231,9 @@ function SidebarInner({ page, onNav, user, hasPersonalArea }) {
             >
               {getDisplayName(user)}
             </div>
-            {(() => {
+            {isClientView ? (
+              <div style={{ ...G, fontSize: 11, fontWeight: 700, color: T.purple, letterSpacing: "0.04em" }}>CONSULTOR</div>
+            ) : (() => {
               const badge = getPlanBadge(user);
               if (!badge) return null;
               return (

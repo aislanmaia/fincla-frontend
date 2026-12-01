@@ -55,6 +55,7 @@ function Row({ client, onOpenClient, onRelease, onRegenerate, onEvaluate, onReco
       <td style={{ ...TD, textAlign: "right" }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "inline-flex", justifyContent: "flex-end" }}>
           <ConsultantClientActions
+            enterClient={client}
             onOpen={() => onOpenClient?.(client.organization_id)}
             showOpen
             onRelease={onRelease ? () => onRelease(client) : undefined}

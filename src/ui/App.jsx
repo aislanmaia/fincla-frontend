@@ -101,6 +101,7 @@ import { resolveDataMode } from "./dataMode.js";
 import { nextDuplicateLabel } from "./features/transactions/duplicateLabel.js";
 import { ensureCurrencyRegistry } from "./money/useCurrencyRegistry.js";
 import { ClientViewContext } from "./features/clientView/clientViewContext.js";
+import { ClientViewBand, ClientViewPending, bandOverlap } from "./features/clientView/ClientViewBand.jsx";
 import { useClientViewState } from "./features/clientView/useClientViewState.js";
 import { useScopedState } from "./features/clientView/useScopedState.js";
 import { canReconcile, isConsultantPath } from "./features/clientView/viewedAccount.js";
@@ -702,9 +703,11 @@ export default function App() {
     <MobileChromeContext.Provider value={chrome.api}>
     {/* Shell: ocupa exatamente a viewport e não rola — quem rola é a região
         de conteúdo abaixo. Reset, scrollbars e inputs vivem em `app-shell.css`. */}
-    <div style={{ ...G, display:"flex", height:"100dvh", background:T.bg, overflow:"hidden" }}>
+    <div style={{ ...G, display:"flex", flexDirection:"column", height:"100dvh", background:T.bg, overflow:"hidden" }}>
+    <ClientViewBand isMobile={isMobile} />
+    <div style={{ display:"flex", flex:1, minHeight:0, overflow:"hidden" }}>
       {isMobile ? null : <Sidebar page={activeSegment} onNav={navTo} user={session.user} hasPersonalArea={hasPersonalArea} />}
-      <div style={{ flex:1, display:"flex", flexDirection:"column", overflow:"hidden", position:"relative" }}>
+      <div style={{ flex:1, display:"flex", flexDirection:"column", overflow:"hidden", position:"relative", ...bandOverlap(isClientView && isMobile) }}>
         {isMobile ? (
           <MobileTopBar config={topResolved} scrollEl={chrome.scroller ?? mainEl} menuActions={chrome.menu} selection={chrome.selection} />
         ) : (
@@ -769,7 +772,7 @@ export default function App() {
           {showPage ? (
             <ErrorBoundary key={outletKey}><BootAwarePageEnter key={outletKey} fill={selfScrollingScreen} fillMin={fillsHeight}><Outlet /></BootAwarePageEnter></ErrorBoundary>
           ) : (
-            <div data-testid="client-view-pending" data-status={account.status} aria-busy={account.status === "loading"} />
+            <ClientViewPending />
           )}
         </div>
         {isMobile ? (
@@ -785,6 +788,7 @@ export default function App() {
         ) : null}
       </div>
       <NovaTransacaoModal key={scopeKey} open={txModalOpen} onClose={closeTxModal} onTransactionSaved={bumpTransactionsList} novaRecorrencia={novaRecorrenciaModal} preConfig={modalPreConfig} isMobile={isMobile} organizationId={account.organizationId} dataMode={dataMode} />
+    </div>
     </div>
     </MobileChromeContext.Provider>
     </FinclaPageContext.Provider>

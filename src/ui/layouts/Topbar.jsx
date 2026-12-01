@@ -4,6 +4,7 @@ import { T } from "../tokens";
 import { DESKTOP_PAD_X, DESKTOP_TOPBAR_HEIGHT } from "./mainScroll.js";
 import { G } from "../typography";
 import { SAFE_RIGHT } from "./safeArea.js";
+import { useClientView } from "../features/clientView/clientViewContext.js";
 import {
   getDisplayName,
   getInitials,
@@ -58,6 +59,7 @@ function NotificationsBell() {
 
 /** Topo do computador. No celular o topo é o `MobileTopBar`. */
 export function Topbar({ onNew, onNav, page: _page, user, newDisabled = false }) {
+  const { isClientView } = useClientView();
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQ, setCmdQ] = useState("");
   const cmdRef = useRef(null);
@@ -88,9 +90,11 @@ export function Topbar({ onNew, onNav, page: _page, user, newDisabled = false })
     { group: "Navegar", icon: "⚙️", label: "Configurações", action: () => { onNav && onNav("profile"); setCmdOpen(false); } },
     { group: "Ação", icon: "✚", label: "Nova transação", action: () => { if (!newDisabled) onNew?.(); setCmdOpen(false); } },
   ];
+  // Na visão do cliente não há Configurações (o Perfil não é do consultor ver).
+  const shownItems = isClientView ? CMD_ITEMS.filter((i) => i.label !== "Configurações") : CMD_ITEMS;
   const filtered = cmdQ.trim()
-    ? CMD_ITEMS.filter((i) => i.label.toLowerCase().includes(cmdQ.toLowerCase()))
-    : CMD_ITEMS;
+    ? shownItems.filter((i) => i.label.toLowerCase().includes(cmdQ.toLowerCase()))
+    : shownItems;
   const grouped = filtered.reduce((a, i) => {
     if (!a[i.group]) a[i.group] = [];
     a[i.group].push(i);
@@ -181,6 +185,8 @@ export function Topbar({ onNew, onNav, page: _page, user, newDisabled = false })
           </button>
           {/* NotificationsBell fica fora daqui de propósito — ver comentário na definição do componente acima. */}
           <button
+            type="button"
+            disabled={isClientView}
             onClick={() => onNav && onNav("profile")}
             title={getDisplayName(user)}
             aria-label={`Conta de ${getDisplayName(user)}`}
@@ -190,7 +196,7 @@ export function Topbar({ onNew, onNav, page: _page, user, newDisabled = false })
               borderRadius: 9999,
               background: user?.avatar_url
                 ? "transparent"
-                : `linear-gradient(135deg,${T.blue},${T.purple})`,
+                : isClientView ? `linear-gradient(135deg,${T.ink},${T.purple})` : `linear-gradient(135deg,${T.blue},${T.purple})`,
               display: "flex",
               alignItems: "center",
               justifyContent: "center",
@@ -198,12 +204,12 @@ export function Topbar({ onNew, onNav, page: _page, user, newDisabled = false })
               fontWeight: 800,
               color: "#fff",
               border: "none",
-              cursor: "pointer",
+              cursor: isClientView ? "default" : "pointer",
               flexShrink: 0,
               padding: 0,
               overflow: "hidden",
             }}
-            onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.85")}
+            onMouseEnter={(e) => { if (!isClientView) e.currentTarget.style.opacity = "0.85"; }}
             onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
           >
             {user?.avatar_url ? (

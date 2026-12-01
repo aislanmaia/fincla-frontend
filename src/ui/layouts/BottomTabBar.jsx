@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { ChevronRight, LogOut, Plus } from "lucide-react";
 
 import { BottomSheet } from "../components/BottomSheet.jsx";
+import { useClientView } from "../features/clientView/clientViewContext.js";
 import { AccountAreaSwitcher } from "../features/consultant/AccountAreaSwitcher.jsx";
 import { T } from "../tokens";
 import { G } from "../typography";
@@ -42,11 +43,14 @@ function MoreTab({ current, onOpen }) {
 }
 
 function MoreSheet({ page, user, hasPersonalArea, onNav, onClose }) {
+  const { isClientView } = useClientView();
+  // Na visão do cliente o Perfil não existe (nem o do cliente, nem o atalho para o do consultor).
+  const items = isClientView ? MORE_ITEMS.filter((i) => i.id !== "profile") : MORE_ITEMS;
   const go = (id) => { onClose(); onNav(id); };
   return (
     <BottomSheet native title="Mais" testIdPrefix="more-sheet" trapFocus onClose={onClose}>
       <ul style={{ listStyle: "none", margin: "8px 0 0", padding: 0 }}>
-        {MORE_ITEMS.map(({ id, label, Icon }) => (
+        {items.map(({ id, label, Icon }) => (
           <li key={id} style={{ borderTop: `1px solid ${T.grayLight}` }}>
             <button type="button" data-testid="more-item" aria-current={page === id ? "page" : undefined} onClick={() => go(id)}
               style={{ ...G, display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 52, padding: 0, border: "none", background: "none", cursor: "pointer", fontSize: 16, fontWeight: page === id ? 600 : 400, color: T.ink, textAlign: "left" }}>
