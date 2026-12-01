@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { averagesFromAlerts, suggestedLimitFromAverage } from "../budgetAverageSuggestion.js";
+import { averageFor, averagesFromAlerts, suggestedLimitFromAverage } from "../budgetAverageSuggestion.js";
 
 const m = (amount, currency = "BRL") => ({ amount, currency });
 const cat = (id) => ({ tag_id: id, name: id, color: null });
@@ -34,10 +34,21 @@ describe("averagesFromAlerts", () => {
         { type: "no_income", category: null, budget: null },
       ],
     });
-    expect(map.get("t-food")).toEqual(m("873.00"));
-    expect(map.get("t-fun")).toEqual(m("410.00"));
-    expect(map.get("t-health")).toEqual(m("120.00"));
-    expect(map.has("t-x")).toBe(false);
+    expect(averageFor(map, "t-food", "BRL")).toEqual(m("873.00"));
+    expect(averageFor(map, "t-fun", "BRL")).toEqual(m("410.00"));
+    expect(averageFor(map, "t-health", "BRL")).toEqual(m("120.00"));
+    expect(averageFor(map, "t-x", "BRL")).toBeNull();
+  });
+  it("keeps one average per category AND currency: a USD entry never overwrites the BRL one", () => {
+    const map = averagesFromAlerts({
+      alerts: [
+        { type: "category_above_average", category: cat("t-food"), budget: null, trend: { average: m("873.00", "BRL") } },
+        { type: "categories_on_track", category: null, budget: null, on_track_categories: [{ category: cat("t-food"), spent: m("1.00", "USD"), average: m("80.00", "USD") }] },
+      ],
+    });
+    expect(averageFor(map, "t-food", "BRL")).toEqual(m("873.00", "BRL"));
+    expect(averageFor(map, "t-food", "USD")).toEqual(m("80.00", "USD"));
+    expect(averageFor(map, "t-food", "EUR")).toBeNull();
   });
   it("empty on a missing response", () => {
     expect(averagesFromAlerts(null).size).toBe(0);

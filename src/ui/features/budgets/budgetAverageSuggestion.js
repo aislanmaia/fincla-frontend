@@ -18,20 +18,31 @@ export function suggestedLimitFromAverage(average, currency) {
   return { amount: (rounded / 100).toFixed(2), currency: average.currency };
 }
 
+const keyOf = (tagId, currency) => `${tagId}|${currency}`;
+
 /**
- * `tag_id -> Money` with the 3-month average the overview alerts already carry, so "Novo orçamento"
- * suggests the same figure the alert shows. Only categories the server found an average for are present.
+ * `tag_id|currency -> Money` with the 3-month average the overview alerts already carry (the server computes
+ * it per category AND currency, so a USD entry must never replace a BRL one). Only categories the server
+ * found an average for are present.
  */
 export function averagesFromAlerts(response) {
   const map = new Map();
+  const put = (tagId, money) => {
+    if (!tagId || !money?.currency) return;
+    const key = keyOf(tagId, money.currency);
+    if (!map.has(key)) map.set(key, money);
+  };
   for (const alert of response?.alerts ?? []) {
     const tagId = alert.category?.tag_id;
-    const trendAverage = alert.trend?.average;
-    if (tagId && trendAverage) map.set(tagId, trendAverage);
-    else if (tagId && alert.budget?.average) map.set(tagId, alert.budget.average);
-    for (const row of alert.on_track_categories ?? []) {
-      if (row?.category?.tag_id && row.average) map.set(row.category.tag_id, row.average);
-    }
+    // The alert's own trend figure first (it is the one the alert shows), then the budget's.
+    put(tagId, alert.trend?.average);
+    put(tagId, alert.budget?.average);
+    for (const row of alert.on_track_categories ?? []) put(row?.category?.tag_id, row?.average);
   }
   return map;
+}
+
+/** The average of a category in a given currency, or `null` (absence, never zero). */
+export function averageFor(map, tagId, currency) {
+  return map.get(keyOf(tagId, currency)) ?? null;
 }

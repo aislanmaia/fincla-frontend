@@ -7,6 +7,8 @@ import { zodValidator } from "@tanstack/zod-adapter";
 
 /* "Criar orçamento para X" com o router e o `useNavTo` REAIS: o clique na Visão Geral cai em /planning/budgets com o modal
    aberto e a categoria escolhida; fechar limpa a URL; o histórico volta para a Visão Geral. */
+// The page reads the 3-month averages from the overview alerts: never hit the real API.
+vi.mock("../../../api/overviewAlerts", () => ({ getOverviewAlerts: vi.fn(() => Promise.resolve({ alerts: [] })) }));
 vi.mock("../../features/budgets/BudgetHistoryChart.jsx", () => ({ BudgetHistoryChart: () => null }));
 vi.mock("../../../api/organizations", () => ({ getOrganization: vi.fn(() => Promise.resolve({ id: "org-1", base_currency: "BRL" })) }));
 vi.mock("../../data/budgetsAdapter.js", async (importOriginal) => {
