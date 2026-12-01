@@ -44,6 +44,7 @@ function useFocusScreenTitle(key) {
       const title = document.querySelector("[data-fincla-main-scroll] h1");
       if (title) {
         if (!title.hasAttribute("tabindex")) title.setAttribute("tabindex", "-1");
+        title.style.outline = "none";
         title.focus({ preventScroll: true });
         return;
       }
