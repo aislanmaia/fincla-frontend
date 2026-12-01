@@ -60,7 +60,7 @@ export function ClientAccountStrip({ kind = "change", isMobile, style }) {
           style={{
             width: 20, height: 20, borderRadius: 10, flexShrink: 0,
             background: "linear-gradient(135deg,#059669,#2563EB)", color: "#FFFFFF",
-            fontSize: 9, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center",
+            fontSize: 11, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center",
           }}
         >
           {initialsOf(clientName)}
