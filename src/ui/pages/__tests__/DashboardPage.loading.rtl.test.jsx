@@ -227,7 +227,7 @@ describe("troca de período", () => {
     await waitFor(() => expect(screen.getByTestId("overview-saiu")).toHaveTextContent("400"), { timeout: 5000 });
     await screen.findAllByTestId("where-row");
     const fillBefore = screen.getByTestId("overview-income-fill").style.width;
-    const headingBefore = screen.getByTestId("dashboard-headline-resultado").previousSibling.textContent;
+    const headingBefore = screen.getByTestId("dashboard-headline-resultado").parentElement.previousSibling.textContent;
     expect(parseFloat(fillBefore)).toBeGreaterThan(5);
     expect(headingBefore).toMatch(/Abril até hoje/);
 
@@ -246,13 +246,13 @@ describe("troca de período", () => {
     expect(screen.getByTestId("period-dim").style.opacity).toBe("0.55");
     expect(screen.getByTestId("overview-saiu")).toHaveTextContent("400");
     expect(screen.getByTestId("overview-income-fill").style.width).toBe(fillBefore);
-    expect(screen.getByTestId("dashboard-headline-resultado").previousSibling.textContent).toBe(headingBefore);
+    expect(screen.getByTestId("dashboard-headline-resultado").parentElement.previousSibling.textContent).toBe(headingBefore);
     expect(screen.getAllByTestId("where-row").length).toBe(2);
 
     sum.resolve();
     await waitFor(() => expect(screen.getByTestId("overview-saiu")).toHaveTextContent("2.400"), { timeout: 5000 });
     expect(screen.getByTestId("period-dim")).not.toHaveAttribute("aria-busy");
-    expect(screen.getByTestId("dashboard-headline-resultado").previousSibling.textContent).toBe("Março");
+    expect(screen.getByTestId("dashboard-headline-resultado").parentElement.previousSibling.textContent).toBe("Março");
   });
 });
 

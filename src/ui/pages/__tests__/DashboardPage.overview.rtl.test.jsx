@@ -933,9 +933,13 @@ describe("card principal no celular: ordem e conteúdo da prancha (F-18, F-19)",
     expect(fit.style.getPropertyValue("--vg-balance-px")).toBe("40px");
     expect(fit.style.getPropertyValue("--vg-balance-fit")).toMatch(/^clamp\(20px, calc\(100cqw \//);
     expect(screen.getByTestId("overview-balance-BRL").className).toBe("vg-balance-row");
-    const css = fit.querySelector("style").textContent;
+    const css = document.head.querySelector("style[data-vg-style=vg-balance]").textContent;
     expect(css.indexOf(".vg-balance-row{font-size:var(--vg-balance-px)}")).toBeLessThan(css.indexOf("@supports (container-type:inline-size)"));
     expect(screen.getByTestId("overview-income-text")).toHaveStyle({ fontSize: "13px" });
+    // Dinheiro atômico: a renda ("de R$ 4.800,00") não parte "R$" do número ao quebrar a linha.
+    const incomeSpans = [...screen.getByTestId("overview-income-text").querySelectorAll("span")].filter((el) => /R\$/.test(el.textContent) && !el.querySelector("span"));
+    expect(incomeSpans.length).toBeGreaterThan(0);
+    for (const el of incomeSpans) expect(el).toHaveStyle({ whiteSpace: "nowrap" });
     // O "?" se vê com 24 px (prancha) e toca 44 × 44 (a caixa é maior, o círculo desenhado dentro é o de 24).
     const tip = within(screen.getByTestId("overview-income-text")).getByRole("button");
     expect(tip).toHaveStyle({ width: "44px", height: "44px" });

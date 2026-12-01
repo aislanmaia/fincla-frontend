@@ -5,6 +5,8 @@ import { G, MONEY, TYPE } from "../../typography";
 import { BALANCE_TONES } from "./overviewTones.js";
 import { roundWhole } from "./wholeMoney.js";
 import { ConversionReceipt } from "./MoneyBits.jsx";
+import { moneyWidthEm } from "./moneyWidth.js";
+import { useHeadStyle } from "./HeadStyle.jsx";
 import { barLayout, daysLeftText, entriesText, growthRows, monthLabel, rhythmForecast } from "./overviewDetailFigures.js";
 import {
   baselineText,
@@ -28,7 +30,10 @@ export const LEVEL_TONE = { urgent: "red", attention: "amber", on_track: "green"
 const TEXT_TONE = { red: T.redDeep, amber: T.amberDeep, green: T.greenDeep };
 
 const FIGURE_LABEL = { ...G, fontSize: 12, color: T.inkLight };
-const FIGURE_VALUE = { ...MONEY, fontSize: 20, fontWeight: 600, color: T.ink };
+/** Dinheiro é um bloco só: "R$" nunca fica numa linha e o número na outra. */
+const MONEY_ATOM = { ...MONEY, whiteSpace: "nowrap" };
+// O tamanho vem de --vg-figure-fit (definido por <Figures>, igual para todos os números da linha); fora dela, 20 px.
+const FIGURE_VALUE = { ...MONEY_ATOM, fontSize: "var(--vg-figure-fit, 20px)", fontWeight: 600, color: T.ink };
 const SECTION_TITLE = { ...G, margin: 0, fontSize: 14, fontWeight: 700, color: T.ink };
 const ROW = { ...G, display: "flex", justifyContent: "space-between", gap: 12, padding: "8px 0", borderTop: `1px solid ${T.grayLight}`, fontSize: 14, color: T.ink };
 
@@ -41,8 +46,29 @@ export function Figure({ label, value, color, testId }) {
   );
 }
 
-function Figures({ columns, children }) {
-  return <div style={{ display: "grid", gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: 10 }}>{children}</div>;
+const FIGURE_MAX = 20;
+const FIGURE_MIN = 13;
+const FIGURE_GAP = 10;
+
+/**
+ * Linha de números grandes: colunas iguais e UM tamanho de fonte (20 px, ou menos até 13 px se o maior valor pedir);
+ * se nem 13 px cabe, um número por linha. CSS puro (container query); o tamanho fixo vem antes, para quem não tem.
+ */
+export function Figures({ columns, children }) {
+  const widest = Math.max(0, ...React.Children.toArray(children).map((c) => moneyWidthEm(String(c.props?.value ?? ""))));
+  const fit = `clamp(${FIGURE_MIN}px, calc((100cqw - ${(columns - 1) * FIGURE_GAP}px) / ${columns} / ${widest.toFixed(3)}), ${FIGURE_MAX}px)`;
+  const stackBelow = Math.ceil(columns * widest * FIGURE_MIN + (columns - 1) * FIGURE_GAP);
+  const sc = `vg-fs-${stackBelow}`;
+  const css = `.${sc}{--vg-figure-fit:${FIGURE_MAX}px}
+@supports (container-type:inline-size){.${sc}{--vg-figure-fit:var(--vg-figure-clamp)}}
+@supports not (container-type:inline-size){.${sc}{grid-template-columns:minmax(0,1fr)!important}}
+@container vg-figures (max-width:${stackBelow}px){.${sc}{grid-template-columns:minmax(0,1fr)!important;--vg-figure-fit:${FIGURE_MAX}px}}`;
+  useHeadStyle(sc, css);
+  return (
+    <div data-testid="alert-figures" style={{ containerType: "inline-size", containerName: "vg-figures" }}>
+      <div className={`vg-figures ${sc}`} style={{ display: "grid", gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))`, gap: FIGURE_GAP, "--vg-figure-clamp": fit }}>{children}</div>
+    </div>
+  );
 }
 
 function Section({ title, children, gap = 4, testId }) {
@@ -71,6 +97,10 @@ function UsageBar({ percent, color, caption, captionTestId }) {
 const LABEL_H = 15;
 const GAP = 6;
 const BAR_MAX_PX = 100;
+const BAR_GAP = 12;
+const BAR_STEP = 16;
+const BAR_LABEL_MAX = 12;
+const BAR_LABEL_MIN = 10;
 
 /**
  * Barras por mês (A "Mês a mês", B "Seus últimos meses"): `items` = `[{ key, label, value, text, current }]`, a barra do
@@ -80,17 +110,35 @@ const BAR_MAX_PX = 100;
 export function MonthBars({ items, line, currentColor }) {
   const layout = barLayout(items.map((i) => i.value), line.value, BAR_MAX_PX);
   const lineBottom = LABEL_H + GAP + layout.line;
+  // Valor sobre cada barra: UM tamanho para todas (12 px, até 10 px se o maior pedir); se nem 10 px cabe lado a lado,
+  // as barras pares erguem o rótulo um degrau (nunca dois valores se tocando). Container query; fixo antes, para quem não tem.
+  const widest = Math.max(0, ...items.map((i) => moneyWidthEm(i.text)));
+  const n = items.length;
+  const fit = `clamp(${BAR_LABEL_MIN}px, calc((100cqw - ${(n - 1) * BAR_GAP}px) / ${n} / ${widest.toFixed(3)}), ${BAR_LABEL_MAX}px)`;
+  const staggerBelow = Math.ceil(n * widest * BAR_LABEL_MIN + (n - 1) * BAR_GAP);
+  const sc = `vg-bs-${staggerBelow}`;
+  const stagger = `.${sc} .vg-bars{height:${150 + BAR_STEP}px!important}.${sc} .vg-bar-col:nth-child(even) .vg-bar-label{margin-bottom:${BAR_STEP}px}`;
+  const css = `.${sc} .vg-bar-label{font-size:${BAR_LABEL_MAX}px}
+@supports (container-type:inline-size){.${sc} .vg-bar-label{font-size:var(--vg-bar-fit)}}
+@supports not (container-type:inline-size){${stagger}}
+@container vg-bars (max-width:${staggerBelow}px){${stagger}}`;
+  useHeadStyle(sc, css);
   return (
-    <div style={{ position: "relative", display: "flex", alignItems: "flex-end", gap: 12, height: 150 }}>
-      {items.map((item, i) => (
-        <div key={item.key} data-testid="alert-month-bar" style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: GAP }}>
-          <span style={{ ...MONEY, fontSize: 12, fontWeight: 600, lineHeight: `${LABEL_H}px`, color: T.ink }}>{item.text}</span>
-          <div data-testid="alert-month-bar-fill" style={{ width: "100%", height: layout.heights[i], borderRadius: "6px 6px 2px 2px", background: item.current ? currentColor : "#D1D5DB" }} />
-          <span style={{ ...G, fontSize: 12, lineHeight: `${LABEL_H}px`, color: T.inkLight }}>{item.label}</span>
-        </div>
-      ))}
-      <div data-testid="alert-month-line-rule" data-px={layout.line} aria-hidden style={{ position: "absolute", left: 0, right: 0, bottom: lineBottom, borderTop: `2px dashed ${T.ink}` }} />
-      <span data-testid="alert-month-line" style={{ ...G, position: "absolute", right: 0, bottom: lineBottom + 4, fontSize: 11, fontWeight: 600, background: T.surface, padding: "0 4px", color: T.ink }}>{line.text}</span>
+    <div data-testid="alert-month-bars" className={sc} style={{ containerType: "inline-size", containerName: "vg-bars", display: "flex", flexDirection: "column", gap: 8, "--vg-bar-fit": fit }}>
+      {/* A legenda da linha fica fora do gráfico: dentro dele, o texto caía em cima do valor de uma barra no mesmo nível. */}
+      <span data-testid="alert-month-line" style={{ ...G, alignSelf: "flex-end", display: "inline-flex", alignItems: "center", gap: 6, fontSize: 11, fontWeight: 600, color: T.ink, whiteSpace: "nowrap" }}>
+        <span aria-hidden style={{ width: 18, borderTop: `2px dashed ${T.ink}` }} />{line.text}
+      </span>
+      <div className="vg-bars" style={{ position: "relative", display: "flex", alignItems: "flex-end", gap: BAR_GAP, height: 150 }}>
+        {items.map((item, i) => (
+          <div key={item.key} className="vg-bar-col" data-testid="alert-month-bar" style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", alignItems: "center", gap: GAP }}>
+            <span className="vg-bar-label" style={{ ...MONEY_ATOM, position: "relative", zIndex: 1, background: T.surface, padding: "0 2px", fontWeight: 600, lineHeight: `${LABEL_H}px`, color: T.ink }}>{item.text}</span>
+            <div data-testid="alert-month-bar-fill" style={{ width: "100%", height: layout.heights[i], borderRadius: "6px 6px 2px 2px", background: item.current ? currentColor : "#D1D5DB" }} />
+            <span style={{ ...G, fontSize: 12, lineHeight: `${LABEL_H}px`, color: T.inkLight }}>{item.label}</span>
+          </div>
+        ))}
+        <div data-testid="alert-month-line-rule" data-px={layout.line} aria-hidden style={{ position: "absolute", left: 0, right: 0, bottom: lineBottom, borderTop: `2px dashed ${T.ink}` }} />
+      </div>
     </div>
   );
 }
@@ -102,7 +150,7 @@ export function LargestTransactions({ items, title }) {
       {items.map((tx) => (
         <div key={tx.id} data-testid="alert-largest-tx" style={ROW}>
           <span>{tx.description} · {shortDate(tx.date)}</span>
-          <span style={MONEY}>{moneyText(tx.amount)}</span>
+          <span style={MONEY_ATOM}>{moneyText(tx.amount)}</span>
         </div>
       ))}
     </Section>
@@ -186,11 +234,11 @@ export function OverageEffect({ alert, monthResult }) {
     <Section title="Efeito no mês">
       <div data-testid="alert-effect-without" style={ROW}>
         <span>Resultado sem o excedente</span>
-        <span style={MONEY}>{moneySigned(without)}</span>
+        <span style={MONEY_ATOM}>{moneySigned(without)}</span>
       </div>
       <div data-testid="alert-effect-today" style={ROW}>
         <span>Resultado hoje</span>
-        <b style={MONEY}>{moneySigned(monthResult.result)}</b>
+        <b style={MONEY_ATOM}>{moneySigned(monthResult.result)}</b>
       </div>
       <ConversionReceipt testId="alert-receipt" text={alertReceipt(monthResult) ?? alertReceipt(alert)} />
     </Section>
@@ -231,7 +279,7 @@ export function TrendBody({ alert, month }) {
           {details.map((d) => (
             <div key={d.tag_id} data-testid="alert-top-detail" style={ROW}>
               <span>{d.name}</span>
-              <b style={MONEY}>{signedWhole(Number(d.increase?.amount), d.increase?.currency)}</b>
+              <b style={MONEY_ATOM}>{signedWhole(Number(d.increase?.amount), d.increase?.currency)}</b>
             </div>
           ))}
         </Section>
@@ -361,7 +409,7 @@ export function RhythmBody({ rhythm, alerts }) {
       {!green && roundWhole(forecast.overIncome) > 0 ? (
         // O gasto de hoje já passou da renda: não existe meta que feche dentro dela; o aviso toma o lugar do bloco "Para fechar".
         <div data-testid="alert-over-income" style={{ ...G, ...TYPE.rowText, background: T.grayLight, borderRadius: RADIUS.control, padding: `${SPACE[12]}px ${SPACE[14]}px`, color: T.redDeep }}>
-          Você já gastou <b style={MONEY}>{wholeIn(forecast.overIncome, d.currency)}</b> acima da sua renda deste {noun}. Daqui até o fim do {noun}, cada novo gasto aumenta essa diferença.
+          Você já gastou <b style={MONEY_ATOM}>{wholeIn(forecast.overIncome, d.currency)}</b> acima da sua renda deste {noun}. Daqui até o fim do {noun}, cada novo gasto aumenta essa diferença.
         </div>
       ) : !green && forecast.target !== null ? (
         <Section title="Para fechar dentro da renda" gap={10}>
@@ -383,7 +431,7 @@ export function RhythmBody({ rhythm, alerts }) {
           {growth.map((g) => (
             <div key={g.tagId} data-testid="alert-growth" style={ROW}>
               <span>{g.name}</span>
-              <span><b style={MONEY}>{signedWhole(g.increase, g.currency)}</b> <span style={{ color: T.inkGhost }}>vs média</span></span>
+              <span><b style={MONEY_ATOM}>{signedWhole(g.increase, g.currency)}</b> <span style={{ color: T.inkGhost }}>vs média</span></span>
             </div>
           ))}
         </Section>
