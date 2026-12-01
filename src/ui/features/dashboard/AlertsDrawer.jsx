@@ -9,6 +9,7 @@ import { useCategoryBudgetsState } from "./useCategoryBudgets.js";
 import { G, MONEY } from "../../typography";
 import { BALANCE_TONES } from "./overviewTones.js";
 import { BudgetBody, BudgetHistory, IncomeBody, LEVEL_TONE, LargestTransactions, OverageEffect, ResultBody, RhythmBody, TrendBody } from "./AlertDetailBodies.jsx";
+import { atomicMoney } from "./atomicMoney.jsx";
 import { useBudgetHistory, useBudgetedTagIds } from "./useBudgetHistory.js";
 import { growthRows, monthLabel } from "./overviewDetailFigures.js";
 import {
@@ -43,7 +44,7 @@ export function LevelChip({ level }) {
 export function Headline({ alert, parts = null, fontSize = 14 }) {
   return (
     <span style={{ ...G, fontSize, color: T.ink }}>
-      {(parts ?? alertHeadline(alert)).map((part, i) => (part.bold ? <b key={i} style={{ whiteSpace: "nowrap" }}>{part.text}</b> : <React.Fragment key={i}>{part.text}</React.Fragment>))}
+      {(parts ?? alertHeadline(alert)).map((part, i) => (part.bold ? <b key={i} style={{ whiteSpace: "nowrap" }}>{part.text}</b> : <React.Fragment key={i}>{atomicMoney(part.text)}</React.Fragment>))}
     </span>
   );
 }
@@ -113,8 +114,8 @@ function OnTrackBody({ alert, isMobile, onOpenCategory }) {
           >
             <span>{row.category.name}</span>
             <span>
-              <b style={{ ...MONEY }}>{moneyRound(row.spent)}</b>
-              <span style={{ color: T.inkGhost }}> · média {moneyRound(row.average)}</span>
+              <b style={{ ...MONEY, whiteSpace: "nowrap" }}>{moneyRound(row.spent)}</b>
+              <span style={{ color: T.inkGhost }}> · média <span style={{ whiteSpace: "nowrap" }}>{moneyRound(row.average)}</span></span>
             </span>
           </button>
         </li>
@@ -160,7 +161,7 @@ function BudgetsBody({ limits, loaded, failed, onRetry, isMobile, onOpenCategory
             <span>{b.name}</span>
             <span>
               <b style={{ ...MONEY }}>{Math.round(b.usagePercent)}%</b>
-              {b.spent !== null ? <span style={{ color: T.inkGhost }}> · {wholeMoney(b.spent, b.currency)} de {wholeMoney(b.amount, b.currency)}</span> : null}
+              {b.spent !== null ? <span style={{ color: T.inkGhost }}> · <span style={{ whiteSpace: "nowrap" }}>{wholeMoney(b.spent, b.currency)}</span> de <span style={{ whiteSpace: "nowrap" }}>{wholeMoney(b.amount, b.currency)}</span></span> : null}
             </span>
           </button>
         </li>
@@ -246,7 +247,7 @@ function AlertActions({ actions, note }) {
           ))}
         </div>
       ) : null}
-      {note ? <p data-testid="alert-note" style={{ ...G, margin: 0, fontSize: 12, lineHeight: 1.5, color: T.inkGhost }}>{note}</p> : null}
+      {note ? <p data-testid="alert-note" style={{ ...G, margin: 0, fontSize: 12, lineHeight: 1.5, color: T.inkGhost }}>{atomicMoney(note)}</p> : null}
     </div>
   );
 }
@@ -316,7 +317,7 @@ function AlertDetail({ alert, alerts, month, asOfDate, monthResult, isMobile, ac
         <h3 style={{ ...G, margin: 0, fontSize: 20, fontWeight: 700, color: T.ink }}>
           <Headline alert={alert} parts={alert.detailParts ?? alert.parts ?? null} fontSize={20} />
         </h3>
-        {subtitle ? <span style={{ ...G, fontSize: 13, color: T.inkLight }}>{subtitle}</span> : null}
+        {subtitle ? <span style={{ ...G, fontSize: 13, color: T.inkLight }}>{atomicMoney(subtitle)}</span> : null}
       </div>
       {body ? <div style={{ display: "flex", flexDirection: "column", gap: 22 }}>{body}</div> : null}
       {/* As ações ficam ancoradas embaixo (margin-top: auto): quando entram, depois da leitura dos

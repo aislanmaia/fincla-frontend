@@ -7,6 +7,7 @@ import { roundWhole } from "./wholeMoney.js";
 import { ConversionReceipt } from "./MoneyBits.jsx";
 import { moneyWidthEm } from "./moneyWidth.js";
 import { useHeadStyle } from "./HeadStyle.jsx";
+import { atomicMoney } from "./atomicMoney.jsx";
 import { barLayout, daysLeftText, entriesText, growthRows, monthLabel, rhythmForecast } from "./overviewDetailFigures.js";
 import {
   baselineText,
@@ -88,7 +89,7 @@ function UsageBar({ percent, color, caption, captionTestId }) {
       <div style={{ height: 10, borderRadius: 999, background: T.grayLight, overflow: "hidden" }}>
         <div style={{ width: `${pct}%`, height: 10, background: color }} />
       </div>
-      <span data-testid={captionTestId} style={{ ...G, fontSize: 12, color: T.inkGhost }}>{caption}</span>
+      <span data-testid={captionTestId} style={{ ...G, fontSize: 12, color: T.inkGhost }}>{atomicMoney(caption)}</span>
     </div>
   );
 }

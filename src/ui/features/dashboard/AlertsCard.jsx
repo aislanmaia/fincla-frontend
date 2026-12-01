@@ -7,6 +7,7 @@ import { AlertsDrawer, Headline, LevelChip } from "./AlertsDrawer.jsx";
 import { readShape, writeShape } from "./dashboardShape.js";
 import { useSectionHeight } from "./useSectionHeight.jsx";
 import { useSkeletonGate } from "./useSkeletonGate.js";
+import { atomicMoney } from "./atomicMoney.jsx";
 import {
   cardLineEntries,
   hiddenText,
@@ -167,7 +168,7 @@ function AlertsLoaded({ vm, response, enter, afterLines, afterLineId, openRef })
             <CardLine alertId={entry.alertId} onOpenAlert={open}>
               <LevelChip level={entry.level} />
               {entry.kind === "rhythm" ? <Headline parts={rhythm.parts} /> : null}
-              {entry.kind === "positive" ? <span data-testid="alerts-positive" style={{ ...G, fontSize: 14, color: T.ink }}>{positiveText(response)}</span> : null}
+              {entry.kind === "positive" ? <span data-testid="alerts-positive" style={{ ...G, fontSize: 14, color: T.ink }}>{atomicMoney(positiveText(response))}</span> : null}
               {entry.kind === "alert" ? <Headline alert={entry.alert} /> : null}
               {entry.kind === "summary" ? <Headline parts={summary} /> : null}
             </CardLine>
