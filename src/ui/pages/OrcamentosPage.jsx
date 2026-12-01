@@ -22,6 +22,11 @@ import { formatMoney, formatMoneyAbs } from "../money/formatMoney.js";
 import { MOEDA_PADRAO, currencyInfo } from "../money/currencyRegistry.js";
 import { useOrganizationBaseCurrency } from "../money/useOrganizationBaseCurrency.js";
 import { moneyInputStatus } from "../money/moneyInput.js";
+import { BudgetSuggestionPills } from "../features/budgets/BudgetSuggestionPills.jsx";
+import { suggestedLimitFromAverage } from "../features/budgets/budgetAverageSuggestion.js";
+import { useCategoryAverages } from "../features/budgets/useCategoryAverages.js";
+import { amountText } from "../features/dashboard/AdjustBudgetDialog.jsx";
+import { moneyRound } from "../features/dashboard/overviewAlertsView.js";
 
 /* ─── ORÇAMENTOS DATA ────────────────────────────────────── */
 const BUDGET_CONFIG = { total: 6500, modo: "top-down" };
@@ -100,6 +105,18 @@ export function OrcamentosPage({
     refreshKey: transactionsRefreshToken,
   });
 
+  // A média de 3 meses por categoria (a do aviso "acima da média") sugere o limite de um orçamento novo.
+  // Sem média conhecida, o campo fica vazio: não há número de reserva.
+  const categoryAverages = useCategoryAverages({ organizationId, enabled: shouldUseRealData });
+  /** O limite sugerido (dinheiro) para a categoria, na moeda base do orçamento novo; `null` = sem sugestão. */
+  const limitSuggestionFor = (tagId) => (shouldUseRealData && orgBase.currency
+    ? suggestedLimitFromAverage(categoryAverages.averages.get(tagId), orgBase.currency)
+    : null);
+  const suggestedLimitText = (tagId) => {
+    const sg = limitSuggestionFor(tagId);
+    return sg ? amountText(Number(sg.amount), sg.currency) : "";
+  };
+
   // "Criar orçamento para X" (detalhe do aviso): `?new=budget&fc_category=<id da categoria>`. O modal é controlado pela URL
   // (mesmo padrão de `/cards?new=card`): fechar/salvar tira os parâmetros com replace, o "voltar" do navegador (os parâmetros
   // somem) fecha, e recarregar reabre. A categoria vira a escolhida; se ela já tem orçamento, abre a edição desse orçamento.
@@ -154,16 +171,18 @@ export function OrcamentosPage({
   }, [showAdd, showEdit]);
   useEffect(() => {
     if (!preselectTag || !shouldUseRealData) return;
+    // A média chega de outra leitura: o campo só é preenchido quando ela (ou a falha dela) já chegou.
+    if (!categoryAverages.ready || baseLoading) return;
     const choice = budgetsData.choices.find((c) => c.id === preselectTag);
     if (choice) {
       setAddSelId(choice.id);
-      setAddLimStr(String(choice.suggestedLimit || ""));
+      setAddLimStr(suggestedLimitText(choice.id));
       setPreselectTag(null);
     } else if (budgetsData.data) {
       // Lido e a categoria não está entre as que aceitam orçamento novo: fica a escolha manual.
       setPreselectTag(null);
     }
-  }, [preselectTag, budgetsData.choices, budgetsData.data, shouldUseRealData]);
+  }, [preselectTag, budgetsData.choices, budgetsData.data, shouldUseRealData, categoryAverages.ready, baseLoading]);
 
   const MONTHS_FULL = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
   const currentMonth = new Date().getMonth();
@@ -601,7 +620,7 @@ export function OrcamentosPage({
                     }}>
                       {available.map(c => (
                         <button key={c.id}
-                          onClick={() => { setAddSelId(c.id); setAddLimStr(String(c.suggestedLimit || c.limite || "")); }}
+                          onClick={() => { setAddSelId(c.id); setAddLimStr(suggestedLimitText(c.id)); }}
                           style={{ ...G, display:"flex", alignItems:"center", gap:9,
                             minWidth:0, maxWidth:"100%", boxSizing:"border-box",
                             padding:"11px 10px", borderRadius:11, textAlign:"left",
@@ -632,6 +651,19 @@ export function OrcamentosPage({
                       onKeyDown={e => { if (e.key==="Enter") void handleSave(); }}/>
                   </div>
                   {moneyInputStatus(addLimStr, orgBase.currency) === "invalid" ? <div role="alert" style={{ ...G, fontSize:11, color:T.red, marginTop:4 }}>Valor inválido</div> : null}
+                  {(() => {
+                    const sg = limitSuggestionFor(selCat.id);
+                    if (!sg) return null;
+                    return (
+                      <div style={{ marginTop:8 }}>
+                        <BudgetSuggestionPills
+                          isMobile={isMobile}
+                          suggestions={[{ key:"average", label:`Sua média: ${moneyRound(sg)}`, amount:Number(sg.amount) }]}
+                          onPick={(amount) => setAddLimStr(amountText(amount, sg.currency))}
+                        />
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
               <div style={{ display:"flex", gap:10, marginTop: selCat ? 0 : 4, flexShrink:0 }}>
