@@ -178,7 +178,8 @@ function SidebarInner({ page, onNav, user, hasPersonalArea }) {
             transition: "background 0.13s",
           }}
           onMouseEnter={(e) => {
-            e.currentTarget.style.background = T.bg;
+            // Na visão do cliente o rodapé não é clicável: só revela o "Sair", sem fundo de hover.
+            if (!isClientView) e.currentTarget.style.background = T.bg;
             const lb = e.currentTarget.querySelector(".sb-logout");
             if (lb) lb.style.opacity = "1";
           }}

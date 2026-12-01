@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { DESKTOP_CHROME_HEIGHT, SIDEBAR_BASE_WIDTH } from "../layouts/mainScroll.js";
+import { lockedScreenHeight } from "../features/clientView/ClientViewBand.jsx";
 import { SAFE_TOP } from "../layouts/safeArea.js";
 import { useNavigate, useRouterState, useSearch } from "@tanstack/react-router";
 import { FC } from "../routing/searchContract.js";
@@ -4270,7 +4271,7 @@ function TransacoesPageBody({
        comando e o botão de filtros ficam sempre à vista, e quem rola é a
        lista. No desktop a altura já vinha travada por `calc`. */
     <div style={{ display:"flex", flexDirection:"column", gap:14,
-      ...(isMobile ? { flex:1, minHeight:0 } : { height:`calc(100dvh - ${DESKTOP_CHROME_HEIGHT}px)` }) }}>
+      ...(isMobile ? { flex:1, minHeight:0 } : { height: lockedScreenHeight(DESKTOP_CHROME_HEIGHT) }) }}>
       {shouldUseRealData && transactionsData.error && (
         <div style={{ ...G, fontSize:13, color:T.red, background:T.redLight, border:`1px solid ${T.red}22`, borderRadius:12, padding:"12px 14px" }}>
           {transactionsData.error}

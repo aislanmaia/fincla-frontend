@@ -4,6 +4,12 @@ import userEvent from "@testing-library/user-event";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import fs from "node:fs";
+import path from "node:path";
+
+import { RitmoPage } from "../../../pages/RitmoPage.jsx";
+import { DESKTOP_CHROME_HEIGHT } from "../../../layouts/mainScroll.js";
+import { BAND_HEIGHT_DESKTOP, BAND_HEIGHT_VAR, bandHeightVar, lockedScreenHeight } from "../ClientViewBand.jsx";
 import { ConsultantClientCard } from "../../consultant/ConsultantClientCard.jsx";
 import { ConsultantClientReportHeader } from "../../consultant/ConsultantClientReportHeader.jsx";
 import { ConsultantClientsTable } from "../../consultant/ConsultantClientsTable.jsx";
@@ -187,4 +193,112 @@ describe("the shell on a phone", () => {
     expect(name.style.textOverflow).toBe("ellipsis");
     expect(name.style.whiteSpace).toBe("nowrap");
   }, 60_000);
+});
+
+describe("screens locked to the viewport height (Transações on the desktop)", () => {
+  it("the locked height subtracts the chrome and the band's variable, which is 0 without the band", () => {
+    expect(lockedScreenHeight(DESKTOP_CHROME_HEIGHT)).toBe(`calc(100dvh - ${DESKTOP_CHROME_HEIGHT}px - var(${BAND_HEIGHT_VAR}, 0px))`);
+    expect(bandHeightVar(true)).toEqual({ [BAND_HEIGHT_VAR]: `${BAND_HEIGHT_DESKTOP}px` });
+    expect(bandHeightVar(false)).toEqual({ [BAND_HEIGHT_VAR]: "0px" });
+    expect(BAND_HEIGHT_DESKTOP).toBe(48);
+  });
+
+  it("Transações derives its desktop height from it, and no other screen derives one from the chrome", () => {
+    const src = path.resolve(__dirname, "..", "..", "..");
+    const page = fs.readFileSync(path.join(src, "pages", "TransacoesPage.jsx"), "utf8");
+    expect(page).toContain("height: lockedScreenHeight(DESKTOP_CHROME_HEIGHT)");
+    expect(page).not.toMatch(/calc\(100dvh - \$\{DESKTOP_CHROME_HEIGHT\}px\)/);
+    const users = [];
+    const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).forEach((e) => {
+      const full = path.join(dir, e.name);
+      if (e.isDirectory()) { if (e.name !== "__tests__") walk(full); } else if (/\.jsx?$/.test(e.name) && /DESKTOP_CHROME_HEIGHT/.test(fs.readFileSync(full, "utf8"))) users.push(e.name);
+    });
+    walk(src);
+    expect(users.sort()).toEqual(["ClientViewBand.jsx", "TransacoesPage.jsx", "mainScroll.js"]);
+  });
+
+  it("the shell root publishes the band's height on the desktop client view only", async () => {
+    viewing(CAMILA);
+    await openApp("/transactions");
+    const band = await screen.findByTestId("client-view-band");
+    expect(band.parentElement.style.getPropertyValue(BAND_HEIGHT_VAR)).toBe("48px");
+    cleanup();
+    window.sessionStorage.clear();
+    viewedClientStore.clear();
+    await openApp("/dashboard");
+    await screen.findByRole("button", { name: "Perfil" });
+    const root = screen.getByRole("button", { name: "Perfil" }).closest("[style*='100dvh']");
+    expect(root.style.getPropertyValue(BAND_HEIGHT_VAR)).toBe("0px");
+  }, 60_000);
+});
+
+describe("band and states, second review", () => {
+  it("desktop: the name and the notice are separate; the name is cut first and the way back never shrinks", async () => {
+    viewing(CAMILA, { clientName: "Maria Fernanda de Albuquerque Cavalcanti Montenegro Villa-Lobos" });
+    await openApp("/dashboard");
+    const band = await screen.findByTestId("client-view-band");
+    const name = within(band).getByTitle(/Villa-Lobos/);
+    expect(name).toHaveTextContent(/^Você está no painel de Maria Fernanda/);
+    expect(name).not.toHaveTextContent("altera a conta");
+    expect(name.style.textOverflow).toBe("ellipsis");
+    expect(name.style.flexShrink).toBe("1");
+    const notice = within(band).getByText(/O que você salvar altera a conta de Maria\./);
+    expect(notice.style.flexShrink).toBe("0");
+    expect(within(band).getByRole("button", { name: "Voltar à minha carteira" }).style.flexShrink).toBe("0");
+  }, 60_000);
+
+  it("the failure without a known name says 'do cliente' and the focus lands on the message", async () => {
+    viewing(CAMILA, { clientName: "" });
+    server.override = (r) => (r.url === `/organizations/${CAMILA}` ? { status: 500, data: {} } : undefined);
+    await openApp("/accounts");
+    const message = await screen.findByText("Não foi possível abrir o painel do cliente.");
+    await waitFor(() => expect(document.activeElement).toBe(message));
+  }, 60_000);
+
+  it("when the client opens, the focus goes to the screen's title", async () => {
+    viewing(CAMILA);
+    await openApp("/dashboard");
+    await screen.findByTestId("client-view-band");
+    await waitFor(() => {
+      expect(document.activeElement?.tagName).toBe("H1");
+      expect(document.activeElement.closest("[data-fincla-main-scroll]")).not.toBeNull();
+    }, { timeout: 5000 });
+  }, 60_000);
+
+  it("the consultant's own subscription notice is not shown inside the client's panel", async () => {
+    server.user = { ...server.user, subscription: { ...server.user.subscription, status: "active", is_entitled: true, cancel_at_period_end: true, current_period_end: new Date(Date.now() + 2 * 86_400_000).toISOString() } };
+    await openApp("/dashboard");
+    expect(await screen.findByText(/Você mantém o acesso até lá/)).toBeInTheDocument();
+    cleanup();
+    viewing(CAMILA);
+    await openApp("/dashboard");
+    await screen.findByTestId("client-view-band");
+    await idle(300);
+    expect(screen.queryByText(/Você mantém o acesso até lá/)).toBeNull();
+  }, 60_000);
+
+  it("the report header's button has the box of the other actions and no arrow", () => {
+    render(<ClientViewContext.Provider value={{ enterClient: vi.fn() }}><ConsultantClientReportHeader client={client} onEvaluate={() => {}} /></ClientViewContext.Provider>);
+    const enter = screen.getByRole("button", { name: "Entrar no painel de Camila Duarte" });
+    const other = screen.getByRole("button", { name: /Avaliar com IA/ });
+    expect(enter.textContent).toBe("Entrar no painel");
+    expect(enter.querySelector("svg")).toBeNull();
+    for (const prop of ["padding", "borderRadius", "fontSize", "fontWeight"]) expect(enter.style[prop]).toBe(other.style[prop]);
+    expect(enter.style.border).toMatch(/^1px solid/);
+  });
+});
+
+describe("Ritmo without an organization", () => {
+  const inView = (isClientView) => render(
+    <ClientViewContext.Provider value={{ isClientView }}><RitmoPage onNav={() => {}} organizationId={null} dataMode="live" /></ClientViewContext.Provider>,
+  );
+  it("offers the way to the settings on the personal account", () => {
+    inView(false);
+    expect(screen.getByRole("button", { name: "Ir às configurações" })).toBeInTheDocument();
+  });
+  it("does not in the client's panel (the Profile is not the consultant's to open)", () => {
+    inView(true);
+    expect(screen.getByText("Nenhuma organização ativa")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ir às configurações" })).toBeNull();
+  });
 });

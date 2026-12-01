@@ -101,7 +101,7 @@ import { resolveDataMode } from "./dataMode.js";
 import { nextDuplicateLabel } from "./features/transactions/duplicateLabel.js";
 import { ensureCurrencyRegistry } from "./money/useCurrencyRegistry.js";
 import { ClientViewContext } from "./features/clientView/clientViewContext.js";
-import { ClientViewBand, ClientViewPending, bandOverlap } from "./features/clientView/ClientViewBand.jsx";
+import { ClientViewBand, ClientViewPending, bandHeightVar, bandOverlap } from "./features/clientView/ClientViewBand.jsx";
 import { useClientViewState } from "./features/clientView/useClientViewState.js";
 import { useScopedState } from "./features/clientView/useScopedState.js";
 import { canReconcile, isConsultantPath } from "./features/clientView/viewedAccount.js";
@@ -703,7 +703,7 @@ export default function App() {
     <MobileChromeContext.Provider value={chrome.api}>
     {/* Shell: ocupa exatamente a viewport e não rola — quem rola é a região
         de conteúdo abaixo. Reset, scrollbars e inputs vivem em `app-shell.css`. */}
-    <div style={{ ...G, display:"flex", flexDirection:"column", height:"100dvh", background:T.bg, overflow:"hidden" }}>
+    <div style={{ ...G, display:"flex", flexDirection:"column", height:"100dvh", background:T.bg, overflow:"hidden", ...bandHeightVar(isClientView && !isMobile) }}>
     <ClientViewBand isMobile={isMobile} />
     <div style={{ display:"flex", flex:1, minHeight:0, overflow:"hidden" }}>
       {isMobile ? null : <Sidebar page={activeSegment} onNav={navTo} user={session.user} hasPersonalArea={hasPersonalArea} />}
@@ -741,7 +741,8 @@ export default function App() {
           ref={setMainEl}
           className={selfScrollingScreen ? undefined : "fincla-scroll"}
           style={mainScrollStyle({ selfScrolling: selfScrollingScreen, ledger: ledgerScreen, fillsHeight, isMobile, mobileTop })}>
-          <AccessNotice user={session.user} />
+          {/* O aviso é da assinatura do consultor: dentro do painel do cliente só confunde. */}
+          {isClientView ? null : <AccessNotice user={session.user} />}
           {!isClientView && activeSegment === "dashboard" && onboardingWarnings.length > 0 && (
             <div style={{ display:"flex", alignItems:"flex-start", gap:10, background:T.amberLight, border:`1px solid ${T.amberBorder}`, borderRadius:11, padding:"12px 14px", marginBottom:14 }}>
               <span style={{ color:T.amber, flexShrink:0, lineHeight:1.5 }}>⚠</span>

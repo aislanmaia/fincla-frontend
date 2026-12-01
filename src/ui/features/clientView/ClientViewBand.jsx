@@ -19,6 +19,18 @@ export function bandOverlap(on) {
   return on ? { marginTop: `calc(-1 * ${SAFE_TOP})` } : null;
 }
 
+/**
+ * Screens whose height is locked to the viewport subtract the shell's chrome (`DESKTOP_CHROME_HEIGHT`). On the desktop the band
+ * adds its own height above all of it: the shell root publishes it in this variable (0 outside the client view).
+ */
+export const BAND_HEIGHT_VAR = "--fincla-band-height";
+export function bandHeightVar(bandOnDesktop) {
+  return { [BAND_HEIGHT_VAR]: `${bandOnDesktop ? BAND_HEIGHT_DESKTOP : 0}px` };
+}
+export function lockedScreenHeight(chromeHeight) {
+  return `calc(100dvh - ${chromeHeight}px - var(${BAND_HEIGHT_VAR}, 0px))`;
+}
+
 const FOCUS_ATTEMPTS = 40;
 const FOCUS_EVERY_MS = 50;
 
@@ -103,13 +115,12 @@ export function ClientViewBand({ isMobile = false, fallbackClient = null }) {
         background: T.purple, color: "#fff",
       }}
     >
-      <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, minWidth: 0, flex: 1 }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 10, fontSize: 14, minWidth: 0, flex: 1, overflow: "hidden" }}>
         <Eye size={17} aria-hidden="true" style={{ flexShrink: 0 }} />
-        <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-          <b title={shownName} style={{ fontWeight: 700 }}>Você está no painel de {shownName}</b>
-          {" "}
-          <span>· O que você salvar altera a conta de {shownFirst}.</span>
+        <span title={shownName} style={{ fontWeight: 700, minWidth: 0, flexShrink: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+          Você está no painel de {shownName}
         </span>
+        <span style={{ flexShrink: 0, whiteSpace: "nowrap" }}>· O que você salvar altera a conta de {shownFirst}.</span>
       </div>
       <button
         type="button"
@@ -129,12 +140,18 @@ export function ClientViewBand({ isMobile = false, fallbackClient = null }) {
  */
 export function ClientViewPending() {
   const view = useClientView();
-  const name = view.clientName || "cliente";
+  const failed = view.status === "error";
+  const message = useRef(null);
+  // The failure replaces the page: the focus goes to its message (it is not announced by the band).
+  useEffect(() => {
+    if (failed) message.current?.focus({ preventScroll: true });
+  }, [failed]);
+  const subject = view.clientName ? `de ${view.clientName}` : "do cliente";
   return (
     <div data-testid="client-view-pending" data-status={view.status} aria-busy={view.status === "loading"}>
-      {view.status === "error" ? (
+      {failed ? (
         <div role="alert" style={{ ...G, maxWidth: 420, margin: "48px auto", textAlign: "center", display: "flex", flexDirection: "column", alignItems: "center", gap: 14 }}>
-          <p style={{ margin: 0, fontSize: 15, fontWeight: 600, color: T.ink }}>Não foi possível abrir o painel de {name}.</p>
+          <p ref={message} tabIndex={-1} style={{ margin: 0, fontSize: 15, fontWeight: 600, color: T.ink, outline: "none" }}>Não foi possível abrir o painel {subject}.</p>
           <div style={{ display: "flex", flexWrap: "wrap", justifyContent: "center", gap: 10 }}>
             <button type="button" onClick={view.retry}
               style={{ ...G, minHeight: 44, padding: "0 16px", border: "none", borderRadius: 10, background: T.ink, color: "#fff", fontSize: 13, fontWeight: 600, cursor: "pointer" }}>

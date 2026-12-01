@@ -16,7 +16,7 @@ export function EnterPanelButton({ client, origin = "portfolio", size = "row" })
   const box = {
     card: { width: "100%", height: phone ? 44 : 40, borderRadius: phone ? 10 : 9, fontSize: 13, fontWeight: 600, justifyContent: "center", gap: 8 },
     row: { height: 27, borderRadius: 7, padding: "0 10px", fontSize: 12, fontWeight: 600, gap: 6 },
-    header: { padding: "9px 15px", borderRadius: 9, fontSize: 13, fontWeight: 700, gap: 6 },
+    header: { padding: "9px 15px", borderRadius: 9, fontSize: 13, fontWeight: 700, gap: 6, border: `1px solid ${T.ink}` },
   }[size];
   return (
     <button
@@ -29,7 +29,7 @@ export function EnterPanelButton({ client, origin = "portfolio", size = "row" })
       style={{ ...G, display: "inline-flex", alignItems: "center", boxSizing: "border-box", border: "none", background: T.ink, color: "#fff", whiteSpace: "nowrap", cursor: "pointer", flexShrink: 0, ...box }}
     >
       Entrar no painel
-      <Icon name="arrow-right" size={size === "row" ? 12 : 14} color="#fff" />
+      {size === "header" ? null : <Icon name="arrow-right" size={size === "row" ? 12 : 14} color="#fff" />}
     </button>
   );
 }
