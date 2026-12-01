@@ -87,8 +87,8 @@ describe("budgetsAdapter", () => {
         { tag_id: "t1", tag_name: "Alimentação" },
       ],
     )).toEqual([
-      { id: "t3", nome: "Lazer", categoryIconKey: "party-popper", emoji: "🎮", color: "#7C3AED", suggestedLimit: 500 },
-      { id: "t2", nome: "Saúde", categoryIconKey: "pill", emoji: "💊", color: "#059669", suggestedLimit: 400 },
+      { id: "t3", nome: "Lazer", categoryIconKey: "party-popper", emoji: "🎮", color: "#7C3AED" },
+      { id: "t2", nome: "Saúde", categoryIconKey: "pill", emoji: "💊", color: "#059669" },
     ]);
   });
 

@@ -6,6 +6,7 @@ import { BottomSheet } from "../../components/BottomSheet.jsx";
 import { deleteBudgetMonthLimit, notifyBudgetsChanged, setBudgetMonthLimit, updateBudget } from "../../../api/budgets";
 import { parseBudgetAmountInput } from "../../data/budgetsAdapter.js";
 import { currencyInfo } from "../../money/currencyRegistry.js";
+import { BudgetSuggestionPills } from "../budgets/BudgetSuggestionPills.jsx";
 import { monthName, moneyRound } from "./overviewAlertsView.js";
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -45,7 +46,7 @@ function useDialogKeys(ref, onEscape) {
 }
 
 /** Texto do campo para um valor: inteiro sem centavos ("600"), com centavos só quando houver ("577,50"). */
-function amountText(value, currency) {
+export function amountText(value, currency) {
   const places = currency ? currencyInfo(currency).decimalPlaces : 2;
   const n = Number(value);
   const whole = Math.round(n * 100) % 100 === 0;
@@ -150,20 +151,7 @@ export function AdjustBudgetDialog({ alert, budget, organizationId, asOfDate, is
       </div>
     </div>
   );
-  const pills = suggestions.length > 0 ? (
-    <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-      {suggestions.map((sg) => (
-        <button
-          key={sg.key}
-          type="button"
-          onClick={() => setText(amountText(sg.amount, currency))}
-          style={{ ...G, height: isMobile ? 40 : 36, padding: "0 12px", border: `1px solid ${T.border}`, borderRadius: 999, background: T.surface, fontSize: 13, fontWeight: 500, color: T.ink, cursor: "pointer" }}
-        >
-          {sg.label}
-        </button>
-      ))}
-    </div>
-  ) : null;
+  const pills = <BudgetSuggestionPills suggestions={suggestions} isMobile={isMobile} onPick={(amount) => setText(amountText(amount, currency))} />;
   const errorLine = error ? <div role="alert" style={{ ...G, fontSize: 13, color: T.red }}>{error}</div> : null;
 
   if (isMobile) {

@@ -14,6 +14,8 @@ vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
   useSearch: () => ({}),
 }));
+// The page reads the 3-month averages from the overview alerts: never hit the real API.
+vi.mock("../../../api/overviewAlerts", () => ({ getOverviewAlerts: vi.fn(() => Promise.resolve({ alerts: [] })) }));
 vi.mock("../../features/budgets/BudgetHistoryChart.jsx", () => ({
   BudgetHistoryChart: () => null,
 }));

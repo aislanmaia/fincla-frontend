@@ -16,14 +16,14 @@ import { normalizeCategoryIconKey } from "./categoryLucideIcons.js";
 import { listCategoryTagsForUi, mapCategoryTagsForUi } from "./tagsAdapter.js";
 
 const CATEGORY_META = {
-  alimentacao: { emoji: "🛒", membros: ["A", "M"], suggestedLimit: 1200 },
-  moradia: { emoji: "🏠", membros: ["A", "M"], suggestedLimit: 1500 },
-  transporte: { emoji: "🚗", membros: ["A"], suggestedLimit: 600 },
-  saude: { emoji: "💊", membros: ["A", "M"], suggestedLimit: 400 },
-  lazer: { emoji: "🎮", membros: ["A", "M"], suggestedLimit: 500 },
-  educacao: { emoji: "📚", membros: ["A"], suggestedLimit: 800 },
-  vestuario: { emoji: "👕", membros: ["M"], suggestedLimit: 300 },
-  outros: { emoji: "📦", membros: ["A", "M"], suggestedLimit: 200 },
+  alimentacao: { emoji: "🛒", membros: ["A", "M"] },
+  moradia: { emoji: "🏠", membros: ["A", "M"] },
+  transporte: { emoji: "🚗", membros: ["A"] },
+  saude: { emoji: "💊", membros: ["A", "M"] },
+  lazer: { emoji: "🎮", membros: ["A", "M"] },
+  educacao: { emoji: "📚", membros: ["A"] },
+  vestuario: { emoji: "👕", membros: ["M"] },
+  outros: { emoji: "📦", membros: ["A", "M"] },
 };
 
 function normalizeName(value) {
@@ -43,7 +43,6 @@ function resolveCategoryMeta(name) {
     id: normalizeName(name).replace(/-/g, "_"),
     emoji: meta?.emoji || "🏷️",
     membros: meta?.membros || [],
-    suggestedLimit: meta?.suggestedLimit || 0,
   };
 }
 
@@ -239,7 +238,6 @@ export function buildBudgetCreateChoices(tags, budgets) {
         categoryIconKey,
         emoji: meta.emoji,
         color: row.color || resolveCategoryColorForTag(row),
-        suggestedLimit: meta.suggestedLimit,
       };
     })
     .sort((a, b) => a.nome.localeCompare(b.nome, "pt-BR"));

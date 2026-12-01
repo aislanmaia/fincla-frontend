@@ -22,6 +22,11 @@ import { formatMoney, formatMoneyAbs } from "../money/formatMoney.js";
 import { MOEDA_PADRAO, currencyInfo } from "../money/currencyRegistry.js";
 import { useOrganizationBaseCurrency } from "../money/useOrganizationBaseCurrency.js";
 import { moneyInputStatus } from "../money/moneyInput.js";
+import { BudgetSuggestionPills } from "../features/budgets/BudgetSuggestionPills.jsx";
+import { averageFor, suggestedLimitFromAverage } from "../features/budgets/budgetAverageSuggestion.js";
+import { useCategoryAverages } from "../features/budgets/useCategoryAverages.js";
+import { amountText } from "../features/dashboard/AdjustBudgetDialog.jsx";
+import { moneyRound } from "../features/dashboard/overviewAlertsView.js";
 
 /* ─── ORÇAMENTOS DATA ────────────────────────────────────── */
 const BUDGET_CONFIG = { total: 6500, modo: "top-down" };
@@ -73,7 +78,9 @@ export function OrcamentosPage({
   const [showAdd,  setShowAdd]  = useState(false);
   const [addSelId,   setAddSelId]   = useState(null);
   const [addLimStr,  setAddLimStr]  = useState("");
-  const resetAddForm = () => { setAddSelId(null); setAddLimStr(""); };
+  // `true` once the person typed in (or picked a shortcut for) the limit field: a late average never overwrites it.
+  const [addTouched, setAddTouched] = useState(false);
+  const resetAddForm = () => { setAddSelId(null); setAddLimStr(""); setAddTouched(false); };
 
   const [showEdit, setShowEdit] = useState(false);
   const [editCat, setEditCat] = useState(null);
@@ -99,6 +106,20 @@ export function OrcamentosPage({
     enabled: shouldUseRealData,
     refreshKey: transactionsRefreshToken,
   });
+
+  // A média de 3 meses por categoria (a do aviso "acima da média") sugere o limite de um orçamento novo.
+  // Sem média conhecida, o campo fica vazio: não há número de reserva.
+  const categoryAverages = useCategoryAverages({ organizationId, enabled: shouldUseRealData });
+  /** A média REAL da categoria na moeda base do orçamento novo (a do aviso); `null` = não se sabe. */
+  const averageForTag = (tagId) => (shouldUseRealData && orgBase.currency
+    ? averageFor(categoryAverages.averages, tagId, orgBase.currency)
+    : null);
+  /** O limite que PREENCHE o campo sozinho: a média arredondada para cima (R$ 50); `null` = sem sugestão. */
+  const limitSuggestionFor = (tagId) => suggestedLimitFromAverage(averageForTag(tagId), orgBase.currency);
+  const suggestedLimitText = (tagId) => {
+    const sg = limitSuggestionFor(tagId);
+    return sg ? amountText(Number(sg.amount), sg.currency) : "";
+  };
 
   // "Criar orçamento para X" (detalhe do aviso): `?new=budget&fc_category=<id da categoria>`. O modal é controlado pela URL
   // (mesmo padrão de `/cards?new=card`): fechar/salvar tira os parâmetros com replace, o "voltar" do navegador (os parâmetros
@@ -157,13 +178,24 @@ export function OrcamentosPage({
     const choice = budgetsData.choices.find((c) => c.id === preselectTag);
     if (choice) {
       setAddSelId(choice.id);
-      setAddLimStr(String(choice.suggestedLimit || ""));
+      setAddLimStr(suggestedLimitText(choice.id));
+      setAddTouched(false);
       setPreselectTag(null);
     } else if (budgetsData.data) {
       // Lido e a categoria não está entre as que aceitam orçamento novo: fica a escolha manual.
       setPreselectTag(null);
     }
   }, [preselectTag, budgetsData.choices, budgetsData.data, shouldUseRealData]);
+
+  // A média chega de outra leitura, depois da categoria já escolhida (pela URL ou à mão): preenche o campo da
+  // categoria ESCOLHIDA agora, mas só se a pessoa não mexeu e o campo segue vazio. Nunca sobrescreve o que ela digitou.
+  useEffect(() => {
+    if (!shouldUseRealData || !categoryAverages.ready || !orgBase.currency) return;
+    if (!addSelId || addTouched || addLimStr !== "") return;
+    const text = suggestedLimitText(addSelId);
+    if (text) setAddLimStr(text);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shouldUseRealData, categoryAverages.ready, categoryAverages.averages, orgBase.currency, addSelId, addTouched, addLimStr]);
 
   const MONTHS_FULL = ["Janeiro","Fevereiro","Março","Abril","Maio","Junho","Julho","Agosto","Setembro","Outubro","Novembro","Dezembro"];
   const currentMonth = new Date().getMonth();
@@ -601,7 +633,7 @@ export function OrcamentosPage({
                     }}>
                       {available.map(c => (
                         <button key={c.id}
-                          onClick={() => { setAddSelId(c.id); setAddLimStr(String(c.suggestedLimit || c.limite || "")); }}
+                          onClick={() => { setAddSelId(c.id); setAddTouched(false); setAddLimStr(shouldUseRealData ? suggestedLimitText(c.id) : String(c.limite || "")); }}
                           style={{ ...G, display:"flex", alignItems:"center", gap:9,
                             minWidth:0, maxWidth:"100%", boxSizing:"border-box",
                             padding:"11px 10px", borderRadius:11, textAlign:"left",
@@ -625,13 +657,27 @@ export function OrcamentosPage({
                   </div>
                   <div style={{ position:"relative", display:"flex", alignItems:"center" }}>
                     <span style={{ ...G, position:"absolute", left:13, fontSize:14, fontWeight:700, color:T.inkLight, pointerEvents:"none" }}>{limitPrefix(baseCurrency)}</span>
-                    <input value={addLimStr} onChange={e => setAddLimStr(e.target.value)}
+                    <input value={addLimStr} onChange={e => { setAddTouched(true); setAddLimStr(e.target.value); }}
                       placeholder="0,00" type="text" inputMode="decimal" autoFocus aria-label="Limite mensal"
                       style={{ ...G, ...NUM, width:"100%", padding:limitPadding(baseCurrency), fontSize:15,
                         color:T.ink, background:T.bg, border:`1.5px solid ${T.ink}`, borderRadius:10, outline:"none" }}
                       onKeyDown={e => { if (e.key==="Enter") void handleSave(); }}/>
                   </div>
                   {moneyInputStatus(addLimStr, orgBase.currency) === "invalid" ? <div role="alert" style={{ ...G, fontSize:11, color:T.red, marginTop:4 }}>Valor inválido</div> : null}
+                  {(() => {
+                    const avg = averageForTag(selCat.id);
+                    const value = avg ? Number(avg.amount) : NaN;
+                    if (!avg || !Number.isFinite(value) || value <= 0) return null;
+                    return (
+                      <div style={{ marginTop:8 }}>
+                        <BudgetSuggestionPills
+                          isMobile={isMobile}
+                          suggestions={[{ key:"average", label:`Sua média: ${moneyRound(avg)}`, amount:value }]}
+                          onPick={(amount) => { setAddTouched(true); setAddLimStr(amountText(amount, avg.currency)); }}
+                        />
+                      </div>
+                    );
+                  })()}
                 </div>
               )}
               <div style={{ display:"flex", gap:10, marginTop: selCat ? 0 : 4, flexShrink:0 }}>

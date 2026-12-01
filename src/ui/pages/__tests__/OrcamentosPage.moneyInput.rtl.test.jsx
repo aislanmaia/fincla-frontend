@@ -14,6 +14,8 @@ vi.mock("../../features/budgets/useBudgetsData.js", () => ({
   // Objeto ESTÁVEL entre renders, como o hook de verdade.
   useBudgetsData: () => budgetsData,
 }));
+// The page reads the 3-month averages from the overview alerts: never hit the real API.
+vi.mock("../../../api/overviewAlerts", () => ({ getOverviewAlerts: vi.fn(() => Promise.resolve({ alerts: [] })) }));
 vi.mock("../../features/budgets/BudgetHistoryChart.jsx", () => ({ BudgetHistoryChart: () => null }));
 vi.mock("../../../api/organizations", () => ({
   getOrganization: vi.fn(() => Promise.resolve({ id: "org-1", base_currency: "JPY" })),

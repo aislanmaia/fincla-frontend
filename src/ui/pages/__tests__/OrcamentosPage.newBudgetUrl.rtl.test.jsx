@@ -25,6 +25,27 @@ vi.mock("@tanstack/react-router", () => ({
 // jsdom descarta `env()`: a área segura vira 7px e o teste confere que o respiro de baixo (32px) a SOMA (jsdom já resolve o calc: 39px).
 vi.mock("../../layouts/safeArea.js", () => ({ SAFE_TOP: "0px", SAFE_BOTTOM: "7px" }));
 vi.mock("../../features/budgets/BudgetHistoryChart.jsx", () => ({ BudgetHistoryChart: () => null }));
+// A média de 3 meses por categoria vem dos avisos da Visão Geral (a mesma que o aviso mostra).
+let alertsResponse = { alerts: [] };
+let releaseAlerts = null; // deferred read: `{ promise, resolve }`
+const getOverviewAlertsMock = vi.fn(() => {
+  const answer = () => (alertsResponse instanceof Error ? Promise.reject(alertsResponse) : Promise.resolve(alertsResponse));
+  return releaseAlerts ? releaseAlerts.promise.then(answer) : answer();
+});
+const deferAlerts = () => {
+  let resolve;
+  releaseAlerts = { promise: new Promise((r) => { resolve = r; }), resolve: () => resolve() };
+  return releaseAlerts;
+};
+vi.mock("../../../api/overviewAlerts", async (importOriginal) => ({
+  ...(await importOriginal()),
+  getOverviewAlerts: (...a) => getOverviewAlertsMock(...a),
+}));
+const trendAlert = (tagId, name, average, currency = "BRL") => ({
+  type: "category_above_average", level: "attention", id: `a-${tagId}`, budget: null,
+  category: { tag_id: tagId, name, color: null },
+  trend: { spent: { amount: "1500.00", currency }, average: { amount: average, currency }, increase_percent: 40, baseline_months: [] },
+});
 vi.mock("../../../api/organizations", () => ({ getOrganization: vi.fn(() => Promise.resolve({ id: "org-1", base_currency: "BRL" })) }));
 
 const tag = (id, name) => ({ id, name, tag_type: { name: "categoria" }, sort_order: 1 });
@@ -42,20 +63,159 @@ vi.mock("../../data/budgetsAdapter.js", async (importOriginal) => ({
 
 import { OrcamentosPage } from "../OrcamentosPage.jsx";
 
-beforeEach(() => { budgets = []; releaseBudgets = null; });
+beforeEach(() => { budgets = []; releaseBudgets = null; releaseAlerts = null; alertsResponse = { alerts: [] }; });
 afterEach(() => { cleanup(); vi.clearAllMocks(); router.search = {}; router.calls = []; });
 const page = () => render(<OrcamentosPage organizationId="org-1" dataMode="live" />);
 const NEW = { new: "budget", fc_category: "t-food" };
 
 describe("Orçamentos — o novo orçamento vem da URL", () => {
-  it("abre 'Novo Orçamento' com a categoria escolhida e o limite sugerido; os parâmetros seguem na URL (recarregar reabre)", async () => {
+  it("abre 'Novo Orçamento' com a categoria escolhida e a média de 3 meses arredondada para cima (R$ 50); os parâmetros seguem na URL (recarregar reabre)", async () => {
+    alertsResponse = { alerts: [trendAlert("t-food", "Alimentação", "873.00")] };
     router.search = { ...NEW };
     page();
     expect(await screen.findByRole("dialog", { name: "Novo orçamento" })).toBeInTheDocument();
     expect(await screen.findByText(/Limite mensal — Alimentação/)).toBeInTheDocument();
-    expect(screen.getByLabelText("Limite mensal")).toHaveValue("1200");
+    expect(screen.getByLabelText("Limite mensal")).toHaveValue("900");
+    // The pill states the TRUE average (what the alert shows); only the automatic pre-fill is rounded up.
+    expect(screen.getByRole("button", { name: /Sua média: R\$\s?873/ })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /Sua média: R\$\s?873/ }));
+    expect(screen.getByLabelText("Limite mensal")).toHaveValue("873");
     expect(router.search).toEqual(NEW);
     expect(router.calls).toHaveLength(0);
+  });
+
+  it("sem média conhecida para a categoria: campo VAZIO e sem atalho (nada de número inventado)", async () => {
+    alertsResponse = { alerts: [trendAlert("t-other", "Outra", "500.00")] };
+    router.search = { ...NEW };
+    page();
+    await screen.findByText(/Limite mensal — Alimentação/);
+    expect(screen.getByLabelText("Limite mensal")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: /Sua média/ })).toBeNull();
+  });
+
+  it("os avisos falharam: campo vazio, o modal abre do mesmo jeito", async () => {
+    alertsResponse = new Error("boom");
+    router.search = { ...NEW };
+    page();
+    await screen.findByText(/Limite mensal — Alimentação/);
+    expect(screen.getByLabelText("Limite mensal")).toHaveValue("");
+    expect(screen.queryByRole("button", { name: /Sua média/ })).toBeNull();
+  });
+
+  it("média em outra moeda que a do orçamento novo (base BRL) não vira sugestão", async () => {
+    alertsResponse = { alerts: [trendAlert("t-food", "Alimentação", "100.00", "USD")] };
+    router.search = { ...NEW };
+    page();
+    await screen.findByText(/Limite mensal — Alimentação/);
+    expect(screen.getByLabelText("Limite mensal")).toHaveValue("");
+  });
+
+  it("escolha manual: ao escolher a categoria o campo recebe a média arredondada; o atalho preenche de novo depois de editar", async () => {
+    alertsResponse = { alerts: [trendAlert("t-food", "Alimentação", "873.00")] };
+    router.search = {};
+    page();
+    fireEvent.click(await screen.findByRole("button", { name: /Novo/ }));
+    fireEvent.click(await screen.findByText("Alimentação"));
+    const field = screen.getByLabelText("Limite mensal");
+    await waitFor(() => expect(field).toHaveValue("900"));
+    fireEvent.change(field, { target: { value: "123" } });
+    expect(field).toHaveValue("123");
+    fireEvent.click(screen.getByRole("button", { name: /Sua média: R\$\s?873/ }));
+    expect(field).toHaveValue("873");
+  });
+
+  it("escolha manual de categoria sem média: campo vazio", async () => {
+    router.search = {};
+    page();
+    fireEvent.click(await screen.findByRole("button", { name: /Novo/ }));
+    fireEvent.click(await screen.findByText("Alimentação"));
+    expect(screen.getByLabelText("Limite mensal")).toHaveValue("");
+  });
+
+  it("mesma categoria em BRL e USD nos avisos: o orçamento (base BRL) usa a média em BRL", async () => {
+    alertsResponse = { alerts: [
+      trendAlert("t-food", "Alimentação", "873.00", "BRL"),
+      { type: "categories_on_track", level: "on_track", id: "ot", budget: null, category: null, on_track_categories: [{ category: { tag_id: "t-food", name: "Alimentação", color: null }, spent: { amount: "1.00", currency: "USD" }, average: { amount: "80.00", currency: "USD" } }] },
+    ] };
+    router.search = { ...NEW };
+    page();
+    await screen.findByText(/Limite mensal — Alimentação/);
+    await waitFor(() => expect(screen.getByLabelText("Limite mensal")).toHaveValue("900"));
+  });
+
+  describe("avisos que chegam depois (leitura adiada)", () => {
+    it("(a)+(b) URL: a categoria é escolhida antes dos avisos; quando chegam, o campo vazio é preenchido", async () => {
+      const gate = deferAlerts();
+      alertsResponse = { alerts: [trendAlert("t-food", "Alimentação", "873.00")] };
+      router.search = { ...NEW };
+      page();
+      await screen.findByText(/Limite mensal — Alimentação/);
+      expect(screen.getByLabelText("Limite mensal")).toHaveValue("");
+      expect(getOverviewAlertsMock).toHaveBeenCalled();
+      gate.resolve();
+      await waitFor(() => expect(screen.getByLabelText("Limite mensal")).toHaveValue("900"));
+    });
+
+    it("(c) URL: o que a pessoa digitou antes dos avisos NUNCA é sobrescrito", async () => {
+      const gate = deferAlerts();
+      alertsResponse = { alerts: [trendAlert("t-food", "Alimentação", "873.00")] };
+      router.search = { ...NEW };
+      page();
+      await screen.findByText(/Limite mensal — Alimentação/);
+      fireEvent.change(screen.getByLabelText("Limite mensal"), { target: { value: "321" } });
+      gate.resolve();
+      await waitFor(() => expect(getOverviewAlertsMock).toHaveBeenCalled());
+      await new Promise((r) => setTimeout(r, 80));
+      expect(screen.getByLabelText("Limite mensal")).toHaveValue("321");
+    });
+
+    it("(c) apagar o campo também é mexer: a média tardia não o reabastece", async () => {
+      const gate = deferAlerts();
+      alertsResponse = { alerts: [trendAlert("t-food", "Alimentação", "873.00")] };
+      router.search = { ...NEW };
+      page();
+      await screen.findByText(/Limite mensal — Alimentação/);
+      const field = screen.getByLabelText("Limite mensal");
+      fireEvent.change(field, { target: { value: "5" } });
+      fireEvent.change(field, { target: { value: "" } });
+      gate.resolve();
+      await new Promise((r) => setTimeout(r, 80));
+      expect(field).toHaveValue("");
+    });
+
+    it("avisos que nunca chegam não bloqueiam a escolha da categoria", async () => {
+      deferAlerts();
+      router.search = { ...NEW };
+      page();
+      expect(await screen.findByText(/Limite mensal — Alimentação/)).toBeInTheDocument();
+      expect(screen.getByLabelText("Limite mensal")).toHaveValue("");
+    });
+
+    it("(d) escolha manual antes dos avisos: quando chegam, preenchem a categoria escolhida", async () => {
+      const gate = deferAlerts();
+      alertsResponse = { alerts: [trendAlert("t-food", "Alimentação", "873.00")] };
+      router.search = {};
+      page();
+      fireEvent.click(await screen.findByRole("button", { name: /Novo/ }));
+      fireEvent.click(await screen.findByText("Alimentação"));
+      const field = screen.getByLabelText("Limite mensal");
+      expect(field).toHaveValue("");
+      gate.resolve();
+      await waitFor(() => expect(field).toHaveValue("900"));
+    });
+
+    it("(d) escolha manual e digitação antes dos avisos: sem sobrescrever", async () => {
+      const gate = deferAlerts();
+      alertsResponse = { alerts: [trendAlert("t-food", "Alimentação", "873.00")] };
+      router.search = {};
+      page();
+      fireEvent.click(await screen.findByRole("button", { name: /Novo/ }));
+      fireEvent.click(await screen.findByText("Alimentação"));
+      fireEvent.change(screen.getByLabelText("Limite mensal"), { target: { value: "42" } });
+      gate.resolve();
+      await new Promise((r) => setTimeout(r, 80));
+      expect(screen.getByLabelText("Limite mensal")).toHaveValue("42");
+    });
   });
 
   it("recarregar (montar de novo com a mesma URL) reabre o mesmo modal com a mesma categoria", async () => {
@@ -128,6 +288,7 @@ describe("Orçamentos — o novo orçamento vem da URL", () => {
   });
 
   it("salvar o novo orçamento fecha o modal e tira os parâmetros", async () => {
+    alertsResponse = { alerts: [trendAlert("t-food", "Alimentação", "873.00")] };
     router.search = { ...NEW };
     page();
     await screen.findByText(/Limite mensal — Alimentação/);
