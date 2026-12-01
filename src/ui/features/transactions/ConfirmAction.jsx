@@ -208,7 +208,7 @@ export function ConfirmActionModal({ kind, desc, tx = null, busy = false, onConf
         <div style={{ ...G, fontSize: 16, fontWeight: 800, color: T.ink, lineHeight: 1.3 }}>
           {copy.title(desc, scope, tx?.type)}
         </div>
-        <ClientAccountStrip isMobile={false} style={{ width: "auto", margin: "0 -22px" }} />
+        <ClientAccountStrip style={{ width: "auto", margin: "0 -22px" }} />
 
         {/* O CARTÃO da transação. Ele é o que responde "qual delas?" sem a
             pessoa precisar confiar na memória de qual linha clicou — e é o que

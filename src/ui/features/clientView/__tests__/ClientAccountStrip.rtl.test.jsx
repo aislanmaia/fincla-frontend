@@ -55,6 +55,25 @@ describe("ClientAccountStrip", () => {
     expect(screen.getByTestId("client-account-strip").style.height).toBe("38px");
   });
 
+  it("without a name it says `cliente`, like the top band", () => {
+    renderStrip({}, view({ clientName: "" }));
+    expect(screen.getByTestId("client-account-strip")).toHaveTextContent(/^Alterando a conta de cliente$/);
+    cleanup();
+    renderStrip({ kind: "entry" }, view({ clientName: "   " }));
+    expect(screen.getByTestId("client-account-strip")).toHaveTextContent("CLançando na conta de cliente");
+  });
+
+  it("without the flag the height follows the screen: 38 under 768px, 36 from there", () => {
+    const at = (width) => { Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: width }); };
+    at(390);
+    renderStrip();
+    expect(screen.getByTestId("client-account-strip").style.height).toBe("38px");
+    cleanup();
+    at(1280);
+    renderStrip();
+    expect(screen.getByTestId("client-account-strip").style.height).toBe("36px");
+  });
+
   it("a long name is cut with an ellipsis instead of widening the window", () => {
     renderStrip({}, view({ clientName: "Maria Fernanda de Albuquerque Montenegro e Silva Sobrinha dos Santos" }));
     const text = screen.getByTestId("client-account-strip").lastChild;

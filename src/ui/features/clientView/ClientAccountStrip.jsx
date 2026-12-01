@@ -27,6 +27,8 @@ const initialsOf = (name) => {
 export function ClientAccountStrip({ kind = "change", isMobile, style }) {
   const { isClientView, clientName } = useClientView();
   if (!isClientView) return null;
+  // Without a name the sentence still reads (same word as the top band).
+  const name = String(clientName ?? "").trim() || "cliente";
   const mobile = isMobile ?? (typeof window !== "undefined" && window.innerWidth < MOBILE_BELOW);
   return (
     <div
@@ -63,11 +65,11 @@ export function ClientAccountStrip({ kind = "change", isMobile, style }) {
             fontSize: 11, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center",
           }}
         >
-          {initialsOf(clientName)}
+          {initialsOf(name)}
         </span>
       )}
       <span style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-        {STRIP_TEXT[kind] ?? STRIP_TEXT.change} <strong style={{ fontWeight: 700 }}>{clientName}</strong>
+        {STRIP_TEXT[kind] ?? STRIP_TEXT.change} <strong style={{ fontWeight: 700 }}>{name}</strong>
       </span>
     </div>
   );

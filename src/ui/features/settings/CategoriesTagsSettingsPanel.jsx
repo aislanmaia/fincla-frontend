@@ -484,7 +484,7 @@ function EditorModal({ eyebrow, title, children, onCancel, onSave, saveLabel = "
           <div><div style={{ ...G, fontSize:11, fontWeight:700, color:T.blue, letterSpacing:".08em", textTransform:"uppercase" }}>{eyebrow}</div><h2 style={{ ...G, margin:"3px 0 0", fontSize:18, fontWeight:800, color:T.ink }}>{title}</h2></div>
           <Btn variant="ghost" small onClick={onCancel} aria-label="Fechar" style={{ width:32, height:32, padding:0 }}><X size={18}/></Btn>
         </header>
-        <ClientAccountStrip isMobile={false} />
+        <ClientAccountStrip />
         <div style={{ padding:"18px 20px", overflowY:"auto" }}>{children}</div>
         <footer style={{ display:"flex", justifyContent:"flex-end", gap:9, padding:"14px 20px", borderTop:`1px solid ${T.border}` }}><Btn variant="outGray" onClick={onCancel}>Cancelar</Btn><Btn variant="dark" onClick={onSave}>{saveLabel}</Btn></footer>
       </div>

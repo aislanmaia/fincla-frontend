@@ -196,7 +196,7 @@ export function AdjustBudgetDialog({ alert, budget, organizationId, asOfDate, is
       <h2 style={{ ...G, margin: 0, fontSize: 20, fontWeight: 700, color: T.ink }}>{title}</h2>
       <span style={{ ...G, fontSize: 13, color: T.inkLight }}>{hoje} · gasto em {month}: {moneyRound(b.spent)}</span>
     </div>
-    <ClientAccountStrip isMobile={false} style={{ width: "auto", margin: "0 -28px" }} />
+    <ClientAccountStrip style={{ width: "auto", margin: "0 -28px" }} />
     {field}
     {pills}
     <fieldset style={{ margin: 0, padding: 0, border: 0, display: "flex", flexDirection: "column", gap: 8 }}>

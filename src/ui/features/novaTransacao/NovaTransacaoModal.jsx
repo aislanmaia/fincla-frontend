@@ -3659,7 +3659,7 @@ export const NovaTransacaoModal = ({
               <X size={16} color={T.inkLight} />
             </button>
           </div>
-          <ClientAccountStrip kind="entry" isMobile={false} />
+          <ClientAccountStrip kind="entry" />
           <div style={{ flex:1, overflowY:"auto", overflowX:"hidden" }}>
             {review ? ReviewBody() : (
               <div style={{ padding:"18px 20px", display:"flex", flexDirection:"column", gap:16, animation:"revSlideBack 0.26s ease-out", minWidth:0, width:"100%" }}>

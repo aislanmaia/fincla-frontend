@@ -9,6 +9,7 @@ import { render } from "@testing-library/react";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { writeReach } from "./writeReach.js";
 import { ClientViewContext } from "../clientViewContext.js";
 import { ConfirmActionInline, ConfirmActionModal } from "../../transactions/ConfirmAction.jsx";
 import { BulkMoveDialog } from "../../transactions/bulkMove/BulkMoveDialog.jsx";
@@ -388,113 +389,124 @@ describe("R11 — each write surface shows whose account it changes, and saves i
 });
 
 /* ------------------------------------------------------------------------------------------------
- * The scan: a file that calls a write of the API must be accounted for here. A new write surface that
- * nobody listed fails this test, and so does a listed surface whose file lost the strip.
+ * The scan. `writeReach` reads the code and lists every `.jsx` file under `src/ui` that uses a symbol that
+ * can reach a write of the API, through any chain of adapters and hooks. Each one MUST appear in WRITERS
+ * below, saying how it shows the strip (`strip`, proven above by opening it), why it does not need one
+ * (`exempt`) or that it only reads (`readonly`). A new screen that saves through any hook and is not in
+ * the table fails here.
  * ---------------------------------------------------------------------------------------------- */
 const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
-const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
-  const full = path.join(dir, entry.name);
-  if (entry.isDirectory()) return entry.name === "__tests__" ? [] : walk(full);
-  return /\.(jsx?|tsx?)$/.test(entry.name) && !/\.test\./.test(entry.name) ? [full] : [];
-});
-/** Every function of `src/api` whose body posts, puts, patches or deletes. */
-function apiWriteNames() {
-  const names = new Set();
-  // Session, billing, the person's own profile and preferences are not the client's account: login and Perfil
-  // are out of the client view (SPEC section 3, D3).
-  const PERSONAL_API = /^(auth|admin|checkout|subscriptions|plans|invitations|whatsappConnections|userPreferences|notifications|accessEvents|loginResilience|testFixtures)\.ts$/;
-  for (const file of walk(path.join(SRC, "api"))) {
-    if (PERSONAL_API.test(path.basename(file))) continue;
-    let current = null;
-    for (const line of fs.readFileSync(file, "utf8").split("\n")) {
-      const head = /^export (?:async )?function (\w+)/.exec(line) ?? /^export const (\w+)\s*=/.exec(line);
-      if (head) current = head[1];
-      if (current && /apiClient\.(post|put|patch|delete)\b/.test(line)) names.add(current);
-    }
-  }
-  // Reads that go over POST (a preview, the AI) save nothing.
-  for (const name of ["previewTransactionImpact", "askCopiloto", "detectPortfolioTrendsWithAi", "evaluateClientWithAi", "summarizePortfolioWithAi", "simulateFinancialImpact", "sendChatMessage"]) names.delete(name);
-  return names;
-}
-const FOR_UI_WRITE = /^(?:create|update|delete|toggle|change|contribute|cancel|mark|move|setTransactionSettled)\w*ForUi$/;
-/** Files under `src/ui` (outside the data adapters, which the screens call) that call a write. */
-function writeCallers() {
-  const names = [...apiWriteNames()];
-  const pattern = new RegExp(`\\b(?:${names.join("|")}|[a-zA-Z]+ForUi)\\b`, "g");
-  const callers = [];
-  for (const file of walk(path.join(SRC, "ui"))) {
-    const rel = path.relative(path.join(SRC, "ui"), file).split(path.sep).join("/");
-    if (rel.startsWith("data/") || rel.startsWith("features/consultant/") || rel.startsWith("pages/consultant/")) continue;
-    const hits = (fs.readFileSync(file, "utf8").match(pattern) ?? []).filter((hit) => !hit.endsWith("ForUi") || FOR_UI_WRITE.test(hit));
-    if (hits.length) callers.push(rel);
-  }
-  return callers.sort();
-}
+const UI = path.join(SRC, "ui");
 
-const HIDDEN = "Perfil / onboarding: the client view hides it (SPEC section 3), nobody reaches it with a client chosen";
-const READS = "the write named here is a navigation, not a save; the real write is the surface listed with it";
-/** Where each file that calls a write shows the strip (surface ids above), or why it does not. */
-const WRITE_FILES = {
-  "features/accounts/useAccountsData.js": ["account-form", "account-deactivate-confirm", "account-transfer", "account-adjust-balance"],
-  "features/budgets/useBudgetsData.js": ["budget-new", "budget-edit"],
-  "features/cardHub/useCardHubData.js": ["card-add", "card-edit", "card-hub-pay-invoice", "card-notes"],
-  "features/cardTransactions/ledgerActions.js": ["ledger-categorize", "ledger-move-installment", "ledger-assistant"],
-  "features/creditCards/useCreditCardsData.js": ["card-add", "invoice-move-installment", "invoice-delete-item", "invoice-pay-controls"],
-  "features/dashboard/AdjustBudgetDialog.jsx": ["adjust-budget-desktop", "adjust-budget-mobile"],
-  "features/dashboard/AlertsDrawer.jsx": { exempt: READS },
-  "features/dashboard/useInvoicesOverview.js": { notCovered: "the invoices card pays with ONE click, with no window or form to carry a strip; the app's own banner (FE 2a) is the identification there" },
-  "features/goals/useGoalsData.js": ["goal-new", "goal-contribution"],
-  "features/invoiceDashboard/useInvoiceDashboardData.js": ["invoice-pay-controls", "invoice-unmark-paid"],
-  "features/invoiceDashboard/useInvoiceNote.js": ["card-notes"],
-  "features/monthlyPlan/useMonthlyPlanData.js": ["monthly-plan-edit"],
-  "features/novaTransacao/NovaTransacaoModal.jsx": ["transaction-desktop", "transaction-mobile", "recurrence-new"],
-  "features/onboarding/onboardingApi.js": { exempt: HIDDEN },
+const HIDDEN = "Perfil: the client view hides it (SPEC section 3), nobody reaches it with a client chosen";
+const ONE_CLICK = "one click, covered by the top band";
+/** Surfaces proven by another test file (it must contain the id). */
+const PROVEN_ELSEWHERE = { "card-commitments-move": "commitmentsMoveStrip.rtl.test.jsx" };
+
+/** Writes in ONE click, with no window or question: nowhere to put a strip (decision of R11, SPEC). */
+const ONE_CLICK_ACTIONS = [
+  { file: "pages/RecorrenciasPage.jsx", action: "pause / reactivate a recurrence" },
+  { file: "pages/TransacoesPage.jsx", action: "undo of the settle notice" },
+  { file: "features/dashboard/useOverviewAction.js", action: "Marcar como paga from the overview alert" },
+  { file: "features/dashboard/InvoicesCard.jsx", action: "Marcar como paga in the invoices card" },
+  { file: "pages/CardCommitmentsPage.jsx", action: "low-usage toggle of a commitment" },
+  { file: "features/settings/CategoriesTagsSettingsPanel.jsx", action: "delete category / delete tag / add tag in the list" },
+];
+
+const WRITERS = {
+  "features/dashboard/AdjustBudgetDialog.jsx": { strip: ["adjust-budget-desktop", "adjust-budget-mobile"] },
+  "features/novaTransacao/NovaTransacaoModal.jsx": { strip: ["transaction-desktop", "transaction-mobile", "recurrence-new"] },
   "features/organization/baseCurrencyChange/BaseCurrencyChangeDialog.jsx": { exempt: HIDDEN },
-  "features/organization/useOrganizationMembersData.js": { exempt: HIDDEN },
-  "features/recurringTransactions/useRecurringTransactionsData.js": ["recurrence-delete-confirm"],
-  "features/settings/CategoriesTagsSettingsPanel.jsx": ["category-new"],
-  "features/statementImport/ImportedStatements.jsx": ["statement-reconciliation-page"],
-  "features/tags/useNovaTransacaoDetailTags.js": ["transaction-desktop"],
-  "features/transactions/bulkMove/BulkMoveDialog.jsx": ["bulk-move-desktop", "bulk-move-mobile"],
-  "features/transactions/useTransactionsData.js": ["confirm-action-modal", "confirm-action-inline"],
-  "pages/AccountsPage.jsx": ["account-form", "account-deactivate-confirm"],
-  "pages/CardAllTransactionsPage.jsx": ["confirm-action-modal", "ledger-categorize"],
-  "pages/CardCommitmentsPage.jsx": { untested: "the move dialog of the commitments page is inside a page that needs a full commitments snapshot to open; the strip is in the file (checked below) but no test opens it" },
-  "pages/CardInvoiceReconciliationPage.jsx": ["card-invoice-reconciliation-page"],
-  "pages/CardInvoiceUndoPage.jsx": ["card-invoice-undo-page"],
-  "pages/CartoesPage.jsx": ["card-add", "invoice-move-installment", "invoice-delete-item"],
-  "pages/LifeProjectsPage.jsx": ["goal-new"],
-  "pages/OrcamentosPage.jsx": ["budget-new", "budget-edit"],
-  "pages/StatementImportUndoPage.jsx": ["statement-undo-page"],
-  "pages/StatementReconciliationPage.jsx": ["statement-reconciliation-page"],
+  "features/settings/CategoriesTagsSettingsPanel.jsx": { strip: ["category-new"] },
+  "features/statementImport/ImportedStatements.jsx": { strip: ["statement-reconciliation-page"] },
+  "features/transactions/bulkMove/BulkMoveDialog.jsx": { strip: ["bulk-move-desktop", "bulk-move-mobile"] },
+  "pages/AccountsPage.jsx": { strip: ["account-form", "account-deactivate-confirm", "account-transfer", "account-adjust-balance"] },
+  "pages/CardAllTransactionsPage.jsx": { strip: ["confirm-action-modal", "ledger-categorize", "ledger-move-installment", "ledger-assistant"] },
+  "pages/CardCommitmentsPage.jsx": { strip: ["card-commitments-move"] },
+  "pages/CardHubPage.jsx": { strip: ["card-notes", "card-edit", "card-add", "card-hub-pay-invoice"] },
+  "pages/CardInvoiceReconciliationPage.jsx": { strip: ["card-invoice-reconciliation-page"] },
+  "pages/CardInvoiceUndoPage.jsx": { strip: ["card-invoice-undo-page"] },
+  "pages/CartoesPage.jsx": { strip: ["card-add", "invoice-move-installment", "invoice-delete-item"] },
+  "pages/DashboardPage.jsx": { strip: ["adjust-budget-desktop"] },
+  "pages/InvoiceDashboardPage.jsx": { strip: ["invoice-pay-controls", "invoice-unmark-paid", "card-notes"] },
+  "pages/LifeProjectsPage.jsx": { strip: ["goal-new", "goal-contribution"] },
+  "pages/OrcamentosPage.jsx": { strip: ["budget-new", "budget-edit"] },
+  "pages/PlannedVsActualPage.jsx": { strip: ["monthly-plan-edit"] },
+  "pages/RecorrenciasPage.jsx": { strip: ["recurrence-delete-confirm"] },
+  "pages/StatementImportUndoPage.jsx": { strip: ["statement-undo-page"] },
+  "pages/StatementReconciliationPage.jsx": { strip: ["statement-reconciliation-page"] },
+  "pages/TransacoesPage.jsx": { strip: ["confirm-action-modal", "confirm-action-inline", "bulk-move-desktop"] },
 };
-/** Rows that show the strip without any test opening them (reported, not hidden). */
-const UNTESTED_FILES = ["pages/CardCommitmentsPage.jsx"];
+
+/** `.jsx` source without comments. */
+const code = (rel) => fs.readFileSync(path.join(UI, rel), "utf8").replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+/** The strip is really in the JSX: drawn here, or by a shell/dialog that always draws it, or by a shell given `writes`. */
+const drawsStrip = (rel) => /<(?:ClientAccountStrip|ReconciliationStrip|ModalShell|ConfirmDialog)[\s/>]/.test(code(rel))
+  || /<(?:BottomSheet|SideDrawer|HubDialog|LedgerModal)\s[^<]*?\bwrites\b/.test(code(rel));
+/** The shells themselves: the component that renders the strip for everybody who uses them. */
+const SHELLS = ["accounts/ModalShell.jsx", "components/BottomSheet.jsx", "components/SideDrawer.jsx", "cardHub/HubDialog.jsx", "cardTransactions/LedgerDialogs.jsx", "statementImport/ReconciliationFrame.jsx"]
+  .map((rel) => (rel.startsWith("components/") ? rel : `features/${rel}`));
 
 describe("R11 — the list of surfaces is complete", () => {
   const ids = new Set([...SURFACES, ...COMPONENTS].map((surface) => surface.id));
-
-  it("every file that calls a write of the API is accounted for", () => {
-    const callers = writeCallers();
-    const missing = callers.filter((file) => !(file in WRITE_FILES));
-    expect(missing, `files that save but are in no list (add a surface row, or say why not): ${missing.join(", ")}`).toEqual([]);
-    const stale = Object.keys(WRITE_FILES).filter((file) => !callers.includes(file));
-    expect(stale, "listed files that no longer call a write").toEqual([]);
+  const reach = () => writeReach(SRC, {
+    // Session, billing, profile and preferences are not the client's account (login and Perfil are out of the client view).
+    apiIgnored: /^(auth|admin|checkout|subscriptions|plans|invitations|whatsappConnections|userPreferences|notifications|accessEvents|loginResilience|testFixtures|consultant|chat|financialImpact)\.ts$/,
+    skipUi: (rel) => rel.startsWith("features/consultant/") || rel.startsWith("pages/consultant/"),
   });
 
-  it("every surface a file points to exists", () => {
-    for (const [file, entry] of Object.entries(WRITE_FILES)) {
-      if (!Array.isArray(entry)) continue;
-      for (const id of entry) expect(ids.has(id), `${file} -> ${id}`).toBe(true);
+  it("every file that can reach a write (through any hook or adapter) is in the table", () => {
+    const { reachers } = reach();
+    expect(reachers.length).toBeGreaterThan(15); // the discovery found the writers (not an empty scan)
+    const missing = reachers.filter((file) => !(file in WRITERS));
+    expect(missing, `files that can save but are in no table (give each a strip, an exempt reason or readonly): ${missing.join(", ")}`).toEqual([]);
+    const stale = Object.keys(WRITERS).filter((file) => !reachers.includes(file));
+    expect(stale, "table rows for files that no longer reach a write").toEqual([]);
+  });
+
+  it("the discovery follows hooks, adapters and re-exports", () => {
+    const { reachers, writers } = reach();
+    // RecorrenciasPage -> hook -> adapter (re-exported with `export *`) -> API.
+    expect(reachers).toContain("pages/RecorrenciasPage.jsx");
+    expect([...writers].some((key) => key.endsWith("useRecurringTransactionsData.js::useRecurringTransactionsData"))).toBe(true);
+  });
+
+  it("every row is well formed and every surface it names exists", () => {
+    for (const [file, row] of Object.entries(WRITERS)) {
+      expect(fs.existsSync(path.join(UI, file)), file).toBe(true);
+      expect(Object.keys(row)).toHaveLength(1);
+      if (row.strip) {
+        expect(row.strip.length, file).toBeGreaterThan(0);
+        for (const id of row.strip) expect(ids.has(id) || id in PROVEN_ELSEWHERE, `${file} -> ${id}`).toBe(true);
+      } else {
+        expect(String(row.exempt ?? row.readonly ?? "").length, `${file} needs a reason`).toBeGreaterThan(5);
+      }
+    }
+    for (const [id, proof] of Object.entries(PROVEN_ELSEWHERE)) {
+      expect(fs.readFileSync(path.join(path.dirname(fileURLToPath(import.meta.url)), proof), "utf8"), `${id} in ${proof}`).toContain(id);
     }
   });
 
-  const hasStrip = (rel) => /ClientAccountStrip|ReconciliationStrip|\bwrites\b/.test(fs.readFileSync(path.join(SRC, "ui", rel), "utf8"));
+  it("the one-click actions are listed, with the reason", () => {
+    for (const { file, action } of ONE_CLICK_ACTIONS) {
+      expect(fs.existsSync(path.join(UI, file)), `${file} (${action})`).toBe(true);
+    }
+    expect(ONE_CLICK).toBe("one click, covered by the top band");
+  });
 
-  it("every listed surface draws the strip itself or through a shell that does", () => {
+  it("every listed surface really draws the strip in JSX (itself, or through a shell that does)", () => {
     for (const surface of [...SURFACES, ...COMPONENTS]) {
-      expect(surface.files.some(hasStrip), `${surface.id}: none of ${surface.files.join(", ")} has the strip`).toBe(true);
+      expect(surface.files.some(drawsStrip), `${surface.id}: none of ${surface.files.join(", ")} draws the strip`).toBe(true);
     }
-    for (const rel of UNTESTED_FILES) expect(hasStrip(rel), `${rel} has no strip`).toBe(true);
+    for (const rel of SHELLS) {
+      expect(/<(?:ClientAccountStrip|ReconciliationStrip)[\s/>]/.test(code(rel)), `${rel} does not render the strip`).toBe(true);
+    }
+    // The pages that name a strip surface of their own (not a shared dialog) draw it themselves.
+    for (const [file, row] of Object.entries(WRITERS)) {
+      if (!row.strip) continue;
+      const own = [...SURFACES, ...COMPONENTS].filter((surface) => row.strip.includes(surface.id) && surface.files.includes(file));
+      for (const surface of own) expect(drawsStrip(file), `${file} (${surface.id})`).toBe(true);
+    }
+    expect(drawsStrip("pages/CardCommitmentsPage.jsx")).toBe(true);
   });
 });

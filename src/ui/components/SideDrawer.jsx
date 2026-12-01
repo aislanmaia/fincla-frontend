@@ -213,7 +213,7 @@ export function SideDrawer({
             </button>
           </div>
         )}
-        {writes ? <ClientAccountStrip kind={writes} isMobile={false} /> : null}
+        {writes ? <ClientAccountStrip kind={writes} /> : null}
         <div
           ref={bodyRef}
           data-testid={`${testId}-body`}
