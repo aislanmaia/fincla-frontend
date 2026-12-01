@@ -61,6 +61,14 @@ describe("<PeriodStats> — valor em dinheiro não quebra linha", () => {
     expect(limit(123456789.01)).toBeGreaterThan(limit(1234.5));
   });
 
+  it("celular sem container queries: tamanho fixo antes do ajustado e linhas empilhadas em @supports not", () => {
+    const { container } = render(<PeriodStats vm={vm({ isMobile: true })} />);
+    const css = container.querySelector("style").textContent;
+    expect(css.indexOf(".vg-stat-value{font-size:16px}")).toBeGreaterThanOrEqual(0);
+    expect(css.indexOf(".vg-stat-value{font-size:16px}")).toBeLessThan(css.indexOf("@supports (container-type:inline-size)"));
+    expect(css).toMatch(/@supports not \(container-type:inline-size\)\{[^@]*grid-template-columns:minmax\(0,1fr\)/);
+  });
+
   it("celular com duas moedas: sempre em linhas (limite alto) e as moedas não partem linha", () => {
     const split = [{ currency: "BRL", income: 4800, expenses: 100, result: 4700 }, { currency: "USD", income: 800, expenses: 20, result: 780 }];
     const { container } = render(<PeriodStats vm={vm({ isMobile: true, totalsKnown: false, periodMoney: { split } })} />);

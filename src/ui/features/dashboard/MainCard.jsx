@@ -111,15 +111,18 @@ function BalanceTotal({ vm, skeleton = false }) {
   // Celular: o número encolhe (até 20 px) só o que o maior valor pede, em vez de quebrar "R$" ou vazar do card.
   // cqw = largura do contêiner abaixo; moneyWidthEm estima a largura sem medir o DOM.
   const widestEm = Math.max(...list.map(({ currency, amount }) => moneyWidthEm(signed(amount, currency))));
-  const rowSize = isMobile ? `clamp(20px, calc(100cqw / ${widestEm.toFixed(3)}), ${rowSizePx}px)` : `${rowSizePx}px`;
+  const rowSize = `${rowSizePx}px`;
+  const balanceFit = `clamp(20px, calc(100cqw / ${widestEm.toFixed(3)}), ${rowSizePx}px)`;
   return (
-    <div data-testid="overview-balance-fit" style={{ display: "flex", flexDirection: "column", gap: 4, ...(isMobile ? { containerType: "inline-size" } : null) }}>
+    <div data-testid="overview-balance-fit" style={{ display: "flex", flexDirection: "column", gap: 4, ...(isMobile ? { containerType: "inline-size", "--vg-balance-px": `${rowSizePx}px`, "--vg-balance-fit": balanceFit } : null) }}>
+      {isMobile ? <style>{".vg-balance-row{font-size:var(--vg-balance-px)}@supports (container-type:inline-size){.vg-balance-row{font-size:var(--vg-balance-fit)}}"}</style> : null}
       {list.map(({ currency, amount }) => (
         <div
           key={currency}
           data-testid={`overview-balance-${currency}`}
+          className={isMobile ? "vg-balance-row" : undefined}
           // tokens-ok: valor herói, line-height 1 da prancha (52 / 40 px); não há papel em TYPE
-          style={{ ...MONEY, fontWeight: 600, fontSize: rowSize, lineHeight: 1, letterSpacing: "-0.03em", color: amount < 0 ? T.red : T.ink }}
+          style={{ ...MONEY, fontWeight: 600, ...(isMobile ? null : { fontSize: rowSize }), lineHeight: 1, letterSpacing: "-0.03em", color: amount < 0 ? T.red : T.ink }}
         >
           {signed(amount, currency)}
         </div>
@@ -298,13 +301,17 @@ const STATS_FONT_MIN = 13;
  * que encolhe só o que o maior valor pede (de 16 até 13 px). Se nem 13 px cabe, vira três linhas (rótulo à
  * esquerda, valor à direita). Tudo em CSS (container query): a largura do card não é lida em JS.
  */
-const STATS_CSS = (stackBelowPx) => `
-.vg-stat-value{font-size:var(--vg-stat-fit,${STATS_FONT_MAX}px)}
-@container vg-stats (max-width:${stackBelowPx}px){
+const STATS_STACKED = `
   .vg-stats-grid{grid-template-columns:minmax(0,1fr)!important;row-gap:8px!important}
   .vg-stat{flex-direction:row!important;align-items:baseline!important;justify-content:space-between!important;gap:${STATS_GAP}px!important}
-  .vg-stat-value{font-size:${STATS_FONT_MAX}px;text-align:right}
-}`;
+  .vg-stat-value{font-size:${STATS_FONT_MAX}px;text-align:right}`;
+// Sem container queries (iOS Safari < 16, Chrome < 105) o clamp com cqw seria inválido: o tamanho fixo vem
+// primeiro e só o navegador que entende o contêiner troca pelo ajustado; os demais ficam em linhas.
+const STATS_CSS = (stackBelowPx) => `
+.vg-stat-value{font-size:${STATS_FONT_MAX}px}
+@supports (container-type:inline-size){.vg-stat-value{font-size:var(--vg-stat-fit,${STATS_FONT_MAX}px)}}
+@supports not (container-type:inline-size){${STATS_STACKED}}
+@container vg-stats (max-width:${stackBelowPx}px){${STATS_STACKED}}`;
 
 /** Entrou · Saiu · Resultado do período — a única vez que aparecem na tela. */
 export function PeriodStats({ vm, skeleton = false, enter = false }) {
