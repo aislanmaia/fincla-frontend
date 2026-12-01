@@ -11,26 +11,26 @@ import { viewedClientStore } from "../viewedClientStore.js";
  * What `App` hands to the screens and to the drawer, and what of its own state survives a change of account.
  * The screens are doubles that record their props; the router, the session and the client view are real.
  */
-const seen = vi.hoisted(() => ({ props: {} }));
-const record = vi.hoisted(() => (name) => (props) => {
-  seen.props[name] = props;
+const seen = vi.hoisted(() => ({ props: {}, mounts: {}, view: null }));
+/** A double that records its props and which instance of it is mounted (a remount changes `instance`). */
+const recorder = vi.hoisted(() => (name, useState, useClientView) => (props) => {
+  const [instance] = useState(() => (seen.mounts[name] = (seen.mounts[name] ?? 0) + 1));
+  const view = useClientView();
+  seen.props[name] = { ...props, instance };
+  seen.view = () => view;
   return null;
 });
-vi.mock("../../../pages/AccountsPage.jsx", () => ({ AccountsPage: record("accounts") }));
-vi.mock("../../../pages/TransacoesPage.jsx", async () => {
+const double = vi.hoisted(() => (name) => async () => {
+  const { useState } = await import("react");
   const { useClientView } = await import("../clientViewContext.js");
-  return {
-    TransacoesPage: (props) => {
-      const view = useClientView();
-      seen.props.transactions = props;
-      seen.view = () => view;
-      return null;
-    },
-  };
+  return { [name.component]: recorder(name.key, useState, useClientView) };
 });
-vi.mock("../../../pages/InvoiceDashboardPage.jsx", () => ({ InvoiceDashboardPage: record("invoice") }));
-vi.mock("../../planning/PlanningHub.jsx", () => ({ PlanningHub: record("planning") }));
-vi.mock("../../novaTransacao/NovaTransacaoModal.jsx", () => ({ NovaTransacaoModal: record("modal") }));
+vi.mock("../../../pages/AccountsPage.jsx", double({ component: "AccountsPage", key: "accounts" }));
+vi.mock("../../../pages/TransacoesPage.jsx", double({ component: "TransacoesPage", key: "transactions" }));
+vi.mock("../../../pages/DashboardPage.jsx", double({ component: "DashboardPage", key: "dashboard" }));
+vi.mock("../../../pages/InvoiceDashboardPage.jsx", double({ component: "InvoiceDashboardPage", key: "invoice" }));
+vi.mock("../../planning/PlanningHub.jsx", double({ component: "PlanningHub", key: "planning" }));
+vi.mock("../../novaTransacao/NovaTransacaoModal.jsx", double({ component: "NovaTransacaoModal", key: "modal" }));
 /** The portfolio, standing in for the next task's buttons: switches the client inside the same `App`. */
 vi.mock("../../../pages/consultant/ConsultantClientsPage.jsx", async () => {
   const { useClientView } = await import("../clientViewContext.js");
@@ -46,6 +46,7 @@ vi.mock("../../../pages/consultant/ConsultantClientsPage.jsx", async () => {
 let server;
 beforeEach(() => {
   seen.props = {};
+  seen.mounts = {};
   window.localStorage.clear();
   window.sessionStorage.clear();
   viewedClientStore.clear();
@@ -152,6 +153,19 @@ describe("R8 — App state does not cross accounts", () => {
     await toBruno(app);
     await act(async () => { release(); await idle(); });
     expect(seen.props.modal.preConfig).toBeNull();
+  });
+
+  it("a direct switch from one client to another (no consultant route between) starts the screens and the drawer over", async () => {
+    viewing(CAMILA);
+    const app = await openApp("/dashboard");
+    await waitFor(() => expect(seen.props.dashboard?.organizationId).toBe(CAMILA));
+    const before = { page: seen.props.dashboard.instance, modal: seen.props.modal.instance };
+    await act(async () => { seen.view().enterClient({ organizationId: BRUNO, clientName: "Bruno Lima" }); });
+    await waitFor(() => expect(seen.props.dashboard.organizationId).toBe(BRUNO));
+    expect(app.path()).toBe("/dashboard");
+    expect(seen.props.dashboard.instance).not.toBe(before.page);
+    expect(seen.props.modal.instance).not.toBe(before.modal);
+    expect(seen.props.modal.organizationId).toBe(BRUNO);
   });
 
   it("leaving goes back to where the consultant came from, and only then the choice is cleared", async () => {
