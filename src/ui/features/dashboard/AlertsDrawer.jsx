@@ -43,7 +43,7 @@ export function LevelChip({ level }) {
 export function Headline({ alert, parts = null, fontSize = 14 }) {
   return (
     <span style={{ ...G, fontSize, color: T.ink }}>
-      {(parts ?? alertHeadline(alert)).map((part, i) => (part.bold ? <b key={i}>{part.text}</b> : <React.Fragment key={i}>{part.text}</React.Fragment>))}
+      {(parts ?? alertHeadline(alert)).map((part, i) => (part.bold ? <b key={i} style={{ whiteSpace: "nowrap" }}>{part.text}</b> : <React.Fragment key={i}>{part.text}</React.Fragment>))}
     </span>
   );
 }

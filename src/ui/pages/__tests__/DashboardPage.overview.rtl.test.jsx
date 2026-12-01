@@ -925,7 +925,7 @@ describe("card principal no celular: ordem e conteúdo da prancha (F-18, F-19)",
     expect(card()).toHaveStyle({ padding: "18px", gap: "10px" });
     expect(card().style.background).toContain("120% 120% at 0% 0%");
     const stats = screen.getByTestId("dashboard-headline-resultado");
-    expect(stats).toHaveStyle({ gap: "8px", paddingTop: "10px", borderTop: `1px solid ${T.grayLight}` });
+    expect(stats).toHaveStyle({ gap: "12px", paddingTop: "10px", borderTop: `1px solid ${T.grayLight}` });
     expect(screen.getByTestId("overview-income-track")).toHaveStyle({ height: "8px", marginTop: "4px" });
     expect(screen.getByTestId("overview-income-mark")).toHaveStyle({ height: "16px", top: "-4px" });
     expect(screen.getByTestId("overview-income-text")).toHaveStyle({ fontSize: "13px" });

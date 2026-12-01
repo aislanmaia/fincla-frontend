@@ -107,9 +107,13 @@ function BalanceTotal({ vm, skeleton = false }) {
   if (!list || list.length === 0) {
     return <div style={{ ...MONEY, fontWeight: 600, fontSize: size, lineHeight: 1, letterSpacing: "-0.03em", color: T.ink }}>{UNKNOWN_MONEY}</div>;
   }
-  const rowSize = list.length > 1 ? (isMobile ? "1.8rem" : "2.1rem") : size;
+  const rowSizePx = list.length > 1 ? (isMobile ? 28.8 : 33.6) : isMobile ? 40 : 52;
+  // Celular: o número encolhe (até 20 px) só o que o maior valor pede, em vez de quebrar "R$" ou vazar do card.
+  // cqw = largura do contêiner abaixo; moneyWidthEm estima a largura sem medir o DOM.
+  const widestEm = Math.max(...list.map(({ currency, amount }) => moneyWidthEm(signed(amount, currency))));
+  const rowSize = isMobile ? `clamp(20px, calc(100cqw / ${widestEm.toFixed(3)}), ${rowSizePx}px)` : `${rowSizePx}px`;
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+    <div data-testid="overview-balance-fit" style={{ display: "flex", flexDirection: "column", gap: 4, ...(isMobile ? { containerType: "inline-size" } : null) }}>
       {list.map(({ currency, amount }) => (
         <div
           key={currency}
@@ -143,7 +147,7 @@ function ProjectionLine({ projection, isMobile, placeholder = false }) {
   const tip = `O saldo é o dinheiro que está nas suas contas agora. A projeção desconta as compras no cartão que ainda vão sair da conta quando a fatura for paga (${wholeSigned(payTotal, currency)}).`;
   return (
     <div data-testid="overview-card-projection" style={{ ...G, ...(isMobile ? TYPE.support : TYPE.rowText), display: "flex", alignItems: "center", gap: SPACE[6], flexWrap: "wrap", color: T.inkMid }}>
-      <span>Projeção após pagar o cartão: <b data-testid="overview-card-projection-value" style={{ ...MONEY, color: amount < 0 ? T.red : T.ink }}>{wholeSigned(amount, currency)}</b></span>
+      <span>Projeção após pagar o cartão: <b data-testid="overview-card-projection-value" style={{ ...MONEY, whiteSpace: "nowrap", color: amount < 0 ? T.red : T.ink }}>{wholeSigned(amount, currency)}</b></span>
       <IncomeTip text={tip} size={isMobile ? 24 : 20} touch={isMobile} label="O que é a projeção após pagar o cartão" tipId="overview-projection-tip" />
     </div>
   );
@@ -267,6 +271,41 @@ function OpeningBalance({ vm, skeleton = false }) {
   );
 }
 
+/**
+ * Largura estimada (em em) de um valor em dinheiro na fonte do app (Geist, algarismos tabulares, peso 600).
+ * Medida no navegador: algarismo 0,62; "." e "," 0,23; espaço 0,25; "R$" 1,35. Soma sem medir o DOM, então
+ * funciona igual no jsdom e antes da primeira pintura. Folga de 5% para o que a estimativa não vê.
+ */
+export function moneyWidthEm(text) {
+  let em = 0;
+  for (const ch of String(text)) {
+    if (/\d/.test(ch)) em += 0.62;
+    else if (ch === "." || ch === ",") em += 0.23;
+    else if (/\s/.test(ch)) em += 0.25;
+    else if (ch === "$") em += 0.62;
+    else if (/[A-Za-z]/.test(ch)) em += 0.72;
+    else em += 0.6;
+  }
+  return em * 1.05;
+}
+
+const STATS_GAP = 12;
+const STATS_FONT_MAX = 16;
+const STATS_FONT_MIN = 13;
+
+/**
+ * Entrou · Saiu · Resultado no celular: três colunas iguais (a prancha), com UM tamanho de fonte para os três
+ * que encolhe só o que o maior valor pede (de 16 até 13 px). Se nem 13 px cabe, vira três linhas (rótulo à
+ * esquerda, valor à direita). Tudo em CSS (container query): a largura do card não é lida em JS.
+ */
+const STATS_CSS = (stackBelowPx) => `
+.vg-stat-value{font-size:var(--vg-stat-fit,${STATS_FONT_MAX}px)}
+@container vg-stats (max-width:${stackBelowPx}px){
+  .vg-stats-grid{grid-template-columns:minmax(0,1fr)!important;row-gap:8px!important}
+  .vg-stat{flex-direction:row!important;align-items:baseline!important;justify-content:space-between!important;gap:${STATS_GAP}px!important}
+  .vg-stat-value{font-size:${STATS_FONT_MAX}px;text-align:right}
+}`;
+
 /** Entrou · Saiu · Resultado do período — a única vez que aparecem na tela. */
 export function PeriodStats({ vm, skeleton = false, enter = false }) {
   const { isMobile, fmtAbs, fmtSgn, inc, exp, balance, totalsKnown, periodHasToday, periodInOneMonth, statementMonth, kpiPeriodPhrase, isPeriodWithoutActivity } = vm;
@@ -276,12 +315,49 @@ export function PeriodStats({ vm, skeleton = false, enter = false }) {
   const heading = vm.periodClosed && vm.closedName && vm.labelClosed ? vm.closedName : periodHasToday && periodInOneMonth ? `${monthLabel} até hoje` : kpiPeriodPhrase;
   const resultLabel = isMobile ? "Resultado" : periodInOneMonth ? "Resultado do mês" : "Resultado do período";
   const SKEL_VALUE = <SkelText sample="0.000,00" />;
+  const incText = totalsKnown ? fmtAbs(inc) : UNKNOWN_MONEY;
+  const expText = totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY;
+  const resText = !totalsKnown ? UNKNOWN_MONEY : balance === 0 ? fmtAbs(0) : fmtSgn(balance);
+  // Duas moedas lado a lado são longas demais para três colunas: o celular vai direto para linhas.
+  const mobileFit = isMobile && !split;
+  const widestEm = Math.max(moneyWidthEm(incText), moneyWidthEm(expText), moneyWidthEm(resText));
+  // cqw = largura do contêiner (a grade). Coluna = (largura - 2 vãos) / 3; fonte = coluna / largura em em.
+  const fitFont = `clamp(${STATS_FONT_MIN}px, calc((100cqw - ${2 * STATS_GAP}px) / 3 / ${widestEm.toFixed(3)}), ${STATS_FONT_MAX}px)`;
+  const stackBelowPx = Math.ceil(3 * widestEm * STATS_FONT_MIN + 2 * STATS_GAP);
   const stat = (label, value, color = T.ink, testId, wide = false) => (
-    <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? 2 : 4, minWidth: 0 }}>
+    <div className={mobileFit || (isMobile && split) ? "vg-stat" : undefined} style={{ display: "flex", flexDirection: "column", gap: isMobile ? 2 : 4, minWidth: 0 }}>
       <span style={{ ...G, fontSize: isMobile ? 12 : 13, color: T.inkLight }}>{label}</span>
-      {/* Dinheiro nunca parte linha: "R$" numa linha e o número na outra lê como dois valores.
-          No celular o número encolhe (16px, como na prancha) em vez de quebrar. */}
-      <span data-testid={skeleton ? undefined : testId} style={{ ...MONEY, fontSize: wide ? (isMobile ? 14 : 17) : isMobile ? 16 : 22, fontWeight: 600, color, whiteSpace: wide ? "normal" : "nowrap" }}>{skeleton ? SKEL_VALUE : value}</span>
+      {/* Dinheiro nunca parte linha: "R$" numa linha e o número na outra lê como dois valores, e nunca é cortado.
+          No celular o tamanho vem da grade (--vg-stat-fit, igual para os três) e, se não couber, vira linhas. */}
+      <span
+        className={isMobile ? "vg-stat-value" : undefined}
+        data-testid={skeleton ? undefined : testId}
+        style={{ ...MONEY, ...(isMobile ? null : { fontSize: wide ? 17 : 22 }), fontWeight: 600, color, whiteSpace: wide ? "normal" : "nowrap" }}
+      >
+        {skeleton ? SKEL_VALUE : value}
+      </span>
+    </div>
+  );
+  const grid = (
+    <div
+      data-testid="dashboard-headline-resultado"
+      className={[enter ? "fincla-data-in" : "", isMobile ? "vg-stats-grid" : ""].filter(Boolean).join(" ") || undefined}
+      style={{
+        display: "grid",
+        gridTemplateColumns: isMobile ? (split ? "minmax(0, 1fr)" : "repeat(3, minmax(0, 1fr))") : "repeat(3, minmax(0, 1fr))",
+        gap: isMobile ? (split ? "8px" : `${STATS_GAP}px`) : 12,
+        ...(isMobile ? { paddingTop: 10, borderTop: `1px solid ${T.grayLight}`, "--vg-stat-fit": mobileFit ? fitFont : `${STATS_FONT_MAX}px` } : null),
+      }}
+    >
+      {stat("Entrou", split ? <SideBySide items={split} format={(r) => fmtAbsIn(r.income, r.currency)} /> : incText, T.ink, "overview-entrou", Boolean(split))}
+      {stat("Saiu", split ? <SideBySide items={split} format={(r) => fmtAbsIn(r.expenses, r.currency)} /> : expText, T.ink, "overview-saiu", Boolean(split))}
+      {stat(
+        resultLabel,
+        split ? <SideBySide items={split} format={(r) => signed(r.result, r.currency)} /> : resText,
+        totalsKnown && balance < 0 ? T.red : T.ink,
+        "overview-resultado",
+        Boolean(split),
+      )}
     </div>
   );
   return (
@@ -291,18 +367,13 @@ export function PeriodStats({ vm, skeleton = false, enter = false }) {
         <div data-testid="overview-no-activity" style={{ ...G, fontSize: 14, lineHeight: 1.5, color: T.inkLight }}>
           {vm.periodClosed ? "Nenhum lançamento neste período." : "Ainda sem lançamentos neste período. Entradas e saídas aparecem aqui assim que você registrar."}
         </div>
-      ) : (
-        <div data-testid="dashboard-headline-resultado" className={enter ? "fincla-data-in" : undefined} style={{ display: "grid", gridTemplateColumns: isMobile ? "repeat(3, auto)" : "repeat(3, minmax(0, 1fr))", justifyContent: isMobile ? "space-between" : undefined, gap: isMobile ? 8 : 12, ...(isMobile ? { paddingTop: 10, borderTop: `1px solid ${T.grayLight}` } : null) }}>
-          {stat("Entrou", split ? <SideBySide items={split} format={(r) => fmtAbsIn(r.income, r.currency)} /> : totalsKnown ? fmtAbs(inc) : UNKNOWN_MONEY, T.ink, "overview-entrou", Boolean(split))}
-          {stat("Saiu", split ? <SideBySide items={split} format={(r) => fmtAbsIn(r.expenses, r.currency)} /> : totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY, T.ink, "overview-saiu", Boolean(split))}
-          {stat(
-            resultLabel,
-            split ? <SideBySide items={split} format={(r) => signed(r.result, r.currency)} /> : !totalsKnown ? UNKNOWN_MONEY : balance === 0 ? fmtAbs(0) : fmtSgn(balance),
-            totalsKnown && balance < 0 ? T.red : T.ink,
-            "overview-resultado",
-            Boolean(split),
-          )}
+      ) : isMobile ? (
+        <div data-testid="dashboard-headline-fit" style={{ containerType: "inline-size", containerName: "vg-stats" }}>
+          <style>{STATS_CSS(split ? 100000 : stackBelowPx)}</style>
+          {grid}
         </div>
+      ) : (
+        grid
       )}
       {split && !isPeriodWithoutActivity ? (
         <ConversionReceipt
