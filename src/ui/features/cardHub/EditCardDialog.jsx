@@ -88,7 +88,7 @@ export function EditCardDialog({ card, organizationId, isMobile, onSave, onCance
     <input value={value} onChange={(event) => setValue(event.target.value)} style={field} {...extra} />
   </label>;
 
-  return <HubDialog title="Editar cartão" isMobile={isMobile} onClose={onClose} footer={
+  return <HubDialog writes title="Editar cartão" isMobile={isMobile} onClose={onClose} footer={
     <div style={{ padding: "14px 20px", borderTop: `1px solid ${T.border}`, display: "flex", justifyContent: "flex-end", gap: 8 }}>
       <button type="button" onClick={onClose} disabled={saving} style={{ ...field, width: "auto", cursor: "pointer" }}>Cancelar</button>
       <button type="submit" form={formId} disabled={!canSave || saving}

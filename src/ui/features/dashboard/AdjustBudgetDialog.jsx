@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { T } from "../../tokens";
 import { G } from "../../typography";
 import { BottomSheet } from "../../components/BottomSheet.jsx";
+import { ClientAccountStrip } from "../clientView/ClientAccountStrip.jsx";
 import { deleteBudgetMonthLimit, notifyBudgetsChanged, setBudgetMonthLimit, updateBudget } from "../../../api/budgets";
 import { parseBudgetAmountInput } from "../../data/budgetsAdapter.js";
 import { currencyInfo } from "../../money/currencyRegistry.js";
@@ -167,7 +168,7 @@ export function AdjustBudgetDialog({ alert, budget, organizationId, asOfDate, is
       </button>
     );
     return (
-      <BottomSheet title={title} closeLabel="Fechar" testIdPrefix="adjust-sheet" trapFocus native sheetHeight="62dvh" dismissible={!saving} onClose={onClose}>
+      <BottomSheet title={title} closeLabel="Fechar" testIdPrefix="adjust-sheet" writes="change" trapFocus native sheetHeight="62dvh" dismissible={!saving} onClose={onClose}>
         <div style={{ display: "flex", flexDirection: "column", gap: 12, flex: 1, minHeight: 0 }}>
           <span style={{ ...G, marginTop: 0, fontSize: 13, color: T.inkLight, textAlign: "center" }}>{hoje} · gasto em {month}: {moneyRound(b.spent)}</span>
           {field}
@@ -195,6 +196,7 @@ export function AdjustBudgetDialog({ alert, budget, organizationId, asOfDate, is
       <h2 style={{ ...G, margin: 0, fontSize: 20, fontWeight: 700, color: T.ink }}>{title}</h2>
       <span style={{ ...G, fontSize: 13, color: T.inkLight }}>{hoje} · gasto em {month}: {moneyRound(b.spent)}</span>
     </div>
+    <ClientAccountStrip isMobile={false} style={{ width: "auto", margin: "0 -28px" }} />
     {field}
     {pills}
     <fieldset style={{ margin: 0, padding: 0, border: 0, display: "flex", flexDirection: "column", gap: 8 }}>

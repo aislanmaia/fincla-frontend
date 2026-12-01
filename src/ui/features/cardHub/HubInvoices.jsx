@@ -1,3 +1,4 @@
+import { ClientAccountStrip } from "../clientView/ClientAccountStrip.jsx";
 import { useLayoutEffect, useRef, useState } from "react";
 import { T } from "../../tokens";
 import { Btn, Card, ProgBar } from "../../components/primitives.jsx";
@@ -110,6 +111,7 @@ export function HubInvoices({ invoices, currentKey, cardId, currency, isMobile, 
         </div>}
         {current.itemsCount > 0 && <span style={{ ...G, ...NUM, fontSize: 11, color: T.inkMid }}>{plural(current.itemsCount, "lançamento", "lançamentos")}{current.topCategory ? ` · maior categoria: ${current.topCategory}` : ""}</span>}
         {payable && <>
+          <ClientAccountStrip style={{ borderRadius: 8, border: `1px solid ${T.purpleBorder}`, padding: "0 12px", position: "static" }} />
           <div style={{ ...G, display: "flex", alignItems: "center", gap: 8, fontSize: 11, color: T.inkMid }}>
             <span>Paga em</span>
             <div style={{ width: isMobile ? 164 : 156, maxWidth: "100%" }}>

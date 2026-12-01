@@ -78,7 +78,7 @@ import { statementImportUndoPath, statementReconciliationPath } from "../routing
 import { cardInvoiceReconciliationPath } from "../routing/cardInvoiceImportRoute.js";
 import { invoiceDraftInProgressOf } from "../../api/cardInvoiceImports";
 import { ErrorNote, ImportUndoneCard } from "../features/statementImport/StatementImportNotes.jsx";
-import { EmptyStep, RAIL_WIDTH, StepRail, StickyTop } from "../features/statementImport/ReconciliationFrame.jsx";
+import { EmptyStep, RAIL_WIDTH, ReconciliationStrip, StepRail, StickyTop } from "../features/statementImport/ReconciliationFrame.jsx";
 import {
   DiscardDraftControl,
   ImportedStatementsList,
@@ -1231,6 +1231,7 @@ export function StatementReconciliationPage({ organizationId, isMobile = false, 
   return (
     <TouchTargets on={isMobile}>
       <div data-testid="statement-reconciliation-page" style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column" }}>
+        <ReconciliationStrip />
         {importId ? (
           <DraftView
             key={importId}

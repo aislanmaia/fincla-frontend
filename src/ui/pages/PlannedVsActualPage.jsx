@@ -1,3 +1,4 @@
+import { ClientAccountStrip } from "../features/clientView/ClientAccountStrip.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import { T } from "../tokens";
 import { G, NUM } from "../typography";
@@ -167,6 +168,7 @@ export function PlannedVsActualPage({ organizationId = null, dataMode = "live", 
 
       {data ? (
         <>
+          {editing ? <ClientAccountStrip style={{ position: "static", marginTop: 14, borderRadius: 8, border: `1px solid ${T.purpleBorder}`, padding: "0 12px" }} /> : null}
           {editing ? (
             <Card style={{ marginTop: 14, padding: 16, display: "flex", gap: 16, flexWrap: "wrap" }}>
               <label style={{ flex: 1, minWidth: 160 }}><span style={cap}>Receita planejada</span><input style={{ ...inputStyle, marginTop: 5 }} value={form.planned_income} onChange={(e) => setForm((f) => ({ ...f, planned_income: e.target.value }))} placeholder={fmt(data.actual_income)} inputMode="decimal" /></label>

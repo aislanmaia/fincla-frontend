@@ -1,6 +1,7 @@
 import React from "react";
 import { T } from "../../tokens";
 import { G, S } from "../../typography";
+import { ClientAccountStrip } from "../clientView/ClientAccountStrip.jsx";
 
 /** Overlay + card centrado (modal no desktop, quase full-width no mobile). */
 export function ModalShell({ titleSans, titleSerif, onClose, children, footer, onBackdropClick = onClose, maxWidth = 460 }) {
@@ -57,6 +58,7 @@ export function ModalShell({ titleSans, titleSerif, onClose, children, footer, o
             ✕
           </button>
         </div>
+        <ClientAccountStrip />
         <div style={{ padding: "6px 20px 18px", overflowY: "auto" }}>{children}</div>
         <div style={{ display: "flex", justifyContent: "flex-end", gap: 9, padding: "14px 20px", borderTop: `1px solid ${T.border}` }}>
           {footer}

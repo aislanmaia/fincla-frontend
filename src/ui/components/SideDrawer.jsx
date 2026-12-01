@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { ClientAccountStrip } from "../features/clientView/ClientAccountStrip.jsx";
 import { createPortal } from "react-dom";
 import { X } from "lucide-react";
 
@@ -57,6 +58,8 @@ export function SideDrawer({
   subtitle = null,
   hideHeader = false,
   exitAnimation = true,
+  /** `"entry"` | `"change"`: a janela GRAVA; na visão do cliente mostra a faixa de identificação (R11). */
+  writes = null,
   children,
 }) {
   const panelRef = useRef(null);
@@ -210,6 +213,7 @@ export function SideDrawer({
             </button>
           </div>
         )}
+        {writes ? <ClientAccountStrip kind={writes} isMobile={false} /> : null}
         <div
           ref={bodyRef}
           data-testid={`${testId}-body`}

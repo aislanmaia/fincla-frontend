@@ -4,12 +4,13 @@ import { X } from "lucide-react";
 
 import { T } from "../../tokens";
 import { G } from "../../typography";
+import { ClientAccountStrip } from "../clientView/ClientAccountStrip.jsx";
 
 /**
  * Diálogo do Hub: bottom sheet no mobile, janela centralizada no desktop.
  * Mesma casca para anotações, todas as faturas e insights.
  */
-export function HubDialog({ title, isMobile, onClose, children, footer = null, width = 460 }) {
+export function HubDialog({ title, isMobile, onClose, children, footer = null, width = 460, writes = false }) {
   const panelRef = useRef(null);
 
   useEffect(() => {
@@ -29,6 +30,7 @@ export function HubDialog({ title, isMobile, onClose, children, footer = null, w
           <X size={14} color={T.inkMid} />
         </button>
       </div>
+      {writes ? <ClientAccountStrip isMobile={isMobile} /> : null}
       <div className="fincla-scroll" style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden" }}>{children}</div>
       {footer}
     </>

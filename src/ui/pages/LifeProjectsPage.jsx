@@ -1,3 +1,4 @@
+import { ClientAccountStrip } from "../features/clientView/ClientAccountStrip.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { X } from "lucide-react";
@@ -450,6 +451,7 @@ function ProjectFormModal({ editing, form, setF, onClose, onSubmit, isSaving, cu
           <PageTitle sans={editing ? "Editar" : "Novo"} serif="projeto" />
           <button onClick={onClose} aria-label="Fechar" style={{ border: "none", background: "none", cursor: "pointer", color: T.inkLight }}><X size={18} /></button>
         </div>
+        <ClientAccountStrip isMobile={false} style={{ width: "auto", margin: "0 -20px 14px" }} />
 
         <Field label="Nome"><input style={inputStyle} value={form.nome} onChange={(e) => setF("nome", e.target.value)} placeholder="ex: Reserva de emergência" /></Field>
 
