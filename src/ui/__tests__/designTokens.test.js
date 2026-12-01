@@ -96,6 +96,9 @@ describe("T: cores e sombras novas da Visão Geral", () => {
       panel: "0 12px 32px rgba(15,15,13,0.14)",
       // véu atrás de gaveta, folha e modal (E13)
       scrim: "rgba(15,15,13,0.35)",
+      // visão do cliente (spec "Consultor no painel do cliente", seção 2)
+      purpleDark: "#5B21B6",
+      purpleBorder: "#DDD6FE",
     });
   });
 });

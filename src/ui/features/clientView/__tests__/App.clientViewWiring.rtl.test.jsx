@@ -1,0 +1,168 @@
+// @vitest-environment jsdom
+import { act, cleanup, screen, waitFor } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { BRUNO, CAMILA, CARD_ID, PERSONAL, createFakeServer, openApp, setWidth, viewing } from "./appClientViewHarness.jsx";
+import { viewedClientStore } from "../viewedClientStore.js";
+
+/**
+ * What `App` hands to the screens and to the drawer, and what of its own state survives a change of account.
+ * The screens are doubles that record their props; the router, the session and the client view are real.
+ */
+const seen = vi.hoisted(() => ({ props: {} }));
+const record = vi.hoisted(() => (name) => (props) => {
+  seen.props[name] = props;
+  return null;
+});
+vi.mock("../../../pages/AccountsPage.jsx", () => ({ AccountsPage: record("accounts") }));
+vi.mock("../../../pages/TransacoesPage.jsx", async () => {
+  const { useClientView } = await import("../clientViewContext.js");
+  return {
+    TransacoesPage: (props) => {
+      const view = useClientView();
+      seen.props.transactions = props;
+      seen.view = () => view;
+      return null;
+    },
+  };
+});
+vi.mock("../../../pages/InvoiceDashboardPage.jsx", () => ({ InvoiceDashboardPage: record("invoice") }));
+vi.mock("../../planning/PlanningHub.jsx", () => ({ PlanningHub: record("planning") }));
+vi.mock("../../novaTransacao/NovaTransacaoModal.jsx", () => ({ NovaTransacaoModal: record("modal") }));
+/** The portfolio, standing in for the next task's buttons: switches the client inside the same `App`. */
+vi.mock("../../../pages/consultant/ConsultantClientsPage.jsx", async () => {
+  const { useClientView } = await import("../clientViewContext.js");
+  const { BRUNO: id } = await import("./clientViewIds.js");
+  return {
+    ConsultantClientsPage: () => {
+      const view = useClientView();
+      return <button type="button" onClick={() => view.enterClient({ organizationId: id, clientName: "Bruno Lima", origin: "report" })}>enter Bruno</button>;
+    },
+  };
+});
+
+let server;
+beforeEach(() => {
+  seen.props = {};
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+  viewedClientStore.clear();
+  setWidth(1280);
+  server = createFakeServer();
+});
+afterEach(cleanup);
+
+const idle = (ms = 100) => act(() => new Promise((resolve) => setTimeout(resolve, ms)));
+const invoicePath = `/cards/${CARD_ID}/invoices/2026/11`;
+
+describe("R5 — who reconciles", () => {
+  async function reconcileHandlers(app) {
+    await app.go("/accounts");
+    await waitFor(() => expect(seen.props.accounts?.organizationId).toBeTruthy());
+    await app.go("/transactions");
+    await waitFor(() => expect(seen.props.transactions?.organizationId).toBeTruthy());
+    await app.go(invoicePath);
+    await waitFor(() => expect(seen.props.invoice?.organizationId).toBeTruthy());
+    const { accounts, transactions, invoice } = seen.props;
+    return [accounts.onImportStatement, accounts.onContinueReconciliation, transactions.onReconcileStatement, invoice.onReconcileInvoice];
+  }
+
+  it("the consultant, in the client view", async () => {
+    viewing(CAMILA);
+    const handlers = await reconcileHandlers(await openApp("/accounts"));
+    expect(handlers.map((h) => typeof h)).toEqual(["function", "function", "function", "function"]);
+  });
+
+  it("the owner, in the personal account", async () => {
+    const handlers = await reconcileHandlers(await openApp("/accounts"));
+    expect(handlers.map((h) => typeof h)).toEqual(["function", "function", "function", "function"]);
+  });
+
+  it("a member still does not", async () => {
+    server.memberships = [[PERSONAL, "member"]];
+    const handlers = await reconcileHandlers(await openApp("/accounts"));
+    expect(handlers).toEqual([null, null, null, null]);
+  });
+});
+
+describe("R1, R10 — every consumer gets the account on screen", () => {
+  it("screens and drawer receive the client's organization", async () => {
+    viewing(CAMILA);
+    const app = await openApp("/accounts");
+    await waitFor(() => expect(seen.props.accounts.organizationId).toBe(CAMILA));
+    await app.go("/transactions");
+    await app.go(invoicePath);
+    await app.go("/planning/capacity");
+    expect(["accounts", "transactions", "invoice", "planning", "modal"].map((n) => seen.props[n].organizationId)).toEqual(Array(5).fill(CAMILA));
+    expect(seen.props.modal.open).toBe(false);
+  });
+});
+
+describe("R8 — App state does not cross accounts", () => {
+  async function toBruno(app) {
+    await app.go("/consultant/clients");
+    await userEvent.setup().click(await screen.findByText("enter Bruno"));
+    await waitFor(() => expect(app.path()).toBe("/dashboard"));
+    await app.go("/transactions");
+    await waitFor(() => expect(seen.props.transactions?.organizationId).toBe(BRUNO));
+  }
+
+  it("the account filter, the drawer pre-fill and the simulation of one client are gone in the next", async () => {
+    viewing(CAMILA);
+    const app = await openApp("/transactions");
+    await waitFor(() => expect(seen.props.transactions?.organizationId).toBe(CAMILA));
+    await app.go("/planning/simulator");
+    await act(async () => { seen.props.planning.simulation.setCenarios([{ id: 1, nome: "Carro da Camila", items: [] }]); });
+    expect(seen.props.planning.simulation.cenarios).toHaveLength(1);
+    await app.go("/transactions");
+    const lateScope = seen.props.transactions.onAccountScopeChange;
+    await act(async () => { lateScope("conta-da-camila"); });
+    await act(async () => { seen.props.transactions.onNewTx(); });
+    await waitFor(() => expect(seen.props.modal.preConfig).toEqual({ accountId: "conta-da-camila" }));
+
+    await toBruno(app);
+    expect(seen.props.modal.preConfig).toBeNull();
+    // The account filter of the previous client, even reported late, does not pre-fill this one's entry.
+    await act(async () => { lateScope("conta-da-camila"); });
+    await act(async () => { seen.props.transactions.onNewTx(); });
+    await waitFor(() => expect(seen.props.modal.open).toBe(true));
+    expect(seen.props.modal.preConfig?.accountId).toBeUndefined();
+    await app.go("/planning/simulator");
+    expect(seen.props.planning.simulation.cenarios).toEqual([]);
+  });
+
+  it("a late answer that would fill the drawer (the purchase of a refund) is discarded", async () => {
+    let release;
+    const slow = new Promise((resolve) => { release = resolve; });
+    server.override = async (r) => {
+      if (r.url !== "/transactions/77") return undefined;
+      await slow;
+      return { data: { id: 77, type: "expense", description: "Compra da Camila", value: { amount: "10.00", currency: "BRL" }, payment_method: "pix", date: "2026-11-01T12:00:00", tags: [] } };
+    };
+    viewing(CAMILA);
+    const app = await openApp("/transactions");
+    await waitFor(() => expect(seen.props.transactions?.organizationId).toBe(CAMILA));
+    await act(async () => {
+      seen.props.transactions.onEditTx({ id: 78, type: "refund", refundOfTransactionId: 77, desc: "Estorno", val: 10, date: "01/11/2026" });
+    });
+    await waitFor(() => expect(server.requests.some((r) => r.url === "/transactions/77")).toBe(true));
+
+    await toBruno(app);
+    await act(async () => { release(); await idle(); });
+    expect(seen.props.modal.preConfig).toBeNull();
+  });
+
+  it("leaving goes back to where the consultant came from, and only then the choice is cleared", async () => {
+    viewing(CAMILA);
+    const app = await openApp("/transactions");
+    await toBruno(app);
+    // `useClientView()` as the banner will use it, read from what `App` publishes.
+    const view = seen.view();
+    expect(view.origin).toBe("report");
+    await act(async () => { view.leaveClient(); });
+    await waitFor(() => expect(app.path()).toBe(`/consultant/clients/${BRUNO}`));
+    await waitFor(() => expect(window.sessionStorage.getItem("fincla_viewed_client")).toBeNull());
+  });
+});

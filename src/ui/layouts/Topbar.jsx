@@ -57,7 +57,7 @@ function NotificationsBell() {
 }
 
 /** Topo do computador. No celular o topo é o `MobileTopBar`. */
-export function Topbar({ onNew, onNav, page: _page, user }) {
+export function Topbar({ onNew, onNav, page: _page, user, newDisabled = false }) {
   const [cmdOpen, setCmdOpen] = useState(false);
   const [cmdQ, setCmdQ] = useState("");
   const cmdRef = useRef(null);
@@ -86,7 +86,7 @@ export function Topbar({ onNew, onNav, page: _page, user }) {
     { group: "Navegar", icon: "📋", label: "Orçamentos", action: () => { onNav && onNav("budgets"); setCmdOpen(false); } },
     { group: "Navegar", icon: "🔄", label: "Recorrências", action: () => { onNav && onNav("recurring"); setCmdOpen(false); } },
     { group: "Navegar", icon: "⚙️", label: "Configurações", action: () => { onNav && onNav("profile"); setCmdOpen(false); } },
-    { group: "Ação", icon: "✚", label: "Nova transação", action: () => { onNew && onNew(); setCmdOpen(false); } },
+    { group: "Ação", icon: "✚", label: "Nova transação", action: () => { if (!newDisabled) onNew?.(); setCmdOpen(false); } },
   ];
   const filtered = cmdQ.trim()
     ? CMD_ITEMS.filter((i) => i.label.toLowerCase().includes(cmdQ.toLowerCase()))
@@ -158,6 +158,7 @@ export function Topbar({ onNew, onNav, page: _page, user }) {
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <button
             onClick={onNew}
+            disabled={newDisabled}
             style={{
               ...G,
               display: "flex",
@@ -170,10 +171,11 @@ export function Topbar({ onNew, onNav, page: _page, user }) {
               padding: "9px 16px",
               fontSize: 13,
               fontWeight: 700,
-              cursor: "pointer",
+              cursor: newDisabled ? "default" : "pointer",
+              opacity: newDisabled ? 0.55 : 1,
             }}
-            onMouseEnter={(e) => (e.currentTarget.style.opacity = "0.88")}
-            onMouseLeave={(e) => (e.currentTarget.style.opacity = "1")}
+            onMouseEnter={(e) => { if (!newDisabled) e.currentTarget.style.opacity = "0.88"; }}
+            onMouseLeave={(e) => { if (!newDisabled) e.currentTarget.style.opacity = "1"; }}
           >
             <Plus size={13} strokeWidth={2.5} /> Nova transação
           </button>

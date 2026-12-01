@@ -9,6 +9,7 @@ import {
   isSafeError,
   sanitizeUnknownErrorMessage,
 } from './apiError';
+import { ACCESS_DENIED_EVENT } from './accessEvents';
 import { API_CONFIG } from './config';
 
 const apiClient = axios.create({
@@ -98,6 +99,10 @@ apiClient.interceptors.response.use(
       localStorage.removeItem('auth_token');
       window.dispatchEvent(new CustomEvent('fincla:auth-expired'));
       return Promise.reject(error);
+    }
+
+    if (error.response?.status === 403 && typeof window !== 'undefined') {
+      window.dispatchEvent(new CustomEvent(ACCESS_DENIED_EVENT));
     }
 
     if (isSafeToRetry(error)) {

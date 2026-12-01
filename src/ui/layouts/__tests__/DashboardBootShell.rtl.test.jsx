@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DashboardBootShell } from "../DashboardBootShell.jsx";
 import { FirstStepsSlot } from "../../features/onboarding/FirstStepsSlot.jsx";
 import { widthBucket, writeHeight, writeShape } from "../../features/dashboard/dashboardShape.js";
+import { viewedClientStore } from "../../features/clientView/viewedClientStore.js";
 
 vi.mock("recharts", () => ({
   ResponsiveContainer: ({ children }) => <div>{children}</div>,
@@ -97,5 +98,27 @@ describe("casca da sessão na Visão Geral", () => {
       render(<DashboardBootShell isMobile={false} />);
       expect(screen.queryByTestId("first-steps-reserve")).toBeNull();
     });
+  });
+});
+
+describe("casca da sessão ao recarregar na visão do cliente", () => {
+  beforeEach(() => localStorage.clear());
+  afterEach(() => viewedClientStore.clear());
+
+  it.each([[false], [true]])("nada se lança (celular: %s) e não há 'Primeiros passos' da conta pessoal", (isMobile) => {
+    viewedClientStore.write({ organizationId: "org-cliente", clientName: "Camila" });
+    localStorage.setItem("fincla_active_org_id", "org-fs");
+    for (const org of ["org-fs", "org-cliente"]) {
+      writeShape(org, { hasFirstSteps: true });
+      writeHeight(org, `first-steps:${widthBucket()}`, 66);
+    }
+    render(<DashboardBootShell isMobile={isMobile} />);
+    expect(screen.getByRole("button", { name: /Nova transação/ }).disabled).toBe(true);
+    expect(screen.queryByTestId("first-steps-reserve")).toBeNull();
+  });
+
+  it("sem cliente escolhido o botão continua como antes", () => {
+    render(<DashboardBootShell isMobile={false} />);
+    expect(screen.getByRole("button", { name: /Nova transação/ }).disabled).toBe(false);
   });
 });

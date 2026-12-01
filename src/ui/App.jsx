@@ -1,6 +1,6 @@
 import { SponsoredAccessPage } from "./pages/SponsoredAccessPage.jsx";
 import { buildTxModalPreConfig } from "./features/novaTransacao/buildTxModalPreConfig.js";
-import { useCallback, useEffect, useLayoutEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { SlidersHorizontal } from "lucide-react";
 import { Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
@@ -100,8 +100,16 @@ import { cardInvoiceReconciliationPath } from "./routing/cardInvoiceImportRoute.
 import { resolveDataMode } from "./dataMode.js";
 import { nextDuplicateLabel } from "./features/transactions/duplicateLabel.js";
 import { ensureCurrencyRegistry } from "./money/useCurrencyRegistry.js";
+import { ClientViewContext } from "./features/clientView/clientViewContext.js";
+import { useClientViewState } from "./features/clientView/useClientViewState.js";
+import { useScopedState } from "./features/clientView/useScopedState.js";
+import { canReconcile, isConsultantPath } from "./features/clientView/viewedAccount.js";
 
 /* ─── APP ────────────────────────────────────────────────── */
+
+/** Na visão do cliente não existe "semente" do onboarding (ela é da conta pessoal). */
+const NO_SEEDS = [];
+const NO_PAGES = Object.freeze({});
 
 /** "yyyy-mm-dd" de hoje, no fuso local. */
 function todayIsoDate() {
@@ -127,7 +135,17 @@ export default function App() {
     }),
   });
   useFinclaDocumentTitle(pathname);
+  // A conta EM EXIBIÇÃO (a do cliente escolhido nesta aba, senão a pessoal): a única fonte de organização, papel e
+  // renda para as telas, o drawer de lançamento e os primeiros passos.
+  const account = useClientViewState({ session, pathname, navigate });
+  const { isClientView, scopeKey } = account;
+  /** Cliente escolhido e ainda não aberto (ou com erro, ou sem acesso): nada grava. */
+  const writeBlocked = isClientView && account.status !== "ready";
+  const viewedClientRef = useRef(null);
+  viewedClientRef.current = session.viewedClient ?? null;
   useEffect(() => {
+    // Na visão do cliente a "casa" pessoal não muda (voltar ao painel do consultor já é ter saído dela).
+    if (viewedClientRef.current && !isConsultantPath(pathname)) return;
     try {
       if (pathname.startsWith("/dashboard")) window.localStorage.setItem("fincla_last_home", "dashboard");
       else if (pathname.startsWith("/consultant")) window.localStorage.setItem("fincla_last_home", "consultant");
@@ -142,8 +160,9 @@ export default function App() {
   }, [pathname]);
 
   // shared simulation state — empty by default (API-driven); mock only when VITE_ENABLE_UI_MOCKS
-  const [cenarios,   setCenarios]  = useState(mockDataEnabled ? SIM_CENARIOS_INIT : []);
-  const [cenarioId,  setCenarioId] = useState(mockDataEnabled ? SIM_CENARIOS_INIT[0].id : null);
+  // Presos à conta em exibição: cenários montados para um cliente não aparecem em outra conta.
+  const [cenarios,   setCenarios]  = useScopedState(scopeKey, mockDataEnabled ? SIM_CENARIOS_INIT : []);
+  const [cenarioId,  setCenarioId] = useScopedState(scopeKey, mockDataEnabled ? SIM_CENARIOS_INIT[0].id : null);
   const [panelOpen,          setPanelOpen]          = useState(false);
   /** Legado: botão fixo (Sliders, canto superior direito) que alterna `StatePanelV4`. `true` para reexibir na UI. */
   const showLegacyStatePanelFloatButton = false;
@@ -154,8 +173,9 @@ export default function App() {
   const [onboardingError, setOnboardingError] = useState("");
   const [extraRecs,         setExtraRecs]          = useState([]); // recorrências semeadas pelo onboarding
   const [extraCards,        setExtraCards]         = useState([]); // cartões semeados pelo onboarding
+  const shownExtraRecs = isClientView ? NO_SEEDS : extraRecs;
   // Synthetic transactions derived from seeded recorrências (shown in Transações when empty)
-  const extraTx = extraRecs.map((r, i) => ({
+  const extraTx = shownExtraRecs.map((r, i) => ({
     id: `onb-tx-${i+1}`,
     desc: r.desc,
     cat: r.cat,
@@ -242,20 +262,9 @@ export default function App() {
 
   const moodKey  = useMemo(() => calcMood(day, budgetPct, freePct), [day, budgetPct, freePct]);
   const stateCtrl= { day, budgetPct, freePct, mounted, isMobile };
-  const activeOrganization = useMemo(
-    () =>
-      session.organizations.find(
-        (item) => item.organization.id === session.activeOrgId,
-      )?.organization ?? null,
-    [session.activeOrgId, session.organizations],
-  );
-  const activeMembershipRole = useMemo(
-    () =>
-      session.organizations.find(
-        (item) => item.organization.id === session.activeOrgId,
-      )?.membership?.role ?? null,
-    [session.activeOrgId, session.organizations],
-  );
+  /** A organização PESSOAL (semeia os dados do onboarding); `null` na visão do cliente. */
+  const personalOrganization = isClientView ? null : account.organization;
+  const shownOnboardingData = isClientView ? null : onboardingData;
   // Trocar a moeda base muda tudo que é lido nela: a organização da sessão (renda
   // declarada, moeda) e todo saldo/resumo/painel que refaz a busca pelo token.
   const refreshSessionAccess = session.refreshAccess;
@@ -266,8 +275,8 @@ export default function App() {
   const dataMode = resolveDataMode(requestedDataMode, mockDataEnabled);
 
   const firstStepsLive = useFirstStepsLiveStatus({
-    organizationId: session.activeOrgId,
-    enabled: session.isAuthenticated && dataMode === "live",
+    organizationId: account.organizationId,
+    enabled: session.isAuthenticated && dataMode === "live" && !isClientView,
     refreshToken: checklistProbeVersion,
   });
   const completedTx = firstStepsLive.completedTx;
@@ -308,21 +317,21 @@ export default function App() {
   // favorito) volta para o painel dele — nunca para a org de um cliente.
   useEffect(() => {
     if (!session.isAuthenticated || session.isBootstrapping) return;
-    if (personalAreaDecision(pathname, session.user, hasPersonalArea) === "leave") {
+    if (personalAreaDecision(pathname, session.user, hasPersonalArea, isClientView) === "leave") {
       navigate({ to: "/consultant", replace: true });
     }
-  }, [session.isAuthenticated, session.isBootstrapping, session.user, hasPersonalArea, pathname, navigate]);
+  }, [session.isAuthenticated, session.isBootstrapping, session.user, hasPersonalArea, isClientView, pathname, navigate]);
 
   useEffect(() => {
-    if (!activeOrganization) return;
+    if (!personalOrganization) return;
 
     setOnboardingData((current) => ({
       ...(current ?? {}),
-      orgNome: current?.orgNome ?? activeOrganization.name,
-      orgTipo: current?.orgTipo ?? activeOrganization.org_type ?? "personal",
+      orgNome: current?.orgNome ?? personalOrganization.name,
+      orgTipo: current?.orgTipo ?? personalOrganization.org_type ?? "personal",
       membros: current?.membros ?? [],
     }));
-  }, [activeOrganization]);
+  }, [personalOrganization]);
 
   const {
     txModalOpen,
@@ -333,6 +342,9 @@ export default function App() {
     closeTxModal,
   } = useTransactionModalController({
     session,
+    organizationId: account.organizationId,
+    scopeKey,
+    accountPending: writeBlocked,
     pathname,
     showOnboarding,
     dataMode,
@@ -370,7 +382,7 @@ export default function App() {
   );
   /* Transações filtradas em UMA conta (#268): "+ Transação" nasce nessa conta. A
      página avisa o recorte; o resto do app segue abrindo o lançamento na padrão. */
-  const [txAccountScope, setTxAccountScope] = useState(null);
+  const [txAccountScope, setTxAccountScope] = useScopedState(scopeKey, null);
   const openNewTxFromTransactions = useCallback(() => {
     if (txAccountScope) setModalPreConfig({ accountId: txAccountScope });
     openTxModal();
@@ -415,12 +427,12 @@ export default function App() {
   };
 
   const pages = {
-    dashboard:    <DashboardPageView onNav={navTo} stateCtrl={stateCtrl} dataMode={dataMode} onboardingData={onboardingData} extraRecs={extraRecs} onNewTx={openNewTxFromDashboard} organizationId={session.activeOrgId} sessionSettled={!session.isBootstrapping} declaredMonthlyIncome={activeOrganization?.monthly_income ?? null} transactionsRefreshToken={transactionsListVersion} />,
+    dashboard:    <DashboardPageView onNav={navTo} stateCtrl={stateCtrl} dataMode={dataMode} onboardingData={shownOnboardingData} extraRecs={shownExtraRecs} onNewTx={openNewTxFromDashboard} organizationId={account.organizationId} sessionSettled={!session.isBootstrapping && !writeBlocked} declaredMonthlyIncome={account.organization?.monthly_income ?? null} clientView={isClientView ? { firstName: account.clientFirstName } : null} transactionsRefreshToken={transactionsListVersion} />,
     rhythm: <RitmoPageView
       onNav={navTo}
       isMobile={isMobile}
       dataMode={dataMode}
-      organizationId={session.activeOrgId}
+      organizationId={account.organizationId}
       onNewTx={() => openTxModal()}
       transactionsRefreshToken={transactionsListVersion}
     />,
@@ -428,20 +440,20 @@ export default function App() {
       onNav={navTo}
       isMobile={isMobile}
       dataMode={dataMode}
-      organizationId={session.activeOrgId}
+      organizationId={account.organizationId}
       transactionsRefreshToken={transactionsListVersion}
       onTransactionsInvalidate={bumpTransactionsList}
       extraTx={extraTx}
       onNewTx={openNewTxFromTransactions}
       onAccountScopeChange={setTxAccountScope}
-      onReconcileStatement={activeMembershipRole === "owner" ? (accountId, importId) => navigate({ to: statementReconciliationPath(accountId, importId) }) : null}
+      onReconcileStatement={canReconcile(account.role) ? (accountId, importId) => navigate({ to: statementReconciliationPath(accountId, importId) }) : null}
       onEditTx={(tx) => {
         flushSync(() => setModalPreConfig(buildTxModalPreConfig(tx)));
         openTxModal({ [FC.TX]: String(tx.id) });
         // A lista só traz o estorno; sem buscar a compra original, o card
         // "Estornando a compra" nasce vazio.
-        if (tx.type === "refund" && tx.refundOfTransactionId != null && dataMode === "live" && session.activeOrgId) {
-          getTransaction(tx.refundOfTransactionId, session.activeOrgId)
+        if (tx.type === "refund" && tx.refundOfTransactionId != null && dataMode === "live" && account.organizationId) {
+          getTransaction(tx.refundOfTransactionId, account.organizationId)
             .then((originalRaw) => {
               const originalUi = mapApiTransactionToUi(originalRaw);
               setModalPreConfig((p) => ({
@@ -479,22 +491,22 @@ export default function App() {
         openTxModal();
       }}
     />,
-    recurring: <RecorrenciasPageView onNav={navTo} cenarios={cenarios} isMobile={isMobile} dataMode={dataMode} extraRecs={extraRecs} organizationId={session.activeOrgId} recurringRefreshToken={transactionsListVersion} onNovaRec={(tipo) => {
+    recurring: <RecorrenciasPageView onNav={navTo} cenarios={cenarios} isMobile={isMobile} dataMode={dataMode} extraRecs={shownExtraRecs} organizationId={account.organizationId} recurringRefreshToken={transactionsListVersion} onNovaRec={(tipo) => {
       if (tipo) setModalPreConfig({ novaRecorrencia: true, tipo });
       openTxModal({ [FC.MODAL]: FC_MODAL.NEW_RECURRING });
     }} onEditar={(rec) => {
               setModalPreConfig(buildEditRecurringPreConfig(rec));
               openTxModal();
             }} />,
-    invoiceDashboard: <InvoiceDashboardPage isMobile={isMobile} dataMode={dataMode} organizationId={session.activeOrgId} transactionsRefreshToken={transactionsListVersion}
-      // Conciliar fatura reescreve os livros da organização: só o dono opera (a API recusa os demais).
-      onReconcileInvoice={activeMembershipRole === "owner" ? (cardPublicId) => navigate({ to: cardInvoiceReconciliationPath(cardPublicId) }) : null} />,
-    cardTransactions: <CardTransactionsPage isMobile={isMobile} dataMode={dataMode} organizationId={session.activeOrgId} transactionsRefreshToken={transactionsListVersion} />,
-    cardAllTransactions: <CardAllTransactionsPage isMobile={isMobile} dataMode={dataMode} organizationId={session.activeOrgId} transactionsRefreshToken={transactionsListVersion} onRefund={onRefundCardItem} onTransactionsInvalidate={bumpTransactionsList} />,
-    cardCommitments: <CardCommitmentsPage isMobile={isMobile} dataMode={dataMode} organizationId={session.activeOrgId} transactionsRefreshToken={transactionsListVersion} onRefund={onRefundCardItem} />,
-    cards:      <CardsEntryPage dataMode={dataMode} organizationId={session.activeOrgId}
-      hub={<CardHubPage isMobile={isMobile} dataMode={dataMode} organizationId={session.activeOrgId} transactionsRefreshToken={transactionsListVersion} onNewItem={onNewCardItem} />}
-      classic={<CartoesPage    onNav={navTo} isMobile={isMobile} cards={dataMode==="empty" ? extraCards : undefined} dataMode={dataMode} organizationId={session.activeOrgId} transactionsRefreshToken={transactionsListVersion} onTransactionsInvalidate={bumpTransactionsList} onOpenTransaction={(transactionId) => { navigate({ search: (prev) => ({ ...prev, [FC.TX]: String(transactionId), [FC.MODAL]: FC_MODAL.EDIT_TRANSACTION }) }); }} onNewItem={onNewCardItem} onLaunchRefund={(item, fromCard) => {
+    invoiceDashboard: <InvoiceDashboardPage isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion}
+      // Conciliar fatura reescreve os livros da organização: só o dono e o consultor dela operam (a API recusa os demais).
+      onReconcileInvoice={canReconcile(account.role) ? (cardPublicId) => navigate({ to: cardInvoiceReconciliationPath(cardPublicId) }) : null} />,
+    cardTransactions: <CardTransactionsPage isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} />,
+    cardAllTransactions: <CardAllTransactionsPage isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} onRefund={onRefundCardItem} onTransactionsInvalidate={bumpTransactionsList} />,
+    cardCommitments: <CardCommitmentsPage isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} onRefund={onRefundCardItem} />,
+    cards:      <CardsEntryPage dataMode={dataMode} organizationId={account.organizationId}
+      hub={<CardHubPage isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} onNewItem={onNewCardItem} />}
+      classic={<CartoesPage    onNav={navTo} isMobile={isMobile} cards={dataMode==="empty" ? (isClientView ? NO_SEEDS : extraCards) : undefined} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} onTransactionsInvalidate={bumpTransactionsList} onOpenTransaction={(transactionId) => { navigate({ search: (prev) => ({ ...prev, [FC.TX]: String(transactionId), [FC.MODAL]: FC_MODAL.EDIT_TRANSACTION }) }); }} onNewItem={onNewCardItem} onLaunchRefund={(item, fromCard) => {
       // Abre o drawer já configurado pra estorno linkado à compra original (transaction_id pai).
       if (!item || item.transactionId == null) return;
       const cardIdNum = fromCard?.cardId != null && Number.isFinite(Number(fromCard.cardId))
@@ -525,24 +537,27 @@ export default function App() {
       });
       openTxModal({ [FC.MODAL]: FC_MODAL.NEW_REFUND, [FC.TX]: String(item.transactionId) });
     }} />} />,
-    budgets:   <OrcamentosPage onNav={navTo} isMobile={isMobile} dataMode={dataMode} organizationId={session.activeOrgId} transactionsRefreshToken={transactionsListVersion} />,
-    accounts:     <AccountsPage isMobile={isMobile} dataMode={dataMode} organizationId={session.activeOrgId} transactionsRefreshToken={transactionsListVersion} onOpenAccountTransactions={(accountId) => navTo("transactions", { accountId })}
-      // Conciliar extrato reescreve os livros da organização: só o dono opera (a API recusa os demais).
-      onImportStatement={activeMembershipRole === "owner" ? (accountId) => navigate({ to: statementReconciliationPath(accountId) }) : null}
-      onContinueReconciliation={activeMembershipRole === "owner" ? (accountId, importId) => navigate({ to: statementReconciliationPath(accountId, importId) }) : null} />,
-    statementReconciliation: <StatementReconciliationPage isMobile={isMobile} organizationId={session.activeOrgId}
+    budgets:   <OrcamentosPage onNav={navTo} isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} />,
+    accounts:     <AccountsPage isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} onOpenAccountTransactions={(accountId) => navTo("transactions", { accountId })}
+      // Conciliar extrato reescreve os livros da organização: só o dono e o consultor dela operam (a API recusa os demais).
+      onImportStatement={canReconcile(account.role) ? (accountId) => navigate({ to: statementReconciliationPath(accountId) }) : null}
+      onContinueReconciliation={canReconcile(account.role) ? (accountId, importId) => navigate({ to: statementReconciliationPath(accountId, importId) }) : null} />,
+    statementReconciliation: <StatementReconciliationPage isMobile={isMobile} organizationId={account.organizationId}
       onOpenAccountTransactions={(accountId, period) => { bumpTransactionsList(); navTo("transactions", { accountId, txFrom: period?.from, txTo: period?.to }); }} />,
-    cardInvoiceReconciliation: <CardInvoiceReconciliationPage isMobile={isMobile} organizationId={session.activeOrgId} onConcluded={bumpTransactionsList} />,
-    cardInvoiceUndo: <CardInvoiceUndoPage isMobile={isMobile} organizationId={session.activeOrgId} onUndone={bumpTransactionsList} />,
-    statementImportUndo: <StatementImportUndoPage isMobile={isMobile} organizationId={session.activeOrgId}
+    cardInvoiceReconciliation: <CardInvoiceReconciliationPage isMobile={isMobile} organizationId={account.organizationId} onConcluded={bumpTransactionsList} />,
+    cardInvoiceUndo: <CardInvoiceUndoPage isMobile={isMobile} organizationId={account.organizationId} onUndone={bumpTransactionsList} />,
+    statementImportUndo: <StatementImportUndoPage isMobile={isMobile} organizationId={account.organizationId}
       onUndone={bumpTransactionsList}
       onOpenAccountTransactions={(accountId) => { bumpTransactionsList(); navTo("transactions", { accountId }); }} />,
-    planning:     <PlanningHub organizationId={session.activeOrgId} dataMode={dataMode} isMobile={isMobile} navTo={navTo} user={session.user} initialMetas={dataMode==="empty" ? [] : undefined} simulation={{ cenarios, setCenarios, cenarioId, setCenarioId }} onNewTransaction={onNewTransaction} transactionsRefreshToken={transactionsListVersion} />,
-    profile:        <ConfiguracoesPage onNav={navTo} isMobile={isMobile} onboardingData={onboardingData} dataMode={dataMode} organizationId={session.activeOrgId} currentUser={session.user}
-      membershipRole={activeMembershipRole} onBaseCurrencyChanged={onBaseCurrencyChanged} />,
-    reports:   <RelatoriosPage onNav={(dest)=>{ if(dest==="_nova_transacao") openTxModal(); else navTo(dest); }} isMobile={isMobile} dataMode={dataMode} extraRecs={extraRecs} organizationId={session.activeOrgId} transactionsRefreshToken={transactionsListVersion} />,
-    simulation:    <SimulacaoPageView cenarios={cenarios} setCenarios={setCenarios} cenarioId={cenarioId} setCenarioId={setCenarioId} isMobile={isMobile} organizationId={session.activeOrgId} dataMode={dataMode} />,
+    planning:     <PlanningHub organizationId={account.organizationId} dataMode={dataMode} isMobile={isMobile} navTo={navTo} user={session.user} initialMetas={dataMode==="empty" ? [] : undefined} simulation={{ cenarios, setCenarios, cenarioId, setCenarioId }} onNewTransaction={onNewTransaction} transactionsRefreshToken={transactionsListVersion} />,
+    profile:        <ConfiguracoesPage onNav={navTo} isMobile={isMobile} onboardingData={shownOnboardingData} dataMode={dataMode} organizationId={account.organizationId} currentUser={session.user}
+      membershipRole={account.role} onBaseCurrencyChanged={onBaseCurrencyChanged} />,
+    reports:   <RelatoriosPage onNav={(dest)=>{ if(dest==="_nova_transacao") openTxModal(); else navTo(dest); }} isMobile={isMobile} dataMode={dataMode} extraRecs={shownExtraRecs} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} />,
+    simulation:    <SimulacaoPageView cenarios={cenarios} setCenarios={setCenarios} cenarioId={cenarioId} setCenarioId={setCenarioId} isMobile={isMobile} organizationId={account.organizationId} dataMode={dataMode} />,
   };
+
+  /** A API interna da visão do cliente (`useClientView()`), na casca de carga, no app pessoal e no painel do consultor. */
+  const provideClientView = (screen) => <ClientViewContext.Provider value={account}>{screen}</ClientViewContext.Provider>;
 
   if (session.isAuthenticated && session.user?.subscription?.gateway_provider === "sponsored" && (session.user.subscription.is_entitled === false || pathname === "/checkout")) return <SponsoredAccessPage session={session} />;
 
@@ -553,7 +568,7 @@ export default function App() {
   if (pathname === "/checkout") return <CheckoutPage search={searchStr} session={session} />;
 
   // Visão Geral: a casca do app com o esqueleto da página no lugar da tela de sessão (só esta rota).
-  if (session.isBootstrapping && shouldShowBootShell({ pathname, hasToken: hasStoredToken(), lastHome: readLastHome() })) return <DashboardBootShell isMobile={isMobile} />;
+  if (session.isBootstrapping && shouldShowBootShell({ pathname, hasToken: hasStoredToken(), lastHome: readLastHome() })) return provideClientView(<DashboardBootShell isMobile={isMobile} />);
 
   if (session.isBootstrapping) return (
     <>
@@ -657,10 +672,12 @@ export default function App() {
   const consultantDecision = consultantAreaDecision(pathname, session.user);
   if (consultantDecision === "redirect") return null; // o efeito acima redireciona p/ "/"
   if (consultantDecision === "allow") {
-    return (
+    // Sem `pages`: o roteador mantém a tela ANTERIOR montada por alguns quadros depois de a rota mudar. Saindo da visão do
+    // cliente, ela seria desenhada aqui com a conta que sobrou (a pessoal) — e as telas do consultor não usam `pages`.
+    return provideClientView(
       <>
         <AnimStyles/>
-        <FinclaPageContext.Provider value={{ pages, user: session.user, hasPersonalArea }}>
+        <FinclaPageContext.Provider value={{ pages: NO_PAGES, user: session.user, hasPersonalArea }}>
           <Outlet />
         </FinclaPageContext.Provider>
       </>
@@ -669,9 +686,16 @@ export default function App() {
 
   // Consultor sem conta pessoal numa tela do app pessoal: o efeito acima o manda
   // para /consultant; não desenhar o shell pessoal (sem org) nesse meio-tempo.
-  if (personalAreaDecision(pathname, session.user, hasPersonalArea) === "leave") return null;
+  if (personalAreaDecision(pathname, session.user, hasPersonalArea, isClientView) === "leave") return null;
+  // O Perfil nunca é desenhado com a conta do cliente (a visão está saindo para o perfil do consultor).
+  if (isClientView && activeSegment === "profile") return null;
 
-  return (
+  // Sem o cliente aberto não há página: só a Visão Geral tem esqueleto enquanto ele carrega.
+  const showPage = !writeBlocked || (account.status === "loading" && activeSegment === "dashboard");
+  // Outra conta em exibição = telas e drawer novos: nada do estado (nem resposta atrasada) da anterior sobrevive.
+  const outletKey = isClientView ? `${scopeKey}|${finclaMainOutletRemountKey(pathname)}` : finclaMainOutletRemountKey(pathname);
+
+  return provideClientView(
     <>
     <AnimStyles/>
     <FinclaPageContext.Provider value={{ pages, user: session.user, hasPersonalArea }}>
@@ -686,6 +710,7 @@ export default function App() {
         ) : (
           <Topbar
             onNew={() => (activeSegment === "transactions" && txAccountScope ? openNewTxFromTransactions() : onNewTransaction(calDay))}
+            newDisabled={writeBlocked}
             onNav={navTo}
             page={activeSegment}
             user={session.user}
@@ -714,7 +739,7 @@ export default function App() {
           className={selfScrollingScreen ? undefined : "fincla-scroll"}
           style={mainScrollStyle({ selfScrolling: selfScrollingScreen, ledger: ledgerScreen, fillsHeight, isMobile, mobileTop })}>
           <AccessNotice user={session.user} />
-          {activeSegment === "dashboard" && onboardingWarnings.length > 0 && (
+          {!isClientView && activeSegment === "dashboard" && onboardingWarnings.length > 0 && (
             <div style={{ display:"flex", alignItems:"flex-start", gap:10, background:T.amberLight, border:`1px solid ${T.amberBorder}`, borderRadius:11, padding:"12px 14px", marginBottom:14 }}>
               <span style={{ color:T.amber, flexShrink:0, lineHeight:1.5 }}>⚠</span>
               <div style={{ flex:1, minWidth:0 }}>
@@ -730,29 +755,36 @@ export default function App() {
                 aria-label="Dispensar aviso">✕</button>
             </div>
           )}
-          <FirstStepsSlot organizationId={session.activeOrgId} activeSegment={activeSegment} onboardingData={onboardingData} dismissed={checklistDismissed} probe={firstStepsLive}>
-            <MiniChecklist
-              onboardingData={onboardingData}
-              completedTx={completedTx}
-              completedBudget={completedBudget}
-              onDismiss={() => setChecklistDismissed(true)}
-              onNav={(dest) => { if (dest === "_nova_transacao") { openTxModal(); } else { navTo(dest); } }}
-            />
-          </FirstStepsSlot>
-          <ErrorBoundary key={finclaMainOutletRemountKey(pathname)}><BootAwarePageEnter key={finclaMainOutletRemountKey(pathname)} fill={selfScrollingScreen} fillMin={fillsHeight}><Outlet /></BootAwarePageEnter></ErrorBoundary>
+          {isClientView ? null : (
+            <FirstStepsSlot organizationId={account.organizationId} activeSegment={activeSegment} onboardingData={onboardingData} dismissed={checklistDismissed} probe={firstStepsLive}>
+              <MiniChecklist
+                onboardingData={onboardingData}
+                completedTx={completedTx}
+                completedBudget={completedBudget}
+                onDismiss={() => setChecklistDismissed(true)}
+                onNav={(dest) => { if (dest === "_nova_transacao") { openTxModal(); } else { navTo(dest); } }}
+              />
+            </FirstStepsSlot>
+          )}
+          {showPage ? (
+            <ErrorBoundary key={outletKey}><BootAwarePageEnter key={outletKey} fill={selfScrollingScreen} fillMin={fillsHeight}><Outlet /></BootAwarePageEnter></ErrorBoundary>
+          ) : (
+            <div data-testid="client-view-pending" data-status={account.status} aria-busy={account.status === "loading"} />
+          )}
         </div>
         {isMobile ? (
           <BottomTabBar
             page={activeSegment}
             onNav={navTo}
             onNew={() => (activeSegment === "transactions" && txAccountScope ? openNewTxFromTransactions() : onNewTransaction(calDay))}
+            newDisabled={writeBlocked}
             user={session.user}
             hasPersonalArea={hasPersonalArea}
             selectionActions={chrome.selection?.actions}
           />
         ) : null}
       </div>
-      <NovaTransacaoModal open={txModalOpen} onClose={closeTxModal} onTransactionSaved={bumpTransactionsList} novaRecorrencia={novaRecorrenciaModal} preConfig={modalPreConfig} isMobile={isMobile} organizationId={session.activeOrgId} dataMode={dataMode} />
+      <NovaTransacaoModal key={scopeKey} open={txModalOpen} onClose={closeTxModal} onTransactionSaved={bumpTransactionsList} novaRecorrencia={novaRecorrenciaModal} preConfig={modalPreConfig} isMobile={isMobile} organizationId={account.organizationId} dataMode={dataMode} />
     </div>
     </MobileChromeContext.Provider>
     </FinclaPageContext.Provider>

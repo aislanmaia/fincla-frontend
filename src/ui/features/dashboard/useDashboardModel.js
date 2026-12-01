@@ -56,6 +56,8 @@ export function useDashboardModel({
   /** A sessão já terminou de carregar? Antes disso, sem organização NÃO é "sem organização". */
   sessionSettled = true,
   isMobile = false,
+  /** `{ firstName }` quando a conta em tela é a de um cliente do consultor; `null` = conta pessoal. */
+  clientView = null,
 }) {
   const apiDataEnabled = Boolean(organizationId);
   /**
@@ -611,6 +613,7 @@ export function useDashboardModel({
   };
 
   return {
+    clientView,
     organizationId, transactionsRefreshToken,
     apiDataEnabled, money, fmtAbs, fmtSgn, fmtK, fmtRowAbs, fmtRowSgn,
     periodPreset, setPeriodPreset, customStart, customEnd, onCustomDatesChange, appliedRange,

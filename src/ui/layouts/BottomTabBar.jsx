@@ -74,7 +74,7 @@ const BAR_BASE = { position: "relative", flex: "none", zIndex: 40, boxSizing: "b
 /**
  * `selectionActions` (modo de seleção): a barra dá lugar às ações da seleção, `[{ key, label, onRun, danger? }]`.
  */
-export function BottomTabBar({ page, onNav, onNew, user = null, hasPersonalArea, selectionActions = null }) {
+export function BottomTabBar({ page, onNav, onNew, user = null, hasPersonalArea, selectionActions = null, newDisabled = false }) {
   const [moreOpen, setMoreOpen] = useState(false);
   if (selectionActions?.length) {
     return (
@@ -94,8 +94,8 @@ export function BottomTabBar({ page, onNav, onNew, user = null, hasPersonalArea,
         style={{ ...BAR_BASE, minHeight: BOTTOM_BAR_HEIGHT, padding: "6px 8px", paddingLeft: `calc(8px + ${SAFE_LEFT})`, paddingRight: `calc(8px + ${SAFE_RIGHT})`, paddingBottom: "max(14px, env(safe-area-inset-bottom, 0px))", background: "rgba(255,255,255,0.96)", display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", alignItems: "center" }}>
         <Tab id="dashboard" page={page} onNav={onNav} />
         <Tab id="transactions" page={page} onNav={onNav} />
-        <button type="button" aria-label="Nova transação" onClick={onNew}
-          style={{ justifySelf: "center", width: 52, height: 52, border: "none", borderRadius: 16, background: T.ink, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+        <button type="button" aria-label="Nova transação" onClick={onNew} disabled={newDisabled}
+          style={{ justifySelf: "center", width: 52, height: 52, border: "none", borderRadius: 16, background: T.ink, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: newDisabled ? "default" : "pointer", opacity: newDisabled ? 0.55 : 1 }}>
           <Plus size={24} strokeWidth={2.4} aria-hidden="true" />
         </button>
         <Tab id="planning" page={page} onNav={onNav} />

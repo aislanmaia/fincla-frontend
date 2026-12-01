@@ -13,6 +13,7 @@ import { mainScrollStyle } from "./mainScroll.js";
 import { markBootHandoff } from "./bootRoute.js";
 import { FirstStepsSlot } from "../features/onboarding/FirstStepsSlot.jsx";
 import { readStoredActiveOrg } from "../features/dashboard/dashboardShape.js";
+import { viewedClientStore } from "../features/clientView/viewedClientStore.js";
 
 const noop = () => {};
 
@@ -26,6 +27,8 @@ export function DashboardBootShell({ isMobile }) {
   useEffect(() => {
     markBootHandoff();
   }, []);
+  // Recarga na visão do cliente: nada pode ser lançado e os "Primeiros passos" (da conta pessoal) não existem.
+  const viewingClient = Boolean(viewedClientStore.read());
   return (
     <>
       <AnimStyles />
@@ -33,10 +36,10 @@ export function DashboardBootShell({ isMobile }) {
         <div data-testid="dashboard-boot-shell" style={{ ...G, display: "flex", height: "100dvh", background: T.bg, overflow: "hidden" }}>
           {isMobile ? null : <Sidebar page="dashboard" onNav={noop} user={null} />}
           <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden" }}>
-            {isMobile ? <MobileTopBar config={mobileTopConfig("/")} scrollEl={null} /> : <Topbar onNew={noop} onNav={noop} page="dashboard" user={null} />}
+            {isMobile ? <MobileTopBar config={mobileTopConfig("/")} scrollEl={null} /> : <Topbar onNew={noop} onNav={noop} page="dashboard" user={null} newDisabled={viewingClient} />}
             <div className="fincla-scroll" style={mainScrollStyle({ selfScrolling: false, ledger: false, fillsHeight: false, isMobile, mobileTop: isMobile ? "large" : null })}>
               {/* O lugar do "Primeiros passos" da última visita (mesma altura guardada que o app reserva): a página não desce quando o app assume. */}
-              <FirstStepsSlot organizationId={readStoredActiveOrg()} activeSegment="dashboard" onboardingData={null} dismissed={false} probe={{ loaded: false }} />
+              {viewingClient ? null : <FirstStepsSlot organizationId={readStoredActiveOrg()} activeSegment="dashboard" onboardingData={null} dismissed={false} probe={{ loaded: false }} />}
               <DashboardPage
                 onNav={noop}
                 stateCtrl={{ mounted: true, isMobile }}
@@ -46,7 +49,7 @@ export function DashboardBootShell({ isMobile }) {
                 onNewTx={noop}
               />
             </div>
-            {isMobile ? <BottomTabBar page="dashboard" onNav={noop} onNew={noop} user={null} /> : null}
+            {isMobile ? <BottomTabBar page="dashboard" onNav={noop} onNew={noop} user={null} newDisabled={viewingClient} /> : null}
           </div>
         </div>
       </FinclaPageContext.Provider>

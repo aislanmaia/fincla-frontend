@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 
 import { getTransaction } from "../../../api/transactions";
@@ -14,6 +14,7 @@ import {
 } from "../../data/transactionsAdapter.js";
 import { FC, FC_MODAL } from "../../routing/searchContract.js";
 import { transactionEditIdFromPathname } from "../../routing/transactionPathId.js";
+import { useScopedState } from "../clientView/useScopedState.js";
 
 /**
  * Controller do drawer «Nova transação»: estado de abertura, hidratação por URL
@@ -24,9 +25,15 @@ import { transactionEditIdFromPathname } from "../../routing/transactionPathId.j
  *  - `txModalOpen` / `novaRecorrenciaModal`
  *  - `modalPreConfig` / `setModalPreConfig` (callers usam para pré-configurar o drawer)
  *  - `openTxModal(patch)` / `closeTxModal()`
+ *
+ * `organizationId` é a conta em exibição; `scopeKey` muda quando ela troca (o pré-config da anterior é descartado);
+ * `accountPending` = a conta ainda não está pronta e o drawer não abre.
  */
 export function useTransactionModalController({
   session,
+  organizationId,
+  scopeKey,
+  accountPending = false,
   pathname,
   showOnboarding,
   dataMode,
@@ -35,7 +42,7 @@ export function useTransactionModalController({
   const navigate = useNavigate();
   const search = useSearch({ strict: false });
 
-  const [modalPreConfig, setModalPreConfig] = useState(null);
+  const [modalPreConfig, setModalPreConfig] = useScopedState(scopeKey, null);
   const urlHydratedRef = useRef(false);
   const editTxHydrateKeyRef = useRef(null);
   /**
@@ -53,6 +60,7 @@ export function useTransactionModalController({
   const txModalOpen =
     session.isAuthenticated &&
     !session.isBootstrapping &&
+    !accountPending &&
     !showOnboarding &&
     !session.onboardingRequired &&
     (search[FC.MODAL] === FC_MODAL.NEW_TRANSACTION ||
@@ -84,7 +92,7 @@ export function useTransactionModalController({
       },
     });
     setModalPreConfig(null);
-  }, [navigate, pathname]);
+  }, [navigate, pathname, setModalPreConfig]);
 
   const openTxModal = useCallback(
     (patch = {}) => {
@@ -271,7 +279,7 @@ export function useTransactionModalController({
     }
 
     if (dataMode !== "live") return;
-    const orgId = session.activeOrgId;
+    const orgId = organizationId;
     if (!orgId) return;
     // API pode usar id numérico ou UUID na URL — ambos suportados em GET /transactions/:id
     if (!isUuidString(editId) && !/^\d+$/.test(editId)) return;
@@ -356,7 +364,7 @@ export function useTransactionModalController({
     mockDataEnabled,
     session.isAuthenticated,
     session.isBootstrapping,
-    session.activeOrgId,
+    organizationId,
     modalPreConfig,
     transactionRouteEditId,
   ]);
