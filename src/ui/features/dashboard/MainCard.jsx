@@ -313,13 +313,16 @@ export function PeriodStats({ vm, skeleton = false, enter = false }) {
   const incText = totalsKnown ? fmtAbs(inc) : UNKNOWN_MONEY;
   const expText = totalsKnown ? fmtAbs(exp) : UNKNOWN_MONEY;
   const resText = !totalsKnown ? UNKNOWN_MONEY : balance === 0 ? fmtAbs(0) : fmtSgn(balance);
-  // Duas moedas lado a lado são longas demais para três colunas: vão direto para linhas.
-  const fontMax = isMobile ? 16 : 22;
+  // Duas moedas lado a lado: no celular vão direto para linhas; no computador seguem em três colunas (17 px), com o
+  // texto quebrando só no " + " entre moedas, e o ajuste vale para o maior valor ISOLADO (cada valor é indivisível).
+  const splitRows = Boolean(split) && isMobile;
+  const fontMax = isMobile ? 16 : split ? 17 : 22;
   const stackedFont = isMobile ? 16 : 17;
-  const widestEm = Math.max(moneyWidthEm(incText), moneyWidthEm(expText), moneyWidthEm(resText));
+  const atoms = split ? split.flatMap((r) => [fmtAbsIn(r.income, r.currency), fmtAbsIn(r.expenses, r.currency), signed(r.result, r.currency)]) : [incText, expText, resText];
+  const widestEm = Math.max(...atoms.map(moneyWidthEm));
   // cqw = largura do contêiner (a grade). Coluna = (largura - 2 vãos) / 3; fonte = coluna / largura em em.
   const fitFont = `clamp(${STATS_FONT_MIN}px, calc((100cqw - ${2 * STATS_GAP}px) / 3 / ${widestEm.toFixed(3)}), ${fontMax}px)`;
-  const stackBelowPx = split ? 100000 : Math.ceil(3 * widestEm * STATS_FONT_MIN + 2 * STATS_GAP);
+  const stackBelowPx = splitRows ? 100000 : Math.ceil(3 * widestEm * STATS_FONT_MIN + 2 * STATS_GAP);
   const statsScope = `vg-ss-${stackBelowPx}-${fontMax}`;
   useHeadStyle(statsScope, statsCss(statsScope, stackBelowPx, fontMax, stackedFont));
   const stat = (label, value, color = T.ink, testId, wide = false) => (
@@ -342,9 +345,9 @@ export function PeriodStats({ vm, skeleton = false, enter = false }) {
       className={["vg-stats-grid", statsScope, enter ? "fincla-data-in" : ""].filter(Boolean).join(" ")}
       style={{
         display: "grid",
-        gridTemplateColumns: split ? "minmax(0, 1fr)" : "repeat(3, minmax(0, 1fr))",
-        gap: split ? "8px" : `${STATS_GAP}px`,
-        "--vg-stat-fit": split ? `${stackedFont}px` : fitFont,
+        gridTemplateColumns: splitRows ? "minmax(0, 1fr)" : "repeat(3, minmax(0, 1fr))",
+        gap: splitRows ? "8px" : `${STATS_GAP}px`,
+        "--vg-stat-fit": splitRows ? `${stackedFont}px` : fitFont,
         ...(isMobile ? { paddingTop: 10, borderTop: `1px solid ${T.grayLight}` } : null),
       }}
     >

@@ -91,10 +91,15 @@ describe("<PeriodStats> — valor em dinheiro não quebra linha", () => {
     expect(css).toMatch(/@container vg-stats \(max-width:\d+px\)/);
   });
 
-  it("computador com duas moedas: sempre em linhas", () => {
+  it("computador com duas moedas: três colunas como na main (17px, vão de 12px), sem forçar linhas", () => {
     const split = [{ currency: "BRL", income: 4800, expenses: 100, result: 4700 }, { currency: "USD", income: 800, expenses: 20, result: 780 }];
     render(<PeriodStats vm={vm({ totalsKnown: false, periodMoney: { split } })} />);
-    expect(screen.getByTestId("dashboard-headline-resultado").style.gridTemplateColumns).toBe("minmax(0, 1fr)");
+    const grid = screen.getByTestId("dashboard-headline-resultado");
+    expect(grid.style.gridTemplateColumns).toBe("repeat(3, minmax(0, 1fr))");
+    expect(grid.style.gap).toBe("12px");
+    expect(grid.style.getPropertyValue("--vg-stat-fit")).toMatch(/, 17px\)$/);
+    expect(Number(/max-width:(\d+)px/.exec(headCss())[1])).toBeLessThan(10000);
+    expect(screen.getByTestId("overview-entrou")).toHaveStyle({ whiteSpace: "normal" });
   });
 });
 
