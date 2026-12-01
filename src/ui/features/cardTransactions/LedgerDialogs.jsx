@@ -5,13 +5,14 @@ import { Btn, Select } from "../../components/primitives.jsx";
 import { T } from "../../tokens.js";
 import { G } from "../../typography.js";
 import { useFocusTrap } from "../../components/useFocusTrap.js";
+import { ClientAccountStrip } from "../clientView/ClientAccountStrip.jsx";
 import { installmentOf } from "./ledgerModel.js";
 import { fmtCount } from "../../formatters.js";
 
 const MONTH_NAMES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
 /** Casca comum: dialog modal com foco preso, Escape e clique no fundo para fechar. */
-export function LedgerModal({ title, onClose, children, side = false, sheet = false, width = 420 }) {
+export function LedgerModal({ title, onClose, children, side = false, sheet = false, width = 420, writes = false }) {
   const ref = useRef(null);
   const closeRef = useRef(null);
   useFocusTrap(ref, true);
@@ -23,6 +24,7 @@ export function LedgerModal({ title, onClose, children, side = false, sheet = fa
         <h2 style={{ ...G, margin: 0, fontSize: 16 }}>{title}</h2>
         <button ref={closeRef} type="button" aria-label="Fechar" onClick={onClose} style={{ border: 0, background: "none", cursor: "pointer" }}><X size={18} /></button>
       </div>
+      {writes ? <ClientAccountStrip isMobile={sheet} style={{ width: "auto", margin: "0 -20px", flexShrink: 0 }} /> : null}
       {children}
     </div>
   </div>;
@@ -48,7 +50,7 @@ export function CategorizeDialog({ rows: selection, categories, onSubmit, onClos
     setBusy(false);
     if (failed) setError(failed);
   };
-  return <LedgerModal title="Categorizar lançamentos" onClose={onClose}>
+  return <LedgerModal writes title="Categorizar lançamentos" onClose={onClose}>
     <p style={{ ...G, margin: 0, fontSize: 12, color: T.inkMid }}>{fmtCount(rows.length)} lançamento{rows.length === 1 ? "" : "s"} selecionado{rows.length === 1 ? "" : "s"}. As etiquetas de cada um são mantidas.{ignored > 0 ? ` ${fmtCount(ignored)} estorno${ignored === 1 ? " fica" : "s ficam"} de fora: estorno mantém a categoria de estorno.` : ""}</p>
     <label style={{ ...G, display: "flex", flexDirection: "column", gap: 6, fontSize: 11, fontWeight: 700, color: T.inkMid }}>Nova categoria
       <Select aria-label="Nova categoria" value={categoryId} onChange={(event) => setCategoryId(event.target.value)}>
@@ -87,7 +89,7 @@ export function MoveInstallmentDialog({ rows, invoiceOptions, currentKey = null,
     setBusy(false);
     if (failed) setError(failed);
   };
-  return <LedgerModal title="Mover parcela de fatura" onClose={onClose}>
+  return <LedgerModal writes title="Mover parcela de fatura" onClose={onClose}>
     {movable.length === 0
       ? <p role="status" style={{ ...G, margin: 0, fontSize: 12, color: T.inkMid }}>Só parcelas de compras parceladas podem mudar de fatura. Nenhum item selecionado é parcelado.</p>
       : <>

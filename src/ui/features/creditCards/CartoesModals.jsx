@@ -1,3 +1,4 @@
+import { ClientAccountStrip } from "../clientView/ClientAccountStrip.jsx";
 import { Check, Download, X } from "lucide-react";
 
 import { T } from "../../tokens";
@@ -61,6 +62,7 @@ export function ReallocateInstallmentModal({
           <X size={14} color={T.inkMid} />
         </button>
       </div>
+      <ClientAccountStrip isMobile={isMobile} />
       <div style={{ padding: "16px 20px", flex: 1, overflowY: "auto" }}>
         <p style={{ ...G, fontSize: 11, color: T.inkMid, lineHeight: 1.7, marginBottom: 12 }}>
           Mova a <strong>próxima cobrança</strong> para uma fatura futura:
@@ -224,6 +226,7 @@ export function DeleteInvoiceItemModal({
           <X size={14} color={T.inkMid} />
         </button>
       </div>
+      <ClientAccountStrip isMobile={isMobile} />
       <div style={{ padding: "16px 20px", flex: 1, overflowY: "auto", display: "flex", flexDirection: "column", gap: 14 }}>
         <div style={{ ...G, fontSize: 12.5, color: T.inkMid, lineHeight: 1.7 }}>
           {item.isInstallment ? (

@@ -13,6 +13,7 @@ import { plural } from "../plural.js";
 import { listAccounts } from "../../api/accounts";
 import { previewStatementImportUndo, undoStatementImport } from "../../api/statementImports";
 import { ImportUndoneCard } from "../features/statementImport/StatementImportNotes.jsx";
+import { ReconciliationStrip } from "../features/statementImport/ReconciliationFrame.jsx";
 import { STATEMENT_UNDO_WORDS, UndoPreviewScreen } from "../features/statementImport/UndoPreviewScreen.jsx";
 import { statementReconciliationPath } from "../routing/statementImportRoute.js";
 
@@ -59,6 +60,7 @@ export function StatementImportUndoPage({ organizationId, isMobile = false, onOp
   return (
     <TouchTargets on={isMobile}>
       <div style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
+        <ReconciliationStrip />
         <div>
           <PageTitle sans="Desfazer" serif="importação" />
           <p style={{ ...TEXT, marginTop: 6 }}>

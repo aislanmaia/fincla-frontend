@@ -40,6 +40,8 @@ import {
   finclaCalendarWeekdayCellStyle,
 } from "../components/finclaCalendarStyles.js";
 import { APP_UI_LOCALE } from "../appLocale.js";
+import { ConfirmDialog } from "../features/accounts/ConfirmDialog.jsx";
+import { useClientView } from "../features/clientView/clientViewContext.js";
 
 /** Ausência de dinheiro na tela: um travessão, nunca um zero. */
 const SEM_NUMERO = "—";
@@ -464,8 +466,16 @@ function RecorrenciasPageBody({ onNav, cenarios = [], onNovaRec, onEditar, isMob
     setList((l) => l.map((r) => (r.id === id ? { ...r, ativa: nextActive } : r)));
   };
 
+  // In a client's panel the question is our own dialog (it carries the account strip, R11); a native
+  // `window.confirm` cannot. Everyone else keeps the native question.
+  const { isClientView } = useClientView();
+  const [pendingDelete, setPendingDelete] = useState(null);
   const handleExcluirRec = (r) => {
+    if (isClientView) { setPendingDelete(r); return; }
     if (!window.confirm(`Excluir permanentemente "${r.desc}"?`)) return;
+    deleteRecurring(r);
+  };
+  const deleteRecurring = (r) => {
     if (shouldUseRealData) {
       recurringData.deleteRecurring(r.id).catch(() => {});
       return;
@@ -722,6 +732,17 @@ function RecorrenciasPageBody({ onNav, cenarios = [], onNovaRec, onEditar, isMob
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 16, minHeight: 0 }}>
       <style>{shimmerKeyframes}</style>
+      {pendingDelete && (
+        <ConfirmDialog
+          titleSans="Excluir"
+          titleSerif="recorrência"
+          message={`Excluir permanentemente "${pendingDelete.desc}"?`}
+          confirmLabel="Excluir"
+          danger
+          onClose={() => setPendingDelete(null)}
+          onConfirm={() => { const r = pendingDelete; setPendingDelete(null); deleteRecurring(r); }}
+        />
+      )}
       <div style={{ paddingTop: 4, display: "flex", justifyContent: "space-between", alignItems: isMobile ? "center" : "flex-end", flexWrap: isMobile ? "nowrap" : "wrap", gap: 10 }}>
         <div style={{ minWidth: 0 }}>
           <Breadcrumb label="Planejar" />

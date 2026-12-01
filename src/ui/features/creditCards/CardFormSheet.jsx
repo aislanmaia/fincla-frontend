@@ -7,6 +7,7 @@ import { G, NUM } from "../../typography";
 import { M_MONO } from "../moodV4";
 import { CARD_BRAND_OPTIONS } from "../../data/creditCardsAdapter.js";
 import { currencyInfo } from "../../money/currencyRegistry.js";
+import { ClientAccountStrip } from "../clientView/ClientAccountStrip.jsx";
 import { ClosingDaySuggestion } from "./ClosingDaySuggestion.jsx";
 import { isValidMonthDay } from "./closingDay.js";
 import { APPLY_FROM, CycleChangeOptions, ScheduledCycleNotice, cycleDaysChanged } from "./CycleChangeOptions.jsx";
@@ -125,6 +126,7 @@ export function CardFormSheet({
           <X size={14} color={T.inkMid} />
         </button>
       </div>
+      <ClientAccountStrip isMobile={isMobile} />
       <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: "20px", display: "flex", flexDirection: "column", gap: 14 }}>
         {/* Preview card stub */}
         <div style={{ height: 96, borderRadius: 14, background: "linear-gradient(135deg,#374151,#6B7280)", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "14px 18px", position: "relative", overflow: "hidden", marginBottom: 4 }}>

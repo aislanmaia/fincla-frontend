@@ -1,3 +1,4 @@
+import { ClientAccountStrip } from "../clientView/ClientAccountStrip.jsx";
 import React, { useEffect, useMemo, useState } from "react";
 import { X } from "lucide-react";
 import { T } from "../../tokens";
@@ -177,6 +178,7 @@ export function ContributionModal({ goal, organizationId = null, live = false, o
           <PageTitle sans="Novo" serif="aporte" />
           <button onClick={close} aria-label="Fechar" disabled={busy} style={{ border: "none", background: "none", cursor: "pointer", color: T.inkLight }}><X size={18} /></button>
         </div>
+        <ClientAccountStrip isMobile={false} style={{ width: "auto", margin: "0 -20px 10px" }} />
         <div style={{ ...G, fontSize: 12, color: T.inkLight, marginBottom: 14 }}>
           Para <b data-contribution-goal style={{ color: T.ink }}>{goal.nome}</b> · {fmt(goal.atual, currency)} de {fmt(goal.meta, currency)}
         </div>

@@ -6,6 +6,8 @@ import { Check } from "lucide-react";
 import { T, TOUCH_TARGET } from "../../tokens";
 import { G, NUM } from "../../typography";
 import { Card } from "../../components/primitives";
+import { ClientAccountStrip } from "../clientView/ClientAccountStrip.jsx";
+import { useClientView } from "../clientView/clientViewContext.js";
 
 /** As cores do estado de um passo no trilho. */
 export const STEP_TONE = {
@@ -102,9 +104,11 @@ export function StickyTop({ children, style = null }) {
     if (!scroller) return undefined;
     scrollerRef.current = scroller;
     const paddingTop = Number.parseFloat(window.getComputedStyle(scroller).paddingTop) || 0;
-    setTop(paddingTop ? -paddingTop : 0);
+    // In a client's panel the account strip is pinned to the very top; this block sits right under it.
+    const stripHeight = scroller.querySelector("[data-reconciliation-strip]")?.offsetHeight ?? 0;
+    setTop((paddingTop ? -paddingTop : 0) + stripHeight);
     const previous = scroller.style.scrollPaddingTop;
-    const reserve = () => reserveStickyTop(scroller, ref.current?.offsetHeight ?? 0);
+    const reserve = () => reserveStickyTop(scroller, (ref.current?.offsetHeight ?? 0) + stripHeight);
     reserve();
     window.addEventListener("resize", reserve);
     return () => {
@@ -117,7 +121,10 @@ export function StickyTop({ children, style = null }) {
   }, []);
   // A altura muda com o conteúdo (o valor, a quebra de linha): a reserva acompanha a cada render.
   useEffect(() => {
-    if (scrollerRef.current && ref.current) reserveStickyTop(scrollerRef.current, ref.current.offsetHeight);
+    if (scrollerRef.current && ref.current) {
+      const stripHeight = scrollerRef.current.querySelector("[data-reconciliation-strip]")?.offsetHeight ?? 0;
+      reserveStickyTop(scrollerRef.current, ref.current.offsetHeight + stripHeight);
+    }
   });
   return (
     <div
@@ -136,5 +143,33 @@ export function EmptyStep({ children }) {
     <Card style={{ padding: 16 }}>
       <p style={{ ...G, fontSize: 13, color: T.inkMid, margin: 0 }}>{children}</p>
     </Card>
+  );
+}
+
+/**
+ * R11 on the whole-page reconciliation screens: the account strip pinned to the top of the content region
+ * (bleeding over the region's padding). Nothing is rendered outside a client's panel.
+ */
+export function ReconciliationStrip() {
+  const { isClientView } = useClientView();
+  const ref = useRef(null);
+  const [box, setBox] = useState({ top: 0, left: 0, right: 0 });
+  useEffect(() => {
+    if (!isClientView) return;
+    const scroller = ref.current?.closest("[data-fincla-main-scroll]");
+    if (!scroller) return;
+    const style = window.getComputedStyle(scroller);
+    const px = (value) => Number.parseFloat(value) || 0;
+    setBox({ top: -px(style.paddingTop), left: -px(style.paddingLeft), right: -px(style.paddingRight) });
+  }, [isClientView]);
+  if (!isClientView) return null;
+  return (
+    <div
+      ref={ref}
+      data-reconciliation-strip
+      style={{ position: "sticky", top: box.top, zIndex: 6, flexShrink: 0, margin: `0 ${box.right}px 0 ${box.left}px` }}
+    >
+      <ClientAccountStrip style={{ position: "static" }} />
+    </div>
   );
 }

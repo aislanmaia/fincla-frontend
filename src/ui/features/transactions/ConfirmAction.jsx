@@ -1,5 +1,6 @@
 import React from "react";
 import { T } from "../../tokens";
+import { ClientAccountStrip } from "../clientView/ClientAccountStrip.jsx";
 import { G } from "../../typography";
 import { fmtValorDaLinha } from "./shared/transactionFormat.js";
 import { settlementCopy } from "./settlementCopy.js";
@@ -83,6 +84,7 @@ export function ConfirmActionInline({ kind, desc, tx = null, busy = false, onCon
         borderRadius: 12,
       }}
     >
+      <ClientAccountStrip isMobile style={{ width: "auto", margin: "-14px -16px 0", borderRadius: "12px 12px 0 0" }} />
       <div style={{ ...G, fontSize: 14, fontWeight: 800, color: T.ink }}>
         {copy.title(desc, scope, tx?.type)}
       </div>
@@ -206,6 +208,7 @@ export function ConfirmActionModal({ kind, desc, tx = null, busy = false, onConf
         <div style={{ ...G, fontSize: 16, fontWeight: 800, color: T.ink, lineHeight: 1.3 }}>
           {copy.title(desc, scope, tx?.type)}
         </div>
+        <ClientAccountStrip isMobile={false} style={{ width: "auto", margin: "0 -22px" }} />
 
         {/* O CARTÃO da transação. Ele é o que responde "qual delas?" sem a
             pessoa precisar confiar na memória de qual linha clicou — e é o que
