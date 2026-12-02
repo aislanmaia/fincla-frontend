@@ -56,17 +56,14 @@ import { RelatoriosPage } from "./pages/RelatoriosPage.jsx";
 import { SimulacaoPage as SimulacaoPageView } from "./pages/SimulacaoPage.jsx";
 import { CartoesPage } from "./pages/CartoesPage.jsx";
 import { CardsEntryPage } from "./pages/CardsEntryPage.jsx";
-import { CardHubPage } from "./pages/CardHubPage.jsx";
-import { CardCommitmentsPage } from "./pages/CardCommitmentsPage.jsx";
 import { StatementReconciliationPage } from "./pages/StatementReconciliationPage.jsx";
 import { fillsAvailableHeight } from "./routing/statementImportRoute.js";
 import { mainScrollStyle } from "./layouts/mainScroll.js";
 import { StatementImportUndoPage } from "./pages/StatementImportUndoPage.jsx";
 import { CardInvoiceReconciliationPage } from "./pages/CardInvoiceReconciliationPage.jsx";
 import { CardInvoiceUndoPage } from "./pages/CardInvoiceUndoPage.jsx";
-import { InvoiceDashboardPage } from "./pages/InvoiceDashboardPage.jsx";
-import { CardTransactionsPage } from "./pages/CardTransactionsPage.jsx";
-import { CardAllTransactionsPage } from "./pages/CardAllTransactionsPage.jsx";
+import { CardHomePage } from "./features/cardHome/CardHomePage.jsx";
+import { CardDetailPage } from "./features/cardDetail/CardDetailPage.jsx";
 import { AccountsPage } from "./pages/AccountsPage.jsx";
 import { PlanningHub } from "./features/planning/PlanningHub.jsx";
 
@@ -400,6 +397,19 @@ export default function App() {
     openTxModal(isUuidString(id) ? { [FC.CARD]: id } : {});
   };
 
+  /** "Lançar estorno" do menu do cartão (MN.01): o painel oficial de Nova transação já como estorno neste cartão, sem compra ligada (D103). */
+  const onNewCardRefund = (cartaoId) => {
+    const id = String(cartaoId);
+    setModalPreConfig((p) => ({
+      ...(p || {}),
+      tipo: "despesa",
+      isEstorno: true,
+      method: "credito",
+      cartaoId: id,
+    }));
+    openTxModal({ [FC.MODAL]: FC_MODAL.NEW_REFUND, ...(isUuidString(id) ? { [FC.CARD]: id } : {}) });
+  };
+
   /** "Lançar estorno" das telas do cartão: o painel oficial de Nova transação, já como estorno ligado à compra. */
   const onRefundCardItem = ({ transactionId, cardId, description, amount, dateLabel, category }) => {
     if (transactionId == null) return;
@@ -425,6 +435,12 @@ export default function App() {
       valorInicial: Math.abs(Number(amount) || 0),
     });
     openTxModal({ [FC.MODAL]: FC_MODAL.NEW_REFUND, [FC.TX]: String(id) });
+  };
+
+  /** O que toda tela de cartão recebe do `App`: a conta, o aviso de lista velha e os atalhos que abrem a Nova transação. */
+  const cardScreenProps = {
+    isMobile, dataMode, organizationId: account.organizationId, transactionsRefreshToken: transactionsListVersion,
+    onNewItem: onNewCardItem, onNewCardRefund, onRefund: onRefundCardItem, onTransactionsInvalidate: bumpTransactionsList,
   };
 
   const pages = {
@@ -499,14 +515,14 @@ export default function App() {
               setModalPreConfig(buildEditRecurringPreConfig(rec));
               openTxModal();
             }} />,
-    invoiceDashboard: <InvoiceDashboardPage isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion}
+    // As três abas de dentro do cartão são rotas; a casca é a mesma, `tab` diz qual está aberta.
+    cardInvoices: <CardDetailPage tab="invoices" {...cardScreenProps}
       // Conciliar fatura reescreve os livros da organização: só o dono e o consultor dela operam (a API recusa os demais).
       onReconcileInvoice={canReconcile(account.role) ? (cardPublicId) => navigate({ to: cardInvoiceReconciliationPath(cardPublicId) }) : null} />,
-    cardTransactions: <CardTransactionsPage isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} />,
-    cardAllTransactions: <CardAllTransactionsPage isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} onRefund={onRefundCardItem} onTransactionsInvalidate={bumpTransactionsList} />,
-    cardCommitments: <CardCommitmentsPage isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} onRefund={onRefundCardItem} />,
+    cardLedger: <CardDetailPage tab="ledger" {...cardScreenProps} />,
+    cardCommitments: <CardDetailPage tab="commitments" {...cardScreenProps} />,
     cards:      <CardsEntryPage dataMode={dataMode} organizationId={account.organizationId}
-      hub={<CardHubPage isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} onNewItem={onNewCardItem} />}
+      hub={<CardHomePage {...cardScreenProps} />}
       classic={<CartoesPage    onNav={navTo} isMobile={isMobile} cards={dataMode==="empty" ? (isClientView ? NO_SEEDS : extraCards) : undefined} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} onTransactionsInvalidate={bumpTransactionsList} onOpenTransaction={(transactionId) => { navigate({ search: (prev) => ({ ...prev, [FC.TX]: String(transactionId), [FC.MODAL]: FC_MODAL.EDIT_TRANSACTION }) }); }} onNewItem={onNewCardItem} onLaunchRefund={(item, fromCard) => {
       // Abre o drawer já configurado pra estorno linkado à compra original (transaction_id pai).
       if (!item || item.transactionId == null) return;

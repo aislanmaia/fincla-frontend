@@ -27,7 +27,7 @@ import { finclaRootSearchSchema } from "./finclaRootSearchSchema.js";
 import { requireSessionTokenBeforeLoad } from "./requireSessionTokenBeforeLoad.js";
 import { isProfileSettingsTabSlug } from "./profileSettingsTabs.js";
 import { isTransactionEditPathId } from "./transactionPathId.js";
-import { CARD_ALL_TRANSACTIONS_ROUTE_PATTERN, CARD_TRANSACTIONS_ROUTE_PATTERN, INVOICE_ROUTE_PATTERN, isValidInvoiceParams, isValidPublicCardId } from "./invoiceRoute.js";
+import { CARD_ALL_TRANSACTIONS_ROUTE_PATTERN, CARD_COMMITMENTS_ROUTE_PATTERN, INVOICE_ROUTE_PATTERN, isValidInvoiceParams, isValidPublicCardId } from "./invoiceRoute.js";
 import { STATEMENT_IMPORT_UNDO_ROUTE_PATTERN } from "./statementImportRoute.js";
 import { CARD_INVOICE_RECONCILIATION_ROUTE_PATTERN, CARD_INVOICE_UNDO_ROUTE_PATTERN } from "./cardInvoiceImportRoute.js";
 
@@ -106,7 +106,7 @@ const transactionsRoute = createRoute({
   },
 });
 
-/** Detalhe de uma fatura do cartão (`/cards/:cardId/invoices/:year/:month`). */
+/** Aba Faturas de dentro do cartão (`/cards/:cardId/invoices/:year/:month`); `cardId` é o `public_id` (D24). */
 const invoiceDashboardRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: INVOICE_ROUTE_PATTERN,
@@ -116,20 +116,7 @@ const invoiceDashboardRoute = createRoute({
   },
   errorComponent: FinclaAuthenticatedRouteError,
   component: function InvoiceDashboardRoute() {
-    return <AuthenticatedPageOutlet segment="invoiceDashboard" />;
-  },
-});
-
-const cardTransactionsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: CARD_TRANSACTIONS_ROUTE_PATTERN,
-  beforeLoad: (ctx) => {
-    requireSessionTokenBeforeLoad(ctx);
-    if (!isValidInvoiceParams(ctx.params ?? {})) throw notFound();
-  },
-  errorComponent: FinclaAuthenticatedRouteError,
-  component: function CardTransactionsRoute() {
-    return <AuthenticatedPageOutlet segment="cardTransactions" />;
+    return <AuthenticatedPageOutlet segment="cardInvoices" />;
   },
 });
 
@@ -142,14 +129,17 @@ const cardAllTransactionsRoute = createRoute({
   },
   errorComponent: FinclaAuthenticatedRouteError,
   component: function CardAllTransactionsRoute() {
-    return <AuthenticatedPageOutlet segment="cardAllTransactions" />;
+    return <AuthenticatedPageOutlet segment="cardLedger" />;
   },
 });
 
 const cardCommitmentsRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "cards/$cardId/commitments",
-  beforeLoad: requireSessionTokenBeforeLoad,
+  path: CARD_COMMITMENTS_ROUTE_PATTERN,
+  beforeLoad: (ctx) => {
+    requireSessionTokenBeforeLoad(ctx);
+    if (!isValidPublicCardId(ctx.params?.cardId)) throw notFound();
+  },
   errorComponent: FinclaAuthenticatedRouteError,
   component: function CardCommitmentsRoute() {
     return <AuthenticatedPageOutlet segment="cardCommitments" />;
@@ -367,7 +357,6 @@ const routeTree = rootRoute.addChildren([
   ...segmentRoutes,
   transactionsRoute,
   invoiceDashboardRoute,
-  cardTransactionsRoute,
   cardAllTransactionsRoute,
   cardCommitmentsRoute,
   statementReconciliationRoute,
