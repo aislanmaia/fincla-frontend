@@ -22,7 +22,7 @@ export function MenuSection({ title, children, mobile = false }) {
     <div role="group" aria-labelledby={id}>
       <div
         id={id}
-        style={{ ...TYPE.tableHead, color: T.inkGhost, minHeight: 28, boxSizing: "border-box", padding: `${SPACE[10]}px ${SPACE[14]}px ${SPACE[4]}px` }} // tokens-ok: altura do cabeçalho da seção é 28 na SPEC (FC.15)
+        style={{ ...TYPE.tableHead, lineHeight: "14px", color: T.inkGhost, minHeight: 28, boxSizing: "border-box", padding: `${SPACE[10]}px ${SPACE[14]}px ${SPACE[4]}px` }} // tokens-ok: cabeçalho de 28 = pad 10+4 + linha de 14 (FC.15, JN.20)
       >
         {title}
       </div>
