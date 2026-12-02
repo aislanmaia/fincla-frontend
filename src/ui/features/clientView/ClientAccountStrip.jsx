@@ -61,7 +61,7 @@ export function ClientAccountStrip({ kind = "change", isMobile, style }) {
           aria-hidden="true"
           style={{
             width: 20, height: 20, borderRadius: 10, flexShrink: 0,
-            background: "linear-gradient(135deg,#059669,#2563EB)", color: "#FFFFFF",
+            background: `linear-gradient(135deg,${T.green},${T.blue})`, color: T.surface,
             fontSize: 11, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center",
           }}
         >

@@ -45,6 +45,7 @@ function useFocusScreenTitle(key) {
       if (title) {
         if (!title.hasAttribute("tabindex")) title.setAttribute("tabindex", "-1");
         title.style.outline = "none";
+        title.addEventListener("blur", () => { title.style.outline = ""; }, { once: true });
         title.focus({ preventScroll: true });
         return;
       }
