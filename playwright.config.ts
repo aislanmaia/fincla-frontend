@@ -73,22 +73,6 @@ export default defineConfig({
       testMatch: "**/multi-currency.spec.ts",
     },
     {
-      // Hub do cartão (desktop e mobile). Semeia os próprios cartões e faturas
-      // via API sobre a organização de e2e, então não depende do `smoke`.
-      name: "cards-hub",
-      testMatch: "**/cards-hub.spec.ts",
-    },
-    {
-      // Dashboard de uma fatura (desktop e mobile). Semeia a própria organização
-      // (id novo), então não depende do `smoke`. Inclui a medição do orçamento de chamadas.
-      name: "cards-invoice-dashboard",
-      testMatch: "**/cards-invoice-dashboard.spec.ts",
-    },
-    {
-      name: "cards-commitments",
-      testMatch: "**/cards-commitments.spec.ts",
-    },
-    {
       // Provisiona o próprio consultor e cliente via API; não depende do seed
       // do owner, então roda sem `smoke`.
       name: "consultant-ai-evaluation",

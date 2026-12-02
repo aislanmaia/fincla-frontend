@@ -180,6 +180,8 @@ export function useTransactionModalController({
         tipo: "despesa",
         method: "credito",
         cartaoId: String(search[FC.CARD]),
+        // Recarregar `?fc_modal=new-refund&fc_card=X` reabre como estorno neste cartão (sem compra ligada).
+        ...(search[FC.MODAL] === FC_MODAL.NEW_REFUND ? { isEstorno: true } : {}),
       }));
       urlHydratedRef.current = true;
       return;

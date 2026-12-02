@@ -79,6 +79,13 @@ const fcRealYmdSchema = z.preprocess((val) => {
   return isRealYmd(s) ? s : undefined;
 }, z.string().optional());
 
+/** Semana do Extrato do cartão: `YYYY-MM-DD..YYYY-MM-DD`, as duas datas reais e em ordem; senão `undefined`. */
+const fcWeekRangeSchema = z.preprocess((val) => {
+  const s = val == null ? "" : String(val).trim();
+  const [from, to, ...rest] = s.split("..");
+  return rest.length === 0 && isRealYmd(from) && isRealYmd(to) && from <= to ? s : undefined;
+}, z.string().optional());
+
 /** Enum estrito: qualquer outro valor (inclusive caixa diferente) vira `undefined`. */
 function fcStrictEnum(values) {
   return z.preprocess((val) => {
@@ -151,6 +158,8 @@ export const finclaRootSearchSchema = z.object({
   [FC.LEDGER_INVOICE]: fcYmSchema,
   [FC.LEDGER_CATEGORY]: optionalUuidParam(),
   [FC.LEDGER_SEARCH]: optionalTrimmedString(120),
+  [FC.LEDGER_WEEK]: fcWeekRangeSchema,
+  [FC.LEDGER_ROW]: optionalTxIdParam(),
   [FC.LEDGER_KIND]: z.preprocess((value) => ["one_off", "installment", "recurring", "refund"].includes(value) ? value : undefined, z.enum(["one_off", "installment", "recurring", "refund"]).optional()),
   [FC.INVOICE_MODALITY]: z.preprocess((value) => value === "installment" || value === "refund" ? value : undefined, z.enum(["installment", "refund"]).optional()),
 });

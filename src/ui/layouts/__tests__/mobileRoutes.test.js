@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { mobileTopConfig, mobileTopMode } from "../mobileRoutes.js";
-import { cardHubTarget } from "../../routing/cardNav.js";
+import { cardHomeTarget } from "../../routing/cardNav.js";
 
 describe("mobileTopConfig (what the phone top shows per route)", () => {
   it.each([
@@ -21,21 +21,18 @@ describe("mobileTopConfig (what the phone top shows per route)", () => {
   });
 
   it("a card screen is an inner screen whose back button names the screen above", () => {
-    expect(mobileTopConfig("/cards/c1/transactions")).toMatchObject({ kind: "inner", back: { label: "Cartões", ...cardHubTarget("c1") } });
-    expect(mobileTopConfig("/cards/c1/commitments")).toMatchObject({ kind: "inner", back: { label: "Cartões", ...cardHubTarget("c1") } });
+    expect(mobileTopConfig("/cards/c1/transactions")).toMatchObject({ kind: "inner", back: { label: "Cartões", ...cardHomeTarget("c1") } });
+    expect(mobileTopConfig("/cards/c1/commitments")).toMatchObject({ kind: "inner", back: { label: "Cartões", ...cardHomeTarget("c1") } });
     expect(mobileTopConfig("/cards/c1/reconcile")).toMatchObject({ kind: "inner", title: "Conciliar fatura" });
   });
 
-  it("the hub target selects the card (view=new&card=<id>), same as the screens' own back", () => {
-    expect(cardHubTarget("c9")).toEqual({ to: "/cards", search: { view: "new", card: "c9" } });
+  it("'‹ Cartões' leva à tela inicial com o cartão escolhido: /cards?card=<id> (SPEC §6 Voltar)", () => {
+    expect(mobileTopConfig("/cards/c9/commitments").back).toEqual({ label: "Cartões", to: "/cards", search: { card: "c9" } });
+    expect(mobileTopConfig("/cards/c9/invoices/2026/11").back).toEqual({ label: "Cartões", to: "/cards", search: { card: "c9" } });
   });
 
-  it("the invoice's own transactions go back to the invoice", () => {
-    expect(mobileTopConfig("/cards/c1/invoices/2026/11/transactions")).toMatchObject({
-      kind: "inner",
-      title: "Lançamentos da fatura",
-      back: { label: "Fatura", to: "/cards/c1/invoices/2026/11" },
-    });
+  it("a fatura é uma tela de dentro; a rota por fatura do Extrato saiu e não tem mais título próprio", () => {
+    expect(mobileTopConfig("/cards/c1/invoices/2026/11/transactions").title).not.toBe("Lançamentos da fatura");
     expect(mobileTopConfig("/cards/c1/invoices/2026/11")).toMatchObject({ kind: "inner", title: "Fatura", back: { label: "Cartões", to: "/cards" } });
   });
 
