@@ -21,6 +21,12 @@ export const FAR_PX = 56;
 export const SIDE_START_DAYS = 4;
 /** Quantos dias antes do fim ainda contam como "fim do período". */
 export const SIDE_END_DAYS = 3;
+/** Maior haste (px) aceita entre o balão do gasto e a bolinha: a seta nunca estica. */
+export const MAX_STEM = 12;
+/** Meia largura da base da seta (px). */
+export const ARROW_HALF = 5;
+/** Quanto a base da seta entra no balão (px): sem fresta entre os dois. */
+export const ARROW_OVERLAP = 2;
 
 /** Folga do eixo abaixo do zero (fração do máximo): cabe o balão de um ponto rente a R$ 0. */
 export const Y_FLOOR_PAD = 0.16;
@@ -116,6 +122,9 @@ export function rectHitsPolyline(box, points, pad = 0) {
   return false;
 }
 
+/** Comprimento da haste: da borda do balão até a bolinha. */
+export const stemLength = (arrow) => Math.hypot(arrow.tip.x - arrow.base.x, arrow.tip.y - arrow.base.y);
+
 const overlaps = (a, b, pad) => a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad;
 
 /**
@@ -151,7 +160,16 @@ export function expectedByIncome(monthlyIncome, count, periodDays, daysInMonth) 
  *   spentText: string, expectedText: string,
  * }} input  séries indexadas por dia-1 (o ponto `i` é o dia `i+1`)
  */
-export function planRhythmChart({ width, height, day, spentSeries, expectedSeries, spentText, expectedText }) {
+export function planRhythmChart(input) {
+  const first = planOnce(input, false);
+  if (first.penalty === 0) return first;
+  // Sem posição limpa perto do ponto (a seta esticaria ou o balão cobriria uma linha):
+  // tenta os rótulos ao lado, com margem à direita, e fica com o plano mais limpo.
+  const side = planOnce(input, true);
+  return side.penalty < first.penalty ? side : first;
+}
+
+function planOnce({ width, height, day, spentSeries, expectedSeries, spentText, expectedText }, forceSide) {
   const N = Math.max(spentSeries.length, expectedSeries.length, 2);
   const finite = (v) => typeof v === "number" && Number.isFinite(v);
   const all = [...spentSeries, ...expectedSeries].filter(finite);
@@ -174,9 +192,9 @@ export function planRhythmChart({ width, height, day, spentSeries, expectedSerie
   const dy = finite(spentV) && hasExpected ? Math.abs(yPx(spentV) - yPx(expectedV)) : Infinity;
   const nearEnd = N - day <= SIDE_END_DAYS;
   const close = dy < FAR_PX;
-  const mode = day <= SIDE_START_DAYS ? "side" : close ? (nearEnd ? "side" : "stacked") : "far";
+  const mode = forceSide || day <= SIDE_START_DAYS ? "side" : close ? (nearEnd ? "side" : "stacked") : "far";
   const widest = hasExpected ? Math.max(sSize.w, eSize.w) : sSize.w;
-  const reserveRight = mode === "side" && nearEnd ? Math.max(0, widest + DOT_R + SPENT_ARROW + 4 - CHART.margin.right) : 0;
+  const reserveRight = mode === "side" && (nearEnd || forceSide) ? Math.max(0, widest + DOT_R + SPENT_ARROW + 4 - CHART.margin.right) : 0;
   const right = width - CHART.margin.right - reserveRight;
   const xPx = (d) => left + ((d - 1) / (N - 1)) * (right - left);
 
@@ -195,6 +213,7 @@ export function planRhythmChart({ width, height, day, spentSeries, expectedSerie
     lines,
     spent: null,
     expected: null,
+    penalty: 0,
   };
   if (!finite(spentV)) return result;
 
@@ -267,6 +286,28 @@ export function planRhythmChart({ width, height, day, spentSeries, expectedSerie
     return [first, ...rest];
   };
 
+  /**
+   * Seta do balão: `tip` na borda da bolinha, `base` onde a haste sai do contorno do balão (mede a
+   * haste) e `root`, o meio da base do triângulo, DENTRO do balão. O triângulo nasce dentro da
+   * pílula (no trecho reto, ou no centro da ponta redonda), então haste e balão ficam emendados,
+   * sem fresta, mesmo quando a seta sai pela ponta arredondada.
+   */
+  const arrowFor = (box, place, dot) => {
+    const r = box.h / 2;
+    if (place === "right" || place === "left") {
+      const cy = box.y + r;
+      const y = Math.min(Math.max(dot.y, cy - (r - ARROW_HALF - 1)), cy + (r - ARROW_HALF - 1));
+      const bulge = Math.sqrt(Math.max(r * r - (y - cy) ** 2, 0));
+      return place === "right"
+        ? { side: "left", tip: { x: dot.x + DOT_R, y: dot.y }, base: { x: box.x + r - bulge, y }, root: { x: box.x + r, y } }
+        : { side: "right", tip: { x: dot.x - DOT_R, y: dot.y }, base: { x: box.x + box.w - r + bulge, y }, root: { x: box.x + box.w - r, y } };
+    }
+    const x = Math.min(Math.max(dot.x, box.x + r + ARROW_HALF), box.x + box.w - r - ARROW_HALF);
+    return place === "above"
+      ? { side: "bottom", tip: { x: dot.x, y: dot.y - DOT_R }, base: { x, y: box.y + box.h }, root: { x, y: box.y + box.h - ARROW_OVERLAP } }
+      : { side: "top", tip: { x: dot.x, y: dot.y + DOT_R }, base: { x, y: box.y }, root: { x, y: box.y + ARROW_OVERLAP } };
+  };
+
   /** Primeira posição limpa (preferindo a ideal, depois as alternativas); sem nenhuma, a de menor penalidade. */
   const settle = (kind, placed) => {
     let best = null;
@@ -274,7 +315,8 @@ export function planRhythmChart({ width, height, day, spentSeries, expectedSerie
       const base = baseBox(kind, place);
       for (const o of offsets(place, kind)) {
         const b = { ...base, x: base.x + o.dx, y: base.y + o.dy };
-        const p = penalty(b, placed);
+        let p = penalty(b, placed);
+        if (kind === "spent" && stemLength(arrowFor(b, place, dots.spent)) > MAX_STEM) p += 50;
         if (p === 0) return { place, box: b };
         if (!best || p < best.p) best = { p, place, box: b };
       }
@@ -282,24 +324,13 @@ export function planRhythmChart({ width, height, day, spentSeries, expectedSerie
     return best;
   };
 
-  const arrowFor = (box, place, dot) => {
-    if (place === "right" || place === "left") {
-      const y = Math.min(Math.max(dot.y, box.y + 6), box.y + box.h - 6);
-      return place === "right"
-        ? { side: "left", tip: { x: dot.x + DOT_R, y: dot.y }, base: { x: box.x, y } }
-        : { side: "right", tip: { x: dot.x - DOT_R, y: dot.y }, base: { x: box.x + box.w, y } };
-    }
-    const x = Math.min(Math.max(dot.x, box.x + 10), box.x + box.w - 10);
-    return place === "above"
-      ? { side: "bottom", tip: { x: dot.x, y: dot.y - DOT_R }, base: { x, y: box.y + box.h } }
-      : { side: "top", tip: { x: dot.x, y: dot.y + DOT_R }, base: { x, y: box.y } };
-  };
-
   const s = settle("spent", null);
   result.spent = { placement: s.place, box: s.box, dot: dots.spent, arrow: arrowFor(s.box, s.place, dots.spent) };
+  result.penalty = s.p ?? 0;
   if (hasExpected) {
     const e = settle("expected", s.box);
     result.expected = { placement: e.place, box: e.box, dot: dots.expected };
+    result.penalty += e.p ?? 0;
   }
   return result;
 }

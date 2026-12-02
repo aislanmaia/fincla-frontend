@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { DOT_R, planRhythmChart, planXTicks, rectHitsPolyline, separateFromMidpoint } from "../rhythmChartLayout.js";
+import { ARROW_HALF, DOT_R, MAX_STEM, planRhythmChart, planXTicks, rectHitsPolyline, separateFromMidpoint, stemLength } from "../rhythmChartLayout.js";
 
 /**
  * Os 7 cenários da prancha `final/ritmo-de-gastos` (previsto = R$ 4.800 no mês, 30 dias).
@@ -37,6 +37,22 @@ const overlap = (a, b, pad = 2) =>
   a.x < b.x + b.w + pad && b.x < a.x + a.w + pad && a.y < b.y + b.h + pad && b.y < a.y + a.h + pad;
 const center = (r) => ({ x: r.x + r.w / 2, y: r.y + r.h / 2 });
 
+/** A pílula do balão (retângulo com pontas redondas de raio h/2) contém o ponto? */
+function pillContains(box, p) {
+  const r = box.h / 2;
+  if (p.y < box.y || p.y > box.y + box.h) return false;
+  const cx = Math.min(Math.max(p.x, box.x + r), box.x + box.w - r);
+  return Math.hypot(p.x - cx, p.y - (box.y + r)) <= r + 1e-9;
+}
+/** Os dois cantos da base da seta: ficam dentro do balão (senão aparece fresta entre haste e balão). */
+function arrowBaseCorners(arrow) {
+  const { root } = arrow;
+  return arrow.side === "left" || arrow.side === "right"
+    ? [{ x: root.x, y: root.y - ARROW_HALF }, { x: root.x, y: root.y + ARROW_HALF }]
+    : [{ x: root.x - ARROW_HALF, y: root.y }, { x: root.x + ARROW_HALF, y: root.y }];
+}
+const arrowJoined = (lab) => arrowBaseCorners(lab.arrow).every((c) => pillContains(lab.box, c));
+
 describe("planRhythmChart — rótulos do gráfico de ritmo (prancha final/ritmo-de-gastos)", () => {
   describe.each(Object.entries(SCENARIOS))("cenário %s", (_name, s) => {
     const plan = planRhythmChart(scenarioInput(s));
@@ -61,6 +77,10 @@ describe("planRhythmChart — rótulos do gráfico de ritmo (prancha final/ritmo
       expect(arrow.tip.x).toBeGreaterThanOrEqual(box.x - 8);
       expect(arrow.tip.x).toBeLessThanOrEqual(box.x + box.w + 0.1);
       expect(plan.expected.arrow).toBeUndefined();
+    });
+    it("a seta sai de dentro do balão (sem fresta) e a haste é curta", () => {
+      expect(arrowJoined(plan.spent)).toBe(true);
+      expect(stemLength(plan.spent.arrow)).toBeLessThanOrEqual(MAX_STEM);
     });
   });
 
@@ -178,6 +198,27 @@ describe("planRhythmChart — rótulos do gráfico de ritmo (prancha final/ritmo
     }
   });
 
+  /**
+   * Regressão (produção, 02/12/2026): no celular, mês fechado no dia 30 com o gasto bem abaixo do
+   * previsto, o balão do gasto subia até a linha do "Previsto" e a seta esticava ~62 px até a bolinha.
+   */
+  it("celular, dia 30, gasto bem abaixo do previsto: o balão fica junto da bolinha, com a seta curta", () => {
+    const N = 30;
+    const expectedSeries = Array.from({ length: N }, (_, i) => Math.round((9200 * (i + 1)) / N));
+    const steps = { 1: 40, 4: 120, 6: 280, 7: 420, 11: 640, 12: 700, 15: 720, 18: 740, 20: 760, 25: 790, 27: 810, 28: 820, 30: 2856 };
+    let v = 40;
+    const spentSeries = Array.from({ length: N }, (_, i) => (v = steps[i + 1] ?? v));
+    const plan = planRhythmChart({
+      width: 322, height: 170, day: 30, spentSeries, expectedSeries,
+      spentText: "Gasto R$ 2.856", expectedText: "Previsto R$ 9.200",
+    });
+    expect(stemLength(plan.spent.arrow)).toBeLessThanOrEqual(MAX_STEM);
+    expect(arrowJoined(plan.spent)).toBe(true);
+    expect(overlap(plan.spent.box, plan.expected.box)).toBe(false);
+    expect(rectHitsPolyline(plan.spent.box, plan.lines.spent, 1.5)).toBe(false);
+    expect(rectHitsPolyline(plan.spent.box, plan.lines.expected, 1.5)).toBe(false);
+  });
+
   it("eixo: o topo do domínio é o maior valor e os ticks são 2 mil, 4 mil", () => {
     const p = planRhythmChart(scenarioInput(SCENARIOS["5 · cruzou no meio do mês (dia 22)"]));
     expect(p.yMax).toBe(4800);
@@ -212,7 +253,7 @@ describe("planRhythmChart — rótulos do gráfico de ritmo (prancha final/ritmo
     const income = 4800;
     const bad = [];
     let total = 0;
-    for (const width of [340, 420, 600, 680, 900]) {
+    for (const width of [322, 340, 420, 600, 680, 900]) {
       for (const height of [170, 210]) {
         for (const N of [28, 30, 31]) {
           const expected = Array.from({ length: N }, (_, i) => Math.round((income * (i + 1)) / N));
@@ -229,7 +270,8 @@ describe("planRhythmChart — rótulos do gráfico de ritmo (prancha final/ritmo
               const { spent: a, expected: b, bounds } = plan;
               const out = (r) => r.x < bounds.left || r.x + r.w > bounds.right || r.y < bounds.top || r.y + r.h > bounds.bottom;
               const hits = (r) => rectHitsPolyline(r, plan.lines.spent, 1) || rectHitsPolyline(r, plan.lines.expected, 1);
-              if (overlap(a.box, b.box, 0) || out(a.box) || out(b.box) || hits(a.box) || hits(b.box)) bad.push(`${width}x${height} N${N} d${day} r${ratio} ${plan.mode}`);
+              const longStem = stemLength(a.arrow) > MAX_STEM || !arrowJoined(a);
+              if (longStem || overlap(a.box, b.box, 0) || out(a.box) || out(b.box) || hits(a.box) || hits(b.box)) bad.push(`${width}x${height} N${N} d${day} r${ratio} ${plan.mode}`);
             }
           }
         }
