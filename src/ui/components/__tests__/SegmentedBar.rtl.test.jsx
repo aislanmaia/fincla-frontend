@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from "react";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -99,5 +99,76 @@ describe("SegmentedBar", () => {
   it("sem onPartPress não há botões", () => {
     render(<SegmentedBar parts={PARTS} currency="BRL" />);
     expect(screen.queryByRole("button")).toBeNull();
+  });
+});
+
+const CARDS = [
+  { key: "loja", label: "Loja", amount: "315.76", color: "#D97706", note: "vencida", noteTone: "danger" },
+  { key: "travel", label: "Travel", amount: "1165.18", color: "#2563EB", note: "02/12" },
+];
+describe("SegmentedBar: variantes, nome acessível, hover, celular", () => {
+  it("home: barra 12 com vão 2; distância barra→legenda 10", () => {
+    const { container } = render(<SegmentedBar parts={CARDS} currency="BRL" />);
+    const bar = container.querySelector("[data-bar]");
+    expect([bar.style.height, bar.style.gap]).toEqual(["12px", "2px"]);
+    expect(bar.parentElement.style.gap).toBe("10px");
+  });
+  it("compact: barra 8 sem vão, grade repeat(3,1fr), nome 12 T.inkLight, valor 14/600 embaixo, quadradinho 8", () => {
+    const { container } = render(<SegmentedBar parts={PARTS.slice(0, 3)} currency="BRL" variant="compact" />);
+    const bar = container.querySelector("[data-bar]");
+    expect([bar.style.height, bar.style.gap]).toEqual(["8px", ""]);
+    expect(screen.getByRole("list").style.gridTemplateColumns).toBe("repeat(3, 1fr)");
+    const name = screen.getByText("Parcelas");
+    expect([name.style.fontSize, name.style.color]).toEqual(["12px", "rgb(75, 85, 99)"]);
+    const value = screen.getByText("R$ 764,07");
+    expect([value.style.fontSize, value.style.fontWeight]).toEqual(["14px", "600"]);
+    expect(value.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_PRECEDING).toBeTruthy();
+    expect(screen.getAllByRole("listitem")[0].querySelector("[data-swatch]").style.width).toBe("8px");
+  });
+  it("home: legenda com nome 13/400, valor 13/600; nota vencida 13/600 T.redDeep; data 12 T.inkLight", () => {
+    render(<SegmentedBar parts={CARDS} currency="BRL" />);
+    const venc = screen.getByText("vencida");
+    expect([venc.style.fontSize, venc.style.fontWeight, venc.style.color]).toEqual(["13px", "600", "rgb(185, 28, 28)"]);
+    const date = screen.getByText("02/12");
+    expect([date.style.fontSize, date.style.fontWeight, date.style.color]).toEqual(["12px", "400", "rgb(75, 85, 99)"]);
+  });
+  it("nome acessível do item e do trecho inclui a nota: \"Loja, R$ 315,76, vencida\"", () => {
+    const { container } = render(<SegmentedBar parts={CARDS} currency="BRL" onPartPress={() => {}} />);
+    expect(screen.getAllByRole("button", { name: "Loja, R$ 315,76, vencida" })).toHaveLength(2);
+    expect(container.querySelector("[data-segment='travel']")).toHaveAttribute("aria-label", "Travel, R$ 1.165,18, 02/12");
+  });
+  it("a barra é um grupo com nome (ariaLabel)", () => {
+    render(<SegmentedBar parts={CARDS} currency="BRL" ariaLabel="Divisão por cartão" onPartPress={() => {}} />);
+    expect(screen.getByRole("group", { name: "Divisão por cartão" })).toBeInTheDocument();
+  });
+  it("hover no item sublinha o valor e tira ao sair; sem onPartPress não sublinha", () => {
+    const { rerender } = render(<SegmentedBar parts={CARDS} currency="BRL" onPartPress={() => {}} />);
+    const item = screen.getAllByRole("button", { name: /Loja/ })[1];
+    const value = within(item).getByText("R$ 315,76");
+    fireEvent.mouseEnter(item);
+    expect(value.style.textDecoration).toBe("underline");
+    fireEvent.mouseLeave(item);
+    expect(value.style.textDecoration).toBe("");
+    rerender(<SegmentedBar parts={CARDS} currency="BRL" />);
+    const plain = screen.getByText("R$ 315,76");
+    fireEvent.mouseEnter(plain.parentElement);
+    expect(plain.style.textDecoration).toBe("");
+  });
+  it("legendSize=large (TI.12): nome 14/400 e valor 14/600", () => {
+    render(<SegmentedBar parts={CARDS} currency="BRL" legendSize="large" />);
+    expect([screen.getByText("Loja").style.fontSize, screen.getByText("Loja").style.fontWeight]).toEqual(["14px", "400"]);
+    expect([screen.getByText("R$ 315,76").style.fontSize, screen.getByText("R$ 315,76").style.fontWeight]).toEqual(["14px", "600"]);
+  });
+  it("celular: itens da legenda têm alvo de 44 e os trechos não são botões nem focáveis", () => {
+    const onPartPress = vi.fn();
+    const { container } = render(<SegmentedBar parts={CARDS} currency="BRL" isMobile onPartPress={onPartPress} />);
+    expect(screen.getAllByRole("button").map((b) => b.style.minHeight)).toEqual(["44px", "44px"]);
+    expect(container.querySelector("[data-bar]").querySelector("button, [tabindex]")).toBeNull();
+    expect(screen.getAllByRole("button")).toHaveLength(2);
+  });
+  it("computador: trecho é botão e o item da legenda não ganha altura de 44", () => {
+    render(<SegmentedBar parts={CARDS} currency="BRL" onPartPress={() => {}} />);
+    expect(screen.getAllByRole("button")).toHaveLength(4);
+    expect(screen.getAllByRole("listitem")[0].querySelector("button").style.minHeight).toBe("");
   });
 });

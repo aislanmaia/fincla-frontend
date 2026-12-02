@@ -45,3 +45,14 @@ describe("StatusPill (cores por situação, TI.42 / LF.04–07)", () => {
     expect(colors("???")).toEqual(["rgb(243, 244, 246)", "rgb(55, 65, 81)"]);
   });
 });
+
+describe("StatusPill: sem rótulo não desenha", () => {
+  it("sem label não desenha nada (nunca uma pílula vazia)", () => {
+    for (const label of [undefined, null, ""]) {
+      const { container, unmount } = render(<StatusPill status="paid" label={label} />);
+      expect(container).toBeEmptyDOMElement();
+      unmount();
+    }
+  });
+});
+});

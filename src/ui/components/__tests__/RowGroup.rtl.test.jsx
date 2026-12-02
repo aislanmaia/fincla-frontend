@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import React from "react";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, createEvent, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { ListRow, RowGroup } from "../RowGroup.jsx";
 import { smallTouchTargets } from "../../../test/touchTargets.js";
@@ -83,5 +83,94 @@ describe("ListRow", () => {
   it("sem progress não há barra", () => {
     const { container } = render(<ListRow name="Notebook" />);
     expect(container.querySelector("[role='progressbar']")).toBeNull();
+  });
+});
+
+let focusVisibleAnswer = true;
+const realMatches = Element.prototype.matches;
+beforeAll(() => {
+  Element.prototype.matches = function matches(selector) {
+    return selector === ":focus-visible" ? focusVisibleAnswer : realMatches.call(this, selector);
+  };
+});
+afterAll(() => { Element.prototype.matches = realMatches; });
+const pointer = (type, el) => {
+  const ev = createEvent[type](el);
+  Object.defineProperty(ev, "pointerType", { value: "mouse" });
+  fireEvent(el, ev);
+};
+
+describe("RowGroup = caixa CC.11 e ListRow = CC.13/FC.07", () => {
+  const group = () => screen.getByRole("region", { name: "Por categoria" });
+  it("caixa T.surface, borda 1 T.border, RADIUS.card 16, overflow hidden", () => {
+    render(<RowGroup title="Por categoria"><ListRow name="a" /></RowGroup>);
+    const box = group();
+    expect([box.style.backgroundColor, box.style.border, box.style.borderRadius, box.style.overflow]).toEqual(["rgb(255, 255, 255)", "1px solid rgb(226, 229, 234)", "16px", "hidden"]);
+  });
+  it("cabeçalho com pad 12 14 6, sem margem sob ele", () => {
+    render(<RowGroup title="Por categoria"><ListRow name="a" /></RowGroup>);
+    const head = screen.getByRole("heading", { name: "Por categoria" }).parentElement;
+    expect([head.style.padding, head.style.marginBottom]).toEqual(["12px 14px 6px", ""]);
+  });
+  it("linha: pad 6 14, gap 10, mínimo 44; divisória superior T.grayLight em todas menos a 1ª", () => {
+    render(<RowGroup title="Por categoria"><ListRow name="a" /><ListRow name="b" /><ListRow name="c" onPress={() => {}} /></RowGroup>);
+    const rows = [...document.querySelectorAll("[data-row]")];
+    expect(rows.map((r) => [r.style.padding, r.style.gap, r.style.minHeight])).toEqual(Array(3).fill(["6px 14px", "10px", "44px"]));
+    expect(rows[0].style.borderTop).not.toMatch(/1px/);
+    expect(rows.slice(1).map((r) => r.style.borderTop)).toEqual(Array(2).fill("1px solid rgb(243, 244, 246)"));
+  });
+  it("chevron › tem 18", () => {
+    render(<ListRow name="a" onPress={() => {}} chevron />);
+    expect(screen.getByText("›").style.fontSize).toBe("18px");
+  });
+  it("hover T.surfaceHov só quando a linha é botão; pressionado .82; foco outline 2px T.blue offset -2 só por teclado", () => {
+    render(<ListRow name="a" onPress={() => {}} />);
+    const row = screen.getByRole("button");
+    fireEvent.mouseEnter(row);
+    expect(row.style.backgroundColor).toBe("rgb(249, 250, 251)");
+    fireEvent.mouseLeave(row);
+    expect(row.style.backgroundColor).toBe("transparent");
+    pointer("pointerDown", row);
+    expect(row.style.opacity).toBe("0.82");
+    pointer("pointerUp", row);
+    expect(row.style.opacity).toBe("1");
+    focusVisibleAnswer = false;
+    row.focus();
+    expect(row.style.outline).toBe("");
+    row.blur();
+    focusVisibleAnswer = true;
+    row.focus();
+    expect([row.style.outline, row.style.outlineOffset]).toEqual(["2px solid #2563EB", "-2px"]);
+    row.blur();
+    expect(row.style.outline).toBe("");
+  });
+  it("linha que não é botão não tem hover", () => {
+    render(<ListRow name="a" />);
+    const row = document.querySelector("[data-row]");
+    fireEvent.mouseEnter(row);
+    expect(row.style.backgroundColor).toBe("transparent");
+  });
+  it("valueKind=money: valor 14/600 T.ink (dinheiro principal da linha, board .v)", () => {
+    render(<ListRow name="a" value="R$ 10,00" valueKind="money" />);
+    const v = screen.getByText("R$ 10,00");
+    expect([v.style.fontSize, v.style.fontWeight, v.style.color]).toEqual(["14px", "600", "rgb(15, 15, 13)"]);
+  });
+  it("name que não é texto: o botão leva aria-label", () => {
+    render(<ListRow name={<b>Loja</b>} ariaLabel="Loja, R$ 1,00" onPress={() => {}} />);
+    expect(screen.getByRole("button", { name: "Loja, R$ 1,00" })).toBeInTheDocument();
+  });
+  it("swatchColor desenha o quadradinho na cor; sem a prop não há", () => {
+    const { rerender } = render(<ListRow name="a" swatchColor="#7C3AED" />);
+    expect(document.querySelector("[data-swatch]").style.backgroundColor).toBe("rgb(124, 58, 237)");
+    rerender(<ListRow name="a" />);
+    expect(document.querySelector("[data-swatch]")).toBeNull();
+  });
+  it("selected: fundo tint da cor e aria-pressed; sem selected não há aria-pressed", () => {
+    const { rerender } = render(<ListRow name="a" swatchColor="#7C3AED" selected onPress={() => {}} />);
+    const row = screen.getByRole("button");
+    expect(row).toHaveAttribute("aria-pressed", "true");
+    expect(row.style.backgroundColor).not.toBe("transparent");
+    rerender(<ListRow name="a" swatchColor="#7C3AED" onPress={() => {}} />);
+    expect(screen.getByRole("button")).not.toHaveAttribute("aria-pressed");
   });
 });

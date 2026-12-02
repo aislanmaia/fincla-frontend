@@ -63,3 +63,24 @@ describe("InstallmentTicks", () => {
     }
   });
 });
+
+describe("InstallmentTicks: paidNumbers", () => {
+  it("paidNumbers marca exatamente essas (aceita buracos) e a atual vence", () => {
+    const { container } = render(<InstallmentTicks total={6} paidNumbers={[1, 3, 4]} current={4} />);
+    expect(states(container)).toEqual(["1:paid", "2:future", "3:paid", "4:current", "5:future", "6:future"]);
+  });
+  it("paidNumbers vence `paid` e ignora números fora de 1..total", () => {
+    const { container } = render(<InstallmentTicks total={3} paid={3} paidNumbers={[2, 9, 0]} current={null} />);
+    expect(states(container)).toEqual(["1:future", "2:paid", "3:future"]);
+  });
+  it("nome acessível: sem current mantém as pagas; com current diz as duas coisas", () => {
+    const { rerender } = render(<InstallmentTicks total={10} paidNumbers={[1, 2]} />);
+    expect(screen.getByRole("img", { name: "10 parcelas, 2 pagas" })).toBeInTheDocument();
+    rerender(<InstallmentTicks total={10} paid={1} />);
+    expect(screen.getByRole("img", { name: "10 parcelas, 1 paga" })).toBeInTheDocument();
+    rerender(<InstallmentTicks total={10} paidNumbers={[1, 2]} current={5} />);
+    expect(screen.getByRole("img", { name: "Parcela 5 de 10, 2 pagas" })).toBeInTheDocument();
+    rerender(<InstallmentTicks total={10} />);
+    expect(screen.getByRole("img", { name: "10 parcelas" })).toBeInTheDocument();
+  });
+});
