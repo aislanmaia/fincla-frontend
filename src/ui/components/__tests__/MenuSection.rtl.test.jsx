@@ -24,6 +24,12 @@ describe("MenuSection / MenuItem", () => {
     expect(within(group).getAllByRole("menuitem").map((el) => el.textContent)).toEqual(["Marcar como paga", "Exportar fatura"]);
   });
 
+  it("o cabeçalho mede exatamente 28: pad 10 14 4 + linha de 14 (FC.15, JN.20)", () => {
+    render(<MenuSection title="Cartão"><MenuItem label="x" onSelect={() => {}} /></MenuSection>);
+    const head = screen.getByText("Cartão");
+    expect([head.style.paddingTop, head.style.paddingBottom, head.style.lineHeight, head.style.boxSizing]).toEqual(["10px", "4px", "14px", "border-box"]);
+  });
+
   it("o cabeçalho usa o estilo tableHead em T.inkGhost", () => {
     render(<MenuSection title="Cartão"><MenuItem label="x" onSelect={() => {}} /></MenuSection>);
     const head = screen.getByText("Cartão");

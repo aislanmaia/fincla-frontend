@@ -317,3 +317,27 @@ describe("N21 ações do card da fatura (tela inicial)", () => {
     expect(home("vencida", "nunca", "member", true)).toMatchObject({ notice: false, conferir: null, markPaid: true, links: [] });
   });
 });
+
+describe("invoiceActions: last_reconciliation ausente (undefined) = desconhecido (§5), diferente de null = nunca", () => {
+  const absent = (sit, role = "owner", extra = {}) => invoiceActions({ invoice: INV[sit], today: TODAY, role, ...extra });
+  it.each(["fechada", "vencida"])("%s: sem aviso e sem selo, só o link 'Conferir…' (nunca afirma 'não conferida')", (sit) => {
+    const a = absent(sit);
+    expect(a.notice).toBe(false);
+    expect(a.seal).toBeNull();
+    expect(a.conferir).toEqual({ kind: "link", label: "Conferir com a fatura do banco ›" });
+    expect(a.markPaid).toBe(true);
+  });
+  it("aberta: o link continua", () => {
+    expect(absent("aberta").conferir).toEqual({ kind: "link", label: "Conferir com a fatura do banco ›" });
+  });
+  it("o ⋯ mantém 'Conferir com a fatura do banco' para quem pode e nada para quem não pode", () => {
+    expect(absent("fechada").menu.conferirLabel).toBe("Conferir com a fatura do banco");
+    expect(absent("fechada", "member").menu.conferirLabel).toBeNull();
+    expect(absent("fechada", "member").conferir).toBeNull();
+  });
+  it("null explícito continua sendo 'nunca conferida' (aviso + botão)", () => {
+    const a = absent("fechada", "owner", { lastReconciliation: null });
+    expect(a.notice).toBe(true);
+    expect(a.conferir.kind).toBe("button");
+  });
+});

@@ -133,13 +133,15 @@ const CONFERIR_FULL = "Conferir com a fatura do banco";
 
 /**
  * N20 (dentro) e N21 (card da tela inicial, `surface: "home"`): o que a fatura oferece por situação, conferência e papel.
- * `lastReconciliation` = `last_reconciliation` da fatura (BE-15). Só descreve; quem desenha decide o layout.
+ * `lastReconciliation` = `last_reconciliation` da fatura (BE-15): `null` = nunca conferida; AUSENTE (`undefined`) = desconhecido (§5),
+ * sem aviso nem selo, só o link "Conferir…" (nunca afirma "não conferida"). Só descreve; quem desenha decide o layout.
  */
-export function invoiceActions({ invoice, today, role, hasBulkImport = true, archived = false, lastReconciliation = null, surface = "inside", isMobile = false }) {
+export function invoiceActions({ invoice, today, role, hasBulkImport = true, archived = false, lastReconciliation, surface = "inside", isMobile = false }) {
   const none = { situation: invoice.status, notice: false, conferir: null, seal: null, paidBadge: false, paidLine: null, markPaid: false, hint: null, unarchive: false, links: [], menu: { conferirLabel: null, undoPayment: false } };
   if (archived) return { ...none, unarchive: true };
 
-  const rec = reconciliationState(lastReconciliation, invoice.currency);
+  const unknown = lastReconciliation === undefined;
+  const rec = reconciliationState(lastReconciliation ?? null, invoice.currency);
   const can = canConferir({ role, hasBulkImport });
   const paid = invoice.status === "paid";
   const open = invoice.status === "open";
@@ -157,8 +159,10 @@ export function invoiceActions({ invoice, today, role, hasBulkImport = true, arc
     else out.hint = markPaidAvailability(invoice, { today }).hint;
   } else {
     out.markPaid = markPaidAvailability(invoice).available;
-    out.notice = showCloseNotice({ invoice, rec, role, hasBulkImport, archived });
+    const wouldNotice = showCloseNotice({ invoice, rec, role, hasBulkImport, archived });
+    out.notice = wouldNotice && !unknown;
     if (out.notice) out.conferir = { kind: "button", label: isMobile ? "Conferir" : CONFERIR_FULL };
+    else if (wouldNotice && unknown) out.conferir = { kind: "link", label: CONFERIR_LINK };
   }
 
   if (surface === "home") {
