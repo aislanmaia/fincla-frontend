@@ -13,7 +13,8 @@ import { writeReach } from "./writeReach.js";
 import { ClientViewContext } from "../clientViewContext.js";
 import { ConfirmActionInline, ConfirmActionModal } from "../../transactions/ConfirmAction.jsx";
 import { BulkMoveDialog } from "../../transactions/bulkMove/BulkMoveDialog.jsx";
-import { CategorizeDialog, MoveInstallmentDialog } from "../../cardTransactions/LedgerDialogs.jsx";
+import { CategorizeDialog } from "../../cardTransactions/LedgerDialogs.jsx";
+import { MoveInstallmentDialog } from "../../cardDetail/actions/MoveInstallmentDialog.jsx";
 import { AssistantDrawer } from "../../cardTransactions/LedgerPanels.jsx";
 import { ContributionModal } from "../../goals/ContributionModal.jsx";
 import { AdjustBudgetDialog } from "../../dashboard/AdjustBudgetDialog.jsx";
@@ -320,7 +321,7 @@ const COMPONENTS = [
   { id: "bulk-move-desktop", text: CHANGE, files: ["features/transactions/bulkMove/BulkMoveDialog.jsx", "features/accounts/ModalShell.jsx"], node: () => <BulkMoveDialog isMobile={false} organizationId={CAMILA} accounts={[]} transactions={[]} onClose={noop} onMoved={noop} /> },
   { id: "bulk-move-mobile", text: CHANGE, files: ["features/transactions/bulkMove/BulkMoveDialog.jsx", "components/BottomSheet.jsx"], node: () => <BulkMoveDialog isMobile organizationId={CAMILA} accounts={[]} transactions={[]} onClose={noop} onMoved={noop} /> },
   { id: "ledger-categorize", text: CHANGE, files: ["features/cardTransactions/LedgerDialogs.jsx"], node: () => <CategorizeDialog rows={[{ id: 1, type: "expense" }]} categories={[]} onSubmit={noop} onClose={noop} /> },
-  { id: "ledger-move-installment", text: CHANGE, files: ["features/cardTransactions/LedgerDialogs.jsx"], node: () => <MoveInstallmentDialog rows={[]} invoiceOptions={[]} onSubmit={noop} onClose={noop} /> },
+  { id: "ledger-move-installment", text: CHANGE, files: ["features/cardDetail/actions/MoveInstallmentDialog.jsx", "features/cardTransactions/LedgerDialogs.jsx"], node: () => <MoveInstallmentDialog rows={[]} invoiceOptions={[]} onSubmit={noop} onClose={noop} /> },
   { id: "ledger-assistant", text: CHANGE, files: ["features/cardTransactions/LedgerPanels.jsx", "features/cardTransactions/LedgerDialogs.jsx"], node: () => <AssistantDrawer insights={{ items: [], scanned: 0 }} onClose={noop} onSelect={noop} onCategorize={noop} onApply={noop} /> },
   { id: "goal-contribution", text: CHANGE, files: ["features/goals/ContributionModal.jsx"], node: () => <ContributionModal goal={GOAL} organizationId={CAMILA} live={false} onClose={noop} onSubmit={noop} /> },
   {
