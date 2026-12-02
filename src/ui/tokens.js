@@ -256,7 +256,12 @@ export const colorTone = (base, tone) => {
   return toHex(rgbArr);
 };
 
-/** Lado escuro da arte: escurece e satura a cor do cartão, puxando para um marrom-vinho (calibrado nos 3 pares da prancha). */
+/**
+ * Lado escuro da arte: escurece e satura a cor do cartão, puxando para um marrom-vinho.
+ * AJUSTADA AOS 3 PARES DA PRANCHA (Loja #F59E0B→#B45309, Principal #8B5CF6→#4C1D95, Travel #3B82F6→#1E3A8A,
+ * ΔE2000 ≤ 3): os 6 números (0.693, 1.845, 0.34, alvo) vêm de ajuste numérico, não de uma regra de design.
+ * Cores muito diferentes dessas (cinza, amarelo) não têm referência na prancha.
+ */
 const artDark = (rgbArr) => {
   const v = rgbArr.map((c) => c / 255);
   const m = (v[0] + v[1] + v[2]) / 3;

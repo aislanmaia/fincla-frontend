@@ -99,6 +99,16 @@ describe("T: cores e sombras novas da Visão Geral", () => {
       // visão do cliente (spec "Consultor no painel do cliente", seção 2)
       purpleDark: "#5B21B6",
       purpleBorder: "#DDD6FE",
+      // Cartões (FE-F01); valores e testes próprios em cardsTokens.test.js
+      scrimDeep: "rgba(15,15,13,0.66)",
+      teal: "#14B8A6",
+      tealBar: "#99F6E4",
+      tealDeep: "#0F766E",
+      purpleNight: "#4C1D95",
+      purpleSoft: "#C4B5FD",
+      redBorder: "#FECACA",
+      blueBorder: "#BFDBFE",
+      lift: "0 24px 48px rgba(15,15,13,0.35)",
     });
   });
 });
@@ -126,16 +136,42 @@ describe("escalas numéricas", () => {
       swatch: 2,
       drawer: "16px 0 0 16px",
       sheet: "20px 20px 0 0",
+      // Cartões (FE-F01)
+      walletCard: 18,
+      barTop: "8px 8px 3px 3px",
+      barTopSm: "6px 6px 2px 2px",
+      barTopXs: "3px 3px 1px 1px",
+      sm: 4,
     });
   });
 
   it("BAR_H: fatura 6, categoria 8, renda 10 (8 no celular) e marca de hoje 2x16", () => {
-    expect(tokens.BAR_H).toEqual({ invoice: 6, category: 8, income: 10, incomeMobile: 8 });
+    expect(tokens.BAR_H).toEqual({ invoice: 6, category: 8, income: 10, incomeMobile: 8, split: 12, thin: 4 });
     expect(tokens.BAR_TODAY_MARK).toEqual({ width: 2, height: 16, top: -4 });
   });
 
   it("SIZE: chip de cartão 52 (48 no celular), gatilho do período 250x48, dica 260", () => {
-    expect(tokens.SIZE).toEqual({ cardChipHeight: 52, cardChipHeightMobile: 48, periodTriggerWidth: 250, periodTriggerHeight: 48, tipWidth: 260 });
+    expect(tokens.SIZE).toEqual({
+      cardChipHeight: 52,
+      cardChipHeightMobile: 48,
+      periodTriggerWidth: 250,
+      periodTriggerHeight: 48,
+      tipWidth: 260,
+      // Cartões (FE-F01)
+      categoryPillMax: 160,
+      swatch: 8,
+      swatchMd: 10,
+      swatchLg: 12,
+      alertTagCol: 72,
+      donut: 132,
+      donutRing: 22,
+      drawerW: 460,
+      purchaseDrawer: 480,
+      dialog: 500,
+      dialogWide: 560,
+      parcelChart: { h: 210, hMobile: 120, barPct: 72, barMax: 160, top: 30 },
+      miniChart: { w: 54, h: 22, bar: 6 },
+    });
   });
 
   it("os objetos novos são congelados", () => {
@@ -168,6 +204,10 @@ describe("MONEY_SIZES: escala de dinheiro (E9)", () => {
       kpiMobile: { ...FONT, fontSize: 16, fontWeight: 600, lineHeight: 1.1 },
       figure: { ...FONT, fontSize: 20, fontWeight: 600, lineHeight: 1.1 },
       row: { ...FONT, fontSize: 14, fontWeight: 600, lineHeight: 1.5 },
+      // Cartões (FE-F01)
+      metric: { ...FONT, fontSize: 28, fontWeight: 600, lineHeight: 1.1, letterSpacing: "-0.02em" },
+      display: { ...FONT, fontSize: 36, fontWeight: 600, lineHeight: 1.05, letterSpacing: "-0.02em" },
+      invoice: { ...FONT, fontSize: 44, fontWeight: 600, lineHeight: 1.05, letterSpacing: "-0.02em" },
     });
   });
 });
@@ -198,6 +238,25 @@ describe("TYPE: estilos tipográficos por papel (E3)", () => {
       bubbleForecast: { ...FONT, fontSize: 11, fontWeight: 500, lineHeight: 1.5 },
       chipLabel: { ...FONT, fontSize: 12, fontWeight: 600, lineHeight: 1.5 },
       chipValue: { ...FONT, fontSize: 13, fontWeight: 600, lineHeight: 1.5 },
+      // Cartões (FE-F01)
+      largeTitle: { ...FONT, fontSize: 34, fontWeight: 700, lineHeight: 1.2, letterSpacing: "-0.02em" },
+      button: { ...FONT, fontSize: 14, fontWeight: 600, lineHeight: 1.5 },
+      buttonSm: { ...FONT, fontSize: 13, fontWeight: 600, lineHeight: 1.5 },
+      buttonMobile: { ...FONT, fontSize: 15, fontWeight: 600, lineHeight: 1.5 },
+      buttonLg: { ...FONT, fontSize: 16, fontWeight: 600, lineHeight: 1.5 },
+      emptyTitle: { ...FONT, fontSize: 30, fontWeight: 700, lineHeight: 1.2, letterSpacing: "-0.02em" },
+      emptyTitleMobile: { ...FONT, fontSize: 24, fontWeight: 700, lineHeight: 1.2, letterSpacing: "-0.02em" },
+      tab: { ...FONT, fontSize: 14, fontWeight: 500, lineHeight: 1.5 },
+      input: { ...FONT, fontSize: 15, fontWeight: 500, lineHeight: 1.5 },
+      inputMobile: { ...FONT, fontSize: 16, fontWeight: 400, lineHeight: 1.5 },
+      navAction: { ...FONT, fontSize: 17, fontWeight: 500, lineHeight: 1.5 },
+      tableHead: { ...FONT, fontSize: 11, fontWeight: 700, lineHeight: 1.5, textTransform: "uppercase" },
+      caption: { ...FONT, fontSize: 11, fontWeight: 400, lineHeight: 1.5 },
+      captionStrong: { ...FONT, fontSize: 11, fontWeight: 600, lineHeight: 1.5 },
+      axisLabel: { ...FONT, fontSize: 11, fontWeight: 500, lineHeight: 1.5 },
+      axisLabelActive: { ...FONT, fontSize: 11, fontWeight: 700, lineHeight: 1.5 },
+      chartAxis: { ...FONT, fontSize: 10, fontWeight: 400, lineHeight: 1.5 },
+      chartAxisActive: { ...FONT, fontSize: 10, fontWeight: 700, lineHeight: 1.5 },
     });
   });
 });
