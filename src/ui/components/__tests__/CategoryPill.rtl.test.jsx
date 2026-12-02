@@ -16,7 +16,7 @@ const pill = (props) => {
 describe("CategoryPill", () => {
   it("texto no tom escuro e fundo no tom claro da cor da categoria (T78)", () => {
     const el = pill();
-    expect(el.style.color.toLowerCase()).toBe(hexToRgb(colorTone("#7C3AED", "strong")));
+    expect(el.style.color.toLowerCase()).toBe(hexToRgb(colorTone("#7C3AED", "strong"))); // o roxo já passa: fica no tom escuro puro
     expect(el.style.backgroundColor.toLowerCase()).toBe(hexToRgb(colorTone("#7C3AED", "tint")));
   });
 
@@ -42,9 +42,13 @@ describe("CategoryPill", () => {
     expect(pill({ maxWidth: 100 }).style.maxWidth).toBe("min(100px, 100%)");
   });
 
-  it("o texto do tom escuro passa de 4,5:1 sobre o fundo claro para as cores da paleta", () => {
-    for (const c of ["#7C3AED", "#F59E0B", "#3B82F6", "#059669", "#DC2626", "#14B8A6", "#EC4899", "#FACC15"]) {
-      expect(contrast(colorTone(c, "strong"), colorTone(c, "tint")), c).toBeGreaterThanOrEqual(4.5);
+  it("o texto passa de 4,5:1 sobre o fundo da pílula, inclusive em cores muito claras (amarelo)", () => {
+    for (const c of ["#7C3AED", "#F59E0B", "#3B82F6", "#059669", "#DC2626", "#14B8A6", "#EC4899", "#FACC15", "#FDE047", "#A3E635"]) {
+      const { unmount } = render(<CategoryPill name={c} color={c} />);
+      const el = screen.getByText(c);
+      const hex = (rgbStr) => "#" + rgbStr.match(/\d+/g).slice(0, 3).map((n) => Number(n).toString(16).padStart(2, "0")).join("");
+      expect(contrast(hex(el.style.color), hex(el.style.backgroundColor)), c).toBeGreaterThanOrEqual(4.5);
+      unmount();
     }
   });
 });

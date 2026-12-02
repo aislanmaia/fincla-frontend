@@ -26,8 +26,7 @@ describe("RowGroup", () => {
 describe("ListRow", () => {
   it("altura mínima 44 (como botão ou como linha)", () => {
     render(<div><ListRow name="a" onPress={() => {}} /><ListRow name="b" /></div>);
-    expect(screen.getByText("a").closest("button").style.minHeight).toBe("44px");
-    expect(screen.getByText("b").parentElement.parentElement.style.minHeight).toBe("44px");
+    expect([...document.querySelectorAll("[data-row]")].map((el) => [el.tagName, el.style.minHeight])).toEqual([["BUTTON", "44px"], ["DIV", "44px"]]);
     expect(smallTouchTargets(document.body)).toEqual([]);
   });
 
@@ -76,8 +75,9 @@ describe("ListRow", () => {
     const { container } = render(<ListRow name="Notebook" progress={0.3} />);
     const bar = container.querySelector("[role='progressbar']");
     expect(bar).toHaveAttribute("aria-valuenow", "30");
-    const fill = bar.firstChild;
-    expect([bar.style.height, fill.style.width, fill.style.animation]).toEqual(["4px", "30%", ""]);
+    const track = bar.firstChild;
+    const fill = track.firstChild;
+    expect([track.style.height, fill.style.width, fill.style.animation]).toEqual(["4px", "30%", ""]);
   });
 
   it("sem progress não há barra", () => {
