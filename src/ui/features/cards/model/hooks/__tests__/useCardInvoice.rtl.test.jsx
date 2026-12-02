@@ -80,10 +80,12 @@ describe("useCardInvoice", () => {
       { match: /\/invoices\/2026\/11$/, reply: () => ok(invoiceWire({ total_amount: money(111) })) },
     ]);
     const { result, rerender } = renderHook(({ month }) => useCardInvoice({ organizationId: "o-s", card: principal, year: 2026, month }), { initialProps: { month: 10 } });
+    await waitFor(() => expect(http.count(/\/invoices\/2026\/10$/)).toBe(1));
     rerender({ month: 11 });
     await waitFor(() => expect(result.current.invoice?.totalCents).toBe(11100));
     await act(async () => slow.release(ok(invoiceWire({ month: "2026-10", total_amount: money(999) }))));
     expect(result.current.invoice.totalCents).toBe(11100);
+    expect(result.current).toMatchObject({ status: "ready", isRefreshing: false });
   });
   it("troca de cartão: o painel do anterior some na hora (loading, sem dado)", async () => {
     const slow = hold();

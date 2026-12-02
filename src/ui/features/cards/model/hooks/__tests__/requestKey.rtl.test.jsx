@@ -29,12 +29,13 @@ describe("useKeyedResource", () => {
     const a = deferred(); const b = deferred();
     const loads = { A: () => a.promise, B: () => b.promise };
     const { result, rerender } = renderHook(({ id }) => useKeyedResource({ key: requestKey("c", "o", id), load: loads[id] }), { initialProps: { id: "A" } });
+    await act(async () => {}); // o pedido de A já saiu
     rerender({ id: "B" });
     expect(result.current).toMatchObject({ status: "loading", data: null });
     await act(async () => b.resolve("dado-B"));
     expect(result.current.data).toBe("dado-B");
     await act(async () => a.resolve("dado-A-velho"));
-    expect(result.current).toMatchObject({ status: "ready", data: "dado-B" });
+    expect(result.current).toMatchObject({ status: "ready", data: "dado-B", isRefreshing: false });
   });
 
   it("na troca de chave, nenhuma renderização mostra o dado da anterior", async () => {
