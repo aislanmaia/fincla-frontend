@@ -1,0 +1,128 @@
+import { describe, it, expect } from "vitest";
+import { movePreview, paidInvoiceEffects, moveDestinations, followingDescription } from "../moveInstallment.js";
+
+const nov = { year: 2026, month: 11 };
+const dez = { year: 2026, month: 12 };
+const BEFORE = {
+  "2026-10": { cents: 116430, status: "paid", paidDate: "2026-11-07", paidAccountId: "a1", reconciled: false },
+  "2026-11": { cents: 163825, status: "open" },
+  "2026-12": { cents: 120117, status: "forecast" },
+  "2027-01": { cents: 120117, status: "forecast" },
+};
+const notebook = (n, invoice) => ({ n, cents: 48990, invoice });
+
+describe("N36 prévia de mover parcela", () => {
+  it("Só esta: nov 1.638,25 → 1.148,35; dez (prevista, antes 1.201,17) → 1.691,07", () => {
+    const p = movePreview({ n: 3, scope: "single", origin: nov, target: dez, seriesInstallments: [notebook(3, nov), notebook(4, dez)], before: BEFORE });
+    expect(p.disabled).toBe(false);
+    expect(p.rows.map((r) => [r.key, r.beforeCents, r.afterCents, r.status])).toEqual([
+      ["2026-11", 163825, 114835, "open"],
+      ["2026-12", 120117, 169107, "forecast"],
+    ]);
+  });
+  it("Esta e as próximas: every installment from n on moves by the same number of invoices; only the net shows", () => {
+    const series = [notebook(3, nov), notebook(4, dez), notebook(5, { year: 2027, month: 1 })];
+    const p = movePreview({ n: 3, scope: "following", origin: nov, target: dez, seriesInstallments: series, before: BEFORE });
+    // nov loses #3; dez loses #4 and gains #3 (net 0); jan loses #5 and gains #4 (net 0); fev gains #5
+    expect(p.rows.map((r) => [r.key, r.deltaCents])).toEqual([["2026-11", -48990], ["2026-12", 0], ["2027-01", 0], ["2027-02", 48990]]);
+    expect(p.rows[0].afterCents).toBe(114835);
+    expect(p.rows[3].beforeCents).toBeNull();
+    expect(p.rows[3].afterCents).toBeNull();
+  });
+  it("earlier installments stay; moving back works", () => {
+    const series = [notebook(2, { year: 2026, month: 10 }), notebook(3, nov)];
+    const p = movePreview({ n: 3, scope: "following", origin: nov, target: { year: 2026, month: 10 }, seriesInstallments: series, before: BEFORE });
+    expect(p.rows.map((r) => r.key)).toEqual(["2026-10", "2026-11"]);
+  });
+  it("target = origin disables the button", () => {
+    expect(movePreview({ n: 3, scope: "single", origin: nov, target: nov, seriesInstallments: [notebook(3, nov)], before: BEFORE })).toMatchObject({ disabled: true, rows: [] });
+  });
+  it("an unknown 'before' stays unknown (never 0)", () => {
+    const p = movePreview({ n: 3, scope: "single", origin: nov, target: dez, seriesInstallments: [notebook(3, nov)], before: { "2026-11": { cents: null, status: "open" } } });
+    expect(p.rows[0].afterCents).toBeNull();
+    expect(p.rows[1].afterCents).toBeNull();
+  });
+});
+
+describe("N36a mexer em fatura paga", () => {
+  it("massa: Notebook 2/10 de out/26 (paga) para nov/26: 1.164,30 → 674,40; saldo +R$ 489,90 desde 07/11; nov 2.128,15", () => {
+    const p = movePreview({
+      n: 2, scope: "single", origin: { year: 2026, month: 10 }, target: nov,
+      seriesInstallments: [notebook(2, { year: 2026, month: 10 })], before: BEFORE, accountName: "Conta Itaú", currency: "BRL",
+    });
+    expect(p.rows.map((r) => [r.key, r.beforeCents, r.afterCents])).toEqual([["2026-10", 116430, 67440], ["2026-11", 163825, 212815]]);
+    expect(p.effects).toEqual([{
+      key: "2026-10",
+      lines: [
+        "A fatura de outubro (paga) passa a somar R$ 674,40.",
+        "O saldo da conta Conta Itaú muda +R$ 489,90 desde 07/11.",
+      ],
+    }]);
+  });
+  it("entering a paid invoice lowers the balance; reconciled adds the warning", () => {
+    const before = { ...BEFORE, "2026-10": { ...BEFORE["2026-10"], reconciled: true } };
+    const e = paidInvoiceEffects({ deltas: { "2026-10": 48990 }, before, accountName: "Itaú", currency: "BRL" });
+    expect(e[0].lines).toEqual([
+      "A fatura de outubro (paga) passa a somar R$ 1.654,20.",
+      "O saldo da conta Itaú muda −R$ 489,90 desde 07/11.",
+      "A fatura de outubro foi conferida com a do banco e deixa de bater.",
+    ]);
+  });
+  it("only paid invoices have effects; no net change, no effect; delete uses the same effects", () => {
+    expect(paidInvoiceEffects({ deltas: { "2026-11": -100 }, before: BEFORE, accountName: "x", currency: "BRL" })).toEqual([]);
+    expect(paidInvoiceEffects({ deltas: { "2026-10": 0 }, before: BEFORE, accountName: "x", currency: "BRL" })).toEqual([]);
+    expect(paidInvoiceEffects({ deltas: { "2026-10": -48990 }, before: BEFORE, accountName: "x", currency: "BRL" })[0].lines[0]).toBe("A fatura de outubro (paga) passa a somar R$ 674,40.");
+  });
+  it("without any account name the balance line still shows (never disappears), just without the name", () => {
+    expect(paidInvoiceEffects({ deltas: { "2026-10": -48990 }, before: BEFORE, accountName: null, currency: "BRL" })[0].lines[1]).toBe("O saldo da conta muda +R$ 489,90 desde 07/11.");
+  });
+  it("each paid invoice uses its own account; null account → the card's account", () => {
+    const before = {
+      "2026-09": { cents: 5000, status: "paid", paidDate: "2026-10-07", paidAccountId: "A" },
+      "2026-10": { cents: 6000, status: "paid", paidDate: "2026-11-07", paidAccountId: "B" },
+      "2026-08": { cents: 4000, status: "paid", paidDate: "2026-09-07", paidAccountId: null },
+    };
+    const e = paidInvoiceEffects({ deltas: { "2026-08": -100, "2026-09": -100, "2026-10": 200 }, before, accountNames: { A: "Itaú", B: "Nubank", C: "Conta do cartão" }, cardAccountId: "C", currency: "BRL" });
+    expect(e.map((x) => x.lines[1])).toEqual([
+      "O saldo da conta Conta do cartão muda +R$ 1,00 desde 07/09.",
+      "O saldo da conta Itaú muda +R$ 1,00 desde 07/10.",
+      "O saldo da conta Nubank muda −R$ 2,00 desde 07/11.",
+    ]);
+  });
+  it("movePreview forwards the per-invoice accounts", () => {
+    const p = movePreview({ n: 3, scope: "single", origin: { year: 2026, month: 10 }, target: { year: 2026, month: 9 }, seriesInstallments: [{ n: 3, cents: 1000, invoice: { year: 2026, month: 10 } }],
+      before: { "2026-09": { cents: 5000, status: "paid", paidDate: "2026-10-07", paidAccountId: "A" }, "2026-10": { cents: 6000, status: "paid", paidDate: "2026-11-07", paidAccountId: "B" } },
+      accountNames: { A: "Itaú", B: "Nubank" }, currency: "BRL" });
+    expect(p.effects.map((x) => x.lines[1])).toEqual(["O saldo da conta Itaú muda −R$ 10,00 desde 07/10.", "O saldo da conta Nubank muda +R$ 10,00 desde 07/11."]);
+  });
+  it("unknown total of the paid invoice: no invented value", () => {
+    const e = paidInvoiceEffects({ deltas: { "2026-10": -1 }, before: { "2026-10": { cents: null, status: "paid", paidDate: "2026-11-07" } }, accountName: "x", currency: "BRL" });
+    expect(e[0].lines[0]).toBe("A fatura de outubro (paga) passa a somar —.");
+  });
+});
+
+describe("destinos do mover (D-7)", () => {
+  const c = (year, month, status, extra = {}) => ({ year, month, status, dueDate: `${year}-${String(month).padStart(2, "0")}-17`, ...extra });
+  const unpaid = [c(2026, 10, "overdue"), c(2026, 11, "closed"), c(2026, 12, "open"), c(2027, 1, "forecast"), c(2027, 2, "forecast"), c(2027, 3, "forecast"), c(2027, 4, "forecast")];
+  const paid = [c(2026, 8, "paid", { paidDate: "2026-09-07" }), c(2026, 9, "paid", { paidDate: "2026-10-07" })];
+  it("group 1: oldest unpaid up to the open one + 3 next; group 2: paid, most recent first", () => {
+    const d = moveDestinations({ candidates: [...paid, ...unpaid] });
+    expect(d.groups[0].title).toBeNull();
+    expect(d.groups[0].options.map((o) => o.label)).toEqual([
+      "Outubro · vencida", "Novembro · fechada", "Dezembro · vence 17/12", "Janeiro · vence 17/01", "Fevereiro · vence 17/02", "Março · vence 17/03",
+    ]);
+    expect(d.groups[1].title).toBe("Faturas anteriores (pagas)");
+    expect(d.groups[1].options.map((o) => o.label)).toEqual(["Setembro · paga em 07/10", "Agosto · paga em 07/09"]);
+  });
+  it("paid group is capped at 24; empty group disappears", () => {
+    const many = Array.from({ length: 30 }, (_, i) => c(2024 + Math.floor(i / 12), (i % 12) + 1, "paid", { paidDate: "2025-01-01" }));
+    expect(moveDestinations({ candidates: many }).groups[0].options).toHaveLength(24);
+    expect(moveDestinations({ candidates: unpaid }).groups).toHaveLength(1);
+  });
+  it("no open invoice: from the first unpaid on", () => {
+    expect(moveDestinations({ candidates: [c(2026, 12, "forecast"), c(2027, 1, "forecast")] }).groups[0].options).toHaveLength(2);
+  });
+  it("'following' description names the new last invoice", () => {
+    expect(followingDescription({ lastInvoice: { year: 2027, month: 6 }, origin: nov, target: dez })).toBe("Esta e as seguintes andam juntas; a última passa para a de jul/27.");
+  });
+});
