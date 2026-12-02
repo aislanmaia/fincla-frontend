@@ -17,7 +17,7 @@ describe("ChoiceChip", () => {
     const btn = screen.getByRole("button", { name: "Tudo" });
     expect([btn.style.height, btn.style.minHeight]).toEqual(["44px", "44px"]);
     expect(visual().style.height).toBe(`${height}px`);
-    expect(btn.style.margin).toBe(`${-(44 - height) / 2}px 0px`);
+    expect(btn.style.margin).toBe(`${-(44 - height) / 2}px`); // vertical e horizontal: o layout fica com a caixa do visual
     expect(smallTouchTargets(document.body)).toEqual([]);
   });
 

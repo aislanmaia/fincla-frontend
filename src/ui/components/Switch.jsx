@@ -10,6 +10,14 @@ const TRACK_H = 26; // tokens-ok: medida do interruptor da SPEC (CC.36)
 const KNOB = 20; // tokens-ok: medida do interruptor da SPEC (CC.36)
 const INSET = 3; // tokens-ok: medida do interruptor da SPEC (CC.36)
 
+// Foco (anel 2px T.blue) só por teclado e pressionado .82, desenhados no VISUAL por estilo imperativo (convenção da SPEC §2).
+const focusVisible = (el) => {
+  try { return el.matches(":focus-visible"); } catch { return true; }
+};
+const ringOn = (el, offset = "2px") => { if (el) { el.style.outline = `2px solid ${T.blue}`; el.style.outlineOffset = offset; } };
+const ringOff = (el) => { if (el) { el.style.outline = ""; el.style.outlineOffset = ""; } };
+const press = (el, on) => { if (el) el.style.opacity = on ? "0.82" : "1"; };
+
 /**
  * Interruptor (CC.36 "Uso pouco"): `role="switch"` com `aria-checked`. Desligado `T.borderHov`, ligado `T.amber`,
  * bolinha `T.surface`. A bolinha desliza por `transform` em 150 ms ease-out (§2.M); com "reduzir movimento" não há
@@ -23,8 +31,14 @@ export function Switch({ checked, onChange, ariaLabel, disabled = false }) {
       role="switch"
       aria-checked={checked}
       aria-label={ariaLabel}
-      disabled={disabled}
-      onClick={() => onChange(!checked)}
+      aria-disabled={disabled || undefined}
+      onClick={() => { if (!disabled) onChange(!checked); }}
+      onPointerDown={(e) => { if (!disabled) press(e.currentTarget.firstChild, true); }}
+      onPointerUp={(e) => press(e.currentTarget.firstChild, false)}
+      onPointerCancel={(e) => press(e.currentTarget.firstChild, false)}
+      onPointerLeave={(e) => press(e.currentTarget.firstChild, false)}
+      onFocus={(e) => { if (focusVisible(e.currentTarget)) ringOn(e.currentTarget.firstChild); }}
+      onBlur={(e) => ringOff(e.currentTarget.firstChild)}
       style={{
         flex: "none",
         display: "inline-flex",
@@ -34,6 +48,7 @@ export function Switch({ checked, onChange, ariaLabel, disabled = false }) {
         minHeight: TOUCH_TARGET,
         margin: `${-pull}px 0`,
         padding: 0,
+        outline: "none",
         border: "none",
         background: "transparent",
         cursor: disabled ? "not-allowed" : "pointer",

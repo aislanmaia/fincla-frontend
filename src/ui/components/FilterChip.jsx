@@ -4,6 +4,14 @@ import { X } from "lucide-react";
 import { RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../tokens";
 import { TYPE } from "../typography";
 
+// Foco (anel 2px T.blue) só por teclado e pressionado .82, desenhados no VISUAL por estilo imperativo (convenção da SPEC §2).
+const focusVisible = (el) => {
+  try { return el.matches(":focus-visible"); } catch { return true; }
+};
+const ringOn = (el, offset = "2px") => { if (el) { el.style.outline = `2px solid ${T.blue}`; el.style.outlineOffset = offset; } };
+const ringOff = (el) => { if (el) { el.style.outline = ""; el.style.outlineOffset = ""; } };
+const press = (el, on) => { if (el) el.style.opacity = on ? "0.82" : "1"; };
+
 /**
  * Chip de filtro neutro do Extrato (EX.22, EC.07): `T.surface`, borda 1 `T.borderHov`, `T.ink`, pílula, 32 de altura,
  * quadradinho 8×8 na cor da categoria e "✕" que remove (`aria-label` "Remover filtro {label}").
@@ -42,6 +50,12 @@ export function FilterChip({ label, swatchColor, onRemove, isMobile = false }) {
         type="button"
         aria-label={`Remover filtro ${label}`}
         onClick={onRemove}
+        onPointerDown={(e) => press(e.currentTarget.firstChild, true)}
+        onPointerUp={(e) => press(e.currentTarget.firstChild, false)}
+        onPointerCancel={(e) => press(e.currentTarget.firstChild, false)}
+        onPointerLeave={(e) => press(e.currentTarget.firstChild, false)}
+        onFocus={(e) => { if (focusVisible(e.currentTarget)) ringOn(e.currentTarget.firstChild); }}
+        onBlur={(e) => ringOff(e.currentTarget.firstChild)}
         style={{
           flex: "none",
           display: "inline-flex",
@@ -50,7 +64,8 @@ export function FilterChip({ label, swatchColor, onRemove, isMobile = false }) {
           width: target,
           height: target,
           minHeight: target,
-          margin: `${-pull}px ${-pull}px ${-pull}px ${-pull / 2}px`,
+          margin: `${-pull}px`,
+          outline: "none",
           padding: 0,
           border: "none",
           background: "transparent",

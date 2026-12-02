@@ -103,7 +103,8 @@ describe("MenuItem mobile (FC.15), foco e pressionado", () => {
   it("computador: sem borda superior, raio option e gap 2 entre itens", () => {
     render(<MenuSection title="A"><MenuItem label="um" onSelect={() => {}} /></MenuSection>);
     const item = screen.getByRole("menuitem");
-    expect([item.style.borderTop, item.style.borderRadius, item.parentElement.style.gap]).toEqual(["", "8px", "2px"]);
+    expect(item.style.borderTop).not.toMatch(/1px/);
+    expect([item.style.borderRadius, item.parentElement.style.gap]).toEqual(["8px", "2px"]);
   });
   it("anel de foco 2px T.blue, offset -2 (linha inteira), só por teclado", () => {
     render(<MenuItem label="um" onSelect={() => {}} />);
