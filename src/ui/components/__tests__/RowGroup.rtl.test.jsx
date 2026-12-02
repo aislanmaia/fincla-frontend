@@ -174,3 +174,13 @@ describe("RowGroup = caixa CC.11 e ListRow = CC.13/FC.07", () => {
     expect(screen.getByRole("button")).not.toHaveAttribute("aria-pressed");
   });
 });
+
+describe("ListRow selecionada (EC.14)", () => {
+  it("com selected o valor simples vai em T.ink; sem selected segue T.inkLight", () => {
+    const { rerender } = render(<ListRow name="a" value="R$ 10,00" swatchColor="#7C3AED" selected onPress={() => {}} />);
+    expect(screen.getByText("R$ 10,00").style.color).toBe("rgb(15, 15, 13)");
+    rerender(<ListRow name="a" value="R$ 10,00" swatchColor="#7C3AED" selected={false} onPress={() => {}} />);
+    expect(screen.getByText("R$ 10,00").style.color).toBe("rgb(75, 85, 99)");
+  });
+});
+

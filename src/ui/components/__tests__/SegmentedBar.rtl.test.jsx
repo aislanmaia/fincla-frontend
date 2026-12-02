@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import React from "react";
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { cleanup, createEvent, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { SegmentedBar } from "../SegmentedBar.jsx";
 
@@ -171,5 +171,48 @@ describe("SegmentedBar: variantes, nome acessível, hover, celular", () => {
     render(<SegmentedBar parts={CARDS} currency="BRL" onPartPress={() => {}} />);
     expect(screen.getAllByRole("button")).toHaveLength(4);
     expect(screen.getAllByRole("listitem")[0].querySelector("button").style.minHeight).toBe("");
+  });
+});
+
+let focusVisibleAnswer = true;
+const realMatches = Element.prototype.matches;
+beforeAll(() => {
+  Element.prototype.matches = function matches(selector) {
+    return selector === ":focus-visible" ? focusVisibleAnswer : realMatches.call(this, selector);
+  };
+});
+afterAll(() => { Element.prototype.matches = realMatches; });
+const pointer = (type, el) => {
+  const ev = createEvent[type](el);
+  Object.defineProperty(ev, "pointerType", { value: "mouse" });
+  fireEvent(el, ev);
+};
+
+describe("SegmentedBar: colunas da legenda compacta e foco/pressionado", () => {
+  const mk = (n) => Array.from({ length: n }, (_, i) => ({ key: `k${i}`, label: `P${i}`, amount: String(10 + i), color: "#7C3AED" }));
+  it.each([[1, "repeat(1, 1fr)"], [2, "repeat(2, 1fr)"], [3, "repeat(3, 1fr)"], [4, "repeat(2, 1fr)"]])("compacta com %i parte(s): colunas %s (4 → 2×2)", (n, cols) => {
+    render(<SegmentedBar parts={mk(n)} currency="BRL" variant="compact" />);
+    expect(screen.getByRole("list").style.gridTemplateColumns).toBe(cols);
+  });
+  it("a parte zero não conta para as colunas", () => {
+    render(<SegmentedBar parts={[...mk(3), { key: "z", label: "Z", amount: "0", color: "#000000" }]} currency="BRL" variant="compact" />);
+    expect(screen.getByRole("list").style.gridTemplateColumns).toBe("repeat(3, 1fr)");
+  });
+  it.each(["item", "segmento"])("%s que é botão: anel 2px T.blue offset 2 só por teclado e pressionado .82", (kind) => {
+    const { container } = render(<SegmentedBar parts={CARDS} currency="BRL" onPartPress={() => {}} />);
+    const el = kind === "item" ? screen.getAllByRole("listitem")[0].querySelector("button") : container.querySelector("[data-segment='loja']");
+    focusVisibleAnswer = false;
+    el.focus();
+    expect(el.style.outline).toBe("");
+    el.blur();
+    focusVisibleAnswer = true;
+    el.focus();
+    expect([el.style.outline, el.style.outlineOffset]).toEqual(["2px solid #2563EB", "2px"]);
+    el.blur();
+    expect(el.style.outline).toBe("");
+    pointer("pointerDown", el);
+    expect(el.style.opacity).toBe("0.82");
+    pointer("pointerUp", el);
+    expect(el.style.opacity).toBe("1");
   });
 });
