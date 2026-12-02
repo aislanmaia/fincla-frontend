@@ -42,6 +42,9 @@ export const T = {
   purple: "#7C3AED",
   purpleLight: "#F5F3FF",
   purpleBar: "#A78BFA",
+  /** Visão do cliente (consultor): texto roxo escuro e borda roxa. */
+  purpleDark: "#5B21B6",
+  purpleBorder: "#DDD6FE",
   grayLight: "#F3F4F6",
   darkBg: "#1A1A2E",
   darkText: "#F1F5F9",

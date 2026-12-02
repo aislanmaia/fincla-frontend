@@ -16,3 +16,8 @@
 export function personalOrganizations(organizations) {
   return (organizations ?? []).filter((item) => item?.membership?.role !== "consultant");
 }
+
+/** Os vínculos de consultor: as contas de CLIENTE que podem ser abertas na visão do cliente (nunca "Minha conta"). */
+export function consultantMemberships(organizations) {
+  return (organizations ?? []).filter((item) => item?.membership?.role === "consultant");
+}

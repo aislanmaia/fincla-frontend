@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import { ChevronRight, LogOut, Plus } from "lucide-react";
 
 import { BottomSheet } from "../components/BottomSheet.jsx";
+import { useClientView } from "../features/clientView/clientViewContext.js";
 import { AccountAreaSwitcher } from "../features/consultant/AccountAreaSwitcher.jsx";
 import { T } from "../tokens";
 import { G } from "../typography";
@@ -42,11 +43,14 @@ function MoreTab({ current, onOpen }) {
 }
 
 function MoreSheet({ page, user, hasPersonalArea, onNav, onClose }) {
+  const { isClientView } = useClientView();
+  // Na visão do cliente o Perfil não existe (nem o do cliente, nem o atalho para o do consultor).
+  const items = isClientView ? MORE_ITEMS.filter((i) => i.id !== "profile") : MORE_ITEMS;
   const go = (id) => { onClose(); onNav(id); };
   return (
     <BottomSheet native title="Mais" testIdPrefix="more-sheet" trapFocus onClose={onClose}>
       <ul style={{ listStyle: "none", margin: "8px 0 0", padding: 0 }}>
-        {MORE_ITEMS.map(({ id, label, Icon }) => (
+        {items.map(({ id, label, Icon }) => (
           <li key={id} style={{ borderTop: `1px solid ${T.grayLight}` }}>
             <button type="button" data-testid="more-item" aria-current={page === id ? "page" : undefined} onClick={() => go(id)}
               style={{ ...G, display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 52, padding: 0, border: "none", background: "none", cursor: "pointer", fontSize: 16, fontWeight: page === id ? 600 : 400, color: T.ink, textAlign: "left" }}>
@@ -74,7 +78,7 @@ const BAR_BASE = { position: "relative", flex: "none", zIndex: 40, boxSizing: "b
 /**
  * `selectionActions` (modo de seleção): a barra dá lugar às ações da seleção, `[{ key, label, onRun, danger? }]`.
  */
-export function BottomTabBar({ page, onNav, onNew, user = null, hasPersonalArea, selectionActions = null }) {
+export function BottomTabBar({ page, onNav, onNew, user = null, hasPersonalArea, selectionActions = null, newDisabled = false }) {
   const [moreOpen, setMoreOpen] = useState(false);
   if (selectionActions?.length) {
     return (
@@ -94,8 +98,8 @@ export function BottomTabBar({ page, onNav, onNew, user = null, hasPersonalArea,
         style={{ ...BAR_BASE, minHeight: BOTTOM_BAR_HEIGHT, padding: "6px 8px", paddingLeft: `calc(8px + ${SAFE_LEFT})`, paddingRight: `calc(8px + ${SAFE_RIGHT})`, paddingBottom: "max(14px, env(safe-area-inset-bottom, 0px))", background: "rgba(255,255,255,0.96)", display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", alignItems: "center" }}>
         <Tab id="dashboard" page={page} onNav={onNav} />
         <Tab id="transactions" page={page} onNav={onNav} />
-        <button type="button" aria-label="Nova transação" onClick={onNew}
-          style={{ justifySelf: "center", width: 52, height: 52, border: "none", borderRadius: 16, background: T.ink, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+        <button type="button" aria-label="Nova transação" onClick={onNew} disabled={newDisabled}
+          style={{ justifySelf: "center", width: 52, height: 52, border: "none", borderRadius: 16, background: T.ink, color: "#fff", display: "flex", alignItems: "center", justifyContent: "center", cursor: newDisabled ? "default" : "pointer", opacity: newDisabled ? 0.55 : 1 }}>
           <Plus size={24} strokeWidth={2.4} aria-hidden="true" />
         </button>
         <Tab id="planning" page={page} onNav={onNav} />

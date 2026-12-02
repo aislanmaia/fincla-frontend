@@ -12,6 +12,7 @@ import { PageTitle, TouchTargets } from "../components/primitives";
 import { plural } from "../plural.js";
 import { previewCardInvoiceImportUndo, undoCardInvoiceImport } from "../../api/cardInvoiceImports";
 import { ErrorNote, ImportUndoneCard } from "../features/statementImport/StatementImportNotes.jsx";
+import { ReconciliationStrip } from "../features/statementImport/ReconciliationFrame.jsx";
 import { INVOICE_UNDO_WORDS, UndoPreviewScreen } from "../features/statementImport/UndoPreviewScreen.jsx";
 import { cardName, useCardOf } from "../features/statementImport/useCardOf.js";
 import { cardInvoiceReconciliationPath } from "../routing/cardInvoiceImportRoute.js";
@@ -64,6 +65,7 @@ export function CardInvoiceUndoPage({ organizationId, isMobile = false, onUndone
   return (
     <TouchTargets on={isMobile}>
       <div data-testid="card-invoice-undo-page" style={{ display: "flex", flexDirection: "column", gap: 16, minWidth: 0 }}>
+        <ReconciliationStrip />
         <div>
           <PageTitle sans="Desfazer" serif="conciliação" />
           <p style={{ ...G, fontSize: 13, color: T.inkMid, margin: "6px 0 0" }}>

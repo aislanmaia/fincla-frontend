@@ -1,5 +1,5 @@
 import { checkoutPersona } from "./checkoutIdentity.js";
-import { personalOrganizations } from "./personalOrganizations.js";
+import { consultantMemberships, personalOrganizations } from "./personalOrganizations.js";
 
 export function isOnboardingRequired(session) {
   if (!session.isAuthenticated || session.isBootstrapping) return false;
@@ -23,6 +23,7 @@ export function buildSessionAfterOnboarding({ currentSession, onboardingResult }
     error: "",
     activeOrgId: onboardingResult.activeOrgId,
     organizations,
+    consultantMemberships: consultantMemberships(onboardingResult.organizations),
     user: {
       ...(currentSession.user || {}),
       onboarding_completed: true,

@@ -301,7 +301,7 @@ export function BulkMoveDialog({ isMobile = false, organizationId, accounts, tra
 
   if (isMobile) {
     return (
-      <BottomSheet title={title} closeLabel="Fechar mover para conta" testIdPrefix="bulk-move" onClose={onClose} footer={footer}
+      <BottomSheet title={title} closeLabel="Fechar mover para conta" testIdPrefix="bulk-move" writes="change" onClose={onClose} footer={footer}
         dismissible={!running} backdropDismissible={!running && !anyTouched}>
         {body}
       </BottomSheet>

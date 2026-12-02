@@ -106,10 +106,15 @@ export const invalidateCachedInvoices = (orgId) => { if (orgId && cachedOrg === 
 /** Cartão criado em qualquer tela, com a Visão Geral desmontada: ao voltar, a leitura de "0 cartões" não pode estar guardada. */
 onCreditCardCreated(invalidateCachedInvoices);
 
-export function clearDashboardCache() {
+/** Só os dados em memória (troca de conta em exibição); formato e alturas guardados ficam. */
+export function clearDashboardMemory() {
   data.clear();
   signals.clear();
   for (const k of Object.keys(slots)) slots[k] = null;
   cachedOrg = null;
+}
+
+export function clearDashboardCache() {
+  clearDashboardMemory();
   clearShapeStorage();
 }

@@ -1,3 +1,4 @@
+import { ClientAccountStrip } from "../features/clientView/ClientAccountStrip.jsx";
 import React, { useEffect, useRef, useState } from "react";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { FC, NEW_VALUE } from "../routing/searchContract.js";
@@ -616,6 +617,7 @@ export function OrcamentosPage({
                     style={{ background:"none", border:"none", cursor:"pointer", color:T.inkLight, fontSize:22, lineHeight:1 }}>×</button>
                 )}
               </div>
+              <ClientAccountStrip isMobile={isMobile} style={{ width: "auto", margin: isMobile ? "-4px -20px 14px" : "-4px -26px 14px" }} />
               <div style={{ marginBottom:16, flex:1, minHeight:0, display:"flex", flexDirection:"column" }}>
                 <div style={{ ...G, fontSize: 11, fontWeight:700, color:T.inkLight, textTransform:"uppercase", letterSpacing:"0.08em", marginBottom:10, flexShrink:0 }}>
                   Selecione a categoria
@@ -753,6 +755,7 @@ export function OrcamentosPage({
                     style={{ background:"none", border:"none", cursor:"pointer", color:T.inkLight, fontSize:22, lineHeight:1 }}>×</button>
                 )}
               </div>
+              <ClientAccountStrip isMobile={isMobile} style={{ width: "auto", margin: isMobile ? "-4px -20px 14px" : "-4px -26px 14px" }} />
               <div style={{ display:"flex", alignItems:"center", gap:12, marginBottom:16, padding:"12px 14px", background:T.bg, border:`1px solid ${T.border}`, borderRadius:12 }}>
                 <div style={{ width:40, height:40, borderRadius:10, background:T.greenLight, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
                   <CategoryLucideIcon iconKey={editCat.categoryIconKey} labelPt={editCat.nome} size={22} color={T.ink} />

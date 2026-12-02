@@ -4,6 +4,7 @@ import { Briefcase, User, Check, ChevronsUpDown } from "lucide-react";
 
 import { T } from "../../tokens";
 import { G } from "../../typography";
+import { useClientView } from "../clientView/clientViewContext.js";
 import { hasConsultantArea } from "./consultantAccess.js";
 
 const AREAS = {
@@ -30,7 +31,10 @@ const ORDER = ["consultant", "personal"];
 export function AccountAreaSwitcher({ current, user, hasPersonalArea, onNavigate }) {
   const navigate = useNavigate();
   const [open, setOpen] = React.useState(false);
+  const { isClientView } = useClientView();
 
+  // Dentro do painel do cliente só se sai pela faixa: o alternador some.
+  if (isClientView) return null;
   if (!hasConsultantArea(user) || user?.subscription?.checkout_selection?.persona === "consultant") return null;
   // Fechado por padrão: sem `hasPersonalArea === true`, "Minha conta" não entra.
   const order = hasPersonalArea === true ? ORDER : ORDER.filter((key) => key !== "personal");

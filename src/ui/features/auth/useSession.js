@@ -13,7 +13,8 @@ import {
   buildSessionAfterOnboarding,
   isOnboardingRequired,
 } from "./sessionState.js";
-import { personalOrganizations } from "./personalOrganizations.js";
+import { consultantMemberships, personalOrganizations } from "./personalOrganizations.js";
+import { viewedClientStore } from "../clientView/viewedClientStore.js";
 import { clearAllEvaluations } from "../consultant/clientEvaluationStore.js";
 import { clearAllPortfolioSummaries } from "../consultant/portfolioSummaryStore.js";
 import { clearAllPortfolioTrends } from "../consultant/portfolioTrendsStore.js";
@@ -30,6 +31,8 @@ const EMPTY_SESSION = {
   error: "",
   user: null,
   organizations: [],
+  /** Contas de CLIENTE do consultor (`role: consultant`): fora do app pessoal. */
+  consultantMemberships: [],
   activeOrgId: null,
 };
 
@@ -44,6 +47,12 @@ function persistActiveOrgId(orgId) {
   }
 
   window.localStorage.removeItem(ACTIVE_ORG_KEY);
+}
+
+/** Com um cliente em exibição nesta aba, "Minha conta" não se reescreve. */
+function persistPersonalOrgId(orgId) {
+  if (viewedClientStore.read()) return;
+  persistActiveOrgId(orgId);
 }
 
 /**
@@ -70,6 +79,11 @@ function pickActiveOrgId(organizations) {
 
 export function useSession() {
   const [session, setSession] = useState(EMPTY_SESSION);
+  // O cliente em exibição NESTA aba (`sessionStorage`); `null` = conta pessoal.
+  const [viewedClient, setViewedClientState] = useState(() => viewedClientStore.read());
+  const setViewedClient = useCallback((choice) => {
+    setViewedClientState(viewedClientStore.write(choice));
+  }, []);
 
   // Todo fim de sessão passa por aqui — logout, token expirado e falha de
   // bootstrap. É o único ponto por onde dá para garantir que nada de um usuário
@@ -88,12 +102,14 @@ export function useSession() {
     clearCopiloto();
     // Os dados da Visão Geral (cache, formato e alturas guardados) são da pessoa que saiu.
     clearDashboardCache();
+    // A escolha do cliente também: voltar a entrar nunca reabre o painel dele.
+    setViewedClient(null);
     setSession({
       ...EMPTY_SESSION,
       isBootstrapping: false,
       ...next,
     });
-  }, []);
+  }, [setViewedClient]);
 
   const bootstrap = useCallback(async () => {
     if (!isAuthenticated()) {
@@ -111,7 +127,9 @@ export function useSession() {
 
     try {
       const user = await getCurrentUser();
-      const orgResponse = accessLocked(user)
+      const locked = accessLocked(user);
+      if (locked) setViewedClient(null);
+      const orgResponse = locked
         ? { organizations: [] }
         : await getMyOrganizations();
 
@@ -120,7 +138,7 @@ export function useSession() {
       const organizations = personalOrganizations(orgResponse.organizations);
       const activeOrgId = pickActiveOrgId(organizations);
 
-      persistActiveOrgId(activeOrgId);
+      persistPersonalOrgId(activeOrgId);
 
       const nextSession = {
         isAuthenticated: true,
@@ -129,6 +147,7 @@ export function useSession() {
         error: "",
         user,
         organizations,
+        consultantMemberships: consultantMemberships(orgResponse.organizations),
         activeOrgId,
       };
 
@@ -140,23 +159,32 @@ export function useSession() {
       resetSession({ error: formatSessionApiError(error) });
       return null;
     }
-  }, [resetSession]);
+  }, [resetSession, setViewedClient]);
 
   const refreshAccess = useCallback(async () => {
     if (!isAuthenticated()) return null;
     try {
       const user = await getCurrentUser();
       const entitled = !accessLocked(user);
-      const organizations = entitled ? personalOrganizations((await getMyOrganizations()).organizations) : [];
+      const memberships = entitled ? (await getMyOrganizations()).organizations : [];
+      const organizations = personalOrganizations(memberships);
       const activeOrgId = entitled ? pickActiveOrgId(organizations) : null;
-      persistActiveOrgId(activeOrgId);
-      setSession((current) => ({ ...current, user, organizations, activeOrgId }));
+      if (!entitled) setViewedClient(null);
+      persistPersonalOrgId(activeOrgId);
+      setSession((current) => ({ ...current, user, organizations, consultantMemberships: consultantMemberships(memberships), activeOrgId }));
       return user;
     } catch {
       // A failed refresh must not log out a valid user. An expired JWT is
       // already handled by fincla:auth-expired in the API client.
       return null;
     }
+  }, [setViewedClient]);
+
+  /** Relê só os vínculos de consultor (a visão do cliente confirma o acesso). Falha sobe para quem chamou. */
+  const refreshMemberships = useCallback(async () => {
+    const list = consultantMemberships((await getMyOrganizations()).organizations);
+    setSession((current) => (current.isAuthenticated ? { ...current, consultantMemberships: list } : current));
+    return list;
   }, []);
 
   useEffect(() => {
@@ -270,6 +298,9 @@ export function useSession() {
   return {
     ...session,
     onboardingRequired,
+    viewedClient,
+    setViewedClient,
+    refreshMemberships,
     bootstrap,
     refreshAccess,
     completeOnboarding,

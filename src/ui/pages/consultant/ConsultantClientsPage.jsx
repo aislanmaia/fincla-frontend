@@ -7,6 +7,8 @@ import { T } from "../../tokens";
 import { G } from "../../typography";
 import { regenerateClientActivationLink } from "../../../api/consultant";
 import { handleApiError } from "../../../api/client";
+import { useClientView } from "../../features/clientView/clientViewContext.js";
+import { ACCESS_LOST_MESSAGE } from "../../features/clientView/viewedAccount.js";
 import { useAddClient } from "../../features/consultant/ConsultantAddClientContext.jsx";
 import { useConsultantClients } from "../../features/consultant/useConsultantClients";
 import { useConsultantClientsAtRisk } from "../../features/consultant/useConsultantClientsAtRisk";
@@ -67,6 +69,7 @@ function ActionButton({ icon, label, onClick, disabled }) {
  */
 export function ConsultantClientsPage() {
   const evaluation = useEvaluationDrawer();
+  const { notice, dismissNotice } = useClientView();
   const canEvaluate = useCanEvaluateClientWithAi();
   const navigate = useNavigate();
   const { openAddClient, clientsVersion, notifyClientsChanged, quota, quotaError } = useAddClient();
@@ -186,6 +189,12 @@ export function ConsultantClientsPage() {
         </div>
       </div>
 
+      {notice?.type === "access-lost" && (
+        <div role="status" data-testid="access-lost-notice" style={{ ...G, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, background: T.amberLight, border: `1px solid ${T.amberBorder}`, borderRadius: 11, padding: "12px 14px", fontSize: 13, fontWeight: 600, color: T.ink }}>
+          <span>{ACCESS_LOST_MESSAGE}</span>
+          <button type="button" onClick={dismissNotice} aria-label="Dispensar aviso" style={{ ...G, minWidth: 44, minHeight: 44, background: "none", border: "none", cursor: "pointer", color: T.inkMid, fontSize: 16, lineHeight: 1 }}>✕</button>
+        </div>
+      )}
       {quotaError && <div role="alert"><p>{quotaError}</p><Btn onClick={notifyClientsChanged}>Atualizar vagas</Btn></div>}
       {state === "list" && (
         <>

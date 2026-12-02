@@ -81,7 +81,8 @@ export function StatementAction({ action, tone, onRun, pending = false, fullWidt
 export function OverviewHeader({ vm }) {
   const { isMobile, greeting, statement, tone } = vm;
   const user = useFinclaPages()?.user;
-  const firstName = user?.first_name || "";
+  // Na visão do cliente a saudação é para ele: nunca o nome de quem está logado.
+  const firstName = (vm.clientView ? vm.clientView.firstName : user?.first_name) || "";
   const { run, pending, error } = useOverviewAction(vm);
   // A frase do período encerrado leva o negrito no tom do RITMO (`strongTone`); as demais, no do saldo.
   const colors = BALANCE_TONES[statement?.strongTone ?? tone] ?? BALANCE_TONES.neutral;

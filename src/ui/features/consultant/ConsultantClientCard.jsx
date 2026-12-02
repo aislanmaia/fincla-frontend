@@ -6,7 +6,7 @@ import { G, NUM } from "../../typography";
 import { fmtLastActive, fmtMoney, fmtPct } from "./consultantFormat";
 import { Avatar, Icon, RiskBadge } from "./consultantUi";
 import { HealthScoreControl } from "./HealthScoreControl";
-import { ConsultantClientActions } from "./ConsultantClientActions";
+import { ConsultantClientActions, EnterPanelButton } from "./ConsultantClientActions";
 
 function MiniStat({ label, value, color = T.ink }) {
   return (
@@ -87,6 +87,10 @@ export function ConsultantClientCard({ client, onOpenClient, onRelease, onRegene
           onEvaluate={onEvaluate ? () => onEvaluate(client) : undefined}
           evaluateLocked={evaluateLocked}
         />
+      </div>
+
+      <div onClick={(e) => e.stopPropagation()}>
+        <EnterPanelButton client={client} size="card" />
       </div>
     </Card>
   );

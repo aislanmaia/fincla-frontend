@@ -52,9 +52,10 @@ function Row({ client, onOpenClient, onRelease, onRegenerate, onEvaluate, onReco
       <td style={{ ...TD, textAlign: "center" }} title={`Tendência: ${client.trend}`}>
         <Icon name={trendUp ? "up" : trendDown ? "down" : "trending"} size={15} color={trendColor} />
       </td>
-      <td style={{ ...TD, textAlign: "right" }} onClick={(e) => e.stopPropagation()}>
+      <td style={{ ...TD, textAlign: "right", position: "sticky", right: 0, background: T.surface, boxShadow: `-8px 0 8px -8px ${T.border}` }} onClick={(e) => e.stopPropagation()}>
         <div style={{ display: "inline-flex", justifyContent: "flex-end" }}>
           <ConsultantClientActions
+            enterClient={client}
             onOpen={() => onOpenClient?.(client.organization_id)}
             showOpen
             onRelease={onRelease ? () => onRelease(client) : undefined}
@@ -89,7 +90,7 @@ export function ConsultantClientsTable({ clients = [], onOpenClient, onRelease, 
             <th style={TH}>Patrimônio</th>
             <th style={TH}>Renda compr.</th>
             <th style={{ ...TH, textAlign: "center" }}>Tendência</th>
-            <th style={{ ...TH, textAlign: "right" }} aria-label="Ações" />
+            <th style={{ ...TH, textAlign: "right", position: "sticky", right: 0 }} aria-label="Ações" />
           </tr>
         </thead>
         <tbody>

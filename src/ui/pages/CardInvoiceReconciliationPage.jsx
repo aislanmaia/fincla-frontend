@@ -70,7 +70,7 @@ import {
 } from "../../api/cardInvoiceImports";
 import { cardInvoiceReconciliationPath, cardInvoiceUndoPath } from "../routing/cardInvoiceImportRoute.js";
 import { invoiceDashboardPath } from "../routing/invoiceRoute.js";
-import { EmptyStep, RAIL_WIDTH, StepRail, StickyTop } from "../features/statementImport/ReconciliationFrame.jsx";
+import { EmptyStep, RAIL_WIDTH, ReconciliationStrip, StepRail, StickyTop } from "../features/statementImport/ReconciliationFrame.jsx";
 import { ErrorNote } from "../features/statementImport/StatementImportNotes.jsx";
 import { DiscardDraftControl, dayOf } from "../features/statementImport/ImportedStatements.jsx";
 import { ReconciledInvoicesList } from "../features/statementImport/ReconciledInvoices.jsx";
@@ -1460,6 +1460,7 @@ export function CardInvoiceReconciliationPage({ organizationId, isMobile = false
   return (
     <TouchTargets on={isMobile}>
       <div data-testid="card-invoice-reconciliation-page" style={{ minWidth: 0, flex: 1, display: "flex", flexDirection: "column" }}>
+        <ReconciliationStrip />
         {body}
       </div>
     </TouchTargets>

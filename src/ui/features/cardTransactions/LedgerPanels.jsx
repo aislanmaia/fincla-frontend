@@ -88,7 +88,7 @@ export function AssistantDrawer({ insights, loading = false, error = null, categ
     setApplying(null);
     if (failed) setFailure(failed);
   };
-  return <LedgerModal title="Assistente" side={!isMobile} sheet={isMobile} onClose={onClose}>
+  return <LedgerModal writes title="Assistente" side={!isMobile} sheet={isMobile} onClose={onClose}>
     <p style={{ ...G, margin: 0, fontSize: 11, color: T.inkMid }}>{loading || error ? "Observações sobre o recorte inteiro, não só os lançamentos carregados na tela." : `Observações sobre os ${insights.scanned.toLocaleString("pt-BR")} lançamentos do recorte, não só os carregados na tela.`}</p>
     {loading && <p role="status" style={{ ...G, margin: 0, fontSize: 12, color: T.inkMid }}>Analisando o recorte…</p>}
     {error && <p role="alert" style={{ ...G, margin: 0, fontSize: 12, color: T.red }}>{error}</p>}

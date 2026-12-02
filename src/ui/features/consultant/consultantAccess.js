@@ -76,9 +76,12 @@ export function hasConsultantArea(user) {
  * A assinatura (`/profile/billing` e o retorno do checkout em
  * `/profile/billing/return`) fica de fora: ela é da CONTA, não de uma
  * organização, e o consultor gerencia a dele por ali.
+ *
+ * Com um cliente em exibição (`viewingClient`) as telas pessoais são as DELE:
+ * o consultor sem conta pessoal fica.
  */
-export function personalAreaDecision(pathname, user, hasPersonalArea) {
-  if (hasPersonalArea || !hasConsultantArea(user)) return "stay";
+export function personalAreaDecision(pathname, user, hasPersonalArea, viewingClient = false) {
+  if (viewingClient || hasPersonalArea || !hasConsultantArea(user)) return "stay";
   if (!isAuthRouteSegment(firstPathSegment(pathname))) return "stay";
   if (/^\/profile\/billing(\/|$)/.test(String(pathname))) return "stay";
   return "leave";

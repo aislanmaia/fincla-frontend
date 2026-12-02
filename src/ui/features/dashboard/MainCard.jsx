@@ -412,6 +412,8 @@ function IncomeBar({ vm, skeleton = false, enter = false }) {
   );
   if (skeleton && vm.sessionPending) return skelBar;
   if (monthlyIncome === null || monthlyIncome <= 0) {
+    // Visão do cliente: o convite leva ao Perfil, que o consultor não acessa; sem renda, nada.
+    if (vm.clientView) return null;
     return (
       <div data-testid="overview-income-invite" style={{ ...G, fontSize: 14, color: T.inkMid }}>
         <button

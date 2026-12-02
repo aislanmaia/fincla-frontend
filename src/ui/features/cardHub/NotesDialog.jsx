@@ -42,7 +42,7 @@ export function NotesDialog({ initialNotes, isMobile, onSave, onClose, title = "
   );
 
   return (
-    <HubDialog title={title} isMobile={isMobile} onClose={onClose} footer={footer} width={420}>
+    <HubDialog writes title={title} isMobile={isMobile} onClose={onClose} footer={footer} width={420}>
       <div style={{ padding: "18px 20px", display: "flex", flexDirection: "column", gap: 10 }}>
         <textarea
           data-testid="card-notes-textarea"

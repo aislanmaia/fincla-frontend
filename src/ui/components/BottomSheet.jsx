@@ -4,6 +4,7 @@ import { ChevronLeft, X } from "lucide-react";
 
 import { T } from "../tokens";
 import { G } from "../typography";
+import { ClientAccountStrip } from "../features/clientView/ClientAccountStrip.jsx";
 import { useFocusTrap } from "./useFocusTrap.js";
 import { SAFE_LEFT, SAFE_RIGHT, SAFE_TOP } from "../layouts/safeArea.js";
 
@@ -76,6 +77,8 @@ export function BottomSheet({
    * sob ele) e o ✕ numa caixa cinza de 30 px. O botão "‹ voltar" do `back` fica à esquerda do título.
    */
   panel = false,
+  /** `"entry"` | `"change"`: a folha GRAVA; na visão do cliente mostra a faixa de identificação (R11). */
+  writes = null,
 }) {
   const dismissibleRef = useRef(dismissible);
   dismissibleRef.current = dismissible;
@@ -331,6 +334,7 @@ export function BottomSheet({
             </div>
           )}
         </div>
+        {writes ? <ClientAccountStrip kind={writes} isMobile /> : null}
         <div ref={bodyRef} className="fincla-scroll" style={{ overflowY: "auto", minHeight: 0, flex: 1, display: native ? "flex" : "block", flexDirection: "column", padding: panel ? "18px 20px 0" : native ? `${back ? 12 : 0}px 20px 0` : "8px 18px", paddingBottom: native ? "calc(28px + env(safe-area-inset-bottom, 0px))" : "calc(16px + env(safe-area-inset-bottom, 0px))", overscrollBehavior: "contain" }}>
           {children}
         </div>

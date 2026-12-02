@@ -3,6 +3,8 @@
  * para o esqueleto reservar o mesmo espaço e nada se mover quando o dado chega.
  * Só leitura/escrita em localStorage, sempre dentro de try/catch (sem storage, vale o padrão).
  */
+import { viewedClientStore } from "../clientView/viewedClientStore.js";
+
 export const DEFAULT_SHAPE = Object.freeze({
   accounts: 1,
   alertLines: 3,
@@ -112,6 +114,18 @@ export function writeHeight(orgId, key, px) {
   }
 }
 
+/** Saiu da conta de um cliente: o formato e as alturas guardados DELA vão embora. */
+export function forgetShape(orgId) {
+  if (!orgId) return;
+  heightsMemory.delete(orgId);
+  try {
+    window.localStorage.removeItem(keyFor(orgId));
+    window.localStorage.removeItem(heightKey(orgId));
+  } catch {
+    /* sem storage */
+  }
+}
+
 /** Logout: esquece formato e alturas de todas as organizações (memória e storage). */
 export function clearShapeStorage() {
   heightsMemory.clear();
@@ -127,8 +141,13 @@ export function clearShapeStorage() {
   }
 }
 
-/** A organização da última visita (`fincla_active_org_id`): enquanto a sessão carrega, é dela o formato do esqueleto. */
+/**
+ * A organização de quem é o formato do esqueleto enquanto a sessão (ou o cliente) carrega: a do cliente em exibição
+ * nesta aba; sem cliente, a da última visita (`fincla_active_org_id`).
+ */
 export function readStoredActiveOrg() {
+  const viewed = viewedClientStore.read();
+  if (viewed) return viewed.organizationId;
   try {
     return window.localStorage.getItem("fincla_active_org_id");
   } catch {

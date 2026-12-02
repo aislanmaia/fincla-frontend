@@ -38,6 +38,7 @@ import {
 import { CardEmptyWithCta } from "../features/shellExtras.jsx";
 import { shouldUseRealData as shouldUseRealDataForMode } from "../dataMode.js";
 import { RitmoPageLive } from "./RitmoPageLive.jsx";
+import { useClientView } from "../features/clientView/clientViewContext.js";
 import { RitmoEmptyState } from "../features/spendingPace/RitmoEmptyState.jsx";
 
 const DOW_DATA_MAR = [
@@ -442,6 +443,8 @@ export function RitmoPage({
   onNewTx,
   transactionsRefreshToken = 0,
 }) {
+  // Na visão do cliente o Perfil não é do consultor: o convite para ir às configurações some.
+  const viewingClient = useClientView().isClientView;
   if (dataMode === "empty") {
     return <RitmoEmptyState onNewTx={onNewTx} />;
   }
@@ -470,8 +473,8 @@ export function RitmoPage({
           icon="🏢"
           title="Nenhuma organização ativa"
           sub="Selecione ou crie uma organização para ver o ritmo de gastos com dados reais."
-          primaryLabel="Ir às configurações"
-          onPrimary={() => onNav("profile")}
+          primaryLabel={viewingClient ? undefined : "Ir às configurações"}
+          onPrimary={viewingClient ? undefined : () => onNav("profile")}
         />
       </Card>
     </div>

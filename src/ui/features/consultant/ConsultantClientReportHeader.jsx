@@ -5,6 +5,7 @@ import { PlanBadge } from "../entitlements/index.js";
 import { T } from "../../tokens";
 import { G } from "../../typography";
 import { fmtLastActive } from "./consultantFormat";
+import { EnterPanelButton } from "./ConsultantClientActions";
 import { Avatar, HealthRing, Icon, RiskBadge } from "./consultantUi";
 
 /**
@@ -81,6 +82,7 @@ export function ConsultantClientReportHeader({ client, onEvaluate, evaluateLocke
             <div style={{ ...G, fontSize: 11, fontWeight: 700, color: T.inkLight, textTransform: "uppercase", letterSpacing: "0.06em", marginTop: 5 }}>Saúde</div>
           </div>
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+            <EnterPanelButton client={client} origin="report" size="header" />
             <HeaderAction variant="purple" icon="sparkles" label="Avaliar com IA"
               soon={!onEvaluate && !evaluateLocked} locked={evaluateLocked}
               onClick={onEvaluate ? () => onEvaluate(client) : undefined} />

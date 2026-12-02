@@ -46,11 +46,13 @@ export function DashboardPage({
   slots = {},
   /** A sessão terminou de carregar? Sem isso, "sem organização" seria confundido com "ainda carregando". */
   sessionSettled = true,
+  /** `{ firstName }` na visão do cliente (consultor); `null` = conta pessoal. */
+  clientView = null,
 }) {
   const { mounted, isMobile } = stateCtrl;
   const [pageRef, band] = useContentBand();
   const upcomingLive = useUpcomingRecurrences({ organizationId, refreshKey: transactionsRefreshToken });
-  const model = useDashboardModel({ organizationId, declaredMonthlyIncome, transactionsRefreshToken, sessionSettled, isMobile });
+  const model = useDashboardModel({ organizationId, declaredMonthlyIncome, transactionsRefreshToken, sessionSettled, isMobile, clientView });
   // Sessão ainda carregando: os próximos 14 dias também estão por chegar.
   const upcomingData = model.sessionPending ? { ...upcomingLive, status: "loading", rows: [], hasContent: false } : upcomingLive;
   // O formato da próxima visita: havia faturas dos cartões? (só com a leitura feita)
