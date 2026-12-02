@@ -654,6 +654,8 @@ export interface InstallmentInfo {
   total_installments: number;
   due_date: string; // YYYY-MM-DD
   amount: number;
+  /** Data da COMPRA (a mesma nas N parcelas); `due_date` é o vencimento da parcela. */
+  purchase_date?: string | null;
 }
 
 export type SortByField = 'date' | 'value' | 'type' | 'payment_method' | 'description' | 'category';
@@ -1016,7 +1018,7 @@ export interface CreditCard {
   limit_usage_percent: number | null;
   /** Dias ao longo do tempo, do mais antigo ao mais novo. `due_day`/`closing_day` são os da fatura aberta hoje; uma mudança agendada aparece só aqui. */
   cycle_rules?: CardCycleRule[];
-  /** Parcelas que ainda vão cair (BE-3); chega desembrulhado (`unwrapMoney`). `amount: null` / ausente = não sei, nunca 0. */
+  /** Parcelas que ainda vão cair (BE-9); chega desembrulhado (`unwrapMoney`). `amount: null` / ausente = não sei, nunca 0. */
   future_installments?: { amount: number | null; last_invoice: { year: number; month: number } | null } | null;
 }
 
@@ -1146,7 +1148,7 @@ export interface InvoiceHistoryItem {
   installments_amount_currency?: string | null;
   recurrences_amount?: number | null;
   recurrences_amount_currency?: string | null;
-  /** Assinaturas detectadas na fatura (BE-9); chega desembrulhado (`unwrapMoney`), com a moeda em `recurring_charges_amount_currency`. `null`/ausente = não sei, nunca 0. */
+  /** Assinaturas detectadas na fatura (BE-5); chega desembrulhado (`unwrapMoney`), com a moeda em `recurring_charges_amount_currency`. `null`/ausente = não sei, nunca 0. */
   recurring_charges_amount?: number | null;
   recurring_charges_amount_currency?: string | null;
   commitments_category_breakdown?: {
@@ -1156,7 +1158,7 @@ export interface InvoiceHistoryItem {
     installments_amount_currency?: string | null;
     recurrences_amount: number | { amount: string; currency: string };
     recurrences_amount_currency?: string | null;
-    /** Assinaturas da categoria (BE-9), desembrulhado; moeda em `recurring_charges_amount_currency`. */
+    /** Assinaturas da categoria (BE-5), desembrulhado; moeda em `recurring_charges_amount_currency`. */
     recurring_charges_amount?: number | { amount: string; currency: string } | null;
     recurring_charges_amount_currency?: string | null;
   }[] | null;

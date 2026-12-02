@@ -2,14 +2,15 @@ import { useCallback } from "react";
 import { markInvoicePaid, unmarkInvoicePaid } from "../../../../../api/creditCards";
 import { cardShortName } from "../cardLabels.js";
 import { paidNoticeText } from "../undo.js";
-import { afterWrite, errorCode, SAVE_FAILED_NOTICE, useAction } from "./useUndoNotice.js";
+import { afterWrite, errorCode, useAction } from "./useUndoNotice.js";
 
 export const MARK_PAID_FAILED = "Não foi possível marcar a fatura como paga. Tente novamente.";
 export const ALREADY_PAID = "Esta fatura já está marcada como paga.";
+export const UNMARK_FAILED = "Não foi possível desfazer o pagamento. Tente novamente.";
 export const NOT_PAID = "Esta fatura não está marcada como paga.";
 
 const markPaidMessage = (error) => (errorCode(error) === "INVOICE_ALREADY_PAID" ? ALREADY_PAID : MARK_PAID_FAILED);
-const unmarkMessage = (error) => (errorCode(error) === "INVOICE_NOT_PAID" ? NOT_PAID : SAVE_FAILED_NOTICE);
+const unmarkMessage = (error) => (errorCode(error) === "INVOICE_NOT_PAID" ? NOT_PAID : UNMARK_FAILED);
 
 /**
  * Marcar como paga (com data e conta, BE-8) e desfazer pagamento. Sucesso: aviso "Fatura de {mês} do {cartão} marcada como

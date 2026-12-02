@@ -64,4 +64,15 @@ describe("useRecurringChargeActions (BE-1/2)", () => {
     await act(async () => { await result.current.notices.undo(); });
     expect(result.current.notices.notice).toMatchObject({ text: "Não foi possível salvar", undo: null });
   });
+
+  it.each(["dismiss", "setLowUsage", "ack"])("o aviso anterior sai na próxima ação (%s), antes da resposta", async (name) => {
+    const gate = hold();
+    const { result } = setup([{ match: /recurring-charges/, reply: () => gate.reply() }]);
+    act(() => result.current.notices.notify({ id: "velho", text: "Aviso dispensado", undo: { run: async () => {} } }));
+    expect(result.current.notices.notice).not.toBeNull();
+    let p;
+    act(() => { p = name === "ack" ? result.current.a.ack({ id: "x" }) : name === "dismiss" ? result.current.a.dismiss(item) : result.current.a.setLowUsage(item, true); });
+    expect(result.current.notices.notice).toBeNull();
+    await act(async () => { gate.release(ok({})); await p; });
+  });
 });
