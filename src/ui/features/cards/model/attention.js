@@ -67,9 +67,9 @@ export function buildAttention(cards, today) {
     }
 
     for (const e of endingSoon ?? []) {
-      // `ending_soon[]` conta a parcela atual em `remaining_installments` (até a api#585): n = total − restantes + 1, falta = restantes − 1.
-      const n = e.total_installments - e.remaining_installments + 1;
-      const left = e.remaining_installments - 1;
+      // BE-11: `remaining_installments` NÃO conta a parcela atual: n = total − R, falta = R.
+      const n = e.total_installments - e.remaining_installments;
+      const left = e.remaining_installments;
       const label = installmentLabel(n, e.total_installments);
       // "termina em {mês}" = fatura da última parcela (N3); nunca o `last_installment_month` do fio (mês do vencimento).
       const last = lastInstallmentInvoice({ invoice: currentInvoice, n, total: e.total_installments, seriesId: e.series_id, byInvoice });
