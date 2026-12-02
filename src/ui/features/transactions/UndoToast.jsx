@@ -1,13 +1,10 @@
 import React, { useEffect, useRef } from "react";
-import { BOTTOM_BAR_HEIGHT } from "../../layouts/BottomTabBar.jsx";
 import { RADIUS, SPACE, T, TOUCH_TARGET } from "../../tokens";
 import { G, TYPE } from "../../typography";
 
 /** Quanto tempo a torrada fica. Curto demais e o desfazer não é alcançável. */
 const DEFAULT_TTL_MS = 6000;
 
-// Barra de baixo do celular (`BottomTabBar`): altura mínima 76, dos quais 14 são o piso do respiro de baixo, que cresce
-// com a área segura (`max(14px, env(...))`). O aviso fica 12 acima disso, com a mesma conta.
 /** Anel de foco da SPEC (§2 Convenções) só por teclado: 2px `T.blue`, offset 2. */
 const focusRing = (e) => {
   let visible = true;
@@ -21,8 +18,9 @@ const clearRing = (e) => {
   e.currentTarget.style.outlineOffset = "";
 };
 
-const BAR_PAD_FLOOR = 14;
-const BAR_BODY = BOTTOM_BAR_HEIGHT - BAR_PAD_FLOOR;
+// Barra de baixo = 1 (borda) + 6 + 52 + max(14, área segura). O toast usa 59 + max(17, área) + 12 (decisão do orquestrador).
+const BAR_BODY = 59; // tokens-ok: 1 + 6 + 52, a barra sem o respiro de baixo
+const BAR_PAD_FLOOR = 17; // tokens-ok: piso do respiro que o toast usa sobre a barra
 const mobileBottom = `calc(${BAR_BODY}px + max(${BAR_PAD_FLOOR}px, env(safe-area-inset-bottom, 0px)) + ${SPACE[12]}px)`;
 
 /**

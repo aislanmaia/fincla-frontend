@@ -106,6 +106,31 @@ describe("Btn: pressionado (:active) opacidade .82 em todas as variantes, por ev
     pointer("pointerUp", el, "touch");
     expect(css(el).opacity).toBe("1");
   });
+  it("toque, ordem real (pointerdown → pointerup → mouseenter emulado): o hover emulado do secondary é ignorado", () => {
+    const el = btn({ variant: "secondary" });
+    pointer("pointerDown", el, "touch");
+    pointer("pointerUp", el, "touch");
+    fireEvent.mouseEnter(el);
+    expect(css(el).backgroundColor).toBe("rgb(255, 255, 255)");
+    expect(css(el).borderTopColor).toBe("rgb(226, 229, 234)");
+    expect(css(el).opacity).toBe("1");
+  });
+  it("toque, ordem real, variante de hover por opacidade: a opacidade segue 1", () => {
+    const el = btn({ variant: "dark" });
+    pointer("pointerDown", el, "touch");
+    pointer("pointerUp", el, "touch");
+    fireEvent.mouseEnter(el);
+    expect(css(el).opacity).toBe("1");
+  });
+  it("só o PRÓXIMO mouseenter após o toque é ignorado: o mouse depois volta a ter hover", () => {
+    const el = btn({ variant: "dark" });
+    pointer("pointerDown", el, "touch");
+    pointer("pointerUp", el, "touch");
+    fireEvent.mouseEnter(el);
+    fireEvent.mouseLeave(el);
+    fireEvent.mouseEnter(el);
+    expect(css(el).opacity).toBe("0.82");
+  });
   it("desabilitado não escurece ao pressionar (fica em .48)", () => {
     const el = btn({ variant: "secondary", disabled: true });
     pointer("pointerDown", el);
