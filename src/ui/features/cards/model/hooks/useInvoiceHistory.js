@@ -42,6 +42,6 @@ export function useInvoiceHistory({ organizationId, card, months = 6, includeCat
         })),
       isEmpty: rows.filter((r) => r.invoice_id != null).length === 0,
     };
-  }, [resource.status, resource.data, card?.currency, today]);
+  }, [resource.status, resource.data, card?.currency, card?.closing_day, card?.due_day, card?.cycle_rules, today]);
   return { ...resource, ...(view ?? { rows: [], invoices: [], isEmpty: false }) };
 }
