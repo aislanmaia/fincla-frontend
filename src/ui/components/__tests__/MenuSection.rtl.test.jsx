@@ -94,10 +94,10 @@ const pointer = (type, el, pointerType = "mouse") => {
 };
 
 describe("MenuItem mobile (FC.15), foco e pressionado", () => {
-  it("mobile: item de 44 com borda superior 1 T.grayLight e sem gap entre itens", () => {
+  it("mobile: item de 44 + 1 de borda (45 no total) com borda superior 1 T.grayLight e sem gap entre itens", () => {
     render(<MenuSection title="A" mobile><MenuItem label="um" mobile onSelect={() => {}} /><MenuItem label="dois" mobile onSelect={() => {}} /></MenuSection>);
     const item = screen.getByRole("menuitem", { name: "um" });
-    expect([item.style.minHeight, item.style.borderTop, item.style.borderRadius]).toEqual(["44px", "1px solid rgb(243, 244, 246)", "0px"]);
+    expect([item.style.minHeight, item.style.borderTop, item.style.borderRadius]).toEqual(["45px", "1px solid rgb(243, 244, 246)", "0px"]);
     expect(item.parentElement.style.gap).toBe("0px");
   });
   it("computador: sem borda superior, raio option e gap 2 entre itens", () => {

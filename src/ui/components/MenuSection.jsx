@@ -33,7 +33,7 @@ export function MenuSection({ title, children, mobile = false }) {
 
 /**
  * Item de menu: botão `role="menuitem"` com no mínimo 44 de altura, pad 0 14, `RADIUS.option`. `tone="danger"` usa
- * `T.redDeep` (Arquivar). Mobile = FC.15: 44, borda superior 1 `T.grayLight`, sem raio e sem gap (use `MenuSection mobile`). `badge` (texto ou número) aparece à direita num `Badge`. `mobile` troca o texto para
+ * `T.redDeep` (Arquivar). Mobile = FC.15: 44 + 1 de borda superior (45 no total), borda `T.grayLight`, sem raio e sem gap (use `MenuSection mobile`). `badge` (texto ou número) aparece à direita num `Badge`. `mobile` troca o texto para
  * `TYPE.rowTextSheet` 15/400 (folha do celular); o computador usa `TYPE.rowText` 14/400.
  */
 export function MenuItem({ label, badge = null, onSelect, tone = "default", mobile = false, disabled = false }) {
@@ -61,7 +61,7 @@ export function MenuItem({ label, badge = null, onSelect, tone = "default", mobi
         justifyContent: "space-between",
         gap: SPACE[8],
         width: "100%",
-        minHeight: TOUCH_TARGET,
+        minHeight: mobile ? TOUCH_TARGET + 1 : TOUCH_TARGET, // mobile (FC.15): 44 de conteúdo + 1 de borda superior
         boxSizing: "border-box",
         padding: `0 ${SPACE[14]}px`,
         border: "none",
