@@ -12,7 +12,7 @@ const loja = {
   overdue: [{ month: "2026-11", due_date: "2026-11-17", amount: { amount: 315.76, currency: "BRL" }, days_overdue: 10 }],
   usage: { overdueCents: [31576], openCents: 52941, futureCents: 23330 },
   currentInvoice: { year: 2026, month: 12 },
-  endingSoon: [{ description: "Tênis Nike", monthly_amount: 233.3, total_installments: 2, remaining_installments: 2, last_installment_month: "2027-01" }],
+  endingSoon: [{ description: "Tênis Nike", monthly_amount: 233.3, total_installments: 2, remaining_installments: 1, last_installment_month: "2027-01" }],
 };
 const travel = {
   card: { id: 3, description: "Travel", currency: "BRL", credit_limit: null, used_limit: 100 },
@@ -55,15 +55,19 @@ describe("N43/N43a avisos", () => {
   it("no limit: asks to inform it", () => {
     expect(list[3]).toMatchObject({ actions: ["Informar limite"], separator: false });
   });
-  it("ending soon uses the N1 rule on the BE count (which includes the current installment)", () => {
+  it("ending soon: remaining_installments does NOT count the current one (BE-11): n = total − R, falta = R", () => {
     expect(list[4].detail).toBe("parcela 1/2 · falta 1 de R$ 233,30");
-    const more = buildAttention([{ ...principal, currentInvoice: { year: 2026, month: 11 }, endingSoon: [{ description: "Sofá", monthly_amount: 100, total_installments: 10, remaining_installments: 4, last_installment_month: "2027-02" }] }], TODAY);
+    const more = buildAttention([{ ...principal, currentInvoice: { year: 2026, month: 11 }, endingSoon: [{ description: "Sofá", monthly_amount: 100, total_installments: 10, remaining_installments: 3, last_installment_month: "2027-02" }] }], TODAY);
     expect(more[0].detail).toBe("parcela 7/10 · faltam 3");
-    const last = buildAttention([{ ...principal, currentInvoice: { year: 2026, month: 11 }, endingSoon: [{ description: "Sofá", monthly_amount: 100, total_installments: 10, remaining_installments: 1, last_installment_month: "2027-02" }] }], TODAY);
+    const gab = (desc, total, r) => buildAttention([{ ...principal, currentInvoice: { year: 2026, month: 11 }, endingSoon: [{ description: desc, monthly_amount: 100, total_installments: total, remaining_installments: r }] }], TODAY)[0];
+    expect(gab("Notebook", 10, 7).detail).toBe("parcela 3/10 · faltam 7");
+    expect(gab("Moto", 10, 3)).toMatchObject({ detail: "parcela 7/10 · faltam 3", text: "Moto termina em fevereiro" });
+    expect(gab("Fim", 10, 0)).toMatchObject({ detail: "parcela 10/10 · última", text: "Fim termina em novembro" });
+    const last = buildAttention([{ ...principal, currentInvoice: { year: 2026, month: 11 }, endingSoon: [{ description: "Sofá", monthly_amount: 100, total_installments: 10, remaining_installments: 0, last_installment_month: "2027-02" }] }], TODAY);
     expect(last[0].detail).toBe("parcela 10/10 · última");
   });
   it("'termina em' is the invoice of the last installment (N3), never the month the wire gives", () => {
-    const wire = { description: "Sofá", monthly_amount: 100, total_installments: 10, remaining_installments: 4, last_installment_month: "2027-01" };
+    const wire = { description: "Sofá", monthly_amount: 100, total_installments: 10, remaining_installments: 3, last_installment_month: "2027-01" };
     // current installment 7/10 sits on nov/26; 3 to go → the last one is on feb/27, not janeiro
     const a = buildAttention([{ ...principal, currentInvoice: { year: 2026, month: 11 }, endingSoon: [wire] }], TODAY)[0];
     expect(a.text).toBe("Sofá termina em fevereiro");
