@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import React from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { FilterChip } from "../FilterChip.jsx";
 import { smallTouchTargets } from "../../../test/touchTargets.js";
@@ -52,5 +52,53 @@ describe("FilterChip", () => {
     expect(smallTouchTargets(document.body)).toEqual([]);
     rerender(<FilterChip label="Lazer" onRemove={() => {}} />);
     expect([x().firstChild.style.width, x().firstChild.style.height]).toEqual(["18px", "18px"]);
+  });
+});
+
+// O jsdom só acerta `:focus-visible` na 1ª vez: o teste fixa a resposta do navegador (teclado = true, mouse/toque = false).
+let focusVisibleAnswer = true;
+const realMatches = Element.prototype.matches;
+beforeAll(() => {
+  Element.prototype.matches = function matches(selector) {
+    return selector === ":focus-visible" ? focusVisibleAnswer : realMatches.call(this, selector);
+  };
+});
+afterAll(() => { Element.prototype.matches = realMatches; });
+const RING = ["2px solid #2563EB"];
+const pointer = (type, el, pointerType = "mouse") => {
+  const ev = createEvent[type](el);
+  Object.defineProperty(ev, "pointerType", { value: pointerType });
+  fireEvent(el, ev);
+};
+
+describe("FilterChip: espaço texto→✕, foco e pressionado", () => {
+  it("celular: o disco do ✕ fica a 6 do texto (alvo de 44 invade só o próprio chip)", () => {
+    render(<FilterChip label="Lazer" onRemove={() => {}} isMobile />);
+    const x = screen.getByRole("button", { name: "Remover filtro Lazer" });
+    expect([x.style.marginLeft, x.style.marginRight]).toEqual(["-12px", "-12px"]);
+  });
+  it("computador: gap 6 e sem margem negativa", () => {
+    render(<FilterChip label="Lazer" onRemove={() => {}} />);
+    const x = screen.getByRole("button", { name: "Remover filtro Lazer" });
+    expect([x.style.marginLeft, x.parentElement.style.gap]).toEqual(["0px", "6px"]);
+  });
+  it("anel de foco no disco do ✕ (visual), só por teclado", () => {
+    render(<FilterChip label="Lazer" onRemove={() => {}} isMobile />);
+    const x = screen.getByRole("button", { name: "Remover filtro Lazer" });
+    focusVisibleAnswer = false;
+    x.focus();
+    expect(x.firstChild.style.outline).toBe("");
+    x.blur();
+    focusVisibleAnswer = true;
+    x.focus();
+    expect([x.firstChild.style.outline, x.firstChild.style.outlineOffset, x.style.outline]).toEqual(["2px solid #2563EB", "2px", "none"]);
+  });
+  it("pressionado: .82 no disco e volta", () => {
+    render(<FilterChip label="Lazer" onRemove={() => {}} />);
+    const x = screen.getByRole("button", { name: "Remover filtro Lazer" });
+    pointer("pointerDown", x);
+    expect(x.firstChild.style.opacity).toBe("0.82");
+    pointer("pointerUp", x);
+    expect(x.firstChild.style.opacity).toBe("1");
   });
 });

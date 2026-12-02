@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import React, { useState } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { Switch } from "../Switch.jsx";
 import { smallTouchTargets } from "../../../test/touchTargets.js";
@@ -62,6 +62,57 @@ describe("Switch", () => {
     render(<Switch checked={false} onChange={onChange} ariaLabel="x" disabled />);
     expect(smallTouchTargets(document.body)).toEqual([]);
     await userEvent.click(screen.getByRole("switch"));
+    expect(onChange).not.toHaveBeenCalled();
+  });
+});
+
+// O jsdom só acerta `:focus-visible` na 1ª vez: o teste fixa a resposta do navegador (teclado = true, mouse/toque = false).
+let focusVisibleAnswer = true;
+const realMatches = Element.prototype.matches;
+beforeAll(() => {
+  Element.prototype.matches = function matches(selector) {
+    return selector === ":focus-visible" ? focusVisibleAnswer : realMatches.call(this, selector);
+  };
+});
+afterAll(() => { Element.prototype.matches = realMatches; });
+const RING = ["2px solid #2563EB"];
+const pointer = (type, el, pointerType = "mouse") => {
+  const ev = createEvent[type](el);
+  Object.defineProperty(ev, "pointerType", { value: pointerType });
+  fireEvent(el, ev);
+};
+
+describe("Switch: foco no trilho, pressionado e ocupado", () => {
+  it("anel de foco 2px T.blue offset 2 no TRILHO (não na caixa de 44), só por teclado", () => {
+    render(<Switch checked={false} onChange={() => {}} ariaLabel="x" />);
+    const b = screen.getByRole("switch");
+    focusVisibleAnswer = false;
+    b.focus();
+    expect(track().style.outline).toBe("");
+    b.blur();
+    focusVisibleAnswer = true;
+    b.focus();
+    expect([track().style.outline, track().style.outlineOffset, b.style.outline]).toEqual(["2px solid #2563EB", "2px", "none"]);
+  });
+  it("pressionado: .82 no trilho e volta", () => {
+    render(<Switch checked={false} onChange={() => {}} ariaLabel="x" />);
+    const b = screen.getByRole("switch");
+    pointer("pointerDown", b);
+    expect(track().style.opacity).toBe("0.82");
+    pointer("pointerUp", b);
+    expect(track().style.opacity).toBe("1");
+  });
+  it("ocupado (aria-disabled): foco fica, não alterna e não é disabled nativo", async () => {
+    const onChange = vi.fn();
+    const user = userEvent.setup();
+    render(<Switch checked={false} onChange={onChange} ariaLabel="x" disabled />);
+    const b = screen.getByRole("switch");
+    expect(b).toHaveAttribute("aria-disabled", "true");
+    expect(b).not.toBeDisabled();
+    await user.tab();
+    expect(b).toHaveFocus();
+    await user.keyboard(" ");
+    await user.click(b);
     expect(onChange).not.toHaveBeenCalled();
   });
 });

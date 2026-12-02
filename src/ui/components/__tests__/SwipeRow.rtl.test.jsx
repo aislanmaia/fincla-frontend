@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { SwipeRow } from "../SwipeRow.jsx";
 import { useSwipeActions } from "../../features/transactions/useSwipeActions.js";
@@ -92,9 +92,9 @@ describe("SwipeRow", () => {
     expect(screen.getByTestId("swipe-row")).toHaveAttribute("data-open", "false");
   });
 
-  it("sem reduzir movimento desliza em 200 ms; com reduzir movimento não há transição", () => {
+  it("sem reduzir movimento desliza em 220 ms; com reduzir movimento não há transição", () => {
     render(<Row />);
-    expect(content().style.transition).toMatch(/transform 200ms/);
+    expect(content().style.transition).toMatch(/transform 220ms/);
     cleanup();
     vi.stubGlobal("matchMedia", (q) => ({ matches: q.includes("prefers-reduced-motion"), media: q, addEventListener() {}, removeEventListener() {} }));
     window.matchMedia = globalThis.matchMedia;
@@ -123,5 +123,70 @@ describe("SwipeRow", () => {
     expect(rows.map((r) => r.dataset.open)).toEqual(["true", "false"]);
     swipeLeft(screen.getByTestId("row-b").parentElement);
     expect(rows.map((r) => r.dataset.open)).toEqual(["false", "true"]);
+  });
+});
+
+// O jsdom só acerta `:focus-visible` na 1ª vez: o teste fixa a resposta do navegador (teclado = true, mouse/toque = false).
+let focusVisibleAnswer = true;
+const realMatches = Element.prototype.matches;
+beforeAll(() => {
+  Element.prototype.matches = function matches(selector) {
+    return selector === ":focus-visible" ? focusVisibleAnswer : realMatches.call(this, selector);
+  };
+});
+afterAll(() => { Element.prototype.matches = realMatches; });
+const RING = ["2px solid #2563EB"];
+const pointer = (type, el, pointerType = "mouse") => {
+  const ev = createEvent[type](el);
+  Object.defineProperty(ev, "pointerType", { value: pointerType });
+  fireEvent(el, ev);
+};
+
+describe("SwipeRow: só TECLADO revela; deslize 220 ms; foco e pressionado nas ações", () => {
+  it("foco por toque/clique NÃO abre as ações (todo toque na linha não pode abrir Editar · Excluir)", async () => {
+    focusVisibleAnswer = false;
+    const user = userEvent.setup();
+    render(<SwipeRow actions={[{ label: "Editar", onRun: () => {} }]}><button type="button">linha</button></SwipeRow>);
+    await user.click(screen.getByRole("button", { name: "linha" }));
+    expect(screen.getByRole("button", { name: "linha" })).toHaveFocus();
+    expect(screen.getByTestId("swipe-row")).toHaveAttribute("data-open", "false");
+    focusVisibleAnswer = true;
+  });
+  it("foco de teclado abre; um toque na linha depois recolhe (o toque não é teclado)", async () => {
+    focusVisibleAnswer = true;
+    const user = userEvent.setup();
+    render(<Row />);
+    await user.tab();
+    expect(screen.getByTestId("swipe-row")).toHaveAttribute("data-open", "true");
+    fireEvent.touchStart(content(), touch(100));
+    expect(screen.getByTestId("swipe-row")).toHaveAttribute("data-open", "false");
+  });
+  it("deslizar à direita fecha mesmo com foco dentro", async () => {
+    focusVisibleAnswer = true;
+    const user = userEvent.setup();
+    render(<Row />);
+    swipeLeft(content());
+    await user.tab();
+    expect(screen.getByTestId("swipe-row")).toHaveAttribute("data-open", "true");
+    fireEvent.touchStart(content(), touch(100));
+    fireEvent.touchMove(content(), touch(180));
+    expect(content().style.transform).toBe("translateX(0px)");
+  });
+  it("o deslize leva 220 ms na curva `sheet` do MOTION", () => {
+    render(<Row />);
+    expect(content().style.transition).toBe("transform 220ms cubic-bezier(0.32,0.72,0,1)");
+  });
+  it("ações: anel de foco 2px T.blue offset -2 só por teclado; pressionado .82", () => {
+    render(<Row />);
+    const edit = screen.getByRole("button", { name: "Editar" });
+    focusVisibleAnswer = true;
+    edit.focus();
+    expect([edit.style.outline, edit.style.outlineOffset]).toEqual(["2px solid #2563EB", "-2px"]);
+    edit.blur();
+    expect(edit.style.outline).toBe("");
+    pointer("pointerDown", edit);
+    expect(edit.style.opacity).toBe("0.82");
+    pointer("pointerUp", edit);
+    expect(edit.style.opacity).toBe("1");
   });
 });

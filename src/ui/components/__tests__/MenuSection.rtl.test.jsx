@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import React, { useRef } from "react";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, createEvent, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { AnchoredMenu } from "../AnchoredMenu.jsx";
 import { MenuItem, MenuSection } from "../MenuSection.jsx";
@@ -74,5 +74,56 @@ describe("MenuSection / MenuItem", () => {
     expect(screen.getByRole("menuitem", { name: "um" })).toHaveFocus();
     await user.keyboard("{ArrowDown}{ArrowDown}");
     expect(screen.getByRole("menuitem", { name: "tres" })).toHaveFocus();
+  });
+});
+
+// O jsdom só acerta `:focus-visible` na 1ª vez: o teste fixa a resposta do navegador (teclado = true, mouse/toque = false).
+let focusVisibleAnswer = true;
+const realMatches = Element.prototype.matches;
+beforeAll(() => {
+  Element.prototype.matches = function matches(selector) {
+    return selector === ":focus-visible" ? focusVisibleAnswer : realMatches.call(this, selector);
+  };
+});
+afterAll(() => { Element.prototype.matches = realMatches; });
+const RING = ["2px solid #2563EB"];
+const pointer = (type, el, pointerType = "mouse") => {
+  const ev = createEvent[type](el);
+  Object.defineProperty(ev, "pointerType", { value: pointerType });
+  fireEvent(el, ev);
+};
+
+describe("MenuItem mobile (FC.15), foco e pressionado", () => {
+  it("mobile: item de 44 com borda superior 1 T.grayLight e sem gap entre itens", () => {
+    render(<MenuSection title="A" mobile><MenuItem label="um" mobile onSelect={() => {}} /><MenuItem label="dois" mobile onSelect={() => {}} /></MenuSection>);
+    const item = screen.getByRole("menuitem", { name: "um" });
+    expect([item.style.minHeight, item.style.borderTop, item.style.borderRadius]).toEqual(["44px", "1px solid rgb(243, 244, 246)", "0px"]);
+    expect(item.parentElement.style.gap).toBe("0px");
+  });
+  it("computador: sem borda superior, raio option e gap 2 entre itens", () => {
+    render(<MenuSection title="A"><MenuItem label="um" onSelect={() => {}} /></MenuSection>);
+    const item = screen.getByRole("menuitem");
+    expect([item.style.borderTop, item.style.borderRadius, item.parentElement.style.gap]).toEqual(["", "8px", "2px"]);
+  });
+  it("anel de foco 2px T.blue, offset -2 (linha inteira), só por teclado", () => {
+    render(<MenuItem label="um" onSelect={() => {}} />);
+    const item = screen.getByRole("menuitem");
+    focusVisibleAnswer = false;
+    item.focus();
+    expect(item.style.outline).toBe("");
+    item.blur();
+    focusVisibleAnswer = true;
+    item.focus();
+    expect([item.style.outline, item.style.outlineOffset]).toEqual(["2px solid #2563EB", "-2px"]);
+    item.blur();
+    expect(item.style.outline).toBe("");
+  });
+  it("pressionado: opacidade .82 e volta ao soltar", () => {
+    render(<MenuItem label="um" onSelect={() => {}} />);
+    const item = screen.getByRole("menuitem");
+    pointer("pointerDown", item);
+    expect(item.style.opacity).toBe("0.82");
+    pointer("pointerUp", item);
+    expect(item.style.opacity).toBe("1");
   });
 });

@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 import React, { useState } from "react";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, createEvent, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 
 import { SegmentedControl } from "../SegmentedControl.jsx";
 
@@ -73,8 +73,54 @@ describe("SegmentedControl", () => {
     expect(screen.getAllByRole("tab")[0].style.height).toBe("32px");
   });
 
-  it("value que não existe cai na primeira opção (nunca fica sem foco possível)", () => {
+  it("value que não existe = nenhuma escolhida, mas a 1ª opção continua alcançável pelo Tab", () => {
     render(<SegmentedControl options={OPTIONS} value="nada" onChange={() => {}} ariaLabel="x" role="tablist" />);
-    expect(screen.getAllByRole("tab")[0].tabIndex).toBe(0);
+    expect(screen.getAllByRole("tab").map((t) => [t.getAttribute("aria-selected"), t.tabIndex])).toEqual([["false", 0], ["false", -1], ["false", -1]]);
+  });
+});
+
+// O jsdom só acerta `:focus-visible` na 1ª vez: o teste fixa a resposta do navegador (teclado = true, mouse/toque = false).
+let focusVisibleAnswer = true;
+const realMatches = Element.prototype.matches;
+beforeAll(() => {
+  Element.prototype.matches = function matches(selector) {
+    return selector === ":focus-visible" ? focusVisibleAnswer : realMatches.call(this, selector);
+  };
+});
+afterAll(() => { Element.prototype.matches = realMatches; });
+const RING = ["2px solid #2563EB"];
+const pointer = (type, el, pointerType = "mouse") => {
+  const ev = createEvent[type](el);
+  Object.defineProperty(ev, "pointerType", { value: pointerType });
+  fireEvent(el, ev);
+};
+
+describe("SegmentedControl: colunas, foco e pressionado", () => {
+  it("`columns` define as colunas do trilho (MC.11: 0.8fr 0.8fr 1.2fr)", () => {
+    render(<SegmentedControl options={OPTIONS} value="faturas" onChange={() => {}} ariaLabel="x" size="mobile" columns="0.8fr 0.8fr 1.2fr" />);
+    expect(screen.getByRole("group").style.gridTemplateColumns).toBe("0.8fr 0.8fr 1.2fr");
+  });
+  it("sem `columns` as colunas são iguais (mobile)", () => {
+    render(<SegmentedControl options={OPTIONS} value="faturas" onChange={() => {}} ariaLabel="x" size="mobile" />);
+    expect(screen.getByRole("group").style.gridAutoColumns).toBe("1fr");
+  });
+  it("anel de foco 2px T.blue offset 2 na opção, só por teclado", () => {
+    render(<SegmentedControl options={OPTIONS} value="faturas" onChange={() => {}} ariaLabel="x" />);
+    const opt = screen.getAllByRole("button")[0];
+    focusVisibleAnswer = false;
+    opt.focus();
+    expect(opt.style.outline).toBe("");
+    opt.blur();
+    focusVisibleAnswer = true;
+    opt.focus();
+    expect([opt.style.outline, opt.style.outlineOffset]).toEqual(["2px solid #2563EB", "2px"]);
+  });
+  it("pressionado: .82 e volta", () => {
+    render(<SegmentedControl options={OPTIONS} value="faturas" onChange={() => {}} ariaLabel="x" />);
+    const opt = screen.getAllByRole("button")[1];
+    pointer("pointerDown", opt);
+    expect(opt.style.opacity).toBe("0.82");
+    pointer("pointerUp", opt);
+    expect(opt.style.opacity).toBe("1");
   });
 });
