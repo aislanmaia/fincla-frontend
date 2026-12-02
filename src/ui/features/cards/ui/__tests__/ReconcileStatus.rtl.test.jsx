@@ -26,6 +26,7 @@ const REC = {
 const flat = (node) => node.textContent.replace(/\s+/g, " ").trim();
 
 function setup({ invoice = "closed", rec = "nunca", can = true, isMobile = false, ...rest } = {}) {
+  if (rest.recAbsent) { delete rest.recAbsent; return setupAbsent({ invoice, can, isMobile, ...rest }); }
   const onReconcile = vi.fn();
   const onSeeDifference = vi.fn();
   const view = render(
@@ -34,7 +35,13 @@ function setup({ invoice = "closed", rec = "nunca", can = true, isMobile = false
   );
   return { onReconcile, onSeeDifference, ...view };
 }
+function setupAbsent({ invoice, can, isMobile, ...rest }) {
+  const onReconcile = vi.fn();
+  const view = render(<ReconcileStatus invoice={INVOICES[invoice]} canReconcile={can} isMobile={isMobile} today={TODAY} onReconcile={onReconcile} {...rest} />);
+  return { onReconcile, ...view };
+}
 const BUTTON = "Conferir com a fatura do banco";
+const PAID = <button type="button">Marcar como paga</button>;
 
 afterEach(cleanup);
 
@@ -138,5 +145,58 @@ describe("ReconcileStatus: conferida (N65)", () => {
   it("no computador o selo mede 28 e não ganha área extra", () => {
     setup({ invoice: "closed", rec: "ok" });
     expect(screen.getByRole("button", { name: /Conferir novamente/ })).toHaveStyle({ minHeight: "28px", paddingTop: "0px", marginTop: "0px" });
+  });
+});
+
+describe("ReconcileStatus: last_reconciliation ausente (§5)", () => {
+  it("fechada sem o campo: sem aviso, sem selo, só o link 'Conferir…›'", () => {
+    const { container } = setup({ invoice: "closed", recAbsent: true });
+    expect(flat(container)).not.toMatch(/A fatura fechou|Conferida|Diferença/);
+    expect(screen.getByRole("button", { name: `${BUTTON} ›` })).toBeInTheDocument();
+  });
+});
+
+describe("ReconcileStatus: pairedAction ('Marcar como paga' ao lado, FC.05 / TI.57 / FA.06 / TI.48b)", () => {
+  it("celular: grade 1fr 1fr gap 8 com 'Conferir' e a ação vizinha, botões de 44", () => {
+    setup({ invoice: "closed", isMobile: true, pairedAction: PAID });
+    const row = screen.getByTestId("reconcile-actions");
+    expect(row).toHaveStyle({ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" });
+    expect([...row.children].map((c) => c.textContent)).toEqual(["Conferir", "Marcar como paga"]);
+    expect(screen.getByRole("button", { name: "Conferir" })).toHaveStyle({ height: "44px", width: "100%" });
+  });
+  it("celular, já conferida: a ação vizinha sozinha, largura toda", () => {
+    setup({ invoice: "closed", rec: "ok", isMobile: true, pairedAction: PAID });
+    const row = screen.getByTestId("reconcile-actions");
+    expect(row).toHaveStyle({ gridTemplateColumns: "1fr" });
+    expect([...row.children].map((c) => c.textContent)).toEqual(["Marcar como paga"]);
+  });
+  it("computador dentro do cartão (FA.06): linha à direita, 'Conferir' é Btn de 40", () => {
+    setup({ invoice: "closed", pairedAction: PAID });
+    const row = screen.getByTestId("reconcile-actions");
+    expect(row).toHaveStyle({ display: "flex", justifyContent: "flex-end", gap: "8px" });
+    expect([...row.children].map((c) => c.textContent)).toEqual([BUTTON, "Marcar como paga"]);
+    expect(screen.getByRole("button", { name: BUTTON })).toHaveStyle({ height: "40px" });
+  });
+  it("computador na tela inicial (TI.48b, surface home): 'Conferir' de 44", () => {
+    setup({ invoice: "closed", surface: "home", pairedAction: PAID });
+    expect(screen.getByRole("button", { name: BUTTON })).toHaveStyle({ height: "44px" });
+  });
+  it("sem pairedAction não há linha vizinha de ação extra", () => {
+    setup({ invoice: "closed" });
+    expect(screen.getByTestId("reconcile-actions").children).toHaveLength(1);
+  });
+});
+
+describe("ReconcileStatus: ícone do aviso (FC.05a / TI.57 / FA.06a)", () => {
+  it("celular: 16, alinhado ao topo", () => {
+    const { container } = setup({ invoice: "closed", isMobile: true });
+    const icon = container.querySelector('[data-testid="reconcile-notice"] svg');
+    expect(icon.getAttribute("width")).toBe("16");
+    expect(screen.getByTestId("reconcile-notice")).toHaveStyle({ alignItems: "flex-start" });
+  });
+  it("computador: 13, centralizado", () => {
+    const { container } = setup({ invoice: "closed" });
+    expect(container.querySelector('[data-testid="reconcile-notice"] svg').getAttribute("width")).toBe("13");
+    expect(screen.getByTestId("reconcile-notice")).toHaveStyle({ alignItems: "center" });
   });
 });
