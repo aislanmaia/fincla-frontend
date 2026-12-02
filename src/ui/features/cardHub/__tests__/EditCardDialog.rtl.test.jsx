@@ -7,9 +7,9 @@ import { EditCardDialog } from "../EditCardDialog.jsx";
 
 const card = { id: 7, brand: "Visa", description: "Azul", last4: "7112", credit_limit: 5000, due_day: 10, closing_day: 3, color: null };
 
-function setup(overrides = {}) {
+function setup(overrides = {}, props = {}) {
   const onSave = vi.fn().mockResolvedValue(undefined);
-  render(<EditCardDialog card={{ ...card, ...overrides }} organizationId="org" isMobile={false} onSave={onSave} onClose={() => {}} />);
+  render(<EditCardDialog card={{ ...card, ...overrides }} organizationId="org" isMobile={false} onSave={onSave} onClose={() => {}} {...props} />);
   return { onSave, save: () => screen.getByRole("button", { name: /Salvar/ }) };
 }
 
@@ -161,3 +161,25 @@ describe("EditCardDialog — limite na moeda do cartão (#284)", () => {
   });
 });
 
+describe("EditCardDialog: focusField='limit' (Alterar limite, F09)", () => {
+  it("abre com o foco no campo de limite total", async () => {
+    setup({}, { focusField: "limit" });
+    await waitFor(() => expect(screen.getByPlaceholderText("Não cadastrado")).toHaveFocus());
+  });
+
+  it("sem focusField o foco fica no painel, como sempre (o limite não rouba o foco)", async () => {
+    setup();
+    await waitFor(() => expect(screen.getByRole("dialog")).toHaveFocus());
+    expect(screen.getByPlaceholderText("Não cadastrado")).not.toHaveFocus();
+  });
+
+  it("um focusField desconhecido não faz nada", async () => {
+    setup({}, { focusField: "name" });
+    await waitFor(() => expect(screen.getByRole("dialog")).toHaveFocus());
+  });
+
+  it("também vale no celular", async () => {
+    render(<EditCardDialog card={card} organizationId="org" isMobile onSave={vi.fn()} onClose={() => {}} focusField="limit" />);
+    await waitFor(() => expect(screen.getByPlaceholderText("Não cadastrado")).toHaveFocus());
+  });
+});

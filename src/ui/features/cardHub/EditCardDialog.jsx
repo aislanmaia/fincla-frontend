@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { T } from "../../tokens";
 import { G } from "../../typography";
@@ -25,7 +25,8 @@ const validLimit = (value, currency) => !value || (currencyUsesDotDecimal(curren
 const limitToSend = (value, currency) => (currencyUsesDotDecimal(currency) && value ? readDotDecimalMoney(value).value : value);
 
 /** Edits the fields supported by PATCH /credit-cards/{id}; the settling account is immutable here. */
-export function EditCardDialog({ card, organizationId, isMobile, onSave, onCancelScheduled, onClose }) {
+/** `focusField="limit"` ("Alterar limite", AJ.01) abre com o foco no campo de limite total; sem ele o foco fica no painel. */
+export function EditCardDialog({ card, organizationId, isMobile, onSave, onCancelScheduled, onClose, focusField = null }) {
   const [brand, setBrand] = useState(card.brand ?? "");
   const [name, setName] = useState(card.description ?? "");
   const [last4, setLast4] = useState(card.last4 ?? "");
@@ -38,6 +39,9 @@ export function EditCardDialog({ card, organizationId, isMobile, onSave, onCance
   const [error, setError] = useState("");
   const [applyFrom, setApplyFrom] = useState(APPLY_FROM.NEXT);
   const [confirmRewrite, setConfirmRewrite] = useState(false);
+  const limitRef = useRef(null);
+  // Roda DEPOIS do efeito do `HubDialog` (filho), que põe o foco no painel: o campo escolhido fica com o foco.
+  useEffect(() => { if (focusField === "limit") limitRef.current?.focus(); }, [focusField]);
   const originalDays = { dueDay: card.due_day, closingDay: card.closing_day };
   const daysChanged = cycleDaysChanged(originalDays, dueDay, closingDay);
 
@@ -103,7 +107,7 @@ export function EditCardDialog({ card, organizationId, isMobile, onSave, onCance
       <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
         {input("4 últimos dígitos", last4, (value) => setLast4(value.replace(/\D/g, "").slice(0, 4)), { inputMode: "numeric", maxLength: 4, required: true })}
         <label><span style={label}>Limite total ({currencyInfo(card.currency).symbol})</span>
-          <input value={limit} onChange={(event) => setLimit(event.target.value)} onBlur={() => setLimit((cur) => reformatMoneyInputOnBlur(cur, card.currency))} inputMode="decimal" placeholder="Não cadastrado" style={field} />
+          <input ref={limitRef} value={limit} onChange={(event) => setLimit(event.target.value)} onBlur={() => setLimit((cur) => reformatMoneyInputOnBlur(cur, card.currency))} inputMode="decimal" placeholder="Não cadastrado" style={field} />
         </label>
       </div>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(2, minmax(0, 1fr))", gap: 12 }}>
