@@ -20,6 +20,16 @@ describe("N61 período do gráfico", () => {
     const big = paidPeriod({ choice: { from: { year: 2023, month: 1 }, to: { year: 2026, month: 11 } }, firstInvoice: { year: 2023, month: 1 }, current: { year: 2026, month: 11 } });
     expect(big.months).toBe(24);
   });
+  it("De/Até counts back from the CURRENT month: months = from..current (cap 24), then filters [from, to]", () => {
+    const cur = { year: 2026, month: 11 };
+    const r = paidPeriod({ choice: { from: { year: 2025, month: 1 }, to: { year: 2025, month: 6 } }, firstInvoice: { year: 2024, month: 1 }, current: cur });
+    expect(r).toMatchObject({ months: 23, from: { year: 2025, month: 1 }, to: { year: 2025, month: 6 }, label: "jan/25 a jun/25" });
+  });
+  it("De/Até whose from is beyond 24 months: the label shows the interval that really came", () => {
+    const cur = { year: 2026, month: 11 };
+    const r = paidPeriod({ choice: { from: { year: 2023, month: 1 }, to: { year: 2025, month: 6 } }, firstInvoice: { year: 2023, month: 1 }, current: cur });
+    expect(r).toMatchObject({ months: 24, from: { year: 2024, month: 12 }, to: { year: 2025, month: 6 }, label: "dez/24 a jun/25" });
+  });
   it("que vêm: 3, 6, 12, 24, until the last installment, a month — never above 24", () => {
     expect(futurePeriod({ choice: 6 }).months).toBe(6);
     expect(futurePeriod({ choice: 24 }).months).toBe(24);
@@ -66,9 +76,22 @@ describe("N62 gráfico 'Compromissos por fatura'", () => {
     expect(r.bars.map((b) => b.label)).toEqual(["nov · atual", "dez"]);
     expect(r.historyMissing).toBe(true);
   });
-  it("subscriptions unknown (BE-5 not live): the part is null, never 0", () => {
+  it("subscriptions unknown (BE-5 not live): the part is null and the total is not claimed (never 0)", () => {
     const r = commitmentBars({ history: [h(2026, 10, "paid", "100.00", null)], byInvoice, currency: "BRL" });
-    expect(r.bars[0]).toMatchObject({ installmentsCents: 10000, recurringCents: null, partial: true, cents: 10000 });
+    expect(r.bars[0]).toMatchObject({ installmentsCents: 10000, recurringCents: null, partial: true, cents: null, valueText: "—", recurringText: "—", installmentsText: "R$ 100,00" });
+    expect(r.bars[0].heightPct).toBeGreaterThan(0);
+  });
+  it("future entries with posted or expected recurring null: recurringCents null + partial", () => {
+    for (const [posted, expected] of [[null, "0.00"], ["0.00", null], [null, null]]) {
+      const r = commitmentBars({ history: [], byInvoice: [e(2026, 11, "open", "10.00", "0.00", "0.00"), e(2026, 12, "forecast", "50.00", posted, expected)], currency: "BRL" });
+      expect(r.bars[1]).toMatchObject({ installmentsCents: 5000, recurringCents: null, partial: true, cents: null });
+    }
+  });
+  it("a paid invoice between an overdue one and the open one does not vanish (by_invoice has no paid)", () => {
+    const hist = [h(2026, 8, "paid", "10.00", "0.00"), h(2026, 9, "open", "10.00", "0.00"), h(2026, 10, "paid", "20.00", "0.00"), h(2026, 11, "open", "30.00", "0.00")];
+    const by = [e(2026, 9, "overdue", "10.00", "0.00", "0.00"), e(2026, 11, "open", "30.00", "0.00", "0.00"), e(2026, 12, "forecast", "30.00", "0.00", "0.00")];
+    const r = commitmentBars({ history: hist, byInvoice: by, currency: "BRL" });
+    expect(r.bars.map((b) => [b.label, b.cents, b.phase])).toEqual([["ago", 1000, "paid"], ["set", 1000, "current"], ["out", 2000, "paid"], ["nov · atual", 3000, "current"], ["dez", 3000, "future"]]);
   });
   it("by_invoice with unknown amounts: no number invented", () => {
     const r = commitmentBars({ history: [], byInvoice: [e(2026, 11, "open", null, "0.00", "0.00")], currency: "BRL" });
@@ -88,11 +111,16 @@ describe("N63 média por categoria", () => {
     const r = categoryAverage({ history: six, currency: "BRL" });
     expect(r.count).toBe(6);
     expect(r.rows.map((x) => [x.name, x.averageCents])).toEqual([["Compras pessoais", 24495], ["Educação", 1000]]);
-    expect(r.title).toBe("Média por categoria · jun/26 a nov/26");
+    expect(r.title).toBe("Média por categoria · jun a nov");
   });
   it("months without an invoice are not in F", () => {
     const r = categoryAverage({ history: [...six, hist(12, [], { invoice_id: null })], currency: "BRL" });
     expect(r.count).toBe(6);
+  });
+  it("title: '{mmm} a {mmm}'; with the year only when it crosses a year", () => {
+    expect(categoryAverage({ history: six, currency: "BRL" }).title).toBe("Média por categoria · jun a nov");
+    const cross = [hist(12, []), { ...hist(1, []), year: 2027 }];
+    expect(categoryAverage({ history: cross, currency: "BRL" }).title).toBe("Média por categoria · dez/26 a jan/27");
   });
   it("order by average desc; null category is 'Sem categoria'", () => {
     const r = categoryAverage({ history: [hist(10, [cat(null, null, "10.00", "0.00"), cat("a", "A", "20.00", "0.00")])], currency: "BRL" });

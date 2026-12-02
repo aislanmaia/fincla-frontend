@@ -70,6 +70,13 @@ describe("N59 comprometimento mensal", () => {
     expect(commitmentRatio({ installmentsCents: 150000, monthlyTotalCents: 90000, limitCents: 800000 })).toMatchObject({ percent: 30, elevated: true });
     expect(commitmentRatio({ installmentsCents: 150000, monthlyTotalCents: 89200, limitCents: 800000 })).toMatchObject({ percent: 29.9, elevated: false });
   });
+  it("29,96% rounds to 30,0% and is 'Elevado' (never floor)", () => {
+    expect(commitmentRatio({ installmentsCents: 200000, monthlyTotalCents: 99600, limitCents: 1000000 })).toEqual({ percent: 30, text: "30,0%", elevated: true });
+    expect(commitmentRatio({ installmentsCents: 200000, monthlyTotalCents: 99400, limitCents: 1000000 })).toMatchObject({ percent: 29.9, elevated: false });
+  });
+  it("unknown monthly total: null, never a percentage from the installments alone", () => {
+    expect(commitmentRatio({ installmentsCents: 76407, monthlyTotalCents: null, limitCents: 800000 })).toBeNull();
+  });
   it("no limit: 'Limite não informado', no percentage; unknown inputs are null", () => {
     expect(commitmentRatio({ installmentsCents: 1, monthlyTotalCents: 1, limitCents: null })).toEqual({ noLimit: true, text: "Limite não informado" });
     expect(commitmentRatio({ installmentsCents: 1, monthlyTotalCents: 1, limitCents: 0 }).noLimit).toBe(true);
@@ -99,6 +106,26 @@ describe("N60/N60a quando alivia", () => {
     // nb's last is now in the 10th entry (ago/27) → relief in set/27
     const nb = reliefList({ byInvoice: moved, series, currency: "BRL" }).find((x) => x.seriesId === "nb");
     expect(nb.reliefInvoice).toEqual({ year: 2027, month: 9 });
+  });
+  it("N3: a 30x purchase whose last installment is beyond the window: invoice of n + remaining, not the last visible", () => {
+    const by = Array.from({ length: 25 }, (_, i) => ({
+      invoice: { year: 2026 + Math.floor((10 + i) / 12), month: ((10 + i) % 12) + 1 }, status: i ? "forecast" : "open",
+      installments: [{ series_id: "s", installment_number: 2 + i, total_installments: 30, amount: "100.00" }],
+    }));
+    const l = reliefList({ byInvoice: by, series: [{ series_id: "s", description: "Sofá" }], currency: "BRL" });
+    // 26/30 sits on dez/28; the 30th is on abr/29 → relief in mai/29
+    expect(l[0]).toMatchObject({ lastInvoice: { year: 2029, month: 3 }, reliefInvoice: { year: 2029, month: 4 } });
+  });
+  it("the last invoice sums every installment of the series in it (two moved there)", () => {
+    const by = [
+      { invoice: { year: 2026, month: 11 }, status: "open", installments: [{ series_id: "s", installment_number: 1, total_installments: 3, amount: "10.00" }] },
+      { invoice: { year: 2026, month: 12 }, status: "forecast", installments: [{ series_id: "s", installment_number: 2, total_installments: 3, amount: "10.00" }, { series_id: "s", installment_number: 3, total_installments: 3, amount: "10.01" }] },
+    ];
+    expect(reliefList({ byInvoice: by, series: [{ series_id: "s", description: "X" }], currency: "BRL" })[0]).toMatchObject({ amountCents: 2001, text: "Fatura de janeiro/27 · −R$ 20,01" });
+  });
+  it("currency comes from the Money of the installment; the parameter is only a fallback", () => {
+    const by = [{ invoice: { year: 2026, month: 11 }, status: "open", installments: [{ series_id: "s", installment_number: 1, total_installments: 1, amount: { amount: "5.00", currency: "USD" } }] }];
+    expect(reliefList({ byInvoice: by, series: [{ series_id: "s", description: "X" }], currency: "BRL" })[0].text).toBe("Fatura de dezembro/26 · −US$ 5,00");
   });
   it("a series not found in the window is skipped, not invented", () => {
     const l = reliefList({ byInvoice, currency: "BRL", series: [...series, { series_id: "x", description: "Sofá" }] });

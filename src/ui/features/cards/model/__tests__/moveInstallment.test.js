@@ -73,8 +73,27 @@ describe("N36a mexer em fatura paga", () => {
     expect(paidInvoiceEffects({ deltas: { "2026-10": 0 }, before: BEFORE, accountName: "x", currency: "BRL" })).toEqual([]);
     expect(paidInvoiceEffects({ deltas: { "2026-10": -48990 }, before: BEFORE, accountName: "x", currency: "BRL" })[0].lines[0]).toBe("A fatura de outubro (paga) passa a somar R$ 674,40.");
   });
-  it("without the account name the balance line is not invented", () => {
-    expect(paidInvoiceEffects({ deltas: { "2026-10": -48990 }, before: BEFORE, accountName: null, currency: "BRL" })[0].lines).toHaveLength(1);
+  it("without any account name the balance line still shows (never disappears), just without the name", () => {
+    expect(paidInvoiceEffects({ deltas: { "2026-10": -48990 }, before: BEFORE, accountName: null, currency: "BRL" })[0].lines[1]).toBe("O saldo da conta muda +R$ 489,90 desde 07/11.");
+  });
+  it("each paid invoice uses its own account; null account → the card's account", () => {
+    const before = {
+      "2026-09": { cents: 5000, status: "paid", paidDate: "2026-10-07", paidAccountId: "A" },
+      "2026-10": { cents: 6000, status: "paid", paidDate: "2026-11-07", paidAccountId: "B" },
+      "2026-08": { cents: 4000, status: "paid", paidDate: "2026-09-07", paidAccountId: null },
+    };
+    const e = paidInvoiceEffects({ deltas: { "2026-08": -100, "2026-09": -100, "2026-10": 200 }, before, accountNames: { A: "Itaú", B: "Nubank", C: "Conta do cartão" }, cardAccountId: "C", currency: "BRL" });
+    expect(e.map((x) => x.lines[1])).toEqual([
+      "O saldo da conta Conta do cartão muda +R$ 1,00 desde 07/09.",
+      "O saldo da conta Itaú muda +R$ 1,00 desde 07/10.",
+      "O saldo da conta Nubank muda −R$ 2,00 desde 07/11.",
+    ]);
+  });
+  it("movePreview forwards the per-invoice accounts", () => {
+    const p = movePreview({ n: 3, scope: "single", origin: { year: 2026, month: 10 }, target: { year: 2026, month: 9 }, seriesInstallments: [{ n: 3, cents: 1000, invoice: { year: 2026, month: 10 } }],
+      before: { "2026-09": { cents: 5000, status: "paid", paidDate: "2026-10-07", paidAccountId: "A" }, "2026-10": { cents: 6000, status: "paid", paidDate: "2026-11-07", paidAccountId: "B" } },
+      accountNames: { A: "Itaú", B: "Nubank" }, currency: "BRL" });
+    expect(p.effects.map((x) => x.lines[1])).toEqual(["O saldo da conta Itaú muda −R$ 10,00 desde 07/10.", "O saldo da conta Nubank muda +R$ 10,00 desde 07/11."]);
   });
   it("unknown total of the paid invoice: no invented value", () => {
     const e = paidInvoiceEffects({ deltas: { "2026-10": -1 }, before: { "2026-10": { cents: null, status: "paid", paidDate: "2026-11-07" } }, accountName: "x", currency: "BRL" });

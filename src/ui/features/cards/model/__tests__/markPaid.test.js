@@ -50,6 +50,14 @@ describe("N37 marcar como paga (janela)", () => {
     expect(f.options.map((o) => o.id)).toEqual(["acc-3"]);
     expect(f.valueText).toBe("US$ 10,00");
   });
+  it("no account in the card currency: empty list, nothing chosen, blocked (never another currency)", () => {
+    const f = form({ accounts: [accounts[2]], card: { ...loja, account_id: "acc-3" } });
+    expect(f.options).toEqual([]);
+    expect(f).toMatchObject({ accountId: null, canSubmit: false });
+  });
+  it("the list never mixes currencies", () => {
+    expect(form().options.every((o) => o.currency === "BRL")).toBe(true);
+  });
   it("already paid and open invoices cannot be paid", () => {
     const paid = toInvoice({ year: 2026, month: 10, status: "paid", due_date: "2026-11-07", paid_date: "2026-11-07", total_amount: "100.00" }, "BRL");
     expect(form({ invoice: paid })).toMatchObject({ canSubmit: false, error: "Esta fatura já está marcada como paga." });

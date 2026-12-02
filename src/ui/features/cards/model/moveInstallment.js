@@ -8,7 +8,7 @@ const monthIndex = ({ year, month }) => year * 12 + month;
  * N36a: efeitos em cada fatura PAGA afetada. `deltas` = { "YYYY-MM": variação do total em centavos (− quando a parcela sai) };
  * `before` = { "YYYY-MM": { cents, status, paidDate, reconciled } }. O saldo da conta muda ao contrário da fatura.
  */
-export function paidInvoiceEffects({ deltas, before, accountName, currency }) {
+export function paidInvoiceEffects({ deltas, before, accountName = null, accountNames = {}, cardAccountId = null, currency }) {
   const out = [];
   for (const key of Object.keys(deltas ?? {}).sort()) {
     const delta = deltas[key];
@@ -17,7 +17,9 @@ export function paidInvoiceEffects({ deltas, before, accountName, currency }) {
     const { month } = fromKey(key);
     const total = info.cents == null ? null : info.cents + delta;
     const lines = [`A fatura de ${monthName(month)} (paga) passa a somar ${fmtCents(total, currency)}.`];
-    if (accountName) lines.push(`O saldo da conta ${accountName} muda ${fmtSignedCents(-delta, currency)} desde ${ddmm(info.paidDate)}.`);
+    // Cada fatura paga tem a sua conta (`paid_account_id`); null → conta do cartão. A linha do saldo nunca some.
+    const name = accountNames?.[info.paidAccountId ?? cardAccountId] ?? accountName;
+    lines.push(`O saldo da conta ${name ? `${name} ` : ""}muda ${fmtSignedCents(-delta, currency)}${info.paidDate ? ` desde ${ddmm(info.paidDate)}` : ""}.`);
     if (info.reconciled) lines.push(`A fatura de ${monthName(month)} foi conferida com a do banco e deixa de bater.`);
     out.push({ key, lines });
   }
@@ -30,7 +32,7 @@ export function paidInvoiceEffects({ deltas, before, accountName, currency }) {
  * `seriesInstallments` = [{ n, cents, invoice }] (a série na fatura em que cada parcela está); `before` = { "YYYY-MM": { cents, status, … } }
  * (total da fatura que existe; `projected_total` da prevista).
  */
-export function movePreview({ n, scope, origin, target, seriesInstallments, before, accountName = null, currency = null }) {
+export function movePreview({ n, scope, origin, target, seriesInstallments, before, accountName = null, accountNames = {}, cardAccountId = null, currency = null }) {
   const shift = monthIndex(target) - monthIndex(origin);
   if (shift === 0) return { disabled: true, rows: [], effects: [] };
   const moving = (seriesInstallments ?? []).filter((i) => (scope === "following" ? i.n >= n : i.n === n));
@@ -51,7 +53,7 @@ export function movePreview({ n, scope, origin, target, seriesInstallments, befo
       beforeCents, deltaCents: deltas[key], afterCents: beforeCents == null ? null : beforeCents + deltas[key],
     };
   });
-  return { disabled: false, rows, effects: paidInvoiceEffects({ deltas, before, accountName, currency }) };
+  return { disabled: false, rows, effects: paidInvoiceEffects({ deltas, before, accountName, accountNames, cardAccountId, currency }) };
 }
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);

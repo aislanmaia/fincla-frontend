@@ -1,4 +1,4 @@
-import { toCents, fmtCents, monthShort, shortMonthYear, compareInvoice } from "./format.js";
+import { toCents, fmtCents, monthShort, shortMonthYear, compareInvoice, addMonths } from "./format.js";
 
 const MAX_MONTHS = 24;
 const monthsBetween = (a, b) => (b.year - a.year) * 12 + (b.month - a.month);
@@ -14,9 +14,13 @@ export function paidPeriod({ choice, invoicesSinceFirst = null, firstInvoice = n
     return n > MAX_MONTHS ? { months: MAX_MONTHS, label: "Últimas 24 faturas" } : { months: n, label: "Desde o início" };
   }
   if (typeof choice === "number") return { months: choice, label: `Últimas ${choice} faturas` };
-  const from = firstInvoice && compareInvoice(choice.from, firstInvoice) < 0 ? firstInvoice : choice.from;
-  const months = Math.min(MAX_MONTHS, monthsBetween(from, choice.to) + 1);
-  return { months, from, to: choice.to, label: `${shortMonthYear(from)} a ${shortMonthYear(choice.to)}`, current };
+  // `history?months=N` conta para trás a partir do mês corrente: N = de `from` até o corrente (teto 24); depois filtra [from, to].
+  let from = firstInvoice && compareInvoice(choice.from, firstInvoice) < 0 ? firstInvoice : choice.from;
+  const ref = current ?? choice.to;
+  const months = Math.min(MAX_MONTHS, monthsBetween(from, ref) + 1);
+  const earliest = addMonths(ref, -(months - 1));
+  if (compareInvoice(from, earliest) < 0) from = earliest; // o que de fato veio
+  return { months, from: { year: from.year, month: from.month }, to: choice.to, label: `${shortMonthYear(from)} a ${shortMonthYear(choice.to)}` };
 }
 
 /** N61: período das faturas que vêm (máximo 24; "Até a última parcela" corta em 24). */
@@ -31,16 +35,17 @@ export function futurePeriod({ choice, open = null, lastInvoice = null }) {
 }
 
 /**
- * N62: uma barra por fatura (mês do fechamento) = parcelas + assinaturas. Antes da aberta vem do `history`
- * (`recurring_charges_amount`); da aberta em diante, de `by_invoice` (que vence se as duas têm o mês). Mês sem fatura não tem barra.
+ * N62: uma barra por fatura (mês do fechamento) = parcelas + assinaturas. `by_invoice` vale só para os meses que ele tem
+ * (vence se os dois têm o mês); os demais vêm do `history` (`recurring_charges_amount`), inclusive a paga entre uma vencida e a aberta.
+ * Mês sem fatura não tem barra. Assinaturas desconhecidas: barra parcial, sem total (nunca 0).
  * Fase: paga → "paid"; aberta → "current" com "· atual"; fechada/vencida não paga → "current"; depois da aberta → "future".
  */
 export function commitmentBars({ history, byInvoice, currency }) {
   const future = byInvoice ?? [];
-  const firstFuture = future.length ? future[0].invoice : null;
+  const covered = new Set(future.filter((e) => e?.invoice).map((e) => `${e.invoice.year}-${e.invoice.month}`));
   const bars = [];
   for (const h of history ?? []) {
-    if (h.invoice_id === null || (firstFuture && compareInvoice(h, firstFuture) >= 0)) continue;
+    if (h.invoice_id === null || covered.has(`${h.year}-${h.month}`)) continue;
     const phase = h.status === "paid" ? "paid" : "current";
     bars.push(barOf({ year: h.year, month: h.month, label: monthShort(h.month), phase, inst: toCents(h.installments_amount), rec: toCents(h.recurring_charges_amount) }));
   }
@@ -52,16 +57,21 @@ export function commitmentBars({ history, byInvoice, currency }) {
     const label = e.status === "open" ? `${monthShort(e.invoice.month)} · atual` : monthShort(e.invoice.month);
     bars.push(barOf({ year: e.invoice.year, month: e.invoice.month, label, phase, inst: toCents(e.installments_amount), rec }));
   }
-  const max = Math.max(0, ...bars.map((b) => b.cents ?? 0));
+  bars.sort(compareInvoice);
+  const drawn = (b) => b.cents ?? b.installmentsCents ?? 0; // parcial desenha só as parcelas
+  const max = Math.max(0, ...bars.map(drawn));
   return {
     historyMissing: history == null,
-    bars: bars.map((b) => ({ ...b, heightPct: b.cents != null && max > 0 ? (b.cents / max) * 100 : 0, valueText: fmtCents(b.cents, currency) })),
+    bars: bars.map((b) => ({
+      ...b, heightPct: max > 0 ? (drawn(b) / max) * 100 : 0, valueText: fmtCents(b.cents, currency),
+      installmentsText: fmtCents(b.installmentsCents, currency), recurringText: fmtCents(b.recurringCents, currency),
+    })),
   };
 }
 function barOf({ year, month, label, phase, inst, rec }) {
   return {
     year, month, label, phase, installmentsCents: inst, recurringCents: rec,
-    cents: inst == null ? null : inst + (rec ?? 0), partial: inst != null && rec == null,
+    cents: inst == null || rec == null ? null : inst + rec, partial: inst != null && rec == null,
   };
 }
 
@@ -90,6 +100,6 @@ export function categoryAverage({ history, currency }) {
   const last = invoices[invoices.length - 1];
   return {
     count: invoices.length, rows, currency,
-    title: `Média por categoria · ${shortMonthYear(first)} a ${shortMonthYear(last)}`,
+    title: `Média por categoria · ${first.year === last.year ? `${monthShort(first.month)} a ${monthShort(last.month)}` : `${shortMonthYear(first)} a ${shortMonthYear(last)}`}`,
   };
 }

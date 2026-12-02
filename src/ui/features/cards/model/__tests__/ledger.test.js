@@ -73,6 +73,8 @@ describe("N33 status", () => {
   it("Estornada, Estorno parcial, Estorno, Movida para", () => {
     expect(rowStatus({ ...base, refunds_summary: { count: 1, total_value: 100 } })).toBe("Estornada");
     expect(rowStatus({ ...base, refunds_summary: { count: 1, total_value: 40 } })).toBe("Estorno parcial");
+    expect(rowStatus({ ...base, refunds_summary: { count: 1, total_value: null } })).toBe("");
+    expect(rowStatus({ ...base, refunds_summary: { count: 1, total_value: null }, movedToMonth: 12 })).toBe("Movida para dezembro");
     expect(rowStatus({ ...base, type: "refund" })).toBe("Estorno");
     expect(rowStatus({ ...base, movedToMonth: 12 })).toBe("Movida para dezembro");
   });
@@ -126,5 +128,19 @@ describe("N35 clicar filtra", () => {
   it("mobile notice", () => {
     expect(filterNotice({ categoryName: "Alimentação" })).toBe("Mostrando só Alimentação");
     expect(filterNotice({ weekLabel: "23–29/11" })).toBe("Mostrando só a semana 23–29/11");
+  });
+});
+
+describe("moedas diferentes (nada some, nada soma)", () => {
+  it("by_week with two currencies in the same week: the card currency shows, the other never overwrites it", () => {
+    const w = (amount, currency) => ({ week_start: "2026-11-02", amount: { amount, currency } });
+    for (const byWeek of [[w("10", "BRL"), w("5", "USD")], [w("5", "USD"), w("10", "BRL")]]) {
+      const r = cycleWeeks({ cycleStart: "2026-11-02", cycleEnd: "2026-11-08", today: "2026-11-05", currency: "BRL", byWeek });
+      expect(r.weeks.map((x) => [x.cents, x.valueText])).toEqual([[1000, "R$ 10,00"]]);
+    }
+  });
+  it("the installment group never adds two currencies", () => {
+    const rows = [{ total_installments: 3, amount: "10.00", currency: "BRL" }, { total_installments: 2, amount: "5.00", currency: "USD" }];
+    expect(installmentGroup({ rows, invoiceCount: 1, searching: false }).label).toBe("Parcelas desta fatura · 2 itens · R$ 10,00 + US$ 5,00");
   });
 });

@@ -11,8 +11,8 @@ export const ALREADY_PAID_ERROR = "Esta fatura já está marcada como paga.";
  */
 export function markPaidForm({ card, invoice, accounts, today, form = {}, isMobile = false }) {
   const currency = invoice.currency ?? card.currency ?? null;
-  let options = (accounts ?? []).filter((a) => a.currency === (card.currency ?? currency));
-  if (options.length === 0 && card.account_id) options = (accounts ?? []).filter((a) => a.id === card.account_id);
+  // Nunca oferece conta de outra moeda: sem conta na moeda do cartão, lista vazia e botão desabilitado.
+  const options = (accounts ?? []).filter((a) => a.currency === (card.currency ?? currency));
   const chosen = form.accountId ?? card.account_id ?? null;
   const accountId = options.some((a) => a.id === chosen) ? chosen : null;
   const date = form.paidDate ?? today;

@@ -1,4 +1,4 @@
-import { toCents, fmtCents, ddmm, parseYmd, addDays, daysBetween, monthName, plural } from "./format.js";
+import { toCents, currencyOf, fmtCents, ddmm, parseYmd, addDays, daysBetween, monthName, plural } from "./format.js";
 import { totalsByCurrency, formatTotals } from "./currencyTotals.js";
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -22,7 +22,13 @@ const rangeLabel = (a, b) => {
 export function cycleWeeks({ cycleStart, cycleEnd, today, byWeek, invoiceCount = 1, currency }) {
   if (invoiceCount > 1 || !Array.isArray(byWeek) || !parseYmd(cycleStart) || !parseYmd(cycleEnd)) return null;
   if (byWeek.length === 0) return { empty: true, emptyText: "Nenhuma compra no ciclo.", weeks: [] };
-  const byStart = new Map(byWeek.map((w) => [w.week_start, toCents(w.amount)]));
+  // Semana E moeda: valor em outra moeda nunca sobrescreve (nem soma com) o da moeda do cartão.
+  const byStart = new Map();
+  for (const w of byWeek) {
+    if (currencyOf(w.amount, currency) !== currency) continue;
+    const c = toCents(w.amount);
+    byStart.set(w.week_start, c == null || byStart.get(w.week_start) === null ? null : (byStart.get(w.week_start) ?? 0) + c);
+  }
   const weeks = [];
   for (let monday = mondayOf(cycleStart); monday <= cycleEnd; monday = addDays(monday, 7)) {
     const start = monday < cycleStart ? cycleStart : monday;
@@ -66,7 +72,8 @@ export function rowStatus({ type, value, refunds_summary: refunds, movedToMonth 
   if (refunds && refunds.count > 0) {
     const refunded = toCents(refunds.total_value);
     const bought = toCents(value);
-    return refunded != null && bought != null && refunded < Math.abs(bought) ? "Estorno parcial" : "Estornada";
+    // Valor do estorno desconhecido: sem selo (nunca "Estornada" por suposição).
+    if (refunded != null && bought != null) return refunded < Math.abs(bought) ? "Estorno parcial" : "Estornada";
   }
   if (movedToMonth) return `Movida para ${monthName(movedToMonth)}`;
   return "";

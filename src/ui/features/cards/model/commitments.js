@@ -1,4 +1,5 @@
-import { toCents, fmtCents, fmtPercent1, monthName, shortMonthYear, addMonths, compareInvoice } from "./format.js";
+import { lastInstallmentInvoice } from "./installments.js";
+import { toCents, currencyOf, fmtCents, fmtPercent1, monthName, shortMonthYear, addMonths, compareInvoice } from "./format.js";
 
 /** N57a: a "já prevista" = a 1ª entrada de `by_invoice` DEPOIS da aberta; total = `projected_total`. */
 export function forecastEntry(byInvoice) {
@@ -46,26 +47,35 @@ const monthYear = (inv) => `${monthName(inv.month)}/${String(inv.year).slice(-2)
  * N60: "Quando alivia" por compra: a fatura seguinte à da última parcela, com o valor que sai = o da ÚLTIMA parcela
  * (que pode ter o centavo ajustado). A última vem do dado (`by_invoice[].installments[]`), não da conta. Série fora da janela fica de fora.
  */
-export function reliefList({ byInvoice, series, currency }) {
+export function reliefList({ byInvoice, series, currency = null }) {
   if (!Array.isArray(byInvoice)) return [];
   const out = [];
   for (const s of series ?? []) {
     let last = null;
     for (const e of byInvoice) {
-      const item = (e.installments ?? []).find((i) => String(i.series_id) === String(s.series_id));
-      if (item && (!last || compareInvoice(e.invoice, last.invoice) > 0)) last = { invoice: e.invoice, item };
+      const items = (e.installments ?? []).filter((i) => String(i.series_id) === String(s.series_id));
+      if (items.length && (!last || compareInvoice(e.invoice, last.invoice) > 0)) last = { invoice: e.invoice, items };
     }
-    const cents = last ? toCents(last.item.amount) : null;
-    if (!last || cents == null) continue;
-    const relief = addMonths(last.invoice, 1);
+    if (!last) continue;
+    // Soma todas as parcelas da série na fatura da última (duas movidas para lá).
+    const parts = last.items.map((i) => toCents(i.amount));
+    if (parts.some((c) => c == null)) continue;
+    const cents = parts.reduce((x, c) => x + c, 0);
+    // N3: se a última parcela cai fora da janela do by_invoice, vale a fatura de n + falta.
+    const top = last.items.reduce((a, b) => (Number(b.installment_number) > Number(a.installment_number) ? b : a));
+    const total = Number(top.total_installments);
+    const beyond = Number.isFinite(total) && Number(top.installment_number) < total;
+    const lastInvoice = beyond ? lastInstallmentInvoice({ invoice: last.invoice, n: Number(top.installment_number), total }) : last.invoice;
+    if (!lastInvoice) continue;
+    const money = currencyOf(last.items[0].amount, currency);
+    const relief = addMonths(lastInvoice, 1);
     out.push({
-      seriesId: s.series_id, description: s.description, lastInvoice: { year: last.invoice.year, month: last.invoice.month },
-      reliefInvoice: relief, amountCents: cents, text: `Fatura de ${monthYear(relief)} · −${fmtCents(cents, currency)}`,
+      seriesId: s.series_id, description: s.description, lastInvoice: { year: lastInvoice.year, month: lastInvoice.month },
+      reliefInvoice: relief, amountCents: cents, estimated: beyond, text: `Fatura de ${monthYear(relief)} · −${fmtCents(cents, money)}`,
     });
   }
   return out.sort((a, b) => compareInvoice(a.reliefInvoice, b.reliefInvoice) || a.description.localeCompare(b.description, "pt"));
 }
-
 
 /** N60a: o número de cima = a fatura seguinte à última parcela do cartão (a da última compra). */
 export function reliefHeadline(list) {
