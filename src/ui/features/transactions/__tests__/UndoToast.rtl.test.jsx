@@ -1,8 +1,10 @@
 // @vitest-environment jsdom
 import React from "react";
-import { act, cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { renderToStaticMarkup } from "react-dom/server";
 
 import { UndoToast } from "../UndoToast.jsx";
 
@@ -133,7 +135,7 @@ describe("<UndoToast> — sem cronômetro (N38) e visual de Cartões", () => {
   });
 
   it('variant="cards": link "Desfazer" em T.blueBar 14/600, alvo 44, sem fundo; fundo T.ink, raio chip', () => {
-    render(<UndoToast toast={TOAST} variant="cards" ttlMs={null} />);
+    render(<UndoToast toast={TOAST} variant="cards" ttlMs={null} onUndo={() => {}} />);
     const undo = screen.getByRole("button", { name: "Desfazer" });
     const c = getComputedStyle(undo);
     expect([c.color, c.fontSize, c.fontWeight, c.minHeight, c.minWidth, c.backgroundColor]).toEqual(["rgb(96, 165, 250)", "14px", "600", "44px", "44px", "transparent"]);
@@ -147,12 +149,69 @@ describe("<UndoToast> — sem cronômetro (N38) e visual de Cartões", () => {
     expect([c.fontSize, c.fontWeight, c.backgroundColor]).toEqual(["12px", "700", "rgba(255, 255, 255, 0.16)"]);
   });
 
-  it("celular (variant cards): lados 16 e 12 acima da barra inferior; computador: centro embaixo", () => {
-    const { rerender } = render(<UndoToast toast={TOAST} variant="cards" isMobile bottomBarHeight={56} />);
+  it("celular (variant cards): lados 16; computador: centro embaixo", () => {
+    const { rerender } = render(<UndoToast toast={TOAST} variant="cards" isMobile />);
     const s = screen.getByRole("status").style;
     expect([s.left, s.right, s.transform]).toEqual(["16px", "16px", ""]);
-    expect(s.bottom).toBe("68px");
     rerender(<UndoToast toast={TOAST} variant="cards" />);
     expect([screen.getByRole("status").style.left, screen.getByRole("status").style.transform]).toEqual(["50%", "translateX(-50%)"]);
+  });
+
+  it("celular: 12 acima da barra de baixo, calculado sozinho (62 de corpo + max(14, área segura), como o BottomTabBar)", () => {
+    const html = renderToStaticMarkup(<UndoToast toast={TOAST} variant="cards" isMobile />);
+    expect(html).toContain("bottom:calc(62px + max(14px, env(safe-area-inset-bottom, 0px)) + 12px)");
+    // sem o componente precisar medir nada: não há prop de altura
+    expect(UndoToast.length).toBe(1);
+  });
+
+  it("variant cards: entrada e saída SEM animação (§2.L, §2.M); o padrão de Transações mantém a classe animada", () => {
+    const { rerender } = render(<UndoToast toast={TOAST} variant="cards" />);
+    const box = screen.getByRole("status");
+    expect(box.className).not.toMatch(/toast/);
+    expect(box.style.animation).toBe("none");
+    rerender(<UndoToast toast={TOAST} />);
+    expect(screen.getByRole("status").className).toBe("fincla-toast");
+  });
+
+  it("variant cards sem onUndo (aviso de erro, TO.01): não há botão Desfazer; com onUndo há", () => {
+    const { rerender } = render(<UndoToast toast={{ id: "e", label: "Não foi possível salvar" }} variant="cards" />);
+    expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("Não foi possível salvar");
+    rerender(<UndoToast toast={TOAST} variant="cards" onUndo={() => {}} />);
+    expect(screen.getByRole("button", { name: "Desfazer" })).toBeInTheDocument();
+  });
+
+  it("variant cards não tem o ×; Transações continua com ele", () => {
+    const { rerender } = render(<UndoToast toast={TOAST} variant="cards" onUndo={() => {}} onDismiss={() => {}} />);
+    expect(screen.queryByRole("button", { name: "Fechar aviso" })).toBeNull();
+    rerender(<UndoToast toast={TOAST} onUndo={() => {}} onDismiss={() => {}} />);
+    expect(screen.getByRole("button", { name: "Fechar aviso" })).toBeInTheDocument();
+  });
+
+  it("anel de foco no link Desfazer dos Cartões: 2px T.blue, offset 2, só pelo teclado", async () => {
+    const original = Element.prototype.matches; // o jsdom só acerta :focus-visible na 1ª vez: fixamos a resposta do navegador
+    Element.prototype.matches = function matches(selector) { return selector === ":focus-visible" ? true : original.call(this, selector); };
+    const user = userEvent.setup();
+    render(<UndoToast toast={TOAST} variant="cards" onUndo={() => {}} />);
+    await user.tab();
+    const undo = screen.getByRole("button", { name: "Desfazer" });
+    expect(undo).toHaveFocus();
+    expect([undo.style.outline, undo.style.outlineOffset]).toEqual(["2px solid #2563EB", "2px"]);
+    undo.blur();
+    expect(undo.style.outline).toBe("");
+    Element.prototype.matches = function matches(selector) { return selector === ":focus-visible" ? false : original.call(this, selector); };
+    undo.focus();
+    expect(undo.style.outline).toBe("");
+    Element.prototype.matches = original;
+  });
+
+  it.each([["cards"], ["default"]])("variant %s: animationend NÃO dispensa o aviso (só ação ou fechamento, N38)", (variant) => {
+    const onDismiss = vi.fn();
+    render(<UndoToast toast={TOAST} variant={variant} ttlMs={null} onUndo={() => {}} onDismiss={onDismiss} />);
+    const box = screen.getByRole("status");
+    fireEvent.animationEnd(box);
+    fireEvent.animationEnd(screen.getByRole("button", { name: "Desfazer" }));
+    expect(onDismiss).not.toHaveBeenCalled();
+    expect(screen.getByRole("status")).toBeInTheDocument();
   });
 });

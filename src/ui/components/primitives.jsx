@@ -316,6 +316,11 @@ export function useTouchTarget() {
   return useContext(TouchTargetContext) ? { minHeight: TOUCH_TARGET } : null;
 }
 
+/** `:focus-visible` (teclado) sem quebrar onde o seletor não existe. */
+const focusVisible = (el) => {
+  try { return el.matches(":focus-visible"); } catch { return true; }
+};
+
 /** `Btn size`: altura, texto e raio por tamanho (T133). Sem `size` o botão é o de sempre. */
 const BTN_SIZES = {
   sm: { height: CONTROL_H.sm, type: TYPE.buttonSm, radius: RADIUS.controlSm },
@@ -345,6 +350,7 @@ export const Btn = forwardRef(function BtnView({ children, variant = "outline", 
   const s = styles[variant] || styles.outGray;
   const secondary = variant === "secondary";
   const sz = BTN_SIZES[size];
+  const ring = secondary || Boolean(sz);
   return (
     <button
       ref={ref}
@@ -384,9 +390,26 @@ export const Btn = forwardRef(function BtnView({ children, variant = "outline", 
         if (secondary) { e.currentTarget.style.background = s.bg; e.currentTarget.style.borderColor = s.brd; }
         e.currentTarget.style.opacity = "1";
       }}
-      // Pressionado (:active) opacidade .82 em todas as variantes. Soltar sobre o botão: as de hover por opacidade seguem em .82 até sair; a secondary volta a 1.
-      onMouseDown={(e) => { buttonProps.onMouseDown?.(e); if (!disabled) e.currentTarget.style.opacity = "0.82"; }}
-      onMouseUp={(e) => { buttonProps.onMouseUp?.(e); if (!disabled) e.currentTarget.style.opacity = secondary ? "1" : "0.82"; }}
+      // Pressionado (:active) opacidade .82 em todas as variantes, por eventos de ponteiro (mouse, toque e caneta).
+      onPointerDown={(e) => { buttonProps.onPointerDown?.(e); if (!disabled) e.currentTarget.style.opacity = "0.82"; }}
+      onPointerUp={(e) => {
+        buttonProps.onPointerUp?.(e);
+        if (disabled) return;
+        const el = e.currentTarget;
+        if (e.pointerType === "touch") {
+          // Toque não tem hover: o navegador emula um depois do toque e ele ficaria preso. Limpa fundo, borda e opacidade.
+          if (secondary) { el.style.background = s.bg; el.style.borderColor = s.brd; }
+          el.style.opacity = "1";
+          return;
+        }
+        // Soltou sobre o botão com o mouse: as de hover por opacidade seguem em .82 até o mouse sair; a secondary volta a 1.
+        el.style.opacity = secondary ? "1" : "0.82";
+      }}
+      onPointerCancel={(e) => { buttonProps.onPointerCancel?.(e); if (!disabled) e.currentTarget.style.opacity = "1"; }}
+      onPointerLeave={(e) => { buttonProps.onPointerLeave?.(e); if (!disabled) e.currentTarget.style.opacity = "1"; }}
+      // Anel de foco da SPEC (§2 Convenções) só nas variantes e tamanhos novos, e só por teclado (:focus-visible).
+      onFocus={(e) => { buttonProps.onFocus?.(e); if (ring && focusVisible(e.currentTarget)) { e.currentTarget.style.outline = `2px solid ${T.blue}`; e.currentTarget.style.outlineOffset = "2px"; } }}
+      onBlur={(e) => { buttonProps.onBlur?.(e); if (ring) { e.currentTarget.style.outline = ""; e.currentTarget.style.outlineOffset = ""; } }}
     >
       {children}
     </button>
