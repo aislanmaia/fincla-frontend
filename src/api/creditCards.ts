@@ -228,18 +228,29 @@ export const getInvoiceHistory = async (
   return unwrapMoney(data);
 };
 
+/** Resposta de mark-paid/unmark-paid com a conta que pagou (BE-8): `null` quando a fatura não está paga. */
+export type InvoicePaymentResponse = InvoiceMarkPaidResponse & { paid_account_id?: string | null };
+
+/** Corpo de mark-paid (BE-8): data e conta, ambas opcionais. */
+export type MarkInvoicePaidBody = MarkInvoicePaidRequest & { account_id?: string };
+
+/** Alvo de mover parcela (BE-6): sem `scope` o servidor move a compra inteira (chamada antiga). */
+export type MoveInstallmentTarget = MoveInstallmentRequest & { scope?: 'single' | 'following' };
+
 /**
- * Marca uma fatura como paga
+ * Marca uma fatura como paga. `accountId` = conta de onde o valor sai (na moeda do cartão; 422 INVOICE_PAYMENT_ACCOUNT_INVALID
+ * se não for). Sem data e sem conta, o corpo vai vazio (comportamento de antes).
  */
 export const markInvoicePaid = async (
   cardId: number,
   year: number,
   month: number,
   organizationId: string,
-  paidDate?: string
-): Promise<InvoiceMarkPaidResponse> => {
-  const body: MarkInvoicePaidRequest = paidDate ? { paid_date: paidDate } : {};
-  const response = await apiClient.patch<InvoiceMarkPaidResponse>(
+  paidDate?: string,
+  accountId?: string
+): Promise<InvoicePaymentResponse> => {
+  const body: MarkInvoicePaidBody = { ...(paidDate ? { paid_date: paidDate } : {}), ...(accountId ? { account_id: accountId } : {}) };
+  const response = await apiClient.patch<InvoicePaymentResponse>(
     `/credit-cards/${cardId}/invoices/${year}/${month}/mark-paid`,
     body,
     { params: { organization_id: organizationId } }
@@ -255,8 +266,8 @@ export const unmarkInvoicePaid = async (
   year: number,
   month: number,
   organizationId: string
-): Promise<InvoiceMarkPaidResponse> => {
-  const response = await apiClient.patch<InvoiceMarkPaidResponse>(
+): Promise<InvoicePaymentResponse> => {
+  const response = await apiClient.patch<InvoicePaymentResponse>(
     `/credit-cards/${cardId}/invoices/${year}/${month}/unmark-paid`,
     {},
     { params: { organization_id: organizationId } }
@@ -273,7 +284,7 @@ export const moveInstallmentToInvoice = async (
   cardId: number,
   transactionId: number,
   organizationId: string,
-  target: MoveInstallmentRequest
+  target: MoveInstallmentTarget
 ): Promise<MoveInstallmentResponse> => {
   const response = await apiClient.patch<MoveInstallmentResponse>(
     `/credit-cards/${cardId}/installments/${transactionId}/move-invoice`,
