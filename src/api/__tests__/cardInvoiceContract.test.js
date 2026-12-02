@@ -9,6 +9,8 @@ import apiClient from "../client";
 import exemplo from "../__fixtures__/card_invoice.example.json";
 import { getCreditCardInvoice, getCurrentCreditCardInvoice, getInvoiceHistory } from "../creditCards";
 import { reconciliationState } from "../../ui/features/cards/model/invoiceStatus.js";
+import { commitmentBars, categoryAverage } from "../../ui/features/cards/model/commitmentsChart.js";
+import { toCents } from "../../ui/features/cards/model/format.js";
 
 vi.mock("../client", () => ({ default: { get: vi.fn() } }));
 beforeEach(() => apiClient.get.mockReset());
@@ -48,12 +50,41 @@ describe("last_reconciliation na fatura", () => {
   });
 });
 
+describe("recurring_charges_amount no histórico (BE-5)", () => {
+  const read = async () => {
+    apiClient.get.mockResolvedValueOnce({ data: { monthly_data: [structuredClone(exemplo.history_item)] } });
+    return (await getInvoiceHistory(7, "org-1", 6, false, true)).monthly_data[0];
+  };
+  it("a linha traz as assinaturas encontradas (R$ 59,90) ao lado das parcelas (R$ 764,07)", async () => {
+    const row = await read();
+    expect(toCents(row.installments_amount)).toBe(76407);
+    expect(toCents(row.recurring_charges_amount)).toBe(5990);
+  });
+  it("N62: a barra de nov = parcelas + assinaturas = R$ 823,97, sem inventar zero", async () => {
+    const row = await read();
+    const g = commitmentBars({ history: [row], byInvoice: [], currency: "BRL" });
+    expect(g.bars[0]).toMatchObject({ installmentsCents: 76407, recurringCents: 5990, cents: 82397, partial: false });
+  });
+  it("N63: cada categoria soma parcelas + assinaturas (Assinaturas R$ 59,90, Eletrônicos R$ 764,07)", async () => {
+    const row = await read();
+    const r = categoryAverage({ history: [row], currency: "BRL" });
+    expect(r.rows.map((x) => [x.name, x.averageCents])).toEqual([["Eletrônicos", 76407], ["Assinaturas", 5990]]);
+  });
+  it("sem o campo (resposta antiga): assinaturas desconhecidas, barra parcial, nunca zero", async () => {
+    const { recurring_charges_amount, ...old } = exemplo.history_item;
+    apiClient.get.mockResolvedValueOnce({ data: { monthly_data: [old] } });
+    const row = (await getInvoiceHistory(7, "org-1", 6, false, true)).monthly_data[0];
+    const g = commitmentBars({ history: [row], byInvoice: [], currency: "BRL" });
+    expect(g.bars[0]).toMatchObject({ recurringCents: null, partial: true, cents: null });
+  });
+});
+
 describe("chamadas antigas continuam iguais", () => {
   it("a leitura da fatura manda os mesmos parâmetros de antes (sem campos novos)", async () => {
     apiClient.get.mockResolvedValueOnce({ data: exemplo.invoice });
     const inv = await getCreditCardInvoice(7, 2026, 11, "org-1");
     expect(apiClient.get).toHaveBeenCalledWith("/credit-cards/7/invoices/2026/11", { params: { organization_id: "org-1" } });
-    expect(inv.total_amount).toBe(764.07);
+    expect(inv.total_amount).toBe(823.97);
     expect(inv.currency).toBe("BRL");
   });
 });

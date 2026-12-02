@@ -3,7 +3,7 @@
     "month": "2026-11",
     "due_date": "2026-12-07",
     "total_amount": {
-      "amount": "764.07",
+      "amount": "823.97",
       "currency": "BRL"
     },
     "status": "closed",
@@ -77,6 +77,33 @@
         },
         "modality": "installment",
         "refunds_summary": null
+      },
+      {
+        "id": 9930,
+        "series_id": null,
+        "transaction_id": 9930,
+        "transaction_date": "2026-11-12",
+        "description": "Netflix",
+        "amount": {
+          "amount": "59.90",
+          "currency": "BRL"
+        },
+        "installment_number": 1,
+        "total_installments": 1,
+        "tags": {
+          "categoria": [
+            {
+              "id": "a4c1e2f3-5b6d-4e7f-8a90-1b2c3d4e5f60",
+              "name": "Assinaturas",
+              "color": "#0D9488",
+              "is_default": true,
+              "is_active": true
+            }
+          ]
+        },
+        "purchase_info": null,
+        "modality": "cash",
+        "refunds_summary": null
       }
     ],
     "closing_date": "2026-11-30",
@@ -88,9 +115,9 @@
       "amount": "812.30",
       "currency": "BRL"
     },
-    "month_over_month_change": -5.9,
-    "limit_usage_percent": 7.6,
-    "items_count": 2,
+    "month_over_month_change": 1.4,
+    "limit_usage_percent": 8.2,
+    "items_count": 3,
     "category_breakdown": [
       {
         "category_id": "9b1c2d3e-4f50-4a6b-8c7d-0e1f2a3b4c5d",
@@ -100,8 +127,19 @@
           "amount": "764.07",
           "currency": "BRL"
         },
-        "percentage": 100.0,
+        "percentage": 92.7,
         "transaction_count": 2
+      },
+      {
+        "category_id": "a4c1e2f3-5b6d-4e7f-8a90-1b2c3d4e5f60",
+        "category_name": "Assinaturas",
+        "category_color": "#0D9488",
+        "total": {
+          "amount": "59.90",
+          "currency": "BRL"
+        },
+        "percentage": 7.3,
+        "transaction_count": 1
       }
     ],
     "six_month_average": null,
@@ -124,18 +162,61 @@
     "month": 11,
     "month_name": "novembro 2026",
     "total_amount": {
-      "amount": "764.07",
+      "amount": "823.97",
       "currency": "BRL"
     },
     "status": "closed",
     "due_date": "2026-12-07",
     "is_overdue": false,
-    "items_count": 2,
+    "items_count": 3,
     "top_category": "Eletrônicos",
     "category_breakdown": null,
-    "installments_amount": null,
-    "recurrences_amount": null,
-    "commitments_category_breakdown": null,
+    "installments_amount": {
+      "amount": "764.07",
+      "currency": "BRL"
+    },
+    "recurrences_amount": {
+      "amount": "0.00",
+      "currency": "BRL"
+    },
+    "recurring_charges_amount": {
+      "amount": "59.90",
+      "currency": "BRL"
+    },
+    "commitments_category_breakdown": [
+      {
+        "category_id": "9b1c2d3e-4f50-4a6b-8c7d-0e1f2a3b4c5d",
+        "category_name": "Eletrônicos",
+        "installments_amount": {
+          "amount": "764.07",
+          "currency": "BRL"
+        },
+        "recurrences_amount": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "recurring_charges_amount": {
+          "amount": "0.00",
+          "currency": "BRL"
+        }
+      },
+      {
+        "category_id": "a4c1e2f3-5b6d-4e7f-8a90-1b2c3d4e5f60",
+        "category_name": "Assinaturas",
+        "installments_amount": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "recurrences_amount": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "recurring_charges_amount": {
+          "amount": "59.90",
+          "currency": "BRL"
+        }
+      }
+    ],
     "invoice_id": 77,
     "last_reconciliation": {
       "import_id": "0b6f3c1e-8a42-4d57-9e10-6a7b8c9d0e1f",
