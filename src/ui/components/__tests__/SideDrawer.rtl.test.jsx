@@ -141,3 +141,42 @@ describe("SideDrawer — onClose que não desmonta (voltar de uma prévia)", () 
     expect(onClose).toHaveBeenCalledTimes(2);
   });
 });
+
+describe("SideDrawer — ✕ de 44 (T93) e foco", () => {
+  const closeBtn = () => screen.getByRole("button", { name: "Fechar" });
+  it("closeSize={44} dá ao ✕ alvo de 44×44 na gaveta de cartão", () => {
+    render(<SideDrawer title="Avisos" appearance="card" closeSize={44} onClose={() => {}}>x</SideDrawer>);
+    expect([closeBtn().style.width, closeBtn().style.height]).toEqual(["44px", "44px"]);
+  });
+  it("closeSize={44} vale também no casco simples (alvo mínimo 44×44)", () => {
+    render(<SideDrawer title="Avisos" closeSize={44} onClose={() => {}}>x</SideDrawer>);
+    expect([closeBtn().style.minWidth, closeBtn().style.minHeight]).toEqual(["44px", "44px"]);
+  });
+  it("sem closeSize nada muda: card segue 40×40", () => {
+    render(<SideDrawer title="Avisos" appearance="card" onClose={() => {}}>x</SideDrawer>);
+    expect([closeBtn().style.width, closeBtn().style.height]).toEqual(["40px", "40px"]);
+  });
+  it("Esc fecha e devolve o foco ao gatilho", () => {
+    vi.useFakeTimers();
+    const onClose = vi.fn();
+    function Host() {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>abrir</button>
+          {open ? <SideDrawer title="T" onClose={() => { onClose(); setOpen(false); }}>x</SideDrawer> : null}
+        </>
+      );
+    }
+    render(<Host />);
+    const trigger = screen.getByRole("button", { name: "abrir" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    fireEvent.keyDown(document, { key: "Escape" });
+    act(() => vi.advanceTimersByTime(200));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(trigger).toHaveFocus();
+    vi.useRealTimers();
+  });
+});

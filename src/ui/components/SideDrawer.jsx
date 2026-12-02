@@ -58,6 +58,8 @@ export function SideDrawer({
   subtitle = null,
   hideHeader = false,
   exitAnimation = true,
+  /** Alvo mínimo do ✕ em px (cartões: 44, T93). Sem a prop o ✕ é o de sempre (40 na gaveta de cartão). */
+  closeSize = null,
   /** `"entry"` | `"change"`: a janela GRAVA; na visão do cliente mostra a faixa de identificação (R11). */
   writes = null,
   children,
@@ -165,7 +167,7 @@ export function SideDrawer({
               type="button"
               aria-label={closeLabel}
               onClick={requestClose}
-              style={{ alignSelf: "stretch", flex: "none", border: 0, background: "none", cursor: "pointer", color: T.inkLight, display: "flex", alignItems: "flex-start", padding: "14px 16px 0" }}
+              style={{ alignSelf: "stretch", flex: "none", border: 0, background: "none", cursor: "pointer", color: T.inkLight, display: "flex", alignItems: "flex-start", padding: "14px 16px 0", ...(closeSize ? { minWidth: closeSize, minHeight: closeSize } : null) }}
             >
               <CloseIcon size={16} />
             </button>
@@ -183,7 +185,7 @@ export function SideDrawer({
               type="button"
               aria-label={closeLabel}
               onClick={requestClose}
-              style={{ width: 40, height: 40, flex: "none", border: `1px solid ${T.border}`, borderRadius: 10, background: T.surface, cursor: "pointer", color: T.inkMid, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}
+              style={{ width: closeSize ?? 40, height: closeSize ?? 40, flex: "none", border: `1px solid ${T.border}`, borderRadius: 10, background: T.surface, cursor: "pointer", color: T.inkMid, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}
             >
               <CloseIcon size={18} />
             </button>
@@ -207,7 +209,7 @@ export function SideDrawer({
               type="button"
               aria-label={closeLabel}
               onClick={requestClose}
-              style={{ border: 0, background: "none", cursor: "pointer", color: T.inkMid, display: "flex", padding: 4 }}
+              style={{ border: 0, background: "none", cursor: "pointer", color: T.inkMid, display: "flex", padding: 4, ...(closeSize ? { minWidth: closeSize, minHeight: closeSize, alignItems: "center", justifyContent: "center" } : null) }}
             >
               <CloseIcon size={18} />
             </button>

@@ -1,6 +1,6 @@
 import React, { createContext, forwardRef, useContext, useState, useEffect, useRef } from "react";
-import { T, TOUCH_TARGET } from "../tokens";
-import { G, S, NUM } from "../typography";
+import { CONTROL_H, RADIUS, SPACE, T, TOUCH_TARGET } from "../tokens";
+import { G, S, NUM, TYPE } from "../typography";
 
 /**
  * Transição de página — só opacity (evita quebrar position:fixed).
@@ -197,7 +197,9 @@ export function Card({ children, style = {}, onClick, as: Element = "div", ...re
   );
 }
 
-export function Badge({ children, color, bg }) {
+/** `variant="verdict"`: selo de veredito (`TYPE.verdict` 11/700, pad 2 8). Sem a prop nada muda. */
+export function Badge({ children, color, bg, variant }) {
+  const verdict = variant === "verdict";
   return (
     <span
       style={{
@@ -205,9 +207,10 @@ export function Badge({ children, color, bg }) {
         ...NUM,
         fontSize: 11,
         fontWeight: 600,
+        ...(verdict ? TYPE.verdict : null),
         color: color || T.inkMid,
         background: bg || T.grayLight,
-        padding: "2px 7px",
+        padding: verdict ? `${SPACE[2]}px ${SPACE[8]}px` : "2px 7px",
         borderRadius: 9999,
         whiteSpace: "nowrap",
         letterSpacing: "0.02em",
@@ -250,7 +253,8 @@ export function SectionDiv({ label, count, total, color = T.inkMid }) {
   );
 }
 
-export function ProgBar({ pct, color, h = 3, delay = 0 }) {
+/** `animate={false}`: o preenchimento aparece pronto, sem crescer (SPEC §2.M, T130). */
+export function ProgBar({ pct, color, h = 3, delay = 0, animate = true }) {
   return (
     <div style={{ width: "100%", height: h, background: T.grayLight, borderRadius: 99, overflow: "hidden" }}>
       <div
@@ -259,7 +263,7 @@ export function ProgBar({ pct, color, h = 3, delay = 0 }) {
           height: "100%",
           background: color,
           borderRadius: 99,
-          animation: `progressFill 0.85s cubic-bezier(0.16,1,0.3,1) ${delay}ms both`,
+          animation: animate ? `progressFill 0.85s cubic-bezier(0.16,1,0.3,1) ${delay}ms both` : undefined,
         }}
       />
     </div>
@@ -312,8 +316,17 @@ export function useTouchTarget() {
   return useContext(TouchTargetContext) ? { minHeight: TOUCH_TARGET } : null;
 }
 
+/** `Btn size`: altura, texto e raio por tamanho (T133). Sem `size` o botão é o de sempre. */
+const BTN_SIZES = {
+  sm: { height: CONTROL_H.sm, type: TYPE.buttonSm, radius: RADIUS.controlSm },
+  md: { height: CONTROL_H.md, type: TYPE.button, radius: RADIUS.control },
+  lg: { height: CONTROL_H.lg, type: TYPE.button, radius: RADIUS.control },
+  xl: { height: CONTROL_H.xl, type: TYPE.buttonMobile, radius: RADIUS.chip },
+  cta: { height: CONTROL_H.cta, type: TYPE.buttonLg, radius: RADIUS.chip },
+};
+
 // `ref` chega ao <button> (foco movido pela tela, ex.: o "Alterar" de uma linha da conciliação).
-export const Btn = forwardRef(function BtnView({ children, variant = "outline", color = T.ink, onClick, full, small, disabled = false, type = "button", style, ...buttonProps }, ref) {
+export const Btn = forwardRef(function BtnView({ children, variant = "outline", color = T.ink, size, onClick, full, small, disabled = false, type = "button", style, ...buttonProps }, ref) {
   const touchTarget = useTouchTarget();
   const styles = {
     dark: { bg: T.ink, txt: "#fff", brd: T.ink },
@@ -326,8 +339,12 @@ export const Btn = forwardRef(function BtnView({ children, variant = "outline", 
     outRed: { bg: "transparent", txt: T.red, brd: T.red },
     outAmber: { bg: T.amberLight, txt: T.amber, brd: T.amber },
     ghost: { bg: "transparent", txt: T.inkMid, brd: "transparent" },
+    // Botão claro dos Cartões: hover troca fundo e borda (sem opacidade); só o pressionado escurece.
+    secondary: { bg: T.surface, txt: T.ink, brd: T.border },
   };
   const s = styles[variant] || styles.outGray;
+  const secondary = variant === "secondary";
+  const sz = BTN_SIZES[size];
   return (
     <button
       ref={ref}
@@ -341,13 +358,14 @@ export const Btn = forwardRef(function BtnView({ children, variant = "outline", 
         alignItems: "center",
         justifyContent: "center",
         gap: 5,
-        padding: small ? "5px 10px" : "8px 14px",
-        borderRadius: 9,
-        border: `1.5px solid ${s.brd}`,
+        padding: sz ? `0 ${SPACE[16]}px` : small ? "5px 10px" : "8px 14px",
+        borderRadius: sz ? sz.radius : 9,
+        border: `${secondary ? 1 : 1.5}px solid ${s.brd}`,
         background: s.bg,
         color: s.txt,
         fontSize: small ? 11 : 12,
         fontWeight: 600,
+        ...(sz ? { ...sz.type, height: sz.height, boxSizing: "border-box" } : null),
         cursor: disabled ? "not-allowed" : "pointer",
         whiteSpace: "nowrap",
         width: full ? "100%" : undefined,
@@ -356,8 +374,19 @@ export const Btn = forwardRef(function BtnView({ children, variant = "outline", 
         ...touchTarget,
         ...style,
       }}
-      onMouseEnter={(e) => { if (!disabled) e.currentTarget.style.opacity = "0.82"; }}
-      onMouseLeave={(e) => { if (!disabled) e.currentTarget.style.opacity = "1"; }}
+      onMouseEnter={(e) => {
+        if (disabled) return;
+        if (secondary) { e.currentTarget.style.background = T.surfaceHov; e.currentTarget.style.borderColor = T.borderHov; }
+        else e.currentTarget.style.opacity = "0.82";
+      }}
+      onMouseLeave={(e) => {
+        if (disabled) return;
+        if (secondary) { e.currentTarget.style.background = s.bg; e.currentTarget.style.borderColor = s.brd; }
+        e.currentTarget.style.opacity = "1";
+      }}
+      // Pressionado (:active) opacidade .82 em todas as variantes. Soltar sobre o botão: as de hover por opacidade seguem em .82 até sair; a secondary volta a 1.
+      onMouseDown={(e) => { buttonProps.onMouseDown?.(e); if (!disabled) e.currentTarget.style.opacity = "0.82"; }}
+      onMouseUp={(e) => { buttonProps.onMouseUp?.(e); if (!disabled) e.currentTarget.style.opacity = secondary ? "1" : "0.82"; }}
     >
       {children}
     </button>

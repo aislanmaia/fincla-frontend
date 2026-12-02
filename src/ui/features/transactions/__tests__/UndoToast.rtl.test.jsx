@@ -6,7 +6,10 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { UndoToast } from "../UndoToast.jsx";
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
 
 const TOAST = { id: "tx-1", label: '"Mercado" marcada como paga', revert: true };
 
@@ -84,5 +87,72 @@ describe("<UndoToast>", () => {
     act(() => vi.advanceTimersByTime(500));
     expect(onDismiss).toHaveBeenCalledTimes(1);
     vi.useRealTimers();
+  });
+});
+
+describe("<UndoToast> — sem cronômetro (N38) e visual de Cartões", () => {
+  it("sem ttlMs segue o padrão de hoje: some sozinha em 6 s", () => {
+    vi.useFakeTimers();
+    const onDismiss = vi.fn();
+    render(<UndoToast toast={TOAST} onDismiss={onDismiss} />);
+    act(() => vi.advanceTimersByTime(5999));
+    expect(onDismiss).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(1));
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+    vi.useRealTimers();
+  });
+
+  it("ttlMs={null}: não some por tempo (10 min com timers falsos) e o Desfazer segue ali", () => {
+    vi.useFakeTimers();
+    const onDismiss = vi.fn();
+    render(<UndoToast toast={TOAST} onDismiss={onDismiss} ttlMs={null} />);
+    act(() => vi.advanceTimersByTime(10 * 60 * 1000));
+    expect(onDismiss).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Desfazer" })).toBeInTheDocument();
+    expect(vi.getTimerCount()).toBe(0);
+    vi.useRealTimers();
+  });
+
+  it("ttlMs={null}: o × e o Desfazer continuam funcionando", async () => {
+    const onUndo = vi.fn();
+    const onDismiss = vi.fn();
+    render(<UndoToast toast={TOAST} onUndo={onUndo} onDismiss={onDismiss} ttlMs={null} />);
+    await userEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+    await userEvent.click(screen.getByRole("button", { name: "Fechar aviso" }));
+    expect([onUndo.mock.calls.length, onDismiss.mock.calls.length]).toEqual([1, 1]);
+  });
+
+  it("trocar de ttlMs número para null cancela o timer pendente", () => {
+    vi.useFakeTimers();
+    const onDismiss = vi.fn();
+    const { rerender } = render(<UndoToast toast={TOAST} onDismiss={onDismiss} ttlMs={3000} />);
+    rerender(<UndoToast toast={TOAST} onDismiss={onDismiss} ttlMs={null} />);
+    act(() => vi.advanceTimersByTime(60000));
+    expect(onDismiss).not.toHaveBeenCalled();
+    vi.useRealTimers();
+  });
+
+  it('variant="cards": link "Desfazer" em T.blueBar 14/600, alvo 44, sem fundo; fundo T.ink, raio chip', () => {
+    render(<UndoToast toast={TOAST} variant="cards" ttlMs={null} />);
+    const undo = screen.getByRole("button", { name: "Desfazer" });
+    const c = getComputedStyle(undo);
+    expect([c.color, c.fontSize, c.fontWeight, c.minHeight, c.minWidth, c.backgroundColor]).toEqual(["rgb(96, 165, 250)", "14px", "600", "44px", "44px", "transparent"]);
+    const box = getComputedStyle(screen.getByRole("status"));
+    expect([box.backgroundColor, box.borderRadius, box.padding, box.gap]).toEqual(["rgb(15, 15, 13)", "12px", "12px 16px", "12px"]);
+  });
+
+  it("variant padrão: o botão Desfazer de hoje não muda", () => {
+    render(<UndoToast toast={TOAST} />);
+    const c = getComputedStyle(screen.getByRole("button", { name: "Desfazer" }));
+    expect([c.fontSize, c.fontWeight, c.backgroundColor]).toEqual(["12px", "700", "rgba(255, 255, 255, 0.16)"]);
+  });
+
+  it("celular (variant cards): lados 16 e 12 acima da barra inferior; computador: centro embaixo", () => {
+    const { rerender } = render(<UndoToast toast={TOAST} variant="cards" isMobile bottomBarHeight={56} />);
+    const s = screen.getByRole("status").style;
+    expect([s.left, s.right, s.transform]).toEqual(["16px", "16px", ""]);
+    expect(s.bottom).toBe("68px");
+    rerender(<UndoToast toast={TOAST} variant="cards" />);
+    expect([screen.getByRole("status").style.left, screen.getByRole("status").style.transform]).toEqual(["50%", "translateX(-50%)"]);
   });
 });
