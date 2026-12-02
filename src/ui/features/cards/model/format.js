@@ -2,7 +2,7 @@ import { fmtAbs, fmtSgn } from "../../../formatters.js";
 
 /**
  * Convenções de Cartões (SPEC §3): dinheiro em centavos inteiros, `null` = "não sei" (nunca 0),
- * datas locais "YYYY-MM-DD" sem `toISOString()`, fatura = mês do FECHAMENTO.
+ * datas locais "YYYY-MM-DD" sem conversão para UTC, fatura = mês do FECHAMENTO.
  */
 export const ABSENT = "—";
 
@@ -67,7 +67,7 @@ export function ddmm(v) {
   const p = parseYmd(v);
   return p ? `${pad(p.d)}/${pad(p.m)}` : ABSENT;
 }
-/** "Hoje" na data LOCAL (nunca `toISOString()`, que é UTC). */
+/** "Hoje" na data LOCAL (nunca a conversão para UTC). */
 export const localToday = (now = new Date()) => ymd(now.getFullYear(), now.getMonth() + 1, now.getDate());
 /** "DD/MM" de um instante (ISO com hora) na data local; texto só com data vale como está. */
 export function localDdmm(value) {
