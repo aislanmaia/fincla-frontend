@@ -84,6 +84,17 @@ Onde mora cada um:
 Decisões do Owner (29/11): degradê verde `#E6F5EC`, âmbar `#FCEFD2`, parada em 55% para todos. O vermelho `#FBE3E3` vem da prancha final (não é decisão do Owner).
 Fora desta escala (outras issues): sidebar, título de página, `Card`/`Btn`/campo padrão, margem lateral do celular, barra inferior.
 
+## Tokens do épico Cartões (FE-F01)
+Só acrescentados (nenhum token existente mudou de valor). Lista e valores: SPEC §2.1-B do épico Cartões (`qa/cartoes-SPEC.md`).
+- `tokens.js`: `T.scrimDeep`, `T.teal/tealBar/tealDeep`, `T.purpleNight`, `T.purpleSoft` (mesmo hex de `darkPurple` de propósito, T134), `T.redBorder`, `T.blueBorder`, `T.lift`; `RADIUS.walletCard/barTop/barTopSm/barTopXs/sm`; `BAR_H.split/thin`; `SIZE.*` (swatch, donut, drawerW, dialog, parcelChart, miniChart...); `CONTROL_H`, `PILL_PAD`, `WALLET`, `LAYOUT`, `OPACITY`, `SHOWCASE`, `ON_DARK`, `MOTION`.
+- `typography.js`: `TYPE.largeTitle/button*/emptyTitle*/tab/input/inputMobile/navAction/tableHead/caption*/axisLabel*/chartAxis*`, `MONEY_SIZES.metric/display/invoice`, `WALLET_TYPE`. Line-height 1.5 (títulos 1.2; dinheiro grande 1.1/1.05).
+- Funções para cor vinda do dado (cartão/categoria; cor nula → `T.categoryNeutral`):
+  - `colorTone(cor, "strong"|"mid"|"light"|"faint"|"tint")`: texto sempre em `strong` (>= 4,5:1 sobre `T.surface`); fundo de pílula/categoria escolhida em `tint`; `T.ink` passa de 4,5:1 sobre `tint`.
+  - `cardArtGradient(cor)`: degradê 135° da cor do cartão (lado claro) ao tom escuro derivado.
+  - `ringGlow(cor)`: brilho do hover (45% da cor).
+- `MOTION`: `duration.d120..d700`, `ease.{easeOut,spring,inOut,pop,exit,sheet}`, `holdMs`, `dragPx`, `swipePx`, `wheelMs`, `stagger`.
+- `npm run check:tokens` varre também `features/{cards,cardHome,cardDetail,cardTransactions,cardCommitments}`; pasta de Cartões que ainda não existe é pulada em silêncio.
+
 ## Componentes base (de `primitives.jsx`) — use sempre estes
 - `Card` — `borderRadius 14`, `border 1px T.border`, `boxShadow T.sm`; hover (se clicável) → `md` + `translateY(-1px)`.
 - `Btn` — `borderRadius 9`, `border 1.5px`; variantes: `dark` (CTA primário), `blue` (seleção/ação contextual), `outGray` (default),
