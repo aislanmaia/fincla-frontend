@@ -42,6 +42,11 @@ async function open(path) {
     back: () => act(async () => { history.back(); }),
   };
 }
+/** "Não encontrado" de verdade: o ESTADO do roteador marca 404 (nenhuma casca na tela não basta: tela em branco também não tem casca). */
+const expectNotFound = (label) => {
+  expect(shown(), label).toBeNull();
+  expect(finclaRouter.state.matches.some((m) => m.status === "notFound") || finclaRouter.state.statusCode === 404, `${label}: o roteador não marcou 404`).toBe(true);
+};
 const shown = () => screen.queryByTestId("page")?.dataset.name ?? null;
 const shownSearch = () => JSON.parse(screen.getByTestId("page").dataset.search);
 
@@ -63,25 +68,25 @@ describe("as quatro rotas de Cartões abrem a casca certa", () => {
 
   it("/cards/{id} sozinho não é tela", async () => {
     await open(`/cards/${ID}`);
-    expect(shown()).toBeNull();
+    expectNotFound("/cards/{id}");
   });
 
   it("o cartão da rota é o public_id (D24): id que não é uuid é rota inexistente, nas três abas", async () => {
     for (const path of ["/cards/7/invoices/2026/11", "/cards/7/transactions", "/cards/7/commitments"]) {
       cleanup();
       await open(path);
-      expect(shown(), path).toBeNull();
+      expectNotFound(path);
     }
   });
 
   it("fatura com mês impossível não abre", async () => {
     await open(`/cards/${ID}/invoices/2026/13`);
-    expect(shown()).toBeNull();
+    expectNotFound("mês 13");
   });
 
   it("a rota do Extrato por fatura (.../invoices/y/m/transactions) saiu", async () => {
     await open(`/cards/${ID}/invoices/2026/11/transactions`);
-    expect(shown()).toBeNull();
+    expectNotFound("rota por fatura do Extrato");
   });
 });
 

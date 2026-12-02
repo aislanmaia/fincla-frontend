@@ -6,7 +6,6 @@ import {
   notFound,
   NotFoundRoute,
   redirect,
-  useLocation,
 } from "@tanstack/react-router";
 import { zodValidator } from "@tanstack/zod-adapter";
 import App from "../App.jsx";
@@ -119,17 +118,15 @@ const cardDetailRoute = createRoute({
   beforeLoad: (ctx) => {
     requireSessionTokenBeforeLoad(ctx);
     if (!isValidPublicCardId(ctx.params?.cardId)) throw notFound();
-    // A moldura só existe com uma aba válida: fatura com ano/mês impossível não abre. (A rota inexistente
-    // `/cards/{id}`, sem aba, nem chega aqui: nenhum filho casa.)
-    const invoice = /\/invoices\/(\d+)\/(\d+)\/?$/.exec(ctx.location?.pathname ?? "");
+    // A moldura só existe com uma aba válida: sem aba (`/cards/{id}`, ou um caminho a mais como
+    // `.../invoices/2026/11/transactions`) e fatura com ano/mês impossível são "não encontrado".
+    const pathname = ctx.location?.pathname ?? "";
+    if (!cardTabFromPathname(pathname)) throw notFound();
+    const invoice = /\/invoices\/(\d+)\/(\d+)\/?$/.exec(pathname);
     if (invoice && !isValidInvoiceParams({ cardId: ctx.params.cardId, year: invoice[1], month: invoice[2] })) throw notFound();
   },
   errorComponent: FinclaAuthenticatedRouteError,
   component: function CardDetailRoute() {
-    const { pathname } = useLocation();
-    // Sem aba (`/cards/{id}`, ou um caminho a mais como `.../invoices/2026/11/transactions`) o roteador mostra o
-    // "não encontrado" aqui dentro: a moldura não desenha por cima dele.
-    if (!cardTabFromPathname(pathname)) return <Outlet />;
     return <AuthenticatedPageOutlet segment="cardDetail" />;
   },
 });
