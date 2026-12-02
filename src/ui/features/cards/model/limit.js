@@ -69,7 +69,7 @@ export function futureInstallmentsCents({ remainingBalance, byInvoice }) {
     total += c;
   }
   for (const e of byInvoice) {
-    if (e.status === "forecast") continue;
+    if (e.status === "forecast" || e.status === "paid") continue;
     const c = toCents(e.installments_amount);
     if (c == null) return null;
     total -= c;

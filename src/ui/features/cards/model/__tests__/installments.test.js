@@ -48,6 +48,11 @@ describe("N2 valor que falta da compra", () => {
     // 7 x 274,17 + 274,13: the last installment adjusts the cent; never installment x falta.
     expect(purchaseRemainingCents({ remainingBalance: remaining, byInvoice: [nov, dez], seriesId: "gel" })).toBe(219332);
   });
+  it("a paid entry is never discounted", () => {
+    const paid = { invoice: { year: 2026, month: 10 }, status: "paid", installments: [{ series_id: "nb", installment_number: 2, amount: 489.9 }] };
+    const rem = { complete: true, series: [series("nb", 3919.2)] };
+    expect(purchaseRemainingCents({ remainingBalance: rem, byInvoice: [paid, nov, dez], seriesId: "nb" })).toBe(342930);
+  });
   it("a closed invoice before the open one also leaves the sum", () => {
     const venc = { invoice: { year: 2026, month: 10 }, status: "overdue", installments: [{ series_id: "nb", installment_number: 2, amount: 489.9 }] };
     const rem = { complete: true, series: [series("nb", 4409.1)] };

@@ -111,6 +111,10 @@ describe("N8 parcelas futuras", () => {
   it("counts closed and overdue invoices before the open one", () => {
     expect(futureInstallmentsCents({ remainingBalance: sr(1000), byInvoice: [entry("closed", 100), entry("open", 200), entry("forecast", 200)] })).toBe(70000);
   });
+  it("an overdue invoice is discounted; a paid entry is not (false green)", () => {
+    const e = (status, amt) => ({ status, installments_amount: amt });
+    expect(futureInstallmentsCents({ remainingBalance: sr(1000), byInvoice: [e("overdue", 100), e("paid", 50), e("open", 200), e("forecast", 200)] })).toBe(70000);
+  });
   it("complete=false, unknown amounts or no by_invoice are null", () => {
     expect(futureInstallmentsCents({ remainingBalance: { ...sr(10), complete: false }, byInvoice: [entry("open", 1)] })).toBeNull();
     expect(futureInstallmentsCents({ remainingBalance: sr(null), byInvoice: [entry("open", 1)] })).toBeNull();

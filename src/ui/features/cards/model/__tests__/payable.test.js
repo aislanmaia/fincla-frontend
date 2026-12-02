@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { toInvoice as realToInvoice } from "../invoiceStatus.js";
 const toInvoice = (raw, currency) => realToInvoice(raw, currency, { today: "2026-11-27" });
+import { pickInvoice } from "../../../dashboard/invoicesView.js";
 import { focusInvoice, payableUntil, laterInvoices, payBar, nextDue, committedInstallments } from "../payable.js";
 
 const inv = (o, cur = "BRL") => toInvoice({ year: 2026, month: 11, status: "open", is_overdue: false, closing_date: "2026-11-30", due_date: "2026-12-07", total_amount: "1.00", items_count: 3, ...o }, cur);
@@ -71,9 +72,49 @@ describe("N11 a pagar até", () => {
     expect(payableUntil([])).toBeNull();
     expect(payableUntil([{ ...principal, focus: null }])).toBeNull();
   });
+  it("a card with two invoices without value is one card without value", () => {
+    const o1 = inv({ month: 9, status: "open", is_overdue: true, due_date: "2026-10-07", total_amount: null });
+    const o2 = inv({ month: 10, status: "open", is_overdue: true, due_date: "2026-11-07", total_amount: null });
+    const c = { card: { id: 9, description: "X", currency: "BRL" }, focus: o1, overdue: [o1, o2], unpaid: [o1, o2] };
+    expect(payableUntil([c, travel]).totalText).toBe("R$ 1.165,18 · 1 cartão sem valor");
+  });
   it("two currencies are never added", () => {
     const usd = { card: { id: 7, description: "Travel US", currency: "USD" }, focus: inv({ status: "open", closing_date: "2026-11-10", due_date: "2026-12-03", total_amount: "312.40" }, "USD"), overdue: [], unpaid: [] };
     expect(payableUntil([loja, usd]).totalText).toBe("R$ 315,76 + US$ 312,40");
+  });
+});
+
+describe("empate de vencimento (fixtures com due_date igual)", () => {
+  const sameDay = (id, name, total, month = 11) => ({
+    card: { id, description: name, currency: "BRL", color: `#00000${id}` }, overdue: [],
+    focus: inv({ month, status: "open", closing_date: "2026-11-10", due_date: "2026-12-02", total_amount: total }),
+    unpaid: [inv({ month, status: "open", closing_date: "2026-11-10", due_date: "2026-12-02", total_amount: total })],
+  });
+  it("N11/N13: same due date goes by card name, whatever the input order", () => {
+    const b = sameDay(5, "Beta", "20.00");
+    const a = sameDay(6, "Alfa", "10.00");
+    for (const order of [[b, a], [a, b]]) {
+      const p = payableUntil(order);
+      expect(p.items.map((e) => e.cardName)).toEqual(["Alfa", "Beta"]);
+      expect(payBar(p)[0].segments.map((s) => [s.name, s.caption])).toEqual([["Alfa", "02/12"], ["Beta", "02/12"]]);
+      expect(p.dueDate).toBe("2026-12-02");
+    }
+  });
+  it("N12: later invoices with the same due date go by card name", () => {
+    const later = (id, name) => ({ card: { id, description: name, currency: "BRL" }, focus: null, overdue: [], unpaid: [inv({ month: 12, closing_date: "2026-12-10", due_date: "2026-12-17", total_amount: "5.00" })] });
+    const cards = [principal, later(7, "Zeta"), later(8, "Alfa")];
+    expect(laterInvoices(cards, payableUntil(cards)).lines.map((l) => l.split(" · ")[1])).toEqual(["Alfa", "Zeta"]);
+  });
+  it("N10: two unpaid invoices with the same due date: the older month first", () => {
+    const old = inv({ month: 10, status: "open", closing_date: "2026-10-10", due_date: "2026-12-02" });
+    const nw = inv({ month: 11, status: "open", closing_date: "2026-11-10", due_date: "2026-12-02" });
+    expect(focusInvoice([nw, old])).toBe(old);
+  });
+  it("N10 behaves like pickInvoice (the dashboard rule) on the same invoices", () => {
+    const list = [principalNov, lojaNov, lojaDez, travelNov];
+    const raw = list.map((i) => ({ ...i, due_date: i.dueDate }));
+    expect(focusInvoice(list).dueDate).toBe(pickInvoice(raw).due_date);
+    expect(focusInvoice([principalNov, travelNov]).dueDate).toBe(pickInvoice(raw.filter((r) => r !== raw[1] && r !== raw[2])).due_date);
   });
 });
 
@@ -171,6 +212,12 @@ describe("N15 comprometido em parcelas", () => {
   it("never adds two currencies", () => {
     const usd = { id: 5, description: "US", currency: "USD" };
     expect(committedInstallments([{ card: principal.card, futureInstallments: fi("10.00", 2027, 1) }, { card: usd, futureInstallments: fi("5.00", 2027, 3) }]).text).toBe("R$ 10,00 + US$ 5,00 até mar/27");
+  });
+  it("amount as real Money ({amount, currency}) on a card without currency (false green)", () => {
+    const noCur = { id: 11, description: "Sem moeda" };
+    const m = (amount, currency) => ({ amount, currency });
+    expect(committedInstallments([{ card: noCur, futureInstallments: fi(m("233.30", "BRL"), 2027, 1) }]).text).toBe("R$ 233,30 até jan/27");
+    expect(committedInstallments([{ card: noCur, futureInstallments: fi(m("5.00", "USD"), 2027, 3) }, { card: principal.card, futureInstallments: fi("10.00", 2027, 1) }]).text).toBe("R$ 10,00 + US$ 5,00 até mar/27");
   });
   it("nothing is null (T143); an unknown amount is flagged, not zero", () => {
     expect(committedInstallments([{ card: principal.card, futureInstallments: null }])).toBeNull();

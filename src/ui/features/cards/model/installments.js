@@ -37,7 +37,7 @@ export function purchaseRemainingCents({ remainingBalance, byInvoice, seriesId }
   if (total == null) return null;
   let inFatura = 0;
   for (const entry of byInvoice) {
-    if (entry.status === "forecast") continue;
+    if (entry.status === "forecast" || entry.status === "paid") continue;
     for (const item of entry.installments ?? []) {
       if (String(item.series_id) !== String(seriesId)) continue;
       const c = toCents(item.amount);

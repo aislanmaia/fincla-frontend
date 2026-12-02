@@ -33,8 +33,12 @@ describe("N22 comparação com a anterior", () => {
   it("January looks back to December", () => {
     expect(comparison({ ...base, year: 2027, month: 1 }).text).toContain("vs dezembro");
   });
-  it("same total", () => {
-    expect(comparison({ ...base, totalCents: 116430, changePct: 0 })).toMatchObject({ direction: "flat", deltaCents: 0 });
+  it("same total: 'Igual a {mês}', no arrow, neutral", () => {
+    expect(comparison({ ...base, totalCents: 116430, changePct: 0 })).toMatchObject({
+      direction: "flat", deltaCents: 0, tone: "neutral", text: "Igual a outubro · R$ 1.164,30", insideValue: "R$ 0,00",
+    });
+    expect(comparison(base).tone).toBe("up");
+    expect(comparison({ ...base, totalCents: 100000, previousCents: 112040, changePct: -10.7 }).tone).toBe("down");
   });
 });
 

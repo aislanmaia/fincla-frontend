@@ -22,11 +22,13 @@ export function comparison({ totalCents, previousCents, changePct, year, month, 
   const arrow = direction === "up" ? "↑ " : direction === "down" ? "↓ " : "";
   return {
     direction,
+    tone: direction === "flat" ? "neutral" : direction,
     deltaCents: delta,
     pctText: pct,
-    text: `${arrow}${abs}${pct ? ` (${pct})` : ""} vs ${prevName} · ${fmtCents(previousCents, currency)}`,
-    insideValue: fmtSignedCents(delta, currency),
-    insideMeta: `${pct ? `${pct} · ` : ""}${prevName} fechou em ${fmtCents(previousCents, currency)}`,
+    // Variação zero: sem seta, tom neutro ("Igual a {mês anterior} · R$ X").
+    text: direction === "flat" ? `Igual a ${prevName} · ${fmtCents(previousCents, currency)}` : `${arrow}${abs}${pct ? ` (${pct})` : ""} vs ${prevName} · ${fmtCents(previousCents, currency)}`,
+    insideValue: direction === "flat" ? fmtCents(0, currency) : fmtSignedCents(delta, currency),
+    insideMeta: `${pct && direction !== "flat" ? `${pct} · ` : ""}${prevName} fechou em ${fmtCents(previousCents, currency)}`,
   };
 }
 
