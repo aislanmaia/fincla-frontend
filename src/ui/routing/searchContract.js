@@ -38,6 +38,8 @@ export const FC = {
   LEDGER_CATEGORY: "fc_lcat", // id da categoria no catálogo
   LEDGER_SEARCH: "fc_q", // texto da busca
   LEDGER_KIND: "fc_kind", // "one_off" | "installment" | "recurring" | "refund"
+  LEDGER_WEEK: "fc_wk", // "YYYY-MM-DD..YYYY-MM-DD" — a semana clicada (chip "Semana DD–DD/MM")
+  LEDGER_ROW: "fc_row", // id da transação: a linha destacada e rolada até ficar visível
 };
 
 /** Valores de `new` (sem prefixo `fc_`): o que o diálogo controlado pela URL deve abrir. `budget` leva `fc_category` (a categoria). */
@@ -119,6 +121,8 @@ export function mergeNavSearch(previous, _targetSegment, opts = {}) {
   delete next[FC.LEDGER_CATEGORY];
   delete next[FC.LEDGER_SEARCH];
   delete next[FC.LEDGER_KIND];
+  delete next[FC.LEDGER_WEEK];
+  delete next[FC.LEDGER_ROW];
 
   // Uma categoria, ou várias (lista): vão juntas, separadas por vírgula.
   const cats = (Array.isArray(opts.filterCat) ? opts.filterCat : [opts.filterCat])
