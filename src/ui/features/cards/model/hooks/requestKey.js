@@ -1,0 +1,90 @@
+import { useCallback, useEffect, useRef, useState } from "react";
+
+/**
+ * Chave de um pedido de Cartões: organização + cartão + fatura/período + o que mais muda a resposta.
+ * Toda parte ausente vira `null` (nunca "undefined" no texto da chave).
+ */
+export const requestKey = (...parts) => JSON.stringify(parts.map((p) => (p === undefined ? null : p)));
+
+// Dado em memória por chave (situação 2: revisita). A chave carrega a organização: uma organização nunca lê a memória da outra.
+const MEMORY = new Map();
+
+/** Esquece tudo (troca de usuário, sair da conta). */
+export const clearRequestMemory = () => MEMORY.clear();
+
+/** Esquece as respostas de uma organização (depois de uma mutação que muda o dado; o hook de escrita chama). */
+export const forgetOrganization = (organizationId) => {
+  for (const key of [...MEMORY.keys()]) if (JSON.parse(key)[1] === organizationId) MEMORY.delete(key);
+};
+
+/** Erro de pedido, no formato que a tela lê: o status HTTP (ou null), 403 separado (sem "Tentar de novo"). */
+export const toRequestError = (error) => {
+  const status = error?.response?.status ?? null;
+  return { status, forbidden: status === 403, notFound: status === 404, message: error?.message ?? null, cause: error };
+};
+
+const IDLE = { status: "idle", data: null, error: null };
+
+/**
+ * O motor dos hooks de leitura. `key` identifica o pedido (org + cartão + fatura + …); `load()` o executa.
+ *
+ * - Resposta atrasada de outra chave é descartada (nunca chega à tela); ela só entra na memória da chave dela.
+ * - Troca de chave sem memória: `loading` e `data: null` (nada do cartão/organização/fatura anterior aparece).
+ * - Revisita (memória da chave): `ready` com o dado anterior e `isRefreshing`, sem estado de carregamento.
+ * - Erro é `status: "error"` e nunca vira vazio; se a atualização de uma revisita falha, o dado anterior fica e vem `refreshError`.
+ * - `retry()` refaz só este pedido; `reload()` atualiza no lugar (situação 5), sem esqueleto.
+ */
+export function useKeyedResource({ key, load, enabled = true }) {
+  const [state, setState] = useState(() => ({ key: null, ...IDLE }));
+  const [tick, setTick] = useState(0);
+  const [silentTick, setSilentTick] = useState(0);
+  const currentKey = useRef(key);
+  const sequence = useRef(0);
+  const loadRef = useRef(load);
+  loadRef.current = load;
+  currentKey.current = key;
+
+  useEffect(() => {
+    if (!enabled || !key) return undefined;
+    const mine = ++sequence.current;
+    const remembered = MEMORY.get(key);
+    setState((prev) => {
+      if (remembered) return { key, status: "ready", data: remembered.data, error: null, isRefreshing: true, refreshError: null };
+      if (prev.key === key && prev.status === "ready" && silentTick > 0) return { ...prev, isRefreshing: true };
+      return { key, status: "loading", data: null, error: null, isRefreshing: false, refreshError: null };
+    });
+    let alive = true;
+    Promise.resolve()
+      .then(() => loadRef.current())
+      .then(
+        (data) => {
+          MEMORY.set(key, { data });
+          if (!alive || currentKey.current !== key || sequence.current !== mine) return;
+          setState({ key, status: "ready", data, error: null, isRefreshing: false, refreshError: null });
+        },
+        (error) => {
+          if (!alive || currentKey.current !== key || sequence.current !== mine) return;
+          const failure = toRequestError(error);
+          setState((prev) => (prev.key === key && prev.status === "ready" && prev.data != null
+            ? { ...prev, isRefreshing: false, refreshError: failure }
+            : { key, status: "error", data: null, error: failure, isRefreshing: false, refreshError: null }));
+        },
+      );
+    return () => { alive = false; };
+  }, [key, enabled, tick, silentTick]);
+
+  const retry = useCallback(() => {
+    MEMORY.delete(currentKey.current);
+    setTick((n) => n + 1);
+  }, []);
+  const reload = useCallback(() => setSilentTick((n) => n + 1), []);
+
+  if (!enabled || !key) return { ...IDLE, key, isRefreshing: false, refreshError: null, retry, reload };
+  if (state.key !== key) {
+    // Renderização entre a troca de chave e o efeito: nunca mostra o dado da chave anterior.
+    const remembered = MEMORY.get(key);
+    if (remembered) return { key, status: "ready", data: remembered.data, error: null, isRefreshing: true, refreshError: null, retry, reload };
+    return { key, status: "loading", data: null, error: null, isRefreshing: false, refreshError: null, retry, reload };
+  }
+  return { ...state, retry, reload };
+}
