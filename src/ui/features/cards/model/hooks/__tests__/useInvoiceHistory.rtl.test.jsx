@@ -80,16 +80,28 @@ describe("useInvoiceHistory", () => {
     expect(again.result.current).toMatchObject({ status: "loading", data: null });
   });
 
-  it("fecha dia 25, vence dia 2, hoje 27/11: o backend grava 'open', o FE mostra 'closed' (entre fechamento e vencimento)", async () => {
-    http = installHttp([{ match: /\/invoices\/history$/, reply: () => ok(history([row(11, { status: "open", due_date: "2026-12-02" })])) }]);
+  it("fecha dia 25, vence dia 2 (servidor diz 07/12), hoje 27/11: o backend grava 'open', o FE mostra 'closed' (entre fechamento e vencimento)", async () => {
+    http = installHttp([{ match: /\/invoices\/history$/, reply: () => ok(history([row(11, { status: "open", due_date: "2026-12-07" })])) }]);
     const { result } = renderHook(() => useInvoiceHistory({ organizationId: "o-cl", card: principal, today: "2026-11-27" }));
     await waitFor(() => expect(result.current.status).toBe("ready"));
-    expect(result.current.invoices[0]).toMatchObject({ status: "closed", closingDate: "2026-11-25", dueDate: "2026-12-02" });
+    expect(result.current.invoices[0]).toMatchObject({ status: "closed", closingDate: "2026-11-25", dueDate: "2026-12-07" });
+    // o vencimento do servidor vence sobre o do ciclo atual (que daria 02/12); o fechamento sai do ciclo
+    expect(result.current.invoices[0].dueDate).toBe("2026-12-07");
   });
   it("antes do fechamento (hoje 20/11) a mesma fatura segue aberta; vencida vem do is_overdue", async () => {
     http = installHttp([{ match: /\/invoices\/history$/, reply: () => ok(history([row(11, { status: "open" }), row(10, { status: "open", is_overdue: true })])) }]);
     const { result } = renderHook(() => useInvoiceHistory({ organizationId: "o-cl2", card: principal, today: "2026-11-20" }));
     await waitFor(() => expect(result.current.status).toBe("ready"));
     expect(result.current.invoices.map((i) => [i.month, i.status, i.isOverdue])).toEqual([[11, "open", false], [10, "closed", true]]);
+  });
+
+  it("o ciclo do cartão muda (fecha dia 20): o fechamento derivado acompanha, sem novo pedido", async () => {
+    http = installHttp([{ match: /\/invoices\/history$/, reply: () => ok(history([row(11, { status: "open", due_date: "2026-12-07" })])) }]);
+    const { result, rerender } = renderHook(({ c }) => useInvoiceHistory({ organizationId: "o-cy", card: c, today: "2026-11-22" }), { initialProps: { c: principal } });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.invoices[0]).toMatchObject({ closingDate: "2026-11-25", status: "open" });
+    rerender({ c: { ...principal, closing_day: 20 } });
+    expect(result.current.invoices[0]).toMatchObject({ closingDate: "2026-11-20", status: "closed" });
+    expect(http.count(/\/invoices\/history$/)).toBe(1);
   });
 });

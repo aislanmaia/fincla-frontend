@@ -1016,8 +1016,8 @@ export interface CreditCard {
   limit_usage_percent: number | null;
   /** Dias ao longo do tempo, do mais antigo ao mais novo. `due_day`/`closing_day` são os da fatura aberta hoje; uma mudança agendada aparece só aqui. */
   cycle_rules?: CardCycleRule[];
-  /** Parcelas que ainda vão cair (BE-3): o valor e a última fatura; `null`/ausente = não sei, nunca 0. */
-  future_installments?: { amount: { amount: string; currency: string }; last_invoice: { year: number; month: number } | null } | null;
+  /** Parcelas que ainda vão cair (BE-3); chega desembrulhado (`unwrapMoney`). `amount: null` / ausente = não sei, nunca 0. */
+  future_installments?: { amount: number | null; last_invoice: { year: number; month: number } | null } | null;
 }
 
 export interface CategoryBreakdown {
@@ -1146,8 +1146,9 @@ export interface InvoiceHistoryItem {
   installments_amount_currency?: string | null;
   recurrences_amount?: number | null;
   recurrences_amount_currency?: string | null;
-  /** Assinaturas detectadas na fatura (BE-5): `null`/ausente = não sei, nunca 0. */
-  recurring_charges_amount?: { amount: string; currency: string } | null;
+  /** Assinaturas detectadas na fatura (BE-9); chega desembrulhado (`unwrapMoney`), com a moeda em `recurring_charges_amount_currency`. `null`/ausente = não sei, nunca 0. */
+  recurring_charges_amount?: number | null;
+  recurring_charges_amount_currency?: string | null;
   commitments_category_breakdown?: {
     category_id: string | null;
     category_name: string;
@@ -1155,6 +1156,9 @@ export interface InvoiceHistoryItem {
     installments_amount_currency?: string | null;
     recurrences_amount: number | { amount: string; currency: string };
     recurrences_amount_currency?: string | null;
+    /** Assinaturas da categoria (BE-9), desembrulhado; moeda em `recurring_charges_amount_currency`. */
+    recurring_charges_amount?: number | { amount: string; currency: string } | null;
+    recurring_charges_amount_currency?: string | null;
   }[] | null;
 }
 

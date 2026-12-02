@@ -217,10 +217,12 @@ export const getInvoiceHistory = async (
       ...(includeCommitments ? {
         installments_amount_currency: toCurrency(row.installments_amount),
         recurrences_amount_currency: toCurrency(row.recurrences_amount),
+        recurring_charges_amount_currency: toCurrency(row.recurring_charges_amount),
         commitments_category_breakdown: row.commitments_category_breakdown?.map((category) => ({
           ...category,
           installments_amount_currency: toCurrency(category.installments_amount),
           recurrences_amount_currency: toCurrency(category.recurrences_amount),
+          recurring_charges_amount_currency: toCurrency(category.recurring_charges_amount),
         })),
       } : {}),
     })),

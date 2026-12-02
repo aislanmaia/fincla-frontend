@@ -70,6 +70,18 @@ describe("recurring_charges_amount no histórico (BE-5)", () => {
     const r = categoryAverage({ history: [row], currency: "BRL" });
     expect(r.rows.map((x) => [x.name, x.averageCents])).toEqual([["Eletrônicos", 76407], ["Assinaturas", 5990]]);
   });
+  it("a moeda das assinaturas é carimbada como a das parcelas (a linha e cada categoria), vinda do dinheiro do fio", async () => {
+    const row = await read();
+    expect(row.installments_amount_currency).toBe("BRL");
+    expect(row.recurring_charges_amount_currency).toBe("BRL");
+    expect(row.commitments_category_breakdown.every((c) => c.recurring_charges_amount_currency === "BRL")).toBe(true);
+  });
+  it("sem o campo: a moeda das assinaturas não é inventada", async () => {
+    const { recurring_charges_amount, ...old } = exemplo.history_item;
+    apiClient.get.mockResolvedValueOnce({ data: { monthly_data: [old] } });
+    const row = (await getInvoiceHistory(7, "org-1", 6, false, true)).monthly_data[0];
+    expect(row.recurring_charges_amount_currency ?? null).toBeNull();
+  });
   it("sem o campo (resposta antiga): assinaturas desconhecidas, barra parcial, nunca zero", async () => {
     const { recurring_charges_amount, ...old } = exemplo.history_item;
     apiClient.get.mockResolvedValueOnce({ data: { monthly_data: [old] } });

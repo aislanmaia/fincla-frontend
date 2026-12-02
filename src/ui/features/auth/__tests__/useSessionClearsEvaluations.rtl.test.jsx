@@ -108,4 +108,17 @@ describe("useSession — encerrar a sessão esquece as avaliações de IA", () =
     const next = renderHook(() => useKeyedResource({ key, load: () => new Promise(() => {}) }));
     expect(next.result.current).toMatchObject({ status: "loading", data: null });
   });
+
+  it("a sessão expirada (fincla:auth-expired) também esquece a memória dos pedidos de Cartões", async () => {
+    clearRequestMemory();
+    const key = requestKey("invoice", "org-do-anterior", 2, "current");
+    const seeded = renderHook(() => useKeyedResource({ key, load: async () => "dado do usuário anterior" }));
+    await waitFor(() => expect(seeded.result.current.status).toBe("ready"));
+    seeded.unmount();
+    const { result } = renderHook(() => useSession());
+    await waitFor(() => expect(result.current.isBootstrapping).toBe(false));
+    act(() => { window.dispatchEvent(new Event("fincla:auth-expired")); });
+    const next = renderHook(() => useKeyedResource({ key, load: () => new Promise(() => {}) }));
+    expect(next.result.current).toMatchObject({ status: "loading", data: null });
+  });
 });
