@@ -92,6 +92,7 @@ import { FinclaPageContext } from "./routing/finclaPageContext.jsx";
 import { useNavTo } from "./routing/useNavTo.js";
 import { useAuthRedirects } from "./routing/useAuthRedirects.js";
 import { statementReconciliationPath } from "./routing/statementImportRoute.js";
+import { cardTabFromPathname } from "./routing/cardNav.js";
 import { cardInvoiceReconciliationPath } from "./routing/cardInvoiceImportRoute.js";
 
 import { resolveDataMode } from "./dataMode.js";
@@ -517,10 +518,9 @@ export default function App() {
               setModalPreConfig(buildEditRecurringPreConfig(rec));
               openTxModal();
             }} />,
-    // As três abas de dentro do cartão são rotas; a casca é a mesma, `tab` diz qual está aberta.
-    cardInvoices: <CardDetailPage tab="invoices" {...cardScreenProps} />,
-    cardLedger: <CardDetailPage tab="ledger" {...cardScreenProps} />,
-    cardCommitments: <CardDetailPage tab="commitments" {...cardScreenProps} />,
+    // Dentro do cartão: UMA moldura para as três abas (rota-pai `cards/$cardId`); a aba aberta vem do caminho,
+    // então trocar de aba não remonta a moldura.
+    cardDetail: <CardDetailPage tab={cardTabFromPathname(pathname)} {...cardScreenProps} />,
     cards:      <CardsEntryPage dataMode={dataMode} organizationId={account.organizationId}
       hub={<CardHomePage {...cardScreenProps} />}
       classic={<CartoesPage    onNav={navTo} isMobile={isMobile} cards={dataMode==="empty" ? (isClientView ? NO_SEEDS : extraCards) : undefined} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} onTransactionsInvalidate={bumpTransactionsList} onOpenTransaction={(transactionId) => { navigate({ search: (prev) => ({ ...prev, [FC.TX]: String(transactionId), [FC.MODAL]: FC_MODAL.EDIT_TRANSACTION }) }); }} onNewItem={onNewCardItem} onLaunchRefund={(item, fromCard) => {

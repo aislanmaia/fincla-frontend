@@ -7,6 +7,10 @@ import { FC, isRealYmd } from "./searchContract.js";
 export const INVOICE_ROUTE_PATTERN = "cards/$cardId/invoices/$year/$month";
 export const CARD_ALL_TRANSACTIONS_ROUTE_PATTERN = "cards/$cardId/transactions";
 export const CARD_COMMITMENTS_ROUTE_PATTERN = "cards/$cardId/commitments";
+/** Os mesmos caminhos como filhos da rota-pai `cards/$cardId` (a moldura do cartão). */
+export const CARD_INVOICES_TAB_PATTERN = "invoices/$year/$month";
+export const CARD_LEDGER_TAB_PATTERN = "transactions";
+export const CARD_COMMITMENTS_TAB_PATTERN = "commitments";
 
 const PUBLIC_CARD_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 

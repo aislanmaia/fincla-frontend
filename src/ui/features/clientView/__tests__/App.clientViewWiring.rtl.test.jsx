@@ -168,6 +168,23 @@ describe("R5 — a conferência chega às quatro telas do cartão", () => {
   });
 });
 
+describe("A moldura do cartão (CardDetailPage) no App real", () => {
+  const OTHER_CARD = "00000000-0000-4000-8000-0000000000bb";
+  it("Faturas → Extrato → Compromissos mantém UMA montagem; outro cartão remonta", async () => {
+    const app = await openApp(invoicePath);
+    await waitFor(() => expect(seen.props.invoice?.tab).toBe("invoices"));
+    const first = seen.props.invoice.instance;
+    for (const [path, tab] of [[`/cards/${CARD_ID}/transactions`, "ledger"], [`/cards/${CARD_ID}/commitments`, "commitments"], [`/cards/${CARD_ID}/invoices/2026/10`, "invoices"]]) {
+      await app.go(path);
+      await waitFor(() => expect(seen.props.invoice.tab).toBe(tab));
+      expect(seen.props.invoice.instance, path).toBe(first);
+    }
+    expect(seen.mounts.invoice).toBe(first);
+    await app.go(`/cards/${OTHER_CARD}/transactions`);
+    await waitFor(() => expect(seen.props.invoice.instance).not.toBe(first));
+  });
+});
+
 describe("R1, R10 — every consumer gets the account on screen", () => {
   it("screens and drawer receive the client's organization", async () => {
     viewing(CAMILA);
