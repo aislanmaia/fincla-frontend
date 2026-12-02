@@ -4,12 +4,11 @@ import { AnchoredMenu } from "../../../components/AnchoredMenu.jsx";
 import { MenuItem, MenuSection } from "../../../components/MenuSection.jsx";
 import { SPACE, T, TOUCH_TARGET } from "../../../tokens.js";
 import { TYPE } from "../../../typography.js";
-import { MENU_WIDTH, SettingsMenuItems, menuBoxStyle, settingsLabel } from "./CardSettingsSheet.jsx";
+import { Chevron, MENU_WIDTH, SettingsMenuItems, menuBoxStyle, settingsLabel } from "./CardSettingsSheet.jsx";
 
-const Chevron = () => <span aria-hidden="true" style={{ color: T.inkFaint, fontSize: 18, lineHeight: 1 }}>›</span>;
 const Divider = ({ mobile }) => (mobile
   ? <div role="separator" style={{ height: SPACE[8], background: T.grayLight }} />
-  : <div role="separator" style={{ height: 1, background: T.grayLight, margin: `${SPACE[4]}px 0` }} />);
+  : <div role="separator" style={{ height: 1, background: T.grayLight, margin: `${SPACE[4]}px 0` }} />); // tokens-ok: filete de 1 px entre seções (JN.20)
 
 /** "‹ Ajustes do cartão" da 2ª página (só quando vem do "⋯" de uma aba): `TYPE.rowName`, `T.blue`, alvo 44. */
 function BackItem({ onSelect }) {

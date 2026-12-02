@@ -13,7 +13,8 @@ export const menuBoxStyle = (isMobile) => (isMobile
   : { borderRadius: RADIUS.panel, boxShadow: T.panel, padding: SPACE[8] });
 
 const HANDLER_OF = { edit: "onEdit", limit: "onLimit", notes: "onNotes", export: "onExport", archive: "onArchive", unarchive: "onUnarchive" };
-const Chevron = () => <span aria-hidden="true" style={{ color: T.inkFaint, fontSize: 18, lineHeight: 1 }}>›</span>;
+// tokens-ok: o "›" da prancha é 18 com linha 1 (AJ.01), sem token de tipo para isso
+export const Chevron = () => <span aria-hidden="true" style={{ color: T.inkFaint, fontSize: 18, lineHeight: 1 }}>›</span>;
 const withChevron = (label) => <span style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[8], width: "100%" }}>{label}<Chevron /></span>;
 
 /** Nome acessível de AJ.01: "Ajustes do cartão {nome}". */
@@ -53,7 +54,7 @@ export function CardSettingsSheet({ card, archived = false, isMobile = false, an
             onClick={() => { handlers[HANDLER_OF[item.id]]?.(); onClose?.(); }}
             style={{
               ...TYPE.rowText, display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[8], width: "100%",
-              minHeight: 52, boxSizing: "border-box", padding: `0 ${SPACE[4]}px`, background: "transparent", border: "none",
+              minHeight: 53, boxSizing: "border-box", padding: `0 ${SPACE[4]}px`, background: "transparent", border: "none",
               borderTop: `1px solid ${T.grayLight}`, color: item.tone === "danger" ? T.redDeep : T.ink, textAlign: "left", cursor: "pointer",
               touchAction: "manipulation", minWidth: TOUCH_TARGET, // tokens-ok: alvo mínimo de toque
             }}>

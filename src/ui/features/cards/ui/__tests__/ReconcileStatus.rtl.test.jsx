@@ -129,8 +129,14 @@ describe("ReconcileStatus: conferida (N65)", () => {
     expect(setup({ invoice: "closed", rec: "ok", archived: true }).container).toBeEmptyDOMElement();
   });
 
-  it("no celular o selo é alvo de 44", () => {
+  it("no celular o selo mede 28 visíveis e tem alvo de 44 (8 de área de toque em cima e embaixo, sem mexer no layout)", () => {
     setup({ invoice: "closed", rec: "ok", isMobile: true });
-    expect(screen.getByRole("button", { name: /Conferir novamente/ })).toHaveStyle({ minHeight: "44px" });
+    const seal = screen.getByRole("button", { name: /Conferir novamente/ });
+    expect(seal).toHaveStyle({ minHeight: "28px", paddingTop: "8px", paddingBottom: "8px", marginTop: "-8px", marginBottom: "-8px" });
+  });
+
+  it("no computador o selo mede 28 e não ganha área extra", () => {
+    setup({ invoice: "closed", rec: "ok" });
+    expect(screen.getByRole("button", { name: /Conferir novamente/ })).toHaveStyle({ minHeight: "28px", paddingTop: "0px", marginTop: "0px" });
   });
 });

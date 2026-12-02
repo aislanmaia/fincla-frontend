@@ -38,10 +38,10 @@ describe("CardSettingsSheet no celular (AJ.01)", () => {
     expect(screen.getByRole("button", { name: /Editar cartão/ })).toHaveStyle({ color: T.ink });
   });
 
-  it("linhas de 52 com borda superior de 1 (prancha)", () => {
+  it("linhas de 52 MAIS a borda superior de 1 (53 no total, como o .mi da prancha)", () => {
     setup();
     const row = screen.getByRole("button", { name: /Editar cartão/ });
-    expect(row).toHaveStyle({ minHeight: "52px", borderTop: `1px solid ${T.grayLight}` });
+    expect(row).toHaveStyle({ minHeight: "53px", borderTop: `1px solid ${T.grayLight}` });
   });
 
   it.each([

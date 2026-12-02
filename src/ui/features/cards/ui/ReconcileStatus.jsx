@@ -23,7 +23,9 @@ export function ReconcileStatus({ invoice, lastReconciliation = null, canReconci
   });
   const { notice, conferir, seal } = actions;
   if (!notice && !conferir && !seal) return null;
-  const target = isMobile ? TOUCH_TARGET : 0;
+  // Selo e "Ver diferença": 28 visíveis; no celular o alvo chega a 44 com 8 de área de toque em cima e embaixo,
+  // compensada por margem negativa para o layout não crescer (FC.05b: "mín. 28 visível, alvo 44").
+  const touch = isMobile ? { padding: `${SPACE[8]}px 0`, margin: `-${SPACE[8]}px 0` } : { padding: 0, margin: 0 };
   const month = monthName(invoice.month);
 
   return (
@@ -31,7 +33,7 @@ export function ReconcileStatus({ invoice, lastReconciliation = null, canReconci
       {notice ? (
         <div data-testid="reconcile-notice" style={{ ...TYPE.support, display: "flex", alignItems: "center", gap: SPACE[10], padding: `${SPACE[10]}px ${SPACE[12]}px`, borderRadius: RADIUS.chip, background: T.blueLight, color: T.blueDeep }}>
           <ArrowLeftRight size={13} aria-hidden="true" style={{ flexShrink: 0 }} />
-          <span><span style={{ fontWeight: 600 }}>A fatura fechou.</span> Confira com a fatura do banco antes de pagar.</span>
+          <span><span style={{ ...TYPE.chipValue }}>A fatura fechou.</span> Confira com a fatura do banco antes de pagar.</span>
         </div>
       ) : null}
       {conferir?.kind === "link" ? (
@@ -42,14 +44,14 @@ export function ReconcileStatus({ invoice, lastReconciliation = null, canReconci
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: `${SPACE[2]}px ${SPACE[8]}px` }}>
           {seal.clickable ? (
             <button type="button" aria-label={`Conferir novamente a fatura de ${month}`} onClick={onReconcile} data-seal={seal.kind}
-              style={{ ...reset, ...TYPE.chipValue, color: TONE_COLOR[seal.tone], minHeight: Math.max(28, target) }}>
+              style={{ ...reset, ...TYPE.chipValue, color: TONE_COLOR[seal.tone], minHeight: 28, boxSizing: "content-box", ...touch }}>
               {seal.text}
             </button>
           ) : (
             <span data-seal={seal.kind} style={{ ...TYPE.chipValue, color: TONE_COLOR[seal.tone] }}>{seal.text}</span>
           )}
           {seal.actionLabel ? (
-            <button type="button" onClick={onSeeDifference} style={{ ...reset, ...TYPE.link, color: T.blue, minHeight: Math.max(28, target) }}>{seal.actionLabel}</button>
+            <button type="button" onClick={onSeeDifference} style={{ ...reset, ...TYPE.link, color: T.blue, minHeight: 28, boxSizing: "content-box", ...touch }}>{seal.actionLabel}</button>
           ) : null}
         </div>
       ) : null}
