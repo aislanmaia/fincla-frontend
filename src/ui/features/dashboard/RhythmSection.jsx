@@ -9,7 +9,7 @@ import { RhythmTooltipV4 } from "../moodV4";
 import { T } from "../../tokens";
 import { UNKNOWN_MONEY } from "../../money/useBaseCurrencyMoney.js";
 import { G, MONEY } from "../../typography";
-import { CHART, DOT_R, expectedByIncome, fmtAxisBR, planRhythmChart, planXTicks } from "./rhythmChartLayout.js";
+import { ARROW_HALF, CHART, DOT_R, expectedByIncome, fmtAxisBR, planRhythmChart, planXTicks } from "./rhythmChartLayout.js";
 import { ConversionReceipt, SideBySide } from "./MoneyBits.jsx";
 import { fmtAbs as fmtAbsIn } from "../../formatters.js";
 import { daysInclusive, parseLocalYmd } from "./dashboardDateRange.js";
@@ -59,10 +59,9 @@ function RhythmLabels({ plan, width, height, tone, spentText, expectedText }) {
   const { box: sb, arrow } = spent;
   const arrowPath = (() => {
     const t = arrow.tip;
-    const b = arrow.base;
-    if (arrow.side === "left") return `M${t.x},${t.y} L${b.x + 1},${b.y - 5} L${b.x + 1},${b.y + 5} Z`;
-    if (arrow.side === "right") return `M${t.x},${t.y} L${b.x - 1},${b.y - 5} L${b.x - 1},${b.y + 5} Z`;
-    return `M${t.x},${t.y} L${b.x - 5},${b.y} L${b.x + 5},${b.y} Z`;
+    const r = arrow.root;
+    if (arrow.side === "left" || arrow.side === "right") return `M${t.x},${t.y} L${r.x},${r.y - ARROW_HALF} L${r.x},${r.y + ARROW_HALF} Z`;
+    return `M${t.x},${t.y} L${r.x - ARROW_HALF},${r.y} L${r.x + ARROW_HALF},${r.y} Z`;
   })();
   return (
     <svg width={width} height={height} style={{ position: "absolute", left: 0, top: 0, pointerEvents: "none" }} aria-hidden="true">
@@ -77,8 +76,8 @@ function RhythmLabels({ plan, width, height, tone, spentText, expectedText }) {
       ) : null}
       <circle cx={fmtDot(spent.dot.x)} cy={fmtDot(spent.dot.y)} r={DOT_R - 0.5} fill={tone.line} stroke="#fff" strokeWidth={1.5} data-testid="rhythm-dot-spent" />
       <g data-testid="rhythm-label-spent" data-placement={spent.placement} data-x={fmtDot(sb.x)} data-y={fmtDot(sb.y)} data-fill={tone.balloon}>
+        <path d={arrowPath} fill={tone.balloon} data-testid="rhythm-arrow-spent" />
         <rect x={sb.x} y={sb.y} width={sb.w} height={sb.h} rx={sb.h / 2} fill={tone.balloon} />
-        <path d={arrowPath} fill={tone.balloon} />
         <text x={sb.x + sb.w / 2} y={sb.y + sb.h / 2 + 4} textAnchor="middle" style={{ ...MONEY, fontSize: 11, fontWeight: 700 }} fill="#fff">{spentText}</text>
       </g>
     </svg>
