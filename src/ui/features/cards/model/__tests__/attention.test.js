@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
-import { toInvoice } from "../invoiceStatus.js";
+import { toInvoice as realToInvoice } from "../invoiceStatus.js";
+const toInvoice = (raw, currency) => realToInvoice(raw, currency, { today: "2026-11-27" });
 import { buildAttention, attentionView } from "../attention.js";
 
 const TODAY = "2026-11-27";
@@ -7,14 +8,14 @@ const inv = (o) => toInvoice({ year: 2026, month: 11, status: "open", is_overdue
 
 const loja = {
   card: { id: 2, description: "Loja", currency: "BRL", credit_limit: 1000, used_limit: 1078.47 },
-  focus: inv({ status: "closed", is_overdue: true, due_date: "2026-11-17", total_amount: "315.76" }),
+  focus: inv({ status: "open", closing_date: "2026-11-10", is_overdue: true, due_date: "2026-11-17", total_amount: "315.76" }),
   overdue: [{ month: "2026-11", due_date: "2026-11-17", amount: { amount: 315.76, currency: "BRL" }, days_overdue: 10 }],
   usage: { overdueCents: [31576], openCents: 52941, futureCents: 23330 },
   endingSoon: [{ description: "Tênis Nike", monthly_amount: 233.3, total_installments: 2, remaining_installments: 2, last_installment_month: "2027-01" }],
 };
 const travel = {
   card: { id: 3, description: "Travel", currency: "BRL", credit_limit: null, used_limit: 100 },
-  focus: inv({ status: "closed", due_date: "2026-12-02", total_amount: "1165.18" }), overdue: [], endingSoon: [],
+  focus: inv({ status: "open", closing_date: "2026-11-10", due_date: "2026-12-02", total_amount: "1165.18" }), overdue: [], endingSoon: [],
 };
 const principal = {
   card: { id: 1, description: "Principal", currency: "BRL", credit_limit: 8000, used_limit: 7260.87 },
@@ -61,7 +62,7 @@ describe("N43/N43a avisos", () => {
     expect(last[0].detail).toBe("parcela 10/10 · última");
   });
   it("closed invoice: only up to 7 days; due today; overdue closed is not 'due soon'; open never", () => {
-    const at = (due, extra = {}) => buildAttention([{ card: principal.card, focus: inv({ status: "closed", due_date: due, total_amount: "5.00", ...extra }), overdue: [], endingSoon: [] }], TODAY)
+    const at = (due, extra = {}) => buildAttention([{ card: principal.card, focus: inv({ status: "open", closing_date: "2026-11-10", due_date: due, total_amount: "5.00", ...extra }), overdue: [], endingSoon: [] }], TODAY)
       .filter((a) => a.text.startsWith("Fatura fechada"));
     expect(at("2026-12-04")).toHaveLength(1);
     expect(at("2026-12-05")).toHaveLength(0);

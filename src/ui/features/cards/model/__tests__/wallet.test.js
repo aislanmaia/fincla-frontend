@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { isActiveCard, walletSummary, walletOrder, showcasePageSize, showcasePage, layoutBand } from "../wallet.js";
-import { toInvoice } from "../invoiceStatus.js";
+import { toInvoice as realToInvoice } from "../invoiceStatus.js";
+const toInvoice = (raw, currency) => realToInvoice(raw, currency, { today: "2026-11-27" });
 
 const mk = (n, archived = false) => Array.from({ length: n }, (_, i) => ({ id: i + 1, public_id: `p${i + 1}`, description: `C${i + 1}`, archived_at: archived ? "2026-10-01" : null }));
 
@@ -34,8 +35,8 @@ describe("N39 carteira e arquivados", () => {
 describe("N40 ordem da carteira", () => {
   const inv = (o) => toInvoice({ year: 2026, month: 11, status: "open", due_date: "2026-12-07", total_amount: "10.00", items_count: 1, ...o }, "BRL");
   const principal = { card: { id: 1, public_id: "pub-1", description: "Principal" }, focus: inv({}) };
-  const loja = { card: { id: 2, public_id: "pub-2", description: "Loja" }, focus: inv({ status: "closed", is_overdue: true, due_date: "2026-11-17" }) };
-  const travel = { card: { id: 3, public_id: "pub-3", description: "Travel" }, focus: inv({ status: "closed", due_date: "2026-12-02" }) };
+  const loja = { card: { id: 2, public_id: "pub-2", description: "Loja" }, focus: inv({ status: "open", closing_date: "2026-11-10", is_overdue: true, due_date: "2026-11-17" }) };
+  const travel = { card: { id: 3, public_id: "pub-3", description: "Travel" }, focus: inv({ status: "open", closing_date: "2026-11-10", due_date: "2026-12-02" }) };
   const names = (l) => l.map((e) => e.card.description);
   it("the card of the URL goes first (by id or public id)", () => {
     expect(names(walletOrder([principal, loja, travel], { urlCard: "pub-3" }))[0]).toBe("Travel");
@@ -47,11 +48,11 @@ describe("N40 ordem da carteira", () => {
     expect(names(walletOrder([principal, { ...loja, focus: inv({}) }], {}))).toEqual(["Principal", "Loja"]);
   });
   it("the oldest overdue wins between two", () => {
-    const older = { card: { id: 4, description: "Velha" }, focus: inv({ status: "closed", is_overdue: true, due_date: "2026-10-01" }) };
+    const older = { card: { id: 4, description: "Velha" }, focus: inv({ status: "open", closing_date: "2026-11-10", is_overdue: true, due_date: "2026-10-01" }) };
     expect(names(walletOrder([loja, older], {}))[0]).toBe("Velha");
   });
   it("closed with the nearest due date wins between two closed", () => {
-    const later = { card: { id: 5, description: "Tarde" }, focus: inv({ status: "closed", due_date: "2026-12-20" }) };
+    const later = { card: { id: 5, description: "Tarde" }, focus: inv({ status: "open", closing_date: "2026-11-10", due_date: "2026-12-20" }) };
     expect(names(walletOrder([later, travel], {}))[0]).toBe("Travel");
   });
   it("an unknown URL card falls back to the rules; archived is never in front", () => {

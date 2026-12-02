@@ -9,6 +9,8 @@ describe("toCents", () => {
     expect(toCents({ amount: "7260.87", currency: "BRL" })).toBe(726087);
     expect(toCents(7260.87)).toBe(726087);
     expect(toCents("1638.25")).toBe(163825);
+    expect(toCents("312.40")).toBe(31240);
+    expect(toCents("2467.49")).toBe(246749);
     expect(toCents(0)).toBe(0);
     expect(toCents("0.00")).toBe(0);
     expect(toCents(-12.3)).toBe(-1230);

@@ -1,13 +1,14 @@
 import { describe, it, expect } from "vitest";
-import { toInvoice } from "../invoiceStatus.js";
+import { toInvoice as realToInvoice } from "../invoiceStatus.js";
+const toInvoice = (raw, currency) => realToInvoice(raw, currency, { today: "2026-11-27" });
 import { invoiceMenuItems, ledgerMenuItems, commitmentsMenuItems, cardSettingsItems } from "../menus.js";
 
 const TODAY = "2026-11-27";
 const raw = (o) => ({ year: 2026, month: 11, status: "open", closing_date: "2026-11-30", due_date: "2026-12-07", total_amount: "100.00", items_count: 2, ...o });
 const INV = {
   aberta: toInvoice(raw({}), "BRL"),
-  fechada: toInvoice(raw({ status: "closed", due_date: "2026-12-02" }), "BRL"),
-  vencida: toInvoice(raw({ status: "closed", is_overdue: true, days_overdue: 10, due_date: "2026-11-17" }), "BRL"),
+  fechada: toInvoice(raw({ status: "open", closing_date: "2026-11-10", due_date: "2026-12-02" }), "BRL"),
+  vencida: toInvoice(raw({ status: "open", closing_date: "2026-11-10", is_overdue: true, days_overdue: 10, due_date: "2026-11-17" }), "BRL"),
   paga: toInvoice(raw({ status: "paid", paid_date: "2026-11-07" }), "BRL"),
 };
 const ids = (sections) => sections.map((s) => s.items.map((i) => i.id));
@@ -53,7 +54,7 @@ describe("MN.01 ⋯ da aba Faturas", () => {
     expect(labels(menu("fechada", { role: "consultant" }))).toContain("Conferir com a fatura do banco");
   });
   it("closed with total <= 0 has no Marcar como paga", () => {
-    const zero = toInvoice(raw({ status: "closed", total_amount: "0.00" }), "BRL");
+    const zero = toInvoice(raw({ status: "open", closing_date: "2026-11-10", total_amount: "0.00" }), "BRL");
     expect(ids(menu("fechada", { invoice: zero }))[0]).not.toContain("mark-paid");
   });
   it("arquivado: only Exportar fatura, Ver todas as faturas and Ajustes do cartão", () => {

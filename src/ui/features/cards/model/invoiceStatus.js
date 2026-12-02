@@ -2,27 +2,35 @@ import { canReconcile } from "../../clientView/viewedAccount.js";
 import { toCents, currencyOf, fmtCents, ddmm, localDdmm, daysBetween, plural, ABSENT } from "./format.js";
 
 /**
- * Fatura normalizada (a forma que toda regra de Cartões lê). Aceita a fatura do fio (`InvoiceResponse`,
- * item de `history`, `overdue-invoices`) e a entrada de `by_invoice` ("overdue" = closed + is_overdue).
+ * Fatura normalizada (a forma que toda regra de Cartões lê). Aceita a fatura do fio (`InvoiceResponse`, item de `history`),
+ * a entrada de `by_invoice` ("overdue" = closed + is_overdue) e o item de `/overdue-invoices` (`amount`, sem `status`).
+ *
+ * O backend grava `status` "open" até pagar: o FE deriva a situação (mesmo padrão de `invoicesView.js`): paga se `paid`;
+ * vencida se `is_overdue`; fechada se `closing_date` < hoje local (`today`); senão aberta. Sem `today`, vale o `status` do fio.
  * @returns {{year:number, month:number, status:'open'|'closed'|'paid', isOverdue:boolean, daysOverdue:number|null,
  *  closingDate:string|null, dueDate:string|null, paidDate:string|null, totalCents:number|null, currency:string|null, isEmpty:boolean}}
  */
-export function toInvoice(raw, fallbackCurrency = null) {
+export function toInvoice(raw, fallbackCurrency = null, { today = null } = {}) {
   const ref = raw?.invoice ?? raw ?? {};
   let year = raw?.year ?? ref.year ?? null;
   let month = raw?.month ?? ref.month ?? null;
   if (typeof month === "string" && month.includes("-")) [year, month] = month.split("-").map(Number);
-  const overdueStatus = raw?.status === "overdue";
-  const total = raw?.total_amount ?? null;
+  // /overdue-invoices só lista vencidas e não traz status nem is_overdue.
+  const overdueItem = raw?.status === undefined && raw?.is_overdue === undefined && raw?.amount !== undefined && Number(raw?.days_overdue) > 0;
+  const isOverdue = raw?.status === "overdue" || Boolean(raw?.is_overdue) || overdueItem;
+  const total = raw?.total_amount ?? raw?.amount ?? null;
   const itemsCount = Number.isInteger(raw?.items_count) ? raw.items_count : null;
   const totalCents = toCents(total);
+  const closingDate = raw?.closing_date ?? null;
+  let status = raw?.status === "paid" ? "paid" : "open";
+  if (status !== "paid" && (isOverdue || raw?.status === "closed" || (today && closingDate && closingDate < today))) status = "closed";
   return {
     year: year == null ? null : Number(year),
     month: month == null ? null : Number(month),
-    status: overdueStatus ? "closed" : raw?.status ?? "open",
-    isOverdue: overdueStatus || Boolean(raw?.is_overdue),
+    status,
+    isOverdue: status === "paid" ? false : isOverdue,
     daysOverdue: Number.isFinite(raw?.days_overdue) ? raw.days_overdue : null,
-    closingDate: raw?.closing_date ?? null,
+    closingDate,
     dueDate: raw?.due_date ?? null,
     paidDate: raw?.paid_date ?? null,
     totalCents,

@@ -1,18 +1,19 @@
 import { describe, it, expect } from "vitest";
-import { toInvoice } from "../invoiceStatus.js";
+import { toInvoice as realToInvoice } from "../invoiceStatus.js";
+const toInvoice = (raw, currency) => realToInvoice(raw, currency, { today: "2026-11-27" });
 import { focusInvoice, payableUntil, laterInvoices, payBar, nextDue, committedInstallments } from "../payable.js";
 
 const inv = (o, cur = "BRL") => toInvoice({ year: 2026, month: 11, status: "open", is_overdue: false, closing_date: "2026-11-30", due_date: "2026-12-07", total_amount: "1.00", items_count: 3, ...o }, cur);
 
 const principalNov = inv({ total_amount: "1638.25" });
-const lojaNov = inv({ status: "closed", is_overdue: true, days_overdue: 10, closing_date: "2026-11-10", due_date: "2026-11-17", total_amount: "315.76" });
+const lojaNov = inv({ status: "open", closing_date: "2026-11-10", is_overdue: true, days_overdue: 10, closing_date: "2026-11-10", due_date: "2026-11-17", total_amount: "315.76" });
 const lojaDez = inv({ month: 12, closing_date: "2026-12-10", due_date: "2026-12-17", total_amount: "529.41" });
-const travelNov = inv({ status: "closed", closing_date: "2026-11-10", due_date: "2026-12-02", total_amount: "1165.18" });
+const travelNov = inv({ status: "open", closing_date: "2026-11-10", closing_date: "2026-11-10", due_date: "2026-12-02", total_amount: "1165.18" });
 
 const principal = { card: { id: 1, description: "Principal", currency: "BRL", color: "#2563EB" }, focus: principalNov, overdue: [], unpaid: [principalNov] };
 const loja = { card: { id: 2, description: "Loja", currency: "BRL", color: "#D97706" }, focus: lojaNov, overdue: [lojaNov], unpaid: [lojaNov, lojaDez] };
 const travel = { card: { id: 3, description: "Travel", currency: "BRL", color: "#0F766E" }, focus: travelNov, overdue: [], unpaid: [travelNov] };
-const archived = { card: { id: 4, description: "Velho", currency: "BRL", archived_at: "2026-10-01" }, focus: inv({ status: "closed", is_overdue: true, due_date: "2026-10-01", total_amount: "999.00" }), overdue: [inv({ status: "closed", is_overdue: true, due_date: "2026-10-01", total_amount: "999.00" })], unpaid: [] };
+const archived = { card: { id: 4, description: "Velho", currency: "BRL", archived_at: "2026-10-01" }, focus: inv({ status: "open", closing_date: "2026-11-10", is_overdue: true, due_date: "2026-10-01", total_amount: "999.00" }), overdue: [inv({ status: "open", closing_date: "2026-11-10", is_overdue: true, due_date: "2026-10-01", total_amount: "999.00" })], unpaid: [] };
 const all = [principal, loja, travel, archived];
 
 describe("N10 fatura em foco", () => {
@@ -24,9 +25,9 @@ describe("N10 fatura em foco", () => {
     expect(focusInvoice(null)).toBeNull();
   });
   it("overdue beats an older closed invoice; the oldest overdue wins; closed beats open", () => {
-    const o1 = inv({ month: 9, status: "closed", is_overdue: true, due_date: "2026-10-07" });
-    const o2 = inv({ month: 10, status: "closed", is_overdue: true, due_date: "2026-11-07" });
-    const c = inv({ month: 8, status: "closed", due_date: "2026-12-05" });
+    const o1 = inv({ month: 9, status: "open", closing_date: "2026-11-10", is_overdue: true, due_date: "2026-10-07" });
+    const o2 = inv({ month: 10, status: "open", closing_date: "2026-11-10", is_overdue: true, due_date: "2026-11-07" });
+    const c = inv({ month: 8, status: "open", closing_date: "2026-11-10", due_date: "2026-12-05" });
     expect(focusInvoice([c, o2, o1, principalNov])).toBe(o1);
     expect(focusInvoice([principalNov, c])).toBe(c);
   });
@@ -51,8 +52,8 @@ describe("N11 a pagar até", () => {
     expect(payableUntil([travel]).label).toBe("A pagar até 02/12 · 1 fatura");
   });
   it("a card with 2 overdue invoices counts 2 (and the focus that is also overdue is not doubled)", () => {
-    const o1 = inv({ month: 9, status: "closed", is_overdue: true, due_date: "2026-10-07", total_amount: "10.00" });
-    const o2 = inv({ month: 10, status: "closed", is_overdue: true, due_date: "2026-11-07", total_amount: "20.00" });
+    const o1 = inv({ month: 9, status: "open", closing_date: "2026-11-10", is_overdue: true, due_date: "2026-10-07", total_amount: "10.00" });
+    const o2 = inv({ month: 10, status: "open", closing_date: "2026-11-10", is_overdue: true, due_date: "2026-11-07", total_amount: "20.00" });
     const c = { card: { id: 9, description: "X", currency: "BRL" }, focus: o1, overdue: [o1, o2], unpaid: [o1, o2] };
     const r = payableUntil([c]);
     expect(r.count).toBe(2);
@@ -71,7 +72,7 @@ describe("N11 a pagar até", () => {
     expect(payableUntil([{ ...principal, focus: null }])).toBeNull();
   });
   it("two currencies are never added", () => {
-    const usd = { card: { id: 7, description: "Travel US", currency: "USD" }, focus: inv({ status: "closed", due_date: "2026-12-03", total_amount: "312.40" }, "USD"), overdue: [], unpaid: [] };
+    const usd = { card: { id: 7, description: "Travel US", currency: "USD" }, focus: inv({ status: "open", closing_date: "2026-11-10", due_date: "2026-12-03", total_amount: "312.40" }, "USD"), overdue: [], unpaid: [] };
     expect(payableUntil([loja, usd]).totalText).toBe("R$ 315,76 + US$ 312,40");
   });
 });
@@ -113,7 +114,7 @@ describe("N13 barra dividida", () => {
     expect(bar.segments[1].color).toBe("#0F766E");
   });
   it("two currencies: one bar per currency (T115), base first", () => {
-    const usd = { card: { id: 7, description: "US", currency: "USD" }, focus: inv({ status: "closed", due_date: "2026-12-03", total_amount: "312.40" }, "USD"), overdue: [], unpaid: [] };
+    const usd = { card: { id: 7, description: "US", currency: "USD" }, focus: inv({ status: "open", closing_date: "2026-11-10", due_date: "2026-12-03", total_amount: "312.40" }, "USD"), overdue: [], unpaid: [] };
     const bars = payBar(payableUntil([usd, loja, travel]), { base: "BRL" });
     expect(bars.map((b) => b.currency)).toEqual(["BRL", "USD"]);
     expect(bars[1].segments).toHaveLength(1);
@@ -138,7 +139,7 @@ describe("N14 próximo vencimento", () => {
     expect(nextDue([{ ...loja, unpaid: [lojaNov] }], TODAY)).toEqual({ status: "none", text: "Nenhum vencimento a caminho" });
   });
   it("tie on the same day", () => {
-    const twin = { card: { id: 8, description: "Gêmeo", currency: "BRL" }, focus: null, overdue: [], unpaid: [inv({ status: "closed", due_date: "2026-12-02", total_amount: "10.00" })] };
+    const twin = { card: { id: 8, description: "Gêmeo", currency: "BRL" }, focus: null, overdue: [], unpaid: [inv({ status: "open", closing_date: "2026-11-10", due_date: "2026-12-02", total_amount: "10.00" })] };
     expect(nextDue([travel, twin], TODAY).text).toBe("02/12 · Travel R$ 1.165,18 · +1 cartão no mesmo dia");
   });
   it("zero total and archived are skipped; nothing at all", () => {

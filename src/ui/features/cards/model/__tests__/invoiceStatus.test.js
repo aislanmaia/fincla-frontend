@@ -1,14 +1,15 @@
 import { describe, it, expect } from "vitest";
 import {
-  toInvoice, invoiceSituation, cycleBar, cycleMarkers, cycleText, markPaidAvailability, reconciliationState,
+  toInvoice as realToInvoice, invoiceSituation, cycleBar, cycleMarkers, cycleText, markPaidAvailability, reconciliationState,
   canConferir, showCloseNotice, invoiceActions,
 } from "../invoiceStatus.js";
 
 const TODAY = "2026-11-27"; // data da massa
+const toInvoice = (raw, currency) => realToInvoice(raw, currency, { today: TODAY });
 const raw = (o) => ({ year: 2026, month: 11, status: "open", is_overdue: false, days_overdue: 0, closing_date: "2026-11-30", due_date: "2026-12-07", paid_date: null, total_amount: "1638.25", items_count: 9, ...o });
 const principalNov = toInvoice(raw({}), "BRL");
-const travelNov = toInvoice(raw({ status: "closed", closing_date: "2026-11-10", due_date: "2026-12-02", total_amount: "1165.18" }), "BRL");
-const lojaNov = toInvoice(raw({ status: "closed", is_overdue: true, days_overdue: 10, closing_date: "2026-11-10", due_date: "2026-11-17", total_amount: "315.76" }), "BRL");
+const travelNov = toInvoice(raw({ status: "open", closing_date: "2026-11-10", closing_date: "2026-11-10", due_date: "2026-12-02", total_amount: "1165.18" }), "BRL");
+const lojaNov = toInvoice(raw({ status: "open", closing_date: "2026-11-10", is_overdue: true, days_overdue: 10, closing_date: "2026-11-10", due_date: "2026-11-17", total_amount: "315.76" }), "BRL");
 const principalOut = toInvoice(raw({ month: 10, status: "paid", closing_date: "2026-10-30", due_date: "2026-11-07", paid_date: "2026-11-07", total_amount: "1164.30" }), "BRL");
 
 describe("toInvoice", () => {
@@ -27,6 +28,38 @@ describe("toInvoice", () => {
   });
 });
 
+describe("situação derivada (o backend grava status 'open' até pagar)", () => {
+  const real = (o) => realToInvoice(raw(o), "BRL", { today: TODAY });
+  it("paid / vencida (is_overdue) / fechada (closing_date < hoje) / aberta", () => {
+    expect(real({ status: "paid", paid_date: "2026-11-07" }).status).toBe("paid");
+    expect(real({ status: "open", is_overdue: true, closing_date: "2026-11-10", due_date: "2026-11-17" })).toMatchObject({ status: "closed", isOverdue: true });
+    expect(real({ status: "open", closing_date: "2026-11-10" })).toMatchObject({ status: "closed", isOverdue: false });
+    expect(real({ status: "open", closing_date: "2026-11-27" }).status).toBe("open");
+    expect(real({ status: "open", closing_date: "2026-11-30" }).status).toBe("open");
+  });
+  it("closing date after today stays open; without today the wire status is kept", () => {
+    expect(realToInvoice(raw({ status: "open", closing_date: "2026-11-10" }), "BRL").status).toBe("open");
+    expect(realToInvoice(raw({ status: "closed" }), "BRL").status).toBe("closed");
+  });
+  it("is_overdue wins even with a future closing date missing", () => {
+    expect(real({ status: "open", is_overdue: true, closing_date: null })).toMatchObject({ status: "closed", isOverdue: true });
+  });
+  it("labels come out right from the real format", () => {
+    expect(invoiceSituation(real({ status: "open", closing_date: "2026-11-10", due_date: "2026-12-02" }), TODAY).label).toBe("Fechada · vence em 5 dias");
+    expect(invoiceSituation(real({ status: "open", is_overdue: true, days_overdue: 10, closing_date: "2026-11-10", due_date: "2026-11-17" }), TODAY).label).toBe("Vencida há 10 dias");
+  });
+});
+
+describe("toInvoice com o formato de /overdue-invoices", () => {
+  const item = { credit_card_id: 2, card_name: "Loja", invoice_id: 9, month: "2026-11", due_date: "2026-11-17", amount: { amount: 315.76, currency: "BRL" }, days_overdue: 10 };
+  it("amount is the total; no status means overdue (the endpoint only lists overdue ones)", () => {
+    expect(realToInvoice(item, null, { today: TODAY })).toMatchObject({ year: 2026, month: 11, status: "closed", isOverdue: true, daysOverdue: 10, totalCents: 31576, currency: "BRL", dueDate: "2026-11-17" });
+  });
+  it("amount null stays unknown", () => {
+    expect(realToInvoice({ ...item, amount: null }, "BRL", { today: TODAY }).totalCents).toBeNull();
+  });
+});
+
 describe("N16 situação", () => {
   it("massa", () => {
     expect(invoiceSituation(principalNov, TODAY)).toMatchObject({ kind: "open", label: "Aberta · fecha em 3 dias" });
@@ -37,24 +70,24 @@ describe("N16 situação", () => {
     expect(invoiceSituation(principalOut, TODAY)).toMatchObject({ kind: "paid", label: "Paga", paidLabel: "paga em 07/11" });
   });
   it("singular and zero", () => {
-    expect(invoiceSituation(toInvoice(raw({ status: "closed", is_overdue: true, days_overdue: 1 }), "BRL"), TODAY).label).toBe("Vencida há 1 dia");
-    expect(invoiceSituation(toInvoice(raw({ status: "closed", due_date: "2026-11-28" }), "BRL"), TODAY).label).toBe("Fechada · vence em 1 dia");
-    expect(invoiceSituation(toInvoice(raw({ status: "closed", due_date: "2026-11-27" }), "BRL"), TODAY).label).toBe("Fechada · vence hoje");
+    expect(invoiceSituation(toInvoice(raw({ status: "open", closing_date: "2026-11-10", is_overdue: true, days_overdue: 1 }), "BRL"), TODAY).label).toBe("Vencida há 1 dia");
+    expect(invoiceSituation(toInvoice(raw({ status: "open", closing_date: "2026-11-10", due_date: "2026-11-28" }), "BRL"), TODAY).label).toBe("Fechada · vence em 1 dia");
+    expect(invoiceSituation(toInvoice(raw({ status: "open", closing_date: "2026-11-10", due_date: "2026-11-27" }), "BRL"), TODAY).label).toBe("Fechada · vence hoje");
     expect(invoiceSituation(toInvoice(raw({ closing_date: "2026-11-28" }), "BRL"), TODAY).label).toBe("Aberta · fecha em 1 dia");
     expect(invoiceSituation(toInvoice(raw({ closing_date: "2026-11-27" }), "BRL"), TODAY).label).toBe("Aberta · fecha hoje");
   });
   it("overdue days come from the BE, not from the dates", () => {
-    expect(invoiceSituation(toInvoice(raw({ status: "closed", is_overdue: true, days_overdue: 4, due_date: "2026-11-17" }), "BRL"), TODAY).label).toBe("Vencida há 4 dias");
+    expect(invoiceSituation(toInvoice(raw({ status: "open", closing_date: "2026-11-10", is_overdue: true, days_overdue: 4, due_date: "2026-11-17" }), "BRL"), TODAY).label).toBe("Vencida há 4 dias");
   });
   it("open without any item", () => {
     expect(invoiceSituation(toInvoice(raw({ items_count: 0, total_amount: "0.00" }), "BRL"), TODAY)).toMatchObject({ kind: "empty", label: "Sem compras neste ciclo" });
   });
   it("closed with total <= 0 is 'Sem valor a pagar'", () => {
-    expect(invoiceSituation(toInvoice(raw({ status: "closed", total_amount: "0.00" }), "BRL"), TODAY)).toMatchObject({ kind: "no-value", label: "Sem valor a pagar" });
-    expect(invoiceSituation(toInvoice(raw({ status: "closed", total_amount: "-5.00" }), "BRL"), TODAY).label).toBe("Sem valor a pagar");
+    expect(invoiceSituation(toInvoice(raw({ status: "open", closing_date: "2026-11-10", total_amount: "0.00" }), "BRL"), TODAY)).toMatchObject({ kind: "no-value", label: "Sem valor a pagar" });
+    expect(invoiceSituation(toInvoice(raw({ status: "open", closing_date: "2026-11-10", total_amount: "-5.00" }), "BRL"), TODAY).label).toBe("Sem valor a pagar");
   });
   it("closed with unknown total keeps the date label (null is not <= 0)", () => {
-    expect(invoiceSituation(toInvoice(raw({ status: "closed", total_amount: null }), "BRL"), TODAY).label).toBe("Fechada · vence em 10 dias");
+    expect(invoiceSituation(toInvoice(raw({ status: "open", closing_date: "2026-11-10", total_amount: null }), "BRL"), TODAY).label).toBe("Fechada · vence em 10 dias");
   });
   it("open without a closing date is just 'Aberta'", () => {
     expect(invoiceSituation(toInvoice(raw({ closing_date: null }), "BRL"), TODAY).label).toBe("Aberta");
@@ -100,7 +133,7 @@ describe("N19 marcar como paga", () => {
     expect(markPaidAvailability(principalOut, {})).toEqual({ available: false, hint: "Paga em 07/11" });
   });
   it("closed with total <= 0 has no button; archived never", () => {
-    expect(markPaidAvailability(toInvoice(raw({ status: "closed", total_amount: "0.00" }), "BRL")).available).toBe(false);
+    expect(markPaidAvailability(toInvoice(raw({ status: "open", closing_date: "2026-11-10", total_amount: "0.00" }), "BRL")).available).toBe(false);
     expect(markPaidAvailability(lojaNov, { archived: true }).available).toBe(false);
   });
 });
@@ -124,6 +157,12 @@ describe("N65 situação da conferência", () => {
   });
 });
 
+describe("canConferir com papel ausente ou desconhecido", () => {
+  it("undefined, null, viewer and empty are never allowed", () => {
+    for (const role of [undefined, null, "viewer", ""]) expect(canConferir({ role })).toBe(false);
+  });
+});
+
 describe("N66 aviso 'A fatura fechou'", () => {
   const nunca = { kind: "nunca" };
   const base = { invoice: lojaNov, rec: nunca, role: "owner", hasBulkImport: true, archived: false };
@@ -139,7 +178,7 @@ describe("N66 aviso 'A fatura fechou'", () => {
     expect(showCloseNotice({ ...base, role: "member" })).toBe(false);
     expect(showCloseNotice({ ...base, hasBulkImport: false })).toBe(false);
     expect(showCloseNotice({ ...base, archived: true })).toBe(false);
-    expect(showCloseNotice({ ...base, invoice: toInvoice(raw({ status: "closed", total_amount: "0.00" }), "BRL") })).toBe(false);
+    expect(showCloseNotice({ ...base, invoice: toInvoice(raw({ status: "open", closing_date: "2026-11-10", total_amount: "0.00" }), "BRL") })).toBe(false);
   });
   it("canConferir = role + plan feature", () => {
     expect(canConferir({ role: "owner", hasBulkImport: true })).toBe(true);
@@ -247,7 +286,7 @@ describe("N20 ações da fatura (dentro, computador)", () => {
     expect(run("vencida", "nunca", "owner").unarchive).toBe(false);
   });
   it("closed with total <= 0: no notice and no 'Marcar como paga'", () => {
-    const a = invoiceActions({ invoice: toInvoice(raw({ status: "closed", total_amount: "0.00" }), "BRL"), today: TODAY, role: "owner" });
+    const a = invoiceActions({ invoice: toInvoice(raw({ status: "open", closing_date: "2026-11-10", total_amount: "0.00" }), "BRL"), today: TODAY, role: "owner" });
     expect(a).toMatchObject({ notice: false, conferir: null, markPaid: false });
   });
 });
