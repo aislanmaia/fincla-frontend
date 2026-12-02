@@ -179,4 +179,11 @@ describe("SideDrawer — ✕ de 44 (T93) e foco", () => {
     expect(trigger).toHaveFocus();
     vi.useRealTimers();
   });
+  it("closeSize={44} vale no ✕ do casco `panel` (alvo mínimo 44×44); sem a prop o ✕ não tem mínimo", () => {
+    const { unmount } = render(<SideDrawer title="Nova" appearance="panel" closeSize={44} onClose={() => {}}>x</SideDrawer>);
+    expect([closeBtn().style.minWidth, closeBtn().style.minHeight]).toEqual(["44px", "44px"]);
+    unmount();
+    render(<SideDrawer title="Nova" appearance="panel" onClose={() => {}}>x</SideDrawer>);
+    expect([closeBtn().style.minWidth, closeBtn().style.minHeight]).toEqual(["", ""]);
+  });
 });

@@ -1,15 +1,22 @@
 // @vitest-environment jsdom
 import React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { cleanup, createEvent, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { Badge, Btn, ProgBar } from "../primitives.jsx";
+import userEvent from "@testing-library/user-event";
 import { RADIUS, T } from "../../tokens";
 import { TYPE } from "../../typography";
 
 afterEach(cleanup);
 
 const css = (el) => getComputedStyle(el);
+// jsdom não tem PointerEvent: o tipo do ponteiro vai por propriedade no evento.
+const pointer = (type, el, pointerType = "mouse") => {
+  const ev = createEvent[type](el);
+  Object.defineProperty(ev, "pointerType", { value: pointerType });
+  fireEvent(el, ev);
+};
 const btn = (props = {}) => {
   render(<Btn {...props}>Ok</Btn>);
   return screen.getByRole("button", { name: "Ok" });
@@ -61,27 +68,107 @@ describe('Btn variant="secondary"', () => {
   });
 });
 
-describe("Btn: pressionado (:active) opacidade .82 em todas as variantes", () => {
+describe("Btn: pressionado (:active) opacidade .82 em todas as variantes, por eventos de ponteiro", () => {
   it.each(["dark", "secondary", "outGray", "outRed", "ghost"])("%s", (variant) => {
     const el = btn({ variant });
-    fireEvent.mouseDown(el);
+    pointer("pointerDown", el);
     expect(css(el).opacity).toBe("0.82");
-    fireEvent.mouseUp(el);
-    // Soltou sobre o botão: as variantes de hover por opacidade seguem em .82 até o mouse sair; a secondary volta a 1.
+    pointer("pointerUp", el);
+    // Soltou sobre o botão com mouse: as de hover por opacidade seguem em .82 até o mouse sair; a secondary volta a 1.
     expect(css(el).opacity).toBe(variant === "secondary" ? "1" : "0.82");
     fireEvent.mouseLeave(el);
     expect(css(el).opacity).toBe("1");
   });
-  it("soltar fora do botão (mouseleave) também solta", () => {
+  it("pointerleave solta (o React ouve pointerout/pointerover: fireEvent.pointerLeave dispara os dois)", () => {
     const el = btn({ variant: "secondary" });
-    fireEvent.mouseDown(el);
-    fireEvent.mouseLeave(el);
+    pointer("pointerDown", el);
+    fireEvent.pointerLeave(el);
+    expect(css(el).opacity).toBe("1");
+  });
+  it("pointercancel solta", () => {
+    const el = btn({ variant: "secondary" });
+    pointer("pointerDown", el);
+    pointer("pointerCancel", el);
+    expect(css(el).opacity).toBe("1");
+  });
+  it("toque: ao soltar, o hover emulado do secondary é limpo (fundo e borda voltam) e a opacidade a 1", () => {
+    const el = btn({ variant: "secondary" });
+    pointer("pointerDown", el, "touch");
+    fireEvent.mouseEnter(el); // o navegador emula o hover depois do toque
+    pointer("pointerUp", el, "touch");
+    expect(css(el).backgroundColor).toBe("rgb(255, 255, 255)");
+    expect(css(el).borderTopColor).toBe("rgb(226, 229, 234)");
+    expect(css(el).opacity).toBe("1");
+  });
+  it("toque numa variante de hover por opacidade também volta a 1 ao soltar", () => {
+    const el = btn({ variant: "dark" });
+    pointer("pointerDown", el, "touch");
+    pointer("pointerUp", el, "touch");
     expect(css(el).opacity).toBe("1");
   });
   it("desabilitado não escurece ao pressionar (fica em .48)", () => {
     const el = btn({ variant: "secondary", disabled: true });
-    fireEvent.mouseDown(el);
+    pointer("pointerDown", el);
     expect(css(el).opacity).toBe("0.48");
+  });
+  it("os handlers do chamador (ponteiro e mouse) continuam sendo chamados", () => {
+    const calls = [];
+    const el = btn({
+      variant: "secondary",
+      onPointerDown: () => calls.push("pd"), onPointerUp: () => calls.push("pu"), onPointerCancel: () => calls.push("pc"), onPointerLeave: () => calls.push("pl"),
+      onMouseDown: () => calls.push("md"), onMouseUp: () => calls.push("mu"), onFocus: () => calls.push("f"), onBlur: () => calls.push("b"),
+    });
+    pointer("pointerDown", el);
+    pointer("pointerUp", el);
+    pointer("pointerCancel", el);
+    fireEvent.pointerLeave(el);
+    fireEvent.mouseDown(el);
+    fireEvent.mouseUp(el);
+    fireEvent.focus(el);
+    fireEvent.blur(el);
+    expect(calls).toEqual(["pd", "pu", "pc", "pl", "md", "mu", "f", "b"]);
+  });
+});
+
+// O jsdom só acerta `:focus-visible` na primeira vez; o teste fixa a resposta do navegador (teclado = true, mouse = false).
+const stubFocusVisible = (value) => {
+  const original = Element.prototype.matches;
+  Element.prototype.matches = function matches(selector) {
+    return selector === ":focus-visible" ? value : original.call(this, selector);
+  };
+  return () => { Element.prototype.matches = original; };
+};
+
+describe("Btn: anel de foco só nas variantes e tamanhos novos (teclado)", () => {
+  const ring = ["2px solid #2563EB", "2px"];
+  const focusByTab = async (props) => {
+    const user = userEvent.setup();
+    const el = btn(props);
+    await user.tab();
+    return el;
+  };
+  let restore;
+  beforeEach(() => { restore = stubFocusVisible(true); });
+  afterEach(() => restore());
+  it("foco por mouse (sem :focus-visible) não desenha o anel", async () => {
+    restore();
+    restore = stubFocusVisible(false);
+    const el = await focusByTab({ variant: "secondary" });
+    expect(el.style.outline).toBe("");
+  });
+  it("secondary", async () => {
+    const el = await focusByTab({ variant: "secondary" });
+    expect([el.style.outline, el.style.outlineOffset]).toEqual(ring);
+    el.blur();
+    expect(el.style.outline).toBe("");
+  });
+  it.each(["sm", "md", "lg", "xl", "cta"])("size %s (mesmo em variante antiga)", async (size) => {
+    const el = await focusByTab({ variant: "dark", size });
+    expect([el.style.outline, el.style.outlineOffset]).toEqual(ring);
+  });
+  it("variantes antigas sem size seguem sem anel (estilo de hoje)", async () => {
+    const el = await focusByTab({ variant: "outGray" });
+    expect(el.style.outline).toBe("");
   });
 });
 

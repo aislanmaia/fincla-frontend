@@ -1,9 +1,29 @@
 import React, { useEffect, useRef } from "react";
+import { BOTTOM_BAR_HEIGHT } from "../../layouts/BottomTabBar.jsx";
 import { RADIUS, SPACE, T, TOUCH_TARGET } from "../../tokens";
 import { G, TYPE } from "../../typography";
 
 /** Quanto tempo a torrada fica. Curto demais e o desfazer não é alcançável. */
 const DEFAULT_TTL_MS = 6000;
+
+// Barra de baixo do celular (`BottomTabBar`): altura mínima 76, dos quais 14 são o piso do respiro de baixo, que cresce
+// com a área segura (`max(14px, env(...))`). O aviso fica 12 acima disso, com a mesma conta.
+/** Anel de foco da SPEC (§2 Convenções) só por teclado: 2px `T.blue`, offset 2. */
+const focusRing = (e) => {
+  let visible = true;
+  try { visible = e.currentTarget.matches(":focus-visible"); } catch { /* sem :focus-visible: mostra */ }
+  if (!visible) return;
+  e.currentTarget.style.outline = `2px solid ${T.blue}`;
+  e.currentTarget.style.outlineOffset = "2px";
+};
+const clearRing = (e) => {
+  e.currentTarget.style.outline = "";
+  e.currentTarget.style.outlineOffset = "";
+};
+
+const BAR_PAD_FLOOR = 14;
+const BAR_BODY = BOTTOM_BAR_HEIGHT - BAR_PAD_FLOOR;
+const mobileBottom = `calc(${BAR_BODY}px + max(${BAR_PAD_FLOOR}px, env(safe-area-inset-bottom, 0px)) + ${SPACE[12]}px)`;
 
 /**
  * Confirmação com desfazer para uma ação que acabou de acontecer na lista.
@@ -20,9 +40,11 @@ const DEFAULT_TTL_MS = 6000;
  * `ttlMs={null}` = SEM cronômetro (N38): o aviso fica até a próxima ação ou o fechamento; nenhum timer é criado.
  * Sem a prop vale o padrão de hoje (6 s). `variant="cards"` é o aviso de Cartões (TO.01/TO.02): "Desfazer" como link
  * `T.blueBar` com alvo 44, texto `TYPE.rowText`, `RADIUS.chip`; no celular (`isMobile`) lados 16 e 12 acima da barra
- * inferior (`bottomBarHeight`, px, já com a área segura de baixo), no computador centro embaixo. Sem a prop o visual é o de Transações.
+ * inferior (a conta é do próprio componente, igual à do `BottomTabBar`; quem usa só passa `isMobile`), no computador
+ * centro embaixo; sem animação de entrada nem de saída (§2.L/§2.M) e sem "×" (só texto + Desfazer). Aviso sem `onUndo`
+ * (ex.: "Não foi possível salvar") não mostra o botão. Sem a prop o visual é o de Transações.
  */
-export function UndoToast({ toast, onUndo, onVer, onDismiss, ttlMs = DEFAULT_TTL_MS, variant = "default", isMobile = false, bottomBarHeight = 0 }) {
+export function UndoToast({ toast, onUndo, onVer, onDismiss, ttlMs = DEFAULT_TTL_MS, variant = "default", isMobile = false }) {
   const cards = variant === "cards";
   const onDismissRef = useRef(onDismiss);
   onDismissRef.current = onDismiss;
@@ -42,11 +64,11 @@ export function UndoToast({ toast, onUndo, onVer, onDismiss, ttlMs = DEFAULT_TTL
     <div
       role="status"
       aria-live="polite"
-      className="fincla-toast"
+      className={cards ? undefined : "fincla-toast"}
       style={{
         position: "fixed",
         ...(cards && isMobile
-          ? { left: SPACE[16], right: SPACE[16], bottom: bottomBarHeight + SPACE[12] }
+          ? { left: SPACE[16], right: SPACE[16], bottom: mobileBottom }
           : {
               left: "50%",
               transform: "translateX(-50%)",
@@ -54,6 +76,7 @@ export function UndoToast({ toast, onUndo, onVer, onDismiss, ttlMs = DEFAULT_TTL
               bottom: "max(20px, env(safe-area-inset-bottom, 0px) + 20px)",
             }),
         zIndex: 60,
+        ...(cards ? { animation: "none" } : null),
         display: "flex",
         alignItems: "center",
         gap: cards ? SPACE[12] : 14,
@@ -120,9 +143,12 @@ export function UndoToast({ toast, onUndo, onVer, onDismiss, ttlMs = DEFAULT_TTL
           Ver
         </button>
       )}
+      {cards && !onUndo ? null : (
       <button
         type="button"
         onClick={onUndo}
+        onFocus={cards ? focusRing : undefined}
+        onBlur={cards ? clearRing : undefined}
         style={
           cards
             ? { ...TYPE.rowName, flexShrink: 0, minWidth: TOUCH_TARGET, minHeight: TOUCH_TARGET, padding: 0, border: "none", background: "none", color: T.blueBar, cursor: "pointer" }
@@ -142,6 +168,8 @@ export function UndoToast({ toast, onUndo, onVer, onDismiss, ttlMs = DEFAULT_TTL
       >
         Desfazer
       </button>
+      )}
+      {cards ? null : (
       <button
         type="button"
         onClick={onDismiss}
@@ -162,6 +190,7 @@ export function UndoToast({ toast, onUndo, onVer, onDismiss, ttlMs = DEFAULT_TTL
       >
         ×
       </button>
+      )}
     </div>
   );
 }
