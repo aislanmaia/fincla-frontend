@@ -157,9 +157,9 @@ describe("<UndoToast> — sem cronômetro (N38) e visual de Cartões", () => {
     expect([screen.getByRole("status").style.left, screen.getByRole("status").style.transform]).toEqual(["50%", "translateX(-50%)"]);
   });
 
-  it("celular: 12 acima da barra de baixo, calculado sozinho (62 de corpo + max(14, área segura), como o BottomTabBar)", () => {
+  it("celular: 12 acima da barra de baixo, calculado sozinho (59 + max(17, área segura) + 12; a barra é 1+6+52+max(14, área))", () => {
     const html = renderToStaticMarkup(<UndoToast toast={TOAST} variant="cards" isMobile />);
-    expect(html).toContain("bottom:calc(62px + max(14px, env(safe-area-inset-bottom, 0px)) + 12px)");
+    expect(html).toContain("bottom:calc(59px + max(17px, env(safe-area-inset-bottom, 0px)) + 12px)");
     // sem o componente precisar medir nada: não há prop de altura
     expect(UndoToast.length).toBe(1);
   });
