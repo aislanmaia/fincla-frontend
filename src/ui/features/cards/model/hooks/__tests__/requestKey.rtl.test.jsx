@@ -145,4 +145,66 @@ describe("useKeyedResource: falha atrasada", () => {
     expect(result.current).toMatchObject({ status: "loading", data: null, error: null });
   });
 });
+
+describe("useKeyedResource: revisita que perde o acesso, guarda de resposta atrasada, retry", () => {
+  const status = (n) => ({ response: { status: n } });
+  it.each([403, 404])("revisita que falha com %i: apaga a chave da memória e entra em error (nunca mantém o dado)", async (code) => {
+    let mode = "ok";
+    const load = async () => { if (mode === "fail") throw status(code); return "dado"; };
+    const first = renderHook(() => useKeyedResource({ key: requestKey("a", "o", 1), load }));
+    await waitFor(() => expect(first.result.current.status).toBe("ready"));
+    first.unmount();
+    mode = "fail";
+    const { result } = renderHook(() => useKeyedResource({ key: requestKey("a", "o", 1), load }));
+    expect(result.current).toMatchObject({ status: "ready", isRefreshing: true });
+    await waitFor(() => expect(result.current.status).toBe("error"));
+    expect(result.current).toMatchObject({ data: null, refreshError: null });
+    expect(result.current.error).toMatchObject({ status: code, forbidden: code === 403, notFound: code === 404 });
+    mode = "ok";
+    const again = renderHook(() => useKeyedResource({ key: requestKey("a", "o", 1), load }));
+    expect(again.result.current.status).toBe("loading");
+  });
+  it("revisita que falha com 500 mantém o dado (refreshError)", async () => {
+    let mode = "ok";
+    const load = async () => { if (mode === "fail") throw status(500); return "dado"; };
+    const first = renderHook(() => useKeyedResource({ key: requestKey("a", "o", 2), load }));
+    await waitFor(() => expect(first.result.current.status).toBe("ready"));
+    first.unmount();
+    mode = "fail";
+    const { result } = renderHook(() => useKeyedResource({ key: requestKey("a", "o", 2), load }));
+    await waitFor(() => expect(result.current.refreshError).not.toBeNull());
+    expect(result.current).toMatchObject({ status: "ready", data: "dado" });
+  });
+  it("a chave nova falha primeiro e a antiga responde depois: o bloco fica em error, nunca em loading eterno", async () => {
+    const a = deferred(); const b = deferred();
+    const loads = { A: () => a.promise, B: () => b.promise };
+    const { result, rerender } = renderHook(({ id }) => useKeyedResource({ key: requestKey("c", "o", id), load: loads[id] }), { initialProps: { id: "A" } });
+    await act(async () => {});
+    rerender({ id: "B" });
+    await act(async () => {});
+    await act(async () => b.reject(status(500)));
+    expect(result.current).toMatchObject({ status: "error", data: null });
+    await act(async () => a.resolve("dado-A-velho"));
+    expect(result.current).toMatchObject({ status: "error", data: null });
+    expect(result.current.error.status).toBe(500);
+  });
+  it("retry depois de refreshError mantém o dado na tela (sem esqueleto) e atualiza no lugar", async () => {
+    let mode = "ok"; let n = 0;
+    const gate = deferred();
+    const load = async () => { n += 1; if (mode === "fail") throw status(500); if (mode === "hold") return gate.promise; return "dado"; };
+    const first = renderHook(() => useKeyedResource({ key: requestKey("a", "o", 3), load }));
+    await waitFor(() => expect(first.result.current.status).toBe("ready"));
+    first.unmount();
+    mode = "fail";
+    const { result } = renderHook(() => useKeyedResource({ key: requestKey("a", "o", 3), load }));
+    await waitFor(() => expect(result.current.refreshError).not.toBeNull());
+    mode = "hold";
+    act(() => result.current.retry());
+    expect(result.current).toMatchObject({ status: "ready", data: "dado" });
+    await waitFor(() => expect(result.current.isRefreshing).toBe(true));
+    expect(result.current.status).toBe("ready");
+    await act(async () => gate.resolve("dado-novo"));
+    expect(result.current).toMatchObject({ status: "ready", data: "dado-novo", isRefreshing: false, refreshError: null });
+  });
+});
 });

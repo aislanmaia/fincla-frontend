@@ -1,3 +1,4 @@
+import { clearRequestMemory } from "../cards/model/hooks/requestKey.js";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   formatSessionApiError,
@@ -102,6 +103,8 @@ export function useSession() {
     clearCopiloto();
     // Os dados da Visão Geral (cache, formato e alturas guardados) são da pessoa que saiu.
     clearDashboardCache();
+    // As respostas em memória dos pedidos de Cartões também são de quem saiu (revisita nunca mostra o dado do anterior).
+    clearRequestMemory();
     // A escolha do cliente também: voltar a entrar nunca reabre o painel dele.
     setViewedClient(null);
     setSession({

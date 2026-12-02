@@ -2,7 +2,14 @@ import { useMemo } from "react";
 import { getInvoiceHistory } from "../../../../../api/creditCards";
 import { toCents, localToday } from "../format.js";
 import { toInvoice } from "../invoiceStatus.js";
+import { invoiceDates } from "../cardLabels.js";
 import { requestKey, useKeyedResource } from "./requestKey.js";
+
+const withCycleDates = (row, card) => {
+  if (row.closing_date && row.due_date) return row;
+  const { closingDate, dueDate } = invoiceDates(card, { year: row.year, month: row.month });
+  return { ...row, closing_date: row.closing_date ?? closingDate, due_date: row.due_date ?? dueDate };
+};
 
 /**
  * Faturas passadas do cartão (`invoices/history`, `months` ≤ 24). Cada linha vem normalizada (`toInvoice`) e leva os campos
@@ -25,7 +32,8 @@ export function useInvoiceHistory({ organizationId, card, months = 6, includeCat
       invoices: rows
         .filter((r) => r.invoice_id != null)
         .map((r) => ({
-          ...toInvoice(r, card?.currency ?? null, { today }),
+          // O backend grava "open" até pagar: o fechamento sai do ciclo do cartão (entre fechamento e vencimento = fechada).
+          ...toInvoice(withCycleDates(r, card), card?.currency ?? null, { today }),
           invoiceId: r.invoice_id,
           recurringChargesCents: toCents(r.recurring_charges_amount),
           reconciled: r.reconciled,

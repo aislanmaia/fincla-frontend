@@ -32,7 +32,8 @@ const IDLE = { status: "idle", data: null, error: null };
  * - Troca de chave sem memória: `loading` e `data: null` (nada do cartão/organização/fatura anterior aparece).
  * - Revisita (memória da chave): `ready` com o dado anterior e `isRefreshing`, sem estado de carregamento.
  * - Erro é `status: "error"` e nunca vira vazio; se a atualização de uma revisita falha, o dado anterior fica e vem `refreshError`.
- * - `retry()` refaz só este pedido; `reload()` atualiza no lugar (situação 5), sem esqueleto.
+ *   Exceção: 403/404 apagam a chave da memória e entram em `error` (quem perdeu o acesso não continua vendo o dado).
+ * - `retry()` refaz só este pedido (com dado na tela, ele fica e vem `isRefreshing`, sem esqueleto); `reload()` atualiza no lugar (situação 5).
  */
 export function useKeyedResource({ key, load, enabled = true }) {
   const [state, setState] = useState(() => ({ key: null, ...IDLE }));
@@ -50,7 +51,7 @@ export function useKeyedResource({ key, load, enabled = true }) {
     const remembered = MEMORY.get(key);
     setState((prev) => {
       if (remembered) return { key, status: "ready", data: remembered.data, error: null, isRefreshing: true, refreshError: null };
-      if (prev.key === key && prev.status === "ready" && silentTick > 0) return { ...prev, isRefreshing: true };
+      if (prev.key === key && prev.status === "ready" && prev.data != null && (silentTick > 0 || tick > 0)) return { ...prev, isRefreshing: true, refreshError: null };
       return { key, status: "loading", data: null, error: null, isRefreshing: false, refreshError: null };
     });
     let alive = true;
@@ -65,6 +66,12 @@ export function useKeyedResource({ key, load, enabled = true }) {
         (error) => {
           if (!alive || currentKey.current !== key || sequence.current !== mine) return;
           const failure = toRequestError(error);
+          // Quem perdeu o acesso (403) ou cujo recurso sumiu (404) nunca continua vendo o dado de antes.
+          if (failure.forbidden || failure.notFound) {
+            MEMORY.delete(key);
+            setState({ key, status: "error", data: null, error: failure, isRefreshing: false, refreshError: null });
+            return;
+          }
           setState((prev) => (prev.key === key && prev.status === "ready" && prev.data != null
             ? { ...prev, isRefreshing: false, refreshError: failure }
             : { key, status: "error", data: null, error: failure, isRefreshing: false, refreshError: null }));

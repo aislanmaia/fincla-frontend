@@ -60,4 +60,11 @@ describe("useAccountsForPayment (D104, N37)", () => {
     await act(async () => slow.release(ok([acc("acc-a")])));
     expect(result.current.options.map((a) => a.id)).toEqual(["acc-b"]);
   });
+
+  it("nenhuma conta serve (todas abertas depois da data): só a conta do cartão (D104), nunca lista vazia nem outra conta", async () => {
+    http = installHttp([{ match: /^\/accounts$/, reply: () => ok([acc("acc-late", { initial_date: "2026-11-20" }), acc("acc-usd", { currency: "USD" })]) }]);
+    const { result } = renderHook(() => useAccountsForPayment({ organizationId: "o-none", card: principal, paidDate: "2026-11-10" }));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.options.map((o) => o.id)).toEqual(["acc-1"]);
+  });
 });

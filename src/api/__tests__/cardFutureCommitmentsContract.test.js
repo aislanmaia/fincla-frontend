@@ -2,7 +2,7 @@
  * O contrato de `GET /credit-cards/{id}/future-commitments`, com `by_invoice` (BE-3), preso ao exemplo do backend.
  *
  * `card_future_commitments.example.json` é cópia de `fincla-api/docs/contracts/card_future_commitments.example.json`
- * (RECOPIAR: o BE-3 ainda está em correção). Aqui: o que a tela deriva do `by_invoice` (N57a/N57b/N8).
+ * (cópia byte a byte, conferida com `cmp`; o BE-3 já está no backend). Aqui: o que a tela deriva do `by_invoice` (N57a/N57b/N8).
  */
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import apiClient from "../client";

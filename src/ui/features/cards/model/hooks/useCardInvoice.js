@@ -16,7 +16,7 @@ export function useCardInvoice({ organizationId, card, year = null, month = null
   const cardId = card?.id ?? null;
   const target = current ? "current" : year && month ? `${year}-${month}` : null;
   const resource = useKeyedResource({
-    key: organizationId && cardId != null && target && enabled ? requestKey("invoice", organizationId, cardId, target, includeMetrics, includeChanges) : null,
+    key: organizationId && cardId != null && target && enabled ? requestKey("invoice", organizationId, cardId, target, current ? false : includeMetrics, current ? false : includeChanges) : null,
     load: async () => (current
       ? getCurrentCreditCardInvoice(cardId, organizationId, { emptyAsNull: true })
       : getCreditCardInvoice(cardId, year, month, organizationId, { includeMetrics, includeChanges, emptyAsNull: true })),

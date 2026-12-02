@@ -102,4 +102,17 @@ describe("useCardAlerts (N43a)", () => {
     expect(result.current.partial).toBe(true);
     expect(result.current.isEmpty).toBe(false);
   });
+
+  it("a ordem dos avisos de mesmo nível e tipo é a da carteira (a ordem de `cards`)", async () => {
+    const both = { ...overdueBody, count: 2, items: [overdueBody.items[0], { ...overdueBody.items[0], credit_card_id: 1, card_name: "Principal", invoice_id: 8 }] };
+    const names = async (cards, org) => {
+      http?.uninstall();
+      http = installHttp(routes({ overdue: ok(both) }));
+      const { result } = renderHook(() => useCardAlerts({ organizationId: org, cards, today: TODAY }));
+      await waitFor(() => expect(result.current.status).toBe("ready"));
+      return result.current.alerts.filter((a) => a.kind === "overdue").map((a) => a.cardName);
+    };
+    expect(await names([loja, principal], "o-ord1")).toEqual(["Loja", "Principal"]);
+    expect(await names([principal, loja], "o-ord2")).toEqual(["Principal", "Loja"]);
+  });
 });

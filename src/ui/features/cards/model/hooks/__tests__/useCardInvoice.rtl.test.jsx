@@ -164,4 +164,25 @@ describe("useCardInvoice", () => {
     await act(async () => slow.release(fail(500)));
     settled(result);
   });
+
+  it("troca de organização no MESMO hook com a resposta da anterior segurada: a velha nunca chega", async () => {
+    const slow = hold();
+    http = installHttp([{ match: /\/invoices\/2026\/11$/, reply: (c) => (c.params.organization_id === "o-X" ? slow.reply() : ok(invoiceWire({ total_amount: money(444) }))) }]);
+    const { result, rerender } = renderHook(({ org }) => useCardInvoice({ organizationId: org, card: principal, year: 2026, month: 11 }), { initialProps: { org: "o-X" } });
+    await waitFor(() => expect(http.calls.some((x) => x.params.organization_id === "o-X")).toBe(true));
+    rerender({ org: "o-Y" });
+    expect(result.current).toMatchObject({ status: "loading", invoice: null });
+    await waitFor(() => expect(result.current.invoice?.totalCents).toBe(44400));
+    await act(async () => slow.release(ok(invoiceWire({ total_amount: money(999) }))));
+    expect(result.current).toMatchObject({ status: "ready", isRefreshing: false });
+    expect(result.current.invoice.totalCents).toBe(44400);
+  });
+  it("atual: includeMetrics/includeChanges não entram na chave (o pedido não os leva): mudar não refaz nem pisca", async () => {
+    http = installHttp([{ match: /\/invoices\/current$/, reply: () => ok(invoiceWire()) }]);
+    const { result, rerender } = renderHook(({ m }) => useCardInvoice({ organizationId: "o-cur", card: principal, current: true, includeMetrics: m, includeChanges: m }), { initialProps: { m: false } });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    rerender({ m: true });
+    expect(result.current).toMatchObject({ status: "ready", isRefreshing: false });
+    expect(http.count(/\/invoices\/current$/)).toBe(1);
+  });
 });
