@@ -1,0 +1,103 @@
+// @vitest-environment jsdom
+import React from "react";
+import { cleanup, render, screen, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { SegmentedBar } from "../SegmentedBar.jsx";
+
+afterEach(cleanup);
+
+// Gabarito da SPEC (CP.07): Parcelas 764,07 · Assinaturas 238,10 · Plano anual 199,00.
+const PARTS = [
+  { key: "inst", label: "Parcelas", amount: "764.07", color: "#7C3AED" },
+  { key: "subs", label: "Assinaturas", amount: "238.10", color: "#14B8A6" },
+  { key: "plan", label: "Plano anual", amount: "199.00", color: "#99F6E4" },
+  { key: "other", label: "Outras compras", amount: "0", color: "#6B7280" },
+];
+const segments = (container) => [...container.querySelectorAll("[data-segment]")];
+
+describe("SegmentedBar", () => {
+  it("a parte zero some da barra e da legenda; as outras ficam na ordem recebida", () => {
+    const { container } = render(<SegmentedBar parts={PARTS} currency="BRL" />);
+    expect(segments(container).map((s) => s.dataset.segment)).toEqual(["inst", "subs", "plan"]);
+    expect(screen.queryByText("Outras compras")).toBeNull();
+  });
+
+  it("largura de cada trecho = valor (flex: valor), na mesma moeda", () => {
+    const { container } = render(<SegmentedBar parts={PARTS} currency="BRL" />);
+    expect(segments(container).map((s) => s.style.flexGrow)).toEqual(["764.07", "238.1", "199"]);
+  });
+
+  it("legenda: cor · nome · valor, na ordem, com o valor na moeda do cartão", () => {
+    render(<SegmentedBar parts={PARTS} currency="BRL" />);
+    const items = screen.getAllByRole("listitem").map((li) => li.textContent.replace(/\s/g, " "));
+    expect(items).toEqual(["Parcelas R$ 764,07", "Assinaturas R$ 238,10", "Plano anual R$ 199,00"].map((t) => t.replace(/\s/g, " ")));
+    const swatch = screen.getAllByRole("listitem")[0].querySelector("[data-swatch]");
+    expect([swatch.style.backgroundColor, swatch.style.width, swatch.style.borderRadius]).toEqual(["rgb(124, 58, 237)", "10px", "2px"]);
+  });
+
+  it("altura padrão BAR_H.split 12; `height` troca (ex.: 8 em Compromissos)", () => {
+    const { container, rerender } = render(<SegmentedBar parts={PARTS} currency="BRL" />);
+    const bar = () => container.querySelector("[data-bar]");
+    expect([bar().style.height, bar().style.borderRadius]).toEqual(["12px", "999px"]);
+    rerender(<SegmentedBar parts={PARTS} currency="BRL" height={8} />);
+    expect(bar().style.height).toBe("8px");
+  });
+
+  it("duas moedas = duas barras, cada uma com a legenda e a proporção só da sua moeda (nunca somadas)", () => {
+    const parts = [
+      { key: "a", label: "Loja", amount: "300", color: "#F59E0B", currency: "BRL" },
+      { key: "b", label: "Travel", amount: "100", color: "#3B82F6", currency: "USD" },
+      { key: "c", label: "Principal", amount: "100", color: "#8B5CF6", currency: "BRL" },
+    ];
+    const { container } = render(<SegmentedBar parts={parts} />);
+    const bars = [...container.querySelectorAll("[data-bar-currency]")];
+    expect(bars.map((b) => b.dataset.barCurrency)).toEqual(["BRL", "USD"]);
+    expect([...bars[0].querySelectorAll("[data-segment]")].map((s) => [s.dataset.segment, s.style.flexGrow])).toEqual([["a", "300"], ["c", "100"]]);
+    expect([...bars[1].querySelectorAll("[data-segment]")].map((s) => s.dataset.segment)).toEqual(["b"]);
+    const groups = screen.getAllByRole("list");
+    expect(within(groups[1]).getByText(/US\$/)).toBeInTheDocument();
+    expect(screen.queryByText(/R\$\s*500/)).toBeNull();
+  });
+
+  it("sem moeda conhecida o valor é — (nunca BRL suposto)", () => {
+    render(<SegmentedBar parts={[{ key: "a", label: "Loja", amount: "10", color: "#F59E0B" }]} />);
+    expect(screen.getByRole("listitem")).toHaveTextContent("Loja —");
+  });
+
+  it("valor ausente (null) aparece como — na legenda e não desenha trecho", () => {
+    const { container } = render(<SegmentedBar parts={[{ key: "a", label: "A", amount: null, color: "#F59E0B" }, { key: "b", label: "B", amount: "5", color: "#3B82F6" }]} currency="BRL" />);
+    expect(segments(container).map((s) => s.dataset.segment)).toEqual(["b"]);
+    expect(screen.getByText("A").parentElement).toHaveTextContent("A —");
+  });
+
+  it("tudo zero: nenhuma barra (não desenha trilho vazio enganoso)", () => {
+    const { container } = render(<SegmentedBar parts={[{ key: "a", label: "A", amount: "0", color: "#F59E0B" }]} currency="BRL" />);
+    expect(container.querySelector("[data-bar]")).toBeNull();
+  });
+
+  it("cor nula usa T.categoryNeutral", () => {
+    const { container } = render(<SegmentedBar parts={[{ key: "a", label: "A", amount: "5", color: null }]} currency="BRL" />);
+    expect(segments(container)[0].style.backgroundColor).toBe("rgb(107, 114, 128)");
+  });
+
+  it("nota da legenda (situação/data) aparece, e `danger` pinta T.redDeep", () => {
+    render(<SegmentedBar parts={[{ key: "a", label: "Loja", amount: "315.76", color: "#F59E0B", note: "vencida", noteTone: "danger" }, { key: "b", label: "Travel", amount: "1165.18", color: "#3B82F6", note: "02/12" }]} currency="BRL" />);
+    expect(screen.getByText("vencida").style.color).toBe("rgb(185, 28, 28)");
+    expect(screen.getByText("02/12").style.color).toBe("rgb(75, 85, 99)");
+  });
+
+  it("onPartPress: trecho e item da legenda são botões que devolvem a chave", async () => {
+    const onPartPress = vi.fn();
+    const { container } = render(<SegmentedBar parts={PARTS} currency="BRL" onPartPress={onPartPress} />);
+    await userEvent.click(container.querySelector("[data-segment='subs']"));
+    await userEvent.click(screen.getByRole("button", { name: /^Plano anual/ }));
+    expect(onPartPress.mock.calls.map((c) => c[0])).toEqual(["subs", "plan"]);
+  });
+
+  it("sem onPartPress não há botões", () => {
+    render(<SegmentedBar parts={PARTS} currency="BRL" />);
+    expect(screen.queryByRole("button")).toBeNull();
+  });
+});
