@@ -113,8 +113,27 @@ describe("N60/N60a quando alivia", () => {
       installments: [{ series_id: "s", installment_number: 2 + i, total_installments: 30, amount: "100.00" }],
     }));
     const l = reliefList({ byInvoice: by, series: [{ series_id: "s", description: "Sofá" }], currency: "BRL" });
-    // 26/30 sits on dez/28; the 30th is on abr/29 → relief in mai/29
+    // 26/30 sits on nov/28; the 30th is on mar/29 → relief in abr/29 (estimated)
     expect(l[0]).toMatchObject({ lastInvoice: { year: 2029, month: 3 }, reliefInvoice: { year: 2029, month: 4 } });
+  });
+  const nbWindow = (len, place) => {
+    const inv = (i) => ({ year: 2026 + Math.floor((10 + i) / 12), month: ((10 + i) % 12) + 1 });
+    const by = Array.from({ length: len }, (_, i) => ({ invoice: inv(i), status: i ? "forecast" : "open", installments: [] }));
+    for (let n = 3; n <= 10; n++) by[place(n)].installments.push({ series_id: "nb", installment_number: n, total_installments: 10, amount: "489.90" });
+    return by;
+  };
+  const nb = [{ series_id: "nb", description: "Notebook" }];
+  it("N60: 5/10 moved to ago/27 after the 10/10 (jun/27): the last ENTRY of the series rules, relief in set/27, not estimated", () => {
+    const l = reliefList({ byInvoice: nbWindow(10, (n) => (n === 5 ? 9 : n - 3)), series: nb, currency: "BRL" });
+    expect(l[0]).toMatchObject({ lastInvoice: { year: 2027, month: 8 }, reliefInvoice: { year: 2027, month: 9 }, estimated: false, amountCents: 48990 });
+  });
+  it("N60: 10/10 moved to before the 9/10: the last entry is the 9/10's, relief in jun/27", () => {
+    const l = reliefList({ byInvoice: nbWindow(8, (n) => (n === 10 ? 3 : n - 3)), series: nb, currency: "BRL" });
+    expect(l[0]).toMatchObject({ reliefInvoice: { year: 2027, month: 6 }, estimated: false });
+  });
+  it("estimated only when the last-numbered installment is not in any entry of the series", () => {
+    const l = reliefList({ byInvoice: nbWindow(8, (n) => n - 3).map((e) => ({ ...e, installments: e.installments.filter((i) => i.installment_number < 10) })), series: nb, currency: "BRL" });
+    expect(l[0]).toMatchObject({ estimated: true });
   });
   it("the last invoice sums every installment of the series in it (two moved there)", () => {
     const by = [

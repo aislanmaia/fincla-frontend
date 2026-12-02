@@ -61,11 +61,13 @@ export function reliefList({ byInvoice, series, currency = null }) {
     const parts = last.items.map((i) => toCents(i.amount));
     if (parts.some((c) => c == null)) continue;
     const cents = parts.reduce((x, c) => x + c, 0);
-    // N3: se a última parcela cai fora da janela do by_invoice, vale a fatura de n + falta.
-    const top = last.items.reduce((a, b) => (Number(b.installment_number) > Number(a.installment_number) ? b : a));
-    const total = Number(top.total_installments);
-    const beyond = Number.isFinite(total) && Number(top.installment_number) < total;
-    const lastInvoice = beyond ? lastInstallmentInvoice({ invoice: last.invoice, n: Number(top.installment_number), total }) : last.invoice;
+    // N60: vale a última ENTRADA da série. Só "fora da janela" quando a parcela de número `total` não aparece em nenhuma entrada
+    // da série: aí vale a fatura de n + falta (N3), a partir da parcela de maior número.
+    const all = byInvoice.flatMap((e) => (e.installments ?? []).filter((i) => String(i.series_id) === String(s.series_id)).map((i) => ({ i, invoice: e.invoice })));
+    const top = all.reduce((a, b) => (Number(b.i.installment_number) > Number(a.i.installment_number) ? b : a));
+    const total = Number(top.i.total_installments);
+    const beyond = Number.isFinite(total) && !all.some((x) => Number(x.i.installment_number) === total);
+    const lastInvoice = beyond ? lastInstallmentInvoice({ invoice: top.invoice, n: Number(top.i.installment_number), total }) : last.invoice;
     if (!lastInvoice) continue;
     const money = currencyOf(last.items[0].amount, currency);
     const relief = addMonths(lastInvoice, 1);

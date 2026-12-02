@@ -30,6 +30,13 @@ describe("N61 período do gráfico", () => {
     const r = paidPeriod({ choice: { from: { year: 2023, month: 1 }, to: { year: 2025, month: 6 } }, firstInvoice: { year: 2023, month: 1 }, current: cur });
     expect(r).toMatchObject({ months: 24, from: { year: 2024, month: 12 }, to: { year: 2025, month: 6 }, label: "dez/24 a jun/25" });
   });
+  it("De/Até without the current month is not computable: null (current is required)", () => {
+    expect(paidPeriod({ choice: { from: { year: 2025, month: 1 }, to: { year: 2025, month: 6 } }, firstInvoice: { year: 2024, month: 1 } })).toBeNull();
+  });
+  it("De/Até entirely beyond 24 months: empty, no inverted label", () => {
+    const r = paidPeriod({ choice: { from: { year: 2023, month: 1 }, to: { year: 2023, month: 6 } }, firstInvoice: { year: 2023, month: 1 }, current: { year: 2026, month: 11 } });
+    expect(r).toMatchObject({ empty: true, months: 24, label: null });
+  });
   it("que vêm: 3, 6, 12, 24, until the last installment, a month — never above 24", () => {
     expect(futurePeriod({ choice: 6 }).months).toBe(6);
     expect(futurePeriod({ choice: 24 }).months).toBe(24);

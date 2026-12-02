@@ -23,9 +23,11 @@ export function cycleWeeks({ cycleStart, cycleEnd, today, byWeek, invoiceCount =
   if (invoiceCount > 1 || !Array.isArray(byWeek) || !parseYmd(cycleStart) || !parseYmd(cycleEnd)) return null;
   if (byWeek.length === 0) return { empty: true, emptyText: "Nenhuma compra no ciclo.", weeks: [] };
   // Semana E moeda: valor em outra moeda nunca sobrescreve (nem soma com) o da moeda do cartão.
+  // Sem a moeda do cartão, vale a moeda do primeiro Money (cada Money mantém a sua).
+  const cur = currency ?? byWeek.map((w) => currencyOf(w.amount)).find(Boolean) ?? null;
   const byStart = new Map();
   for (const w of byWeek) {
-    if (currencyOf(w.amount, currency) !== currency) continue;
+    if (currencyOf(w.amount, cur) !== cur) continue;
     const c = toCents(w.amount);
     byStart.set(w.week_start, c == null || byStart.get(w.week_start) === null ? null : (byStart.get(w.week_start) ?? 0) + c);
   }
@@ -36,7 +38,7 @@ export function cycleWeeks({ cycleStart, cycleEnd, today, byWeek, invoiceCount =
     const end = sunday > cycleEnd ? cycleEnd : sunday;
     const inProgress = today >= start && today <= end;
     const cents = byStart.has(monday) ? byStart.get(monday) : 0;
-    weeks.push({ weekStart: monday, start, end, label: `${inProgress ? "em curso " : ""}${rangeLabel(start, end)}`, rangeLabel: rangeLabel(start, end), inProgress, cents, valueText: fmtCents(cents, currency) });
+    weeks.push({ weekStart: monday, start, end, label: `${inProgress ? "em curso " : ""}${rangeLabel(start, end)}`, rangeLabel: rangeLabel(start, end), inProgress, cents, valueText: fmtCents(cents, cur) });
   }
   const max = Math.max(0, ...weeks.map((w) => w.cents ?? 0));
   return { empty: false, weeks: weeks.map((w) => ({ ...w, heightPct: max > 0 && w.cents != null ? (w.cents / max) * 100 : 0 })) };

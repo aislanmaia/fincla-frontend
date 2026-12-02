@@ -15,11 +15,13 @@ export function paidPeriod({ choice, invoicesSinceFirst = null, firstInvoice = n
   }
   if (typeof choice === "number") return { months: choice, label: `Últimas ${choice} faturas` };
   // `history?months=N` conta para trás a partir do mês corrente: N = de `from` até o corrente (teto 24); depois filtra [from, to].
+  if (!current) return null; // sem o mês corrente a conta não existe
   let from = firstInvoice && compareInvoice(choice.from, firstInvoice) < 0 ? firstInvoice : choice.from;
-  const ref = current ?? choice.to;
+  const ref = current;
   const months = Math.min(MAX_MONTHS, monthsBetween(from, ref) + 1);
   const earliest = addMonths(ref, -(months - 1));
   if (compareInvoice(from, earliest) < 0) from = earliest; // o que de fato veio
+  if (compareInvoice(choice.to, from) < 0) return { months, from: { year: from.year, month: from.month }, to: null, empty: true, label: null };
   return { months, from: { year: from.year, month: from.month }, to: choice.to, label: `${shortMonthYear(from)} a ${shortMonthYear(choice.to)}` };
 }
 

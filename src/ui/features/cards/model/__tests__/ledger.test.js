@@ -139,6 +139,10 @@ describe("moedas diferentes (nada some, nada soma)", () => {
       expect(r.weeks.map((x) => [x.cents, x.valueText])).toEqual([[1000, "R$ 10,00"]]);
     }
   });
+  it("without the card currency each Money keeps its own (nothing zeroes out)", () => {
+    const r = cycleWeeks({ cycleStart: "2026-11-02", cycleEnd: "2026-11-08", today: "2026-11-05", byWeek: [{ week_start: "2026-11-02", amount: { amount: "10", currency: "BRL" } }] });
+    expect(r.weeks.map((x) => [x.cents, x.valueText])).toEqual([[1000, "R$ 10,00"]]);
+  });
   it("the installment group never adds two currencies", () => {
     const rows = [{ total_installments: 3, amount: "10.00", currency: "BRL" }, { total_installments: 2, amount: "5.00", currency: "USD" }];
     expect(installmentGroup({ rows, invoiceCount: 1, searching: false }).label).toBe("Parcelas desta fatura · 2 itens · R$ 10,00 + US$ 5,00");
