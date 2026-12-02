@@ -4,7 +4,7 @@
  *
  *   node scripts/check-design-tokens.mjs [--json] [--max N] [caminhos ou globs...]
  *
- * Sem caminhos: src/ui/features/dashboard/** e src/ui/pages/DashboardPage.jsx.
+ * Sem caminhos: DEFAULT_PATHS (dashboard, DashboardPage e as pastas de Cartões; pasta de Cartões que ainda não existe é pulada).
  * Analisa pela AST (@babel/parser, já instalado). Exceção por linha:
  *   // tokens-ok: <motivo>      (o motivo é obrigatório)
  * Saída 0 = dentro do limite, 1 = achados acima de --max (padrão 0), 2 = erro de uso ou de sintaxe.
@@ -14,7 +14,8 @@ import path from "node:path";
 import { pathToFileURL } from "node:url";
 import { parse } from "@babel/parser";
 
-export const DEFAULT_PATHS = ["src/ui/features/dashboard/**", "src/ui/pages/DashboardPage.jsx"];
+const CARDS_PATHS = ["cards", "cardHome", "cardDetail", "cardTransactions", "cardCommitments"].map((d) => `src/ui/features/${d}/**`);
+export const DEFAULT_PATHS = ["src/ui/features/dashboard/**", "src/ui/pages/DashboardPage.jsx", ...CARDS_PATHS];
 
 const TYPE_PROPS = new Set(["fontSize", "fontWeight", "lineHeight", "letterSpacing"]);
 const SPACE_PROP = /^(padding|margin)([A-Z]\w*)?$|^(gap|rowGap|columnGap)$/;
@@ -460,10 +461,12 @@ function parseArgs(argv) {
 export function run(argv, { cwd = process.cwd(), index } = {}) {
   const opts = parseArgs(argv);
   if (opts.error) return { code: 2, out: `${opts.error}\nuso: check-design-tokens [--json] [--max N] [caminhos ou globs...]\n` };
-  const { files, missing } = expandPaths(opts.paths.length ? opts.paths : DEFAULT_PATHS, cwd);
+  const useDefaults = !opts.paths.length;
+  const { files, missing } = expandPaths(useDefaults ? DEFAULT_PATHS : opts.paths, cwd);
   const findings = [];
   const errors = [];
-  for (const f of missing) errors.push(`${f}: caminho não encontrado`);
+  // Pasta de Cartões que ainda não existe (antes das telas) não é erro na varredura padrão; caminho pedido explicitamente é.
+  for (const f of useDefaults ? missing.filter((m) => !CARDS_PATHS.includes(m)) : missing) errors.push(`${f}: caminho não encontrado`);
   for (const f of files) {
     const rel = toPosix(path.relative(cwd, f));
     try {
