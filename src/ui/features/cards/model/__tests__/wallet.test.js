@@ -72,6 +72,13 @@ describe("N41 vitrine paginada", () => {
     expect(showcasePageSize({ areaWidth: 1724, areaHeight: 912 })).toBe(15);
     expect(showcasePageSize({ areaWidth: 2364, areaHeight: 912 })).toBe(18);
   });
+  it("gaps of the board: 24 across, 20 down", () => {
+    // 3 rows of 213.6 + 2 gaps of 20 = 680.8: 681 fits, 680 does not
+    expect(showcasePageSize({ areaWidth: 1244, areaHeight: 681 })).toBe(12);
+    expect(showcasePageSize({ areaWidth: 1244, areaHeight: 680 })).toBe(8);
+    // 3 columns of 378.7 + 2 gaps of 24 fit in 1184 (with a 20 gap it would take 4 columns)
+    expect(showcasePageSize({ areaWidth: 1184, areaHeight: 900 })).toBe(9);
+  });
   it("never fewer than 8 per page", () => {
     expect(showcasePageSize({ areaWidth: 300, areaHeight: 200 })).toBe(8);
     expect(showcasePageSize({ areaWidth: 0, areaHeight: 0 })).toBe(8);

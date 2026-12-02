@@ -43,7 +43,7 @@ export function payableUntil(cards, { base = null } = {}) {
   items.sort((a, b) => byDue(a.invoice, b.invoice) || a.cardName.localeCompare(b.cardName));
   const dues = items.map((e) => e.invoice.dueDate).filter(Boolean).sort();
   const dueDate = dues[dues.length - 1] ?? null;
-  const totals = totalsByCurrency(items.map((e) => ({ amount: e.invoice.totalCents == null ? null : e.invoice.totalCents / 100, currency: e.currency })), { base });
+  const totals = totalsByCurrency(items.map((e) => ({ amount: e.invoice.totalCents == null ? null : e.invoice.totalCents / 100, currency: e.currency, owner: e.cardId })), { base });
   return {
     items,
     dueDate,
@@ -139,12 +139,12 @@ export function committedInstallments(entries, { base = null } = {}) {
     if (!isActive(card) || !fi) continue;
     const cents = toCents(fi.amount);
     if (cents === 0) continue;
-    items.push({ amount: cents == null ? null : cents / 100, currency: card.currency ?? null, raw: fi.amount });
+    items.push({ amount: cents == null ? null : cents / 100, currency: card.currency ?? null, raw: fi.amount, owner: card.id });
     if (cents != null && fi.last_invoice && (!until || compareInvoice(fi.last_invoice, until) > 0)) until = { year: fi.last_invoice.year, month: fi.last_invoice.month };
     if (cents != null) anyPositive = true;
   }
   if (items.length === 0 || (!anyPositive && !items.some((i) => i.amount == null))) return null;
-  const totals = totalsByCurrency(items.map((i) => ({ amount: i.raw && typeof i.raw === "object" ? i.raw : i.amount, currency: i.currency })), { base });
+  const totals = totalsByCurrency(items.map((i) => ({ amount: i.raw && typeof i.raw === "object" ? i.raw : i.amount, currency: i.currency, owner: i.owner })), { base });
   const totalText = formatTotals(totals);
   return { totals, totalText, until, text: until ? `${totalText} até ${shortMonthYear(until)}` : totalText };
 }

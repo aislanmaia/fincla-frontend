@@ -36,16 +36,19 @@ export function invoiceMenuItems({ invoice, today = null, role, hasBulkImport = 
 }
 
 /** MN.02: "⋯" do Extrato. "Assistente" só no celular (no computador é o botão EX.04). */
-export function ledgerMenuItems({ isMobile = false } = {}) {
-  const items = [item("new-purchase", "Lançar compra"), item("select", "Selecionar lançamentos"), item("export-entries", "Exportar lançamentos"), item("display", "Exibição")];
-  if (isMobile) items.push(item("assistant", "Assistente"));
+export function ledgerMenuItems({ isMobile = false, archived = false } = {}) {
+  // Cartão arquivado não tem ação de mudança (§5 Moldura): sem lançar, selecionar e Assistente.
+  const items = archived
+    ? [item("export-entries", "Exportar lançamentos"), item("display", "Exibição")]
+    : [item("new-purchase", "Lançar compra"), item("select", "Selecionar lançamentos"), item("export-entries", "Exportar lançamentos"), item("display", "Exibição")];
+  if (isMobile && !archived) items.push(item("assistant", "Assistente"));
   return [{ title: null, items }, settingsSection()];
 }
 
 /** MN.03: "⋯" de Compromissos. */
-export function commitmentsMenuItems() {
+export function commitmentsMenuItems({ archived = false } = {}) {
   return [
-    { title: null, items: [item("add-subscription", "Adicionar assinatura"), item("chart-period", "Período do gráfico"), item("all-recurrences", "Ver todas as recorrências")] },
+    { title: null, items: [...(archived ? [] : [item("add-subscription", "Adicionar assinatura")]), item("chart-period", "Período do gráfico"), item("all-recurrences", "Ver todas as recorrências")] },
     settingsSection(),
   ];
 }

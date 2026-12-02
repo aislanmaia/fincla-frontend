@@ -8,19 +8,21 @@ import { toCents, currencyOf, fmtCents, ABSENT, plural } from "./format.js";
  */
 export function totalsByCurrency(items, { base = null } = {}) {
   const sums = new Map();
-  let incomplete = 0;
+  const incompleteOwners = new Set();
+  let anonymous = 0;
   for (const item of items ?? []) {
     const cents = toCents(item?.amount);
     const currency = currencyOf(item?.amount, item?.currency);
     if (cents == null || !currency) {
-      incomplete += 1;
+      // Conta cartões distintos (`owner`), não faturas; sem `owner`, cada item é um.
+      incompleteOwners.add(item?.owner ?? `anon-${anonymous++}`);
       continue;
     }
     sums.set(currency, (sums.get(currency) ?? 0) + cents);
   }
   const slices = [...sums].map(([currency, cents]) => ({ currency, cents }));
   slices.sort((a, b) => (a.currency === base ? -1 : b.currency === base ? 1 : a.currency.localeCompare(b.currency)));
-  return { slices, incomplete, empty: slices.length === 0 };
+  return { slices, incomplete: incompleteOwners.size, empty: slices.length === 0 };
 }
 
 /** "R$ 3.119,19 + US$ 312,40"; vazio → "—"; incompleto → "… · 1 cartão sem valor" (T139). */

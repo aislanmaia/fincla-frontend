@@ -38,8 +38,8 @@ export function walletOrder(entries, { urlCard = null } = {}) {
   return front ? [front, ...list.filter((e) => e !== front)] : [];
 }
 
-// Vitrine (SPEC §2.B B9 / SHOWCASE): cartão com proporção 380/220, no máximo 380 de largura, folga 20×24, legenda 44, mínimo 8 por página.
-const SHOWCASE = { maxWidth: 380, ratio: 220 / 380, gapX: 20, gapY: 24, legend: 44, minPerPage: 8 };
+// Vitrine (SPEC §2.B B9 / SHOWCASE): cartão com proporção 380/220, no máximo 380 de largura, gaps da prancha 24 (colunas) × 20 (linhas), legenda 44, mínimo 8 por página.
+const SHOWCASE = { maxWidth: 380, ratio: 220 / 380, gapX: 24, gapY: 20, legend: 44, minPerPage: 8 };
 
 /** N41: cartões por página = colunas × linhas que cabem na área medida da grade. */
 export function showcasePageSize({ areaWidth, areaHeight }) {

@@ -36,6 +36,11 @@ describe("N9 totais por moeda", () => {
     expect(formatTotals(t)).toBe("R$ 3.119,19 · 1 cartão sem valor");
     expect(formatTotals(totalsByCurrency([m(5, "BRL"), m(null, "BRL"), m(null, "USD")], {}))).toBe("R$ 5,00 · 2 cartões sem valor");
   });
+  it("'N cartões sem valor' counts distinct cards, not invoices", () => {
+    const t = totalsByCurrency([m(10, "BRL"), { amount: null, currency: "BRL", owner: 1 }, { amount: null, currency: "BRL", owner: 1 }, { amount: null, currency: "BRL", owner: 2 }], { base: "BRL" });
+    expect(t.incomplete).toBe(2);
+    expect(formatTotals(t)).toBe("R$ 10,00 · 2 cartões sem valor");
+  });
   it("a real zero is a value, not an absence", () => {
     const t = totalsByCurrency([m(0, "BRL")], {});
     expect(t.empty).toBe(false);

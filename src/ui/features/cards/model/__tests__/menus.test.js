@@ -65,6 +65,10 @@ describe("MN.01 ⋯ da aba Faturas", () => {
 });
 
 describe("MN.02 ⋯ da aba Extrato", () => {
+  it("arquivado: sem ações de mudança (só exportar e exibir)", () => {
+    expect(labels(ledgerMenuItems({ isMobile: false, archived: true }))).toEqual(["Exportar lançamentos", "Exibição", "Ajustes do cartão"]);
+    expect(labels(ledgerMenuItems({ isMobile: true, archived: true }))).toEqual(["Exportar lançamentos", "Exibição", "Ajustes do cartão"]);
+  });
   it("computador: sem Assistente", () => {
     const m = ledgerMenuItems({ isMobile: false });
     expect(labels(m)).toEqual(["Lançar compra", "Selecionar lançamentos", "Exportar lançamentos", "Exibição", "Ajustes do cartão"]);
@@ -76,6 +80,9 @@ describe("MN.02 ⋯ da aba Extrato", () => {
 });
 
 describe("MN.03 ⋯ da aba Compromissos", () => {
+  it("arquivado: sem 'Adicionar assinatura'", () => {
+    expect(labels(commitmentsMenuItems({ archived: true }))).toEqual(["Período do gráfico", "Ver todas as recorrências", "Ajustes do cartão"]);
+  });
   it("itens e divisor", () => {
     const m = commitmentsMenuItems();
     expect(labels(m)).toEqual(["Adicionar assinatura", "Período do gráfico", "Ver todas as recorrências", "Ajustes do cartão"]);
