@@ -200,3 +200,17 @@ describe("ReconcileStatus: ícone do aviso (FC.05a / TI.57 / FA.06a)", () => {
     expect(screen.getByTestId("reconcile-notice")).toHaveStyle({ alignItems: "center" });
   });
 });
+
+describe("ReconcileStatus: ordem na fatura conferida (TI.48, FC.05, FA.06; ConferirEscolhido quadro 3)", () => {
+  it.each([["celular", true], ["computador", false]])("%s: selo em cima, a ação vizinha embaixo", (_n, isMobile) => {
+    setup({ invoice: "closed", rec: "ok", isMobile, pairedAction: PAID });
+    const seal = screen.getByRole("button", { name: /Conferir novamente/ });
+    const actions = screen.getByTestId("reconcile-actions");
+    expect(seal.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it("com diferença: selo e 'Ver diferença' também ficam antes da ação", () => {
+    setup({ invoice: "closed", rec: "diferenca", pairedAction: PAID });
+    const link = screen.getByRole("button", { name: "Ver diferença" });
+    expect(link.compareDocumentPosition(screen.getByTestId("reconcile-actions")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+});

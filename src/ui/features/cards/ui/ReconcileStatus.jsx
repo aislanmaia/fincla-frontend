@@ -42,14 +42,6 @@ export function ReconcileStatus({ invoice, lastReconciliation, pairedAction = nu
       {conferir?.kind === "link" ? (
         <button type="button" onClick={onReconcile} style={{ ...reset, ...TYPE.link, color: T.blue, minHeight: isMobile ? TOUCH_TARGET : 40, padding: `0 ${SPACE[4]}px`, alignSelf: "flex-start" }}>{conferir.label}</button>
       ) : null}
-      {conferir?.kind === "button" || pairedAction ? (
-        <div data-testid="reconcile-actions" style={isMobile
-          ? { display: "grid", gridTemplateColumns: conferir?.kind === "button" ? "1fr 1fr" : "1fr", gap: SPACE[8] }
-          : { display: "flex", justifyContent: "flex-end", alignItems: "center", gap: SPACE[8] }}>
-          {conferir?.kind === "button" ? <Btn variant="secondary" size={isMobile || surface === "home" ? "lg" : "md"} full={isMobile} onClick={onReconcile}>{conferir.label}</Btn> : null}
-          {pairedAction}
-        </div>
-      ) : null}
       {seal ? (
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: `${SPACE[2]}px ${SPACE[8]}px` }}>
           {seal.clickable ? (
@@ -63,6 +55,14 @@ export function ReconcileStatus({ invoice, lastReconciliation, pairedAction = nu
           {seal.actionLabel ? (
             <button type="button" onClick={onSeeDifference} style={{ ...reset, ...TYPE.link, color: T.blue, minHeight: 28, boxSizing: "content-box", ...touch }}>{seal.actionLabel}</button>
           ) : null}
+        </div>
+      ) : null}
+      {conferir?.kind === "button" || pairedAction ? (
+        <div data-testid="reconcile-actions" style={isMobile
+          ? { display: "grid", gridTemplateColumns: conferir?.kind === "button" ? "1fr 1fr" : "1fr", gap: SPACE[8] }
+          : { display: "flex", justifyContent: "flex-end", alignItems: "center", gap: SPACE[8] }}>
+          {conferir?.kind === "button" ? <Btn variant="secondary" size={isMobile || surface === "home" ? "lg" : "md"} full={isMobile} onClick={onReconcile}>{conferir.label}</Btn> : null}
+          {pairedAction}
         </div>
       ) : null}
     </div>
