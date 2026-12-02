@@ -44,7 +44,7 @@ describe("Switch", () => {
     expect(knob().style.transform).toBe("translateX(0px)");
     rerender(<Switch checked onChange={() => {}} ariaLabel="x" />);
     expect(track().style.backgroundColor).toBe("rgb(217, 119, 6)");
-    expect(knob().style.transform).toBe("translateX(15px)"); // 44 − 20 − 2×3
+    expect(knob().style.transform).toBe("translateX(18px)"); // 44 − 20 − 2×3
   });
 
   it("a bolinha desliza em 150 ms ease-out; com reduzir movimento não há transição", () => {

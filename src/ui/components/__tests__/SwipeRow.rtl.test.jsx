@@ -86,9 +86,8 @@ describe("SwipeRow", () => {
     expect(screen.getByTestId("swipe-row")).toHaveAttribute("data-open", "true");
     await user.keyboard("{Escape}");
     expect(screen.getByTestId("swipe-row")).toHaveAttribute("data-open", "false");
-    await user.tab();
-    await user.tab();
-    await user.tab();
+    await user.tab(); // Editar → Excluir (Esc não tira o foco)
+    await user.tab(); // Excluir → fora
     expect(screen.getByRole("button", { name: "fora" })).toHaveFocus();
     expect(screen.getByTestId("swipe-row")).toHaveAttribute("data-open", "false");
   });
