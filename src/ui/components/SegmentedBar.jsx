@@ -30,6 +30,19 @@ function accessibleName(part, currency) {
 }
 
 /** Item da legenda: com `onPartPress` é botão (hover sublinha o valor). `compact` = nome em cima e valor embaixo (CC.08–CC.10). */
+// Foco (anel 2px T.blue, offset 2) só por teclado e pressionado .82 nos itens e trechos que são botão (convenção da SPEC §2).
+const focusVisible = (el) => {
+  try { return el.matches(":focus-visible"); } catch { return true; }
+};
+const buttonFeedback = {
+  onPointerDown: (e) => { e.currentTarget.style.opacity = "0.82"; },
+  onPointerUp: (e) => { e.currentTarget.style.opacity = "1"; },
+  onPointerCancel: (e) => { e.currentTarget.style.opacity = "1"; },
+  onPointerLeave: (e) => { e.currentTarget.style.opacity = "1"; },
+  onFocus: (e) => { if (focusVisible(e.currentTarget)) { e.currentTarget.style.outline = `2px solid ${T.blue}`; e.currentTarget.style.outlineOffset = "2px"; } },
+  onBlur: (e) => { e.currentTarget.style.outline = ""; e.currentTarget.style.outlineOffset = ""; },
+};
+
 function LegendItem({ part, currency, compact, large, mobile, onPartPress }) {
   const [hover, setHover] = React.useState(false);
   const Item = onPartPress ? "button" : "span";
@@ -49,7 +62,7 @@ function LegendItem({ part, currency, compact, large, mobile, onPartPress }) {
   return (
     <Item
       {...(onPartPress
-        ? { type: "button", onClick: () => onPartPress(part.key), "aria-label": accessibleName(part, currency), onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false) }
+        ? { type: "button", onClick: () => onPartPress(part.key), "aria-label": accessibleName(part, currency), ...buttonFeedback, onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false) }
         : null)}
       style={{
         display: compact ? "flex" : "inline-flex",
@@ -92,7 +105,7 @@ function LegendItem({ part, currency, compact, large, mobile, onPartPress }) {
  * Sem moeda conhecida o valor é "—" (nunca BRL suposto).
  *
  * `variant="home"` (TI.09/TI.10): barra `BAR_H.split` 12, vão 2, legenda em linha (nome · valor · nota). `variant="compact"`
- * (CC.08–CC.10, CP.07): barra 8 sem vão, legenda em grade `repeat(3, 1fr)`, nome `TYPE.note` `T.inkLight` e valor
+ * (CC.08–CC.10, CP.07): barra 8 sem vão, legenda em grade (colunas = partes visíveis até 3; 4 ou mais → 2 colunas, CC.09), nome `TYPE.note` `T.inkLight` e valor
  * `MONEY_SIZES.row` embaixo. `legendSize="large"` (TI.12) usa nome `rowText` 14 e valor 14/600. Barra → legenda: 10.
  * A nota "vencida" (`noteTone="danger"`) é 13/600 `T.redDeep`; as outras (data) 12 `T.inkLight`.
  *
@@ -129,7 +142,7 @@ export function SegmentedBar({ parts, currency = null, variant = "home", height,
                     <Seg
                       key={part.key}
                       data-segment={part.key}
-                      {...(Seg === "button" ? { type: "button", onClick: () => onPartPress(part.key), "aria-label": accessibleName(part, group.currency) } : { "aria-hidden": true })}
+                      {...(Seg === "button" ? { type: "button", onClick: () => onPartPress(part.key), "aria-label": accessibleName(part, group.currency), ...buttonFeedback } : { "aria-hidden": true })}
                       style={{ flexGrow: num(part.amount), flexShrink: 1, flexBasis: 0, minWidth: 0, padding: 0, border: "none", background: part.color ?? T.categoryNeutral, cursor: Seg === "button" ? "pointer" : "default" }}
                     />
                   );
@@ -143,7 +156,7 @@ export function SegmentedBar({ parts, currency = null, variant = "home", height,
                 padding: 0,
                 listStyle: "none",
                 ...(compact
-                  ? { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: SPACE[8] }
+                  ? { display: "grid", gridTemplateColumns: `repeat(${group.parts.length > 3 ? 2 : group.parts.length}, 1fr)`, gap: SPACE[8] }
                   : { display: "flex", flexWrap: "wrap", gap: `${SPACE[8]}px ${SPACE[20]}px` }),
               }}
             >

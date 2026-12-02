@@ -44,7 +44,7 @@ export function RowGroup({ title, aside = null, children }) {
  * abre coluna; `null` mostra "—" (ausência nunca vira zero). Divisória superior `T.grayLight` (o `RowGroup` tira a da
  * 1ª via `first`). Com `onPress` a linha inteira é um botão: hover `T.surfaceHov`, pressionado .82 e foco por teclado
  * (outline 2px `T.blue`, offset -2). Se `name` não é texto, passe `ariaLabel` (o nome acessível do botão).
- * `swatchColor` põe o quadradinho da cor; `selected` (EC.14) pinta o fundo no tom `tint` dessa cor e marca `aria-pressed`.
+ * `swatchColor` põe o quadradinho da cor; `selected` (EC.14) pinta o fundo no tom `tint` dessa cor, põe o valor em `T.ink` e marca `aria-pressed`.
  * `chevron` põe "›" 18 em `T.inkFaint`. `progress` (0–1) desenha a barra fina k/n sem animação (CC.54).
  */
 export function ListRow({ name, meta = null, value, valueKind = "plain", badge = null, onPress = null, chevron = false, progress = null, swatchColor, selected, ariaLabel, first = true }) {
@@ -106,7 +106,7 @@ export function ListRow({ name, meta = null, value, valueKind = "plain", badge =
         ) : null}
       </span>
       {value === undefined ? null : typeof value === "string" || value === null ? (
-        <span style={{ ...(valueKind === "money" ? MONEY_SIZES.row : TYPE.rowText), color: valueKind === "money" ? T.ink : T.inkLight, whiteSpace: "nowrap" }}>{value ?? "—"}</span>
+        <span style={{ ...(valueKind === "money" ? MONEY_SIZES.row : TYPE.rowText), color: valueKind === "money" || isSelected ? T.ink : T.inkLight, whiteSpace: "nowrap" }}>{value ?? "—"}</span>
       ) : (
         <span style={{ whiteSpace: "nowrap" }}>{value}</span>
       )}
