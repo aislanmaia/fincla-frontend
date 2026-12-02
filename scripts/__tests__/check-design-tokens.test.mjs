@@ -4,7 +4,7 @@ import path from "node:path";
 import { describe, expect, it } from "vitest";
 import * as tokens from "../../src/ui/tokens.js";
 import * as typography from "../../src/ui/typography.js";
-import { analyzeSource, buildTokenIndex, formatFinding, run } from "../check-design-tokens.mjs";
+import { analyzeSource, buildTokenIndex, DEFAULT_PATHS, formatFinding, run } from "../check-design-tokens.mjs";
 
 const index = buildTokenIndex({ tokens, typography });
 const scan = (code, file = "Card.jsx") => analyzeSource(code, { file, index });
@@ -186,7 +186,7 @@ describe("sugestão de token", () => {
   });
 
   it("tamanho de fonte aponta papéis de TYPE", () => {
-    expect(sug("const s = { fontSize: 17 };")).toBe("TYPE.sheetTitle");
+    expect(sug("const s = { fontSize: 17 };")).toBe("TYPE.sheetTitle, TYPE.navAction");
     expect(sug("const s = { fontSize: 52 };")).toBe("MONEY_SIZES.hero");
   });
 
@@ -291,5 +291,29 @@ describe("CLI (run)", () => {
     const r = run(["src/ui/pages/Bad.jsx"], { cwd: dir, index });
     expect(r.code).toBe(2);
     expect(r.out).toMatch(/Bad\.jsx/);
+  });
+
+  it("DEFAULT_PATHS inclui as pastas de Cartões", () => {
+    expect(DEFAULT_PATHS).toEqual(
+      expect.arrayContaining(["cards", "cardHome", "cardDetail", "cardTransactions", "cardCommitments"].map((d) => `src/ui/features/${d}/**`)),
+    );
+  });
+
+  it("pasta padrão de Cartões que ainda não existe é pulada em silêncio; caminho explícito inexistente continua erro", () => {
+    const dir = make();
+    const r = run([], { cwd: dir, index });
+    expect(r.out).not.toMatch(/não encontrado/);
+    expect(r.code).toBe(1);
+    expect(JSON.parse(run(["--json"], { cwd: dir, index }).out).errors).toEqual([]);
+    const explicit = run(["src/ui/features/cards/**"], { cwd: dir, index });
+    expect(explicit.code).toBe(2);
+    expect(explicit.out).toMatch(/src\/ui\/features\/cards\/\*\*: caminho não encontrado/);
+  });
+
+  it("pasta nova que passa a existir entra na varredura padrão", () => {
+    const dir = make();
+    mkdirSync(path.join(dir, "src/ui/features/cardHome"), { recursive: true });
+    writeFileSync(path.join(dir, "src/ui/features/cardHome/H.jsx"), "export const h = { fontSize: 13 };\n");
+    expect(run([], { cwd: dir, index }).out).toMatch(/cardHome\/H\.jsx:1:/);
   });
 });

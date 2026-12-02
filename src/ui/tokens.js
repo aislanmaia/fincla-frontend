@@ -74,6 +74,24 @@ export const T = {
   panel: "0 12px 32px rgba(15,15,13,0.14)",
   /** Véu atrás de gaveta, folha e modal. */
   scrim: "rgba(15,15,13,0.35)",
+
+  // --- Cartões (épico #385, FE-F01). Só acrescenta; nada acima mudou de valor. ---
+  /** Véu da vitrine de cartões (mais denso que `scrim`). */
+  scrimDeep: "rgba(15,15,13,0.66)",
+  /** Assinaturas: barra do topo, gráfico e legenda (T134). */
+  teal: "#14B8A6",
+  tealBar: "#99F6E4",
+  tealDeep: "#0F766E",
+  /** Parcelas: da fatura atual / futuras no gráfico. */
+  purpleNight: "#4C1D95",
+  // T134: repete de propósito o hex de `darkPurple` (#C4B5FD). Papéis diferentes: `darkPurple` é
+  // texto sobre fundo escuro; `purpleSoft` é série de gráfico (parcelas futuras). Alias de cor, não de papel.
+  purpleSoft: "#C4B5FD",
+  /** Borda destrutiva e borda do "Editar" rápido (T135). */
+  redBorder: "#FECACA",
+  blueBorder: "#BFDBFE",
+  /** Sombra do cartão que salta na carteira. */
+  lift: "0 24px 48px rgba(15,15,13,0.35)",
 };
 
 /** Escala de espaçamento da Visão Geral (px). Use `SPACE[10]`. 18 e 22 não existem: viram 20 (22 só em `CARD_PAD`). */
@@ -93,18 +111,41 @@ export const RADIUS = Object.freeze({
   panel: 14,
   modal: 18,
   swatch: 2,
+  /** Cartões (FE-F01): arte do cartão, topo das barras (G, P, PP), caixas de seleção. */
+  walletCard: 18,
+  barTop: "8px 8px 3px 3px",
+  barTopSm: "6px 6px 2px 2px",
+  barTopXs: "3px 3px 1px 1px",
+  sm: 4,
   drawer: "16px 0 0 16px",
   sheet: "20px 20px 0 0",
 });
 
 /** Altura (px) das barras de progresso por papel. */
-export const BAR_H = Object.freeze({ invoice: 6, category: 8, income: 10, incomeMobile: 8 });
+export const BAR_H = Object.freeze({ invoice: 6, category: 8, income: 10, incomeMobile: 8, split: 12, thin: 4 });
 
 /** Marca de "hoje" sobre a barra de renda (cor `T.ink`); `top` negativo a centraliza na barra. */
 export const BAR_TODAY_MARK = Object.freeze({ width: 2, height: 16, top: -4 });
 
 /** Medidas fixas de componentes da Visão Geral (px), da prancha inteira (E18, E20). */
-export const SIZE = Object.freeze({ cardChipHeight: 52, cardChipHeightMobile: 48, periodTriggerWidth: 250, periodTriggerHeight: 48, tipWidth: 260 });
+export const SIZE = Object.freeze({
+  cardChipHeight: 52, cardChipHeightMobile: 48, periodTriggerWidth: 250, periodTriggerHeight: 48,
+  tipWidth: 260,
+  // Cartões (FE-F01)
+  categoryPillMax: 160,
+  swatch: 8,
+  swatchMd: 10,
+  swatchLg: 12,
+  alertTagCol: 72,
+  donut: 132,
+  donutRing: 22,
+  drawerW: 460,
+  purchaseDrawer: 480,
+  dialog: 500,
+  dialogWide: 560,
+  parcelChart: Object.freeze({ h: 210, hMobile: 120, barPct: 72, barMax: 160, top: 30 }),
+  miniChart: Object.freeze({ w: 54, h: 22, bar: 6 }),
+});
 
 /**
  * Degradê radial do card principal. `tone` = `T.gradRed|gradAmber|gradGreen`.
@@ -115,3 +156,124 @@ export const cardGradient = (tone, isMobile = false) =>
 
 /** A altura mínima de um alvo de toque no celular (WCAG 2.5.5 / diretrizes do iOS e do Android). */
 export const TOUCH_TARGET = 44;
+
+// ------------------------------------------------------------------ Cartões (épico #385, FE-F01)
+
+/** Alturas de controle (px). `lg` = alvo de toque. */
+export const CONTROL_H = Object.freeze({ xs: 32, sm: 36, md: 40, lg: TOUCH_TARGET, xl: 48, cta: 52 });
+
+/** Padding das etiquetas `stateTag`. */
+export const PILL_PAD = "3px 10px";
+
+/** Carteira de cartões da tela inicial (px; `scaleStep`, `visible` sem unidade). */
+export const WALLET = Object.freeze({ w: 380, h: 220, hMobile: 176, peek: 52, peekMobile: 40, scaleStep: 0.04, visible: 3, lift: 56 });
+
+/** Colunas da tela inicial de cartões (px). */
+export const LAYOUT = Object.freeze({ walletCol: 380, sideColXL: 480 });
+
+/** Opacidades por papel. `forecast` = barras futuras. */
+export const OPACITY = Object.freeze({ forecast: 0.42 });
+
+/** Vitrine de cartões (px). */
+export const SHOWCASE = Object.freeze({
+  inset: Object.freeze({ top: 48, side: 88, bottom: 24 }),
+  pad: "28px 72px 28px 28px",
+  gapX: 20,
+  gapY: 24,
+  caption: 44,
+  maxCard: 380,
+  minCard: 8,
+  band: 80,
+});
+
+/** Texto e controles sobre a arte do cartão e a vitrine: brancos com alfa (rgba de `T.surface`). */
+export const ON_DARK = Object.freeze({
+  chip: "rgba(255,255,255,0.22)",
+  decoA: "rgba(255,255,255,0.1)",
+  decoB: "rgba(255,255,255,0.07)",
+  muted: "rgba(255,255,255,0.85)",
+  btn: "rgba(255,255,255,0.14)",
+  btnHover: "rgba(255,255,255,0.26)",
+  dot: "rgba(255,255,255,0.35)",
+});
+
+/** Movimento (SPEC §2.M): durações em ms, curvas CSS e limiares de gesto. */
+export const MOTION = Object.freeze({
+  duration: Object.freeze(Object.fromEntries([120, 140, 150, 160, 170, 180, 200, 220, 260, 300, 320, 380, 420, 460, 500, 700].map((ms) => [`d${ms}`, ms]))),
+  ease: Object.freeze({
+    easeOut: "cubic-bezier(0.23,1,0.32,1)",
+    spring: "cubic-bezier(0.34,1.56,0.64,1)",
+    inOut: "cubic-bezier(0.77,0,0.175,1)",
+    pop: "cubic-bezier(0.34,1.32,0.64,1)",
+    exit: "cubic-bezier(0.55,0,1,0.45)",
+    sheet: "cubic-bezier(0.32,0.72,0,1)",
+  }),
+  holdMs: 450,
+  dragPx: 36,
+  swipePx: 40,
+  wheelMs: 550,
+  stagger: Object.freeze({ base: 25, small: 15 }),
+});
+
+// --- Cores vindas do dado (cartão / categoria). Mistura em RGB, calibrada pelo roxo #7C3AED (T78, T65). ---
+
+const parseHex = (c) => {
+  if (typeof c !== "string") return null;
+  const m = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(c.trim());
+  if (!m) return null;
+  const h = m[1].length === 3 ? [...m[1]].map((x) => x + x).join("") : m[1];
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+};
+const toHex = (rgbArr) => `#${rgbArr.map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, "0")).join("").toUpperCase()}`;
+const mixRgb = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+const channelLin = (v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4);
+const luminance = ([r, g, b]) => 0.2126 * channelLin(r) + 0.7152 * channelLin(g) + 0.0722 * channelLin(b);
+const contrastWithWhite = (rgbArr) => 1.05 / (luminance(rgbArr) + 0.05);
+const baseRgb = (c) => parseHex(c) ?? parseHex(T.categoryNeutral);
+
+const WHITE = [255, 255, 255];
+const INK = parseHex(T.ink);
+/** Parte de branco (ou de `T.ink`, em `strong`) misturada à cor-base, por tom. */
+const TONE_MIX = Object.freeze({ mid: 0.4, light: 0.61, faint: 0.78, tint: 0.89 });
+const STRONG_MIX = 0.41;
+
+/**
+ * Tom de uma cor do dado: "strong" | "mid" | "light" | "faint" | "tint". Cor nula/inválida parte de `T.categoryNeutral`.
+ * `strong` é o tom de TEXTO: escurece (mais `T.ink`) até 4,5:1 sobre `T.surface`. `tint` é fundo (`T.ink` passa de 4,5:1 sobre ele).
+ */
+export const colorTone = (base, tone) => {
+  const rgbArr = baseRgb(base);
+  if (tone === "strong") {
+    let t = STRONG_MIX;
+    let out = mixRgb(rgbArr, INK, t);
+    while (contrastWithWhite(out) < 4.5 && t < 1) {
+      t = Math.min(1, t + 0.01);
+      out = mixRgb(rgbArr, INK, t);
+    }
+    return toHex(out);
+  }
+  if (tone in TONE_MIX) return toHex(mixRgb(rgbArr, WHITE, TONE_MIX[tone]));
+  return toHex(rgbArr);
+};
+
+/**
+ * Lado escuro da arte: escurece e satura a cor do cartão, puxando para um marrom-vinho.
+ * AJUSTADA AOS 3 PARES DA PRANCHA (Loja #F59E0B→#B45309, Principal #8B5CF6→#4C1D95, Travel #3B82F6→#1E3A8A,
+ * ΔE2000 ≤ 3): os 6 números (0.693, 1.845, 0.34, alvo) vêm de ajuste numérico, não de uma regra de design.
+ * Cores muito diferentes dessas (cinza, amarelo) não têm referência na prancha.
+ */
+const artDark = (rgbArr) => {
+  const v = rgbArr.map((c) => c / 255);
+  const m = (v[0] + v[1] + v[2]) / 3;
+  const target = [0.256, 0.039, -0.035];
+  return v.map((x, i) => 255 * Math.max(0, (m + (x - m) * 1.845) * 0.693 * (1 - 0.34) + target[i] * 0.34));
+};
+
+/** Degradê 135° da arte do cartão: a cor do cartão (claro) até o tom escuro derivado. Cor nula parte de `T.categoryNeutral`. */
+export const cardArtGradient = (color) => {
+  const light = parseHex(color) ? color.trim() : T.categoryNeutral;
+  return `linear-gradient(135deg, ${light} 0%, ${toHex(artDark(baseRgb(color)))} 100%)`;
+};
+
+/** Brilho do hover do cartão: 45% da cor. Cor nula usa `T.categoryNeutral`. */
+export const ringGlow = (color) => `0 0 18px 4px color-mix(in srgb, ${parseHex(color) ? color.trim() : T.categoryNeutral} 45%, transparent)`;
