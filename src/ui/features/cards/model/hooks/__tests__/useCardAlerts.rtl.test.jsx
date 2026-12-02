@@ -93,4 +93,13 @@ describe("useCardAlerts (N43a)", () => {
     await waitFor(() => expect(result.current.status).toBe("ready"));
     expect(http.calls.length - before).toBe(3);
   });
+
+  it("uma fonte FALHA e as outras respondem sem aviso: isEmpty false e partial true (nunca 'nada pedindo atenção')", async () => {
+    http = installHttp(routes({ overdue: ok({ ...overdueBody, count: 0, items: [] }), fut1: fail(500) }));
+    const { result } = renderHook(() => useCardAlerts({ organizationId: "o-pf", cards: [card({ id: 1, credit_limit: money(8000), used_limit: money(100) })], today: TODAY }));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.alerts).toEqual([]);
+    expect(result.current.partial).toBe(true);
+    expect(result.current.isEmpty).toBe(false);
+  });
 });

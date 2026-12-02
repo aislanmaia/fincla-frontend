@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { clearRequestMemory } from "../requestKey.js";
+import { clearRequestMemory, forgetOrganization } from "../requestKey.js";
 import { installHttp, ok, fail, hold, money, card, invoiceWire } from "./httpDouble.js";
 
 import exemplo from "../../../../../../api/__fixtures__/recurring_charges.example.json";
@@ -54,5 +54,18 @@ describe("useRecurringCharges", () => {
     act(() => result.current.retry());
     await waitFor(() => expect(result.current.status).toBe("ready"));
     expect(http.calls).toHaveLength(2);
+  });
+
+  it("troca de organização: a memória da outra não vale, e forgetOrganization alcança a chave", async () => {
+    const slow = hold();
+    http = installHttp([{ match: /\/recurring-charges$/, reply: (c) => (c.params.organization_id === "o-1" ? ok(structuredClone(exemplo)) : slow.reply()) }]);
+    const one = renderHook(() => useRecurringCharges({ organizationId: "o-1", card: principal }));
+    await waitFor(() => expect(one.result.current.status).toBe("ready"));
+    const two = renderHook(() => useRecurringCharges({ organizationId: "o-2", card: principal }));
+    expect(two.result.current).toMatchObject({ status: "loading", data: null });
+    one.unmount(); two.unmount();
+    forgetOrganization("o-1");
+    const again = renderHook(() => useRecurringCharges({ organizationId: "o-1", card: principal }));
+    expect(again.result.current).toMatchObject({ status: "loading", data: null });
   });
 });

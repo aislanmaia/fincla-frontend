@@ -122,4 +122,26 @@ describe("useKeyedResource", () => {
     expect(result.current.status).toBe("idle");
     expect(calls).toBe(0);
   });
+
+describe("useKeyedResource: falha atrasada", () => {
+  it("a FALHA da chave antiga nunca entra no estado da nova (nem como erro, nem como refreshError)", async () => {
+    const a = deferred(); const b = deferred();
+    const loads = { A: () => a.promise, B: () => b.promise };
+    const { result, rerender } = renderHook(({ id }) => useKeyedResource({ key: requestKey("c", "o", id), load: loads[id] }), { initialProps: { id: "A" } });
+    await act(async () => {}); // o pedido de A já saiu (senão a troca de chave o cancela antes de sair)
+    rerender({ id: "B" });
+    await act(async () => b.resolve("dado-B"));
+    await act(async () => a.reject(new Error("velha")));
+    expect(result.current).toMatchObject({ status: "ready", data: "dado-B", isRefreshing: false, error: null, refreshError: null });
+  });
+  it("a FALHA da chave antiga com a nova ainda carregando não vira erro da nova", async () => {
+    const a = deferred(); const b = deferred();
+    const loads = { A: () => a.promise, B: () => b.promise };
+    const { result, rerender } = renderHook(({ id }) => useKeyedResource({ key: requestKey("c", "o", id), load: loads[id] }), { initialProps: { id: "A" } });
+    await act(async () => {});
+    rerender({ id: "B" });
+    await act(async () => a.reject(new Error("velha")));
+    expect(result.current).toMatchObject({ status: "loading", data: null, error: null });
+  });
+});
 });

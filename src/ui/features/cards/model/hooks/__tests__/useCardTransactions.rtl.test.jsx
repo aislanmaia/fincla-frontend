@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { clearRequestMemory } from "../requestKey.js";
+import { clearRequestMemory, forgetOrganization } from "../requestKey.js";
 import { installHttp, ok, fail, hold, money, card, invoiceWire } from "./httpDouble.js";
 
 import { useCardTransactions } from "../useCardTransactions.js";
@@ -76,5 +76,25 @@ describe("useCardTransactions", () => {
     await waitFor(() => expect(http.calls.length).toBeGreaterThan(0));
     expect("invoice_id" in http.calls[0].params).toBe(false);
     expect(http.count(/summary/)).toBe(0);
+  });
+
+  it("troca de organização: a memória da lista e a do resumo da outra não valem; forgetOrganization alcança as duas", async () => {
+    const slow = hold();
+    const routesFor = (listBody, sumBody) => [
+      { match: /^\/transactions$/, reply: (c) => (c.params.organization_id === "o-1" ? ok(listBody) : slow.reply()) },
+      { match: /^\/transactions\/summary$/, reply: (c) => (c.params.organization_id === "o-1" ? ok(sumBody) : slow.reply()) },
+    ];
+    http = installHttp(routesFor(page([tx(1)]), summary));
+    const one = renderHook(() => useCardTransactions({ organizationId: "o-1", card: principal, invoiceId: 77 }));
+    await waitFor(() => expect(one.result.current.list.status).toBe("ready"));
+    await waitFor(() => expect(one.result.current.summary.status).toBe("ready"));
+    const two = renderHook(() => useCardTransactions({ organizationId: "o-2", card: principal, invoiceId: 77 }));
+    expect(two.result.current.list).toMatchObject({ status: "loading", rows: [] });
+    expect(two.result.current.summary).toMatchObject({ status: "loading", breakdown: null });
+    one.unmount(); two.unmount();
+    forgetOrganization("o-1");
+    const again = renderHook(() => useCardTransactions({ organizationId: "o-1", card: principal, invoiceId: 77 }));
+    expect(again.result.current.list.status).toBe("loading");
+    expect(again.result.current.summary.status).toBe("loading");
   });
 });

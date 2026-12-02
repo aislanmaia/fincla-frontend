@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { act, renderHook, waitFor } from "@testing-library/react";
-import { clearRequestMemory } from "../requestKey.js";
+import { clearRequestMemory, forgetOrganization } from "../requestKey.js";
 import { installHttp, ok, fail, hold, money, card, invoiceWire } from "./httpDouble.js";
 
 import { useCardInvoice } from "../useCardInvoice.js";
@@ -113,5 +113,53 @@ describe("useCardInvoice", () => {
     act(() => result.current.retry());
     await waitFor(() => expect(result.current.status).toBe("ready"));
     expect(http.calls).toHaveLength(2);
+  });
+
+  it("forgetOrganization alcança a chave da fatura", async () => {
+    http = installHttp([{ match: /\/invoices\/2026\/11$/, reply: () => ok(invoiceWire()) }]);
+    const one = renderHook(() => useCardInvoice({ organizationId: "o-f", card: principal, year: 2026, month: 11 }));
+    await waitFor(() => expect(one.result.current.status).toBe("ready"));
+    one.unmount();
+    forgetOrganization("o-f");
+    const again = renderHook(() => useCardInvoice({ organizationId: "o-f", card: principal, year: 2026, month: 11 }));
+    expect(again.result.current).toMatchObject({ status: "loading", invoice: null });
+  });
+  const settled = (r) => expect(r.current).toMatchObject({ status: "ready", isRefreshing: false, error: null, refreshError: null });
+  it("FALHA atrasada da fatura antiga nunca entra no estado da nova", async () => {
+    const slow = hold();
+    http = installHttp([
+      { match: /\/invoices\/2026\/10$/, reply: () => slow.reply() },
+      { match: /\/invoices\/2026\/11$/, reply: () => ok(invoiceWire({ total_amount: money(111) })) },
+    ]);
+    const { result, rerender } = renderHook(({ month }) => useCardInvoice({ organizationId: "o-lf", card: principal, year: 2026, month }), { initialProps: { month: 10 } });
+    await waitFor(() => expect(http.count(/\/invoices\/2026\/10$/)).toBe(1));
+    rerender({ month: 11 });
+    await waitFor(() => expect(result.current.invoice?.totalCents).toBe(11100));
+    await act(async () => slow.release(fail(500)));
+    settled(result);
+    expect(result.current.invoice.totalCents).toBe(11100);
+  });
+  it("FALHA atrasada do cartão antigo nunca entra no estado do novo", async () => {
+    const slow = hold();
+    http = installHttp([
+      { match: /credit-cards\/1\/invoices\/2026\/11$/, reply: () => slow.reply() },
+      { match: /credit-cards\/2\/invoices\/2026\/11$/, reply: () => ok(invoiceWire({ total_amount: money(222) })) },
+    ]);
+    const { result, rerender } = renderHook(({ c }) => useCardInvoice({ organizationId: "o-lc", card: c, year: 2026, month: 11 }), { initialProps: { c: card({ id: 1 }) } });
+    await waitFor(() => expect(http.count(/credit-cards\/1\/invoices/)).toBe(1));
+    rerender({ c: card({ id: 2 }) });
+    await waitFor(() => expect(result.current.invoice?.totalCents).toBe(22200));
+    await act(async () => slow.release(fail(500)));
+    settled(result);
+  });
+  it("FALHA atrasada da organização antiga nunca entra no estado da nova", async () => {
+    const slow = hold();
+    http = installHttp([{ match: /\/invoices\/2026\/11$/, reply: (c) => (c.params.organization_id === "o-A" ? slow.reply() : ok(invoiceWire({ total_amount: money(333) }))) }]);
+    const { result, rerender } = renderHook(({ org }) => useCardInvoice({ organizationId: org, card: principal, year: 2026, month: 11 }), { initialProps: { org: "o-A" } });
+    await waitFor(() => expect(http.calls.some((x) => x.params.organization_id === "o-A")).toBe(true));
+    rerender({ org: "o-B" });
+    await waitFor(() => expect(result.current.invoice?.totalCents).toBe(33300));
+    await act(async () => slow.release(fail(500)));
+    settled(result);
   });
 });
