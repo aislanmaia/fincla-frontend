@@ -55,4 +55,3 @@ describe("StatusPill: sem rótulo não desenha", () => {
     }
   });
 });
-});

@@ -13,19 +13,23 @@ const STATE_STYLE = {
 
 /**
  * Faixa de parcelas (JN.07, JN.22): quadrados 1…`total`, gap 4, altura 22, `RADIUS.sm`. Pagas `greenLight`/`greenDeep`,
- * a atual `T.ink`/`T.surface` 10/700, as próximas `grayLight`/`inkMid`. `paid` nulo (não sabemos) não marca nenhuma como
+ * a atual `T.ink`/`T.surface` 10/700, as próximas `grayLight`/`inkMid`. `paid` (contagem) ou `paidNumbers` (lista, com buracos; vence `paid`); nulos (não sabemos) não marcam nenhuma como
  * paga; a atual vence a paga se os números se cruzarem. `showNumbers={false}` desenha os quadrados sem número.
  */
-export function InstallmentTicks({ total, paid = null, current = null, showNumbers = true }) {
+export function InstallmentTicks({ total, paid = null, paidNumbers = null, current = null, showNumbers = true }) {
   const n = Number(total);
   if (!Number.isInteger(n) || n <= 0) return null;
-  const known = Number.isFinite(paid) ? paid : 0;
-  const label = `Parcela ${current} de ${n}${Number.isFinite(paid) ? `, ${paid} ${paid === 1 ? "paga" : "pagas"}` : ""}`;
+  // `paidNumbers` (lista do BE, pode ter buracos) vence `paid` (contagem: as N primeiras).
+  const set = Array.isArray(paidNumbers) ? new Set(paidNumbers.filter((v) => Number.isInteger(v) && v >= 1 && v <= n)) : null;
+  const paidCount = set ? set.size : Number.isFinite(paid) ? paid : null;
+  const isPaid = (number) => (set ? set.has(number) : Number.isFinite(paid) && number <= paid);
+  const paidText = paidCount === null ? "" : `, ${paidCount} ${paidCount === 1 ? "paga" : "pagas"}`;
+  const label = `${current ? `Parcela ${current} de ${n}` : `${n} parcelas`}${paidText}`;
   return (
-    <div role="img" aria-label={current ? label : `${n} parcelas`} data-ticks style={{ display: "grid", gridTemplateColumns: `repeat(${n}, 1fr)`, gap: SPACE[4] }}>
+    <div role="img" aria-label={label} data-ticks style={{ display: "grid", gridTemplateColumns: `repeat(${n}, 1fr)`, gap: SPACE[4] }}>
       {Array.from({ length: n }, (_, i) => {
         const number = i + 1;
-        const state = number === current ? "current" : number <= known ? "paid" : "future";
+        const state = number === current ? "current" : isPaid(number) ? "paid" : "future";
         return (
           <span
             key={number}

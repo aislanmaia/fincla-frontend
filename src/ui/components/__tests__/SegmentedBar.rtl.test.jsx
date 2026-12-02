@@ -92,7 +92,7 @@ describe("SegmentedBar", () => {
     const onPartPress = vi.fn();
     const { container } = render(<SegmentedBar parts={PARTS} currency="BRL" onPartPress={onPartPress} />);
     await userEvent.click(container.querySelector("[data-segment='subs']"));
-    await userEvent.click(screen.getByRole("button", { name: /^Plano anual/ }));
+    await userEvent.click(within(screen.getAllByRole("listitem")[2]).getByRole("button"));
     expect(onPartPress.mock.calls.map((c) => c[0])).toEqual(["subs", "plan"]);
   });
 
@@ -134,8 +134,9 @@ describe("SegmentedBar: variantes, nome acessível, hover, celular", () => {
   });
   it("nome acessível do item e do trecho inclui a nota: \"Loja, R$ 315,76, vencida\"", () => {
     const { container } = render(<SegmentedBar parts={CARDS} currency="BRL" onPartPress={() => {}} />);
-    expect(screen.getAllByRole("button", { name: "Loja, R$ 315,76, vencida" })).toHaveLength(2);
-    expect(container.querySelector("[data-segment='travel']")).toHaveAttribute("aria-label", "Travel, R$ 1.165,18, 02/12");
+    const sp = (t) => t.replace(/\u00a0/g, " ");
+    expect(screen.getAllByRole("button").map((b) => sp(b.getAttribute("aria-label")))).toEqual(["Loja, R$ 315,76, vencida", "Travel, R$ 1.165,18, 02/12", "Loja, R$ 315,76, vencida", "Travel, R$ 1.165,18, 02/12"]);
+    expect(container.querySelector("[data-segment='travel']")).toBe(screen.getAllByRole("button")[1]);
   });
   it("a barra é um grupo com nome (ariaLabel)", () => {
     render(<SegmentedBar parts={CARDS} currency="BRL" ariaLabel="Divisão por cartão" onPartPress={() => {}} />);

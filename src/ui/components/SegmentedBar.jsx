@@ -1,8 +1,8 @@
 import React from "react";
 
 import { formatMoney } from "../money/formatMoney.js";
-import { BAR_H, RADIUS, SIZE, SPACE, T } from "../tokens";
-import { TYPE } from "../typography";
+import { BAR_H, RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../tokens";
+import { MONEY_SIZES, TYPE } from "../typography";
 
 const MISSING = "—";
 const num = (v) => (v === null || v === undefined || v === "" ? null : Number.isFinite(Number(v)) ? Number(v) : null);
@@ -25,62 +25,133 @@ function valueText(part, currency) {
   return formatMoney(amount, currency) ?? MISSING;
 }
 
+function accessibleName(part, currency) {
+  return [part.label, valueText(part, currency), part.note].filter((x) => x !== undefined && x !== null && x !== "").join(", ");
+}
+
+/** Item da legenda: com `onPartPress` é botão (hover sublinha o valor). `compact` = nome em cima e valor embaixo (CC.08–CC.10). */
+function LegendItem({ part, currency, compact, large, mobile, onPartPress }) {
+  const [hover, setHover] = React.useState(false);
+  const Item = onPartPress ? "button" : "span";
+  const swatch = (
+    <span data-swatch aria-hidden="true" style={{ flex: "none", width: compact ? SIZE.swatch : SIZE.swatchMd, height: compact ? SIZE.swatch : SIZE.swatchMd, borderRadius: RADIUS.swatch, background: part.color ?? T.categoryNeutral }} />
+  );
+  const nameStyle = compact ? { ...TYPE.note, color: T.inkLight } : large ? { ...TYPE.rowText, color: T.ink } : { ...TYPE.support, color: T.ink };
+  const valueStyle = {
+    ...(large || compact ? MONEY_SIZES.row : TYPE.chipValue),
+    color: T.ink,
+    textDecoration: onPartPress && hover ? "underline" : undefined,
+  };
+  const value = <span style={valueStyle}>{valueText(part, currency)}</span>;
+  const note = part.note ? (
+    <span style={part.noteTone === "danger" ? { ...TYPE.chipValue, color: T.redDeep } : { ...TYPE.rowMeta, color: T.inkLight }}>{part.note}</span>
+  ) : null;
+  return (
+    <Item
+      {...(onPartPress
+        ? { type: "button", onClick: () => onPartPress(part.key), "aria-label": accessibleName(part, currency), onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false) }
+        : null)}
+      style={{
+        display: compact ? "flex" : "inline-flex",
+        flexDirection: compact ? "column" : "row",
+        alignItems: compact ? "flex-start" : "center",
+        justifyContent: compact && onPartPress && mobile ? "center" : undefined,
+        gap: compact ? SPACE[2] : SPACE[6],
+        padding: 0,
+        border: "none",
+        background: "transparent",
+        color: T.ink,
+        cursor: onPartPress ? "pointer" : "default",
+        textAlign: "left",
+        ...(onPartPress && mobile ? { minHeight: TOUCH_TARGET } : null),
+      }}
+    >
+      {compact ? (
+        <>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[6] }}>{swatch}<span style={nameStyle}>{part.label}</span></span>
+          {value}
+          {note}
+        </>
+      ) : (
+        <>
+          {swatch}
+          <span style={nameStyle}>{part.label}</span>
+          {" "}
+          {value}
+          {note ? <>{" "}{note}</> : null}
+        </>
+      )}
+    </Item>
+  );
+}
+
 /**
- * Barra dividida + legenda (tela inicial TI.09/TI.10, Compromissos CC.08–CC.10/CP.07). `parts[{key,label,amount,color}]`
- * (opcional por parte: `currency`, `note`, `noteTone="danger"`). A parte zero (ou negativa) some da barra e da legenda;
- * valor ausente (`null`) não desenha trecho e aparece como "—" na legenda. Largura do trecho = valor / total da MESMA moeda;
- * com duas moedas saem duas barras, cada uma com a sua legenda. Sem moeda conhecida o valor é "—" (nunca BRL suposto).
- * Legenda: quadradinho na cor · nome · valor. Com `onPartPress(key)` o trecho e o item da legenda viram botões.
+ * Barra dividida + legenda. `parts[{key,label,amount,color}]` (opcional por parte: `currency`, `note`, `noteTone="danger"`).
+ * A parte zero (ou negativa) some da barra e da legenda; valor ausente (`null`) não desenha trecho e aparece como "—" na
+ * legenda. Largura do trecho = valor / total da MESMA moeda; com duas moedas saem duas barras, cada uma com a sua legenda.
+ * Sem moeda conhecida o valor é "—" (nunca BRL suposto).
+ *
+ * `variant="home"` (TI.09/TI.10): barra `BAR_H.split` 12, vão 2, legenda em linha (nome · valor · nota). `variant="compact"`
+ * (CC.08–CC.10, CP.07): barra 8 sem vão, legenda em grade `repeat(3, 1fr)`, nome `TYPE.note` `T.inkLight` e valor
+ * `MONEY_SIZES.row` embaixo. `legendSize="large"` (TI.12) usa nome `rowText` 14 e valor 14/600. Barra → legenda: 10.
+ * A nota "vencida" (`noteTone="danger"`) é 13/600 `T.redDeep`; as outras (data) 12 `T.inkLight`.
+ *
+ * Com `onPartPress(key)` o item da legenda é botão (hover sublinha o valor) e, no computador, o trecho também; no celular
+ * (`isMobile`) os alvos tocáveis são os itens da legenda (mínimo 44) e os trechos não são botões nem focáveis. O nome
+ * acessível de item e trecho inclui a nota ("Loja, R$ 315,76, vencida"). `ariaLabel` nomeia a barra (role=group).
  */
-export function SegmentedBar({ parts, currency = null, height = BAR_H.split, onPartPress = null }) {
+export function SegmentedBar({ parts, currency = null, variant = "home", height, legendSize = "default", isMobile = false, ariaLabel, onPartPress = null }) {
+  const compact = variant === "compact";
+  const barHeight = height ?? (compact ? BAR_H.category : BAR_H.split);
   const visible = parts.filter((p) => {
     const a = num(p.amount);
     return a === null || a > 0;
   });
+  const groups = groupByCurrency(visible, currency);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE[12] }}>
-      {groupByCurrency(visible, currency).map((group) => {
+      {groups.map((group) => {
         const drawn = group.parts.filter((p) => num(p.amount) !== null);
+        const groupLabel = ariaLabel ? (groups.length > 1 && group.currency ? `${ariaLabel} (${group.currency})` : ariaLabel) : undefined;
         return (
-          <div key={group.currency ?? "none"} style={{ display: "flex", flexDirection: "column", gap: SPACE[8] }}>
+          <div key={group.currency ?? "none"} style={{ display: "flex", flexDirection: "column", gap: SPACE[10] }}>
             {drawn.length ? (
-              <div data-bar data-bar-currency={group.currency ?? ""} style={{ display: "flex", gap: 2, height, borderRadius: RADIUS.pill, overflow: "hidden" }}> {/* tokens-ok: vão de 2 entre trechos (TI.09) */}
+              <div
+                data-bar
+                data-bar-currency={group.currency ?? ""}
+                role="group"
+                aria-label={groupLabel}
+                style={{ display: "flex", ...(compact ? null : { gap: 2 }), height: barHeight, borderRadius: RADIUS.pill, overflow: "hidden" }} // tokens-ok: vão de 2 entre trechos (TI.09)
+              >
                 {drawn.map((part) => {
-                  const Seg = onPartPress ? "button" : "div";
+                  const Seg = onPartPress && !isMobile ? "button" : "div";
                   return (
                     <Seg
                       key={part.key}
                       data-segment={part.key}
-                      {...(onPartPress ? { type: "button", onClick: () => onPartPress(part.key), "aria-label": `Trecho ${part.label}, ${valueText(part, group.currency)}` } : null)}
-                      style={{ flexGrow: num(part.amount), flexShrink: 1, flexBasis: 0, minWidth: 0, padding: 0, border: "none", background: part.color ?? T.categoryNeutral, cursor: onPartPress ? "pointer" : "default" }}
+                      {...(Seg === "button" ? { type: "button", onClick: () => onPartPress(part.key), "aria-label": accessibleName(part, group.currency) } : { "aria-hidden": true })}
+                      style={{ flexGrow: num(part.amount), flexShrink: 1, flexBasis: 0, minWidth: 0, padding: 0, border: "none", background: part.color ?? T.categoryNeutral, cursor: Seg === "button" ? "pointer" : "default" }}
                     />
                   );
                 })}
               </div>
             ) : null}
-            <ul role="list" style={{ display: "flex", flexWrap: "wrap", gap: `${SPACE[8]}px ${SPACE[20]}px`, margin: 0, padding: 0, listStyle: "none" }}>
-              {group.parts.map((part) => {
-                const Item = onPartPress ? "button" : "span";
-                return (
-                  <li key={part.key} style={{ display: "block" }}>
-                    <Item
-                      {...(onPartPress ? { type: "button", onClick: () => onPartPress(part.key) } : null)}
-                      style={{ display: "inline-flex", alignItems: "center", gap: SPACE[6], padding: 0, border: "none", background: "transparent", color: T.ink, cursor: onPartPress ? "pointer" : "default", textAlign: "left" }}
-                    >
-                      <span data-swatch aria-hidden="true" style={{ flex: "none", width: SIZE.swatchMd, height: SIZE.swatchMd, borderRadius: RADIUS.swatch, background: part.color ?? T.categoryNeutral }} />
-                      <span style={{ ...TYPE.support, color: T.ink }}>{part.label}</span>
-                      {" "}
-                      <span style={{ ...TYPE.chipValue, color: T.ink }}>{valueText(part, group.currency)}</span>
-                      {part.note ? (
-                        <>
-                          {" "}
-                          <span style={{ ...TYPE.rowMeta, color: part.noteTone === "danger" ? T.redDeep : T.inkLight }}>{part.note}</span>
-                        </>
-                      ) : null}
-                    </Item>
-                  </li>
-                );
-              })}
+            <ul
+              role="list"
+              style={{
+                margin: 0,
+                padding: 0,
+                listStyle: "none",
+                ...(compact
+                  ? { display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: SPACE[8] }
+                  : { display: "flex", flexWrap: "wrap", gap: `${SPACE[8]}px ${SPACE[20]}px` }),
+              }}
+            >
+              {group.parts.map((part) => (
+                <li key={part.key} style={{ display: "block", minWidth: 0 }}>
+                  <LegendItem part={part} currency={group.currency} compact={compact} large={legendSize === "large"} mobile={isMobile} onPartPress={onPartPress} />
+                </li>
+              ))}
             </ul>
           </div>
         );

@@ -23,11 +23,11 @@ const ON_ART = {
 /**
  * Etiqueta de situação da fatura (funde H `StatusPill` e CA `InvoiceStatusPill`). O `label` chega pronto (N16: "Vencida
  * há 10 dias", "Aberta · fecha em 3 dias"...); o componente só pinta. `onArt` usa as cores de cima da arte do cartão.
- * Situação desconhecida cai no neutro (`empty`). `daysToClose` é aceito para o chamador e ainda não muda o desenho (a
- * SPEC não diz o que ele altera).
+ * Situação desconhecida cai no neutro (`empty`). Sem `label` não desenha nada. (`daysToClose` foi removido:
+ * o rótulo chega pronto, N16; divergência com a §2.2 registrada nas decisões do orquestrador.)
  */
-// eslint-disable-next-line no-unused-vars
-export function StatusPill({ status, label, onArt = false, daysToClose = null }) {
+export function StatusPill({ status, label, onArt = false }) {
+  if (label === undefined || label === null || label === "") return null;
   const table = onArt ? ON_ART : TONES;
   const tone = table[status] ?? table.empty;
   return (
