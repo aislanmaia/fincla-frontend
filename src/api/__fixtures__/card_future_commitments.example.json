@@ -1,0 +1,799 @@
+{
+  "card_id": 1,
+  "card_name": "mastercard *4821",
+  "card_last4": "4821",
+  "credit_limit": {
+    "amount": "8000.00",
+    "currency": "BRL"
+  },
+  "current_available_limit": {
+    "amount": "1375.21",
+    "currency": "BRL"
+  },
+  "summary": {
+    "total_committed": {
+      "amount": "1766.24",
+      "currency": "BRL"
+    },
+    "average_monthly": {
+      "amount": "588.75",
+      "currency": "BRL"
+    },
+    "lowest_month": {
+      "year": 2026,
+      "month": 11,
+      "month_name": "novembro",
+      "amount": {
+        "amount": "238.10",
+        "currency": "BRL"
+      }
+    },
+    "highest_month": {
+      "year": 2027,
+      "month": 1,
+      "month_name": "janeiro",
+      "amount": {
+        "amount": "764.07",
+        "currency": "BRL"
+      }
+    }
+  },
+  "monthly_breakdown": [
+    {
+      "year": 2026,
+      "month": 11,
+      "month_name": "novembro",
+      "total_amount": {
+        "amount": "238.10",
+        "currency": "BRL"
+      },
+      "limit_usage_percent": 3.0,
+      "installments_count": 4,
+      "top_installments": [
+        {
+          "description": "ChatGPT",
+          "amount": {
+            "amount": "99.50",
+            "currency": "BRL"
+          },
+          "installment_number": 1,
+          "total_installments": 1,
+          "category_name": "Alimentação",
+          "category_color": "#059669",
+          "has_refunds_linked": false,
+          "refunds_count": 0,
+          "refunds_total_value": {
+            "amount": "0.00",
+            "currency": "BRL"
+          }
+        },
+        {
+          "description": "Netflix",
+          "amount": {
+            "amount": "59.90",
+            "currency": "BRL"
+          },
+          "installment_number": 1,
+          "total_installments": 1,
+          "category_name": "Alimentação",
+          "category_color": "#059669",
+          "has_refunds_linked": false,
+          "refunds_count": 0,
+          "refunds_total_value": {
+            "amount": "0.00",
+            "currency": "BRL"
+          }
+        },
+        {
+          "description": "Academia",
+          "amount": {
+            "amount": "43.80",
+            "currency": "BRL"
+          },
+          "installment_number": 1,
+          "total_installments": 1,
+          "category_name": "Alimentação",
+          "category_color": "#059669",
+          "has_refunds_linked": false,
+          "refunds_count": 0,
+          "refunds_total_value": {
+            "amount": "0.00",
+            "currency": "BRL"
+          }
+        },
+        {
+          "description": "Spotify",
+          "amount": {
+            "amount": "34.90",
+            "currency": "BRL"
+          },
+          "installment_number": 1,
+          "total_installments": 1,
+          "category_name": "Alimentação",
+          "category_color": "#059669",
+          "has_refunds_linked": false,
+          "refunds_count": 0,
+          "refunds_total_value": {
+            "amount": "0.00",
+            "currency": "BRL"
+          }
+        }
+      ],
+      "installments": [],
+      "recurrences": [],
+      "installments_truncated": false,
+      "recurrences_truncated": false
+    },
+    {
+      "year": 2026,
+      "month": 12,
+      "month_name": "dezembro",
+      "total_amount": {
+        "amount": "764.07",
+        "currency": "BRL"
+      },
+      "limit_usage_percent": 9.6,
+      "installments_count": 2,
+      "top_installments": [
+        {
+          "description": "Notebook",
+          "amount": {
+            "amount": "489.90",
+            "currency": "BRL"
+          },
+          "installment_number": 3,
+          "total_installments": 10,
+          "category_name": "Alimentação",
+          "category_color": "#059669",
+          "has_refunds_linked": false,
+          "refunds_count": 0,
+          "refunds_total_value": {
+            "amount": "0.00",
+            "currency": "BRL"
+          }
+        },
+        {
+          "description": "Geladeira",
+          "amount": {
+            "amount": "274.17",
+            "currency": "BRL"
+          },
+          "installment_number": 4,
+          "total_installments": 12,
+          "category_name": "Alimentação",
+          "category_color": "#059669",
+          "has_refunds_linked": false,
+          "refunds_count": 0,
+          "refunds_total_value": {
+            "amount": "0.00",
+            "currency": "BRL"
+          }
+        }
+      ],
+      "installments": [
+        {
+          "transaction_id": 17,
+          "series_id": "6911b925-9849-458d-aea6-b25e02220959",
+          "description": "Notebook",
+          "amount": {
+            "amount": "489.90",
+            "currency": "BRL"
+          },
+          "installment_number": 3,
+          "total_installments": 10,
+          "due_date": "2026-12-07",
+          "purchase_date": "2026-09-05",
+          "category_id": "f3cd3ba9-ba45-43e6-833e-3c44c149493f",
+          "category_name": "Alimentação",
+          "category_color": "#059669",
+          "original_total": {
+            "amount": "4899.00",
+            "currency": "BRL"
+          },
+          "paid_installment_numbers": [
+            1,
+            2
+          ],
+          "linked_refunds_count": 0,
+          "linked_refunds_total": {
+            "amount": "0.00",
+            "currency": "BRL"
+          }
+        },
+        {
+          "transaction_id": 28,
+          "series_id": "b46f842c-c607-455c-86c0-b8f9861bbb42",
+          "description": "Geladeira",
+          "amount": {
+            "amount": "274.17",
+            "currency": "BRL"
+          },
+          "installment_number": 4,
+          "total_installments": 12,
+          "due_date": "2026-12-07",
+          "purchase_date": "2026-08-05",
+          "category_id": "f3cd3ba9-ba45-43e6-833e-3c44c149493f",
+          "category_name": "Alimentação",
+          "category_color": "#059669",
+          "original_total": {
+            "amount": "3290.00",
+            "currency": "BRL"
+          },
+          "paid_installment_numbers": [
+            1,
+            2,
+            3
+          ],
+          "linked_refunds_count": 0,
+          "linked_refunds_total": {
+            "amount": "0.00",
+            "currency": "BRL"
+          }
+        }
+      ],
+      "recurrences": [],
+      "installments_truncated": false,
+      "recurrences_truncated": false
+    },
+    {
+      "year": 2027,
+      "month": 1,
+      "month_name": "janeiro",
+      "total_amount": {
+        "amount": "764.07",
+        "currency": "BRL"
+      },
+      "limit_usage_percent": 9.6,
+      "installments_count": 2,
+      "top_installments": [
+        {
+          "description": "Notebook",
+          "amount": {
+            "amount": "489.90",
+            "currency": "BRL"
+          },
+          "installment_number": 4,
+          "total_installments": 10,
+          "category_name": "Alimentação",
+          "category_color": "#059669",
+          "has_refunds_linked": false,
+          "refunds_count": 0,
+          "refunds_total_value": {
+            "amount": "0.00",
+            "currency": "BRL"
+          }
+        },
+        {
+          "description": "Geladeira",
+          "amount": {
+            "amount": "274.17",
+            "currency": "BRL"
+          },
+          "installment_number": 5,
+          "total_installments": 12,
+          "category_name": "Alimentação",
+          "category_color": "#059669",
+          "has_refunds_linked": false,
+          "refunds_count": 0,
+          "refunds_total_value": {
+            "amount": "0.00",
+            "currency": "BRL"
+          }
+        }
+      ],
+      "installments": [
+        {
+          "transaction_id": 18,
+          "series_id": "6911b925-9849-458d-aea6-b25e02220959",
+          "description": "Notebook",
+          "amount": {
+            "amount": "489.90",
+            "currency": "BRL"
+          },
+          "installment_number": 4,
+          "total_installments": 10,
+          "due_date": "2027-01-07",
+          "purchase_date": "2026-09-05",
+          "category_id": "f3cd3ba9-ba45-43e6-833e-3c44c149493f",
+          "category_name": "Alimentação",
+          "category_color": "#059669",
+          "original_total": {
+            "amount": "4899.00",
+            "currency": "BRL"
+          },
+          "paid_installment_numbers": [
+            1,
+            2
+          ],
+          "linked_refunds_count": 0,
+          "linked_refunds_total": {
+            "amount": "0.00",
+            "currency": "BRL"
+          }
+        },
+        {
+          "transaction_id": 29,
+          "series_id": "b46f842c-c607-455c-86c0-b8f9861bbb42",
+          "description": "Geladeira",
+          "amount": {
+            "amount": "274.17",
+            "currency": "BRL"
+          },
+          "installment_number": 5,
+          "total_installments": 12,
+          "due_date": "2027-01-07",
+          "purchase_date": "2026-08-05",
+          "category_id": "f3cd3ba9-ba45-43e6-833e-3c44c149493f",
+          "category_name": "Alimentação",
+          "category_color": "#059669",
+          "original_total": {
+            "amount": "3290.00",
+            "currency": "BRL"
+          },
+          "paid_installment_numbers": [
+            1,
+            2,
+            3
+          ],
+          "linked_refunds_count": 0,
+          "linked_refunds_total": {
+            "amount": "0.00",
+            "currency": "BRL"
+          }
+        }
+      ],
+      "recurrences": [],
+      "installments_truncated": false,
+      "recurrences_truncated": false
+    }
+  ],
+  "ending_soon": [],
+  "insights": [
+    {
+      "type": "best_month",
+      "icon": "lightbulb",
+      "message": "Melhor mês para nova compra: novembro (menor compromisso: R$ 238,10)"
+    }
+  ],
+  "remaining_balance": {
+    "gross_amount": {
+      "amount": "6386.69",
+      "currency": "BRL"
+    },
+    "linked_refunds_amount": {
+      "amount": "0.00",
+      "currency": "BRL"
+    },
+    "net_amount": {
+      "amount": "6386.69",
+      "currency": "BRL"
+    },
+    "complete": true,
+    "series": [
+      {
+        "series_id": "6911b925-9849-458d-aea6-b25e02220959",
+        "description": "Notebook",
+        "category_name": "Alimentação",
+        "remaining_installments": 8,
+        "remaining_amount": {
+          "amount": "3919.20",
+          "currency": "BRL"
+        },
+        "linked_refunds_amount": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "last_due_date": "2027-07-07",
+        "next_amount": {
+          "amount": "489.90",
+          "currency": "BRL"
+        }
+      },
+      {
+        "series_id": "b46f842c-c607-455c-86c0-b8f9861bbb42",
+        "description": "Geladeira",
+        "category_name": "Alimentação",
+        "remaining_installments": 9,
+        "remaining_amount": {
+          "amount": "2467.49",
+          "currency": "BRL"
+        },
+        "linked_refunds_amount": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "last_due_date": "2027-08-07",
+        "next_amount": {
+          "amount": "274.17",
+          "currency": "BRL"
+        }
+      }
+    ]
+  },
+  "by_invoice": [
+    {
+      "invoice": {
+        "year": 2026,
+        "month": 11
+      },
+      "status": "open",
+      "installments_amount": {
+        "amount": "764.07",
+        "currency": "BRL"
+      },
+      "recurring_posted_amount": {
+        "amount": "238.10",
+        "currency": "BRL"
+      },
+      "posted_amount": {
+        "amount": "1002.17",
+        "currency": "BRL"
+      },
+      "expected_monthly_amount": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "expected_annual_amount": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "expected_recurring_amount": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "projected_total": {
+        "amount": "1002.17",
+        "currency": "BRL"
+      },
+      "installments": [
+        {
+          "transaction_id": 17,
+          "series_id": "6911b925-9849-458d-aea6-b25e02220959",
+          "description": "Notebook",
+          "amount": {
+            "amount": "489.90",
+            "currency": "BRL"
+          },
+          "installment_number": 3,
+          "total_installments": 10,
+          "due_date": "2026-12-07",
+          "purchase_date": "2026-09-05",
+          "category_id": "f3cd3ba9-ba45-43e6-833e-3c44c149493f",
+          "category_name": "Food & Groceries",
+          "category_color": "#059669",
+          "original_total": {
+            "amount": "4899.00",
+            "currency": "BRL"
+          },
+          "paid_installment_numbers": [
+            1,
+            2
+          ],
+          "linked_refunds_count": 0,
+          "linked_refunds_total": {
+            "amount": "0.00",
+            "currency": "BRL"
+          }
+        },
+        {
+          "transaction_id": 28,
+          "series_id": "b46f842c-c607-455c-86c0-b8f9861bbb42",
+          "description": "Geladeira",
+          "amount": {
+            "amount": "274.17",
+            "currency": "BRL"
+          },
+          "installment_number": 4,
+          "total_installments": 12,
+          "due_date": "2026-12-07",
+          "purchase_date": "2026-08-05",
+          "category_id": "f3cd3ba9-ba45-43e6-833e-3c44c149493f",
+          "category_name": "Food & Groceries",
+          "category_color": "#059669",
+          "original_total": {
+            "amount": "3290.00",
+            "currency": "BRL"
+          },
+          "paid_installment_numbers": [
+            1,
+            2,
+            3
+          ],
+          "linked_refunds_count": 0,
+          "linked_refunds_total": {
+            "amount": "0.00",
+            "currency": "BRL"
+          }
+        }
+      ]
+    },
+    {
+      "invoice": {
+        "year": 2026,
+        "month": 12
+      },
+      "status": "forecast",
+      "installments_amount": {
+        "amount": "764.07",
+        "currency": "BRL"
+      },
+      "recurring_posted_amount": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "posted_amount": {
+        "amount": "764.07",
+        "currency": "BRL"
+      },
+      "expected_monthly_amount": {
+        "amount": "238.10",
+        "currency": "BRL"
+      },
+      "expected_annual_amount": {
+        "amount": "199.00",
+        "currency": "BRL"
+      },
+      "expected_recurring_amount": {
+        "amount": "437.10",
+        "currency": "BRL"
+      },
+      "projected_total": {
+        "amount": "1201.17",
+        "currency": "BRL"
+      },
+      "installments": [
+        {
+          "transaction_id": 18,
+          "series_id": "6911b925-9849-458d-aea6-b25e02220959",
+          "description": "Notebook",
+          "amount": {
+            "amount": "489.90",
+            "currency": "BRL"
+          },
+          "installment_number": 4,
+          "total_installments": 10,
+          "due_date": "2027-01-07",
+          "purchase_date": "2026-09-05",
+          "category_id": "f3cd3ba9-ba45-43e6-833e-3c44c149493f",
+          "category_name": "Food & Groceries",
+          "category_color": "#059669",
+          "original_total": {
+            "amount": "4899.00",
+            "currency": "BRL"
+          },
+          "paid_installment_numbers": [
+            1,
+            2
+          ],
+          "linked_refunds_count": 0,
+          "linked_refunds_total": {
+            "amount": "0.00",
+            "currency": "BRL"
+          }
+        },
+        {
+          "transaction_id": 29,
+          "series_id": "b46f842c-c607-455c-86c0-b8f9861bbb42",
+          "description": "Geladeira",
+          "amount": {
+            "amount": "274.17",
+            "currency": "BRL"
+          },
+          "installment_number": 5,
+          "total_installments": 12,
+          "due_date": "2027-01-07",
+          "purchase_date": "2026-08-05",
+          "category_id": "f3cd3ba9-ba45-43e6-833e-3c44c149493f",
+          "category_name": "Food & Groceries",
+          "category_color": "#059669",
+          "original_total": {
+            "amount": "3290.00",
+            "currency": "BRL"
+          },
+          "paid_installment_numbers": [
+            1,
+            2,
+            3
+          ],
+          "linked_refunds_count": 0,
+          "linked_refunds_total": {
+            "amount": "0.00",
+            "currency": "BRL"
+          }
+        }
+      ]
+    },
+    {
+      "invoice": {
+        "year": 2027,
+        "month": 1
+      },
+      "status": "forecast",
+      "installments_amount": {
+        "amount": "764.07",
+        "currency": "BRL"
+      },
+      "recurring_posted_amount": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "posted_amount": {
+        "amount": "764.07",
+        "currency": "BRL"
+      },
+      "expected_monthly_amount": {
+        "amount": "238.10",
+        "currency": "BRL"
+      },
+      "expected_annual_amount": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "expected_recurring_amount": {
+        "amount": "238.10",
+        "currency": "BRL"
+      },
+      "projected_total": {
+        "amount": "1002.17",
+        "currency": "BRL"
+      },
+      "installments": [
+        {
+          "transaction_id": 19,
+          "series_id": "6911b925-9849-458d-aea6-b25e02220959",
+          "description": "Notebook",
+          "amount": {
+            "amount": "489.90",
+            "currency": "BRL"
+          },
+          "installment_number": 5,
+          "total_installments": 10,
+          "due_date": "2027-02-07",
+          "purchase_date": "2026-09-05",
+          "category_id": "f3cd3ba9-ba45-43e6-833e-3c44c149493f",
+          "category_name": "Food & Groceries",
+          "category_color": "#059669",
+          "original_total": {
+            "amount": "4899.00",
+            "currency": "BRL"
+          },
+          "paid_installment_numbers": [
+            1,
+            2
+          ],
+          "linked_refunds_count": 0,
+          "linked_refunds_total": {
+            "amount": "0.00",
+            "currency": "BRL"
+          }
+        },
+        {
+          "transaction_id": 30,
+          "series_id": "b46f842c-c607-455c-86c0-b8f9861bbb42",
+          "description": "Geladeira",
+          "amount": {
+            "amount": "274.17",
+            "currency": "BRL"
+          },
+          "installment_number": 6,
+          "total_installments": 12,
+          "due_date": "2027-02-07",
+          "purchase_date": "2026-08-05",
+          "category_id": "f3cd3ba9-ba45-43e6-833e-3c44c149493f",
+          "category_name": "Food & Groceries",
+          "category_color": "#059669",
+          "original_total": {
+            "amount": "3290.00",
+            "currency": "BRL"
+          },
+          "paid_installment_numbers": [
+            1,
+            2,
+            3
+          ],
+          "linked_refunds_count": 0,
+          "linked_refunds_total": {
+            "amount": "0.00",
+            "currency": "BRL"
+          }
+        }
+      ]
+    },
+    {
+      "invoice": {
+        "year": 2027,
+        "month": 2
+      },
+      "status": "forecast",
+      "installments_amount": {
+        "amount": "764.07",
+        "currency": "BRL"
+      },
+      "recurring_posted_amount": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "posted_amount": {
+        "amount": "764.07",
+        "currency": "BRL"
+      },
+      "expected_monthly_amount": {
+        "amount": "238.10",
+        "currency": "BRL"
+      },
+      "expected_annual_amount": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "expected_recurring_amount": {
+        "amount": "238.10",
+        "currency": "BRL"
+      },
+      "projected_total": {
+        "amount": "1002.17",
+        "currency": "BRL"
+      },
+      "installments": [
+        {
+          "transaction_id": 20,
+          "series_id": "6911b925-9849-458d-aea6-b25e02220959",
+          "description": "Notebook",
+          "amount": {
+            "amount": "489.90",
+            "currency": "BRL"
+          },
+          "installment_number": 6,
+          "total_installments": 10,
+          "due_date": "2027-03-07",
+          "purchase_date": "2026-09-05",
+          "category_id": "f3cd3ba9-ba45-43e6-833e-3c44c149493f",
+          "category_name": "Food & Groceries",
+          "category_color": "#059669",
+          "original_total": {
+            "amount": "4899.00",
+            "currency": "BRL"
+          },
+          "paid_installment_numbers": [
+            1,
+            2
+          ],
+          "linked_refunds_count": 0,
+          "linked_refunds_total": {
+            "amount": "0.00",
+            "currency": "BRL"
+          }
+        },
+        {
+          "transaction_id": 31,
+          "series_id": "b46f842c-c607-455c-86c0-b8f9861bbb42",
+          "description": "Geladeira",
+          "amount": {
+            "amount": "274.17",
+            "currency": "BRL"
+          },
+          "installment_number": 7,
+          "total_installments": 12,
+          "due_date": "2027-03-07",
+          "purchase_date": "2026-08-05",
+          "category_id": "f3cd3ba9-ba45-43e6-833e-3c44c149493f",
+          "category_name": "Food & Groceries",
+          "category_color": "#059669",
+          "original_total": {
+            "amount": "3290.00",
+            "currency": "BRL"
+          },
+          "paid_installment_numbers": [
+            1,
+            2,
+            3
+          ],
+          "linked_refunds_count": 0,
+          "linked_refunds_total": {
+            "amount": "0.00",
+            "currency": "BRL"
+          }
+        }
+      ]
+    }
+  ]
+}

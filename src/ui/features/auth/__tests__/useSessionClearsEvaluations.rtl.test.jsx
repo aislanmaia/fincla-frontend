@@ -29,6 +29,7 @@ import {
   runEvaluation,
 } from "../../consultant/clientEvaluationStore.js";
 import { useSession } from "../useSession.js";
+import { clearRequestMemory, requestKey, useKeyedResource } from "../../cards/model/hooks/requestKey.js";
 
 const ORG = "11111111-1111-4111-8111-111111111111";
 
@@ -93,5 +94,31 @@ describe("useSession — encerrar a sessão esquece as avaliações de IA", () =
     });
 
     expect(getSlice(ORG).result).toBeNull();
+  });
+
+  it("encerrar a sessão esquece a memória dos pedidos de Cartões (a revisita do próximo usuário nunca mostra o dado do anterior)", async () => {
+    clearRequestMemory();
+    const key = requestKey("invoice", "org-do-anterior", 1, "current");
+    const seeded = renderHook(() => useKeyedResource({ key, load: async () => "dado do usuário anterior" }));
+    await waitFor(() => expect(seeded.result.current.status).toBe("ready"));
+    seeded.unmount();
+    const { result } = renderHook(() => useSession());
+    await waitFor(() => expect(result.current.isBootstrapping).toBe(false));
+    act(() => { result.current.signOut(); });
+    const next = renderHook(() => useKeyedResource({ key, load: () => new Promise(() => {}) }));
+    expect(next.result.current).toMatchObject({ status: "loading", data: null });
+  });
+
+  it("a sessão expirada (fincla:auth-expired) também esquece a memória dos pedidos de Cartões", async () => {
+    clearRequestMemory();
+    const key = requestKey("invoice", "org-do-anterior", 2, "current");
+    const seeded = renderHook(() => useKeyedResource({ key, load: async () => "dado do usuário anterior" }));
+    await waitFor(() => expect(seeded.result.current.status).toBe("ready"));
+    seeded.unmount();
+    const { result } = renderHook(() => useSession());
+    await waitFor(() => expect(result.current.isBootstrapping).toBe(false));
+    act(() => { window.dispatchEvent(new Event("fincla:auth-expired")); });
+    const next = renderHook(() => useKeyedResource({ key, load: () => new Promise(() => {}) }));
+    expect(next.result.current).toMatchObject({ status: "loading", data: null });
   });
 });
