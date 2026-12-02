@@ -141,3 +141,45 @@ describe("<AnchoredMenu>", () => {
     expect(screen.queryByRole("menu")).not.toBeNull();
   });
 });
+
+describe("<AnchoredMenu> — véu T.scrim e largura livre (cartões)", () => {
+  const openWith = async (props) => {
+    const user = userEvent.setup();
+    function H() {
+      const ref = useRef(null);
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button ref={ref} type="button" onClick={() => setOpen(true)}>gatilho</button>
+          {open ? <AnchoredMenu anchorRef={ref} aria-label="Opções" onClose={() => setOpen(false)} {...props}><button type="button" role="menuitem">um</button></AnchoredMenu> : null}
+        </>
+      );
+    }
+    render(<H />);
+    await user.click(screen.getByRole("button", { name: "gatilho" }));
+    return { user, menu: screen.getByRole("menu", { name: "Opções" }) };
+  };
+
+  it("sem a prop nova o véu segue transparente (menus de hoje não mudam)", async () => {
+    await openWith({ width: 200 });
+    expect(screen.getByTestId("anchored-menu-backdrop").style.background).toBe("transparent");
+  });
+  it("scrim: o véu é T.scrim e continua engolindo o toque fora", async () => {
+    const { user } = await openWith({ width: 300, scrim: true });
+    const back = screen.getByTestId("anchored-menu-backdrop");
+    expect(back.style.background).toBe("rgba(15, 15, 13, 0.35)");
+    await user.click(back);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+  it.each([230, 300, 360])("width %i px é a largura do menu", async (w) => {
+    const { menu } = await openWith({ width: w });
+    expect(menu.style.width).toBe(`${w}px`);
+  });
+  it("Esc fecha e devolve o foco ao gatilho", async () => {
+    const { user } = await openWith({ width: 300, scrim: true });
+    expect(screen.getByRole("menuitem", { name: "um" })).toHaveFocus();
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("menu")).toBeNull();
+    expect(screen.getByRole("button", { name: "gatilho" })).toHaveFocus();
+  });
+});
