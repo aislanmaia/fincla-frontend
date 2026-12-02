@@ -332,6 +332,7 @@ const BTN_SIZES = {
 
 // `ref` chega ao <button> (foco movido pela tela, ex.: o "Alterar" de uma linha da conciliação).
 export const Btn = forwardRef(function BtnView({ children, variant = "outline", color = T.ink, size, onClick, full, small, disabled = false, type = "button", style, ...buttonProps }, ref) {
+  const touchedRef = useRef(false);
   const touchTarget = useTouchTarget();
   const styles = {
     dark: { bg: T.ink, txt: "#fff", brd: T.ink },
@@ -382,6 +383,8 @@ export const Btn = forwardRef(function BtnView({ children, variant = "outline", 
       }}
       onMouseEnter={(e) => {
         if (disabled) return;
+        // Depois de um toque o navegador emula um mouseenter: ignora só esse (o mouse real volta a ter hover).
+        if (touchedRef.current) { touchedRef.current = false; return; }
         if (secondary) { e.currentTarget.style.background = T.surfaceHov; e.currentTarget.style.borderColor = T.borderHov; }
         else e.currentTarget.style.opacity = "0.82";
       }}
@@ -391,7 +394,7 @@ export const Btn = forwardRef(function BtnView({ children, variant = "outline", 
         e.currentTarget.style.opacity = "1";
       }}
       // Pressionado (:active) opacidade .82 em todas as variantes, por eventos de ponteiro (mouse, toque e caneta).
-      onPointerDown={(e) => { buttonProps.onPointerDown?.(e); if (!disabled) e.currentTarget.style.opacity = "0.82"; }}
+      onPointerDown={(e) => { buttonProps.onPointerDown?.(e); touchedRef.current = e.pointerType === "touch"; if (!disabled) e.currentTarget.style.opacity = "0.82"; }}
       onPointerUp={(e) => {
         buttonProps.onPointerUp?.(e);
         if (disabled) return;
