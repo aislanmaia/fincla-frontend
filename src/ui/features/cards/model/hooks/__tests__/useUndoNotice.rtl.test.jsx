@@ -91,4 +91,20 @@ describe("afterWrite", () => {
     expect(r1).toHaveBeenCalledTimes(1);
     expect(r2).not.toHaveBeenCalled();
   });
+
+  it("sem cronômetro: horas depois e com todos os timers rodados o aviso segue, e nenhum timer foi armado", () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() => useUndoNotice());
+    act(() => result.current.notify({ id: "a", text: "x", undo: { run: async () => {} } }));
+    expect(vi.getTimerCount()).toBe(0);
+    act(() => { vi.advanceTimersByTime(24 * 60 * 60 * 1000); vi.runAllTimers(); });
+    expect(result.current.notice?.text).toBe("x");
+  });
+  it("dois undo() no mesmo tique executam a inversa UMA vez", async () => {
+    const run = vi.fn(async () => "feito");
+    const { result } = renderHook(() => useUndoNotice());
+    act(() => result.current.notify({ id: "a", text: "x", undo: { run } }));
+    await act(async () => { await Promise.all([result.current.undo(), result.current.undo()]); });
+    expect(run).toHaveBeenCalledTimes(1);
+  });
 });

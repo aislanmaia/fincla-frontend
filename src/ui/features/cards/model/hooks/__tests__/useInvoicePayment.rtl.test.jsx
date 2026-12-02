@@ -95,4 +95,52 @@ describe("useInvoicePayment (BE-8)", () => {
     await waitFor(() => expect(http.count(/\/invoices\/2026\/11$/)).toBe(before + 1));
     await waitFor(() => expect(result.current.invoice.data?.status).toBe("paid"));
   });
+
+  it("Desfazer de pagar que FALHA (500): aviso 'Não foi possível salvar' sem Desfazer e nenhuma recarga", async () => {
+    const reload = vi.fn();
+    let n = 0;
+    const { result } = setup([
+      { method: "PATCH", match: /\/mark-paid$/, reply: () => ok(paidBody) },
+      { method: "PATCH", match: /\/unmark-paid$/, reply: () => { n += 1; return fail(500); } },
+    ], [reload]);
+    await act(async () => { await result.current.pay.markPaid({ year: 2026, month: 11, paidDate: "2026-11-30", accountId: 7 }); });
+    reload.mockClear();
+    await act(async () => { await result.current.notices.undo(); });
+    expect(n).toBe(1);
+    expect(result.current.notices.notice).toMatchObject({ text: "Não foi possível salvar", undo: null });
+    expect(reload).not.toHaveBeenCalled();
+  });
+  it("dois cliques em Desfazer no mesmo tique mandam um só unmark-paid", async () => {
+    const { result } = setup([
+      { method: "PATCH", match: /\/mark-paid$/, reply: () => ok(paidBody) },
+      { method: "PATCH", match: /\/unmark-paid$/, reply: () => ok({ ...paidBody, status: "open" }) },
+    ]);
+    await act(async () => { await result.current.pay.markPaid({ year: 2026, month: 11, paidDate: "2026-11-30", accountId: 7 }); });
+    await act(async () => { await Promise.all([result.current.notices.undo(), result.current.notices.undo()]); });
+    expect(http.count(/unmark-paid$/)).toBe(1);
+  });
+  // Seed: monta a fatura (enche a memória), desmonta. Depois da escrita, remontar tem que ser "loading", não a memória velha.
+  const seedInvoiceMemory = async () => {
+    const seed = renderHook(() => useCardInvoice({ organizationId: "o1", card: principal, year: 2026, month: 10 }));
+    await waitFor(() => expect(seed.result.current.status).toBe("ready"));
+    seed.unmount();
+  };
+  const revisit = () => renderHook(() => useCardInvoice({ organizationId: "o1", card: principal, year: 2026, month: 10 })).result.current.status;
+  const invoiceRoute = { method: "GET", match: /\/invoices\/2026\/10$/, reply: () => ok(invoiceWire({ month: "2026-10" })) };
+  it("o Desfazer de pagar esquece a memória: revisitar não mostra o número de antes", async () => {
+    const { result } = setup([invoiceRoute,
+      { method: "PATCH", match: /\/mark-paid$/, reply: () => ok(paidBody) },
+      { method: "PATCH", match: /\/unmark-paid$/, reply: () => ok({ ...paidBody, status: "open" }) },
+    ]);
+    await act(async () => { await result.current.pay.markPaid({ year: 2026, month: 11, paidDate: "2026-11-30", accountId: 7 }); });
+    await seedInvoiceMemory();
+    await act(async () => { await result.current.notices.undo(); });
+    expect(revisit()).toBe("loading");
+  });
+  it("desfazer pagamento pelo menu esquece a memória", async () => {
+    const { result } = setup([invoiceRoute, { method: "PATCH", match: /\/unmark-paid$/, reply: () => ok({ ...paidBody, status: "open" }) }]);
+    await seedInvoiceMemory();
+    await act(async () => { await result.current.pay.unmarkPaid({ year: 2026, month: 11 }); });
+    expect(revisit()).toBe("loading");
+  });
 });

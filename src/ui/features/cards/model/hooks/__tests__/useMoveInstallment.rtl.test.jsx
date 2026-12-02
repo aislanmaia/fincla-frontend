@@ -6,6 +6,7 @@ import { installHttp, ok, fail, hold, money, card, invoiceWire } from "./httpDou
 
 import { useUndoNotice } from "../useUndoNotice.js";
 import { useMoveInstallment } from "../useMoveInstallment.js";
+import { useCardInvoice } from "../useCardInvoice.js";
 
 let http;
 beforeEach(() => clearRequestMemory());
@@ -60,5 +61,43 @@ describe("useMoveInstallment (BE-6)", () => {
     expect(result.current.notices.notice).toBeNull();
     await act(async () => { gate.release(movedOk); await p; });
     expect(result.current.notices.notice.id).toContain("56");
+  });
+
+  it("Desfazer de mover que FALHA (500): aviso 'Não foi possível salvar' sem Desfazer e nenhuma recarga", async () => {
+    const reload = vi.fn();
+    let calls = 0;
+    const { result } = setup([{ match: /move-invoice$/, reply: () => (++calls === 1 ? movedOk : fail(500)) }], [reload]);
+    await act(async () => { await result.current.m.move(base); });
+    reload.mockClear();
+    await act(async () => { await result.current.notices.undo(); });
+    expect(calls).toBe(2);
+    expect(result.current.notices.notice).toMatchObject({ text: "Não foi possível salvar", undo: null });
+    expect(reload).not.toHaveBeenCalled();
+  });
+  it("dois cliques em Desfazer no mesmo tique movem de volta uma só vez", async () => {
+    const { result } = setup([{ match: /move-invoice$/, reply: () => movedOk }]);
+    await act(async () => { await result.current.m.move(base); });
+    await act(async () => { await Promise.all([result.current.notices.undo(), result.current.notices.undo()]); });
+    expect(http.count(/move-invoice$/)).toBe(2);
+  });
+  const seed = async () => {
+    const s = renderHook(() => useCardInvoice({ organizationId: "o1", card: principal, year: 2026, month: 10 }));
+    await waitFor(() => expect(s.result.current.status).toBe("ready"));
+    s.unmount();
+  };
+  const revisit = () => renderHook(() => useCardInvoice({ organizationId: "o1", card: principal, year: 2026, month: 10 })).result.current.status;
+  const routes = [{ method: "GET", match: /\/invoices\/2026\/10$/, reply: () => ok(invoiceWire({ month: "2026-10" })) }, { method: "PATCH", match: /move-invoice$/, reply: () => movedOk }];
+  it("mover esquece a memória: revisitar não mostra o número de antes", async () => {
+    const { result } = setup(routes);
+    await seed();
+    await act(async () => { await result.current.m.move(base); });
+    expect(revisit()).toBe("loading");
+  });
+  it("o Desfazer de mover esquece a memória", async () => {
+    const { result } = setup(routes);
+    await act(async () => { await result.current.m.move(base); });
+    await seed();
+    await act(async () => { await result.current.notices.undo(); });
+    expect(revisit()).toBe("loading");
   });
 });

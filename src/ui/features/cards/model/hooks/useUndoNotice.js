@@ -18,19 +18,24 @@ export function useUndoNotice() {
   const [state, dispatch] = useReducer(undoReducer, undefined, createUndoState);
   const stateRef = useRef(state);
   stateRef.current = state;
-  const notify = useCallback((notice) => dispatch({ type: "notify", notice }), []);
-  const leave = useCallback((type = "flow-opened") => dispatch({ type }), []);
+  // O estado "de verdade" avança já no envio (o ref), não só na próxima renderização: dois cliques no mesmo tique veem o mesmo aviso uma vez só.
+  const send = useCallback((event) => {
+    stateRef.current = undoReducer(stateRef.current, event);
+    dispatch(event);
+  }, []);
+  const notify = useCallback((notice) => send({ type: "notify", notice }), [send]);
+  const leave = useCallback((type = "flow-opened") => send({ type }), [send]);
   const undo = useCallback(async () => {
     const notice = stateRef.current.notice;
     if (!notice?.undo?.run) return null;
-    dispatch({ type: "undo-clicked" });
+    send({ type: "undo-clicked" });
     try {
       return await notice.undo.run();
     } catch (error) {
-      dispatch({ type: "notify", notice: { id: `${notice.id}:undo-failed`, text: SAVE_FAILED_NOTICE, undo: null } });
+      send({ type: "notify", notice: { id: `${notice.id}:undo-failed`, text: SAVE_FAILED_NOTICE, undo: null } });
       return null;
     }
-  }, []);
+  }, [send]);
   return { notice: state.notice, notify, leave, undo };
 }
 
