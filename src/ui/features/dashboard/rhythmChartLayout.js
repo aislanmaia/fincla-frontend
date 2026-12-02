@@ -6,7 +6,10 @@
  *  - O ponto mais alto leva o rótulo para cima e o mais baixo para baixo, centralizados no ponto;
  *    com os pontos longe um do outro, os dois ficam acima.
  *  - Nos dias 1 a 4, e nos últimos dias com os pontos próximos, os rótulos vão para a direita do
- *    ponto. Só no caso de fim de período o gráfico reserva margem à direita.
+ *    ponto. No fim do período o gráfico reserva margem à direita.
+ *  - A seta do gasto é curta (até MAX_STEM, nunca acima de HARD_MAX_STEM) e nasce dentro do balão.
+ *    Sem posição limpa perto do ponto em nenhum lugar, o gráfico tenta os rótulos ao lado com margem
+ *    à direita (também no meio do mês) e fica com o plano mais limpo (#441).
  *  - Pontos colados: a separação parte do meio entre eles.
  *  - Rótulos nunca se sobrepõem nem cobrem o traçado: se a posição ideal bate numa linha, ela
  *    desliza o mínimo necessário (o gasto escolhe primeiro; o previsto cede).
@@ -21,12 +24,21 @@ export const FAR_PX = 56;
 export const SIDE_START_DAYS = 4;
 /** Quantos dias antes do fim ainda contam como "fim do período". */
 export const SIDE_END_DAYS = 3;
-/** Maior haste (px) aceita entre o balão do gasto e a bolinha: a seta nunca estica. */
+/** Haste (px) entre o balão do gasto e a bolinha: até aqui é o normal. */
 export const MAX_STEM = 12;
+/**
+ * Teto absoluto da haste: só passa de MAX_STEM quando nenhuma posição perto do ponto deixa as
+ * linhas livres (p.ex. no celular, dias 2–3, gasto grande no início do mês). Ordem de preferência:
+ * haste curta e linhas livres → haste média e linhas livres → haste curta cobrindo a linha.
+ */
+export const HARD_MAX_STEM = 24;
 /** Meia largura da base da seta (px). */
 export const ARROW_HALF = 5;
 /** Quanto a base da seta entra no balão (px): sem fresta entre os dois. */
 export const ARROW_OVERLAP = 2;
+/** Seta lateral: quanto o meio da base pode subir/descer do centro da ponta redonda, e o recuo da base. */
+const SIDE_ROOT_DY = 3;
+const SIDE_ROOT_INSET = 6;
 
 /** Folga do eixo abaixo do zero (fração do máximo): cabe o balão de um ponto rente a R$ 0. */
 export const Y_FLOOR_PAD = 0.16;
@@ -296,11 +308,14 @@ function planOnce({ width, height, day, spentSeries, expectedSeries, spentText, 
     const r = box.h / 2;
     if (place === "right" || place === "left") {
       const cy = box.y + r;
-      const y = Math.min(Math.max(dot.y, cy - (r - ARROW_HALF - 1)), cy + (r - ARROW_HALF - 1));
+      // A base fica perto da borda (seta lateral tão encorpada quanto a de cima/baixo) e com os dois
+      // cantos dentro da ponta redonda: |y − centro| ≤ 3 e recuo de 6 px cabem no raio de 11.
+      const y = Math.min(Math.max(dot.y, cy - SIDE_ROOT_DY), cy + SIDE_ROOT_DY);
       const bulge = Math.sqrt(Math.max(r * r - (y - cy) ** 2, 0));
+      const inset = r - SIDE_ROOT_INSET;
       return place === "right"
-        ? { side: "left", tip: { x: dot.x + DOT_R, y: dot.y }, base: { x: box.x + r - bulge, y }, root: { x: box.x + r, y } }
-        : { side: "right", tip: { x: dot.x - DOT_R, y: dot.y }, base: { x: box.x + box.w - r + bulge, y }, root: { x: box.x + box.w - r, y } };
+        ? { side: "left", tip: { x: dot.x + DOT_R, y: dot.y }, base: { x: box.x + r - bulge, y }, root: { x: box.x + inset, y } }
+        : { side: "right", tip: { x: dot.x - DOT_R, y: dot.y }, base: { x: box.x + box.w - r + bulge, y }, root: { x: box.x + box.w - inset, y } };
     }
     const x = Math.min(Math.max(dot.x, box.x + r + ARROW_HALF), box.x + box.w - r - ARROW_HALF);
     return place === "above"
@@ -316,7 +331,11 @@ function planOnce({ width, height, day, spentSeries, expectedSeries, spentText, 
       for (const o of offsets(place, kind)) {
         const b = { ...base, x: base.x + o.dx, y: base.y + o.dy };
         let p = penalty(b, placed);
-        if (kind === "spent" && stemLength(arrowFor(b, place, dots.spent)) > MAX_STEM) p += 50;
+        if (kind === "spent") {
+          const stem = stemLength(arrowFor(b, place, dots.spent));
+          if (stem > HARD_MAX_STEM) p += 50;
+          else if (stem > MAX_STEM) p += 5;
+        }
         if (p === 0) return { place, box: b };
         if (!best || p < best.p) best = { p, place, box: b };
       }
