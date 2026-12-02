@@ -400,13 +400,13 @@ export default function App() {
   /** "Lançar estorno" do menu do cartão (MN.01): o painel oficial de Nova transação já como estorno neste cartão, sem compra ligada (D103). */
   const onNewCardRefund = (cartaoId) => {
     const id = String(cartaoId);
-    setModalPreConfig((p) => ({
-      ...(p || {}),
+    // Do zero: a pré-configuração anterior (ex.: o estorno de uma compra deixado aberto) não pode vazar para cá.
+    setModalPreConfig({
       tipo: "despesa",
       isEstorno: true,
       method: "credito",
       cartaoId: id,
-    }));
+    });
     openTxModal({ [FC.MODAL]: FC_MODAL.NEW_REFUND, ...(isUuidString(id) ? { [FC.CARD]: id } : {}) });
   };
 
@@ -441,6 +441,8 @@ export default function App() {
   const cardScreenProps = {
     isMobile, dataMode, organizationId: account.organizationId, transactionsRefreshToken: transactionsListVersion,
     onNewItem: onNewCardItem, onNewCardRefund, onRefund: onRefundCardItem, onTransactionsInvalidate: bumpTransactionsList,
+    // Conciliar fatura reescreve os livros da organização: só o dono e o consultor dela operam (a API recusa os demais).
+    onReconcileInvoice: canReconcile(account.role) ? (cardPublicId) => navigate({ to: cardInvoiceReconciliationPath(cardPublicId) }) : null,
   };
 
   const pages = {
@@ -516,9 +518,7 @@ export default function App() {
               openTxModal();
             }} />,
     // As três abas de dentro do cartão são rotas; a casca é a mesma, `tab` diz qual está aberta.
-    cardInvoices: <CardDetailPage tab="invoices" {...cardScreenProps}
-      // Conciliar fatura reescreve os livros da organização: só o dono e o consultor dela operam (a API recusa os demais).
-      onReconcileInvoice={canReconcile(account.role) ? (cardPublicId) => navigate({ to: cardInvoiceReconciliationPath(cardPublicId) }) : null} />,
+    cardInvoices: <CardDetailPage tab="invoices" {...cardScreenProps} />,
     cardLedger: <CardDetailPage tab="ledger" {...cardScreenProps} />,
     cardCommitments: <CardDetailPage tab="commitments" {...cardScreenProps} />,
     cards:      <CardsEntryPage dataMode={dataMode} organizationId={account.organizationId}

@@ -2,7 +2,7 @@
 // - `main`: tela principal. Título grande na própria tela; ao rolar, a barra compacta de 44 px.
 // - `inner`: tela de dentro. Barra compacta desde o início, com "‹ <tela de cima>" e o título no centro.
 
-import { cardHubTarget } from "../routing/cardNav.js";
+import { cardHomeTarget } from "../routing/cardNav.js";
 
 const MAIN_TITLES = {
   dashboard: "Início",
@@ -18,13 +18,10 @@ const MAIN_TITLES = {
 
 export function mobileTopConfig(pathname) {
   const parts = String(pathname ?? "").split("/").filter(Boolean);
-  const [seg, id, third, year, month, fifth] = parts;
+  const [seg, id, third, year, month] = parts;
   if (seg === "cards" && id) {
-    const back = { label: "Cartões", ...cardHubTarget(id) };
+    const back = { label: "Cartões", ...cardHomeTarget(id) };
     if (third === "invoices" && year && month) {
-      if (fifth === "transactions") {
-        return { kind: "inner", title: "Lançamentos da fatura", back: { label: "Fatura", to: `/cards/${id}/invoices/${year}/${month}` } };
-      }
       return { kind: "inner", title: "Fatura", back };
     }
     if (third === "reconcile") return { kind: "inner", title: parts[4] === "undo" ? "Desfazer importação" : "Conciliar fatura", back };

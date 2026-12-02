@@ -112,6 +112,62 @@ describe("Lançar estorno (menu do cartão): onNewCardRefund(cardId)", () => {
   });
 });
 
+describe("Lançar estorno (menu): nada da pré-configuração anterior vaza", () => {
+  it("abrir o estorno da compra 77, sair navegando sem fechar e lançar estorno do menu: não leva nada da compra 77", async () => {
+    const app = await openApp("/cards");
+    await waitFor(() => expect(seen.props.cardHome?.organizationId).toBeTruthy());
+    await act(async () => {
+      seen.props.cardHome.onRefund({ transactionId: 77, cardId: CARD_ID, description: "TV", amount: 300, dateLabel: "01/11", category: "Casa" });
+    });
+    await waitFor(() => expect(seen.props.modal.preConfig?.refundOfTransactionId).toBe(77));
+    expect(seen.props.modal.preConfig.refundLinkedTx).toBeTruthy();
+
+    await app.go("/accounts");
+    await app.go("/cards");
+    await waitFor(() => expect(seen.props.cardHome?.organizationId).toBeTruthy());
+    await act(async () => { seen.props.cardHome.onNewCardRefund(CARD_ID); });
+    await waitFor(() => expect(seen.props.modal.preConfig?.cartaoId).toBe(CARD_ID));
+    expect(seen.props.modal.preConfig).toEqual({ tipo: "despesa", isEstorno: true, method: "credito", cartaoId: CARD_ID });
+  });
+
+  it("recarregar ?fc_modal=new-refund&fc_card=X reabre como estorno neste cartão, sem compra ligada", async () => {
+    await openApp(`/cards?fc_modal=new-refund&fc_card=${CARD_ID}`);
+    await waitFor(() => expect(seen.props.modal?.open).toBe(true));
+    await waitFor(() => expect(seen.props.modal.preConfig?.cartaoId).toBe(CARD_ID));
+    expect(seen.props.modal.preConfig).toMatchObject({ tipo: "despesa", isEstorno: true, method: "credito", cartaoId: CARD_ID });
+    expect(seen.props.modal.preConfig.refundOfTransactionId).toBeUndefined();
+  });
+});
+
+describe("R5 — a conferência chega às quatro telas do cartão", () => {
+  async function handlers() {
+    const app = await openApp("/cards");
+    const out = [];
+    await waitFor(() => expect(seen.props.cardHome?.organizationId).toBeTruthy());
+    out.push(seen.props.cardHome.onReconcileInvoice);
+    for (const path of [invoicePath, `/cards/${CARD_ID}/transactions`, `/cards/${CARD_ID}/commitments`]) {
+      await app.go(path);
+      await waitFor(() => expect(seen.props.invoice?.organizationId).toBeTruthy());
+      out.push(seen.props.invoice.onReconcileInvoice);
+    }
+    return out;
+  }
+
+  it("o consultor, no painel do cliente, recebe nas quatro", async () => {
+    viewing(CAMILA);
+    expect((await handlers()).map((h) => typeof h)).toEqual(Array(4).fill("function"));
+  });
+
+  it("o dono recebe nas quatro", async () => {
+    expect((await handlers()).map((h) => typeof h)).toEqual(Array(4).fill("function"));
+  });
+
+  it("o membro não recebe em nenhuma", async () => {
+    server.memberships = [[PERSONAL, "member"]];
+    expect(await handlers()).toEqual(Array(4).fill(null));
+  });
+});
+
 describe("R1, R10 — every consumer gets the account on screen", () => {
   it("screens and drawer receive the client's organization", async () => {
     viewing(CAMILA);
