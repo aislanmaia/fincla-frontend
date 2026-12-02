@@ -8,6 +8,11 @@ describe("searchContract", () => {
     expect(mergeNavSearch({ new: "card" }, "dashboard", {})).not.toHaveProperty("new");
   });
 
+  it("mergeNavSearch não deixa os atalhos do Extrato do cartão (semana, linha em destaque, busca, categoria) vazarem para outra tela", () => {
+    const prev = { [FC.HUB_CARD]: "c", [FC.LEDGER_INVOICE]: "2026-11", [FC.LEDGER_CATEGORY]: "x", [FC.LEDGER_SEARCH]: "q", [FC.LEDGER_KIND]: "refund", [FC.LEDGER_WEEK]: "2026-11-09..2026-11-15", [FC.LEDGER_ROW]: "9" };
+    expect(mergeNavSearch(prev, "dashboard", {})).toEqual({});
+  });
+
   it("mergeNavSearch abre /transactions num período e conta (conciliação concluída, fincla-api#508)", () => {
     const next = mergeNavSearch({}, "transactions", { accountId: "acc-1", txFrom: "2026-09-01", txTo: "2026-09-24" });
     expect(next).toEqual({ [FC.TX_ACCOUNT]: "acc-1", [FC.TX_FROM]: "2026-09-01", [FC.TX_TO]: "2026-09-24" });

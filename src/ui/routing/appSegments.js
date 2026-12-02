@@ -37,9 +37,9 @@ export function finclaMainOutletRemountKey(pathname) {
   if (p === "/planning" || /^\/planning\/[^/]+$/.test(p)) {
     return "/planning";
   }
-  // Dashboard da fatura: trocar de fatura (/cards/:id/invoices/:ano/:mes) mantém a tela
-  // montada, senão cada troca refaria a carga e perderia o cache por fatura.
-  const invoice = /^\/cards\/[^/]+\/invoices\/\d+\/\d+$/.exec(p);
-  if (invoice) return p.replace(/\/\d+\/\d+$/, "");
+  // Dentro de um cartão (Faturas, Extrato, Compromissos): as três abas são rotas, mas a moldura fica montada ao
+  // trocar de aba ou de fatura, senão cada troca refaria a carga e perderia o cache. Outro cartão remonta.
+  const cardTab = /^(\/cards\/[^/]+)(?:\/invoices\/\d+\/\d+|\/transactions|\/commitments)$/.exec(p);
+  if (cardTab) return cardTab[1];
   return p;
 }
