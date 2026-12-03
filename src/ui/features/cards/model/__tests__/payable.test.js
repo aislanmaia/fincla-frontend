@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import { toInvoice as realToInvoice } from "../invoiceStatus.js";
 const toInvoice = (raw, currency) => realToInvoice(raw, currency, { today: "2026-11-27" });
 import { pickInvoice } from "../../../dashboard/invoicesView.js";
-import { focusInvoice, payableUntil, laterInvoices, payBar, nextDue, committedInstallments } from "../payable.js";
+import { focusInvoice, payableUntil, laterInvoices, payBar, nextDue, nextDueParts, committedInstallments } from "../payable.js";
 
 const inv = (o, cur = "BRL") => toInvoice({ year: 2026, month: 11, status: "open", is_overdue: false, closing_date: "2026-11-30", due_date: "2026-12-07", total_amount: "1.00", items_count: 3, ...o }, cur);
 
@@ -187,6 +187,23 @@ describe("N14 próximo vencimento", () => {
     const zero = { card: { id: 9, description: "Z", currency: "BRL" }, focus: null, overdue: [], unpaid: [inv({ due_date: "2026-11-30", total_amount: "0.00" })] };
     expect(nextDue([zero, principal], TODAY).text).toBe("07/12 · Principal R$ 1.638,25");
     expect(nextDue([], TODAY).status).toBe("none");
+  });
+  describe("nextDueParts: o N14 em campos, a regra num lugar só", () => {
+    const travelUsd = { card: { id: 7, description: "Travel", currency: "USD" }, focus: null, overdue: [], unpaid: [inv({ closing_date: "2026-11-10", due_date: "2026-12-01", total_amount: "100.00" }, "USD")] };
+    it("duas moedas: Travel US$ 100,00 vence antes e vem com amount em USD (nunca BRL nem texto)", () => {
+      const p = nextDueParts([principal, travelUsd], TODAY);
+      expect(p).toMatchObject({ status: "ok", date: "01/12", dueDate: "2026-12-01", cardName: "Travel", cardId: 7, others: 0 });
+      expect(p.amount).toEqual({ amount: "100.00", currency: "USD" });
+      expect(p.amountCents).toBe(10000);
+    });
+    it("o texto de nextDue deriva das partes (mesma data, cartão, valor e moeda)", () => {
+      expect(nextDue([principal, travelUsd], TODAY)).toEqual({ status: "ok", text: "01/12 · Travel US$ 100,00" });
+    });
+    it("empate: others conta os cartões do mesmo dia; nenhum vencimento: status none com o texto do vazio", () => {
+      const twin = { card: { id: 8, description: "Gêmeo", currency: "BRL" }, focus: null, overdue: [], unpaid: [inv({ closing_date: "2026-11-10", due_date: "2026-12-02", total_amount: "5.00" })] };
+      expect(nextDueParts([travel, twin], TODAY)).toMatchObject({ date: "02/12", cardName: "Travel", others: 1, amount: { amount: "1165.18", currency: "BRL" } });
+      expect(nextDueParts([], TODAY)).toEqual({ status: "none", text: "Nenhum vencimento a caminho" });
+    });
   });
 });
 

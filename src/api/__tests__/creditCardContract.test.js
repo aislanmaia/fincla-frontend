@@ -8,12 +8,12 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import apiClient from "../client";
 import exemplo from "../__fixtures__/credit_card.example.json";
 import futuros from "../__fixtures__/card_future_commitments.example.json";
-import { getCreditCard, listCreditCards, getFutureCommitments } from "../creditCards";
+import { getCreditCard, listCreditCards, getFutureCommitments, getCardCounts, updateCreditCard, deleteCreditCard } from "../creditCards";
 import { futureInstallmentsCents } from "../../ui/features/cards/model/limit.js";
 import { toCents } from "../../ui/features/cards/model/format.js";
 
-vi.mock("../client", () => ({ default: { get: vi.fn() } }));
-beforeEach(() => apiClient.get.mockReset());
+vi.mock("../client", () => ({ default: { get: vi.fn(), patch: vi.fn(), delete: vi.fn() } }));
+beforeEach(() => { apiClient.get.mockReset(); apiClient.patch.mockReset(); apiClient.delete.mockReset(); });
 
 describe("future_installments no cartão", () => {
   it("chega com o valor e a fatura da última parcela (jul/27)", async () => {
@@ -61,5 +61,44 @@ describe("months até 24", () => {
     expect(apiClient.get).toHaveBeenLastCalledWith("/credit-cards/7/future-commitments", { params: { organization_id: "org-1", months: 24 } });
     await getInvoiceHistory(7, "org-1", 24);
     expect(apiClient.get.mock.calls.at(-1)[1].params.months).toBe(24);
+  });
+});
+
+describe("arquivar cartão (BE-12)", () => {
+  it("archived_at chega como o servidor mandou: null = ativo; ISO = arquivado; ausente = resposta antiga (undefined)", async () => {
+    apiClient.get.mockResolvedValueOnce({ data: structuredClone(exemplo) });
+    expect((await getCreditCard(7, "org-1")).archived_at).toBeNull();
+    apiClient.get.mockResolvedValueOnce({ data: { ...structuredClone(exemplo), archived_at: "2026-11-30T12:00:00Z" } });
+    expect((await getCreditCard(7, "org-1")).archived_at).toBe("2026-11-30T12:00:00Z");
+    const { archived_at, ...old } = structuredClone(exemplo);
+    apiClient.get.mockResolvedValueOnce({ data: old });
+    expect((await getCreditCard(7, "org-1")).archived_at).toBeUndefined();
+  });
+  it("listCreditCards: sem includeArchived o pedido é o de sempre; com ele leva include_archived=true", async () => {
+    apiClient.get.mockResolvedValue({ data: [structuredClone(exemplo)] });
+    await listCreditCards("org-1");
+    expect(apiClient.get).toHaveBeenLastCalledWith("/credit-cards", { params: { organization_id: "org-1" } });
+    await listCreditCards("org-1", { includeArchived: true });
+    expect(apiClient.get).toHaveBeenLastCalledWith("/credit-cards", { params: { organization_id: "org-1", include_archived: true } });
+  });
+  it("getCardCounts: as duas contagens, lidas como vieram (0 é 0)", async () => {
+    apiClient.get.mockResolvedValueOnce({ data: { invoices_count: 14, purchases_count: 212 } });
+    expect(await getCardCounts(7, "org-1")).toEqual({ invoices_count: 14, purchases_count: 212 });
+    expect(apiClient.get).toHaveBeenLastCalledWith("/credit-cards/7/counts", { params: { organization_id: "org-1" } });
+    apiClient.get.mockResolvedValueOnce({ data: { invoices_count: 0, purchases_count: 0 } });
+    expect(await getCardCounts(7, "org-1")).toEqual({ invoices_count: 0, purchases_count: 0 });
+  });
+  it("updateCreditCard {archived} vai no corpo; a organização vai na query", async () => {
+    apiClient.patch.mockResolvedValue({ data: { ...structuredClone(exemplo), archived_at: "2026-11-30T12:00:00Z" } });
+    const card = await updateCreditCard(7, { organization_id: "org-1", archived: true });
+    expect(apiClient.patch).toHaveBeenLastCalledWith("/credit-cards/7", { archived: true }, { params: { organization_id: "org-1" } });
+    expect(card.archived_at).toBe("2026-11-30T12:00:00Z");
+    await updateCreditCard(7, { organization_id: "org-1", archived: false });
+    expect(apiClient.patch).toHaveBeenLastCalledWith("/credit-cards/7", { archived: false }, { params: { organization_id: "org-1" } });
+  });
+  it("excluir: só o DELETE", async () => {
+    apiClient.delete.mockResolvedValue({ data: null });
+    await deleteCreditCard(7, "org-1");
+    expect(apiClient.delete).toHaveBeenCalledWith("/credit-cards/7", { params: { organization_id: "org-1" } });
   });
 });

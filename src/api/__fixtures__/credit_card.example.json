@@ -15,6 +15,7 @@
   "available_limit": { "amount": "1613.31", "currency": "BRL" },
   "used_limit": { "amount": "6386.69", "currency": "BRL" },
   "limit_usage_percent": 79.8,
+  "archived_at": null,
   "cycle_rules": [
     { "effective_year": 1900, "effective_month": 1, "due_day": 7, "closing_day": 30 }
   ],
