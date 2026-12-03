@@ -7,6 +7,7 @@ import { installHttp, ok, fail, hold, money, card, invoiceWire } from "./httpDou
 import { useUndoNotice } from "../useUndoNotice.js";
 import { useMoveInstallment } from "../useMoveInstallment.js";
 import { useCardInvoice } from "../useCardInvoice.js";
+import { useAccountsForPayment } from "../useAccountsForPayment.js";
 
 let http;
 beforeEach(() => clearRequestMemory());
@@ -99,5 +100,43 @@ describe("useMoveInstallment (BE-6)", () => {
     await seed();
     await act(async () => { await result.current.notices.undo(); });
     expect(revisit()).toBe("loading");
+  });
+
+  it("o 409 de fatura paga saiu: qualquer falha é a mensagem genérica e a tela não muda", async () => {
+    const reload = vi.fn();
+    const { result } = setup([{ match: /move-invoice$/, reply: () => ({ status: 409, data: { detail: { error: "PAID_INVOICE_IMMUTABLE", message: "Reabra a fatura paga..." } } }) }], [reload]);
+    await act(async () => { await result.current.m.move({ ...base, targetPaid: true }); });
+    expect(result.current.m.error).toBe("Não foi possível mover a parcela.");
+    expect(result.current.notices.notice).toBeNull();
+    expect(reload).not.toHaveBeenCalled();
+  });
+  describe("fatura paga (BE-7, N36a): a recarga inclui o saldo da conta que pagou", () => {
+    const accountsRoute = { method: "GET", match: /^\/accounts$/, reply: () => ok([{ id: "acc-1", name: "Conta", currency: "BRL", is_active: true, initial_date: "2026-01-01" }]) };
+    const mount = async () => {
+      http = installHttp([accountsRoute, { method: "PATCH", match: /move-invoice$/, reply: () => movedOk }]);
+      return renderHook(() => {
+        const notices = useUndoNotice();
+        const accounts = useAccountsForPayment({ organizationId: "o1", card: principal, paidDate: "2026-11-10" });
+        const m = useMoveInstallment({ organizationId: "o1", card: principal, notices, reload: [], reloadAccounts: [accounts.reload] });
+        return { notices, accounts, m };
+      });
+    };
+    it.each([["destino pago", { targetPaid: true }], ["origem paga", { originPaid: true }]])("%s: mover e Desfazer recarregam as contas", async (_n, flags) => {
+      const { result } = await mount();
+      await waitFor(() => expect(result.current.accounts.status).toBe("ready"));
+      const before = http.count(/^\/accounts$/);
+      await act(async () => { await result.current.m.move({ ...base, ...flags }); });
+      await waitFor(() => expect(http.count(/^\/accounts$/)).toBe(before + 1));
+      await act(async () => { await result.current.notices.undo(); });
+      await waitFor(() => expect(http.count(/^\/accounts$/)).toBe(before + 2));
+    });
+    it("sem fatura paga nas pontas: as contas não são recarregadas", async () => {
+      const { result } = await mount();
+      await waitFor(() => expect(result.current.accounts.status).toBe("ready"));
+      const before = http.count(/^\/accounts$/);
+      await act(async () => { await result.current.m.move(base); });
+      await act(async () => { await result.current.notices.undo(); });
+      expect(http.count(/^\/accounts$/)).toBe(before);
+    });
   });
 });
