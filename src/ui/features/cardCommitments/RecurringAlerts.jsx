@@ -99,7 +99,7 @@ export function RecurringAlerts({ resource, currency, pending, onAck, onDismiss,
   };
   return (
     <section data-testid="attention-section" aria-labelledby="attention-title" style={{ display: "flex", flexDirection: "column", gap: SPACE[10], minWidth: 0 }}>
-      <h2 id="attention-title" style={{ ...TYPE.cardTitleMobile, color: T.ink, margin: 0 }}>{`Merece atenção · ${list.length}`}</h2>
+      <h2 id="attention-title" style={{ ...TYPE.cardTitle, color: T.ink, margin: 0 }}>{`Merece atenção · ${list.length}`}</h2>
       <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: SPACE[12] }}>
         {shown.map(({ alert, view }) => (
           <div key={alert.id} data-testid="alert-card" style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.chip, padding: `${SPACE[14]}px ${SPACE[16]}px`, display: "flex", flexDirection: "column", gap: SPACE[8], minWidth: 0 }}>
