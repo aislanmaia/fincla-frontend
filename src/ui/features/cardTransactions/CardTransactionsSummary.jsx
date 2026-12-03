@@ -40,7 +40,7 @@ function LegendRow({ row, onToggle }) {
   const nameStyle = chosen ? { ...TYPE.chipLabel, color: T.ink } : { ...TYPE.note, color: faded || noSpend ? T.inkGhost : T.ink, textDecoration: hover ? "underline" : "none" };
   return (
     <button type="button" aria-pressed={chosen} aria-label={`Filtrar por ${row.name}`} onClick={() => onToggle(row)} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
-      style={{ display: "flex", alignItems: "center", gap: SPACE[8], ...LEGEND_BLEED, minHeight: 30, padding: `0 ${SPACE[8]}px`, border: "none", borderRadius: RADIUS.option, boxSizing: "border-box", cursor: "pointer", textAlign: "left", background: chosen ? colorTone(row.color, "tint") : hover ? T.grayLight : "transparent" }}>
+      style={{ display: "flex", alignItems: "center", gap: SPACE[8], ...LEGEND_BLEED, minHeight: 30, padding: `0 ${SPACE[8]}px`, border: "none", borderRadius: RADIUS.option, boxSizing: "border-box", cursor: "pointer", textAlign: "left", font: "inherit", color: T.ink, background: chosen ? colorTone(row.color, "tint") : hover ? T.grayLight : "transparent" }}>
       <span aria-hidden="true" style={{ width: SIZE.swatch, height: SIZE.swatch, borderRadius: RADIUS.swatch, flex: "none", background: row.color ?? T.categoryNeutral, opacity: faded ? 0.4 : noSpend ? 0.35 : 1 }} />
       <span style={{ ...nameStyle, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.name}</span>
       <span style={{ ...(noSpend ? TYPE.chipLabel : TYPE.stateTag), color: chosen ? T.ink : faded || noSpend ? T.inkGhost : T.ink, whiteSpace: "nowrap" }}>{row.valueText}</span>
