@@ -62,13 +62,13 @@ export function SpendingPace({ pace, today, closed = false, year, month, currenc
       {more == null ? null : (
         <p style={{ ...TYPE.rowTextSheet, color: T.ink, margin: 0 }}>
           {more === 0 ? <>{`Até hoje, o mesmo gasto de ${prevLabel.toLowerCase()} no mesmo ponto do ciclo.`}</> : (
-            <>Até hoje, <b style={{ fontWeight: 600, color: more > 0 ? T.redDeep : T.greenDeep }}>{`${fmtCents(Math.abs(more), currency)} a ${more > 0 ? "mais" : "menos"}`}</b>{` que ${prevLabel.toLowerCase()} no mesmo ponto do ciclo.`}</>
+            <>Até hoje, <b style={{ fontWeight: 600, color: more > 0 ? T.redDeep : T.greenDeep }}>{`${fmtCents(Math.abs(more), currency)} a ${more > 0 ? "mais" : "menos"}`}</b>{/* tokens-ok: negrito do valor dentro da frase */}{` que ${prevLabel.toLowerCase()} no mesmo ponto do ciclo.`}</>
           )}
         </p>
       )}
       <div style={{ display: "flex", gap: SPACE[16], ...TYPE.note, color: T.inkMid }}>
-        <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[6] }}><i aria-hidden="true" style={{ width: 14, height: 3, background: color ?? T.ink, display: "inline-block" }} />{`${monthLabel} (esta fatura)`}</span>
-        {previous.length ? <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[6] }}><i aria-hidden="true" style={{ width: 14, height: 2, background: T.borderHov, display: "inline-block" }} />{prevLabel}</span> : null}
+        <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[6] }}><i aria-hidden="true" style={{ width: 14, height: 3, background: color ?? T.ink, display: "inline-block" }} />{`${monthLabel} (esta fatura)`}</span>{/* tokens-ok: traço da legenda do gráfico */}
+        {previous.length ? <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[6] }}><i aria-hidden="true" style={{ width: 14, height: 2, background: T.borderHov, display: "inline-block" }} />{prevLabel}</span> : null}{/* tokens-ok: traço da legenda do gráfico */}
       </div>
       {current.length === 0 ? <p style={{ ...TYPE.support, color: T.inkMid, margin: 0 }}>O ciclo ainda não começou.</p> : (
         <svg role="img" aria-label="Gráfico de gasto acumulado por dia do ciclo" viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block" }}>

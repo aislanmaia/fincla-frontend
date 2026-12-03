@@ -36,10 +36,10 @@ export function RecentItems({ items, currency, onOpenItem, onViewAll }) {
         return (
           <button key={item.id} type="button" data-testid="recent-item" onClick={() => onOpenItem(item)}
             style={{ display: "flex", alignItems: "center", gap: SPACE[10], minHeight: 40, padding: 0, background: "none", border: "none", borderTop: `1px solid ${T.grayLight}`, cursor: "pointer", textAlign: "left", width: "100%" }}>
-            <span style={{ ...TYPE.note, color: T.inkLight, width: 52, flexShrink: 0 }}>{shortDate(item.dataKey)}</span>
+            <span style={{ ...TYPE.note, color: T.inkLight, width: 52, flexShrink: 0 }}>{shortDate(item.dataKey)}</span>{/* tokens-ok: coluna da data curta (27 nov.) */}
             <b style={{ ...TYPE.chipValue, color: T.ink, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{item.desc}</b>
             <CategoryPill name={item.cat} color={item.catColor} />
-            <b style={{ ...TYPE.chipValue, color: T.ink, width: 100, textAlign: "right", flexShrink: 0 }}>{fmtSignedCents(signed, currency)}</b>
+            <b style={{ ...TYPE.chipValue, color: T.ink, width: 100, textAlign: "right", flexShrink: 0 }}>{fmtSignedCents(signed, currency)}</b>{/* tokens-ok: coluna do valor assinado */}
             <span aria-hidden="true" style={{ color: T.inkFaint, marginLeft: SPACE[4] }}>›</span>
           </button>
         );

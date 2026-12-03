@@ -68,7 +68,7 @@ export function InvoiceChanges({ changes, prevName, thisName, currency, onOpen }
           {model.oneOff ? (
             <button type="button" data-testid="change-row" style={row} onClick={() => onOpen({})}>
               <span style={{ ...TYPE.rowMeta, color: T.inkMid, flex: 1, minWidth: 0 }}>Compras do ciclo</span>
-              <span style={{ ...TYPE.rowMeta, color: T.inkMid }}>{model.oneOff.previous} → <b style={{ fontWeight: 600 }}>{model.oneOff.current}</b> · {model.oneOff.counts}</span>{chevron}
+              <span style={{ ...TYPE.rowMeta, color: T.inkMid }}>{model.oneOff.previous} → <b style={{ fontWeight: 600 }}>{model.oneOff.current}</b> · {model.oneOff.counts}</span>{chevron}{/* tokens-ok: negrito do valor dentro da frase */}
             </button>
           ) : null}
         </>

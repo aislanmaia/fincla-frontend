@@ -1,6 +1,6 @@
 import { useRef } from "react";
 
-import { SPACE, T } from "../../tokens.js";
+import { CONTROL_H, SPACE, T } from "../../tokens.js";
 import { TYPE } from "../../typography.js";
 
 export const TAB_LABELS = { invoices: "Faturas", ledger: "Extrato", commitments: "Compromissos" };
@@ -23,7 +23,7 @@ export function CardTabs({ tab, onSelect }) {
         const on = id === tab;
         return (
           <button key={id} ref={(el) => { refs.current[id] = el; }} type="button" role="tab" aria-selected={on} tabIndex={on ? 0 : -1} onClick={() => onSelect(id)}
-            style={{ ...(on ? TYPE.rowName : TYPE.tab), height: 40, padding: `0 ${SPACE[14]}px`, background: "none", border: "none", borderBottom: `2px solid ${on ? T.ink : "transparent"}`, marginBottom: -1, color: on ? T.ink : T.inkLight, cursor: "pointer" }}>
+            style={{ ...(on ? TYPE.rowName : TYPE.tab), height: CONTROL_H.md, padding: `0 ${SPACE[14]}px`, background: "none", border: "none", borderBottom: `2px solid ${on ? T.ink : "transparent"}`, marginBottom: -1, color: on ? T.ink : T.inkLight, cursor: "pointer" }}>{/* tokens-ok: marginBottom -1 sobrepõe a linha da aba à borda do tablist */}
             {TAB_LABELS[id]}
           </button>
         );
