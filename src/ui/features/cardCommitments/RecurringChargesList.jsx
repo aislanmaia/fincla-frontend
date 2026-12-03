@@ -6,6 +6,8 @@ import { Skel } from "./CommitmentsCard.jsx";
 import { sortCharges } from "./RecurringChargesTable.jsx";
 import { ddmm, fmtCents, toCents } from "../cards/model/format.js";
 
+const INLINE_HIT = "-13px 0"; // tokens-ok: alvo de 44 num link em linha sem aumentar a linha
+
 /** Pure (CC.31): the detail line of a subscription row: "todo mês · próxima 05/12", with price rise "era R$ x", "uso pouco" or "anual · renova 12/12". */
 export function chargeMeta(item, currency) {
   const next = item.next_charge ? ddmm(item.next_charge.date) : "—";
@@ -35,7 +37,7 @@ export function RecurringChargesList({ resource, currency, otherAccountsCount, o
       </RowGroup>
       <span data-testid="subscriptions-footer" style={{ ...TYPE.note, color: T.inkLight }}>
         Só as cobradas neste cartão.{" "}
-        <button type="button" onClick={onSeeAll} style={{ ...TYPE.chipLabel, display: "inline-flex", alignItems: "center", minHeight: TOUCH_TARGET, margin: "-13px 0", padding: 0, color: T.blue, background: "none", border: "none", cursor: "pointer", verticalAlign: "middle" }}>Ver todas as recorrências</button>
+        <button type="button" onClick={onSeeAll} style={{ ...TYPE.chipLabel, display: "inline-flex", alignItems: "center", minHeight: TOUCH_TARGET, margin: INLINE_HIT, padding: 0, color: T.blue, background: "none", border: "none", cursor: "pointer", verticalAlign: "middle" }}>Ver todas as recorrências</button>
         {otherAccountsCount > 0 ? ` (+${otherAccountsCount} em outras contas)` : ""}
       </span>
     </div>

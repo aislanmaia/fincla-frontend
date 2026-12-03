@@ -94,6 +94,8 @@ export function CommitmentsByInvoiceChart({ bars, currency, todayYear, status, h
 // ---- celular (CC.38–CC.44)
 
 const swatch8 = (color) => <span data-swatch aria-hidden="true" style={{ width: SIZE.swatch, height: SIZE.swatch, borderRadius: RADIUS.swatch, background: color, display: "inline-block", flex: "none" }} />;
+const M_TOP = "3px 3px 1px 1px"; // tokens-ok: topo da pilha de 2 partes (CC.42)
+const M_BASE = "1px"; // tokens-ok: base da pilha de 2 partes (CC.42)
 const M_AREA = 120; // tokens-ok: altura da área das barras no celular (CC.41)
 
 /**
@@ -151,8 +153,8 @@ export function MobileCommitmentsChart({ bars, currency, todayYear, status, hist
                   </span>
                   <span aria-hidden="true" style={{ flex: 1, minHeight: 0, width: "100%", display: "flex", alignItems: "flex-end" }}>
                     <span data-testid="bar-stack" style={{ width: "100%", maxWidth: BAR_MAX_W, height: `${b.heightPct ?? 0}%`, minHeight: 2, display: "flex", flexDirection: "column", gap: 1 }}>{/* tokens-ok: gap 1 entre partes (CC.42) */}
-                      {subs > 0 ? <span data-testid="bar-subscriptions" style={{ flexGrow: subs, flexShrink: 1, flexBasis: 0, minHeight: 1, background: colors.subscriptions, borderRadius: partsOf(b) === 2 ? "3px 3px 1px 1px" : RADIUS.barTopXs }} /> : null}
-                      {(b.installmentsCents ?? 0) > 0 ? <span data-testid="bar-installments" style={{ flexGrow: b.installmentsCents, flexShrink: 1, flexBasis: 0, minHeight: 1, background: colors.installments, borderRadius: partsOf(b) === 2 ? "1px" : RADIUS.barTopXs }} /> : null}
+                      {subs > 0 ? <span data-testid="bar-subscriptions" style={{ flexGrow: subs, flexShrink: 1, flexBasis: 0, minHeight: 1, background: colors.subscriptions, borderRadius: partsOf(b) === 2 ? M_TOP : RADIUS.barTopXs }} /> : null}
+                      {(b.installmentsCents ?? 0) > 0 ? <span data-testid="bar-installments" style={{ flexGrow: b.installmentsCents, flexShrink: 1, flexBasis: 0, minHeight: 1, background: colors.installments, borderRadius: partsOf(b) === 2 ? M_BASE : RADIUS.barTopXs }} /> : null}
                     </span>
                   </span>
                   <span style={{ ...(current ? TYPE.chartAxisActive : TYPE.chartAxis), height: 12, color: current || shown ? T.ink : T.inkLight, whiteSpace: "nowrap", overflow: "visible", width: 0, display: "flex", justifyContent: align }}>{labelled ? monthShort(b.month) : ""}</span>{/* tokens-ok: altura do rótulo do mês, 12 (CC.43) */}

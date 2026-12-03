@@ -33,6 +33,8 @@ function MonthYear({ name, value, years, onChange }) {
   );
 }
 
+const WHEEL_ON = 600; // tokens-ok: escolhido na roda (CC.60)
+const WHEEL_OFF = 400; // tokens-ok: item da roda
 const MONTHS = Array.from({ length: 12 }, (_, i) => i + 1);
 
 function WheelColumn({ label, options, selected, onPick, render }) {
@@ -42,7 +44,7 @@ function WheelColumn({ label, options, selected, onPick, render }) {
     <div ref={ref} role="listbox" aria-label={label} style={{ flex: 1, height: 120, overflowY: "auto", scrollSnapType: "y mandatory", background: T.bg, borderRadius: RADIUS.control, padding: `${SPACE[4]}px 0`, display: "flex", flexDirection: "column", alignItems: "center", gap: SPACE[4] }}>{/* tokens-ok: coluna da roda 120 (CC.60) */}
       {options.map((o) => (
         <button key={o} type="button" role="option" aria-selected={o === selected} onClick={() => onPick(o)}
-          style={{ ...TYPE.rowTextSheet, flex: "none", minHeight: TOUCH_TARGET, padding: `${SPACE[4]}px ${SPACE[16]}px`, border: "none", borderRadius: RADIUS.option, scrollSnapAlign: "center", cursor: "pointer", background: o === selected ? T.border : "transparent", color: o === selected ? T.ink : T.inkGhost, fontWeight: o === selected ? 600 : 400 }}>{render(o)}</button>
+          style={{ ...TYPE.rowTextSheet, flex: "none", minHeight: TOUCH_TARGET, padding: `${SPACE[4]}px ${SPACE[16]}px`, border: "none", borderRadius: RADIUS.option, scrollSnapAlign: "center", cursor: "pointer", background: o === selected ? T.border : "transparent", color: o === selected ? T.ink : T.inkGhost, fontWeight: o === selected ? WHEEL_ON : WHEEL_OFF }}>{render(o)}</button>
       ))}
     </div>
   );

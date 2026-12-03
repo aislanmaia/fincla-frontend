@@ -220,6 +220,7 @@ export function InstallmentsSection({ future, series, columns, currency, today, 
 
 // ---- celular (CC.49–CC.59)
 
+const SEARCH_W = "calc(100% - 28px)"; // tokens-ok: largura da busca dentro do grupo (pad 14)
 const ymd = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v ?? ""); return m ? `${m[3]}/${m[2]}/${m[1].slice(2)}` : null; };
 const SORT_OPTIONS = [{ value: "ends", label: "termina antes" }, { value: "value", label: "valor" }, { value: "progress", label: "progresso" }, { value: "remaining", label: "restante" }];
 
@@ -267,7 +268,7 @@ export function MobileInstallmentsList({ future, series, currency, onOpenPurchas
       <RowGroup title={`Parcelas neste cartão · ${series.length}`} aside={<SortControl value={sortBy} onChange={setSortBy} />}>
         {series.length > 8 ? (
           <input type="search" aria-label="Buscar parcela, categoria ou valor" placeholder="Buscar parcela, categoria ou valor…" value={search} onChange={(e) => setSearch(e.target.value)}
-            style={{ ...TYPE.support, display: "block", boxSizing: "border-box", width: `calc(100% - ${2 * SPACE[14]}px)`, minHeight: TOUCH_TARGET, margin: `0 ${SPACE[14]}px ${SPACE[6]}px`, padding: `0 ${SPACE[12]}px`, border: `1px solid ${T.border}`, borderRadius: RADIUS.control, background: T.surface, color: T.ink }} />
+            style={{ ...TYPE.support, display: "block", boxSizing: "border-box", width: SEARCH_W, minHeight: TOUCH_TARGET, margin: `0 ${SPACE[14]}px ${SPACE[6]}px`, padding: `0 ${SPACE[12]}px`, border: `1px solid ${T.border}`, borderRadius: RADIUS.control, background: T.surface, color: T.ink }} />
         ) : null}
         {groups[0].rows.map((s) => {
           const falta = s.n < s.total ? `falta ${fmtCents(s.remainingCents, currency)}` : null;
