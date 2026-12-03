@@ -49,7 +49,7 @@ export function LedgerFilterBar({ search, onSearch, searchRef, invoiceLabel, inv
   const close = () => { const anchor = open === "kind" ? kindRef : invoiceRef; setOpen(null); anchor.current?.focus(); };
   return (
     <div role="group" aria-label="Filtros do extrato" style={{ display: "flex", alignItems: "center", gap: SPACE[8], flexWrap: "wrap", minWidth: 0 }}>
-      <label style={{ flex: "0 1 280px", display: "flex", alignItems: "center", gap: SPACE[8], height: CONTROL_H.xs, padding: `0 ${SPACE[10]}px`, border: `1px solid ${T.border}`, borderRadius: RADIUS.option, background: T.surface, color: T.inkGhost, boxSizing: "border-box" }}>
+      <label style={{ ...TYPE.rowMeta, flex: "0 1 280px", display: "flex", alignItems: "center", gap: SPACE[8], height: CONTROL_H.xs, padding: `0 ${SPACE[10]}px`, border: `1px solid ${T.border}`, borderRadius: RADIUS.option, background: T.surface, color: T.inkGhost, boxSizing: "border-box" }}>
         <Search size={14} aria-hidden="true" />
         <input ref={searchRef} type="search" value={search} onChange={(e) => onSearch(e.target.value)} placeholder="Buscar por descrição…" aria-label="Buscar por descrição" style={{ ...TYPE.rowMeta, flex: 1, minWidth: 0, border: 0, outline: 0, background: "transparent", color: T.ink }} />
       </label>

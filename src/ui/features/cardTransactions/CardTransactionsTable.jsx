@@ -78,7 +78,7 @@ function Row({ row, cardCurrency, density, selected, onSelect, open, highlighted
     <div ref={rowRef} role="listitem" data-testid="ledger-row" data-row-id={row.id} data-highlighted={highlighted ? "true" : undefined}
       onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} onFocus={() => setFocus(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFocus(false); }}
       onClick={() => onOpen(row)}
-      style={{ ...gridRow, minHeight: DENSITIES[density]?.desktop ?? DENSITIES.padrao.desktop, paddingTop: ROW_PAD[density] ?? ROW_PAD.padrao, paddingBottom: ROW_PAD[density] ?? ROW_PAD.padrao, boxSizing: "border-box", borderBottom: `1px solid ${T.grayLight}`, background: on ? T.blueLight : active ? T.surfaceHov : T.surface, cursor: "pointer" }}>
+      style={{ ...gridRow, minHeight: DENSITIES[density]?.desktop ?? DENSITIES.padrao.desktop, paddingTop: ROW_PAD[density] ?? ROW_PAD.padrao, paddingBottom: ROW_PAD[density] ?? ROW_PAD.padrao, boxSizing: "border-box", borderBottom: `1px solid ${T.border}`, background: on ? T.blueLight : active ? T.surfaceHov : T.surface, cursor: "pointer" }}>
       <span onClick={(e) => e.stopPropagation()}><RowCheckbox aria-label={`Selecionar ${row.description}`} checked={selected} onChange={() => onSelect(row.id)} /></span>
       <span style={{ ...TYPE.caption, color: T.inkLight, lineHeight: DATE_LINE_HEIGHT, whiteSpace: "nowrap" }}>
         <b style={{ ...TYPE.stateTag, display: "block", color: T.ink }}>{dayText(date)}</b>{d ? weekday.format(d) : ""}
