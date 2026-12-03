@@ -4,6 +4,7 @@ import { compareInvoice, fmtCents, monthShort, toCents } from "../cards/model/fo
 import { cycleWeeks } from "../cards/model/ledger.js";
 
 const HEIGHT = 56;
+const SHEET_AREA = 120; // tokens-ok: área do gráfico da folha Comparação (FC.14a)
 
 /**
  * FA.44: "Evolução das faturas": as últimas 6 + a próxima prevista. Rótulos: a paga mais recente "out · paga", as antigas "jun",
@@ -46,7 +47,7 @@ export function weekBars({ cycleStart, cycleEnd, today, byWeek, currency }) {
 export function BarChartCard({ bars, onPick, onHot, area, compact = false }) {
   const height = compact ? 34 : HEIGHT; // tokens-ok: barra máx. 34 na folha Comparação (FC.14a)
   return (
-    <div role="group" style={{ display: "flex", alignItems: "flex-end", gap: compact ? SPACE[6] : SPACE[10], height: compact ? 120 : area, minWidth: 0 }}>
+    <div role="group" style={{ display: "flex", alignItems: "flex-end", gap: compact ? SPACE[6] : SPACE[10], height: compact ? SHEET_AREA : area, minWidth: 0 }}>
       {bars.map((b) => (
         <button key={b.key} type="button" aria-label={b.ariaLabel} aria-pressed={b.selected} data-testid="chart-bar" data-key={b.key} onClick={() => onPick(b)} onMouseEnter={() => onHot?.(b.key)} onFocus={() => onHot?.(b.key)} onMouseLeave={() => onHot?.(null)} onBlur={() => onHot?.(null)}
           style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", gap: SPACE[8], height: "100%", padding: 0, background: "none", border: "none", cursor: "pointer" }}>
