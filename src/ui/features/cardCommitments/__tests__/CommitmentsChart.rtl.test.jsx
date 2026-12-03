@@ -264,7 +264,7 @@ describe("Geometria do gráfico (CP.37, CP.40, CP.41)", () => {
     mount();
     await waitFor(() => expect(bars()).toHaveLength(18));
     const area = screen.getByTestId("chart-area");
-    expect(area.style.height).toBe("270px");
+    expect(area.style.height).toBe("276px"); // 270 de área + 6 de padding-topo (a caixa da prancha)
     expect(area.style.gap).toBe("10px");
     expect(area.style.paddingTop).toBe("6px");
   });
