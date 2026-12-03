@@ -61,14 +61,14 @@ export function CommitmentsTab({ card, organizationId, today = localToday(), nav
   const picking = paidChoice && typeof paidChoice === "object";
   const askedMonths = paidChoice === "none" ? 0 : paidChoice === "all" ? MAX_MONTHS : typeof paidChoice === "number" ? paidChoice : null;
   const fullEnabled = panelSeen || picking;
-  const full = useInvoiceHistory({ organizationId, card, months: MAX_MONTHS, includeCommitments: true, today, enabled: fullEnabled });
+  const full = useInvoiceHistory({ organizationId, card, months: MAX_MONTHS, includeCommitments: true, withCurrent: false, today, enabled: fullEnabled });
   const firstInvoice = useMemo(() => {
     const first = full.status === "ready" ? full.rows.find((r) => r.invoice_id != null) : null;
     return first ? { year: first.year, month: first.month } : null;
   }, [full.status, full.rows]);
   const pickedPeriod = picking ? paidPeriod({ choice: paidChoice, firstInvoice, current }) : null;
   const paidMonths = askedMonths ?? pickedPeriod?.months ?? 0;
-  const paid = useInvoiceHistory({ organizationId, card, months: Math.max(1, paidMonths), includeCommitments: true, today, enabled: paidMonths > 0 && (!picking || full.status === "ready" || full.status === "error") });
+  const paid = useInvoiceHistory({ organizationId, card, months: Math.max(1, paidMonths), includeCommitments: true, withCurrent: false, today, enabled: paidMonths > 0 && (!picking || full.status === "ready" || full.status === "error") });
   const countBack = paid.status === "ready" ? paid.rows.filter((r) => r.invoice_id != null).length : null;
   const period = paidChoice === "all" ? paidPeriod({ choice: "all", invoicesSinceFirst: countBack == null ? null : countBack >= MAX_MONTHS ? MAX_MONTHS + 1 : countBack }) : picking ? pickedPeriod : paidPeriod({ choice: paidChoice });
   const paidRows = useMemo(() => {

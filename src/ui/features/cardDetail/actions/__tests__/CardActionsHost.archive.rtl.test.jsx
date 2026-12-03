@@ -44,7 +44,7 @@ function patch(replies = [ok({})]) {
   return { bodies, route: { method: "PATCH", match: /^\/credit-cards\/\d+$/, reply: (call) => { bodies.push(call.data); return replies[Math.min(n++, replies.length - 1)]; } } };
 }
 function mount(routes, props = {}) {
-  http = installHttp(routes);
+  http = installHttp([...routes, { match: /\/invoices\/current$/, reply: () => ok(null) }]); // sem fatura aberta hoje (200 null); o teste da aberta do mês seguinte põe a dele antes
   const host = { onOpenArchivedCard: vi.fn(), reload: [vi.fn()], reloadAlerts: [vi.fn()] };
   render(<CardActionsHost organizationId="o1" today={TODAY} {...host} {...props}><Trigger /></CardActionsHost>);
   return host;
@@ -95,6 +95,22 @@ describe("openArchiveCard (TI.101, TI.102)", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "abrir-arquivar" }));
     expect(await screen.findByText("A fatura de novembro (R$ 1.165,18) ainda não está paga. Ela continua contando no saldo da conta que paga o cartão.")).toBeInTheDocument();
     expect(screen.queryByText(/dezembro/)).toBeNull();
+  });
+
+  it("depois do fechamento a aberta é a do mês SEGUINTE e não vem do histórico: o aviso a nomeia (A1)", async () => {
+    // Fecha no dia 1, hoje 15/12: dezembro já fechou e foi paga; janeiro (aberta) só existe em `invoices/current`.
+    const jan = { month: "2027-01", closing_date: "2027-01-01", due_date: "2027-01-20", status: "open", is_overdue: false, total_amount: money(1234.56), items_count: 4, invoice_id: 301 };
+    mount([counts, history([PAID, row(12, { status: "paid", paid_date: "2026-12-10" })]), { match: /\/credit-cards\/5\/invoices\/current$/, reply: () => ok(jan) }], { today: "2026-12-15" });
+    await userEvent.setup().click(screen.getByRole("button", { name: "abrir-arquivar" }));
+    expect(await screen.findByText("A fatura de janeiro (R$ 1.234,56) ainda não está paga. Ela continua contando no saldo da conta que paga o cartão.")).toBeInTheDocument();
+  });
+
+  it("a atual falhou: sem aviso inventado e o botão continua (nunca a lista sem a aberta)", async () => {
+    mount([counts, history([PAID]), { match: /invoices\/current$/, reply: () => fail(500) }]);
+    await userEvent.setup().click(screen.getByRole("button", { name: "abrir-arquivar" }));
+    await screen.findByText("14 faturas");
+    expect(screen.queryByText(/ainda não está paga/)).toBeNull();
+    expect(screen.getByRole("button", { name: "Arquivar cartão" })).toBeEnabled();
   });
 
   it("histórico falhou: sem aviso inventado e o botão continua", async () => {

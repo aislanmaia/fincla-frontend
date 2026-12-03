@@ -89,6 +89,7 @@ export function ledgerRoutes({ rows = ROWS, list, summary, extra = [], invoice =
     { method: "POST", match: /^\/transactions\/trash\/[^/]+\/restore$/, reply: (call) => ok({ trash_id: call.path.split("/")[3], transaction_ids: [] }) },
     { method: "GET", match: /^\/credit-cards$/, reply: () => ok([cardWire()]) },
     { method: "GET", match: /\/invoices\/history$/, reply: () => ok(historyWire()) },
+    { method: "GET", match: /\/invoices\/current$/, reply: () => ok(invoice) }, // a aberta de hoje (a mesma de novembro, já no histórico)
     { method: "GET", match: /\/future-commitments$/, reply: () => ok(futureWire()) },
     { method: "GET", match: /\/invoices\/(\d+)\/(\d+)$/, reply: () => ok(invoice) },
     { method: "GET", match: /^\/tags\/catalog$/, reply: () => ok({ categories: Object.values(CATS).map((c) => ({ id: c.id, system_key: null, label: c.label, icon_key: null, color: c.color, allowed_transaction_types: ["expense"], is_fallback: false, details: [] })) }) },

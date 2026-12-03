@@ -322,7 +322,7 @@ describe("Folhas do celular: segmentado, categorias, limite, foco, moeda, previs
 
   it("cartão em dólar: 'US$' no card, nos chips e no Limite; nunca 'R$'", async () => {
     mount(routesFor({
-      cards: [usd(cardWire({ currency: "USD" }))], invoice: usd(withChanges()), history: usd(historyWire()), future: usd(futureWire()),
+      cards: [usd(cardWire({ currency: "USD" }))], invoice: usd(withChanges()), history: usd(historyWire()), current: usd(invoiceWire()), future: usd(futureWire()),
     }));
     const rows = await screen.findByTestId("invoice-summary");
     await waitFor(() => expect(text(rows)).toContain("US$"));
