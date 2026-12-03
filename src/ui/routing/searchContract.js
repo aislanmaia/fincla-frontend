@@ -27,8 +27,7 @@ export const FC = {
   TX_TYPE: "fc_type", // "expense" | "income"
   TX_STATUS: "fc_status", // "paid" | "to_pay"
   TX_ACCOUNT: "fc_account", // UUID(s) de conta, separados por vírgula — filtro "Conta" (#268)
-  // Sem prefixo `fc_` de propósito: é o contrato público `/cards?view=new` do Hub de Cartões.
-  VIEW: "view",
+  // Sem prefixo `fc_` de propósito: contrato público `/cards?card={public_id}` (cartão em foco da tela inicial).
   HUB_CARD: "card",
   // `/cards?new=card`: abre o diálogo de novo cartão (convite do card de faturas da Visão Geral). Sem prefixo, como `view`.
   NEW_CARD: "new",
@@ -114,7 +113,6 @@ export function mergeNavSearch(previous, _targetSegment, opts = {}) {
   delete next[FC.MODAL];
   delete next[FC.TX];
   delete next[FC.CARD];
-  delete next[FC.VIEW];
   delete next[FC.HUB_CARD];
   delete next[FC.NEW_CARD];
   delete next[FC.LEDGER_INVOICE];

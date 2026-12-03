@@ -1,13 +1,9 @@
 import { FC, isRealYmd } from "./searchContract.js";
 
 /**
- * Caminho do dashboard de uma fatura. Único ponto que conhece o formato:
- * quem linka (Hub do cartão) e quem registra a rota (finclaRouter) leem daqui.
+ * Caminhos do cartão. Único ponto que conhece o formato: quem linka e quem registra a rota (finclaRouter) leem daqui.
+ * Os `*_TAB_PATTERN` são os filhos da rota-pai `cards/$cardId` (a moldura do cartão).
  */
-export const INVOICE_ROUTE_PATTERN = "cards/$cardId/invoices/$year/$month";
-export const CARD_ALL_TRANSACTIONS_ROUTE_PATTERN = "cards/$cardId/transactions";
-export const CARD_COMMITMENTS_ROUTE_PATTERN = "cards/$cardId/commitments";
-/** Os mesmos caminhos como filhos da rota-pai `cards/$cardId` (a moldura do cartão). */
 export const CARD_INVOICES_TAB_PATTERN = "invoices/$year/$month";
 export const CARD_LEDGER_TAB_PATTERN = "transactions";
 export const CARD_COMMITMENTS_TAB_PATTERN = "commitments";

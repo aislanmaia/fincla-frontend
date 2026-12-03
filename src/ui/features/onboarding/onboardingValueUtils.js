@@ -109,36 +109,3 @@ export function buildImmediateRecurringPreview(data, now = new Date()) {
     valorTipo: data?.recTipo || "fixo",
   };
 }
-
-export function buildImmediateCreditCardPreview(data) {
-  if (data?.temCartao !== "sim" || !data?.cardNome?.trim()) return null;
-
-  // Espelha a regra de `buildOnboardingCreditCardPayload`: sem os 4 dígitos
-  // nenhum cartão é criado, então nada de mostrar um card fantasma na tela.
-  const last4 = String(data?.card4 ?? "").replace(/\D/g, "").slice(-4);
-  if (last4.length !== 4) return null;
-
-  const limit = parseOnboardingMoney(data?.cardLim, data?.orgMoeda) || 0;
-  const dueDay = Number.parseInt(data?.cardVenc, 10) || 10;
-
-  return {
-    id: "onb-card-1",
-    banco: data.cardNome,
-    nome: data.cardNome,
-    dig: last4,
-    bandeira: "Mastercard",
-    vencimento: dueDay,
-    fechamento: Math.max(1, dueDay - 7),
-    limite: limit,
-    disponivel: limit,
-    cor1: "#1F2937",
-    cor2: "#374151",
-    corChip: "#9CA3AF",
-    corText: "#fff",
-    faturas: [],
-    itens: [],
-    parcelas_ativas: [],
-    tendencia: [],
-    _empty: true,
-  };
-}
