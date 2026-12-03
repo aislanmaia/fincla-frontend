@@ -105,11 +105,13 @@ function Row({ row, cardCurrency, density, selected, onSelect, open, highlighted
 }
 
 /** EX.30: o grupo das parcelas é `captionStrong` 11/600 em `T.inkMid` (valor 11/700); EX.31: o grupo por dia é `caption` em `T.inkLight`. */
+// tokens-ok: EX.30 o valor do grupo das parcelas é 11/700
+const GROUP_VALUE_WEIGHT = 700;
 function GroupHeader({ label, valueText, onToggle, collapsed, testId, strong = false }) {
   const content = (
     <>
       <span>{label}</span>
-      <b style={{ marginLeft: "auto", color: T.ink, ...(strong ? { fontWeight: 700 } : {}) }}>{valueText}</b>
+      <b style={{ marginLeft: "auto", color: T.ink, ...(strong ? { fontWeight: GROUP_VALUE_WEIGHT } : {}) }}>{valueText}</b>
     </>
   );
   const style = { ...(strong ? TYPE.captionStrong : TYPE.caption), display: "flex", alignItems: "center", gap: SPACE[8], width: "100%", minHeight: 32, padding: `0 ${SPACE[14]}px`, boxSizing: "border-box", background: T.bg, borderBottom: `1px solid ${T.border}`, borderTop: "none", borderLeft: "none", borderRight: "none", color: strong ? T.inkMid : T.inkLight, textAlign: "left" };
