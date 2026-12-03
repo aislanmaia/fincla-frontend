@@ -50,6 +50,7 @@ describe("estado vazio · ordem e presença por faixa", () => {
     expect(wrap.style.bottom).toBe("");
     expect(wrap.style.marginTop).toBe("auto"); // conteúdo curto: o CTA desce até a base (o vazio ocupa a altura que sobra)
     expect(wrap.style.marginBottom).toBe(px(SPACE[12] - MOBILE_PAD_BOTTOM));
+    expect(wrap.style.paddingTop).toBe(px(SPACE[14])); // com conteúdo longo (margem auto = 0) ainda sobra o vão de 14 até a prévia/link de cima
     expect(cta().style.width).toBe("100%");
     expect(document.querySelector("[data-block=empty]").style.flex).toBe("1 0 auto");
     expect(wrap.parentElement.lastElementChild).toBe(wrap);

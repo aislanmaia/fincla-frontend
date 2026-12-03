@@ -99,7 +99,7 @@ export function CardsEmptyState({ isMobile = false, archivedLabel = null, onAdd,
   );
   const ctaNode = (
     <div data-part="cta" style={isMobile
-      ? { width: "100%", marginTop: "auto", marginBottom: BASE_GAP, ...rise(380) }
+      ? { width: "100%", marginTop: "auto", paddingTop: gapBlocks, marginBottom: BASE_GAP, ...rise(380) }
       : { marginTop: SPACE[24], ...rise(380) }}>
       <Btn
         variant="dark" size="cta" full={isMobile} onClick={onAdd} className="fincla-empty-cta"
