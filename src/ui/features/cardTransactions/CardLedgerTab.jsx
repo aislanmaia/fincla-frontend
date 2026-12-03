@@ -72,7 +72,7 @@ const totalText = (summary) => {
   return rows.length === 0 ? "—" : rows.map((row) => fmtCents(toCents(row.amount), row.currency)).join(" + ");
 };
 
-const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+const plural = (n, one, many) => `${n.toLocaleString("pt-BR")} ${n === 1 ? one : many}`; // 1.235 (milhar com ponto)
 
 /** Lê a URL de entrada uma vez: a prop `search` (roteador) ou o endereço do navegador. */
 function useEntry(search) {

@@ -100,3 +100,11 @@ describe("Ausência de dinheiro nunca vira zero", () => {
     expect(text(await screen.findByTestId("recorte-total"))).toBe("—");
   });
 });
+
+describe("Contagens com milhar", () => {
+  it("o cabeçalho diz '1.235 lançamentos' (nunca '1235')", async () => {
+    ctx = mountLedger({ routes: { list: () => ok({ data: ROWS, pagination: { total: 1235, page: 1, limit: 30, pages: 42 } }) } });
+    await waitFor(() => expect(text(screen.getByTestId("ledger-count"))).toContain("1.235 lançamentos"));
+    expect(text(screen.getByTestId("ledger-count"))).not.toContain("1235");
+  });
+});
