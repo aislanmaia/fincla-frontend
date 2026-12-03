@@ -40,6 +40,19 @@ describe("Excluir em lote: falha no meio (o erro traz .trashIds)", () => {
   });
 });
 
+describe("Excluir: o passo que o servidor recusou (422)", () => {
+  const MESSAGE = "Este lançamento é o aporte de uma meta. Desfaça o aporte na meta antes de excluí-lo.";
+  it("aporte de meta: o aviso mostra a mensagem do servidor (não o genérico), sem Desfazer", async () => {
+    ctx = mountLedger({ routes: { extra: [{ method: "DELETE", match: /^\/transactions\/901$/, reply: () => ({ status: 422, data: { detail: { message: MESSAGE } } }) }] } });
+    await waitRows(10);
+    fireEvent.click(box("iFood"));
+    fireEvent.click(screen.getByRole("button", { name: "Excluir 1" }));
+    expect(await screen.findByText(MESSAGE)).toBeTruthy();
+    expect(screen.queryByText("Não foi possível salvar")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull();
+  });
+});
+
 describe("Excluir em lote: faturas pagas pelo inventário da série (N36a)", () => {
   it("uma parcela marcada: a compra INTEIRA conta; as 3 faturas pagas aparecem com o total novo e nada é excluído antes de confirmar", async () => {
     ctx = mountLedger({ url: "?fc_inv=2026-11", routes: { rows: withSeries } });

@@ -82,6 +82,14 @@ describe("Excluir a compra: sem fatura paga (JN.16, N36a)", () => {
     await waitFor(() => expect(restore).toHaveBeenCalledWith({ trashIds: ["t1"] }));
   });
 
+  it("422 com a mensagem do passo (aporte de meta): o aviso mostra a mensagem do servidor, sem Desfazer", async () => {
+    const message = "Este lançamento é o aporte de uma meta. Desfaça o aporte na meta antes de excluí-lo.";
+    mount({ r: routes({ history: NONE_PAID }), deleteTransactions: vi.fn(async () => { throw Object.assign(new Error("422"), { response: { status: 422, data: { detail: { message } } }, trashIds: [] }); }) });
+    await userEvent.setup().click(screen.getByRole("button", { name: "excluir" }));
+    await waitFor(() => expect(screen.getByTestId("notice")).toHaveTextContent(message));
+    expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull();
+  });
+
   it("falha ao desfazer: o aviso vira 'Não foi possível salvar'", async () => {
     mount({ r: routes({ history: NONE_PAID }), restore: vi.fn(async () => { throw new Error("boom"); }) });
     const user = userEvent.setup();

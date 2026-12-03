@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { UndoToast } from "../../transactions/UndoToast.jsx";
 import { MarkPaidDialog } from "../../invoiceDashboard/PayControls.jsx";
-import { PARTIAL_DELETE_NOTICE } from "../../cardTransactions/ledgerActions.js";
+import { PARTIAL_DELETE_NOTICE, serverRefusal } from "../../cardTransactions/ledgerActions.js";
 import { installmentOf } from "../../cardTransactions/ledgerModel.js";
 import { toCents } from "../../cards/model/format.js";
 import { listTransactions } from "../../../../api/transactions";
@@ -101,7 +101,7 @@ function DeleteSurface({ card, transaction }) {
         afterWrite(organizationId, reload);
         notices.notify({ id: `delete-partial:${transaction.id}`, text: PARTIAL_DELETE_NOTICE, undo: { run: async () => { await restore({ trashIds }); afterWrite(organizationId, reload); } } });
       } else {
-        notices.notify({ id: `delete-failed:${transaction.id}`, text: SAVE_FAILED_NOTICE, undo: null });
+        notices.notify({ id: `delete-failed:${transaction.id}`, text: serverRefusal(error) ?? SAVE_FAILED_NOTICE, undo: null });
       }
     }
     close();

@@ -6,6 +6,12 @@ import { invoiceKey, paidInvoiceEffects } from "../cards/model/moveInstallment.j
 import { moveBefore } from "../cardDetail/actions/MoveInstallmentDialog.jsx";
 import { installmentOf, signedCents } from "./ledgerModel.js";
 
+/** O passo que o servidor recusou (422 `detail.message`: aporte de meta, conta encerrada…), ou `null` quando não há mensagem. */
+export function serverRefusal(error) {
+  const message = error?.response?.data?.detail?.message;
+  return error?.response?.status === 422 && typeof message === "string" && message.trim() ? message : null;
+}
+
 /** Aviso quando o lote parou no meio: o que já foi para a lixeira pode voltar pelo Desfazer (texto sem SPEC: lista do Owner). */
 export const PARTIAL_DELETE_NOTICE = "Não foi possível excluir todos os lançamentos. Os já excluídos podem ser desfeitos.";
 

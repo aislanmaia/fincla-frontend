@@ -31,7 +31,7 @@ import { CardTransactionsSummary } from "./CardTransactionsSummary.jsx";
 import { CardTransactionsTable } from "./CardTransactionsTable.jsx";
 import { categoryColorResolver, ledgerScope, readLedgerSearch, weeksScope, withCategory, withWeek } from "./cardTransactionsModel.js";
 import { CategorizeDialog } from "./LedgerDialogs.jsx";
-import { PARTIAL_DELETE_NOTICE, categorizeRows, selectionDeleteEffects } from "./ledgerActions.js";
+import { PARTIAL_DELETE_NOTICE, categorizeRows, selectionDeleteEffects, serverRefusal } from "./ledgerActions.js";
 import { clearClickFilters, clickFilterCount, createFilterHistory, pushFilters, redoFilters, toggleCategory, toggleWeek, undoFilters, weekRangeLabel } from "./ledgerHistory.js";
 import { installmentOf, listSections, selectionLine, trackMoves } from "./ledgerModel.js";
 import { AssistantDrawer } from "./LedgerPanels.jsx";
@@ -263,7 +263,7 @@ export function CardLedgerTab({ card, organizationId, history, today, navigate, 
         afterWrite(organizationId, actions.reload);
         actions.notices.notify({ id: `delete-partial:${card.id}:${ids.join(",")}`, text: PARTIAL_DELETE_NOTICE, undo: undoOf(trashIds) });
       } else {
-        actions.notices.notify({ id: `delete-failed:${ids.join(",")}`, text: "Não foi possível salvar", undo: null });
+        actions.notices.notify({ id: `delete-failed:${ids.join(",")}`, text: serverRefusal(error) ?? "Não foi possível salvar", undo: null });
       }
     }
   };

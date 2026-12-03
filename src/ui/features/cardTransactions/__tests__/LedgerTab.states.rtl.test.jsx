@@ -94,6 +94,29 @@ describe("Estados de carregamento (§5): as 5 situações da lista", () => {
     expect(document.body.textContent).not.toContain("999,99");
   });
 
+  it("(4c) o resumo da organização anterior JÁ estava no cache: trocar de organização com o resumo novo atrasado nunca mostra o número antigo", async () => {
+    const slow = hold();
+    const old = [{ ...ROWS[0], value: money(999.99) }];
+    ctx = { http: installHttp(ledgerRoutes({
+      list: (call) => page(call.params.organization_id === ORG ? old : ROWS.slice(2, 3)),
+      summary: async (call) => {
+        if (call.params.organization_id === ORG) return ok(summaryOf(call.params, old));
+        await slow.reply();
+        return ok(summaryOf(call.params, ROWS.slice(2, 3)));
+      },
+    })) };
+    window.history.replaceState({}, "", `/cards/${PUB}/transactions`);
+    const props = { cardPublicId: PUB, tab: "ledger", year: null, month: null, navigate: vi.fn(), onNewItem: vi.fn(), onNewCardRefund: vi.fn() };
+    const view = render(<CardDetailFrame {...props} organizationId={ORG} />);
+    await waitFor(() => expect(text(screen.getByTestId("recorte-total"))).toContain("999,99"));
+    view.rerender(<CardDetailFrame {...props} organizationId="org-2" />);
+    await new Promise((r) => setTimeout(r, 120));
+    expect(document.body.textContent).not.toContain("999,99");
+    await act(async () => { slow.release(); });
+    await waitFor(() => expect(text(screen.getByTestId("recorte-total"))).toBe("R$ 82,97"));
+    expect(document.body.textContent).not.toContain("999,99");
+  });
+
   it("(5) recarga depois de salvar: a lista troca no lugar, sem esqueleto", async () => {
     let rows = ROWS;
     ctx = mountLedger({ routes: { list: (call) => page(filterRows(call.params, rows)), rows: undefined } });
