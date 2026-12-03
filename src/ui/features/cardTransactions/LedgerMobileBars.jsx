@@ -1,121 +1,292 @@
-import { useEffect, useRef, useState } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, Download, Filter, PieChart, Search, Sparkles, X } from "lucide-react";
+import { useState } from "react";
+import { Search, X } from "lucide-react";
 
-import { formatMoneyAbs } from "../../money/formatMoney.js";
-import { T } from "../../tokens.js";
-import { alertsLabel } from "./assistantModel.js";
-import { G, NUM } from "../../typography.js";
+import { BottomSheet } from "../../components/BottomSheet.jsx";
+import { CategoryPill } from "../../components/CategoryPill.jsx";
+import { Checkbox } from "../../components/Checkbox.jsx";
+import { ListRow, RowGroup } from "../../components/RowGroup.jsx";
+import { SkelBlock } from "../../components/Skeleton.jsx";
+import { SwipeRow } from "../../components/SwipeRow.jsx";
+import { pickCategoryTagFromApiTransaction } from "../../data/transactionsAdapter.js";
 import { fmtCount } from "../../formatters.js";
+import { formatMoneyAbs } from "../../money/formatMoney.js";
+import { useSwipeActions } from "../transactions/useSwipeActions.js";
+import { CONTROL_H, RADIUS, SPACE, T, TOUCH_TARGET } from "../../tokens.js";
+import { MONEY_SIZES, TYPE } from "../../typography.js";
+import { SectionError } from "../dashboard/SectionError.jsx";
+import { fmtCents, plural } from "../cards/model/format.js";
+import { categoryShares, dayText, filtersChipLabel, groupSubtotal, installmentOf, mobileRowMeta, purchaseDate, recorteSentence, rowCurrency } from "./ledgerModel.js";
 
-const iconButton = { width: 44, height: 44, flex: "none", border: 0, padding: 0, borderRadius: 12, background: "none", color: T.ink, display: "grid", placeItems: "center", cursor: "pointer", position: "relative" };
-const barStyle = { ...G, height: 56, boxSizing: "border-box", display: "flex", alignItems: "center", gap: 2, padding: "0 8px 0 4px", background: T.surface, borderBottom: `1px solid ${T.border}` };
+// Foco (anel 2px T.blue) só por teclado e pressionado .82, desenhados no VISUAL (convenção da SPEC §2).
+const focusVisible = (el) => { try { return el.matches(":focus-visible"); } catch { return true; } };
+const ringOn = (el, offset = "2px") => { if (el) { el.style.outline = `2px solid ${T.blue}`; el.style.outlineOffset = offset; } };
+const ringOff = (el) => { if (el) { el.style.outline = ""; el.style.outlineOffset = ""; } };
+const press = (el, on) => { if (el) el.style.opacity = on ? "0.82" : "1"; };
+const pressable = {
+  onPointerDown: (e) => press(e.currentTarget, true), onPointerUp: (e) => press(e.currentTarget, false), onPointerCancel: (e) => press(e.currentTarget, false), onPointerLeave: (e) => press(e.currentTarget, false),
+  onFocus: (e) => { if (focusVisible(e.currentTarget)) ringOn(e.currentTarget); }, onBlur: (e) => ringOff(e.currentTarget),
+};
 
-function Count({ children, color = T.amber }) {
-  return <span aria-hidden="true" style={{ ...NUM, position: "absolute", top: 5, right: 4, minWidth: 18, height: 18, boxSizing: "border-box", padding: "0 4px", display: "grid", placeItems: "center", background: color, color: T.surface, border: `2px solid ${T.surface}`, borderRadius: 99, fontSize: 11, fontWeight: 700 }}>{children}</span>;
+const SIDE = 16; // tokens-ok: a página do celular tem 16 de margem; grupos e linhas sangram essa margem (EC.08)
+const ROW_MIN = 64; // tokens-ok: EC.09 a linha tem no mínimo 64
+const GROUP_MIN = 36; // tokens-ok: EC.08 o grupo tem no mínimo 36
+const BARS_AREA = 104; // tokens-ok: EC.15 área das barras 104
+const BAR_MAX = 40; // tokens-ok: EC.15 barra máx. 40
+const BAR_MIN_ACTIVE = 6; // tokens-ok: EX.17 semana em curso, 6 de altura
+const SHEET_H = "590px"; // tokens-ok: EC.11 a folha do resumo tem 590 de altura
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Busca, resumo e chips
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** EC.04: busca de largura toda, 44, lupa 16; 16 px no texto (sem zoom do iOS); com texto, "✕" ("Limpar busca"). */
+export function LedgerSearchField({ value, onChange, inputRef }) {
+  return (
+    <label style={{ display: "flex", alignItems: "center", gap: SPACE[8], width: "100%", height: CONTROL_H.lg, padding: `0 ${SPACE[12]}px`, border: `1px solid ${T.border}`, borderRadius: RADIUS.control, background: T.surface, boxSizing: "border-box", minWidth: 0 }}>
+      <Search size={16} color={T.inkGhost} aria-hidden="true" style={{ flex: "none" }} />
+      <input ref={inputRef} type="text" enterKeyHint="search" autoComplete="off" value={value} onChange={(e) => onChange(e.target.value)} placeholder="Buscar no extrato…" aria-label="Buscar no extrato"
+        style={{ ...TYPE.inputMobile, flex: 1, minWidth: 0, height: "100%", border: 0, outline: 0, background: "transparent", color: T.ink, padding: 0 }} />
+      {value ? (
+        <button type="button" aria-label="Limpar busca" onClick={() => { onChange(""); inputRef?.current?.focus(); }}
+          style={{ flex: "none", width: TOUCH_TARGET, height: TOUCH_TARGET, margin: `0 -${SPACE[12]}px 0 0`, border: 0, background: "transparent", color: T.inkGhost, display: "grid", placeItems: "center", cursor: "pointer" }}>
+          <X size={16} aria-hidden="true" />
+        </button>
+      ) : null}
+    </label>
+  );
 }
 
-/** Barra de app da tela de Lançamentos no celular: voltar, título e ações em ícones; a busca ocupa a barra inteira. */
-export function LedgerAppBar({ nativeTop = false, subtitle, onBack, hasCard, searchOpen, onSearchOpen, onSearchClose, search, onSearchChange, facetCount, onFilters, filtersOpen, alertCount, onAssistant, onExport, exportDisabled }) {
-  const inputRef = useRef(null);
-  useEffect(() => { if (searchOpen) inputRef.current?.focus(); }, [searchOpen]);
-  if (searchOpen) {
-    return <div style={barStyle}>
-      <button type="button" aria-label="Fechar busca" onClick={onSearchClose} style={iconButton}><ArrowLeft size={20} /></button>
-      <label style={{ flex: 1, minWidth: 0, height: 40, boxSizing: "border-box", display: "flex", alignItems: "center", gap: 8, marginRight: 8, padding: "0 6px 0 12px", background: T.surface, border: `1px solid ${T.blue}`, boxShadow: `0 0 0 3px ${T.blueLight}`, borderRadius: 12 }}>
-        <Search size={16} color={T.blue} aria-hidden="true" />
-        <input ref={inputRef} aria-label="Buscar lançamentos" placeholder="Buscar por descrição…" enterKeyHint="search" value={search} onChange={(event) => onSearchChange(event.target.value)}
-          onKeyDown={(event) => { if (!event.nativeEvent.isComposing && (event.key === "Enter" || event.key === "Escape")) { event.preventDefault(); onSearchClose(); } }}
-          style={{ ...G, flex: 1, minWidth: 0, border: 0, outline: "none", background: "transparent", fontSize: 16 }} />
-        {search && <button type="button" aria-label="Limpar texto" onClick={() => { onSearchChange(""); inputRef.current?.focus(); }} style={{ ...iconButton, width: 32, height: 32, borderRadius: 99 }}><X size={16} /></button>}
-      </label>
-    </div>;
-  }
-  const searching = Boolean(search);
-  return <div style={barStyle}>
-    {nativeTop ? <><h1 style={{ position: "absolute", width: 1, height: 1, margin: -1, padding: 0, overflow: "hidden", clip: "rect(0 0 0 0)", whiteSpace: "nowrap", border: 0 }}>Lançamentos</h1><div style={{ flex: 1 }} /></> : <>
-      <button type="button" aria-label="Voltar para o cartão" onClick={onBack} style={iconButton}><ArrowLeft size={20} /></button>
-      <div style={{ flex: 1, minWidth: 0 }}>
-        <h1 style={{ ...G, margin: 0, fontSize: 17, lineHeight: 1.2, fontWeight: 700, letterSpacing: "-.2px" }}>Lançamentos</h1>
-        {subtitle && <span style={{ ...G, ...NUM, display: "block", fontSize: 11, color: T.inkGhost, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{subtitle}</span>}
-      </div>
-    </>}
-    {hasCard && <>
-      <button type="button" aria-label={searching ? "Buscar lançamentos, busca ativa" : "Buscar lançamentos"} onClick={onSearchOpen} style={{ ...iconButton, background: searching ? T.ink : "none", color: searching ? T.surface : T.ink }}><Search size={20} />{searching && <span aria-hidden="true" style={{ position: "absolute", top: 8, right: 8, width: 9, height: 9, borderRadius: 99, background: T.blueBar, border: `2px solid ${T.ink}` }} />}</button>
-      <button type="button" aria-label={`Filtros${facetCount ? ` (${facetCount})` : ""}`} aria-pressed={filtersOpen} onClick={onFilters} style={iconButton}><Filter size={20} />{facetCount > 0 && <Count color={T.blue}>{facetCount}</Count>}</button>
-      <button type="button" aria-label={alertCount ? `Assistente, ${alertsLabel(alertCount)}` : "Assistente"} onClick={onAssistant} style={iconButton}><Sparkles size={20} />{alertCount > 0 && <Count>{alertCount}</Count>}</button>
-      <button type="button" aria-label="Exportar" disabled={exportDisabled} onClick={onExport} style={{ ...iconButton, opacity: exportDisabled ? 0.4 : 1, cursor: exportDisabled ? "default" : "pointer" }}><Download size={20} /></button>
-    </>}
-  </div>;
-}
+const totalOf = (summary) => {
+  const rows = (summary?.by_currency ?? []).filter((row) => row?.currency && row.amount != null && row.amount !== "" && Number.isFinite(Number(row.amount)));
+  return rows.length === 0 ? "—" : rows.map((row) => formatMoneyAbs(row.amount, row.currency)).join(" + "); // uma entrada por moeda; nunca soma moedas
+};
 
-/** Faixa fina, só quando há alerta: diz o que é e leva ao Assistente. */
-export function LedgerAlertStrip({ label, summary, onOpen }) {
-  return <button type="button" onClick={onOpen} aria-label={`${label} para revisar`} style={{ ...G, display: "flex", alignItems: "center", gap: 8, width: "100%", minHeight: 40, boxSizing: "border-box", padding: "0 16px", border: 0, borderBottom: `1px solid ${T.amberBorder}`, background: T.amberLight, color: T.ink, textAlign: "left", cursor: "pointer", fontSize: 12.5 }}>
-    <Sparkles size={16} color={T.amber} style={{ flex: "none" }} aria-hidden="true" />
-    <span style={{ flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}><strong>{label}</strong> · {summary}</span>
-    <span style={{ flex: "none", display: "inline-flex", alignItems: "center", color: T.amber, fontWeight: 700 }}>Revisar <ChevronRight size={16} aria-hidden="true" /></span>
-  </button>;
-}
-
-/** Resumo do recorte em uma linha; toca para abrir o sheet com gráficos. */
-export function LedgerSummaryRow({ summary, loading, error, onOpen }) {
-  const totals = (summary?.by_currency ?? []).filter((row) => row?.currency && row.amount != null && row.amount !== "" && Number.isFinite(Number(row.amount)));
+/** EC.03: "Resumo do recorte · R$ {valor} · {n} lançamentos" + "abrir ›"; com filtro mostra o recorte. Mínimo 44, sem fundo nem borda. */
+export function LedgerSummaryRow({ summary, onOpen }) {
   const count = summary ? `${fmtCount(summary.total_transactions)} lançamento${summary.total_transactions === 1 ? "" : "s"}` : null;
-  const headline = totals.length === 1 ? formatMoneyAbs(totals[0].amount, totals[0].currency) : count;
-  const sub = totals.length === 1 ? count : loading ? "Carregando resumo…" : error ? "Resumo indisponível" : totals.length > 1 ? "mais de uma moeda" : null;
-  return <button type="button" onClick={onOpen} aria-label="Resumo e saídas do recorte" style={{ ...G, display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 56, boxSizing: "border-box", padding: "0 16px", border: 0, borderBottom: `1px solid ${T.border}`, background: T.surface, color: T.ink, textAlign: "left", cursor: "pointer" }}>
-    <span aria-hidden="true" style={{ width: 32, height: 32, borderRadius: 99, background: T.blueLight, color: T.blue, display: "grid", placeItems: "center", flex: "none" }}><PieChart size={18} /></span>
-    <span style={{ flex: 1, minWidth: 0 }}>
-      <strong style={{ ...NUM, display: "block", fontSize: 16 }}>{headline ?? "Resumo do recorte"}</strong>
-      {sub && <span style={{ display: "block", fontSize: 11, color: T.inkGhost }}>{sub}</span>}
-    </span>
-    <span style={{ flex: "none", display: "inline-flex", alignItems: "center", color: T.blue, fontWeight: 600, fontSize: 12.5 }}>Gráficos <ChevronRight size={16} aria-hidden="true" /></span>
-  </button>;
+  return (
+    <button type="button" onClick={onOpen} {...pressable} style={{ ...TYPE.support, display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[8], width: "100%", minHeight: TOUCH_TARGET, padding: 0, border: 0, background: "transparent", color: T.ink, textAlign: "left", cursor: "pointer" }}>
+      <span style={{ minWidth: 0 }}>
+        Resumo do recorte{summary ? <> · <b style={{ ...TYPE.chipValue }}>{totalOf(summary)}</b> · {count}</> : null}
+      </span>
+      <span style={{ ...TYPE.link, flex: "none", color: T.blue }}>abrir ›</span>
+    </button>
+  );
 }
 
-/** Busca sem resultado: diz o que foi buscado e oferece limpar. */
-export function LedgerSearchEmpty({ query, onClear }) {
-  return <div role="status" style={{ ...G, padding: "48px 32px", textAlign: "center", background: T.surface, borderTop: `1px solid ${T.border}` }}>
-    <span aria-hidden="true" style={{ width: 56, height: 56, borderRadius: 99, background: T.grayLight, color: T.inkGhost, display: "inline-grid", placeItems: "center", marginBottom: 14 }}><Search size={26} /></span>
-    <strong style={{ display: "block", fontSize: 16 }}>Nada com “{query}”</strong>
-    <p style={{ margin: "6px 0 18px", fontSize: 13, color: T.inkGhost }}>Nenhum lançamento deste recorte tem esse texto.</p>
-    <button type="button" onClick={onClear} style={{ ...G, height: 40, padding: "0 18px", border: `1px solid ${T.ink}`, borderRadius: 99, background: T.surface, color: T.ink, fontWeight: 600, fontSize: 14, cursor: "pointer" }}>Limpar busca</button>
-  </div>;
+/** EC.04a/EC.05: chip de ferramenta (visível 32, alvo 44, borda `T.borderHov`); `aria-haspopup` quando abre algo. */
+export function LedgerChip({ label, onClick, expanded, haspopup, forwardedRef }) {
+  const side = (TOUCH_TARGET - CONTROL_H.xs) / 2;
+  return (
+    <button ref={forwardedRef} type="button" aria-haspopup={haspopup} aria-expanded={expanded} onClick={onClick}
+      onPointerDown={(e) => press(e.currentTarget.firstChild, true)} onPointerUp={(e) => press(e.currentTarget.firstChild, false)} onPointerCancel={(e) => press(e.currentTarget.firstChild, false)} onPointerLeave={(e) => press(e.currentTarget.firstChild, false)}
+      onFocus={(e) => { if (focusVisible(e.currentTarget)) ringOn(e.currentTarget.firstChild); }} onBlur={(e) => ringOff(e.currentTarget.firstChild)}
+      style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", height: TOUCH_TARGET, minHeight: TOUCH_TARGET, minWidth: TOUCH_TARGET, margin: `${-side}px`, padding: `0 ${side}px`, border: 0, background: "transparent", cursor: "pointer", outline: "none" }}>
+      <span style={{ ...TYPE.chipLabel, display: "inline-flex", alignItems: "center", gap: SPACE[6], height: CONTROL_H.xs, padding: `0 ${SPACE[12]}px`, border: `1px solid ${T.borderHov}`, borderRadius: RADIUS.pill, background: T.surface, color: T.ink, whiteSpace: "nowrap", boxSizing: "border-box" }}>
+        {label === "Filtros" || String(label).startsWith("Filtros") ? <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M3 5h18l-7 8v5l-4 2v-7z" /></svg> : null}
+        {label}
+      </span>
+    </button>
+  );
+}
+
+/** Quando o modo Selecionar está ligado e nada foi marcado o topo ainda não vira "Cancelar · N · Concluir": este botão sai do modo. */
+export function LedgerSelectingBar({ onCancel }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", minHeight: TOUCH_TARGET }}>
+      <button type="button" onClick={onCancel} {...pressable} style={{ ...TYPE.navAction, minHeight: TOUCH_TARGET, minWidth: TOUCH_TARGET, padding: 0, border: 0, background: "transparent", color: T.ink, cursor: "pointer" }}>Cancelar</button>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Lista: grupos e linhas (EC.08–EC.10, EC.18–EC.19)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** Cabeçalho de grupo (EC.08): só texto (mín. 36); recolher e expandir os dias é pela folha "Exibição". */
+function GroupHeader({ label, valueText, strong = false, testId }) {
+  const content = (<><span>{label}</span><b style={{ marginLeft: "auto", color: T.ink, ...(strong ? { fontWeight: 700 } : {}) }}>{valueText}</b></>); // tokens-ok: EC.08 valor do grupo 11/700
+  const style = { ...(strong ? TYPE.captionStrong : TYPE.caption), display: "flex", alignItems: "center", gap: SPACE[8], width: "100%", minHeight: GROUP_MIN, padding: `0 ${SIDE}px`, boxSizing: "border-box", background: T.bg, border: "none", borderBottom: `1px solid ${T.border}`, color: strong ? T.inkMid : T.inkLight, textAlign: "left" };
+  return <div data-testid={testId} style={style}>{content}</div>;
+}
+
+const subtotalText = (rows, cardCurrency) => {
+  const sub = groupSubtotal(rows, cardCurrency);
+  return sub ? fmtCents(Math.round(sub.amount * 100), sub.currency) : "—";
+};
+
+function moneyText(row, cardCurrency) {
+  const text = formatMoneyAbs(row.value, rowCurrency(row, cardCurrency));
+  return text == null ? "—" : `${row.type === "refund" ? "+" : "−"}${text}`;
+}
+
+function MobileRow({ row, cardCurrency, selecting, selected, open, highlighted, movedMonth, showInvoice, swipe, onToggle, onOpen, onEdit, onDelete, rowRef }) {
+  const tag = pickCategoryTagFromApiTransaction(row);
+  const category = tag?.custom_name || tag?.label || tag?.name || row.category || null;
+  const on = selected || open || highlighted;
+  const body = (
+    <>
+      <span style={{ ...TYPE.rowName, color: T.ink, display: "block", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.description}</span>
+      <span style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: SPACE[6], minWidth: 0 }}>
+        {category ? <CategoryPill name={category} color={tag?.color ?? null} /> : null}
+        <span style={{ ...TYPE.rowMeta, color: T.inkLight }}>{mobileRowMeta(row, { showInvoice, movedMonth })}</span>
+      </span>
+    </>
+  );
+  const money = <span style={{ ...MONEY_SIZES.row, color: row.type === "refund" ? T.greenDeep : T.ink, whiteSpace: "nowrap", flex: "none" }}>{moneyText(row, cardCurrency)}</span>;
+  const frame = { display: "flex", alignItems: "center", gap: SPACE[8], minHeight: ROW_MIN, padding: `0 ${SIDE}px`, boxSizing: "border-box", borderBottom: `1px solid ${T.border}`, background: on ? T.blueLight : T.surface, width: "100%" };
+  if (selecting) {
+    return (
+      <div ref={rowRef} role="listitem" data-testid="ledger-row-m" data-row-id={row.id} onClick={() => onToggle(row.id)} style={{ ...frame, cursor: "pointer" }}>
+        <span onClick={(e) => e.stopPropagation()} style={{ flex: "none" }}><Checkbox size={22} checked={selected} ariaLabel={`Selecionar ${row.description}`} onChange={() => onToggle(row.id)} /></span>
+        <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE[4] }}>{body}</span>
+        {money}
+      </div>
+    );
+  }
+  return (
+    <SwipeRow swipe={swipe} rowId={String(row.id)} actions={[{ label: "Editar", onRun: () => onEdit(row) }, { label: "Excluir", tone: "danger", onRun: () => onDelete(row) }]}>
+      <div ref={rowRef} role="listitem" data-testid="ledger-row-m" data-row-id={row.id} data-highlighted={highlighted ? "true" : undefined} style={frame}>
+        <button type="button" aria-label={`Abrir ${row.description}`} onClick={() => onOpen(row)} {...pressable}
+          style={{ flex: 1, minWidth: 0, minHeight: ROW_MIN, display: "flex", alignItems: "center", gap: SPACE[8], padding: 0, border: 0, background: "transparent", color: T.ink, textAlign: "left", cursor: "pointer", font: "inherit" }}>
+          <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE[4] }}>{body}</span>
+          {money}
+          <span aria-hidden="true" style={{ flex: "none", fontSize: 18, lineHeight: 1, color: T.inkFaint }}>›</span> {/* tokens-ok: › de 18 (EC.09) */}
+        </button>
+      </div>
+    </SwipeRow>
+  );
 }
 
 /**
- * Faixa de chips rolável com sinais de que ela rola: esmaecido nas bordas que ainda têm conteúdo e setas que
- * avançam ou voltam a faixa. Sem eles um chip cortado parece um defeito, não um carrossel.
+ * EC.08–EC.10, EC.18–EC.19: a lista do celular. Sangra a margem da página; parcelas primeiro, depois os dias (mais recente primeiro).
+ * Fora do modo Selecionar cada linha desliza ("Editar" · "Excluir", também por teclado) e abre o painel; no modo, a linha inteira marca.
+ * Estados (§5): esqueleto, "Nenhum lançamento neste recorte.", erro com "Tentar de novo". Quem escreve é a aba (via `CardActionsHost`).
  */
-export function LedgerChipScroller({ children }) {
-  const ref = useRef(null);
-  const observerRef = useRef(null);
-  const [edge, setEdge] = useState({ left: false, right: false });
-  const measure = () => {
-    const el = ref.current;
-    if (!el) return;
-    const left = el.scrollLeft > 4;
-    const right = el.scrollLeft + el.clientWidth < el.scrollWidth - 4;
-    setEdge((current) => current.left === left && current.right === right ? current : { left, right });
-  };
-  // Mede a cada render e também quando a caixa ou algum chip muda de tamanho sem render (fonte que carrega, rótulo que cresce).
-  useEffect(() => {
-    measure();
-    const el = ref.current;
-    if (!el || typeof ResizeObserver !== "function") return undefined;
-    observerRef.current ??= new ResizeObserver(measure);
-    observerRef.current.disconnect();
-    observerRef.current.observe(el);
-    for (const child of el.children) observerRef.current.observe(child);
-    return undefined;
-  });
-  useEffect(() => () => observerRef.current?.disconnect(), []);
-  const mask = `linear-gradient(to right, ${edge.left ? "transparent, black 44px" : "black, black"}, black calc(100% - ${edge.right ? 44 : 0}px), ${edge.right ? "transparent" : "black"})`;
-  const step = (direction) => ref.current?.scrollBy({ left: direction * Math.max(120, ref.current.clientWidth * 0.7), behavior: "smooth" });
-  const arrow = { position: "absolute", top: "50%", transform: "translateY(-50%)", width: 26, height: 26, padding: 0, border: `1px solid ${T.border}`, borderRadius: 99, background: T.surface, color: T.inkMid, display: "grid", placeItems: "center", cursor: "pointer", boxShadow: "0 1px 4px rgba(0,0,0,.12)" };
-  return <div style={{ position: "relative", flex: 1, minWidth: 0 }}>
-    <div ref={ref} onScroll={measure} className="fincla-scroll" data-testid="chip-scroller" data-fade-left={edge.left} data-fade-right={edge.right} style={{ display: "flex", alignItems: "center", gap: 8, overflowX: "auto", scrollbarWidth: "none", WebkitMaskImage: mask, maskImage: mask }}>{children}</div>
-    {edge.left && <button type="button" aria-label="Ver filtros anteriores" onClick={() => step(-1)} style={{ ...arrow, left: 0 }}><ChevronLeft size={16} aria-hidden="true" /></button>}
-    {edge.right && <button type="button" aria-label="Ver mais filtros" onClick={() => step(1)} style={{ ...arrow, right: 0 }}><ChevronRight size={16} aria-hidden="true" /></button>}
-  </div>;
+export function LedgerMobileList({ status, retry, rows, total, cardCurrency, sections, collapsedKeys, selecting, selected, onToggleRow, movedByRow, showInvoice, openId, highlightId, onOpen, onEdit, onDelete, hasMore, loadingMore, onMore }) {
+  const swipe = useSwipeActions();
+  const renderRow = (row) => (
+    <MobileRow key={row.id} row={row} cardCurrency={cardCurrency} selecting={selecting} selected={selected.includes(row.id)} open={openId === row.id} highlighted={highlightId != null && String(highlightId) === String(row.id)}
+      movedMonth={movedByRow?.[row.id] ?? null} showInvoice={showInvoice} swipe={swipe} onToggle={onToggleRow} onOpen={onOpen} onEdit={onEdit} onDelete={onDelete} />
+  );
+  let body;
+  if (status === "error") body = <div style={{ padding: SIDE }}><SectionError text="Não foi possível carregar os lançamentos." onRetry={retry} /></div>;
+  else if (status !== "ready") body = <div data-testid="ledger-skeleton" style={{ display: "flex", flexDirection: "column", gap: SPACE[8], padding: SIDE }}>{[0, 1, 2, 3, 4, 5].map((i) => <SkelBlock key={i} height={ROW_MIN} />)}</div>;
+  else if (rows.length === 0) body = <p style={{ ...TYPE.support, color: T.inkMid, margin: 0, padding: SIDE }}>Nenhum lançamento neste recorte.</p>;
+  else {
+    body = (
+      <div role="list">
+        {sections.parcels.length > 0 ? (
+          <>
+            <GroupHeader testId="parcels-group-m" strong label={`Parcelas desta fatura · ${sections.parcels.length}`} valueText={subtotalText(sections.parcels, cardCurrency)} />
+            {sections.parcels.map(renderRow)}
+          </>
+        ) : null}
+        {sections.days
+          ? sections.days.map((day) => {
+              const collapsed = collapsedKeys.has(day.key);
+              return (
+                <div key={day.key}>
+                  <GroupHeader testId="day-group-m" label={`${dayText(day.key)} · ${plural(day.rows.length, "item", "itens")}`} valueText={subtotalText(day.rows, cardCurrency)} />
+                  {collapsed ? null : day.rows.map(renderRow)}
+                </div>
+              );
+            })
+          : sections.rest.map(renderRow)}
+      </div>
+    );
+  }
+  return (
+    <section aria-label="Lançamentos do cartão" style={{ margin: `0 -${SIDE}px`, background: T.surface, minWidth: 0, borderTop: `1px solid ${T.border}` }}>
+      {body}
+      {status === "ready" && rows.length > 0 ? (
+        <div style={{ ...TYPE.caption, color: T.inkLight, display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE[12], padding: `${SPACE[8]}px ${SIDE}px` }}>
+          <span data-testid="ledger-footer-count">{total == null ? plural(rows.length, "lançamento carregado", "lançamentos carregados") : `${rows.length} de ${plural(total, "lançamento", "lançamentos")}`}</span>
+          {!hasMore && total != null && rows.length >= total ? <span>Você viu todos os {total} lançamentos</span> : null}
+          {hasMore ? <button type="button" disabled={loadingMore} onClick={onMore} style={{ ...TYPE.caption, minHeight: TOUCH_TARGET, border: "none", background: "none", color: T.blue, cursor: "pointer", padding: 0 }}>{loadingMore ? "Carregando…" : "Carregar mais"}</button> : null}
+        </div>
+      ) : null}
+    </section>
+  );
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Folhas: resumo (EC.11–EC.15) e filtros (EC.04a)
+// ---------------------------------------------------------------------------------------------------------------------
+
+function WeekBars({ model, withCategory, onPick }) {
+  if (model.empty) return <p style={{ ...TYPE.support, color: T.inkMid, margin: 0, padding: `0 ${SPACE[14]}px ${SPACE[10]}px` }}>Nenhuma compra no ciclo.</p>;
+  return (
+    <div role="group" aria-label="Saídas por semana da fatura" style={{ display: "flex", alignItems: "flex-end", gap: SPACE[10], height: BARS_AREA, padding: `0 ${SPACE[14]}px ${SPACE[10]}px`, boxSizing: "border-box" }}>
+      {model.bars.map((bar) => {
+        const total = bar.totalCents ? (bar.heightPct / 100) * BAR_MAX : 0;
+        const part = withCategory && bar.partCents != null ? (bar.partPct / 100) * BAR_MAX : 0;
+        const height = bar.inProgress ? Math.max(BAR_MIN_ACTIVE, total) : total;
+        const [, m, d] = bar.start.split("-");
+        return (
+          <button key={bar.key} type="button" data-testid="week-bar-m" aria-pressed={bar.chosen} aria-label={`Semana ${bar.rangeLabel}: ${bar.valueText}`} onClick={() => onPick(bar)} {...pressable}
+            style={{ flex: 1, minWidth: TOUCH_TARGET, minHeight: TOUCH_TARGET, height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", gap: SPACE[4], padding: 0, border: 0, background: "transparent", cursor: "pointer" }}>
+            <span aria-hidden="true" style={{ width: "100%", maxWidth: BAR_MAX, height, display: "flex", flexDirection: "column", justifyContent: "flex-end", borderRadius: RADIUS.barTopSm, overflow: "hidden", opacity: bar.faded ? 0.3 : 1 }}>
+              {withCategory ? <span style={{ flex: 1, background: T.border }} /> : null}
+              <span style={{ height: withCategory ? part : "100%", flex: withCategory ? "none" : 1, background: T.purple }} />
+            </span>
+            <span style={{ ...(bar.chosen ? TYPE.axisLabelActive : TYPE.axisLabel), color: bar.chosen ? T.ink : T.inkLight, whiteSpace: "nowrap" }}>{d}/{m}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * EC.11–EC.15: a folha "Resumo do recorte": a frase, "Por categoria" (nome · % · valor · ›) e "Saídas por semana". Tocar numa linha ou
+ * barra filtra a lista (quem chama fecha a folha e avisa); a categoria/semana escolhida aparece marcada. `weeks` = modelo das barras
+ * (`null` com a lista cobrindo várias faturas: o bloco some). Estados (§5): esqueleto com a altura final; erro com "Tentar de novo".
+ */
+export function LedgerSummarySheet({ status, retry, recorte, total, count, rows, weeks, weeksStatus, withCategory, onRetryWeeks, onToggleCategory, onPickWeek, onClose }) {
+  const shares = categoryShares(rows);
+  let body;
+  if (status === "error") body = <SectionError text="Não foi possível carregar o resumo." onRetry={retry} />;
+  else if (status !== "ready") body = <SkelBlock height={BARS_AREA * 2} />;
+  else {
+    body = (
+      <>
+        <p style={{ ...TYPE.note, color: T.inkLight, margin: `-${SPACE[8]}px 0 0` }}>{recorteSentence({ recorte, total, count })}</p>
+        <RowGroup title="Por categoria">
+          {rows.map((row) => <ListRow key={row.name} name={row.name} meta={`${shares[row.name]}%`} value={row.valueText} swatchColor={row.color ?? null} chevron selected={row.state === "chosen"} onPress={() => onToggleCategory(row)} />)}
+        </RowGroup>
+        {weeksStatus === "off" ? null : (
+          <RowGroup title="Saídas por semana">
+            {weeksStatus === "error" ? <div style={{ padding: `0 ${SPACE[14]}px ${SPACE[10]}px` }}><SectionError text="Não foi possível carregar o resumo." onRetry={onRetryWeeks} /></div>
+              : weeksStatus !== "ready" || !weeks ? <div style={{ padding: `0 ${SPACE[14]}px ${SPACE[10]}px` }}><SkelBlock height={BARS_AREA} /></div>
+              : <WeekBars model={weeks} withCategory={withCategory} onPick={onPickWeek} />}
+          </RowGroup>
+        )}
+      </>
+    );
+  }
+  return (
+    <BottomSheet native title="Resumo do recorte" sheetHeight={SHEET_H} trapFocus onClose={onClose}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE[12], padding: `0 ${SIDE}px ${SIDE}px`, overflowY: "auto" }}>{body}</div>
+    </BottomSheet>
+  );
+}
+
+const optionStyle = (chosen) => ({ ...TYPE.rowTextSheet, display: "flex", alignItems: "center", width: "100%", minHeight: TOUCH_TARGET, padding: `0 ${SPACE[14]}px`, border: 0, borderTop: `1px solid ${T.grayLight}`, background: chosen ? T.blueLight : "transparent", color: chosen ? T.blue : T.ink, textAlign: "left", cursor: "pointer" });
+
+/** EC.04a: a folha "Filtros": o tipo de lançamento (escolha única na hora) e "Limpar {N}". */
+export function LedgerFiltersSheet({ kind, kinds, clearCount, onKind, onClear, onClose }) {
+  const options = [{ id: "all", label: "Tudo" }, ...kinds];
+  return (
+    <BottomSheet native title="Filtros" trapFocus onClose={onClose}>
+      <div role="radiogroup" aria-label="Filtrar por tipo" style={{ display: "flex", flexDirection: "column", padding: `0 0 ${SIDE}px` }}>
+        {options.map((o) => (
+          <button key={o.id} type="button" role="radio" aria-checked={(kind ?? "all") === o.id} onClick={() => onKind(o.id === "all" ? null : o.id)} {...pressable} style={optionStyle((kind ?? "all") === o.id)}>{o.label}</button>
+        ))}
+      </div>
+      {clearCount > 0 ? <button type="button" onClick={onClear} style={{ ...TYPE.link, minHeight: TOUCH_TARGET, margin: `0 ${SIDE}px ${SIDE}px`, border: 0, background: "none", padding: 0, color: T.blue, textAlign: "left", cursor: "pointer" }}>Limpar {clearCount}</button> : null}
+    </BottomSheet>
+  );
+}
+
+export { filtersChipLabel };

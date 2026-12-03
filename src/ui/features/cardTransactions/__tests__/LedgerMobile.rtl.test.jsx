@@ -1,0 +1,259 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+
+import { smallTouchTargets } from "../../../../test/touchTargets.js";
+import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
+import { fail, ok } from "../../cards/model/hooks/__tests__/httpDouble.js";
+import { TODAY_DATE, ledgerRoutes } from "./ledgerFixture.js";
+import { mountLedger } from "./ledgerHarness.jsx";
+import { MobileShell } from "./mobileShell.jsx";
+
+let ctx;
+const text = (el) => el.textContent.replace(/\s+/g, " ");
+beforeEach(() => { clearRequestMemory(); localStorage.clear(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(TODAY_DATE); });
+afterEach(() => { cleanup(); ctx?.http.uninstall(); vi.useRealTimers(); window.history.replaceState({}, "", "/"); });
+
+const mount = (opts = {}) => mountLedger({ ...opts, props: { isMobile: true, ...(opts.props ?? {}) }, wrap: (node) => <MobileShell>{node}</MobileShell> });
+const waitRows = (n = 10) => waitFor(() => expect(screen.getAllByTestId("ledger-row-m")).toHaveLength(n));
+const row = (name) => screen.getAllByTestId("ledger-row-m").find((r) => text(r).includes(name));
+const bar = () => screen.getByTestId("selection-actions");
+
+describe("EC.03–EC.06: busca, resumo e chips", () => {
+  it("ordem: busca 44 (16 px), linha do resumo, chips Fatura · Filtros · Selecionar; nada do computador (tabela, cabeçalho de colunas)", async () => {
+    ctx = mount();
+    await waitRows();
+    const search = screen.getByPlaceholderText("Buscar no extrato…");
+    expect(search.style.fontSize).toBe("16px");
+    expect(search.closest("label").style.height).toBe("44px");
+    const summary = screen.getByRole("button", { name: /Resumo do recorte/ });
+    expect(text(summary)).toBe("Resumo do recorte · R$ 1.638,25 · 10 lançamentosabrir ›");
+    const chips = ["Fatura de novembro ▾", "Filtros", "Selecionar"].map((name) => screen.getByRole("button", { name: new RegExp(`^${name}`) }));
+    const order = [search, summary, ...chips];
+    for (let i = 1; i < order.length; i += 1) expect(order[i - 1].compareDocumentPosition(order[i]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByTestId("ledger-row")).toBeNull();
+    expect(screen.queryByText("Fim previsto")).toBeNull();
+  });
+
+  it("'✕' limpa a busca e volta ao recorte", async () => {
+    ctx = mount();
+    await waitRows();
+    const search = screen.getByPlaceholderText("Buscar no extrato…");
+    expect(screen.queryByRole("button", { name: "Limpar busca" })).toBeNull();
+    fireEvent.change(search, { target: { value: "Drogasil" } });
+    fireEvent.click(await screen.findByRole("button", { name: "Limpar busca" }));
+    expect(search.value).toBe("");
+    await waitRows(10);
+  });
+
+  it("todos os controles têm alvo de 44", async () => {
+    ctx = mount();
+    await waitRows();
+    // "Editar"/"Excluir" do deslizar ocupam a altura da linha (64) por esticar, sem altura declarada: não são o alvo medido aqui.
+    expect(smallTouchTargets(screen.getByTestId("card-ledger-tab")).filter((t) => !/^(Editar|Excluir) \(/.test(t))).toEqual([]);
+  });
+});
+
+describe("EC.08–EC.09: grupos e linhas", () => {
+  it("parcelas primeiro ('Parcelas desta fatura · 2' R$ 764,07), depois os dias do mais recente ao mais antigo; cada linha com a meta do EC.09", async () => {
+    ctx = mount();
+    await waitRows();
+    const groups = screen.getAllByTestId("day-group-m").map(text);
+    expect(screen.getByTestId("parcels-group-m").textContent).toBe("Parcelas desta fatura · 2R$ 764,07");
+    expect(groups[0]).toBe("27 nov. · 1 itemR$ 71,82");
+    expect(groups.at(-1)).toBe("03 nov. · 1 itemR$ 100,00");
+    expect(text(row("Notebook"))).toContain("3/10 · faltam 7");
+    expect(text(row("Notebook"))).toContain("−R$ 489,90");
+    expect(text(row("iFood"))).toContain("Crédito à vista · 27 nov.");
+    expect(text(row("iFood"))).toContain("Alimentação");
+    expect(within(row("iFood")).queryByText("A pagar")).toBeNull();
+  });
+
+  it("toque na linha abre o painel da compra", async () => {
+    ctx = mount();
+    await waitRows();
+    fireEvent.click(within(row("iFood")).getByRole("button", { name: "Abrir iFood" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+
+  it("estados: erro da lista com 'Tentar de novo' (≠ vazio) e recorte sem lançamentos", async () => {
+    let broken = true;
+    ctx = mount({ routes: { list: (call, rows) => (broken ? fail(500) : ok({ data: [], pagination: { total: 0, page: 1, limit: 30, pages: 1 } })) } });
+    expect(await screen.findByText("Não foi possível carregar os lançamentos.")).toBeTruthy();
+    expect(screen.queryByText("Nenhum lançamento neste recorte.")).toBeNull();
+    broken = false;
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByText("Nenhum lançamento neste recorte.")).toBeTruthy();
+  });
+});
+
+describe("EC.10: deslizar, e as mesmas ações sem gesto (teclado)", () => {
+  it("'Editar' e 'Excluir' são botões de verdade na linha (Tab chega, sem gesto); Editar abre o painel e Excluir exclui como no computador, com Desfazer", async () => {
+    ctx = mount();
+    await waitRows();
+    const r = row("iFood");
+    const edit = within(r.closest("[data-testid='swipe-row']")).getByRole("button", { name: "Editar" });
+    const del = within(r.closest("[data-testid='swipe-row']")).getByRole("button", { name: "Excluir" });
+    expect(edit.tabIndex).not.toBe(-1);
+    fireEvent.click(del);
+    await waitFor(() => expect(ctx.deleted()).toEqual([901]));
+    expect(await screen.findByText("Lançamento excluído")).toBeTruthy();
+    fireEvent.click(edit);
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+});
+
+describe("EC.11–EC.16: folha do resumo e filtros por toque", () => {
+  const open = async () => { fireEvent.click(screen.getByRole("button", { name: /Resumo do recorte/ })); return screen.findByRole("dialog", { name: "Resumo do recorte" }); };
+
+  it("a folha traz a frase, 'Por categoria' (nome · % · valor, maior primeiro) e 'Saídas por semana' (botões dd/mm)", async () => {
+    ctx = mount();
+    await waitRows();
+    const sheet = await open();
+    expect(text(sheet)).toContain("Fatura de novembro · R$ 1.638,25 · 10 lançamentos. Toque numa categoria ou semana para ver os lançamentos.");
+    const rows = within(within(sheet).getByRole("region", { name: "Por categoria" })).getAllByRole("button");
+    expect(rows.map((b) => text(b))).toEqual([
+      "Alimentação31%R$ 509,15 ›", "Compras pessoais30%R$ 489,90 ›", "Moradia17%R$ 274,17 ›", "Saúde8%R$ 133,94 ›", "Transporte8%R$ 131,09 ›", "Lazer6%R$ 100,00 ›",
+    ]);
+    const weeks = within(within(sheet).getByRole("region", { name: "Saídas por semana" })).getAllByRole("button");
+    expect(weeks.length).toBeGreaterThan(0);
+    expect(weeks.every((b) => /^\d{2}\/\d{2}/.test(text(b)) || /\d{2}\/\d{2}/.test(b.getAttribute("aria-label")))).toBe(true);
+  });
+
+  it("tocar numa categoria fecha a folha, filtra a lista, mostra o chip e o aviso 'Mostrando só …'; Desfazer volta", async () => {
+    ctx = mount();
+    await waitRows();
+    const sheet = await open();
+    fireEvent.click(within(sheet).getByRole("button", { name: /Alimentação/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Resumo do recorte" })).toBeNull(), { timeout: 2000 });
+    await waitFor(() => expect(screen.getAllByTestId("ledger-row-m")).toHaveLength(4));
+    expect(screen.getByRole("button", { name: "Remover filtro Alimentação" })).toBeTruthy();
+    expect(text(screen.getByRole("button", { name: /Resumo do recorte/ }))).toContain("R$ 509,15 · 4 lançamentos");
+    expect(await screen.findByText("Mostrando só Alimentação")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+    await waitRows(10);
+    expect(screen.queryByRole("button", { name: "Remover filtro Alimentação" })).toBeNull();
+  });
+
+  it("o chip ✕ tira o filtro; tocar de novo na categoria escolhida também", async () => {
+    ctx = mount({ url: "fc_lcat=cat-food" });
+    await waitFor(() => expect(screen.getAllByTestId("ledger-row-m")).toHaveLength(4));
+    fireEvent.click(screen.getByRole("button", { name: "Remover filtro Alimentação" }));
+    await waitRows(10);
+  });
+});
+
+describe("EC.04a: chip 'Filtros'", () => {
+  it("abre a folha com o tipo (Tudo escolhido) e vira 'Filtros · 1' com tipo escolhido; 'Limpar 1' tira", async () => {
+    ctx = mount();
+    await waitRows();
+    fireEvent.click(screen.getByRole("button", { name: "Filtros" }));
+    const sheet = await screen.findByRole("dialog", { name: "Filtros" });
+    expect(within(sheet).getAllByRole("radio").map(text)).toEqual(["Tudo", "Compras avulsas e estornos", "Parcelas", "Recorrências", "Estornos"]);
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Parcelas" }));
+    await waitFor(() => expect(screen.getAllByTestId("ledger-row-m")).toHaveLength(2));
+    expect(screen.getByRole("button", { name: "Filtros · 1" })).toBeTruthy();
+  });
+});
+
+describe("EC.17–EC.20: Selecionar, topo e barra de ações", () => {
+  const select = (...names) => names.forEach((n) => fireEvent.click(screen.getByRole("checkbox", { name: `Selecionar ${n}` })));
+
+  it("'Selecionar' liga as caixas (sem '›'); marcar leva o topo a 'Cancelar · N selecionados · Concluir' e a barra de baixo às 4 ações, na ordem do computador", async () => {
+    ctx = mount();
+    await waitRows();
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    fireEvent.click(screen.getByRole("button", { name: "Selecionar" }));
+    expect(screen.getAllByRole("checkbox")).toHaveLength(10);
+    expect(within(row("iFood")).queryByText("›")).toBeNull();
+    select("iFood", "Notebook");
+    expect(await screen.findByText("2 selecionados")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cancelar" })).toBeTruthy();
+    expect(within(bar()).getAllByRole("button").map(text)).toEqual(["Trocar categoria", "Mover para outra fatura", "Exportar", "Excluir 2"]);
+    expect(row("iFood").style.background).toBe("rgb(239, 246, 255)");
+  });
+
+  it("Excluir da barra = o mesmo do computador: lixeira pelo HTTP, aviso '2 lançamentos excluídos' e Desfazer restaura (série pergunta antes)", async () => {
+    ctx = mount();
+    await waitRows();
+    fireEvent.click(screen.getByRole("button", { name: "Selecionar" }));
+    select("iFood", "Cinema");
+    fireEvent.click(within(bar()).getByRole("button", { name: "Excluir 2" }));
+    await waitFor(() => expect(ctx.deleted()).toEqual([901, 908]));
+    expect(document.body.textContent).toContain("2 lançamentos excluídos");
+    fireEvent.click(await screen.findByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(ctx.restored()).toEqual(["trash-908", "trash-901"]));
+  });
+
+  it("Mover para outra fatura abre a janela de mover com as parcelas marcadas; sem parcela marcada a ação não faz nada", async () => {
+    ctx = mount();
+    await waitRows();
+    fireEvent.click(screen.getByRole("button", { name: "Selecionar" }));
+    select("iFood");
+    fireEvent.click(within(bar()).getByRole("button", { name: "Mover para outra fatura" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    select("Notebook");
+    fireEvent.click(within(bar()).getByRole("button", { name: "Mover para outra fatura" }));
+    expect(await screen.findByRole("dialog", { name: /Mover/ })).toBeTruthy();
+  });
+
+  it("Trocar categoria e Exportar abrem os mesmos diálogos do computador", async () => {
+    ctx = mount();
+    await waitRows();
+    fireEvent.click(screen.getByRole("button", { name: "Selecionar" }));
+    select("iFood");
+    fireEvent.click(within(bar()).getByRole("button", { name: "Trocar categoria" }));
+    expect(await screen.findByRole("dialog", { name: "Categorizar lançamentos" })).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("dialog", { name: "Categorizar lançamentos" })).getByRole("button", { name: "Cancelar" }));
+    fireEvent.click(within(bar()).getByRole("button", { name: "Exportar" }));
+    expect(await screen.findByRole("dialog", { name: /Exportar|Lançamentos/ })).toBeTruthy();
+  });
+
+  it("Cancelar e Concluir saem do modo e limpam a seleção; as caixas somem", async () => {
+    ctx = mount();
+    await waitRows();
+    fireEvent.click(screen.getByRole("button", { name: "Selecionar" }));
+    select("iFood");
+    fireEvent.click(await screen.findByRole("button", { name: "Concluir" }));
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+    expect(screen.queryByTestId("selection-actions")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Selecionar" }));
+    select("iFood");
+    fireEvent.click(await screen.findByRole("button", { name: "Cancelar" }));
+    expect(screen.queryAllByRole("checkbox")).toHaveLength(0);
+  });
+
+  it("tocar a linha inteira marca (a caixa de 22 é só o desenho); no modo, a linha não abre o painel", async () => {
+    ctx = mount();
+    await waitRows();
+    fireEvent.click(screen.getByRole("button", { name: "Selecionar" }));
+    fireEvent.click(row("iFood"));
+    expect(await screen.findByText("1 selecionado")).toBeTruthy();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("MN.02 no celular", () => {
+  it("o '⋯' leva 'Selecionar lançamentos' (liga o modo), 'Exibição' (folha) e 'Assistente'", async () => {
+    ctx = mount();
+    await waitRows();
+    fireEvent.click(await screen.findByRole("button", { name: /Mais ações/ }));
+    const items = (await screen.findAllByRole("menuitem")).map(text);
+    expect(items).toEqual(expect.arrayContaining(["Lançar compra", "Selecionar lançamentos", "Exportar lançamentos", "Exibição", "Assistente"]));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Selecionar lançamentos" }));
+    expect(screen.getAllByRole("checkbox").length).toBe(10);
+  });
+
+  it("'Exibição' abre a folha com Ordenar por · Densidade · Agrupamento; a escolha vale na hora", async () => {
+    ctx = mount();
+    await waitRows();
+    fireEvent.click(await screen.findByRole("button", { name: /Mais ações/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Exibição" }));
+    const sheet = await screen.findByRole("dialog", { name: "Exibição" });
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Maior valor" }));
+    await waitFor(() => {
+      const last = ctx.http.calls.filter((c) => c.method === "GET" && c.path === "/transactions").at(-1);
+      expect(last.params).toMatchObject({ sort_by: "value", sort_order: "desc" });
+    });
+  });
+});

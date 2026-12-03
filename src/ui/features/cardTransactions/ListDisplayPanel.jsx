@@ -1,7 +1,8 @@
 import { useId, useRef } from "react";
 
 import { AnchoredMenu } from "../../components/AnchoredMenu.jsx";
-import { CONTROL_H, RADIUS, SPACE, T } from "../../tokens.js";
+import { BottomSheet } from "../../components/BottomSheet.jsx";
+import { CONTROL_H, RADIUS, SPACE, T, TOUCH_TARGET } from "../../tokens.js";
 import { TYPE } from "../../typography.js";
 import { DENSITIES } from "../transactions/listPrefs.js";
 
@@ -22,12 +23,44 @@ const optionBase = { ...TYPE.rowText, display: "block", width: "100%", minHeight
 /**
  * EX.25: "Exibição": uma caixa só com os controles de lista que a produção já tem (ordenar, densidade, agrupamento). Cada
  * escolha vale na hora, sem "Aplicar". Quem chama guarda a escolha (`listPrefs`). `open`/`onOpenChange` deixam o "⋯" abrir a mesma caixa.
- * Computador: `AnchoredMenu` de 230. (A folha do celular é do FE-T08.)
+ * Computador: `AnchoredMenu` de 230. Celular (`isMobile`, FE-T08): sem botão (abre pelo "⋯", MN.02) e as mesmas opções numa `BottomSheet native` com itens de 44.
  */
-export function ListDisplayPanel({ sort, density, grouped, canGroup, onSort, onDensity, onGroup, onCollapseAll, onExpandAll, open, onOpenChange }) {
+export function ListDisplayPanel({ sort, density, grouped, canGroup, onSort, onDensity, onGroup, onCollapseAll, onExpandAll, open, onOpenChange, isMobile = false }) {
   const anchor = useRef(null);
   const id = useId();
   const close = () => { onOpenChange(false); anchor.current?.focus(); };
+  if (isMobile) {
+    if (!open) return null;
+    const row = (chosen, extra) => ({ ...optionBase, minHeight: TOUCH_TARGET, padding: `0 ${SPACE[16]}px`, borderRadius: 0, borderTop: `1px solid ${T.grayLight}`, ...(chosen ? { background: T.blueLight, color: T.blue } : null), ...extra });
+    return (
+      <BottomSheet native title="Exibição" trapFocus onClose={() => onOpenChange(false)}>
+        <div style={{ paddingBottom: SPACE[16] }}>
+          <div style={{ ...sectionStyle, padding: `${SPACE[8]}px ${SPACE[16]}px ${SPACE[4]}px` }}>Ordenar por</div>
+          <div role="radiogroup" aria-label="Ordenar por">
+            {SORT_OPTIONS.map((o) => <button key={o.id} type="button" role="radio" aria-checked={sort === o.id} onClick={() => onSort(o.id)} style={row(sort === o.id)}>{o.label}</button>)}
+          </div>
+          <div style={{ ...sectionStyle, padding: `${SPACE[12]}px ${SPACE[16]}px ${SPACE[4]}px` }}>Densidade</div>
+          <div role="radiogroup" aria-label="Densidade">
+            {Object.entries(DENSITIES).map(([key, option]) => <button key={key} type="button" role="radio" aria-checked={density === key} onClick={() => onDensity(key)} style={row(density === key)}>{option.label}</button>)}
+          </div>
+          <div style={{ ...sectionStyle, padding: `${SPACE[12]}px ${SPACE[16]}px ${SPACE[4]}px` }}>Agrupamento</div>
+          <div role="radiogroup" aria-label="Agrupamento">
+            {[[false, "Lista contínua"], [true, "Agrupar por data"]].map(([value, label]) => {
+              const off = value && !canGroup;
+              return <button key={label} type="button" role="radio" aria-checked={grouped === value} aria-disabled={off || undefined} onClick={() => { if (!off) onGroup(value); }} style={row(grouped === value, off ? { color: T.inkFaint, cursor: "default" } : null)}>{label}</button>;
+            })}
+          </div>
+          {!canGroup ? <div style={{ ...TYPE.note, color: T.inkGhost, padding: `${SPACE[4]}px ${SPACE[16]}px` }}>{GROUP_DISABLED_TEXT}</div> : null}
+          {grouped && canGroup ? (
+            <div role="group" aria-label="Dias">
+              <button type="button" onClick={onCollapseAll} style={row(false)}>Recolher todos os dias</button>
+              <button type="button" onClick={onExpandAll} style={row(false)}>Expandir todos os dias</button>
+            </div>
+          ) : null}
+        </div>
+      </BottomSheet>
+    );
+  }
   return (
     <>
       <button ref={anchor} type="button" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => onOpenChange(!open)}

@@ -1,3 +1,6 @@
+import { fmtCount } from "../../formatters.js";
+import { installmentColumns } from "../cards/model/installments.js";
+
 const MONTHS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 
 /** A parcela única que a linha carrega, quando a compra é parcelada (2+). */
@@ -160,3 +163,44 @@ export function trackMoves(seen, rows) {
   }
   return { seen: next, moved };
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Extrato no celular (FE-T08): regras puras das linhas e da folha do resumo (§2.H EC.03–EC.16)
+// ---------------------------------------------------------------------------------------------------------------------
+
+const shortDay = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", timeZone: "UTC" });
+const asDate = (value) => {
+  const d = new Date(`${String(value ?? "").slice(0, 10)}T12:00:00Z`);
+  return Number.isNaN(d.getTime()) ? null : d;
+};
+/** "27 nov.": o dia curto de uma data ISO; sem data legível, "—". */
+export const dayText = (value) => { const d = asDate(value); return d ? shortDay.format(d).replace(" de ", " ") : "—"; };
+/** Data da linha: a da COMPRA (nunca o vencimento da parcela). */
+export const purchaseDate = (row) => installmentOf(row)?.purchase_date ?? row.date;
+
+/**
+ * EC.09: a meta sob o nome. Parcelada: "{n}/{N} · faltam {k}" (como as colunas do computador: "falta 1", "última"); à vista:
+ * "Crédito à vista · {dd mmm.}". Busca em várias faturas acrescenta "Fatura de {mês}" (D63); o Status só quando difere (N33).
+ */
+export function mobileRowMeta(row, { showInvoice = false, movedMonth = null } = {}) {
+  const part = installmentOf(row);
+  const cols = installmentColumns(part?.installment_number, part?.total_installments);
+  const base = part ? (cols.remaining === "—" ? cols.ratio : `${cols.ratio} · ${cols.remaining}`) : `Crédito à vista · ${dayText(purchaseDate(row))}`;
+  const invoice = showInvoice && row.invoice?.month ? `Fatura de ${MONTH_NAMES[row.invoice.month - 1]}` : null;
+  return [base, invoice, rowStatusText(row, movedMonth) || null].filter(Boolean).join(" · ");
+}
+
+/** EC.12: a frase da folha do resumo. */
+export const recorteSentence = ({ recorte, total, count }) => `${recorte} · ${total} · ${fmtCount(count)} ${count === 1 ? "lançamento" : "lançamentos"}. Toque numa categoria ou semana para ver os lançamentos.`;
+
+/** EC.14: "{p}%" de cada categoria sobre o total do recorte (arredondado); `rows` = linhas da legenda ({ name, cents }). */
+export function categoryShares(rows) {
+  const total = rows.reduce((sum, row) => sum + (row.cents ?? 0), 0);
+  return Object.fromEntries(rows.map((row) => [row.name, total > 0 ? Math.round(((row.cents ?? 0) * 100) / total) : 0]));
+}
+
+/** EC.16 (T138): o aviso depois do toque que filtra. */
+export const filterNoticeText = ({ category = null, weekLabel = null }) => (category ? `Mostrando só ${category}` : `Mostrando só a semana ${weekLabel}`);
+
+/** EC.04a: "Filtros" ou "Filtros · {n}" com filtros ativos. */
+export const filtersChipLabel = (count) => (count > 0 ? `Filtros · ${count}` : "Filtros");

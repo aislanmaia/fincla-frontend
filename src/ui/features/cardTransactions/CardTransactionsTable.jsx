@@ -11,7 +11,9 @@ import { installmentColumns } from "../cards/model/installments.js";
 import { SectionError } from "../dashboard/SectionError.jsx";
 import { RowCheckbox } from "../selection/BulkSelection.jsx";
 import { DENSITIES } from "../transactions/listPrefs.js";
-import { groupSubtotal, installmentOf, lastInstallmentLabel, rowCurrency, rowStatusText } from "./ledgerModel.js";
+import { dayText, groupSubtotal, installmentOf, lastInstallmentLabel, purchaseDate, rowCurrency, rowStatusText } from "./ledgerModel.js";
+
+export { dayText };
 
 /**
  * EX.29: as colunas da lista, em px (22 · 58 · 140 · 124 · 62 · 96 · 92 · 156 · 92 · 86). Os três mínimos das colunas flexíveis valem
@@ -36,16 +38,11 @@ function useFitsWide() {
   return wide;
 }
 
-const shortDay = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", timeZone: "UTC" });
 const weekday = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" });
 const asDate = (value) => {
   const d = new Date(`${String(value ?? "").slice(0, 10)}T12:00:00Z`);
   return Number.isNaN(d.getTime()) ? null : d;
 };
-export const dayText = (value) => { const d = asDate(value); return d ? shortDay.format(d).replace(" de ", " ") : "—"; };
-
-/** Data da linha: a da COMPRA (nunca o vencimento da parcela). */
-const purchaseDate = (row) => installmentOf(row)?.purchase_date ?? row.date;
 
 // tokens-ok: EX.33 a data tem entrelinha 1.25
 const DATE_LINE_HEIGHT = 1.25;
