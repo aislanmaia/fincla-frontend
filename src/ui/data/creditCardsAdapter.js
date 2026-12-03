@@ -946,7 +946,7 @@ export function formatCreditCardsApiError(error) {
   return handleApiError(error);
 }
 
-/* ─── UI helpers (CartoesPage) ────────────────────────────── */
+/* ─── UI helpers (telas de cartões) ────────────────────────────── */
 
 /** Porcentagem segura (num/den). Retorna `fallback` se denominador for falsy ou divisão for NaN. */
 export const safePctOrFallback = (num, den, fallback = 0) =>

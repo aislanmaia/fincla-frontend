@@ -17,8 +17,13 @@ export function statementImportUndoPath(accountId, importId) {
 /**
  * A tela inicial da conta (sem `importId`), no computador, ocupa a altura que sobra na área de
  * conteúdo: a área grande de soltar estica em vez de deixar vazio embaixo (decisão do Owner,
- * 2026-11-17). Celular e as demais telas ficam como eram.
+ * 2026-11-17). No celular essa tela e as demais ficam como eram.
+ *
+ * A tela inicial de Cartões, SÓ no celular, também ocupa a altura que sobra: o estado vazio prende o CTA
+ * "+ Adicionar cartão" na base, acima da barra (TI.98). Com cartões a página não cresce (o bloco só
+ * estica quando é o vazio), então nada muda para quem já tem cartão.
  */
 export function fillsAvailableHeight(pathname, isMobile) {
-  return !isMobile && /^\/accounts\/[^/]+\/reconcile\/?$/.test(pathname ?? "");
+  if (isMobile) return /^\/cards\/?$/.test(pathname ?? "");
+  return /^\/accounts\/[^/]+\/reconcile\/?$/.test(pathname ?? "");
 }

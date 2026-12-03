@@ -7,6 +7,8 @@ export const DESKTOP_TOPBAR_HEIGHT = 64;
 export const DESKTOP_PAD_X = 32;
 /** Largura do menu lateral do computador, SEM o recuo do entalhe: o CSS soma `SAFE_LEFT` por cima (só em aparelho deitado), então estas contas em JS usam a base. */
 export const SIDEBAR_BASE_WIDTH = 195;
+/** Respiro de baixo da área de conteúdo no celular: quem prende algo à base (o CTA do vazio de Cartões) desconta este valor. */
+export const MOBILE_PAD_BOTTOM = 40;
 const DESKTOP_PAD_TOP = 20;
 const DESKTOP_PAD_BOTTOM = 40;
 /** O que o shell do computador gasta na vertical (barra + respiro): telas de altura travada usam `100dvh - isto`. */
@@ -24,9 +26,9 @@ const LARGE_TITLE_GAP = SPACE[16];
  */
 function mobilePadding({ selfScrolling, mobileTop }) {
   // Sem menu lateral: aparelho deitado, os dois lados recuam do entalhe (0 em pé).
-  if (mobileTop === "large") return selfScrolling ? `calc(${SAFE} + ${LARGE_TITLE_GAP}px) ${side(14, SAFE_RIGHT)} 0 ${side(14, SAFE_LEFT)}` : `calc(${SAFE} + ${LARGE_TITLE_GAP}px) ${side(14, SAFE_RIGHT)} 40px ${side(14, SAFE_LEFT)}`;
+  if (mobileTop === "large") return selfScrolling ? `calc(${SAFE} + ${LARGE_TITLE_GAP}px) ${side(14, SAFE_RIGHT)} 0 ${side(14, SAFE_LEFT)}` : `calc(${SAFE} + ${LARGE_TITLE_GAP}px) ${side(14, SAFE_RIGHT)} ${MOBILE_PAD_BOTTOM}px ${side(14, SAFE_LEFT)}`;
   if (selfScrolling) return `calc(${SAFE} + 44px + 14px) ${side(14, SAFE_RIGHT)} 0 ${side(14, SAFE_LEFT)}`;
-  return `calc(${SAFE} + 44px + 14px) ${side(14, SAFE_RIGHT)} 40px ${side(14, SAFE_LEFT)}`;
+  return `calc(${SAFE} + 44px + 14px) ${side(14, SAFE_RIGHT)} ${MOBILE_PAD_BOTTOM}px ${side(14, SAFE_LEFT)}`;
 }
 
 /**
@@ -51,6 +53,6 @@ export function mainScrollStyle({ selfScrolling, fillsHeight, isMobile, mobileTo
       ? mobilePadding({ selfScrolling, mobileTop })
       : selfScrolling
       ? `14px ${side(14, SAFE_RIGHT)} 0 ${isMobile ? side(14, SAFE_LEFT) : "14px"}`
-      : isMobile ? `14px ${side(14, SAFE_RIGHT)} 40px ${side(14, SAFE_LEFT)}` : `${DESKTOP_PAD_TOP}px ${side(DESKTOP_PAD_X, SAFE_RIGHT)} ${DESKTOP_PAD_BOTTOM}px ${DESKTOP_PAD_X}px`,
+      : isMobile ? `14px ${side(14, SAFE_RIGHT)} ${MOBILE_PAD_BOTTOM}px ${side(14, SAFE_LEFT)}` : `${DESKTOP_PAD_TOP}px ${side(DESKTOP_PAD_X, SAFE_RIGHT)} ${DESKTOP_PAD_BOTTOM}px ${DESKTOP_PAD_X}px`,
   };
 }

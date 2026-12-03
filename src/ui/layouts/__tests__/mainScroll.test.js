@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 
-import { DESKTOP_CHROME_HEIGHT, DESKTOP_PAD_X, DESKTOP_TOPBAR_HEIGHT, mainScrollStyle } from "../mainScroll.js";
+import { DESKTOP_CHROME_HEIGHT, DESKTOP_PAD_X, DESKTOP_TOPBAR_HEIGHT, MOBILE_PAD_BOTTOM, mainScrollStyle } from "../mainScroll.js";
 
 /**
  * A área de conteúdo do shell (a região que rola). Na tela que ocupa a altura que sobra (a tela
@@ -106,5 +106,15 @@ describe("áreas seguras laterais (aparelho deitado)", () => {
     for (const isMobile of [true, false]) for (const selfScrolling of [true, false]) {
       expect(String(mainScrollStyle({ selfScrolling, fillsHeight: false, isMobile }).padding)).not.toMatch(/47|max\(/);
     }
+  });
+});
+
+describe("MOBILE_PAD_BOTTOM (respiro de baixo da área de conteúdo no celular)", () => {
+  it("é 40 e é o que o padding das telas do celular usa embaixo", () => {
+    expect(MOBILE_PAD_BOTTOM).toBe(40);
+    ["large", "compact", null].forEach((mobileTop) => {
+      const pad = String(mainScrollStyle({ selfScrolling: false, fillsHeight: false, isMobile: true, mobileTop }).padding);
+      expect(pad).toContain(`${MOBILE_PAD_BOTTOM}px`);
+    });
   });
 });

@@ -78,7 +78,8 @@ describe("tela inicial: janelas e atalhos dos cartões (decisões do orquestrado
   it("sem nenhum cartão, o CTA do estado vazio abre a mesma janela de criação", async () => {
     http = installHttp(withWrites([{ match: /\/credit-cards$/, method: "GET", reply: () => ok([]) }]));
     render(<CardHomePage organizationId="org-1" navigate={() => {}} />);
-    fireEvent.click(await screen.findByRole("button", { name: /Adicionar cartão/ }));
+    await screen.findByText("Você ainda não tem cartões");
+    fireEvent.click(screen.getByRole("button", { name: /Adicionar cartão/ })); // o único: o do bloco central (TI.94: sem botão no topo)
     expect(await screen.findByRole("dialog", { name: "Adicionar cartão" })).toBeTruthy();
   });
 
