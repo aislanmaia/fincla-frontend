@@ -3,6 +3,7 @@ import { TYPE } from "../../typography.js";
 import { compareInvoice, fmtCents, monthShort, toCents } from "../cards/model/format.js";
 import { cycleWeeks } from "../cards/model/ledger.js";
 
+const AXIS_LABEL_H = 18; // tokens-ok: linha do rótulo do eixo com altura fixa (a escolhida em negrito não cresce)
 const BAR_MAX_W = 56; // tokens-ok: largura máxima da barra (FA.35, prancha `.bar i`)
 const BAR_MAX_W_SHEET = 34; // tokens-ok: largura máxima da barra na folha Comparação (FC.14a)
 const SHEET_AREA = 120; // tokens-ok: área do gráfico da folha Comparação (FC.14a)
@@ -60,7 +61,7 @@ export function BarChartCard({ bars, onPick, onHot, area, compact = false }) {
           <span aria-hidden="true" style={{ flex: 1, minHeight: 0, width: "100%", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
             <span data-testid="chart-bar-fill" style={{ width: "100%", maxWidth, height: `${b.heightPct}%`, minHeight: b.heightPct > 0 ? 4 : 0, background: b.color, borderRadius: RADIUS.barTop }} />{/* tokens-ok: altura mínima de 4 para barra não vazia */}
           </span>
-          <span style={{ ...(b.inProgress || b.selected ? TYPE.chipLabel : compact ? TYPE.chartAxis : TYPE.caption), color: b.selected ? T.ink : T.inkLight, whiteSpace: "nowrap" }}>{compact ? b.label.split(" · ")[0] : b.label}</span>
+          <span style={{ ...(b.inProgress || b.selected ? TYPE.chipLabel : compact ? TYPE.chartAxis : TYPE.caption), color: b.selected ? T.ink : T.inkLight, whiteSpace: "nowrap", height: AXIS_LABEL_H, lineHeight: `${AXIS_LABEL_H}px`, flexShrink: 0 }}>{compact ? b.label.split(" · ")[0] : b.label}</span>
         </button>
       ))}
     </div>
