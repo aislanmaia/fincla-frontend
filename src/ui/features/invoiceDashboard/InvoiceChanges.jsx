@@ -37,16 +37,19 @@ export function changeRows({ changes, prevName, thisName, currency }) {
 }
 
 const row = { display: "flex", alignItems: "center", gap: SPACE[10], minHeight: 36, padding: 0, background: "none", border: "none", borderTop: `1px solid ${T.grayLight}`, cursor: "pointer", textAlign: "left", width: "100%" };
+const sectionTitle = { ...TYPE.kpiLabelMobile, color: T.inkLight, margin: 0 };
 const chevron = <span aria-hidden="true" style={{ ...TYPE.largeTitle, fontSize: 16, color: T.inkFaint, lineHeight: 1 }}>›</span>; // tokens-ok: "›" 16 (FA.31)
 
 /** FA.30–FA.32. Cada linha é botão: `onOpen({ categoryId })` · `onOpen({ query })` · `onOpen({})` (Compras do ciclo → Extrato desta fatura sem filtro). */
-export function InvoiceChanges({ changes, prevName, thisName, currency, onOpen, compact = false }) {
+export function InvoiceChanges({ changes, prevName, thisName, currency, onOpen, compact = false, view = null }) {
   const rowS = compact ? { ...row, minHeight: TOUCH_TARGET } : row; // celular (FC.14): linha de 44
-  const model = changeRows({ changes, prevName, thisName, currency });
+  const full = changeRows({ changes, prevName, thisName, currency });
+  // Celular (FC.14d): o segmentado escolhe "Por categoria" (categorias + compras do ciclo) ou "Item a item" (séries).
+  const model = view === "category" ? { ...full, items: [] } : view === "item" ? { ...full, categories: [], oneOff: null } : full;
   return (
     <section data-testid="invoice-changes" aria-label={`Mudou desde ${prevName}`} style={{ display: "flex", flexDirection: "column", gap: SPACE[6], minWidth: 0 }}>
       <div style={{ display: "flex", flexDirection: "column" }}>
-        <h2 style={{ ...TYPE.cardTitle, color: T.ink, margin: 0 }}>{`Mudou desde ${prevName}`}</h2>
+        <h2 style={compact ? sectionTitle : { ...TYPE.cardTitle, color: T.ink, margin: 0 }}>{`Mudou desde ${prevName}`}</h2>
         <span style={{ ...TYPE.note, color: T.inkLight }}>Só o que mudou, em reais</span>
       </div>
       {model.unavailable ? <p style={{ ...TYPE.support, color: T.inkMid, margin: 0 }}>{`Sem fatura de ${prevName} para comparar.`}</p> : (

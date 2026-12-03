@@ -12,7 +12,11 @@ export const THEME_NAMES = {
   comparison: "Comparação", limit: "Limite usado agora", pace: "Ritmo do gasto", changes: "O que mudou", categories: "Categorias", installments: "Parcelas e estornos",
 };
 
-const signedPercent = (n) => (n == null || !Number.isFinite(Number(n)) ? null : `${Number(n) < 0 ? "−" : "+"}${fmtPercent1(n)}%`);
+const signedPercent = (n) => {
+  if (n == null || !Number.isFinite(Number(n))) return null;
+  const rounded = Math.round(Number(n) * 10) / 10;
+  return rounded === 0 ? "0,0%" : `${rounded < 0 ? "−" : "+"}${fmtPercent1(n)}%`; // variação zero: sem sinal, como no computador
+};
 
 /** N64 · Comparação: as 6 faturas que terminam na escolhida (fonte de D47); altura = valor ÷ máximo (mín. 10%). `null` se faltar dado. */
 function comparisonMini({ invoices, selected }) {
@@ -64,7 +68,7 @@ export function summaryThemes({ raw, invoices, selected, prevName, limit, budget
   const cmpValue = signedPercent(change);
   themes.push({
     id: "comparison", name: THEME_NAMES.comparison, meta: `vs ${prevName}${avgPart}`, value: cmpValue ?? ABSENT, strong: true,
-    tone: cmpValue == null ? "plain" : Number(change) > 0 ? "up" : Number(change) < 0 ? "down" : "plain",
+    tone: cmpValue == null || cmpValue === "0,0%" ? "plain" : Number(change) > 0 ? "up" : Number(change) < 0 ? "down" : "plain",
     mini: cmpValue == null ? null : comparisonMini({ invoices, selected }),
   });
 
@@ -111,7 +115,7 @@ export function summaryThemes({ raw, invoices, selected, prevName, limit, budget
       catN ? plural(catN, "categoria", "categorias") : null,
       model.oneOff ? "compras do ciclo" : null,
     ].filter(Boolean);
-    themes.push({ id: "changes", name: THEME_NAMES.changes, meta: parts.length ? parts.join(" · ") : "nada mudou", value: raw?.changes ? String(total) : ABSENT, strong: false, tone: "plain", mini: null });
+    themes.push({ id: "changes", name: THEME_NAMES.changes, meta: !raw?.changes ? ABSENT : parts.length ? parts.join(" · ") : "nada mudou", value: raw?.changes ? String(total) : ABSENT, strong: false, tone: "plain", mini: null });
   }
 
   // 5 · Categorias

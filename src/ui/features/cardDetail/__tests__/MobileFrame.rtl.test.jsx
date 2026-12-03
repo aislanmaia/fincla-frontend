@@ -6,7 +6,7 @@ import { MobileChromeContext } from "../../../layouts/mobileChrome.js";
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { fail, hold, installHttp, ok } from "../../cards/model/hooks/__tests__/httpDouble.js";
 import { CardDetailFrame } from "../CardDetailPage.jsx";
-import { ORG, PUB, TODAY_DATE, invoiceWire, money, routesFor } from "./cardDetailFixture.js";
+import { ORG, PUB, TODAY_DATE, cardWire, futureWire, historyWire, invoiceWire, money, routesFor } from "./cardDetailFixture.js";
 
 let http;
 beforeEach(() => { clearRequestMemory(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(TODAY_DATE); });
@@ -197,5 +197,125 @@ describe("Faturas no celular: chips, card e resumo de 6 temas", () => {
     mount(routesFor({ extra: [{ method: "GET", match: /\/invoices\/2026\/11$/, reply: () => ok(invoiceWire({ items_count: 0, category_breakdown: [] })) }] }));
     const rows = await screen.findByTestId("invoice-summary");
     expect(within(rows).getAllByRole("button")).toHaveLength(2);
+  });
+});
+
+const row = (rows, name) => within(rows).getAllByRole("button").find((b) => b.textContent.startsWith(name));
+const openTheme = async (name) => {
+  const rows = await screen.findByTestId("invoice-summary");
+  const r = row(rows, name);
+  r.focus();
+  fireEvent.click(r);
+  return { r, dialog: await screen.findByRole("dialog") };
+};
+const usd = (o) => JSON.parse(JSON.stringify(o).replaceAll('"BRL"', '"USD"'));
+
+describe("Folhas do celular: segmentado, categorias, limite, foco, moeda, prevista", () => {
+  it("O que mudou: 'Por categoria' (categorias + compras do ciclo) e 'Item a item' (séries)", async () => {
+    const base = invoiceWire();
+    const wireWith = invoiceWire({ changes: { ...base.changes, items: [{ change_type: "new", description: "Netflix", series_id: "s9", current_amount: money(40), previous_amount: null, change_amount: null }] } });
+    mount(routesFor({ extra: [{ method: "GET", match: /\/invoices\/2026\/11$/, reply: () => ok(wireWith) }] }));
+    const { dialog } = await openTheme("O que mudou");
+    const tabs = within(dialog).getByRole("tablist", { name: "Ver mudanças" });
+    expect(within(tabs).getAllByRole("tab").map((t) => t.textContent)).toEqual(["Por categoria", "Item a item"]);
+    await waitFor(() => expect(within(dialog).getAllByTestId("change-row")).toHaveLength(4));
+    expect(text(dialog)).not.toContain("Netflix");
+    fireEvent.click(within(tabs).getByRole("tab", { name: "Item a item" }));
+    await waitFor(() => expect(within(dialog).getAllByTestId("change-row")).toHaveLength(1));
+    expect(text(dialog)).toContain("Netflix");
+    fireEvent.click(within(tabs).getByRole("tab", { name: "Por categoria" }));
+    await waitFor(() => expect(within(dialog).getAllByTestId("change-row")).toHaveLength(4));
+  });
+
+  it("Categorias: 3 linhas e 'Ver as {N} categorias' mostra as demais na mesma folha e some", async () => {
+    const base = invoiceWire();
+    const cats = Array.from({ length: 5 }, (_, i) => ({ ...base.category_breakdown[0], category_id: `c${i}`, category_name: `Cat ${i}`, percentage: 20 }));
+    mount(routesFor({ extra: [{ method: "GET", match: /\/invoices\/2026\/11$/, reply: () => ok(invoiceWire({ category_breakdown: cats })) }] }));
+    const { dialog } = await openTheme("Categorias");
+    await waitFor(() => expect(within(dialog).getAllByTestId("category-row")).toHaveLength(3));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Ver as 5 categorias" }));
+    expect(within(dialog).getAllByTestId("category-row")).toHaveLength(5);
+    expect(within(dialog).queryByRole("button", { name: /Ver as/ })).toBeNull();
+    expect(screen.getAllByRole("dialog")).toHaveLength(1);
+  });
+
+  it("Limite sem limite e 'conferir': botões >= 44; abrir o diálogo de edição fecha a folha antes", async () => {
+    for (const card of [cardWire({ credit_limit: null }), cardWire({ used_limit: money(9000) })]) {
+      mount(routesFor({ cards: [card], extra: [{ method: "GET", match: /\/invoices\/2026\/11$/, reply: () => ok(withChanges()) }] }));
+      const { dialog } = await openTheme("Limite usado agora");
+      const small = within(dialog).getAllByRole("button").filter((b) => !/Fechar/.test(b.getAttribute("aria-label") ?? b.textContent) && Number.parseInt(b.style.minHeight || "0", 10) < 44);
+      expect(small.map((b) => b.textContent)).toEqual([]);
+      const action = within(dialog).getAllByRole("button").find((b) => /Informar limite|Editar limite/.test(b.textContent));
+      fireEvent.click(action);
+      await waitFor(() => expect(screen.queryByTestId("theme-sheet-limit")).toBeNull());
+      cleanup(); http.uninstall(); clearRequestMemory();
+    }
+  });
+
+  it("alvos >= 44 também nas folhas Limite, Comparação e Ritmo", async () => {
+    mount(routes());
+    for (const name of ["Limite usado agora", "Comparação", "Ritmo do gasto"]) {
+      const { dialog } = await openTheme(name);
+      await waitFor(() => expect(text(dialog)).toContain(name === "Comparação" ? "Evolução das faturas" : name === "Ritmo do gasto" ? "Saídas por semana" : "livre"));
+      const small = within(dialog).getAllByRole("button").filter((b) => !/Fechar/.test(b.getAttribute("aria-label") ?? b.textContent) && Number.parseInt(b.style.minHeight || "0", 10) < 44 && b.dataset.testid !== "chart-bar");
+      expect(small.map((b) => b.textContent.slice(0, 30)), name).toEqual([]);
+      fireEvent.click(within(dialog).getByRole("button", { name: /Fechar/ }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    }
+  });
+
+  it("o foco ENTRA na folha ao abrir (antes de fechar) e volta à linha", async () => {
+    mount(routes());
+    const { r, dialog } = await openTheme("Categorias");
+    await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+    fireEvent.click(within(dialog).getByRole("button", { name: /Fechar/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(document.activeElement).toBe(r);
+  });
+
+  it("Comparação: gráfico da folha de 120 de área, gap 6 e barras de até 34; seções em 11/600 maiúsculas", async () => {
+    mount(routes());
+    const { dialog } = await openTheme("Comparação");
+    const group = await waitFor(() => within(dialog).getAllByRole("group")[0]);
+    expect(group.style.height).toBe("120px");
+    expect(group.style.gap).toBe("6px");
+    const bars = within(dialog).getAllByTestId("chart-bar").map((b) => Number.parseFloat(b.children[1].style.height));
+    expect(Math.max(...bars)).toBeLessThanOrEqual(34);
+    const title = within(dialog).getByText("Evolução das faturas");
+    expect(title.style.fontSize).toBe("11px");
+    expect(title.style.fontWeight).toBe("600");
+    expect(title.style.textTransform).toBe("uppercase");
+  });
+
+  it("chip 'dez · prevista' vale projected_total; abrir a prevista: sem os 6 temas, card com o valor previsto", async () => {
+    const { rerender } = mount(routes());
+    await screen.findByTestId("invoice-summary");
+    const chip = screen.getAllByTestId("strip-tile").find((c) => c.textContent.startsWith("dez · prevista"));
+    expect(text(chip)).toContain("R$ 1.201,17");
+    rerender({ month: 12 });
+    const panel = await screen.findByTestId("invoice-panel");
+    await waitFor(() => expect(screen.getByTestId("invoice-panel").dataset.kind).toBe("forecast"));
+    expect(text(panel)).toContain("R$ 1.201,17");
+    expect(screen.queryByTestId("invoice-summary")).toBeNull();
+  });
+
+  it("tocar no chip de jan/27 navega para /cards/{PUB}/invoices/2027/1", async () => {
+    const { navigate } = mount(routes());
+    await screen.findByTestId("invoice-summary");
+    fireEvent.click(screen.getAllByTestId("strip-tile").find((c) => c.textContent.startsWith("jan · prevista")));
+    expect(navigate).toHaveBeenCalledWith({ to: `/cards/${PUB}/invoices/2027/1` });
+  });
+
+  it("cartão em dólar: 'US$' no card, nos chips e no Limite; nunca 'R$'", async () => {
+    mount(routesFor({
+      cards: [usd(cardWire({ currency: "USD" }))], invoice: usd(withChanges()), history: usd(historyWire()), future: usd(futureWire()),
+    }));
+    const rows = await screen.findByTestId("invoice-summary");
+    await waitFor(() => expect(text(rows)).toContain("US$"));
+    for (const el of [screen.getByTestId("invoice-panel"), screen.getByTestId("strip-chips"), rows]) {
+      expect(text(el)).toContain("US$");
+      expect(text(el)).not.toContain("R$");
+    }
+    expect(text(row(rows, "Limite usado agora"))).toContain("US$");
   });
 });

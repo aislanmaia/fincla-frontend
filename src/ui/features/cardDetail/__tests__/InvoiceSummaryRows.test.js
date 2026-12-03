@@ -76,6 +76,35 @@ describe("summaryThemes (N64): os 6 temas e as fontes dos números", () => {
     expect(text(mixed[3].meta)).toBe("2 novas · 1 saiu · 1 subiu · 3 categorias");
   });
 
+  it("Comparação com a fatura escolhida set/26: 4 barras (jun a set), set por último", () => {
+    const t = build(wire(), { selected: { year: 2026, month: 9 } });
+    expect(t[0].mini.bars).toHaveLength(4);
+    expect(t[0].mini.bars[3]).toMatchObject({ last: true, heightPct: Math.round((1300 / 1502) * 100) });
+    expect(t[0].mini.bars[2].heightPct).toBe(100);
+  });
+
+  it("Ritmo vem do spending_pace, não de (total − anterior): valor e meta a mais/a menos", () => {
+    const pt = (day, date, c) => ({ day, date, cumulative: money(c) });
+    const more = build(wire({ spending_pace: { cycle_start: "2026-10-31", cycle_end: "2026-11-30", current: [pt(1, "2026-10-31", 100), pt(28, "2026-11-27", 2000)], previous: { cycle_start: "2026-10-01", cycle_end: "2026-10-30", points: [pt(1, "2026-10-01", 100), pt(28, "2026-10-28", 1000)] } } }));
+    expect(text(more[2].value)).toBe("+R$ 1.000,00");
+    expect(text(more[2].meta)).toBe("R$ 1.000,00 a mais que outubro");
+    const less = build(wire({ spending_pace: { cycle_start: "2026-10-31", cycle_end: "2026-11-30", current: [pt(1, "2026-10-31", 100), pt(28, "2026-11-27", 500)], previous: { cycle_start: "2026-10-01", cycle_end: "2026-10-30", points: [pt(1, "2026-10-01", 100), pt(28, "2026-10-28", 1000)] } } }));
+    expect(text(less[2].value)).toBe("−R$ 500,00");
+    expect(text(less[2].meta)).toBe("R$ 500,00 a menos que outubro");
+    expect(less[2].mini.lastTone).toBe("down");
+  });
+
+  it("variação zero é '0,0%' sem sinal e neutra; arredonda para zero também", () => {
+    expect(build(wire({ month_over_month_change: 0 }))[0]).toMatchObject({ value: "0,0%", tone: "plain" });
+    expect(build(wire({ month_over_month_change: -0.04 }))[0].value).toBe("0,0%");
+  });
+
+  it("O que mudou sem dado: valor '—' e meta sem 'nada mudou' (ausência não vira fato)", () => {
+    const t = build(wire({ changes: null }));
+    expect(t[3]).toMatchObject({ value: "—", meta: "—" });
+    expect(JSON.stringify(t[3])).not.toContain("nada mudou");
+  });
+
   it("fatura sem lançamento: só Comparação e Limite", () => {
     expect(build(wire({ items_count: 0 })).map((x) => x.id)).toEqual(["comparison", "limit"]);
   });

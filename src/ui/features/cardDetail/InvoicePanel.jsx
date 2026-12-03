@@ -4,7 +4,7 @@ import { Pencil } from "lucide-react";
 import { Btn } from "../../components/primitives.jsx";
 import { SkelBlock, SkelText } from "../../components/Skeleton.jsx";
 import { StatusPill } from "../../components/StatusPill.jsx";
-import { BAR_H, CARD_PAD, RADIUS, SPACE, T, colorTone } from "../../tokens.js";
+import { BAR_H, CARD_PAD, RADIUS, SPACE, T, TOUCH_TARGET, colorTone } from "../../tokens.js";
 import { MONEY_SIZES, TYPE } from "../../typography.js";
 import { SectionError } from "../dashboard/SectionError.jsx";
 import { CardContextMenu } from "../cards/ui/CardContextMenu.jsx";
@@ -100,7 +100,8 @@ function MobileInvoiceCard({ cd, invoice, facts, actions, reconcile, paid }) {
 }
 
 /** Uma das 3 métricas do painel (FA.12–FA.16): `previous`, `average` ou `limit`. O computador as põe em grade; o celular as abre em folhas (FC.14a/b). */
-export function InvoiceMetric({ kind, facts, limit, card: cd, onMenuItem }) {
+export function InvoiceMetric({ kind, facts, limit, card: cd, onMenuItem, mobile = false }) {
+  const linkBtn = { ...TYPE.link, color: T.blue, background: "none", border: "none", padding: 0, cursor: "pointer", ...(mobile ? { minHeight: TOUCH_TARGET } : null) };
   if (kind === "previous") {
     return (
         <MetricTile testId="metric-previous" label={`Comparado a ${facts.prevName}`} value={facts.vsPrevious?.insideValue ?? "—"} tone={facts.vsPrevious?.direction === "up" ? "up" : facts.vsPrevious?.direction === "down" ? "down" : "neutral"} support={facts.vsPrevious?.insideMeta ?? null} />
@@ -114,14 +115,14 @@ export function InvoiceMetric({ kind, facts, limit, card: cd, onMenuItem }) {
   return (
         <MetricTile testId="metric-limit" label={limit.label} compactValue={limit.state !== "ok"} dot={limit.dot} badge={limit.attention ? "Atenção" : null}
           value={limit.state === "ok" ? limit.percentText
-            : limit.state === "sem-limite" ? <>{limit.line} · <button type="button" onClick={() => onMenuItem({ id: "limit" })} style={{ ...TYPE.link, color: T.blue, background: "none", border: "none", padding: 0, cursor: "pointer" }}>{limit.action}</button></>
+            : limit.state === "sem-limite" ? <>{limit.line} · <button type="button" onClick={() => onMenuItem({ id: "limit" })} style={linkBtn}>{limit.action}</button></>
               : limit.title}
           support={limit.state === "ok" ? limit.line : limit.state === "conferir" ? limit.detail?.text : null}>
           {limit.state === "ok" || limit.state === "conferir" ? <LimitBar segments={limit.segments} color={cd.color} tone={limit.barTone} /> : null}
           {limit.state === "conferir" ? (
             <span style={{ display: "flex", gap: SPACE[12], flexWrap: "wrap" }}>
-              {limit.detail?.markPaidLabel ? <button type="button" onClick={() => onMenuItem({ id: "mark-paid-oldest" })} style={{ ...TYPE.link, color: T.blue, background: "none", border: "none", padding: 0, cursor: "pointer" }}>{limit.detail.markPaidLabel}</button> : null}
-              <button type="button" onClick={() => onMenuItem({ id: "limit" })} style={{ ...TYPE.link, color: T.blue, background: "none", border: "none", padding: 0, cursor: "pointer" }}>{limit.detail.editLabel}</button>
+              {limit.detail?.markPaidLabel ? <button type="button" onClick={() => onMenuItem({ id: "mark-paid-oldest" })} style={linkBtn}>{limit.detail.markPaidLabel}</button> : null}
+              <button type="button" onClick={() => onMenuItem({ id: "limit" })} style={linkBtn}>{limit.detail.editLabel}</button>
             </span>
           ) : null}
         </MetricTile>
