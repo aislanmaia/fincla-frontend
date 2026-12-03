@@ -1148,6 +1148,9 @@ export interface InvoiceHistoryItem {
   installments_amount_currency?: string | null;
   recurrences_amount?: number | null;
   recurrences_amount_currency?: string | null;
+  /** BE-7: conferida com o extrato / conta que pagou. Ausente = resposta antiga (desconhecido). */
+  reconciled?: boolean;
+  paid_account_id?: string | null;
   /** Assinaturas detectadas na fatura (BE-5); chega desembrulhado (`unwrapMoney`), com a moeda em `recurring_charges_amount_currency`. `null`/ausente = não sei, nunca 0. */
   recurring_charges_amount?: number | null;
   recurring_charges_amount_currency?: string | null;

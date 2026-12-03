@@ -104,4 +104,14 @@ describe("useInvoiceHistory", () => {
     expect(result.current.invoices[0]).toMatchObject({ closingDate: "2026-11-20", status: "closed" });
     expect(http.count(/\/invoices\/history$/)).toBe(1);
   });
+
+  it("reconciled e paid_account_id (BE-7) por linha; ausentes ficam undefined", async () => {
+    http = installHttp([{ match: /\/invoices\/history$/, reply: () => ok(history([row(10, { reconciled: true, paid_account_id: "acc-9" }), row(9)])) }]);
+    const { result } = renderHook(() => useInvoiceHistory({ organizationId: "o-be7", card: principal, today: "2026-12-01" }));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    const [a, b] = result.current.invoices;
+    expect(a).toMatchObject({ reconciled: true, paidAccountId: "acc-9" });
+    expect(b.reconciled).toBeUndefined();
+    expect(b.paidAccountId).toBeUndefined();
+  });
 });
