@@ -20,14 +20,22 @@ describe("N36 prévia de mover parcela", () => {
       ["2026-12", 120117, 169107, "forecast"],
     ]);
   });
-  it("Esta e as próximas: every installment from n on moves by the same number of invoices; only the net shows", () => {
+  it("Esta e as próximas: as faturas do meio perdem e ganham parcela do mesmo valor e NÃO aparecem (só a origem e a última mudam)", () => {
     const series = [notebook(3, nov), notebook(4, dez), notebook(5, { year: 2027, month: 1 })];
     const p = movePreview({ n: 3, scope: "following", origin: nov, target: dez, seriesInstallments: series, before: BEFORE });
-    // nov loses #3; dez loses #4 and gains #3 (net 0); jan loses #5 and gains #4 (net 0); fev gains #5
-    expect(p.rows.map((r) => [r.key, r.deltaCents])).toEqual([["2026-11", -48990], ["2026-12", 0], ["2027-01", 0], ["2027-02", 48990]]);
+    // nov perde a #3; dez perde a #4 e ganha a #3 (líquido 0); jan perde a #5 e ganha a #4 (líquido 0); fev ganha a #5
+    expect(p.rows.map((r) => [r.key, r.deltaCents])).toEqual([["2026-11", -48990], ["2027-02", 48990]]);
+    expect(p.rows.some((r) => r.beforeCents === r.afterCents && r.beforeCents != null)).toBe(false);
     expect(p.rows[0].afterCents).toBe(114835);
-    expect(p.rows[3].beforeCents).toBeNull();
-    expect(p.rows[3].afterCents).toBeNull();
+    expect(p.rows[1].beforeCents).toBeNull();
+    expect(p.rows[1].afterCents).toBeNull();
+  });
+  it("Notebook em 10x, 'Esta e as próximas' da 3ª: só a origem e a última fatura mudam", () => {
+    const m = (i) => ({ year: 2026 + Math.floor((i - 1) / 12), month: ((i - 1) % 12) + 1 });
+    const series = Array.from({ length: 8 }, (_, k) => notebook(3 + k, m(11 + k)));
+    const p = movePreview({ n: 3, scope: "following", origin: nov, target: dez, seriesInstallments: series, before: {} });
+    expect(p.rows.map((r) => r.key)).toEqual(["2026-11", "2027-07"]);
+    expect(p.rows.map((r) => r.deltaCents)).toEqual([-48990, 48990]);
   });
   it("earlier installments stay; moving back works", () => {
     const series = [notebook(2, { year: 2026, month: 10 }), notebook(3, nov)];

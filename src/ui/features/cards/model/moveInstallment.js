@@ -28,7 +28,7 @@ export function paidInvoiceEffects({ deltas, before, accountName = null, account
 
 /**
  * N36: prévia de mover parcela. "Só esta": origem − v, destino + v. "Esta e as próximas": a parcela n e as seguintes
- * andam `destino − origem` faturas; cada fatura mostra o líquido do que sai e do que entra.
+ * andam `destino − origem` faturas; cada fatura mostra o líquido do que sai e do que entra, e só as que mudam (líquido ≠ 0).
  * `seriesInstallments` = [{ n, cents, invoice }] (a série na fatura em que cada parcela está); `before` = { "YYYY-MM": { cents, status, … } }
  * (total da fatura que existe; `projected_total` da prevista).
  */
@@ -45,7 +45,8 @@ export function movePreview({ n, scope, origin, target, seriesInstallments, befo
     add(i.invoice, -i.cents);
     add(addMonths(i.invoice, shift), i.cents);
   }
-  const rows = Object.keys(deltas).sort().map((key) => {
+  // Fatura que perde e ganha parcela do mesmo valor (as do meio de "Esta e as próximas") não muda: não entra na prévia.
+  const rows = Object.keys(deltas).sort().filter((key) => deltas[key] !== 0).map((key) => {
     const info = before?.[key] ?? null;
     const beforeCents = info?.cents ?? null;
     return {
