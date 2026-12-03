@@ -69,6 +69,16 @@ describe("EC.08–EC.09: grupos e linhas", () => {
     expect(within(row("iFood")).queryByText("A pagar")).toBeNull();
   });
 
+  it("a coluna de texto da linha tem respiro vertical, para a meta que quebra (3 linhas) não encostar na borda; vale também no modo Selecionar", async () => {
+    ctx = mount();
+    await waitRows();
+    const column = () => within(row("Notebook")).getByText(/^Notebook/).parentElement;
+    expect(parseFloat(column().style.paddingTop)).toBeGreaterThanOrEqual(6);
+    expect(parseFloat(column().style.paddingBottom)).toBeGreaterThanOrEqual(6);
+    fireEvent.click(screen.getByRole("button", { name: "Selecionar" }));
+    expect(parseFloat(column().style.paddingTop)).toBeGreaterThanOrEqual(6);
+  });
+
   it("toque na linha abre o painel da compra", async () => {
     ctx = mount();
     await waitRows();
@@ -136,6 +146,16 @@ describe("EC.11–EC.16: folha do resumo e filtros por toque", () => {
     const weeks = within(within(sheet).getByRole("region", { name: "Saídas por semana" })).getAllByRole("button");
     expect(weeks.length).toBeGreaterThan(0);
     expect(weeks.every((b) => /^\d{2}\/\d{2}/.test(text(b)) || /\d{2}\/\d{2}/.test(b.getAttribute("aria-label")))).toBe(true);
+  });
+
+  it("a frase não fica cortada: o contêiner rolável da folha não tem filho com margem superior negativa (o primeiro filho vazaria para fora e seria recortado)", async () => {
+    ctx = mount();
+    await waitRows();
+    const sheet = await open();
+    const phrase = within(sheet).getByText(/Toque numa categoria ou semana/);
+    const scroller = phrase.parentElement;
+    expect(scroller.style.overflowY).toBe("auto");
+    expect(parseFloat(phrase.style.marginTop || "0")).toBeGreaterThanOrEqual(0);
   });
 
   it("tocar numa categoria fecha a folha, filtra a lista, mostra o chip e o aviso 'Mostrando só …'; Desfazer volta", async () => {

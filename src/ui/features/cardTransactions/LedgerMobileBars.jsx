@@ -140,7 +140,7 @@ function MobileRow({ row, cardCurrency, selecting, selected, open, highlighted, 
     return (
       <div ref={rowRef} role="listitem" data-testid="ledger-row-m" data-row-id={row.id} onClick={() => onToggle(row.id)} style={{ ...frame, cursor: "pointer" }}>
         <span onClick={(e) => e.stopPropagation()} style={{ flex: "none" }}><Checkbox size={22} checked={selected} ariaLabel={`Selecionar ${row.description}`} onChange={() => onToggle(row.id)} /></span>
-        <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE[4] }}>{body}</span>
+        <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE[4], padding: `${SPACE[6]}px 0` }}>{body}</span>
         {money}
       </div>
     );
@@ -150,7 +150,7 @@ function MobileRow({ row, cardCurrency, selecting, selected, open, highlighted, 
       <div ref={rowRef} role="listitem" data-testid="ledger-row-m" data-row-id={row.id} data-highlighted={highlighted ? "true" : undefined} style={frame}>
         <button type="button" aria-label={`Abrir ${row.description}`} onClick={() => onOpen(row)} {...pressable}
           style={{ flex: 1, minWidth: 0, minHeight: ROW_MIN, display: "flex", alignItems: "center", gap: SPACE[8], padding: 0, border: 0, background: "transparent", color: T.ink, textAlign: "left", cursor: "pointer", font: "inherit" }}>
-          <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE[4] }}>{body}</span>
+          <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE[4], padding: `${SPACE[6]}px 0` }}>{body}</span>
           {money}
           <span aria-hidden="true" style={{ flex: "none", fontSize: 18, lineHeight: 1, color: T.inkFaint }}>›</span> {/* tokens-ok: › de 18 (EC.09) */}
         </button>
@@ -252,7 +252,7 @@ export function LedgerSummarySheet({ status, retry, recorte, total, count, rows,
   else {
     body = (
       <>
-        <p style={{ ...TYPE.note, color: T.inkLight, margin: `-${SPACE[8]}px 0 0` }}>{recorteSentence({ recorte, total, count })}</p>
+        <p style={{ ...TYPE.note, color: T.inkLight, margin: 0 }}>{/* EC.12 pede margem superior −8, mas dentro do contêiner rolável a margem negativa recorta a 1ª linha: o −8 fica de fora */}{recorteSentence({ recorte, total, count })}</p>
         <RowGroup title="Por categoria">
           {rows.map((row) => <ListRow key={row.name} name={row.name} value={<span style={{ display: "inline-flex", alignItems: "baseline", gap: SPACE[10] }}><span style={{ ...TYPE.rowMeta, color: T.inkLight }}>{shares[row.name]}%</span><span style={{ ...TYPE.rowText, color: row.state === "chosen" ? T.ink : T.inkLight }}>{row.valueText}</span></span>} swatchColor={row.color ?? null} chevron selected={row.state === "chosen"} onPress={() => onToggleCategory(row)} />)}
         </RowGroup>
