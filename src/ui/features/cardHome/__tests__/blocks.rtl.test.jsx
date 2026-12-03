@@ -136,12 +136,12 @@ describe("Sem nenhum cartão (TI.94–TI.100)", () => {
   it("reduzir movimento: texto e CTA sem animação de entrada", () => {
     window.matchMedia = (q) => ({ matches: q.includes("reduce"), addEventListener() {}, removeEventListener() {} });
     render(<CardsEmptyState onAdd={() => {}} />);
-    expect(screen.getByRole("heading", { name: EMPTY_TITLE }).style.animation).toBe("");
+    expect(screen.getByRole("heading", { name: EMPTY_TITLE }).parentElement.style.animation).toBe("");
   });
 
   it("com movimento, o texto sobe animado (e termina sem depender do fim da animação: é só entrada, nada espera por ela)", () => {
     render(<CardsEmptyState onAdd={() => {}} />);
-    expect(screen.getByRole("heading", { name: EMPTY_TITLE }).style.animation).toContain("fincla-rise");
+    expect(screen.getByRole("heading", { name: EMPTY_TITLE }).parentElement.style.animation).toContain("fincla-rise");
   });
 
   it("celular: sem 'O QUE APARECE AQUI DEPOIS' e CTA de largura inteira", () => {
