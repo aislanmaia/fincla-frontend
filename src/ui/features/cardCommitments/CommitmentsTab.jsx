@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { SegmentedControl } from "../../components/SegmentedControl.jsx";
-import { SPACE } from "../../tokens.js";
+import { SPACE, T } from "../../tokens.js";
+import { TYPE } from "../../typography.js";
 import { cardLedgerLink, invoiceDashboardPath } from "../../routing/invoiceRoute.js";
 import { FC, FC_MODAL } from "../../routing/searchContract.js";
 import { useCardActions } from "../cardDetail/actions/useCardActions.js";
@@ -141,6 +142,8 @@ export function CommitmentsTab({ card, organizationId, today = localToday(), nav
   const monthlyOnly = monthlyCents != null && recurring.items?.length > 0;
   const reliefFooter = `Até lá, falta pagar ${fmtCents(fallCents, currency)} em parcelas.${monthlyOnly ? ` As assinaturas seguem em ${fmtCents(monthlyCents, currency)}/mês.` : ""}`;
 
+  const showRelief = showInstallments && future.status === "ready" && reliefRows.length > 0;
+  const showAverage = filter === "all" && paidChoice !== "none";
   const chartStatus = future.status === "error" || (future.status === "ready" && !byInvoice) ? "error" : future.status === "ready" && (paidChoice === "none" || paid.status === "ready" || paid.status === "error") ? "ready" : "loading";
   const body = empty ? <CommitmentsEmptyState archived={archived} onAddSubscription={addSubscription} onSeeAll={seeAll} /> : (
     <>
@@ -148,26 +151,25 @@ export function CommitmentsTab({ card, organizationId, today = localToday(), nav
       <CommitmentsCard currency={currency} future={future} recurring={recurring} card={card} openInstallmentsCents={openInstallmentsCents} hasInstallments={hasInstallments} relief={relief}
         onRetryFuture={future.retry} onRetryRecurring={recurring.retry} onInformLimit={settings.onLimit} showRecurringError={false} />
       {showSubs ? <RecurringAlerts resource={recurring} currency={currency} pending={rec.pending} onAck={rec.ack} onDismiss={rec.dismiss} onContinue={rec.continueUsing} onDetail={(a) => setDetailKey(a.item?.key ?? a.item_key)} /> : null}
+      {filter === "all" ? (
+        <CommitmentsByInvoiceChart bars={chart} currency={currency} todayYear={todayYear} status={chartStatus} historyError={paidError} onRetryFuture={future.retry} onRetryHistory={paid.retry} onPick={goInvoice}
+          paidChip={<PeriodChip chipRef={paidChip} label={paidLabel} expanded={panelOpen} onOpen={openPanel} />}
+          futureChip={<PeriodChip label={futureLabel} expanded={panelOpen} onOpen={openPanel} />} />
+      ) : null}
       {showSubs ? <RecurringChargesTable resource={recurring} currency={currency} today={today} pending={rec.pending} otherAccountsCount={recurring.otherAccountsCount} showError onLowUsage={lowUsage} onOpen={(item) => setDetailKey(item.key)} onMenu={fromMenu} onSeeAll={seeAll} /> : null}
       {showInstallments ? (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE[16], alignItems: "flex-start" }}>
-          <div style={{ flex: "2 1 520px", minWidth: 0 }}>
-            <InstallmentsSection future={future} series={series} columns={columns} currency={currency} today={today}
-              onOpenPurchase={(transaction) => actions.openPurchase({ card, transaction })} onOpenInvoice={goInvoice} onSeeEntries={(s) => seeEntries(s.description)}
-              onMenu={(id, s) => { const transaction = purchaseOf(s.item, s.invoice); if (id === "move") actions.openMoveInstallment({ card, rows: [transaction] }); else if (id === "refund") actions.openRefund({ card, transaction }); else actions.openDeletePurchase({ card, transaction }); }} />
-          </div>
-          {future.status === "ready" && reliefRows.length ? <div style={{ flex: "1 1 300px", minWidth: 0 }}><ReliefCard rows={reliefRows} footer={reliefFooter} /></div> : null}
-        </div>
+        <InstallmentsSection future={future} series={series} columns={columns} currency={currency} today={today}
+          onOpenPurchase={(transaction) => actions.openPurchase({ card, transaction })} onOpenInvoice={goInvoice} onSeeEntries={(s) => seeEntries(s.description)}
+          onMenu={(id, s) => { const transaction = purchaseOf(s.item, s.invoice); if (id === "move") actions.openMoveInstallment({ card, rows: [transaction] }); else if (id === "refund") actions.openRefund({ card, transaction }); else actions.openDeletePurchase({ card, transaction }); }} />
       ) : null}
-      {filter === "all" ? (
-        <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE[16], alignItems: "flex-start" }}>
-          <div style={{ flex: "2 1 520px", minWidth: 0 }}>
-            <CommitmentsByInvoiceChart bars={chart} currency={currency} todayYear={todayYear} status={chartStatus} historyError={paidError} onRetryFuture={future.retry} onRetryHistory={paid.retry} onPick={goInvoice}
-              paidChip={<PeriodChip chipRef={paidChip} label={paidLabel} expanded={panelOpen} onOpen={openPanel} />}
-              futureChip={<PeriodChip label={futureLabel} expanded={panelOpen} onOpen={openPanel} />} />
+      {showRelief || showAverage ? (
+        <section data-testid="relief-section" aria-labelledby="relief-title" style={{ display: "flex", flexDirection: "column", gap: SPACE[12], minWidth: 0 }}>
+          <h2 id="relief-title" style={{ ...TYPE.sheetTitle, color: T.ink, margin: 0 }}>Quando alivia</h2>
+          <div style={{ display: "grid", gridTemplateColumns: showRelief && showAverage ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)", gap: SPACE[16], alignItems: "start" }}>
+            {showRelief ? <ReliefCard rows={reliefRows} footer={reliefFooter} /> : null}
+            {showAverage ? <AverageCard currency={currency} average={average} periodLabel={paidLabel} loading={paid.status !== "ready" && paid.status !== "error"} error={paid.status === "error"} onRetry={paid.retry} /> : null}
           </div>
-          {paidChoice !== "none" ? <div style={{ flex: "1 1 300px", minWidth: 0 }}><AverageCard currency={currency} average={average} periodLabel={paidLabel} loading={paid.status !== "ready" && paid.status !== "error"} error={paid.status === "error"} onRetry={paid.retry} /></div> : null}
-        </div>
+        </section>
       ) : null}
     </>
   );

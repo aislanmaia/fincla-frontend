@@ -146,7 +146,7 @@ const lineRow = { display: "flex", justifyContent: "space-between", alignItems: 
 export function ReliefCard({ rows, footer }) {
   return (
     <div data-testid="relief-card" style={{ ...cardBox, display: "flex", flexDirection: "column", gap: SPACE[4] }}>
-      <b style={{ ...TYPE.cardTitle, color: T.ink }}>Faturas que ficam mais leves</b>
+      <b style={{ ...TYPE.rowName, color: T.ink }}>Faturas que ficam mais leves</b>
       {rows.map((r) => (
         <div key={r.key} data-testid="relief-row" style={lineRow}>
           <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
@@ -168,7 +168,7 @@ export function AverageCard({ currency, average, periodLabel, loading, error, on
   if (!average) return null;
   return (
     <div data-testid="average-card" style={{ ...cardBox, display: "flex", flexDirection: "column", gap: SPACE[4] }}>
-      <b style={{ ...TYPE.cardTitle, color: T.ink }}>{average.title}</b>
+      <b style={{ ...TYPE.rowName, color: T.ink }}>{average.title}</b>
       {average.rows.map((r) => (
         <div key={r.id} data-testid="average-row" style={lineRow}>
           <span style={{ ...TYPE.support, color: T.ink }}>{r.name}</span>
