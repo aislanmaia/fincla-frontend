@@ -62,6 +62,18 @@ export function categoryColorResolver(catalog) {
   };
 }
 
+/**
+ * Linhas da legenda do "Resumo do recorte" (`rows` de CardTransactionsSummary). A cor sai de `colorOf`
+ * (o resolvedor do catálogo): uma categoria, uma cor em toda tela.
+ */
+export function summaryLegendRows({ universe, sourceBy, chosenName, faded, colorOf, format }) {
+  return universe.map((name) => {
+    const cents = sourceBy.has(name) ? sourceBy.get(name) : 0;
+    const state = chosenName === name ? "chosen" : faded ? "faded" : "default";
+    return { name, cents, color: colorOf(name), state, valueText: format(cents) };
+  }).sort((a, b) => (b.cents ?? 0) - (a.cents ?? 0));
+}
+
 export function tagOptions(items) {
   return [...new Set((items ?? []).flatMap(invoiceItemTagNames))].sort((a, b) => a.localeCompare(b, "pt-BR"));
 }

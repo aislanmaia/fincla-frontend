@@ -29,7 +29,7 @@ import { CardOutflowsChart } from "./CardOutflowsChart.jsx";
 import { LedgerFilterBar, KIND_LABELS } from "./CardTimeScopePanel.jsx";
 import { CardTransactionsSummary } from "./CardTransactionsSummary.jsx";
 import { CardTransactionsTable } from "./CardTransactionsTable.jsx";
-import { categoryColorResolver, ledgerScope, readLedgerSearch, weeksScope, withCategory, withWeek } from "./cardTransactionsModel.js";
+import { categoryColorResolver, summaryLegendRows, ledgerScope, readLedgerSearch, weeksScope, withCategory, withWeek } from "./cardTransactionsModel.js";
 import { CategorizeDialog } from "./LedgerDialogs.jsx";
 import { PARTIAL_DELETE_NOTICE, categorizeRows, selectionDeleteEffects, serverRefusal } from "./ledgerActions.js";
 import { clearClickFilters, clickFilterCount, createFilterHistory, pushFilters, redoFilters, toggleCategory, toggleWeek, undoFilters, weekRangeLabel } from "./ledgerHistory.js";
@@ -202,11 +202,7 @@ export function CardLedgerTab({ card, organizationId, history, today, navigate, 
     const sourceBy = byName(legendSource.data);
     const universe = options ? [...byName(sumAll.data).keys()] : [...sourceBy.keys()];
     const chosenName = filters.categoryId ? categoryById(filters.categoryId)?.label ?? null : null;
-    const legend = universe.map((name) => {
-      const cents = sourceBy.has(name) ? sourceBy.get(name) : 0;
-      const state = chosenName === name ? "chosen" : filters.categoryId && options ? "faded" : "default";
-      return { name, cents, color: colorOf(name), state, valueText: fmt(cents) };
-    }).sort((a, b) => (b.cents ?? 0) - (a.cents ?? 0));
+    const legend = summaryLegendRows({ universe, sourceBy, chosenName, faded: Boolean(filters.categoryId && options), colorOf, format: fmt });
     const rec = pRecorte ? sumRecorte.data : sumAll.data;
     const count = rec?.total_transactions ?? 0;
     const header = pRecorte
