@@ -19,6 +19,7 @@ import { readLedgerSearch } from "../cardTransactions/cardTransactionsModel.js";
 import { CardActionsHost } from "./actions/CardActionsHost.jsx";
 import { useCardActions } from "./actions/useCardActions.js";
 import { afterWrite } from "../cards/model/hooks/useUndoNotice.js";
+import { useTransactionsSync } from "../cards/model/hooks/useTransactionsSync.js";
 import { useCards } from "../cards/model/hooks/useCards.js";
 import { useDeleteTransactions } from "../cards/model/hooks/useDeleteTransactions.js";
 import { useInvoiceHistory } from "../cards/model/hooks/useInvoiceHistory.js";
@@ -171,7 +172,9 @@ export function CardDetailFrame({ organizationId, transactionsRefreshToken, onTr
   const tabReloads = useRef(new Set());
   const registerReload = useCallback((fn) => { tabReloads.current.add(fn); return () => tabReloads.current.delete(fn); }, []);
   const onTabReload = useCallback(() => { for (const fn of [...tabReloads.current]) fn(); }, []);
-  const reload = useMemo(() => [history.reload, cards.reload, onTabReload], [history.reload, cards.reload, onTabReload]);
+  const localReload = useMemo(() => [history.reload, cards.reload, onTabReload], [history.reload, cards.reload, onTabReload]);
+  // Salvou no painel oficial de Nova transação: esquece a memória e recarrega. Mutação daqui: avisa Transações e Visão Geral.
+  const reload = useTransactionsSync({ organizationId, token: transactionsRefreshToken, reload: localReload, onInvalidate: onTransactionsInvalidate });
   // Excluir/restaurar com a lixeira (BE-13): o hook real, montado uma vez para a moldura (painel da compra e lote do Extrato).
   const trash = useDeleteTransactions({ organizationId, reload });
   return (
