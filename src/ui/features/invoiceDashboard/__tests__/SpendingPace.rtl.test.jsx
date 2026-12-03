@@ -1,21 +1,38 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { SpendingPace, paceSummary } from "../SpendingPace.jsx";
+import { SpendingPace, paceSummary, withGuaranteedInstallments } from "../SpendingPace.jsx";
 
 const m = (v) => ({ amount: v.toFixed(2), currency: "BRL" });
 const pt = (day, date, v) => ({ day, date, cumulative: v });
 const pace = (over = {}) => ({
   cycle_start: "2026-10-31", cycle_end: "2026-11-30",
-  current: [pt(1, "2026-10-31", 764.07), pt(10, "2026-11-09", 995.16), pt(28, "2026-11-27", 1638.25)],
+  // As the API sends an OPEN invoice: installments are dated at the payment day (after today), so the series leaves them out (874,18 + 764,07 = 1.638,25).
+  current: [pt(1, "2026-10-31", 0), pt(10, "2026-11-09", 231.09), pt(28, "2026-11-27", 874.18)],
   previous: { cycle_start: "2026-10-01", cycle_end: "2026-10-30", points: [pt(1, "2026-10-01", 764.07), pt(28, "2026-10-28", 1164.3)] },
   ...over,
 });
 const text = (el) => el.textContent.replace(/ /g, " ");
 
+describe("withGuaranteedInstallments (FA.19, BUG-04)", () => {
+  const sums = (p) => p.current.map((x) => Number(x.cumulative));
+  it("fatura aberta com a série cortada em hoje: toda a série começa nas parcelas garantidas", () => {
+    expect(sums(withGuaranteedInstallments(pace(), 76407, false))).toEqual([764.07, 995.16, 1638.25]);
+  });
+  it("fechada, sem parcelas ou ciclo inteiro: a série fica como veio (parcela já está no último ponto)", () => {
+    expect(sums(withGuaranteedInstallments(pace(), 76407, true))).toEqual([0, 231.09, 874.18]);
+    expect(sums(withGuaranteedInstallments(pace(), null, false))).toEqual([0, 231.09, 874.18]);
+    const full = pace({ current: [pt(1, "2026-10-31", 0), pt(31, "2026-11-30", 1638.25)] });
+    expect(sums(withGuaranteedInstallments(full, 76407, false))).toEqual([0, 1638.25]);
+  });
+  it("o resumo (+R$ 473,95) sai da série corrigida", () => {
+    expect(paceSummary({ pace: withGuaranteedInstallments(pace(), 76407, false), today: "2026-11-27", closed: false })).toEqual({ day: 28, nowCents: 163825, prevCents: 116430, deltaCents: 47395 });
+  });
+});
+
 describe("paceSummary (FA.20): o mesmo ponto do ciclo anterior", () => {
   it("aberta: usa o dia de hoje no ciclo (28) e a diferença em centavos (+R$ 473,95)", () => {
-    expect(paceSummary({ pace: pace(), today: "2026-11-27", closed: false })).toEqual({ day: 28, nowCents: 163825, prevCents: 116430, deltaCents: 47395 });
+    expect(paceSummary({ pace: pace({ current: [pt(1, "2026-10-31", 764.07), pt(28, "2026-11-27", 1638.25)] }), today: "2026-11-27", closed: false })).toEqual({ day: 28, nowCents: 163825, prevCents: 116430, deltaCents: 47395 });
   });
   it("fechada: usa o último dia do ciclo, não o de hoje", () => {
     expect(paceSummary({ pace: pace(), today: "2026-12-20", closed: true }).day).toBe(28);

@@ -85,10 +85,11 @@ describe("summaryThemes (N64): os 6 temas e as fontes dos números", () => {
 
   it("Ritmo vem do spending_pace, não de (total − anterior): valor e meta a mais/a menos", () => {
     const pt = (day, date, c) => ({ day, date, cumulative: money(c) });
-    const more = build(wire({ spending_pace: { cycle_start: "2026-10-31", cycle_end: "2026-11-30", current: [pt(1, "2026-10-31", 100), pt(28, "2026-11-27", 2000)], previous: { cycle_start: "2026-10-01", cycle_end: "2026-10-30", points: [pt(1, "2026-10-01", 100), pt(28, "2026-10-28", 1000)] } } }));
+    const noInst = { ...invoiceWire().commitments_summary, installments_total: money(0) }; // these series are complete: nothing to add
+    const more = build(wire({ commitments_summary: noInst, spending_pace: { cycle_start: "2026-10-31", cycle_end: "2026-11-30", current: [pt(1, "2026-10-31", 100), pt(28, "2026-11-27", 2000)], previous: { cycle_start: "2026-10-01", cycle_end: "2026-10-30", points: [pt(1, "2026-10-01", 100), pt(28, "2026-10-28", 1000)] } } }));
     expect(text(more[2].value)).toBe("+R$ 1.000,00");
     expect(text(more[2].meta)).toBe("R$ 1.000,00 a mais que outubro");
-    const less = build(wire({ spending_pace: { cycle_start: "2026-10-31", cycle_end: "2026-11-30", current: [pt(1, "2026-10-31", 100), pt(28, "2026-11-27", 500)], previous: { cycle_start: "2026-10-01", cycle_end: "2026-10-30", points: [pt(1, "2026-10-01", 100), pt(28, "2026-10-28", 1000)] } } }));
+    const less = build(wire({ commitments_summary: noInst, spending_pace: { cycle_start: "2026-10-31", cycle_end: "2026-11-30", current: [pt(1, "2026-10-31", 100), pt(28, "2026-11-27", 500)], previous: { cycle_start: "2026-10-01", cycle_end: "2026-10-30", points: [pt(1, "2026-10-01", 100), pt(28, "2026-10-28", 1000)] } } }));
     expect(text(less[2].value)).toBe("−R$ 500,00");
     expect(text(less[2].meta)).toBe("R$ 500,00 a menos que outubro");
     expect(less[2].mini.lastTone).toBe("down");

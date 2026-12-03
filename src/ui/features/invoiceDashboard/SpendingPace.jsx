@@ -13,6 +13,24 @@ const cumulativeAt = (points, day) => {
 };
 
 /**
+ * FA.19: o acumulado de uma fatura ABERTA começa nas parcelas já garantidas. A API data a parcela no dia do pagamento, depois de hoje,
+ * e a série aberta para em hoje: sem isto o gráfico não as soma (874,18 em vez de 1.638,25). Fechada (a parcela já está no último
+ * ponto), sem parcelas, ou série que chega ao fim do ciclo: a série fica como veio, para nunca contar a parcela duas vezes.
+ */
+export function withGuaranteedInstallments(pace, installmentsCents, closed) {
+  const current = pace?.current ?? [];
+  if (closed || !installmentsCents || installmentsCents <= 0 || current.length === 0) return pace;
+  const cycleDays = daysBetween(pace.cycle_start, pace.cycle_end);
+  const lastDay = Math.max(...current.map((p) => p.day));
+  if (cycleDays == null || lastDay >= cycleDays + 1) return pace;
+  const shifted = current.map((p) => {
+    const c = toCents(p.cumulative);
+    return c == null ? p : { ...p, cumulative: ((c + installmentsCents) / 100).toFixed(2) };
+  });
+  return { ...pace, current: shifted };
+}
+
+/**
  * FA.20: onde o gasto está agora contra o mesmo ponto do ciclo anterior. `day` = dia do ciclo de hoje (aberta) ou o último (fechada).
  * Sem ciclo anterior, sem ponto num dos dois lados ou sem o dia → `null` (a frase some; nunca "R$ 0,00 a mais").
  */
@@ -33,7 +51,8 @@ export function paceSummary({ pace, today, closed }) {
  * FA.19–FA.25: "Velocidade de gasto". Linha em degrau (o acumulado só sobe quando há compra). `monthLabel`/`prevLabel` = "Novembro" / "Outubro".
  * `installmentsCents` = parcelas já garantidas (o acumulado começa nelas); `averageCents` = média de 6 meses (rodapé, ausente = some).
  */
-export function SpendingPace({ pace, today, closed = false, year, month, currency, color, installmentsCents = null, averageCents = null, compact = false }) {
+export function SpendingPace({ pace: wirePace, today, closed = false, year, month, currency, color, installmentsCents = null, averageCents = null, compact = false }) {
+  const pace = withGuaranteedInstallments(wirePace, installmentsCents, closed);
   const summary = paceSummary({ pace, today, closed });
   const current = pace?.current ?? [];
   const previous = pace?.previous?.points ?? [];

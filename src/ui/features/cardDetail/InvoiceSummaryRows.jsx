@@ -3,7 +3,7 @@ import { TYPE } from "../../typography.js";
 import { ListRow, RowGroup } from "../../components/RowGroup.jsx";
 import { SkelBlock } from "../../components/Skeleton.jsx";
 import { ABSENT, compareInvoice, fmtCents, fmtPercent1, fmtSignedCents, plural, toCents } from "../cards/model/format.js";
-import { paceSummary } from "../invoiceDashboard/SpendingPace.jsx";
+import { paceSummary, withGuaranteedInstallments } from "../invoiceDashboard/SpendingPace.jsx";
 import { changeRows } from "../invoiceDashboard/InvoiceChanges.jsx";
 
 /** Os 6 temas do resumo no celular, na ordem fixa da N64 (híbrido A). `id` é também o da folha que o tema abre. */
@@ -88,13 +88,14 @@ export function summaryThemes({ raw, invoices, selected, prevName, limit, budget
   if (raw?.items_count === 0) return themes;
 
   // 3 · Ritmo do gasto
-  const summary = paceSummary({ pace: raw?.spending_pace, today, closed });
+  const pace = withGuaranteedInstallments(raw?.spending_pace, toCents(raw?.commitments_summary?.installments_total), closed);
+  const summary = paceSummary({ pace, today, closed });
   const delta = summary?.deltaCents ?? null;
   themes.push({
     id: "pace", name: THEME_NAMES.pace, strong: false,
     meta: delta == null ? `sem ${prevName} para comparar` : `${fmtCents(Math.abs(delta), currency)} a ${delta >= 0 ? "mais" : "menos"} que ${prevName}`,
     value: delta == null ? ABSENT : fmtSignedCents(delta, currency), tone: "plain",
-    mini: delta == null ? null : { ...paceMini({ pace: raw.spending_pace, summary }), lastTone: delta >= 0 ? "up" : "down" },
+    mini: delta == null ? null : { ...paceMini({ pace, summary }), lastTone: delta >= 0 ? "up" : "down" },
   });
   if (themes[2].mini && !themes[2].mini.bars) themes[2].mini = null;
 
