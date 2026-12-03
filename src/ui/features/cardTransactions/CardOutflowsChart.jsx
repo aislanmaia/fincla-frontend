@@ -1,71 +1,70 @@
-import { useEffect, useRef } from "react";
+import { useState } from "react";
 
-import { Card } from "../../components/primitives.jsx";
-import { formatMoney } from "../../money/formatMoney.js";
-import { plural } from "../../plural.js";
-import { T } from "../../tokens.js";
-import { G, NUM } from "../../typography.js";
+import { SkelBlock } from "../../components/Skeleton.jsx";
+import { CARD_PAD, RADIUS, SPACE, T } from "../../tokens.js";
+import { TYPE } from "../../typography.js";
+import { SectionError } from "../dashboard/SectionError.jsx";
+import { outflowsFootnote } from "./outflowsModel.js";
+
+const BAR_MAX = 64; // tokens-ok: EX.13 barra máx. 64
+const AREA = 180; // tokens-ok: EX.13 área 180
+const AREA_WITH_CATEGORY = 190; // tokens-ok: EX.13 190 com categoria filtrada (cabe o "de R$…")
+const IN_PROGRESS_H = 6; // tokens-ok: EX.17 semana em curso, 6 de altura
+
+function Bar({ bar, color, withCategory, shown, onPick, onHot }) {
+  const total = Math.max(bar.totalCents ? (bar.heightPct / 100) * BAR_MAX : 0, 0);
+  const part = withCategory && bar.partCents != null ? (bar.partPct / 100) * BAR_MAX : 0;
+  const base = bar.inProgress ? T.purpleBorder : color;
+  const label = `Semana ${bar.rangeLabel}: ${bar.valueText}`;
+  return (
+    <button type="button" data-testid="week-bar" data-week={bar.key} aria-pressed={bar.chosen} aria-label={label} onClick={() => onPick(bar)} onMouseEnter={() => onHot(bar.key)} onMouseLeave={() => onHot(null)} onFocus={() => onHot(bar.key)} onBlur={() => onHot(null)}
+      style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", gap: SPACE[4], height: "100%", padding: 0, background: "none", border: "none", cursor: "pointer", opacity: 1 }}>
+      <span style={{ ...TYPE.chipLabel, color: bar.faded ? T.inkGhost : T.ink, visibility: shown ? "visible" : "hidden", textAlign: "center" }}>
+        {bar.valueText}
+        {bar.ofText ? <span style={{ ...TYPE.chartAxis, display: "block", color: T.inkGhost }}>{bar.ofText}</span> : null}
+      </span>
+      <span aria-hidden="true" style={{ width: "100%", height: bar.inProgress ? Math.max(IN_PROGRESS_H, total) : total, display: "flex", flexDirection: "column", justifyContent: "flex-end", opacity: bar.faded ? 0.3 : 1, outline: bar.chosen ? `2px solid ${T.ink}` : "none", outlineOffset: 2, borderRadius: RADIUS.barTop, overflow: "hidden" }}>
+        {withCategory ? <span style={{ flex: 1, background: T.border }} /> : null}
+        <span style={{ height: withCategory ? part : "100%", flex: withCategory ? "none" : 1, background: base }} />
+      </span>
+      <span style={{ ...(bar.chosen ? TYPE.captionStrong : TYPE.caption), color: bar.chosen ? T.ink : T.inkLight, whiteSpace: "nowrap" }}>
+        {bar.rangeLabel}
+        {bar.inProgress ? <span style={{ ...TYPE.chipLabel, display: "block", color: T.inkGhost }}>em curso</span> : null}
+      </span>
+    </button>
+  );
+}
 
 /**
- * "Saídas por mês/semana": o gráfico do recorte filtrado. Com uma fatura mostra as
- * semanas dela; com várias (ou por período) mostra uma barra por fatura. Barra de
- * fatura é clicável e marca/desmarca a fatura no recorte de tempo; barra de semana recorta a lista nas datas dela.
+ * EX.13–EX.18: "Saídas por semana". Cada barra é botão (`aria-pressed`): clicar filtra a lista pela semana, clicar de novo tira. Com
+ * categoria clicada a barra mostra a parte dela na cor da categoria e o resto em `T.border`, com "de R$ {total da semana}".
+ * O valor só aparece na barra escolhida ou sob o mouse (T45). `model` vem de `extratoWeekBars`; `parcelsText` = "R$ 764,07".
+ * Some quando a lista cobre várias faturas (quem chama não monta o bloco).
  */
-export function CardOutflowsChart({ outflows, currency, loading, error, message, onPickInvoice, onPickWeek, isMobile = false }) {
-  const bars = outflows?.bars ?? [];
-  const total = (bar) => bar.amount + (bar.projected?.amount ?? 0);
-  const ceiling = Math.max(1, ...bars.map(total));
-  const weekly = outflows?.kind === "weeks";
-  const groupRef = useRef(null);
-  const selectedKeys = bars.filter((bar) => bar.selected).map((bar) => bar.key).join("|");
-  const ownClick = useRef(false);
-  // Com rolagem, a seleção não pode ficar escondida: só rola quando nenhuma barra marcada está à vista.
-  // Clique no próprio gráfico não move a rolagem (o usuário já está olhando para o que clicou).
-  useEffect(() => {
-    if (ownClick.current) { ownClick.current = false; return; }
-    const group = groupRef.current;
-    const marked = group ? [...group.querySelectorAll('[aria-pressed="true"]')] : [];
-    if (!group || marked.length === 0) return;
-    const view = group.getBoundingClientRect();
-    const visible = marked.some((node) => { const box = node.getBoundingClientRect(); return box.left >= view.left && box.right <= view.right; });
-    if (!visible) group.scrollLeft += marked[0].getBoundingClientRect().left - view.left - 24;
-  }, [selectedKeys, bars.length, loading]);
-  return <Card as="section" aria-label="Saídas por mês e semana" style={{ padding: 18, minWidth: 0 }}>
-    <div style={{ display: "flex", justifyContent: "space-between", gap: 12, alignItems: "baseline", flexWrap: "wrap" }}>
-      <h2 style={{ ...G, fontSize: 15, margin: 0 }}>{weekly ? "Saídas por semana" : "Saídas por fatura"}</h2>
-      <span style={{ ...G, fontSize: 11, color: T.inkMid }}>{weekly ? "Clique numa semana para filtrar a lista" : "Clique numa barra para marcar ou desmarcar a fatura"}</span>
-    </div>
-    {message && <p role="status" style={{ ...G, fontSize: 12, color: T.inkMid }}>{message}</p>}
-    {!message && error && <p role="alert" style={{ ...G, fontSize: 12, color: T.inkMid }}>Não foi possível carregar as saídas.</p>}
-    {!message && !error && loading && <p role="status" style={{ ...G, fontSize: 12, color: T.inkMid }}>Carregando saídas…</p>}
-    {!message && !error && !loading && bars.length === 0 && <p style={{ ...G, fontSize: 12, color: T.inkMid }}>Sem saídas neste recorte.</p>}
-    {!message && !error && !loading && bars.length > 0 && <div ref={groupRef} role="group" aria-label={weekly ? "Saídas por semana da fatura" : "Saídas por fatura"} style={{ height: isMobile ? 160 : 180, display: "flex", alignItems: "end", gap: isMobile ? 8 : 14, marginTop: 12, overflowX: "auto", padding: "4px 2px 6px" }}>
-      {bars.map((bar) => {
-        const display = bar.amount > 0 ? formatMoney(bar.amount, currency) ?? "—" : "—";
-        const estimate = bar.projected ? formatMoney(bar.projected.amount, currency) : null;
-        const estimateNote = estimate ? `~${estimate} estimados em ${plural(bar.projected.count, "recorrência prevista", "recorrências previstas")}${bar.projected.approximate ? " (algum valor é aproximado)" : ""}` : null;
-        const description = `${bar.title}: ${bar.amount > 0 ? `${display} confirmados` : "nada confirmado ainda"}${estimateNote ? ` + ${estimateNote}` : ""}`;
-        const confirmedHeight = bar.amount / ceiling * 100;
-        const projectedHeight = estimate ? (bar.projected?.amount ?? 0) / ceiling * 100 : 0;
-        const body = <>
-          <span style={{ ...G, ...NUM, fontSize: 11, color: T.inkMid, whiteSpace: "nowrap" }}>{display}</span>
-          {estimate && <span data-testid="outflow-estimate" style={{ ...G, ...NUM, fontSize: 11, color: T.blue, fontStyle: "italic", whiteSpace: "nowrap" }}>+ ~{estimate}</span>}
-          <span aria-hidden="true" style={{ width: "100%", maxWidth: 72, display: "flex", flexDirection: "column", justifyContent: "end" }}>
-            {projectedHeight > 0 && <span style={{ display: "block", height: `${Math.max(2, projectedHeight)}px`, borderRadius: "6px 6px 0 0", border: `1px dashed ${bar.selected ? T.blue : T.border}`, borderBottom: 0, background: `repeating-linear-gradient(135deg, ${bar.selected ? `${T.blue}55` : T.border} 0 3px, transparent 3px 7px)` }} />}
-            {(bar.amount > 0 || projectedHeight === 0) && <span style={{ display: "block", height: `${Math.max(2, confirmedHeight)}px`, borderRadius: projectedHeight > 0 ? 0 : "6px 6px 0 0", background: bar.selected ? T.blue : T.grayLight, border: bar.selected ? 0 : `1px solid ${T.border}` }} />}
-          </span>
-          <span style={{ ...G, ...NUM, fontSize: 11, color: bar.selected ? T.ink : T.inkMid, fontWeight: bar.selected ? 700 : 400 }}>{bar.label}</span>
-        </>;
-        // Largura mínima por fatura: com muitas barras o gráfico rola em vez de sobrepor valores e meses (semanas são poucas e cabem).
-        const cell = { flex: weekly ? 1 : "1 0 84px", minWidth: weekly ? 0 : undefined, height: "100%", display: "flex", flexDirection: "column", justifyContent: "end", alignItems: "center", gap: 4 };
-        return bar.clickable
-          ? <button key={bar.key} type="button" aria-pressed={bar.selected} aria-label={description} title={description} onClick={() => { ownClick.current = true; return weekly ? onPickWeek?.(bar) : onPickInvoice?.(bar.key); }} style={{ ...cell, border: 0, background: "none", padding: 0, cursor: "pointer" }}>{body}</button>
-          : <div key={bar.key} role="img" aria-label={description} title={description} style={cell}>{body}</div>;
-      })}
-    </div>}
-    {!message && !error && !loading && outflows?.hasProjection && <p data-testid="outflow-projection-note" style={{ ...G, fontSize: 11, color: T.inkMid, margin: "10px 0 0", display: "flex", gap: 6, alignItems: "baseline" }}>
-      <span aria-hidden="true" style={{ flex: "none", width: 12, height: 8, border: `1px dashed ${T.blue}`, background: `repeating-linear-gradient(135deg, ${T.blue}55 0 3px, transparent 3px 6px)` }} />
-      <span><strong>Hachurado = estimativa</strong>, não valor confirmado: recorrências do cartão que ainda não foram cobradas. Podem mudar (pausa, reajuste, cobrança fora do dia){bars.some((bar) => bar.projected?.approximate) ? " e algumas têm valor aproximado." : "."}</span>
-    </p>}
-  </Card>;
+export function CardOutflowsChart({ status, retry, model, color, categoryColor, withCategory, parcelsText, onPickWeek }) {
+  const [hot, setHot] = useState(null);
+  const color_ = withCategory ? (categoryColor ?? T.categoryNeutral) : (color ?? T.categoryNeutral);
+  const area = withCategory ? AREA_WITH_CATEGORY : AREA;
+  let body;
+  if (status === "error") body = <SectionError text="Não foi possível carregar o resumo." onRetry={retry} />;
+  else if (status !== "ready" || !model) body = <SkelBlock height={area} />;
+  else if (model.empty) body = <p style={{ ...TYPE.support, color: T.inkMid, margin: 0 }}>Nenhuma compra no ciclo.</p>;
+  else {
+    const chosen = model.bars.find((bar) => bar.chosen)?.key ?? null;
+    body = (
+      <div role="group" aria-label="Saídas por semana da fatura" style={{ display: "flex", alignItems: "flex-end", gap: SPACE[14], height: area, minWidth: 0 }}>
+        {model.bars.map((bar) => <Bar key={bar.key} bar={bar} color={color_} withCategory={withCategory} shown={chosen ? bar.chosen || hot === bar.key : hot === bar.key || (hot == null && bar.heightPct === 100)} onPick={onPickWeek} onHot={setHot} />)}
+      </div>
+    );
+  }
+  return (
+    <section aria-label="Saídas por semana" data-testid="weeks-card" style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.card, padding: CARD_PAD.desktop, boxSizing: "border-box", minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE[14] }}>
+      <div>
+        <h2 style={{ ...TYPE.cardTitle, color: T.ink, margin: 0 }}>Saídas por semana</h2>
+        <p style={{ ...TYPE.note, color: T.inkLight, margin: 0 }}>Clique numa semana para filtrar a lista</p>
+      </div>
+      {body}
+      <span style={{ ...TYPE.note, color: T.inkLight }}>{outflowsFootnote(parcelsText)}</span>
+    </section>
+  );
 }

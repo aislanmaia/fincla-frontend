@@ -52,3 +52,45 @@ export function buildOutflows({ mode, summary, ladder, selectedKeys, selectableK
   const bars = [...confirmed, ...projectedOnly].filter(inScope).sort((a, b) => (a.year - b.year) || (a.month - b.month));
   return { kind: "invoices", bars, hasProjection: bars.some((bar) => bar.projected) };
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Extrato (FE-T07): as barras de "Saídas por semana" (EX.13–EX.18, N31, N35)
+// ---------------------------------------------------------------------------------------------------------------------
+
+
+/**
+ * As semanas da fatura (N31) com a categoria clicada: `all` = `by_week` de TODAS as compras avulsas da fatura (a altura da
+ * barra), `part` = `by_week` só da categoria (a parte colorida). Cada barra diz se é a semana escolhida (`week` = { from, to }).
+ * A semana sem compra é "R$ 0,00" conhecido (T122); valor desconhecido continua `null` (nunca zero).
+ * `cycleWeeks` = o resultado de `cycleWeeks` (cards/model/ledger.js) sobre `all`; `partWeeks` o mesmo sobre `part`.
+ */
+export function extratoWeekBars({ allWeeks, partWeeks = null, week = null, format }) {
+  if (!allWeeks || allWeeks.empty) return { empty: true, bars: [] };
+  const partBy = new Map((partWeeks?.weeks ?? []).map((w) => [w.weekStart, w.cents]));
+  const max = Math.max(0, ...allWeeks.weeks.map((w) => w.cents ?? 0));
+  const bars = allWeeks.weeks.map((w) => {
+    const total = w.cents;
+    const part = partWeeks ? (partBy.get(w.weekStart) ?? 0) : null;
+    return {
+      key: w.start, start: w.start, end: w.end, rangeLabel: w.rangeLabel, inProgress: w.inProgress,
+      totalCents: total, partCents: part, valueCents: part ?? total,
+      valueText: format(part ?? total), ofText: part != null ? `de ${format(total)}` : null,
+      heightPct: max > 0 && total != null ? (total / max) * 100 : 0,
+      partPct: max > 0 && part != null ? (part / max) * 100 : 0,
+      chosen: Boolean(week) && week.from === w.start && week.to === w.end,
+      faded: Boolean(week) && !(week.from === w.start && week.to === w.end),
+    };
+  });
+  return { empty: false, bars };
+}
+
+/** EX.18: o rodapé; as parcelas (R$ …) só aparecem quando a fatura tem parcelas. */
+export const outflowsFootnote = (parcelsText) => (parcelsText
+  ? `Barras sólidas, previsto em tom claro · as parcelas (${parcelsText}) não entram numa semana; ficam no grupo da lista`
+  : "Barras sólidas, previsto em tom claro");
+
+/** Parcelas da fatura em centavos = total do recorte − compras avulsas (mesma moeda); `null` se algum dos dois não é conhecido. */
+export function parcelsCents(totalCents, oneOffCents) {
+  if (totalCents == null || oneOffCents == null) return null;
+  return Math.max(0, totalCents - oneOffCents);
+}

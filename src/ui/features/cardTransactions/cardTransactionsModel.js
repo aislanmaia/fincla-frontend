@@ -62,6 +62,18 @@ export function categoryColorResolver(catalog) {
   };
 }
 
+/**
+ * Linhas da legenda do "Resumo do recorte" (`rows` de CardTransactionsSummary). A cor sai de `colorOf`
+ * (o resolvedor do catálogo): uma categoria, uma cor em toda tela.
+ */
+export function summaryLegendRows({ universe, sourceBy, chosenName, faded, colorOf, format }) {
+  return universe.map((name) => {
+    const cents = sourceBy.has(name) ? sourceBy.get(name) : 0;
+    const state = chosenName === name ? "chosen" : faded ? "faded" : "default";
+    return { name, cents, color: colorOf(name), state, valueText: format(cents) };
+  }).sort((a, b) => (b.cents ?? 0) - (a.cents ?? 0));
+}
+
 export function tagOptions(items) {
   return [...new Set((items ?? []).flatMap(invoiceItemTagNames))].sort((a, b) => a.localeCompare(b, "pt-BR"));
 }
@@ -150,4 +162,65 @@ export function invoiceExportFilter({ organizationId, cardId, invoiceId, items, 
   if (min != null) params.value_min = min;
   if (max != null) params.value_max = max;
   return { params, blocked: null };
+}
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Extrato (FE-T07): os pedidos do recorte (D52–D55, N31, N34)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** `fc_kind` da URL como filtro da API. `recurring` e `refund` não têm `commitment_kind`. */
+function kindParams(kind) {
+  if (kind === "one_off" || kind === "installment") return { commitment_kind: kind };
+  if (kind === "refund") return { type: "refund" };
+  if (kind === "recurring") return { recurring: true };
+  return {};
+}
+
+/**
+ * O recorte base do Extrato: o cartão e a fatura (D52). Com texto na busca (N34) a busca ignora a fatura e olha todas, a não
+ * ser que `restrictToInvoice` (atalho de "Mudou", FA.31). `description` só entra com texto.
+ */
+export function ledgerScope({ organizationId, cardId, invoiceId = null, search = "", restrictToInvoice = false, kind = null }) {
+  const text = String(search ?? "").trim();
+  const inInvoice = invoiceId != null && (!text || restrictToInvoice);
+  return {
+    organization_id: organizationId,
+    credit_card_id: cardId,
+    ...(inInvoice ? { invoice_id: invoiceId } : {}),
+    ...(text ? { description: text } : {}),
+    ...kindParams(kind),
+  };
+}
+
+/** Categoria clicada (N35): o id da categoria do catálogo. */
+export const withCategory = (params, categoryId) => (categoryId ? { ...params, category: String(categoryId) } : params);
+
+/** Semana clicada (N35/N31): só compras avulsas dentro das datas dela (as parcelas ficam fora das semanas). */
+export const withWeek = (params, week) => (week ? { ...params, date_start: week.from, date_end: week.to, commitment_kind: "one_off" } : params);
+
+/** Pedido das barras de Saídas por semana (N31): UMA fatura, só compras avulsas, sem o filtro de semana. */
+export const weeksScope = (params) => ({ ...params, commitment_kind: "one_off", include_breakdown: true });
+
+const FC_KEYS = { invoice: "fc_inv", category: "fc_lcat", query: "fc_q", kind: "fc_kind", week: "fc_wk", row: "fc_row" };
+const YMD = /^\d{4}-\d{2}-\d{2}$/;
+
+/**
+ * O que a URL do Extrato diz ao abrir (atalhos das outras abas): a fatura (`fc_inv` "YYYY-MM"), a categoria (`fc_lcat`), a busca
+ * (`fc_q`), o tipo (`fc_kind`), a semana (`fc_wk` "A..B") e a linha destacada (`fc_row`). `source` = objeto de busca ou texto
+ * "?a=b". Valor inválido vira `null` (a tela abre sem ele, nunca com um recorte inventado).
+ */
+export function readLedgerSearch(source) {
+  const params = typeof source === "string" ? new URLSearchParams(source) : null;
+  const get = (key) => { const value = params ? params.get(key) : source?.[key]; return value == null || value === "" ? null : String(value); };
+  const inv = /^(\d{4})-(\d{2})$/.exec(get(FC_KEYS.invoice) ?? "");
+  const wk = /^(\d{4}-\d{2}-\d{2})\.\.(\d{4}-\d{2}-\d{2})$/.exec(get(FC_KEYS.week) ?? "");
+  const kind = get(FC_KEYS.kind);
+  return {
+    invoice: inv && Number(inv[2]) >= 1 && Number(inv[2]) <= 12 ? { year: Number(inv[1]), month: Number(inv[2]) } : null,
+    categoryId: get(FC_KEYS.category),
+    query: get(FC_KEYS.query) ?? "",
+    kind: ["one_off", "installment", "recurring", "refund"].includes(kind) ? kind : null,
+    week: wk && YMD.test(wk[1]) && YMD.test(wk[2]) && wk[1] <= wk[2] ? { from: wk[1], to: wk[2] } : null,
+    row: get(FC_KEYS.row),
+  };
 }

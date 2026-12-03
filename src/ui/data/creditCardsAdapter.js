@@ -807,6 +807,8 @@ export function mapCreditCardToModalPickerRow(card) {
   const desc = card.description?.trim();
   return {
     id: String(card.id),
+    // `fc_card` na URL traz o public_id; o picker trabalha com o id numérico.
+    publicId: card.public_id != null ? String(card.public_id) : null,
     banco: brand.toUpperCase(),
     nome: desc || (last4 ? `${brand || "Cartão"} •• ${last4}` : brand || "Cartão"),
     dig: last4,

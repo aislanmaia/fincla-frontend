@@ -446,6 +446,34 @@ async function loadNext(result) {
   return result.current.transactions.length - before;
 }
 
+describe("BE-13 — o DELETE devolve 200 com os ids que saíram", () => {
+  it("parcela de cartão leva a compra inteira: as linhas carregadas dela saem juntas e o total cai pelas que saíram", async () => {
+    const rows = Array.from({ length: 12 }, (_, i) => apiRow(i + 1));
+    serveRows(rows);
+    deleteTransaction.mockResolvedValue({ trashId: "lixeira-1", transactionIds: [3, 4, 5] });
+    const { result } = renderPaged();
+    await waitFor(() => expect(result.current.hasLoaded).toBe(true));
+    const before = result.current.total;
+
+    await act(() => result.current.removeTransaction(3));
+
+    expect(deleteTransaction).toHaveBeenCalledWith(3, ORG);
+    expect(loadedIds(result)).toEqual(["1", "2", ...range(6, 10)].map(String));
+    expect(result.current.total).toBe(before - 3);
+  });
+  it("sem corpo (mock antigo devolve undefined): sai só a linha pedida", async () => {
+    const rows = Array.from({ length: 12 }, (_, i) => apiRow(i + 1));
+    serveRows(rows);
+    deleteTransaction.mockResolvedValue(undefined);
+    const { result } = renderPaged();
+    await waitFor(() => expect(result.current.hasLoaded).toBe(true));
+    const before = result.current.total;
+    await act(() => result.current.removeTransaction(3));
+    expect(loadedIds(result)).toEqual([...range(1, 2), ...range(4, 10)].map(String));
+    expect(result.current.total).toBe(before - 1);
+  });
+});
+
 describe("fincla-api#535 — scroll infinito pede page 2, 3… com o mesmo limit e acumula", () => {
   it("sequência de pedidos: page 1, 2, 3 — todos com limit = tamanho da página — e as linhas somam", async () => {
     serveRows(Array.from({ length: 45 }, (_, i) => apiRow(i + 1)));

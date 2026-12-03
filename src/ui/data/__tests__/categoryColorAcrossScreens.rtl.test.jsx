@@ -6,17 +6,17 @@
    Cada tela entra pelo caminho de verdade, com a resposta da API crua que a alimenta:
    - Transações: `GET /v1/transactions` → `mapApiTransactionToUi` → `TxRow` (cor do chip lida no DOM);
    - Resumo do recorte do cartão: `GET /v1/tags/categories` → `mapCategoryCatalogForUi` → `categoryColorResolver`
-     → `CardTransactionsSummary` (cor do ponto lida no DOM; o resumo da API só traz o nome);
+     → `summaryLegendRows` (as `rows` do Extrato) → `CardTransactionsSummary` (cor do ponto lida no DOM; o resumo da API só traz o nome);
    - Visão Geral (Gastos por categoria): transações + `/analytics/by-category` → `buildDashboardCategoryRows`;
    - Relatórios (composição): `/analytics/by-category` → `buildCategoryComposition`. */
 
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen } from "@testing-library/react";
 
 import { buildDashboardCategoryRows } from "../../features/dashboard/useDashboardData.js";
 import { CardTransactionsSummary } from "../../features/cardTransactions/CardTransactionsSummary.jsx";
-import { categoryColorResolver } from "../../features/cardTransactions/cardTransactionsModel.js";
+import { categoryColorResolver, summaryLegendRows } from "../../features/cardTransactions/cardTransactionsModel.js";
 import { TxRow } from "../../pages/TransacoesPage.jsx";
 import { buildCategoryComposition } from "../reportsAdapter.js";
 import { mapCategoryCatalogForUi } from "../tagsAdapter.js";
@@ -63,14 +63,14 @@ function colorsOnEveryScreen(category) {
   const catalog = mapCategoryCatalogForUi([catalogItem]).map((row) => ({
     id: String(row.id), label: row.labelPt, apiName: row.apiName, systemKey: row.systemKey ?? null, color: row.color,
   }));
-  const summary = {
-    total_transactions: 1, by_currency: [{ currency: "BRL", amount: "40.00" }],
-    breakdown: { by_category: [{ category: category.label, amount: "40", amount_currency: "BRL" }] },
-  };
-  render(<CardTransactionsSummary summary={summary} isCategorySelected={() => false} onToggleCategory={() => {}}
-    colorForCategory={categoryColorResolver(catalog)} />);
-  const name = within(screen.getByRole("list", { name: "Categorias em BRL" })).getByTitle(category.label);
-  const cardDot = name.previousElementSibling.style.background;
+  const rows = summaryLegendRows({
+    universe: [category.label], sourceBy: new Map([[category.label, 4000]]), chosenName: null, faded: false,
+    colorOf: categoryColorResolver(catalog), format: (c) => String(c),
+  });
+  render(<CardTransactionsSummary status="ready" retry={() => {}} header={{ label: "Total", value: "R$ 40,00", count: 1 }}
+    rows={rows} onToggleCategory={() => {}} />);
+  const dot = screen.getByRole("button", { name: `Filtrar por ${category.label}` }).firstElementChild;
+  const cardDot = dot.style.background;
   cleanup();
 
   // Visão Geral: linha vinda das transações e linha só da API (período sem transações carregadas).

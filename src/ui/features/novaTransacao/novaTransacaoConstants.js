@@ -112,7 +112,7 @@ export function novaTxDetailDisplayStamp(detailTagDisplayById) {
 export function novaTxModalInitStamp(organizationId, novaRecorrencia, preConfig) {
   const oid = organizationId ?? "";
   if (novaRecorrencia) {
-    return `${oid}|nr|${preConfig?.recId ?? ""}|${preConfig?.isEditRecorrencia ? "1" : "0"}|${preConfig?.tipo ?? ""}|${String(preConfig?.valorInicial ?? "")}|${preConfig?.desc ?? ""}|${preConfig?.freqRec ?? ""}`;
+    return `${oid}|nr|${preConfig?.recId ?? ""}|${preConfig?.isEditRecorrencia ? "1" : "0"}|${preConfig?.tipo ?? ""}|${String(preConfig?.valorInicial ?? "")}|${preConfig?.desc ?? ""}|${preConfig?.freqRec ?? ""}|${String(preConfig?.cartaoId ?? "")}`;
   }
   if (preConfig == null) return `${oid}|empty`;
   const eid =
