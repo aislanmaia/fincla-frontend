@@ -30,7 +30,6 @@ import { CardDetailHeader } from "./CardDetailHeader.jsx";
 import { CardTabs } from "./CardTabs.jsx";
 import { CardSettingsSheet } from "../cards/ui/CardSettingsSheet.jsx";
 import { useMobileMenu, useMobileTop } from "../../layouts/mobileChrome.js";
-import { cardTitle } from "../cards/model/cardLabels.js";
 import { CardTabMenuContext, useCardTabMenuHost } from "./CardTabMenuContext.jsx";
 
 const TABS = { invoices: InvoicesTab, ledger: CardLedgerTab, commitments: CommitmentsTab };

@@ -214,7 +214,7 @@ export function InvoicesTab({
   // Blocos do computador como elementos: o computador os põe na grade; o celular os abre dentro das folhas dos temas (FC.14).
   const evoNote = isMobile ? "Toque numa barra para abrir aquela fatura." : "Atual em tom escuro, prevista em tom claro, sem listras. Clicar numa barra abre aquela fatura aqui na aba Faturas.";
   const paceEl = (<Block testId="pace-block" style={grow(480, 2)}>
-              <SpendingPace pace={pace} today={today} closed={invoice.status !== "open"} year={year} month={month} currency={currency} color={card.color}
+              <SpendingPace pace={pace} today={today} closed={invoice?.status !== "open"} year={year} month={month} currency={currency} color={card.color}
                 installmentsCents={cs ? toCents(cs.installments_total) : null} averageCents={toCents(raw?.six_month_average)} />
             </Block>);
   const catEl = (<Block style={grow(320)}>
