@@ -1,0 +1,99 @@
+import { PILL_PAD, RADIUS, SPACE, T } from "../../tokens.js";
+import { MONEY_SIZES, TYPE } from "../../typography.js";
+import { SkelBlock } from "../../components/Skeleton.jsx";
+import { compareInvoice, ddmm, fmtCents, monthName, shortMonthYear, toCents } from "../cards/model/format.js";
+import { invoiceSituation } from "../cards/model/invoiceStatus.js";
+
+const PILL_TONES = {
+  overdue: { bg: T.redLight, fg: T.redDeep }, open: { bg: T.blueLight, fg: T.blueDeep }, closed: { bg: T.amberLight, fg: T.amberInk },
+  paid: { bg: T.greenLight, fg: T.greenDeep }, empty: { bg: T.grayLight, fg: T.inkMid },
+};
+/**
+ * Selo da situação dentro da tile. Igual ao `StatusPill`, mas QUEBRA a linha (o do componente é `nowrap` e "Aberta · fecha em 2 dias"
+ * passava da tile a 1440): o texto nunca sai da tile e nenhum valor é cortado.
+ */
+function TilePill({ status, label }) {
+  if (!label) return null;
+  const tone = PILL_TONES[status] ?? PILL_TONES.empty;
+  return <span data-status={status} style={{ ...TYPE.stateTag, display: "inline-block", boxSizing: "border-box", maxWidth: "100%", padding: PILL_PAD, borderRadius: RADIUS.chip, background: tone.bg, color: tone.fg, whiteSpace: "normal", overflowWrap: "anywhere" }}>{label}</span>;
+}
+
+const PAST_TILES = 3;
+const FORECAST_TILES = 2;
+const keyOf = (i) => `${i.year}-${i.month}`;
+const sameMonth = (a, b) => Boolean(a && b) && a.year === b.year && a.month === b.month;
+
+/**
+ * LF.02–LF.12: as tiles da linha das faturas. Pagas (as 3 mais recentes + qualquer não paga mais antiga), a aberta e as 2
+ * primeiras previstas de `by_invoice`; a fatura escolhida que ficou de fora entra na ordem. Mês sem fatura nunca vira tile
+ * (nem R$ 0,00). `byInvoice: null` (a leitura falhou) = sem previstas e sem link. A tile "prevista" vale `projected_total` (D29) e
+ * a linha menor `posted_amount` (D30). O link "até {mmm/aa} →" vai até a última entrada com parcelas (D31).
+ */
+export function stripTiles({ invoices, byInvoice, today, selected = null }) {
+  const list = [...(invoices ?? [])].filter((i) => i.year != null && i.month != null).sort(compareInvoice);
+  const open = list.filter((i) => i.status === "open");
+  const past = list.filter((i) => i.status !== "open");
+  const recent = new Set(past.slice(-PAST_TILES).map(keyOf));
+  const pastTiles = past.filter((i) => recent.has(keyOf(i)) || i.status !== "paid");
+  const forecasts = (byInvoice ?? []).filter((e) => e.status === "forecast" && e.invoice).sort((a, b) => compareInvoice(a.invoice, b.invoice));
+  const tileOf = (invoice, kind) => ({ kind, key: keyOf(invoice), year: invoice.year, month: invoice.month, invoice, totalCents: invoice.totalCents, postedCents: null, situation: invoiceSituation(invoice, today) });
+  const forecastTile = (e) => ({ kind: "forecast", key: keyOf(e.invoice), year: e.invoice.year, month: e.invoice.month, invoice: null, totalCents: toCents(e.projected_total), postedCents: toCents(e.posted_amount), situation: null });
+  const tiles = [
+    ...pastTiles.map((i) => tileOf(i, "past")),
+    ...open.map((i) => tileOf(i, "open")),
+    ...forecasts.slice(0, FORECAST_TILES).map(forecastTile),
+  ];
+  if (selected && !tiles.some((t) => sameMonth(t, selected))) {
+    const found = list.find((i) => sameMonth(i, selected));
+    const entry = forecasts.find((e) => sameMonth(e.invoice, selected));
+    if (found) tiles.push(tileOf(found, found.status === "open" ? "open" : "past"));
+    else if (entry) tiles.push(forecastTile(entry));
+    tiles.sort(compareInvoice);
+  }
+  const lastWithInstallments = [...(byInvoice ?? [])].filter((e) => e.invoice && (toCents(e.installments_amount) ?? 0) > 0).sort((a, b) => compareInvoice(a.invoice, b.invoice)).at(-1);
+  const link = lastWithInstallments ? { label: `até ${shortMonthYear(lastWithInstallments.invoice)} →`, hint: "ver em Compromissos" } : null;
+  return { tiles, link };
+}
+
+const tileBox = (selected) => ({
+  display: "flex", flexDirection: "column", gap: SPACE[4], alignItems: "flex-start", textAlign: "left", boxSizing: "border-box",
+  flex: "1 1 0", minWidth: 120, padding: `${SPACE[10]}px ${SPACE[14]}px`, borderRadius: RADIUS.chip, cursor: "pointer",
+  background: selected ? T.bg : T.surface, border: `${selected ? 2 : 1}px solid ${selected ? T.ink : T.border}`, // tokens-ok: borda 2 da tile escolhida (LF.05)
+});
+
+function Tile({ tile, selected, currency, onSelect }) {
+  const forecast = tile.kind === "forecast";
+  const label = forecast ? `${monthName(tile.month)} · prevista` : selected ? `${monthName(tile.month)} · vence ${ddmm(tile.invoice.dueDate)}` : monthName(tile.month);
+  return (
+    <button type="button" role="tab" aria-selected={selected} data-testid="strip-tile" data-kind={tile.kind} data-selected={selected ? "true" : "false"}
+      onClick={() => onSelect(tile)} style={tileBox(selected)}>
+      <span style={{ ...(selected && !forecast ? TYPE.chipLabel : TYPE.rowMeta), color: selected && !forecast ? T.ink : T.inkLight }}>{label}</span>
+      <span style={{ ...MONEY_SIZES.kpiMobile, color: tile.totalCents == null ? T.inkLight : T.ink }}>{fmtCents(tile.totalCents, currency)}</span>
+      {forecast
+        ? (tile.postedCents != null ? <span style={{ ...TYPE.note, color: T.inkLight }}>{fmtCents(tile.postedCents, currency)} já lançados</span> : null)
+        : <TilePill status={tile.situation.kind === "no-value" ? "empty" : tile.situation.kind} label={tile.situation.label} />}
+    </button>
+  );
+}
+
+/** Linha das faturas (LF.01–LF.12). `loading` = esqueleto na 1ª visita (4 tiles). */
+export function InvoiceStrip({ tiles, link, selectedKey, currency, loading = false, onSelect, onOpenCommitments }) {
+  if (loading) {
+    return (
+      <div data-testid="invoice-strip-skeleton" style={{ display: "flex", flexWrap: "wrap", gap: SPACE[10] }}>
+        {Array.from({ length: 4 }, (_, i) => <SkelBlock key={i} height={88} radius={RADIUS.chip} style={{ flex: "1 1 0", minWidth: 120 }} width="auto" />)}
+      </div>
+    );
+  }
+  return (
+    <div role="tablist" aria-label="Faturas do cartão" style={{ display: "flex", flexWrap: "wrap", gap: SPACE[10] }}>
+      {tiles.map((tile) => <Tile key={tile.key} tile={tile} selected={tile.key === selectedKey} currency={currency} onSelect={onSelect} />)}
+      {link ? (
+        <button type="button" data-testid="strip-link" onClick={onOpenCommitments} style={{ ...tileBox(false), borderStyle: "dashed", justifyContent: "center", alignItems: "center", textAlign: "center" }}>
+          <span style={{ ...TYPE.link, color: T.inkMid }}>{link.label}</span>
+          <span style={{ ...TYPE.rowMeta, color: T.inkMid }}>{link.hint}</span>
+        </button>
+      ) : null}
+    </div>
+  );
+}

@@ -1,39 +1,74 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
+import { SpendingPace, paceSummary } from "../SpendingPace.jsx";
 
-import { SpendingPace } from "../SpendingPace.jsx";
+const m = (v) => ({ amount: v.toFixed(2), currency: "BRL" });
+const pt = (day, date, v) => ({ day, date, cumulative: v });
+const pace = (over = {}) => ({
+  cycle_start: "2026-10-31", cycle_end: "2026-11-30",
+  current: [pt(1, "2026-10-31", 764.07), pt(10, "2026-11-09", 995.16), pt(28, "2026-11-27", 1638.25)],
+  previous: { cycle_start: "2026-10-01", cycle_end: "2026-10-30", points: [pt(1, "2026-10-01", 764.07), pt(28, "2026-10-28", 1164.3)] },
+  ...over,
+});
+const text = (el) => el.textContent.replace(/ /g, " ");
 
-afterEach(() => cleanup());
+describe("paceSummary (FA.20): o mesmo ponto do ciclo anterior", () => {
+  it("aberta: usa o dia de hoje no ciclo (28) e a diferença em centavos (+R$ 473,95)", () => {
+    expect(paceSummary({ pace: pace(), today: "2026-11-27", closed: false })).toEqual({ day: 28, nowCents: 163825, prevCents: 116430, deltaCents: 47395 });
+  });
+  it("fechada: usa o último dia do ciclo, não o de hoje", () => {
+    expect(paceSummary({ pace: pace(), today: "2026-12-20", closed: true }).day).toBe(28);
+  });
+  it("sem ciclo anterior a diferença é null (nunca 0)", () => {
+    expect(paceSummary({ pace: pace({ previous: null }), today: "2026-11-27", closed: false }).deltaCents).toBeNull();
+  });
+  it("sem pontos devolve null", () => {
+    expect(paceSummary({ pace: pace({ current: [] }), today: "2026-11-27", closed: false })).toBeNull();
+  });
+});
 
-const money = (amount) => ({ amount, currency: "BRL" });
-const pace = {
-  cycle_start: "2026-09-26",
-  cycle_end: "2026-10-25",
-  current: [
-    { day: 1, date: "2026-09-26", cumulative: money("0.00") },
-    { day: 2, date: "2026-09-27", cumulative: money("150.00") },
-  ],
-  previous: null,
-};
+describe("SpendingPace (FA.19–FA.25)", () => {
+  afterEach(cleanup);
+  const props = { pace: pace(), today: "2026-11-27", year: 2026, month: 11, currency: "BRL", color: "#7C3AED", installmentsCents: 76407, averageCents: 132585 };
 
-describe("SpendingPace", () => {
-  /* O aviso para leitor de tela é `position: absolute` sem `top`: fica onde estaria no
-     fluxo. Sem um ancestral posicionado DENTRO do componente, o bloco de contenção é a
-     janela — e a rolagem da tela não o corta, então ele esticava o documento (a janela
-     rolava, ferindo "o shell não rola"). */
-  it("keeps the screen-reader status inside a positioned ancestor of the card", () => {
-    render(<SpendingPace pace={pace} currency="BRL" isMobile />);
-    const status = screen.getByRole("status");
-    let el = status.parentElement;
-    let positioned = null;
-    while (el && el !== document.body) {
-      if (el.style.position === "relative") { positioned = el; break; }
-      el = el.parentElement;
-    }
-    expect(positioned).not.toBeNull();
-    // O contêiner posicionado é o do gráfico, não o cartão inteiro: o título fica fora dele.
-    expect(positioned.contains(screen.getByRole("group", { name: "Escala de valores" }))).toBe(true);
-    expect(positioned.contains(screen.getByRole("heading", { name: "Velocidade de gasto" }))).toBe(false);
+  it("escreve a frase, o apoio, a legenda e o rodapé do gabarito", () => {
+    render(<SpendingPace {...props} />);
+    const section = screen.getByTestId("spending-pace");
+    const t = text(section);
+    expect(t).toContain("Acumulado por dia do ciclo · começa nos R$ 764,07 de parcelas já garantidas");
+    expect(t).toContain("Até hoje, R$ 473,95 a mais que outubro no mesmo ponto do ciclo.");
+    expect(t).toContain("Novembro (esta fatura)");
+    expect(t).toContain("Novembro · R$ 1.638,25");
+    expect(t).toContain("Outubro · R$ 1.164,30");
+    expect(t).toContain("hoje · 27/11");
+    expect(t).toContain("Média de 6 meses: R$ 1.325,85");
+  });
+
+  it("o trecho 'a mais' é vermelho profundo; 'a menos' é verde", () => {
+    const { rerender } = render(<SpendingPace {...props} />);
+    expect(screen.getByText("R$ 473,95 a mais").style.color).toBe("rgb(185, 28, 28)");
+    rerender(<SpendingPace {...props} pace={pace({ previous: { cycle_start: "x", cycle_end: "y", points: [pt(28, "2026-10-28", 2000)] } })} />);
+    expect(screen.getByText("R$ 361,75 a menos").style.color).toBe("rgb(4, 120, 87)");
+  });
+
+  it("sem parcelas garantidas e sem média, omite as duas frases (ausência não vira R$ 0,00)", () => {
+    render(<SpendingPace {...props} installmentsCents={null} averageCents={null} />);
+    const t = text(screen.getByTestId("spending-pace"));
+    expect(t).not.toContain("começa nos");
+    expect(t).not.toContain("Média de 6 meses");
+    expect(t).not.toContain("R$ 0,00");
+  });
+
+  it("sem ciclo anterior não escreve a frase da diferença nem a legenda de outubro", () => {
+    render(<SpendingPace {...props} pace={pace({ previous: null })} />);
+    const t = text(screen.getByTestId("spending-pace"));
+    expect(t).not.toContain("no mesmo ponto do ciclo");
+    expect(t).not.toContain("Outubro");
+  });
+
+  it("ciclo ainda sem pontos diz 'O ciclo ainda não começou.'", () => {
+    render(<SpendingPace {...props} pace={pace({ current: [], previous: null })} />);
+    expect(screen.getByText("O ciclo ainda não começou.")).toBeTruthy();
   });
 });

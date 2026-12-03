@@ -1,125 +1,78 @@
-import { Card } from "../../components/primitives";
-import { categoryLabelPtForTag } from "../../data/categoryLabels.js";
-import { formatMoney } from "../../money/formatMoney.js";
-import { T } from "../../tokens";
-import { G, NUM } from "../../typography";
-import { invoiceMoneyValue } from "./invoiceMoney.js";
-import { fmtCount } from "../../formatters.js";
+import { RADIUS, SIZE, SPACE, T } from "../../tokens.js";
+import { TYPE } from "../../typography.js";
+import { fmtCents, fmtSignedCents, plural, toCents } from "../cards/model/format.js";
 
-const changeLabels = {
-  new: "Novo compromisso",
-  removed: "Saiu da fatura",
-  changed_value: "Valor alterado",
-};
+const ITEM_TAG = { new: "Novo", removed: "Saiu" };
 
-/** Dinheiro só na moeda da fatura; ausência ou moeda diferente vira "—", nunca "null" nem zero. */
-function moneyOrDash(value, currency) {
-  const amount = invoiceMoneyValue(value, currency);
-  return amount === null ? "—" : formatMoney(amount, currency) ?? "—";
+/**
+ * FA.31/FA.32: as linhas do bloco "Mudou desde {mês ant.}", só o que mudou, em reais. Categoria: o valor da diferença ("+R$ 430");
+ * a que não teve no mês anterior leva "não teve em {mês ant.}" (T163) e a que sumiu "não teve em {mês}" com "−100%".
+ * Compra de compromisso (parcela/recorrência): "Novo" · "Saiu" · "Subiu"/"Caiu". "Compras do ciclo" resume as avulsas.
+ * Diferença nula não vira linha. Sem fatura anterior → `{ unavailable: true }` (T151).
+ */
+export function changeRows({ changes, prevName, thisName, currency }) {
+  if (!changes?.previous_available) return { unavailable: true, categories: [], items: [], oneOff: null };
+  const categories = (changes.categories ?? [])
+    .map((c) => ({ c, delta: toCents(c.change), now: toCents(c.current_total), before: toCents(c.previous_total) }))
+    .filter(({ delta }) => delta != null && delta !== 0)
+    .sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
+    .map(({ c, delta, now, before }) => ({
+      id: c.category_id ?? null, name: c.category_name, color: c.category_color ?? null,
+      note: before === 0 ? `não teve em ${prevName}` : now === 0 ? `não teve em ${thisName}` : null,
+      valueText: now === 0 && before > 0 ? "−100%" : fmtSignedCents(delta, currency), up: delta > 0,
+    }));
+  const items = (changes.items ?? []).map((i) => {
+    const delta = i.change_type === "changed_value" ? toCents(i.change_amount) : null;
+    const cents = i.change_type === "removed" ? toCents(i.previous_amount) : i.change_type === "new" ? toCents(i.current_amount) : delta;
+    const signed = i.change_type === "removed" ? -(cents ?? 0) : cents;
+    return {
+      key: `${i.change_type}:${i.series_id ?? i.description}`, description: i.description, query: i.description,
+      tag: ITEM_TAG[i.change_type] ?? ((delta ?? 0) < 0 ? "Caiu" : "Subiu"),
+      valueText: cents == null ? "—" : fmtSignedCents(signed, currency), up: i.change_type === "new" || (signed ?? 0) > 0,
+    };
+  });
+  const o = changes.one_off;
+  const oneOff = o ? { text: `${fmtCents(toCents(o.previous_total), currency)} → ${fmtCents(toCents(o.current_total), currency)} · ${o.previous_count} → ${plural(o.current_count, "compra", "compras")}`, previous: fmtCents(toCents(o.previous_total), currency), current: fmtCents(toCents(o.current_total), currency), counts: `${o.previous_count} → ${plural(o.current_count, "compra", "compras")}` } : null;
+  return { unavailable: false, categories, items, oneOff };
 }
 
-function signedMoney(value, currency) {
-  const amount = invoiceMoneyValue(value, currency);
-  if (amount === null) return "—";
-  return `${amount > 0 ? "+" : ""}${formatMoney(amount, currency)}`;
-}
+const row = { display: "flex", alignItems: "center", gap: SPACE[10], minHeight: 36, padding: 0, background: "none", border: "none", borderTop: `1px solid ${T.grayLight}`, cursor: "pointer", textAlign: "left", width: "100%" };
+const chevron = <span aria-hidden="true" style={{ ...TYPE.largeTitle, fontSize: 16, color: T.inkFaint, lineHeight: 1 }}>›</span>; // tokens-ok: "›" 16 (FA.31)
 
-const LINK_BUTTON = { background: "none", border: 0, padding: 0, cursor: "pointer", textDecoration: "underline", textDecorationColor: T.border, textUnderlineOffset: 3 };
-
-/** Texto das ocorrências de uma recorrência: nunca "—" sozinho; ausência vira palavra. */
-function occurrencesText(item, notYetCharged) {
-  const previous = item.occurrences_previous;
-  const current = item.occurrences_current;
-  const count = (value) => `${value} ${value === 1 ? "cobrança" : "cobranças"}`;
-  if (previous != null && current == null) return notYetCharged ? `Fatura anterior: ${count(previous)} · nesta, ainda nenhuma` : `Fatura anterior: ${count(previous)} · nesta, nenhuma`;
-  if (previous == null && current != null) return `Fatura anterior: nenhuma · nesta: ${count(current)}`;
-  if (previous != null && current != null) return `Fatura anterior: ${count(previous)} · nesta: ${count(current)}`;
-  return "Cobranças não informadas";
-}
-
-/** Pílula que vira botão (com foco e rótulo) quando há destino; sem destino segue só informativa. */
-function Chip({ onOpen, label, style, children }) {
-  if (!onOpen) return <span style={style}>{children}</span>;
-  return <button type="button" onClick={onOpen} aria-label={label} title={label} style={{ ...style, border: 0, cursor: "pointer" }}>{children}</button>;
-}
-
-function ItemChange({ item, currency, invoiceOpen, onOpenLedger }) {
-  const amount = item.change_type === "removed" ? item.previous_amount : item.current_amount;
-  const hasOccurrences = item.commitment_type === "recurring" && (item.occurrences_previous != null || item.occurrences_current != null);
-  // Numa fatura ainda aberta, uma RECORRÊNCIA que "não apareceu" ainda não foi cobrada neste ciclo; parcela ou compra que saiu, saiu.
-  const notYetCharged = item.change_type === "removed" && invoiceOpen && item.commitment_type === "recurring";
-  const statusText = item.change_type === "removed" ? (notYetCharged ? "Ainda não cobrado neste ciclo" : changeLabels.removed) : changeLabels[item.change_type];
+/** FA.30–FA.32. Cada linha é botão: `onOpen({ categoryId })` · `onOpen({ query })` · `onOpen({})` (Compras do ciclo → Extrato desta fatura sem filtro). */
+export function InvoiceChanges({ changes, prevName, thisName, currency, onOpen }) {
+  const model = changeRows({ changes, prevName, thisName, currency });
   return (
-    <li style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 12, padding: "10px 0", borderTop: `1px solid ${T.border}` }}>
-      <div style={{ minWidth: 0 }}>
-        {onOpenLedger
-          ? <button type="button" onClick={() => onOpenLedger({ query: item.description, previous: item.change_type === "removed" })} title="Ver estes lançamentos" style={{ ...G, ...LINK_BUTTON, fontSize: 12, fontWeight: 700, color: T.ink, textAlign: "left", overflowWrap: "anywhere" }}>{item.description}</button>
-          : <div style={{ ...G, fontSize: 12, fontWeight: 700, color: T.ink, overflowWrap: "anywhere" }}>{item.description}</div>}
-        <div style={{ ...G, fontSize: 11, color: T.inkMid, marginTop: 3 }}>
-          {item.category_name ? `${categoryLabelPtForTag({ name: item.category_name })} · ` : ""}{statusText}
-          {item.commitment_type === "installment" && item.installment_number != null && item.total_installments != null
-            ? ` · parcela ${item.installment_number}/${item.total_installments}` : ""}
-        </div>
-        {hasOccurrences && <div style={{ ...G, fontSize: 11, color: T.inkMid, marginTop: 3 }}>
-          {occurrencesText(item, notYetCharged)}
-        </div>}
+    <section data-testid="invoice-changes" aria-label={`Mudou desde ${prevName}`} style={{ display: "flex", flexDirection: "column", gap: SPACE[6], minWidth: 0 }}>
+      <div style={{ display: "flex", flexDirection: "column" }}>
+        <h2 style={{ ...TYPE.cardTitle, color: T.ink, margin: 0 }}>{`Mudou desde ${prevName}`}</h2>
+        <span style={{ ...TYPE.note, color: T.inkLight }}>Só o que mudou, em reais</span>
       </div>
-      <div style={{ ...G, ...NUM, minWidth: 0, textAlign: "right", fontSize: 12, fontWeight: 700, color: T.ink, overflowWrap: "anywhere" }}>
-        {item.change_type === "changed_value"
-          ? `${moneyOrDash(item.previous_amount, currency)} → ${moneyOrDash(item.current_amount, currency)}`
-          : formatMoney(amount, currency) ?? "—"}
-        {item.change_type === "changed_value" && <div style={{ fontSize: 11, color: (invoiceMoneyValue(item.change_amount, currency) ?? 0) > 0 ? T.red : T.green }}>
-          {signedMoney(item.change_amount, currency)} por ocorrência
-        </div>}
-      </div>
-    </li>
-  );
-}
-
-export function InvoiceChanges({ changes, currency, isMobile = false, invoiceOpen = false, onOpenLedger }) {
-  if (!changes?.previous_available) return null;
-  const categories = changes.categories ?? [];
-  const items = changes.items ?? [];
-  const groups = [
-    { type: "new", label: "Novo", color: T.green, background: T.greenLight, hint: "não estava na fatura anterior" },
-    { type: "removed", label: "Não apareceu mais", color: T.red, background: T.redLight, hint: "estava na fatura anterior" },
-    { type: "changed_value", label: "Mudou de valor", color: T.amber, background: T.amberLight, hint: "mesmo compromisso, valor diferente" },
-  ];
-  const oneOff = changes.one_off;
-  const oneOffChanged = oneOff && (oneOff.current_count !== oneOff.previous_count || Number(oneOff.current_total) !== Number(oneOff.previous_total));
-  const categoryDeltas = categories.filter((category) => invoiceMoneyValue(category.change, currency) !== null && invoiceMoneyValue(category.change, currency) !== 0)
-    .sort((a, b) => Math.abs(invoiceMoneyValue(b.change, currency)) - Math.abs(invoiceMoneyValue(a.change, currency))).slice(0, 3);
-  const noChanges = items.length === 0 && categoryDeltas.length === 0 && !oneOffChanged;
-
-  return (
-    <section role="region" aria-label="O que mudou" data-testid="invoice-changes" style={{ display: "flex", flexDirection: "column", gap: 12, minWidth: 0 }}>
-      <h3 style={{ ...G, fontSize: isMobile ? 16 : 18, fontWeight: 800, color: T.ink, margin: 0 }}>O que mudou desde a fatura anterior</h3>
-      <p style={{ ...G, fontSize: 12, color: T.inkMid, margin: 0 }}>Comparação item a item com a fatura anterior.</p>
-      {noChanges ? <Card style={{ padding: isMobile ? 16 : 20, ...G, fontSize: 12, color: T.inkMid }}>Sem mudanças identificadas nesta comparação.</Card> : <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "repeat(3, minmax(0, 1fr))", gap: 16 }}>
-        {groups.map((group) => {
-          const entries = items.filter((item) => item.change_type === group.type);
-          return <Card key={group.type} style={{ padding: isMobile ? 16 : 20, minWidth: 0 }}>
-            <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-              <span style={{ ...G, fontSize: 11, fontWeight: 700, color: group.color, background: group.background, borderRadius: 99, padding: "4px 8px" }}>{group.label}</span>
-              <span style={{ ...G, fontSize: 11, color: T.inkMid }}>{group.hint}</span>
-            </div>
-            {entries.length ? <ul style={{ listStyle: "none", padding: 0, margin: "10px 0 0" }}>{entries.map((item, index) => <ItemChange key={`${item.change_type}:${item.series_id ?? index}:${index}`} item={item} currency={currency} invoiceOpen={invoiceOpen} onOpenLedger={onOpenLedger} />)}</ul>
-              : <p style={{ ...G, fontSize: 12, color: T.inkMid, margin: "14px 0 0" }}>Nenhum item neste grupo.</p>}
-          </Card>;
-        })}
-      </div>}
-      {categoryDeltas.length > 0 && <Card style={{ padding: isMobile ? 16 : 20, display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? "start" : "center", gap: 10 }}>
-        <span style={{ ...G, fontSize: 11, color: T.inkLight }}>por categoria</span>
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>{categoryDeltas.map((category, index) => <Chip key={`${category.category_id ?? category.category_name}:${index}`} onOpen={onOpenLedger && category.category_id ? () => onOpenLedger({ categoryId: category.category_id }) : undefined} label={`Ver lançamentos de ${categoryLabelPtForTag({ name: category.category_name })} nesta fatura`} style={{ ...G, ...NUM, fontSize: 11, fontWeight: 700, color: invoiceMoneyValue(category.change, currency) > 0 ? T.red : T.green, background: invoiceMoneyValue(category.change, currency) > 0 ? T.redLight : T.greenLight, borderRadius: 99, padding: "5px 8px" }}>
-          {invoiceMoneyValue(category.change, currency) > 0 ? "↑" : "↓"} {categoryLabelPtForTag({ name: category.category_name })} {invoiceMoneyValue(category.previous_total, currency) > 0
-            ? `${Math.abs(invoiceMoneyValue(category.change, currency) / invoiceMoneyValue(category.previous_total, currency) * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}%`
-            : signedMoney(category.change, currency)}
-        </Chip>)}</div>
-      </Card>}
-      {oneOffChanged && <Card style={{ padding: isMobile ? 16 : 20, ...G, fontSize: 12, color: T.inkMid }}>
-        <strong style={{ color: T.ink }}>Compras avulsas e estornos</strong>: <span style={NUM}>{moneyOrDash(oneOff.previous_total, currency)} → {moneyOrDash(oneOff.current_total, currency)}</span> · {fmtCount(oneOff.previous_count)} → {fmtCount(oneOff.current_count)} lançamentos
-        {onOpenLedger && <> · <button type="button" onClick={() => onOpenLedger({ kind: "one_off" })} style={{ ...G, ...LINK_BUTTON, fontSize: 12, fontWeight: 700, color: T.blue }}>ver lançamentos →</button></>}
-      </Card>}
+      {model.unavailable ? <p style={{ ...TYPE.support, color: T.inkMid, margin: 0 }}>{`Sem fatura de ${prevName} para comparar.`}</p> : (
+        <>
+          {model.categories.length + model.items.length === 0 && !model.oneOff ? <p style={{ ...TYPE.support, color: T.inkMid, margin: 0 }}>Sem mudanças identificadas nesta comparação.</p> : null}
+          {model.categories.map((c) => (
+            <button key={`${c.id}:${c.name}`} type="button" data-testid="change-row" style={row} onClick={() => onOpen({ categoryId: c.id, categoryName: c.name })}>
+              <span aria-hidden="true" style={{ width: SIZE.swatch, height: SIZE.swatch, borderRadius: RADIUS.swatch, background: c.color ?? T.categoryNeutral, flexShrink: 0 }} />
+              <span style={{ ...TYPE.support, color: T.ink, flex: 1, minWidth: 0 }}>{c.note ? `${c.name} · ${c.note}` : c.name}</span>
+              <b style={{ ...TYPE.chipValue, color: c.up ? T.redDeep : T.greenDeep }}>{c.valueText}</b>{chevron}
+            </button>
+          ))}
+          {model.items.map((i) => (
+            <button key={i.key} type="button" data-testid="change-row" style={row} onClick={() => onOpen({ query: i.query })}>
+              <span style={{ ...TYPE.support, color: T.ink, flex: 1, minWidth: 0 }}>{i.description}</span>
+              <span style={{ ...TYPE.note, color: T.inkLight }}>{i.tag}</span>
+              <b style={{ ...TYPE.chipValue, color: i.up ? T.redDeep : T.greenDeep }}>{i.valueText}</b>{chevron}
+            </button>
+          ))}
+          {model.oneOff ? (
+            <button type="button" data-testid="change-row" style={row} onClick={() => onOpen({})}>
+              <span style={{ ...TYPE.rowMeta, color: T.inkMid, flex: 1, minWidth: 0 }}>Compras do ciclo</span>
+              <span style={{ ...TYPE.rowMeta, color: T.inkMid }}>{model.oneOff.previous} → <b style={{ fontWeight: 600 }}>{model.oneOff.current}</b> · {model.oneOff.counts}</span>{chevron}{/* tokens-ok: negrito do valor dentro da frase */}
+            </button>
+          ) : null}
+        </>
+      )}
     </section>
   );
 }

@@ -1,14 +1,172 @@
+import { useCallback, useMemo, useRef, useState } from "react";
+import { useNavigate, useParams } from "@tanstack/react-router";
+
+import { cancelScheduledCycleChange, updateCreditCard } from "../../../api/creditCards";
+import { SPACE, T } from "../../tokens.js";
+import { cardTabPath } from "../../routing/cardNav.js";
+import { cardHomeTarget } from "../../routing/cardNav.js";
+import { SkelBlock } from "../../components/Skeleton.jsx";
+import { SectionError } from "../dashboard/SectionError.jsx";
+import { EditCardDialog } from "../cardHub/EditCardDialog.jsx";
+import { NotesDialog } from "../cardHub/NotesDialog.jsx";
+import { ExportPanel } from "../export/ExportPanel.jsx";
+import { cardExportName } from "../export/invoiceExport.js";
+import { filePrefixOf } from "../export/exportRequest.js";
+import { useExportSummary } from "../export/useExportSummary.js";
 import { CommitmentsTab } from "../cardCommitments/CommitmentsTab.jsx";
 import { CardLedgerTab } from "../cardTransactions/CardLedgerTab.jsx";
+import { CardActionsHost } from "./actions/CardActionsHost.jsx";
+import { useCardActions } from "./actions/useCardActions.js";
+import { afterWrite } from "../cards/model/hooks/useUndoNotice.js";
+import { useCards } from "../cards/model/hooks/useCards.js";
+import { useInvoiceHistory } from "../cards/model/hooks/useInvoiceHistory.js";
+import { cardTitle } from "../cards/model/cardLabels.js";
+import { localToday } from "../cards/model/format.js";
+import { focusInvoice } from "../cards/model/payable.js";
+import { isNoScheduledCycleChange } from "../../data/creditCardsAdapter.js";
 import { InvoicesTab } from "./InvoicesTab.jsx";
+import { CardBreadcrumb } from "./CardBreadcrumb.jsx";
+import { CardDetailHeader } from "./CardDetailHeader.jsx";
+import { CardTabs } from "./CardTabs.jsx";
+import { CardTabMenuContext, useCardTabMenuHost } from "./CardTabMenuContext.jsx";
 
 const TABS = { invoices: InvoicesTab, ledger: CardLedgerTab, commitments: CommitmentsTab };
 
 /**
- * Casca de dentro do cartão: as três abas são rotas (`/cards/{id}/invoices/{y}/{m}`, `/transactions`,
- * `/commitments`) e `tab` diz qual está aberta. A moldura e as abas são preenchidas pelos tickets de tela.
+ * N10: a fatura em que se entra no cartão: a vencida mais antiga; sem vencida, a fechada mais antiga; sem fechada, a aberta; senão a
+ * mais recente que existe. `null` = o cartão ainda não tem fatura.
  */
-export function CardDetailPage({ tab, ...props }) {
+export function entryInvoice(invoices) {
+  const focus = focusInvoice(invoices);
+  if (focus) return { year: focus.year, month: focus.month };
+  const latest = [...(invoices ?? [])].sort((a, b) => b.year * 12 + b.month - (a.year * 12 + a.month))[0];
+  return latest ? { year: latest.year, month: latest.month } : null;
+}
+
+const column = { display: "flex", flexDirection: "column", gap: SPACE[16], minWidth: 0 };
+
+function FrameBody(props) {
+  const { cardPublicId, tab, year, month, navigate, isMobile = false, organizationId, onNewItem, onNewCardRefund, onReconcileInvoice, today, cards, history, registerReload, onTabReload } = props;
+  const actions = useCardActions();
+  const cardArchive = actions.cardArchive;
+  const menuHost = useCardTabMenuHost();
+  const [dialog, setDialog] = useState(null);
+  const card = (cards.cards ?? []).find((c) => c.public_id === cardPublicId) ?? null;
+  const archived = Boolean(card?.archived_at);
+  const canReconcile = Boolean(onReconcileInvoice);
+  const reloadCards = cards.reload;
+
+  const goTab = useCallback((next) => {
+    if (next === tab) return;
+    if (next === "invoices") {
+      const target = entryInvoice(history.invoices) ?? (year && month ? { year, month } : null) ?? { year: Number(today.slice(0, 4)), month: Number(today.slice(5, 7)) };
+      navigate({ to: cardTabPath(cardPublicId, "invoices", target) });
+      return;
+    }
+    navigate({ to: cardTabPath(cardPublicId, next) });
+  }, [tab, history.invoices, year, month, today, navigate, cardPublicId]);
+
+  const settings = useMemo(() => ({
+    archived,
+    onEdit: () => setDialog("edit"),
+    onLimit: () => setDialog("limit"),
+    onNotes: () => setDialog("notes"),
+    onExport: () => setDialog("export"),
+    onArchive: () => actions.openArchiveCard({ card }),
+    onUnarchive: () => cardArchive.unarchive(card),
+  }), [archived, actions, card, cardArchive]);
+
+  if (cards.status === "idle" || cards.status === "loading") {
+    return (
+      <div data-testid="card-frame-skeleton" style={column}>
+        <CardDetailHeader loading tab={tab} menu={null} />
+        <SkelBlock height={40} />
+      </div>
+    );
+  }
+  if (cards.status === "error" || !card) {
+    return <SectionError text="Não foi possível carregar este cartão." onRetry={cards.retry} />;
+  }
+
+  const open = history.invoices.find((i) => i.status === "open") ?? null;
+  const exportParams = dialog === "export" ? { organization_id: organizationId, credit_card_id: card.id } : null;
   const Tab = TABS[tab];
-  return <div data-testid="card-detail-page" data-tab={tab}>{Tab ? <Tab {...props} /> : null}</div>;
+  const shared = {
+    card, cards: cards.cards, cardPublicId, organizationId, history, today, year, month, navigate, isMobile, archived, canReconcile,
+    onNewItem, onNewCardRefund, onReconcileInvoice, registerReload, settings, onTabReload,
+    onOpenCommitments: () => navigate({ to: cardTabPath(cardPublicId, "commitments") }),
+  };
+  return (
+    <CardTabMenuContext.Provider value={menuHost.api}>
+      <div data-testid="card-frame" style={{ ...column, gap: SPACE[20] }}>
+        {isMobile ? null : <CardBreadcrumb card={card} onBack={() => navigate(cardHomeTarget(cardPublicId))} />}
+        <CardDetailHeader card={card} archived={archived} currentInvoice={open ? { year: open.year, month: open.month } : null} tab={tab} menu={menuHost.menu}
+          settings={settings} isMobile={isMobile} onOpenSettings={() => setDialog("settings")} onSeeRule={() => setDialog("edit")} />
+        <CardTabs tab={tab} onSelect={goTab} />
+        {Tab ? <Tab {...shared} /> : null}
+      </div>
+      {dialog === "edit" || dialog === "limit" ? (
+        <EditCardDialog key={`${organizationId}:${card.id}`} card={card} organizationId={organizationId} isMobile={isMobile} focusField={dialog === "limit" ? "limit" : undefined}
+          onSave={async (payload) => { const updated = await updateCreditCard(card.id, payload); afterWrite(organizationId, [reloadCards, onTabReload]); return updated; }}
+          onCancelScheduled={async () => {
+            try { await cancelScheduledCycleChange(card.id, organizationId); } catch (error) { if (!isNoScheduledCycleChange(error)) throw error; }
+            afterWrite(organizationId, [reloadCards, onTabReload]);
+          }}
+          deleteCard={{
+            loadCounts: () => actions.cardArchive.loadCounts(card).then((r) => r.counts),
+            onDelete: async () => { const result = await actions.cardArchive.remove(card); if (result?.ok) navigate(cardHomeTarget(cardPublicId)); return result; },
+            onArchiveInstead: () => { setDialog(null); actions.openArchiveCard({ card }); },
+          }}
+          onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog === "notes" ? (
+        <NotesDialog initialNotes={card.notes ?? ""} isMobile={isMobile}
+          onSave={async (notes) => { await updateCreditCard(card.id, { organization_id: organizationId, notes }); afterWrite(organizationId, [reloadCards]); return notes; }}
+          onClose={() => setDialog(null)} />
+      ) : null}
+      {dialog === "export" ? <CardExport card={card} params={exportParams} onClose={() => setDialog(null)} /> : null}
+    </CardTabMenuContext.Provider>
+  );
+}
+
+function CardExport({ card, params, onClose }) {
+  const summary = useExportSummary(params);
+  const name = cardExportName(card);
+  return <ExportPanel title={`${name} · Lançamentos do cartão`} filePrefix={filePrefixOf("cartao", name)} filtersText={[`Cartão: ${cardTitle(card)}`]} filterParams={params} summary={summary.data} summaryError={summary.error} onClose={onClose} />;
+}
+
+/**
+ * A moldura de dentro do cartão (MC.01–MC.10) sem o roteador: quem a monta entrega `cardPublicId`, `tab`, `year`/`month` e `navigate`
+ * (`navigate({ to, search? })`). Carrega cartões (com os arquivados) e o histórico de faturas UMA vez para as três abas, monta o
+ * `CardActionsHost` e o registro do "⋯" (`CardTabMenuContext`). Troca de aba só troca o filho: a moldura continua montada.
+ */
+export function CardDetailFrame({ organizationId, transactionsRefreshToken, onTransactionsInvalidate, deleteTransactions, restore, onReconcileInvoice, onNewCardRefund, onRefund, ...props }) {
+  const today = localToday();
+  const cards = useCards({ organizationId, includeArchived: true });
+  const found = (cards.cards ?? []).find((c) => c.public_id === props.cardPublicId) ?? null;
+  const history = useInvoiceHistory({ organizationId, card: found, months: 12, includeCategorySeries: true, today });
+  const tabReloads = useRef(new Set());
+  const registerReload = useCallback((fn) => { tabReloads.current.add(fn); return () => tabReloads.current.delete(fn); }, []);
+  const onTabReload = useCallback(() => { for (const fn of [...tabReloads.current]) fn(); }, []);
+  const reload = useMemo(() => [history.reload, cards.reload, onTabReload], [history.reload, cards.reload, onTabReload]);
+  return (
+    <CardActionsHost organizationId={organizationId} isMobile={props.isMobile} canReconcile={Boolean(onReconcileInvoice)} reload={reload} onNewRefund={onRefund}
+      deleteTransactions={deleteTransactions} restore={restore} today={today}>
+      <FrameBody {...props} organizationId={organizationId} today={today} cards={cards} history={history} registerReload={registerReload} onTabReload={onTabReload}
+        onReconcileInvoice={onReconcileInvoice} onNewCardRefund={onNewCardRefund} />
+    </CardActionsHost>
+  );
+}
+
+/** O que o roteador monta em `cards/$cardId`: lê a URL (`cardId` é o `public_id`) e entrega a moldura. */
+export function CardDetailPage({ tab, ...props }) {
+  const params = useParams({ strict: false });
+  const navigate = useNavigate();
+  const year = params.year ? Number(params.year) : null;
+  const month = params.month ? Number(params.month) : null;
+  return (
+    <div data-testid="card-detail-page" data-tab={tab} style={{ color: T.ink }}>
+      <CardDetailFrame {...props} tab={tab} cardPublicId={params.cardId} year={year} month={month} navigate={navigate} />
+    </div>
+  );
 }
