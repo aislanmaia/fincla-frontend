@@ -59,4 +59,14 @@ describe("useCards", () => {
     expect(result.current.status).toBe("idle");
     expect(http.calls).toHaveLength(0);
   });
+
+  it("includeArchived leva include_archived=true ao servidor; sem ele o pedido não leva o parâmetro", async () => {
+    http = installHttp([{ match: /^\/credit-cards$/, reply: () => ok(list) }]);
+    const a = renderHook(() => useCards({ organizationId: "o-ia" }));
+    await waitFor(() => expect(a.result.current.status).toBe("ready"));
+    expect(http.calls[0].params.include_archived).toBeUndefined();
+    const b = renderHook(() => useCards({ organizationId: "o-ia", includeArchived: true }));
+    await waitFor(() => expect(b.result.current.status).toBe("ready"));
+    expect(http.calls[1].params.include_archived).toBe(true);
+  });
 });
