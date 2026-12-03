@@ -21,6 +21,7 @@ const SERIES = Array.from({ length: 10 }, (_, i) => seriesRow(i + 1, { year: 202
 const inventory = (rows = SERIES) => () => ok({ data: rows, pagination: { total: rows.length, page: 1, limit: 100 } });
 const NONE_PAID = [hist(9, "open", 900), hist(10, "open", 1164.3), hist(11, "open", 1638.25)];
 const routes = ({ history, series = inventory() } = {}) => [
+  { match: /\/invoices\/current$/, reply: () => ok(null) },
   { match: /\/invoices\/history$/, reply: () => ok({ monthly_data: history ?? [hist(9, "paid", 900, { paid_date: "2026-10-07", paid_account_id: "acc-1" }), hist(10, "paid", 1164.3, { paid_date: "2026-11-07", paid_account_id: "acc-1", reconciled: true }), hist(11, "open", 1638.25)] }) },
   { match: /^\/transactions$/, reply: series },
   { match: /^\/accounts$/, reply: () => ok([{ id: "acc-1", name: "Itaú corrente", currency: "BRL", is_active: true, initial_date: "2026-01-01" }]) },

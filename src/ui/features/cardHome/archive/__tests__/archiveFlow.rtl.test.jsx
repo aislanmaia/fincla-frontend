@@ -27,6 +27,7 @@ function server() {
     { method: "GET", match: /\/credit-cards\/\d+\/counts$/, reply: () => ok({ invoices_count: 14, purchases_count: 212 }) },
     { method: "PATCH", match: /^\/credit-cards\/(\d+)$/, reply: (call) => { const id = Number(call.path.match(/credit-cards\/(\d+)/)[1]); const card = state.cards.find((c) => c.id === id); card.archived_at = call.data.archived ? "2026-12-02T15:00:00Z" : null; state.patches.push({ id, ...call.data }); return ok(card); } },
     { method: "DELETE", match: /^\/credit-cards\/(\d+)$/, reply: (call) => { const id = Number(call.path.match(/credit-cards\/(\d+)/)[1]); state.cards = state.cards.filter((c) => c.id !== id); state.deleted.push(id); return { status: 204, data: null }; } },
+    { match: /\/invoices\/current$/, reply: () => ok(null) },
     { match: /\/invoices\/history$/, reply: () => ok({ monthly_data: [{ year: 2026, month: 10, month_name: "x", total_amount: money(900), status: "paid", due_date: "2026-11-07", is_overdue: false, items_count: 3, invoice_id: 9, paid_date: "2026-11-06" }] }) },
   ] };
 }

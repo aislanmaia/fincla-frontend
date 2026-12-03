@@ -175,12 +175,20 @@ function Surface({ active }) {
  * - `onOpenArchivedCard({ card })`: "Faturas" de um cartão arquivado (a tela abre o cartão em modo só leitura).
  * - `openArchiveCard({ card })` e `openArchivedCards()`: o diálogo "Arquivar {cartão}?" (contagens do servidor e `pendingInvoice` = fatura aberta,
  *   fechada ou vencida, calculada AQUI pelo histórico do cartão, TI.102) e a gaveta "Cartões arquivados" (`include_archived`, §5).
+ * - `routeKey`: identifica a rota da tela (cartão, aba, fatura; NÃO os filtros da URL, que são a própria ação que avisa). Quando muda, o aviso com Desfazer sai (N38).
  * - `today`: data local `YYYY-MM-DD` (nunca `toISOString()`).
  */
-export function CardActionsHost({ organizationId, isMobile = false, canReconcile = false, reload = [], reloadAlerts = [], reloadAccounts = [], onNewRefund, onOpenArchivedCard, onOpenInstallments, onReconcileFile, deleteTransactions, restore, today, children }) {
+export function CardActionsHost({ organizationId, isMobile = false, canReconcile = false, reload = [], reloadAlerts = [], reloadAccounts = [], onNewRefund, onOpenArchivedCard, onOpenInstallments, onReconcileFile, deleteTransactions, restore, today, routeKey = null, children }) {
   const notices = useUndoNotice();
   const [active, setActive] = useState(null);
   const { leave } = notices;
+  // N38: trocar de rota (outra fatura, outra aba, outro cartão em foco) tira o aviso. A 1ª leitura não conta.
+  const lastRoute = useRef(routeKey);
+  useEffect(() => {
+    if (lastRoute.current === routeKey) return;
+    lastRoute.current = routeKey;
+    leave("route-changed");
+  }, [routeKey, leave]);
   const archivedReload = useRef(null);
   const reloadArchived = useCallback(() => archivedReload.current?.(), []);
   const cardArchive = useCardArchive({ organizationId, notices, reload: useMemo(() => [...reload, reloadArchived], [reload, reloadArchived]), reloadAlerts });

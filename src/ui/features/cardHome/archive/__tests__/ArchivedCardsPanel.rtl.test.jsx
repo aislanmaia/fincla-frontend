@@ -17,7 +17,7 @@ beforeEach(() => clearRequestMemory());
 afterEach(() => { cleanup(); http?.uninstall(); });
 
 function mount({ cards = [TRAVEL, LONG], isMobile = false, routes } = {}) {
-  http = installHttp(routes ?? [{ match: /\/credit-cards\/(\d+)\/invoices\/history$/, reply: (call) => ok({ monthly_data: historyFor[Number(call.path.match(/credit-cards\/(\d+)/)[1])] ?? [] }) }]);
+  http = installHttp(routes ?? [{ match: /\/invoices\/current$/, reply: () => ok(null) }, { match: /\/credit-cards\/(\d+)\/invoices\/history$/, reply: (call) => ok({ monthly_data: historyFor[Number(call.path.match(/credit-cards\/(\d+)/)[1])] ?? [] }) }]);
   const onUnarchive = vi.fn(async () => ({ ok: true })); const onOpenCard = vi.fn(); const onClose = vi.fn();
   render(<ArchivedCardsPanel organizationId="o1" cards={cards} today="2026-12-02" isMobile={isMobile} onUnarchive={onUnarchive} onOpenCard={onOpenCard} onClose={onClose} />);
   return { onUnarchive, onOpenCard, onClose };
@@ -54,7 +54,7 @@ describe("ArchivedCardsPanel (TI.104, TI.105, D94)", () => {
   });
 
   it("situação da última fatura em palavras: vencida", async () => {
-    mount({ cards: [TRAVEL], routes: [{ match: /history$/, reply: () => ok({ monthly_data: [row(10, "open", { due_date: "2026-11-17", is_overdue: true, days_overdue: 15 })] }) }] });
+    mount({ cards: [TRAVEL], routes: [{ match: /invoices\/current$/, reply: () => ok(null) }, { match: /history$/, reply: () => ok({ monthly_data: [row(10, "open", { due_date: "2026-11-17", is_overdue: true, days_overdue: 15 })] }) }] });
     expect(await screen.findByText("arquivado em 28/11 · última fatura out/26 · vencida")).toBeInTheDocument();
   });
 
@@ -69,7 +69,7 @@ describe("ArchivedCardsPanel (TI.104, TI.105, D94)", () => {
   });
 
   it("falha ao desarquivar: 'Não foi possível desarquivar o cartão.' e o cartão continua na lista", async () => {
-    http = installHttp([{ match: /history$/, reply: () => ok({ monthly_data: [] }) }]);
+    http = installHttp([{ match: /\/invoices\/current$/, reply: () => ok(null) }, { match: /history$/, reply: () => ok({ monthly_data: [] }) }]);
     const onUnarchive = vi.fn(async () => ({ ok: false }));
     render(<ArchivedCardsPanel organizationId="o1" cards={[TRAVEL]} today="2026-12-02" onUnarchive={onUnarchive} onOpenCard={() => {}} onClose={() => {}} />);
     await userEvent.setup().click(screen.getByRole("button", { name: "Desarquivar" }));

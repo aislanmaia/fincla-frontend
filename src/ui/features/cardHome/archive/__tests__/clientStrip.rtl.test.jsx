@@ -26,7 +26,7 @@ afterEach(() => { cleanup(); http?.uninstall(); });
 
 describe.each([["computador", false], ["celular", true]])("faixa do cliente (R11), %s", (_l, mobile) => {
   it.each(Object.keys(surfaces))("%s mostra a faixa do cliente", async (name) => {
-    http = installHttp([{ match: /history$/, reply: () => ok({ monthly_data: [] }) }]);
+    http = installHttp([{ match: /\/invoices\/current$/, reply: () => ok(null) }, { match: /history$/, reply: () => ok({ monthly_data: [] }) }]);
     render(<ClientViewContext.Provider value={CLIENT_VIEW}>{surfaces[name](mobile)}</ClientViewContext.Provider>);
     expect(await screen.findByTestId("client-account-strip")).toHaveTextContent(/Camila/);
   });

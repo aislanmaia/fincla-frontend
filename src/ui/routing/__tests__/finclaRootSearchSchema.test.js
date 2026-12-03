@@ -10,9 +10,10 @@ describe("finclaRootSearchSchema", () => {
   });
   it("aceita o identificador público do cartão no Hub e descarta IDs inválidos", () => {
     const publicId = "00000000-0000-4000-8000-000000000001";
-    expect(parseFinclaRootSearch({ view: "new", card: ` ${publicId} ` })).toMatchObject({ view: "new", card: publicId });
-    expect(parseFinclaRootSearch({ view: "new", card: "2abc" }).card).toBeUndefined();
-    expect(parseFinclaRootSearch({ view: "new", card: "2" }).card).toBeUndefined();
+    expect(parseFinclaRootSearch({ card: ` ${publicId} ` })).toMatchObject({ card: publicId });
+    expect(parseFinclaRootSearch({ view: "new", card: ` ${publicId} ` }).view).toBeUndefined();
+    expect(parseFinclaRootSearch({ card: "2abc" }).card).toBeUndefined();
+    expect(parseFinclaRootSearch({ card: "2" }).card).toBeUndefined();
   });
   it("aceita new=card (abre o diálogo de novo cartão) e descarta qualquer outro valor", () => {
     expect(parseFinclaRootSearch({ new: "card" }).new).toBe("card");

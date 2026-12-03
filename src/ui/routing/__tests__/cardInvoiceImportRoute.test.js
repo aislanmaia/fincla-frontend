@@ -8,9 +8,9 @@ import {
   cardInvoiceReconciliationPath,
   cardInvoiceUndoPath,
 } from "../cardInvoiceImportRoute.js";
-import { INVOICE_ROUTE_PATTERN } from "../invoiceRoute.js";
 
 const CARD = "4249be0e-db17-4ec8-80d4-2db8e7be52cf";
+const INVOICE_ROUTE_PATTERN = "cards/$cardId/invoices/$year/$month"; // só para provar que a conciliação não engole esta rota
 
 function matchFor(pathname) {
   const rootRoute = createRootRoute();

@@ -29,7 +29,7 @@ const FUTURE = () => ok({ monthly_breakdown: [], by_invoice: [
 const ACCOUNTS = () => ok([{ id: "acc-1", name: "Itaú", currency: "BRL", is_active: true, initial_date: "2026-01-01" }]);
 const base = { future: FUTURE, history: HISTORY, accounts: ACCOUNTS };
 const routes = (o = {}) => { const r = { ...base, ...o }; return [
-  { match: /future-commitments$/, reply: r.future }, { match: /\/invoices\/history$/, reply: r.history }, { match: /^\/accounts$/, reply: r.accounts },
+  { match: /future-commitments$/, reply: r.future }, { match: /\/invoices\/history$/, reply: r.history }, { match: /\/invoices\/current$/, reply: () => ({ status: 200, data: null }) }, { match: /^\/accounts$/, reply: r.accounts },
   { match: /^\/tags\/catalog$/, reply: () => ok({ categories: [] }) }]; };
 let http;
 beforeEach(() => clearRequestMemory());

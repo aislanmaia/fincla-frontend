@@ -24,6 +24,7 @@ function server() {
   return {
     state,
     routes: [
+      { match: /\/invoices\/current$/, reply: () => ok(null) },
       { match: /\/invoices\/history$/, reply: () => ok({ card_id: 12, card_name: "Principal", monthly_data: [
         ...(state.midPaid
           ? [historyRow(10, "open", 1164.3, { due_date: "2026-11-07" }), historyRow(11, "paid", state.nov, { paid_date: "2026-12-07", paid_account_id: "acc-1", due_date: "2026-12-07" })]

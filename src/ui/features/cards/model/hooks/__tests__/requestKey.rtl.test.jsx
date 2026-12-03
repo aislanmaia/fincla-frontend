@@ -208,3 +208,43 @@ describe("useKeyedResource: revisita que perde o acesso, guarda de resposta atra
   });
 });
 });
+
+describe("useKeyedResource: resposta de antes da mutação (B3)", () => {
+  const KEY = () => requestKey("inv", "o1", 1);
+  async function heldThenForgotten(forget) {
+    const old = deferred();
+    const first = renderHook(() => useKeyedResource({ key: KEY(), load: () => old.promise }));
+    await act(async () => {}); // o pedido saiu
+    forget(); // a mutação aconteceu enquanto a resposta velha estava no ar
+    await act(async () => old.resolve("pre-mutacao"));
+    first.unmount();
+    // Quem abre a mesma chave depois NÃO pode receber a resposta de antes pela memória.
+    const fresh = deferred();
+    const second = renderHook(() => useKeyedResource({ key: KEY(), load: () => fresh.promise }));
+    return { second, fresh };
+  }
+
+  it("forgetOrganization com a resposta no ar: ela não volta para a memória", async () => {
+    const { second, fresh } = await heldThenForgotten(() => forgetOrganization("o1"));
+    expect(second.result.current).toMatchObject({ status: "loading", data: null });
+    await act(async () => fresh.resolve("pos-mutacao"));
+    expect(second.result.current).toMatchObject({ status: "ready", data: "pos-mutacao" });
+  });
+
+  it("clearRequestMemory com a resposta no ar: ela não volta para a memória", async () => {
+    const { second } = await heldThenForgotten(() => clearRequestMemory());
+    expect(second.result.current).toMatchObject({ status: "loading", data: null });
+  });
+
+  it("a resposta de OUTRA organização, no ar durante o esquecimento de o1, continua valendo", async () => {
+    const other = deferred();
+    const key = requestKey("inv", "o2", 1);
+    const first = renderHook(() => useKeyedResource({ key, load: () => other.promise }));
+    await act(async () => {});
+    forgetOrganization("o1");
+    await act(async () => other.resolve("o2-ok"));
+    first.unmount();
+    const second = renderHook(() => useKeyedResource({ key, load: () => new Promise(() => {}) }));
+    expect(second.result.current).toMatchObject({ status: "ready", data: "o2-ok" });
+  });
+});

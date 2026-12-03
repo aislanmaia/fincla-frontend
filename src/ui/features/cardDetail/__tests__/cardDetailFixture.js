@@ -67,7 +67,7 @@ export const historyWire = (rows) => ({
 });
 export const histRow = hist;
 
-const entry = (y, m, status, extra = {}) => ({ invoice: { year: y, month: m }, status, installments_amount: money(764.07), recurring_posted_amount: money(0), posted_amount: money(764.07), expected_monthly_amount: money(0), expected_annual_amount: money(0), expected_recurring_amount: money(0), projected_total: money(1201.17), ...extra });
+export const entry = (y, m, status, extra = {}) => ({ invoice: { year: y, month: m }, status, installments_amount: money(764.07), recurring_posted_amount: money(0), posted_amount: money(764.07), expected_monthly_amount: money(0), expected_annual_amount: money(0), expected_recurring_amount: money(0), projected_total: money(1201.17), ...extra });
 export const futureWire = (o = {}) => ({
   monthly_breakdown: [], by_invoice: [entry(2026, 11, "open"), entry(2026, 12, "forecast"), entry(2027, 1, "forecast", { projected_total: money(980) }), entry(2027, 7, "forecast", { installments_amount: money(489.9) })],
   remaining_balance: { complete: true, gross_amount: money(0), linked_refunds_amount: money(0), net_amount: money(0), series: [{ series_id: "s1", remaining_amount: money(6386.69) }] },
@@ -75,11 +75,12 @@ export const futureWire = (o = {}) => ({
 });
 
 /** Rotas do dublê HTTP para a tela. `over` troca/acrescenta rotas pelo `match` textual. */
-export function routesFor({ cards = [cardWire()], invoice = invoiceWire(), history = historyWire(), future = futureWire(), week, budgets = { budgets: [] }, note = { note: null }, extra = [] } = {}) {
+export function routesFor({ cards = [cardWire()], invoice = invoiceWire(), history = historyWire(), current = invoice, future = futureWire(), week, budgets = { budgets: [] }, note = { note: null }, extra = [] } = {}) {
   return [
     ...extra,
     { method: "GET", match: /^\/credit-cards$/, reply: () => ok(cards) },
     { method: "GET", match: /\/invoices\/history$/, reply: () => ok(history) },
+    { method: "GET", match: /\/invoices\/current$/, reply: () => ok(current) },
     { method: "GET", match: /\/future-commitments$/, reply: () => ok(future) },
     { method: "GET", match: /\/invoices\/\d+\/\d+\/note$/, reply: () => ok(note) },
     { method: "GET", match: /\/invoices\/(\d+)\/(\d+)$/, reply: () => ok(invoice) },
