@@ -28,6 +28,10 @@ export const dayText = (value) => { const d = asDate(value); return d ? shortDay
 /** Data da linha: a da COMPRA (nunca o vencimento da parcela). */
 const purchaseDate = (row) => installmentOf(row)?.purchase_date ?? row.date;
 
+// tokens-ok: EX.33 a data tem entrelinha 1.25
+const DATE_LINE_HEIGHT = 1.25;
+// tokens-ok: EX.29 o cabeçalho de colunas tem 30 de altura
+const HEAD_HEIGHT = 30;
 const gridRow = { display: "grid", gridTemplateColumns: LEDGER_COLUMNS, gap: SPACE[10], padding: `0 ${SPACE[12]}px`, alignItems: "center", minWidth: 0 };
 const ROW_PAD = { confortavel: SPACE[16], padrao: SPACE[12], compacto: SPACE[8] };
 
@@ -57,7 +61,7 @@ function Row({ row, cardCurrency, density, selected, onSelect, open, highlighted
       onClick={() => onOpen(row)}
       style={{ ...gridRow, minHeight: DENSITIES[density]?.desktop ?? DENSITIES.padrao.desktop, paddingTop: ROW_PAD[density] ?? ROW_PAD.padrao, paddingBottom: ROW_PAD[density] ?? ROW_PAD.padrao, boxSizing: "border-box", borderBottom: `1px solid ${T.grayLight}`, background: on ? T.blueLight : active ? T.surfaceHov : T.surface, cursor: "pointer" }}>
       <span onClick={(e) => e.stopPropagation()}><RowCheckbox aria-label={`Selecionar ${row.description}`} checked={selected} onChange={() => onSelect(row.id)} /></span>
-      <span style={{ ...TYPE.caption, color: T.inkLight, lineHeight: 1.25, whiteSpace: "nowrap" }}>
+      <span style={{ ...TYPE.caption, color: T.inkLight, lineHeight: DATE_LINE_HEIGHT, whiteSpace: "nowrap" }}>
         <b style={{ ...TYPE.stateTag, display: "block", color: T.ink }}>{dayText(date)}</b>{d ? weekday.format(d) : ""}
       </span>
       <button type="button" aria-label={`Abrir ${row.description}`} onClick={(e) => { e.stopPropagation(); onOpen(row); }} style={{ minWidth: 0, border: "none", background: "none", padding: 0, textAlign: "left", cursor: "pointer", font: "inherit", color: T.ink }}>
@@ -152,7 +156,7 @@ export function CardTransactionsTable({
           <span data-testid="ledger-count" style={{ color: selectionActive ? T.blue : T.ink }}>{headerText}</span>
           {bulk}
         </div>
-        <div aria-hidden="true" style={{ ...gridRow, ...TYPE.tableHead, height: 30, boxSizing: "border-box", color: T.inkLight, background: T.bg, borderBottom: `1px solid ${T.border}` }}>
+        <div aria-hidden="true" style={{ ...gridRow, ...TYPE.tableHead, height: HEAD_HEIGHT, boxSizing: "border-box", color: T.inkLight, background: T.bg, borderBottom: `1px solid ${T.border}` }}>
           <span /><span>Data</span><span>Descrição</span><span>Categoria</span><span>Parcela</span><span>Restam</span><span>Fim previsto</span><span /><span style={{ textAlign: "right" }}>Valor</span><span>Status</span>
         </div>
         {body()}

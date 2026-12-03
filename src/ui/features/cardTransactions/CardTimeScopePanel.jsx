@@ -9,6 +9,8 @@ import { monthName } from "../cards/model/format.js";
 /** `fc_kind` da URL: o recorte por tipo de lançamento, com os nomes que a produção já usa. */
 export const KIND_LABELS = { one_off: "Compras avulsas e estornos", installment: "Parcelas", recurring: "Recorrências", refund: "Estornos" };
 
+// tokens-ok: EX.22 o ✕ do chip é 18×18
+const CLEAR_SIZE = 18;
 const chip = { ...TYPE.chipLabel, display: "inline-flex", alignItems: "center", gap: SPACE[6], height: CONTROL_H.xs, padding: `0 ${SPACE[10]}px`, border: `1px solid ${T.borderHov}`, borderRadius: RADIUS.pill, background: T.surface, color: T.ink, cursor: "pointer", whiteSpace: "nowrap", boxSizing: "border-box" };
 const squareBtn = { ...TYPE.button, width: CONTROL_H.xs, height: CONTROL_H.xs, padding: `0 ${SPACE[8]}px`, border: `1px solid ${T.border}`, borderRadius: RADIUS.control, background: T.surface, color: T.ink, cursor: "pointer", boxSizing: "border-box" };
 const option = { ...TYPE.rowText, display: "block", width: "100%", minHeight: CONTROL_H.lg, padding: `0 ${SPACE[10]}px`, border: "none", borderRadius: RADIUS.option, textAlign: "left", cursor: "pointer", background: "transparent", color: T.ink };
@@ -30,7 +32,7 @@ function NeutralChip({ label, color, onRemove }) {
     <span style={{ ...chip, cursor: "default", padding: `0 ${SPACE[6]}px 0 ${SPACE[10]}px` }}>
       {color ? <span aria-hidden="true" style={{ width: SIZE.swatch, height: SIZE.swatch, borderRadius: RADIUS.swatch, background: color }} /> : null}
       <span>{label}</span>
-      <button type="button" aria-label={`Remover filtro ${label}`} onClick={onRemove} style={{ ...TYPE.chartAxis, width: 18, height: 18, borderRadius: RADIUS.pill, border: "none", background: "transparent", color: T.inkGhost, cursor: "pointer", padding: 0 }}>✕</button>
+      <button type="button" aria-label={`Remover filtro ${label}`} onClick={onRemove} style={{ ...TYPE.chartAxis, width: CLEAR_SIZE, height: CLEAR_SIZE, borderRadius: RADIUS.pill, border: "none", background: "transparent", color: T.inkGhost, cursor: "pointer", padding: 0 }}>✕</button>
     </span>
   );
 }

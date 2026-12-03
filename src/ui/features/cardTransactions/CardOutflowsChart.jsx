@@ -19,7 +19,7 @@ function Bar({ bar, color, withCategory, shown, onPick, onHot }) {
   return (
     <button type="button" data-testid="week-bar" data-week={bar.key} aria-pressed={bar.chosen} aria-label={label} onClick={() => onPick(bar)} onMouseEnter={() => onHot(bar.key)} onMouseLeave={() => onHot(null)} onFocus={() => onHot(bar.key)} onBlur={() => onHot(null)}
       style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", gap: SPACE[4], height: "100%", padding: 0, background: "none", border: "none", cursor: "pointer", opacity: 1 }}>
-      <span style={{ ...TYPE.chipLabel, color: bar.faded ? T.inkGhost : T.ink, visibility: shown ? "visible" : "hidden", textAlign: "center", lineHeight: 1.2 }}>
+      <span style={{ ...TYPE.chipLabel, color: bar.faded ? T.inkGhost : T.ink, visibility: shown ? "visible" : "hidden", textAlign: "center" }}>
         {bar.valueText}
         {bar.ofText ? <span style={{ ...TYPE.chartAxis, display: "block", color: T.inkGhost }}>{bar.ofText}</span> : null}
       </span>

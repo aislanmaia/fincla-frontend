@@ -26,6 +26,11 @@ function Donut({ rows }) {
   );
 }
 
+// tokens-ok: EX.08 a linha da legenda sangra 8 para os lados (margem 0 −8, fundo do hover)
+const LEGEND_BLEED = { width: "calc(100% + 16px)", margin: "0 -8px" };
+// tokens-ok: EX.08 o › tem 14 de corpo e 12 de largura
+const CHEVRON = { fontSize: 14, width: 12 };
+
 /** EX.08–EX.12: uma linha da legenda; botão `aria-pressed` que filtra (ou tira o filtro) da categoria. */
 function LegendRow({ row, onToggle }) {
   const [hover, setHover] = useState(false);
@@ -35,11 +40,11 @@ function LegendRow({ row, onToggle }) {
   const nameStyle = chosen ? { ...TYPE.chipLabel, color: T.ink } : { ...TYPE.note, color: faded || noSpend ? T.inkGhost : T.ink, textDecoration: hover ? "underline" : "none" };
   return (
     <button type="button" aria-pressed={chosen} aria-label={`Filtrar por ${row.name}`} onClick={() => onToggle(row)} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
-      style={{ display: "flex", alignItems: "center", gap: SPACE[8], width: "calc(100% + 16px)", minHeight: 30, margin: "0 -8px", padding: `0 ${SPACE[8]}px`, border: "none", borderRadius: RADIUS.option, boxSizing: "border-box", cursor: "pointer", textAlign: "left", background: chosen ? colorTone(row.color, "tint") : hover ? T.grayLight : "transparent" }}>
+      style={{ display: "flex", alignItems: "center", gap: SPACE[8], ...LEGEND_BLEED, minHeight: 30, padding: `0 ${SPACE[8]}px`, border: "none", borderRadius: RADIUS.option, boxSizing: "border-box", cursor: "pointer", textAlign: "left", background: chosen ? colorTone(row.color, "tint") : hover ? T.grayLight : "transparent" }}>
       <span aria-hidden="true" style={{ width: SIZE.swatch, height: SIZE.swatch, borderRadius: RADIUS.swatch, flex: "none", background: row.color ?? T.categoryNeutral, opacity: faded ? 0.4 : noSpend ? 0.35 : 1 }} />
       <span style={{ ...nameStyle, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.name}</span>
       <span style={{ ...(noSpend ? TYPE.chipLabel : TYPE.stateTag), color: chosen ? T.ink : faded || noSpend ? T.inkGhost : T.ink, whiteSpace: "nowrap" }}>{row.valueText}</span>
-      <span aria-hidden="true" style={{ fontSize: 14, width: 12, color: chosen ? colorTone(row.color, "strong") : T.inkFaint }}>{chosen ? "✕" : "›"}</span>
+      <span aria-hidden="true" style={{ ...CHEVRON, color: chosen ? colorTone(row.color, "strong") : T.inkFaint }}>{chosen ? "✕" : "›"}</span>
     </button>
   );
 }
