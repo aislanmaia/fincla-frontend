@@ -151,3 +151,40 @@ export function invoiceExportFilter({ organizationId, cardId, invoiceId, items, 
   if (max != null) params.value_max = max;
   return { params, blocked: null };
 }
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Extrato (FE-T07): os pedidos do recorte (D52–D55, N31, N34)
+// ---------------------------------------------------------------------------------------------------------------------
+
+/** `fc_kind` da URL como filtro da API. `recurring` e `refund` não têm `commitment_kind`. */
+function kindParams(kind) {
+  if (kind === "one_off" || kind === "installment") return { commitment_kind: kind };
+  if (kind === "refund") return { type: "refund" };
+  if (kind === "recurring") return { recurring: true };
+  return {};
+}
+
+/**
+ * O recorte base do Extrato: o cartão e a fatura (D52). Com texto na busca (N34) a busca ignora a fatura e olha todas, a não
+ * ser que `restrictToInvoice` (atalho de "Mudou", FA.31). `description` só entra com texto.
+ */
+export function ledgerScope({ organizationId, cardId, invoiceId = null, search = "", restrictToInvoice = false, kind = null }) {
+  const text = String(search ?? "").trim();
+  const inInvoice = invoiceId != null && (!text || restrictToInvoice);
+  return {
+    organization_id: organizationId,
+    credit_card_id: cardId,
+    ...(inInvoice ? { invoice_id: invoiceId } : {}),
+    ...(text ? { description: text } : {}),
+    ...kindParams(kind),
+  };
+}
+
+/** Categoria clicada (N35): o id da categoria do catálogo. */
+export const withCategory = (params, categoryId) => (categoryId ? { ...params, category: String(categoryId) } : params);
+
+/** Semana clicada (N35/N31): só compras avulsas dentro das datas dela (as parcelas ficam fora das semanas). */
+export const withWeek = (params, week) => (week ? { ...params, date_start: week.from, date_end: week.to, commitment_kind: "one_off" } : params);
+
+/** Pedido das barras de Saídas por semana (N31): UMA fatura, só compras avulsas, sem o filtro de semana. */
+export const weeksScope = (params) => ({ ...params, commitment_kind: "one_off", include_breakdown: true });
