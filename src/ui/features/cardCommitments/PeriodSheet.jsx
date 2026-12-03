@@ -1,0 +1,86 @@
+import { useState } from "react";
+
+import { AnchoredMenu } from "../../components/AnchoredMenu.jsx";
+import { ChoiceChip } from "../../components/ChoiceChip.jsx";
+import { Btn } from "../../components/primitives.jsx";
+import { RADIUS, SPACE, T } from "../../tokens.js";
+import { TYPE } from "../../typography.js";
+import { addMonths, monthShort } from "../cards/model/format.js";
+import { Strong } from "./CommitmentsCard.jsx";
+
+const PANEL_W = 360; // tokens-ok: painel ancorado do período (T126)
+const PAID = [{ value: "none", label: "Nenhuma" }, { value: 3, label: "3" }, { value: 6, label: "6" }, { value: 12, label: "12" }, { value: "all", label: "Desde o início" }, { value: "pick", label: "Escolher" }];
+const FUTURE = [{ value: 3, label: "3" }, { value: 6, label: "6" }, { value: 12, label: "12" }, { value: 24, label: "24" }, { value: "last", label: "Até a última parcela" }, { value: "pick", label: "Escolher" }];
+const select = { ...TYPE.rowName, minHeight: 36, padding: `0 ${SPACE[8]}px`, border: `1px solid ${T.border}`, borderRadius: RADIUS.control, background: T.surface, color: T.ink }; // tokens-ok: caixa De/Até
+
+const choiceOf = (c) => (c && typeof c === "object" ? "pick" : c);
+
+/** Month + year pair (the wheels of the phone become two selects here). */
+function MonthYear({ name, value, years, onChange }) {
+  return (
+    <span style={{ display: "flex", flexDirection: "column", gap: SPACE[2], flex: 1 }}>
+      <span style={{ ...TYPE.caption, color: T.inkLight }}>{name}</span>
+      <span style={{ display: "flex", gap: SPACE[6] }}>
+        <select aria-label={`${name}, mês`} value={value.month} style={select} onChange={(e) => onChange({ ...value, month: Number(e.target.value) })}>
+          {Array.from({ length: 12 }, (_, i) => <option key={i + 1} value={i + 1}>{monthShort(i + 1)}</option>)}
+        </select>
+        <select aria-label={`${name}, ano`} value={value.year} style={select} onChange={(e) => onChange({ ...value, year: Number(e.target.value) })}>
+          {years.map((y) => <option key={y} value={y}>{y}</option>)}
+        </select>
+      </span>
+    </span>
+  );
+}
+
+/**
+ * CP.39 / CC.60 / T126: o painel "Período" ancorado no chip (computador). Os atalhos valem na hora; "Escolher" abre De/Até e vale
+ * em "Ver N faturas". `paid` e `future` são as escolhas (número, "none"/"all"/"last", ou `{ from, to }`); `first` = a 1ª fatura que
+ * o cartão tem (ou `null` se não sabemos), `current` = o mês corrente. Nunca deixa De antes da 1ª fatura nem Até passar de 24 meses.
+ */
+export function PeriodSheet({ anchorRef, paid, future, first, current, total, onPaid, onFuture, onReset, onClose }) {
+  const [draftPaid, setDraftPaid] = useState(paid && typeof paid === "object" ? paid : { from: first ?? addMonths(current, -5), to: current });
+  const [draftFuture, setDraftFuture] = useState(future && typeof future === "object" ? future : addMonths(current, 12));
+  const [picking, setPicking] = useState({ paid: choiceOf(paid) === "pick", future: choiceOf(future) === "pick" });
+  const firstYear = first?.year ?? current.year - 2;
+  const paidYears = Array.from({ length: current.year - firstYear + 1 }, (_, i) => firstYear + i);
+  const futureLimit = addMonths(current, 24);
+  const futureYears = Array.from({ length: futureLimit.year - current.year + 1 }, (_, i) => current.year + i);
+  const clampFrom = (v) => (first && (v.year * 12 + v.month < first.year * 12 + first.month) ? first : v);
+  const group = (name, options, selected, onPick, key) => (
+    <div role="group" aria-label={name} style={{ display: "flex", flexDirection: "column", gap: SPACE[8] }}>
+      <b style={{ ...TYPE.chipValue, color: T.ink }}>{name}</b>
+      <span style={{ display: "flex", flexWrap: "wrap", gap: SPACE[6] }}>
+        {options.map((o) => (
+          <ChoiceChip key={String(o.value)} label={o.label} selected={(o.value === "pick" ? picking[key] : choiceOf(selected) === o.value && !picking[key])}
+            onClick={() => (o.value === "pick" ? setPicking((p) => ({ ...p, [key]: true })) : (setPicking((p) => ({ ...p, [key]: false })), onPick(o.value)))} />
+        ))}
+      </span>
+    </div>
+  );
+  return (
+    <AnchoredMenu anchorRef={anchorRef} onClose={onClose} width={PANEL_W} role="dialog" aria-label="Período" style={{ background: T.surface, borderRadius: RADIUS.panel, boxShadow: T.panel, padding: SPACE[16], display: "flex", flexDirection: "column", gap: SPACE[12] }}>
+      <b style={{ ...TYPE.sheetTitle, color: T.ink }}>Período</b>
+      {group("Faturas já pagas", PAID, paid, onPaid, "paid")}
+      {picking.paid ? (
+        <>
+          <span style={{ display: "flex", gap: SPACE[8] }}>
+            <MonthYear name="De" value={draftPaid.from} years={paidYears} onChange={(v) => setDraftPaid((d) => ({ ...d, from: clampFrom(v) }))} />
+            <MonthYear name="Até" value={draftPaid.to} years={paidYears} onChange={(v) => setDraftPaid((d) => ({ ...d, to: v }))} />
+          </span>
+          {first ? <span style={{ ...TYPE.note, color: T.inkLight }}>{`Primeira fatura deste cartão: ${monthShort(first.month)}/${first.year}. Antes disso não há o que mostrar.`}</span> : null}
+        </>
+      ) : null}
+      {group("Faturas que vêm", FUTURE, future, onFuture, "future")}
+      {picking.future ? (
+        <>
+          <MonthYear name="Até" value={draftFuture} years={futureYears} onChange={(v) => setDraftFuture(v.year * 12 + v.month > futureLimit.year * 12 + futureLimit.month ? futureLimit : v)} />
+          <span style={{ ...TYPE.note, color: T.inkLight }}>{`De ${monthShort(addMonths(current, 1).month)}/${addMonths(current, 1).year} até `}<Strong>{`${monthShort(draftFuture.month)}/${draftFuture.year}`}</Strong>. No máximo 24 meses à frente.</span>
+        </>
+      ) : null}
+      <span style={{ display: "flex", gap: SPACE[8] }}>
+        <Btn variant="secondary" size="xl" style={{ flex: 1 }} onClick={() => { setPicking({ paid: false, future: false }); onReset(); }}>Voltar ao padrão</Btn>
+        <Btn variant="dark" size="xl" style={{ flex: 1.4 }} onClick={() => { if (picking.paid) onPaid(draftPaid); if (picking.future) onFuture(draftFuture); onClose(); }}>{`Ver ${total} faturas`}</Btn>
+      </span>
+    </AnchoredMenu>
+  );
+}
