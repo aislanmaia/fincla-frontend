@@ -43,16 +43,20 @@ describe("estado vazio · ordem e presença por faixa", () => {
     expect(screen.queryByText("O QUE APARECE AQUI DEPOIS")).toBeNull();
   });
 
-  it("celular: CTA fixo no fim da coluna (sticky, 12 acima da barra: o respiro de 40 do shell é descontado), largura inteira, depois das 3 prévias", () => {
-    render(<CardsEmptyState isMobile onAdd={() => {}} />);
+  it("celular: o CTA NÃO é sticky nem fixed (nunca cobre a 3ª prévia); desce à base só pela margem (12 acima da barra), largura inteira, por último", () => {
+    render(<CardsEmptyState isMobile archivedLabel="Cartões arquivados (2) ›" onAdd={() => {}} onOpenArchived={() => {}} />);
     const wrap = part("cta");
-    expect(wrap.style.position).toBe("sticky");
-    expect(wrap.style.bottom).toBe(px(SPACE[12] - MOBILE_PAD_BOTTOM));
+    expect(["sticky", "fixed", "absolute"]).not.toContain(wrap.style.position);
+    expect(wrap.style.bottom).toBe("");
+    expect(wrap.style.marginTop).toBe("auto"); // conteúdo curto: o CTA desce até a base (o vazio ocupa a altura que sobra)
     expect(wrap.style.marginBottom).toBe(px(SPACE[12] - MOBILE_PAD_BOTTOM));
-    expect(wrap.style.marginTop).toBe("auto"); // com conteúdo curto o CTA desce até a base (o vazio ocupa a altura que sobra)
-    expect(document.querySelector("[data-block=empty]").style.flex).toBe("1 0 auto");
     expect(cta().style.width).toBe("100%");
+    expect(document.querySelector("[data-block=empty]").style.flex).toBe("1 0 auto");
     expect(wrap.parentElement.lastElementChild).toBe(wrap);
+    // depois das 3 prévias e do link dos arquivados, no DOM
+    expect(follows(part("previews"), wrap)).toBe(true);
+    expect(follows(part("archived"), wrap)).toBe(true);
+    expect(follows(part("previews"), part("archived"))).toBe(true);
   });
 
   it("só arquivados (T118, TI.38): o link aparece nas duas faixas, 44 de altura, TYPE.rowText em inkLight", () => {

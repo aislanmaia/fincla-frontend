@@ -8,7 +8,7 @@ import { TYPE } from "../../typography";
 
 export const EMPTY_TITLE = "Você ainda não tem cartões";
 export const EMPTY_TEXT = "Adicione um cartão para ver suas faturas, o que já está comprometido em parcelas e quanto ainda cabe no limite.";
-/** O CTA do celular fica a 12 da barra: o sticky e a margem contam a partir da borda do respiro de baixo do shell. */
+/** O CTA do celular fica a 12 da barra: a margem de baixo avança sobre o respiro de baixo do shell. */
 const BASE_GAP = SPACE[12] - MOBILE_PAD_BOTTOM;
 const GAP_LABEL = 40; // tokens-ok: vão do CTA ao rótulo na prancha (FinalVazio): 18 + 22
 const ART = { w: 240, h: 190 }; // tokens-ok: caixa da ilustração (TI.95)
@@ -83,7 +83,7 @@ function Thumbnail({ label, mobile }) {
 /**
  * Sem nenhum cartão (TI.94–TI.100, prancha FinalVazio). O título "Cartões" é da tela (CardHomePage); aqui: ilustração, "Você ainda não tem cartões",
  * o texto, o CTA "+ Adicionar cartão" e as 3 prévias. Computador: CTA sob o texto e "O QUE APARECE AQUI DEPOIS" antes das prévias.
- * Celular: sem o rótulo e o CTA fixo no fim da coluna (sticky, 12 acima da barra), depois das prévias. Só arquivados (T118): a mesma tela e o link (`archivedLabel`).
+ * Celular: sem o rótulo e o CTA no fim da coluna, depois das prévias e do link dos arquivados (nunca cobre nada: sem sticky/fixed; com pouco conteúdo desce até 12 acima da barra). Só arquivados (T118): a mesma tela e o link (`archivedLabel`).
  * Entrada: cartão desce e gira (700 ms, atraso 150), texto/CTA/prévias sobem (500 ms); reduzir movimento não anima.
  */
 export function CardsEmptyState({ isMobile = false, archivedLabel = null, onAdd, onOpenArchived }) {
@@ -99,7 +99,7 @@ export function CardsEmptyState({ isMobile = false, archivedLabel = null, onAdd,
   );
   const ctaNode = (
     <div data-part="cta" style={isMobile
-      ? { position: "sticky", bottom: BASE_GAP, marginBottom: BASE_GAP, zIndex: 1, width: "100%", marginTop: "auto", ...rise(380) }
+      ? { width: "100%", marginTop: "auto", marginBottom: BASE_GAP, ...rise(380) }
       : { marginTop: SPACE[24], ...rise(380) }}>
       <Btn
         variant="dark" size="cta" full={isMobile} onClick={onAdd} className="fincla-empty-cta"
