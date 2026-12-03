@@ -289,6 +289,17 @@ describe("Geometria do gráfico (CP.37, CP.40, CP.41)", () => {
     expect(pct(stackOf("ago/27"))).toBeCloseTo((238.1 / 1201.17) * 100, 1);
   });
 
+  it("dez/26: a divisão da pilha é proporcional a parcelas 764,07 e assinaturas 437,10 (238,10 + 199,00), pelo flex-grow de cada parte (flex: n 1 0)", async () => {
+    mount();
+    await waitFor(() => expect(bars()).toHaveLength(18));
+    const grow = (el) => Number(el.style.flexGrow);
+    const inst = grow(within(barOf("dez")).getByTestId("bar-installments"));
+    const subs = grow(within(barOf("dez")).getByTestId("bar-subscriptions"));
+    expect(inst).toBe(76407);
+    expect(subs).toBe(43710);
+    expect(inst / subs).toBeCloseTo(764.07 / 437.1, 4);
+  });
+
   it("legenda: quadrados 10×10 em roxo claro (parcelas) e verde-água (assinaturas), as cores das barras futuras", async () => {
     mount();
     await waitFor(() => expect(bars()).toHaveLength(18));

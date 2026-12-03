@@ -74,8 +74,8 @@ export function CommitmentsByInvoiceChart({ bars, currency, todayYear, status, h
                     <span style={{ ...TYPE.chipLabel, minHeight: 18, color: T.ink, whiteSpace: "nowrap" }}>{shown ? (b.partial ? "—" : b.valueText) : null}</span>
                     <span aria-hidden="true" style={{ flex: 1, minHeight: 0, width: "100%", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
                       <span data-testid="bar-stack" style={{ width: "72%", maxWidth: BAR_MAX_W, height: `${b.heightPct ?? 0}%`, minHeight: 2, display: "flex", flexDirection: "column", gap: 2 }}>{/* tokens-ok: gap 2 entre partes (CP.41) */}
-                        {subs > 0 ? <span data-testid="bar-subscriptions" style={{ flex: `${subs} 1 0`, minHeight: 2, background: colors.subscriptions, borderRadius: partsOf(b) === 2 ? "8px 8px 0 0" : RADIUS.barTop }} /> : null}
-                        {(b.installmentsCents ?? 0) > 0 ? <span data-testid="bar-installments" style={{ flex: `${b.installmentsCents} 1 0`, minHeight: 2, background: colors.installments, borderRadius: partsOf(b) === 2 ? "0 0 3px 3px" : RADIUS.barTop }} /> : null}
+                        {subs > 0 ? <span data-testid="bar-subscriptions" style={{ flexGrow: subs, flexShrink: 1, flexBasis: 0, minHeight: 2, background: colors.subscriptions, borderRadius: partsOf(b) === 2 ? "8px 8px 0 0" : RADIUS.barTop }} /> : null}
+                        {(b.installmentsCents ?? 0) > 0 ? <span data-testid="bar-installments" style={{ flexGrow: b.installmentsCents, flexShrink: 1, flexBasis: 0, minHeight: 2, background: colors.installments, borderRadius: partsOf(b) === 2 ? "0 0 3px 3px" : RADIUS.barTop }} /> : null}
                       </span>
                     </span>
                     <span style={{ ...(b.label.includes("·") ? TYPE.axisLabelActive : TYPE.axisLabel), color: shown || b.label.includes("·") ? T.ink : T.inkLight, whiteSpace: "nowrap" }}>{barLabel(b, todayYear)}</span>
