@@ -15,9 +15,14 @@ const TX = {
   installment_info: [{ installment_number: 3, total_installments: 10, due_date: "2026-12-07", amount: money(489.9), purchase_date: "2026-09-05" }],
 };
 const hist = (month, status, total, extra = {}) => ({ year: 2026, month, month_name: "x", total_amount: money(total), status, due_date: `2026-${String(month + 1).padStart(2, "0")}-07`, is_overdue: false, items_count: 3, invoice_id: 70 + month, ...extra });
-const routes = ({ paid = [1, 2], history } = {}) => [
+// O inventário da compra: as 10 parcelas com a fatura REAL de cada uma (GET /transactions do cartão, pela série).
+const seriesRow = (n, invoice, o = {}) => ({ id: 100 + n, description: "Notebook Dell", series_id: "ser-1", value: money(4899), invoice, installment_info: [{ installment_number: n, total_installments: 10, due_date: "2026-12-07", amount: money(489.9), purchase_date: "2026-09-05" }], ...o });
+const SERIES = Array.from({ length: 10 }, (_, i) => seriesRow(i + 1, { year: 2026, month: 9 + i }));
+const inventory = (rows = SERIES) => () => ok({ data: rows, pagination: { total: rows.length, page: 1, limit: 100 } });
+const NONE_PAID = [hist(9, "open", 900), hist(10, "open", 1164.3), hist(11, "open", 1638.25)];
+const routes = ({ history, series = inventory() } = {}) => [
   { match: /\/invoices\/history$/, reply: () => ok({ monthly_data: history ?? [hist(9, "paid", 900, { paid_date: "2026-10-07", paid_account_id: "acc-1" }), hist(10, "paid", 1164.3, { paid_date: "2026-11-07", paid_account_id: "acc-1", reconciled: true }), hist(11, "open", 1638.25)] }) },
-  { match: /future-commitments$/, reply: () => ok({ monthly_breakdown: [], by_invoice: [{ invoice: { year: 2026, month: 11 }, status: "open", projected_total: money(1638.25), installments: [{ transaction_id: 11, series_id: "ser-1", amount: money(489.9), installment_number: 3, total_installments: 10, due_date: "2026-12-07", paid_installment_numbers: paid }] }], remaining_balance: { complete: true, series: [] } }) },
+  { match: /^\/transactions$/, reply: series },
   { match: /^\/accounts$/, reply: () => ok([{ id: "acc-1", name: "Itaú corrente", currency: "BRL", is_active: true, initial_date: "2026-01-01" }]) },
 ];
 let http;
@@ -37,7 +42,7 @@ function mount({ r = routes(), deleteTransactions = vi.fn(async () => ({ trashId
 describe("Excluir a compra: sem fatura paga (JN.16, N36a)", () => {
   it("exclui direto, avisa 'Compra parcelada excluída' e o Desfazer restaura da lixeira", async () => {
     const reload = vi.fn();
-    const { deleteTransactions, restore } = mount({ r: routes({ paid: [] }), reload: [reload] });
+    const { deleteTransactions, restore } = mount({ r: routes({ history: NONE_PAID }), reload: [reload] });
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "excluir" }));
     await waitFor(() => expect(screen.getByTestId("notice")).toHaveTextContent("Compra parcelada excluída"));
@@ -53,14 +58,14 @@ describe("Excluir a compra: sem fatura paga (JN.16, N36a)", () => {
 
   it("falha ao excluir: aviso 'Não foi possível salvar' sem Desfazer e nada recarregado", async () => {
     const reload = vi.fn();
-    mount({ r: routes({ paid: [] }), deleteTransactions: vi.fn(async () => { throw new Error("boom"); }), reload: [reload] });
+    mount({ r: routes({ history: NONE_PAID }), deleteTransactions: vi.fn(async () => { throw new Error("boom"); }), reload: [reload] });
     await userEvent.setup().click(screen.getByRole("button", { name: "excluir" }));
     await waitFor(() => expect(screen.getByTestId("notice")).toHaveTextContent("Não foi possível salvar"));
     expect(reload).not.toHaveBeenCalled();
   });
 
   it("falha ao desfazer: o aviso vira 'Não foi possível salvar'", async () => {
-    mount({ r: routes({ paid: [] }), restore: vi.fn(async () => { throw new Error("boom"); }) });
+    mount({ r: routes({ history: NONE_PAID }), restore: vi.fn(async () => { throw new Error("boom"); }) });
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "excluir" }));
     await waitFor(() => expect(screen.getByTestId("notice")).toHaveTextContent("Compra parcelada excluída"));
@@ -105,3 +110,63 @@ describe("Excluir a compra: com parcela em fatura paga (JN.24, N36a)", () => {
     expect(deleteTransactions).not.toHaveBeenCalled();
   });
 });
+
+describe("Excluir a compra: situação desconhecida pergunta antes, nunca exclui direto (A1)", () => {
+  const asks = async (r) => {
+    const { deleteTransactions } = mount({ r });
+    await userEvent.setup().click(screen.getByRole("button", { name: "excluir" }));
+    expect(await screen.findByRole("dialog", { name: "Excluir Notebook Dell?" })).toBeInTheDocument();
+    expect(screen.queryAllByTestId("paid-effect-line")).toHaveLength(0);
+    expect(deleteTransactions).not.toHaveBeenCalled();
+  };
+  it("inventário incompleto (a série não veio inteira): pergunta", async () => asks(routes({ history: NONE_PAID, series: inventory([SERIES[2]]) })));
+  it("a leitura do inventário falhou: pergunta", async () => asks(routes({ history: NONE_PAID, series: () => ({ status: 500, data: {} }) })));
+  it("parcela de fatura mais antiga que o histórico lido (compra antiga quitada): pergunta", async () => asks(routes({ history: [hist(10, "open", 1164.3), hist(11, "open", 1638.25)] })));
+  it("o inventário sem série (linhas sem series_id): pergunta", async () => asks(routes({ history: NONE_PAID, series: inventory(SERIES.map((r) => ({ ...r, series_id: null }))) })));
+});
+
+describe("Excluir a compra: usa a fatura REAL de cada parcela (A8)", () => {
+  it("parcela 2 movida para dezembro: o efeito vem de setembro (paga) e NÃO de outubro", async () => {
+    const rows = SERIES.map((r) => (r.installment_info[0].installment_number === 2 ? { ...r, invoice: { year: 2026, month: 12 } } : r));
+    mount({ r: routes({ history: [hist(9, "paid", 900, { paid_date: "2026-10-07", paid_account_id: "acc-1" }), hist(10, "open", 1164.3), hist(11, "open", 1638.25), hist(12, "open", 800)], series: inventory(rows) }) });
+    await userEvent.setup().click(screen.getByRole("button", { name: "excluir" }));
+    await screen.findByRole("dialog", { name: "Excluir Notebook Dell?" });
+    expect(screen.getAllByTestId("paid-effect-line").map((el) => el.textContent).join("|")).toContain("A fatura de setembro (paga) passa a somar R$ 410,10.");
+    expect(screen.getAllByTestId("paid-effect-line").map((el) => el.textContent).join("|")).not.toContain("outubro");
+  });
+});
+
+describe("Excluir uma compra à vista (A6)", () => {
+  const AVISTA = { id: 21, description: "Mercado", value: money(120), series_id: null, invoice: { year: 2026, month: 10 }, installment_info: [] };
+  function Cash() {
+    const a = useCardActions();
+    return <><button type="button" onClick={() => a.openDeletePurchase({ card: CARD, transaction: AVISTA })}>excluir-avista</button><output data-testid="notice">{a.notices.notice?.text ?? ""}</output></>;
+  }
+  const cash = (history) => {
+    http = installHttp(routes({ history }));
+    const deleteTransactions = vi.fn(async () => ({ trashIds: [9] }));
+    render(<CardActionsHost organizationId="o1" today="2026-11-27" reload={[]} deleteTransactions={deleteTransactions} restore={vi.fn()}><Cash /></CardActionsHost>);
+    return deleteTransactions;
+  };
+  it("em fatura não paga: exclui direto, com aviso e Desfazer", async () => {
+    const del = cash(NONE_PAID);
+    await userEvent.setup().click(screen.getByRole("button", { name: "excluir-avista" }));
+    await waitFor(() => expect(del).toHaveBeenCalledWith({ ids: [21] }));
+    await waitFor(() => expect(screen.getByTestId("notice")).toHaveTextContent("Lançamento excluído"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+  it("em fatura PAGA: pede confirmação com os efeitos", async () => {
+    const del = cash([hist(10, "paid", 1164.3, { paid_date: "2026-11-07", paid_account_id: "acc-1" }), hist(11, "open", 1638.25)]);
+    await userEvent.setup().click(screen.getByRole("button", { name: "excluir-avista" }));
+    expect(await screen.findByRole("dialog", { name: "Excluir Mercado?" })).toBeInTheDocument();
+    expect(screen.getAllByTestId("paid-effect-line")[0]).toHaveTextContent("A fatura de outubro (paga) passa a somar R$ 1.044,30.");
+    expect(del).not.toHaveBeenCalled();
+  });
+  it("fatura fora do histórico lido: pergunta", async () => {
+    const del = cash([hist(11, "open", 1638.25)]);
+    await userEvent.setup().click(screen.getByRole("button", { name: "excluir-avista" }));
+    expect(await screen.findByRole("dialog", { name: "Excluir Mercado?" })).toBeInTheDocument();
+    expect(del).not.toHaveBeenCalled();
+  });
+});
+

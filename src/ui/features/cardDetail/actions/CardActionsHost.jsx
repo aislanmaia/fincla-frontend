@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { MarkPaidDialog } from "../../invoiceDashboard/PayControls.jsx";
 import { installmentOf } from "../../cardTransactions/ledgerModel.js";
-import { addMonths, toCents } from "../../cards/model/format.js";
+import { toCents } from "../../cards/model/format.js";
+import { listTransactions } from "../../../../api/transactions";
+import { requestKey, useKeyedResource } from "../../cards/model/hooks/requestKey.js";
 import { useAccountsForPayment } from "../../cards/model/hooks/useAccountsForPayment.js";
-import { useFutureCommitments } from "../../cards/model/hooks/useFutureCommitments.js";
 import { useInvoiceHistory } from "../../cards/model/hooks/useInvoiceHistory.js";
 import { useInvoicePayment } from "../../cards/model/hooks/useInvoicePayment.js";
 import { useMoveInstallment } from "../../cards/model/hooks/useMoveInstallment.js";
@@ -20,45 +21,60 @@ import { ACTION_KINDS, CardActionsContext, useCardActions } from "./useCardActio
 const need = (...values) => values.every((value) => value != null);
 
 /**
- * N36a para excluir: as faturas PAGAS que perdem parcelas desta compra. A lista de parcelas pagas vem de
- * `by_invoice[].installments[].paid_installment_numbers`; a fatura de cada uma é a da parcela aberta andando `p − n` meses
- * (cronograma regular). `null` = não dá para saber (leitura falhou): quem chama pergunta antes de excluir.
+ * N36a para excluir: as faturas PAGAS que perdem parcelas desta compra, pela fatura REAL de cada parcela (`inventory`: as linhas da
+ * série lidas do servidor; à vista = a própria linha). `null` = não dá para saber (inventário incompleto, linha sem fatura, fatura mais
+ * antiga que o histórico lido, leitura falhou): quem chama PERGUNTA antes de excluir, nunca exclui direto. `[]` = nenhuma paga.
+ * `window` = menor chave de fatura que o histórico cobre; antes dela não há como dizer se estava paga.
  */
-export function deleteEffects({ transaction, history, byInvoice, accountNames, cardAccountId, currency }) {
+export function deleteEffects({ transaction, inventory, history, window, accountNames, cardAccountId, currency }) {
   const part = installmentOf(transaction);
-  if (!part || !transaction.invoice || !Array.isArray(byInvoice)) return null;
-  let paid = null;
-  for (const entry of byInvoice) {
-    const hit = (entry.installments ?? []).find((i) => transaction.series_id != null && String(i.series_id) === String(transaction.series_id));
-    if (hit && Array.isArray(hit.paid_installment_numbers)) { paid = hit.paid_installment_numbers; break; }
-  }
-  if (!paid) return [];
-  const before = moveBefore({ history, byInvoice });
-  const each = toCents(part.amount);
+  const rows = part ? inventory : [transaction];
+  if (!Array.isArray(rows) || rows.length === 0 || window == null) return null;
+  if (part && rows.length !== part.total_installments) return null;
+  const before = moveBefore({ history, byInvoice: [] });
   const deltas = {};
-  for (const p of paid) {
-    const key = invoiceKey(addMonths(transaction.invoice, p - part.installment_number));
-    if (before[key]?.status === "paid" && each != null) deltas[key] = (deltas[key] ?? 0) - each;
+  for (const row of rows) {
+    const inv = row.invoice;
+    if (!inv || inv.year == null || inv.month == null) return null;
+    const key = invoiceKey(inv);
+    if (key < window) return null;
+    const cents = toCents((installmentOf(row) ?? { amount: row.value }).amount);
+    if (cents == null) return null;
+    if (before[key]?.status === "paid") deltas[key] = (deltas[key] ?? 0) - cents;
   }
   return paidInvoiceEffects({ deltas, before, accountNames, cardAccountId, currency });
 }
 
-/** "Excluir a compra": direto com Desfazer, ou com a confirmação JN.24 quando há parcela em fatura paga. */
+/** As linhas da série da compra parcelada (mesma `series_id`) no cartão: o inventário com a fatura real de cada parcela. */
+function useSeriesInventory({ organizationId, card, transaction, enabled }) {
+  const part = installmentOf(transaction);
+  const seriesId = transaction.series_id ?? null;
+  const on = enabled && Boolean(part) && seriesId != null && Boolean(organizationId);
+  const resource = useKeyedResource({
+    key: on ? requestKey("series-inventory", organizationId, card.id, seriesId) : null,
+    load: () => listTransactions({ organization_id: organizationId, credit_card_id: card.id, description: transaction.description, limit: 100, page: 1, sort_by: "date", sort_order: "asc" }),
+  });
+  const rows = resource.status === "ready" ? (resource.data?.data ?? []).filter((row) => row.series_id != null && String(row.series_id) === String(seriesId)) : null;
+  return { status: on ? resource.status : "ready", rows: on ? rows : null };
+}
+
+/** "Excluir a compra": direto com Desfazer, ou com a confirmação JN.24 quando há parcela em fatura paga OU não dá para saber. */
 function DeleteSurface({ card, transaction }) {
   const ctx = useCardActions();
   const { organizationId, isMobile, today, notices, reload, deleteTransactions, restore, close } = ctx;
   const history = useInvoiceHistory({ organizationId, card, months: 24, today });
-  const commitments = useFutureCommitments({ organizationId, card });
   const accounts = useAccountsForPayment({ organizationId, card, paidDate: null });
+  const inventory = useSeriesInventory({ organizationId, card, transaction, enabled: true });
   const [busy, setBusy] = useState(false);
   const started = useRef(false);
-  const settled = (r) => r.status === "ready" || r.status === "error";
-  const ready = settled(history) && settled(commitments);
+  const settled = (status) => status === "ready" || status === "error";
+  const ready = settled(history.status) && settled(inventory.status);
   const accountNames = useMemo(() => Object.fromEntries((accounts.options ?? []).filter((a) => a.name).map((a) => [a.id, a.name])), [accounts.options]);
   const effects = useMemo(() => {
-    if (!ready || history.status === "error" || commitments.status === "error") return null;
-    return deleteEffects({ transaction, history: history.invoices, byInvoice: commitments.byInvoice, accountNames, cardAccountId: card.account_id ?? null, currency: card.currency });
-  }, [ready, history.status, history.invoices, commitments.status, commitments.byInvoice, transaction, accountNames, card.account_id, card.currency]);
+    if (!ready || history.status !== "ready" || inventory.status !== "ready") return null;
+    const keys = (history.rows ?? []).filter((r) => r.year != null && r.month != null).map((r) => invoiceKey(r)).sort();
+    return deleteEffects({ transaction, inventory: inventory.rows, history: history.invoices, window: keys[0] ?? null, accountNames, cardAccountId: card.account_id ?? null, currency: card.currency });
+  }, [ready, history.status, history.rows, history.invoices, inventory.status, inventory.rows, transaction, accountNames, card.account_id, card.currency]);
 
   const run = useCallback(async () => {
     if (started.current) return;
