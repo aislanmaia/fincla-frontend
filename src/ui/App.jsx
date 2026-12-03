@@ -383,6 +383,11 @@ export default function App() {
     openTxModal();
   }, [txAccountScope, openTxModal, setModalPreConfig]);
 
+  /* O aviso "Estorno lançado" é da tela do cartão que está montada (ela tem o aviso com Desfazer): ela se registra aqui. Sem tela de cartão, ninguém escuta. */
+  const refundListener = useRef(null);
+  const registerRefundListener = useCallback((fn) => { refundListener.current = fn; return () => { if (refundListener.current === fn) refundListener.current = null; }; }, []);
+  const onRefundCreated = useCallback((created) => refundListener.current?.(created), []);
+
   const onNewCardItem = (cartaoId) => {
     const id = String(cartaoId);
     setModalPreConfig((p) => ({
@@ -418,7 +423,7 @@ export default function App() {
   /** O que toda tela de cartão recebe do `App`: a conta, o aviso de lista velha e os atalhos que abrem a Nova transação. */
   const cardScreenProps = {
     isMobile, dataMode, organizationId: account.organizationId, transactionsRefreshToken: transactionsListVersion,
-    onNewItem: onNewCardItem, onNewCardRefund, onRefund: onRefundCardItem, onTransactionsInvalidate: bumpTransactionsList,
+    onNewItem: onNewCardItem, onNewCardRefund, onRefund: onRefundCardItem, registerRefundListener, onTransactionsInvalidate: bumpTransactionsList,
     // Conciliar fatura reescreve os livros da organização: só o dono e o consultor dela operam (a API recusa os demais).
     onReconcileInvoice: canReconcile(account.role) ? (cardPublicId) => navigate({ to: cardInvoiceReconciliationPath(cardPublicId) }) : null,
   };
@@ -748,7 +753,7 @@ export default function App() {
           />
         ) : null}
       </div>
-      <NovaTransacaoModal key={scopeKey} open={txModalOpen} onClose={closeTxModal} onTransactionSaved={bumpTransactionsList} novaRecorrencia={novaRecorrenciaModal} preConfig={modalPreConfig} isMobile={isMobile} organizationId={account.organizationId} dataMode={dataMode} />
+      <NovaTransacaoModal key={scopeKey} open={txModalOpen} onClose={closeTxModal} onTransactionSaved={bumpTransactionsList} onRefundCreated={onRefundCreated} novaRecorrencia={novaRecorrenciaModal} preConfig={modalPreConfig} isMobile={isMobile} organizationId={account.organizationId} dataMode={dataMode} />
     </div>
     </div>
     </MobileChromeContext.Provider>

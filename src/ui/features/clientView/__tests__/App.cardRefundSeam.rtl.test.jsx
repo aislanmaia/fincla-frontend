@@ -82,3 +82,38 @@ describe("Tela inicial de Cartões → painel da compra → Lançar estorno, pel
     expect(seen.modal.preConfig).toMatchObject({ isEstorno: true, refundOfTransactionId: 906, cartaoId: PUB });
   });
 });
+
+describe("Estorno lançado: aviso com Desfazer (T161, BUG-09)", () => {
+  const deletes = () => server.requests.filter((r) => r.method === "DELETE").map((r) => r.url);
+
+  it("depois de lançar o estorno de uma compra, a tela do cartão avisa 'Estorno lançado' e o Desfazer apaga o estorno criado", async () => {
+    const { panel } = await openPanelOf("Mercado");
+    fireEvent.click(within(panel).getByRole("button", { name: /Lançar estorno/ }));
+    await waitFor(() => expect(seen.modal?.open).toBe(true));
+    await act(async () => { await seen.modal.onRefundCreated({ id: 4321 }); });
+    expect(await screen.findByText("Estorno lançado")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(deletes()).toEqual(["/transactions/4321"]));
+    await waitFor(() => expect(screen.queryByText("Estorno lançado")).toBeNull());
+  });
+
+  it("pelo ⋯ da aba (sem compra ligada) o aviso também sai", async () => {
+    await openApp(`/cards/${PUB}/invoices/2026/11`);
+    const more = await screen.findByRole("button", { name: "Mais ações: Faturas" }, { timeout: 4000 });
+    await waitFor(() => expect(more.disabled).toBe(false), { timeout: 4000 });
+    fireEvent.click(more);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Lançar estorno" }));
+    await waitFor(() => expect(seen.modal?.open).toBe(true));
+    await act(async () => { await seen.modal.onRefundCreated({ id: 55 }); });
+    expect(await screen.findByText("Estorno lançado")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Desfazer" })).toBeTruthy();
+  });
+
+  it("sem id no que o servidor devolveu, não há o que desfazer: sem aviso inventado", async () => {
+    const { panel } = await openPanelOf("Mercado");
+    fireEvent.click(within(panel).getByRole("button", { name: /Lançar estorno/ }));
+    await waitFor(() => expect(seen.modal?.open).toBe(true));
+    await act(async () => { await seen.modal.onRefundCreated({}); });
+    expect(screen.queryByText("Estorno lançado")).toBeNull();
+  });
+});

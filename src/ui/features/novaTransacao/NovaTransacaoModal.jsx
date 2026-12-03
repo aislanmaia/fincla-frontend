@@ -208,6 +208,8 @@ export const NovaTransacaoModal = ({
   open,
   onClose,
   onTransactionSaved,
+  /** Estorno recém-criado (a resposta do servidor, com `id`): quem quiser avisar com Desfazer escuta aqui. */
+  onRefundCreated,
   novaRecorrencia = false,
   preConfig = null,
   isMobile = false,
@@ -2234,6 +2236,7 @@ export const NovaTransacaoModal = ({
       // falhou. Fica fora do `try` porque um erro pode acontecer antes dele.
       let attemptedCreatePayload = null;
       let attemptedPaidAtYmd = null;
+      let createdRefund = null;
       try {
         if (method === "credito") {
           const idNum = Number(cardId);
@@ -2341,7 +2344,8 @@ export const NovaTransacaoModal = ({
           attemptedCreatePayload = createPayload;
           attemptedPaidAtYmd = txDateYmd;
           notePaidAtAttempt(txDateYmd, createPayload);
-          await createTransactionForUi(createPayload);
+          const created = await createTransactionForUi(createPayload);
+          if (isRefund) createdRefund = created ?? null;
           // Sucesso: esta tentativa acabou e qualquer outra que tenha falhado
           // nesta sessão foi abandonada junto — soltar as chaves delas evita
           // que um lançamento igual, reentrado dentro do TTL, volte como
@@ -2413,6 +2417,7 @@ export const NovaTransacaoModal = ({
         // rejection em vez de cair neste catch. `await` num valor não-promise
         // é um no-op, então não muda o comportamento atual.
         await onTransactionSaved?.();
+        if (createdRefund) await onRefundCreated?.(createdRefund);
       } catch (err) {
         // eslint-disable-next-line no-console
         console.error(
