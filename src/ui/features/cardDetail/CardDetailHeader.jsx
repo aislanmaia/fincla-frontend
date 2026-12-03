@@ -26,7 +26,7 @@ export function CardDetailHeader({ card, archived, currentInvoice, tab, menu, se
   const mine = menu && menu.tab === tab ? menu : null;
   return (
     <header style={{ display: "flex", alignItems: "baseline", gap: SPACE[16], flexWrap: "wrap" }}>
-      <h1 style={{ ...TYPE.largeTitle, margin: 0, color: T.ink }}>{cardTitle(card)}</h1>
+      <h1 style={{ ...TYPE.emptyTitle, margin: 0, color: T.ink }}>{cardTitle(card)}</h1>
       {archived ? <span style={{ ...TYPE.stateTag, color: T.inkMid, background: T.grayLight, padding: "3px 10px", borderRadius: 999 }}>Arquivado</span> : null}{/* tokens-ok: etiqueta "Arquivado" (api#590) */}
       <p style={{ ...TYPE.rowText, color: T.inkLight, margin: 0, flex: 1, minWidth: 0 }}>
         {line.text}
