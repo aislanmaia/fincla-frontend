@@ -1,7 +1,8 @@
 import { useState } from "react";
 
 import { Btn } from "../../components/primitives.jsx";
-import { RADIUS, SPACE, T } from "../../tokens.js";
+import { ListRow, RowGroup } from "../../components/RowGroup.jsx";
+import { RADIUS, SPACE, T, TOUCH_TARGET } from "../../tokens.js";
 import { TYPE } from "../../typography.js";
 import { SectionError } from "../dashboard/SectionError.jsx";
 import { BADGE_PAD, Skel, Strong } from "./CommitmentsCard.jsx";
@@ -74,6 +75,22 @@ export function alertView(alert, currency) {
   return null;
 }
 
+/** Pure (CC.14–CC.19): the one-line detail under the name of an alert row on the phone. `null` = not enough data. */
+export function alertDetail(alert, currency) {
+  const money = (v) => fmtCents(toCents(v), currency);
+  const item = alert.item;
+  if (!alertView(alert, currency)) return null;
+  if (alert.type === "price_increase") {
+    const prev = alert.previous_amount ?? item?.previous_amount;
+    const at = item?.changed_in_invoice ?? alert.invoices?.[0];
+    return `${money(prev)} → ${money(alert.amount)} em ${monthShort(at.month)}`;
+  }
+  if (alert.type === "new") return `${money(alert.amount)} em ${joinNames([...(item.history ?? []).slice(0, 3)].reverse().map((h) => monthShort(h.invoice.month)))}`;
+  if (alert.type === "renews_soon") return `${money(alert.amount)} em ${ddmm(item.next_charge.date)}`;
+  if (alert.type === "low_usage") return `${money(alert.amount)}/mês · libera ${fmtCents(toCents(alert.yearly_impact) ?? toCents(item?.yearly_amount), currency)}/ano`;
+  return `última ${money(alert.amount)} em ${monthShort(item.history[0].invoice.month)} · faltou em ${joinNames(alert.invoices.map((i) => monthShort(i.month)))}`;
+}
+
 const PILL = {
   amber: { background: T.amberLight, color: T.amberInk },
   blue: { background: T.blueLight, color: T.blueDeep },
@@ -121,5 +138,31 @@ export function RecurringAlerts({ resource, currency, pending, onAck, onDismiss,
         <button type="button" onClick={() => setAll(true)} style={{ ...TYPE.link, color: T.blue, background: "none", border: "none", padding: 0, minHeight: 36, alignSelf: "flex-start", cursor: "pointer" }}>{`Ver todos (${list.length})`}</button>
       ) : null}
     </section>
+  );
+}
+
+/**
+ * CC.11–CC.22: "Merece atenção" no celular: um grupo de linhas (N55), no máximo 5 ("Ver todos (N)" mostra o resto e some). Tocar na linha
+ * abre o detalhe (`onOpen(alert, event)`); as ações vivem nas folhas, não na linha.
+ */
+export function RecurringAlertsList({ resource, currency, onOpen }) {
+  const [all, setAll] = useState(false);
+  if (resource.status === "error") return <div data-testid="attention-section"><SectionError text="Não foi possível carregar os avisos." onRetry={resource.retry} /></div>;
+  if (resource.status !== "ready") return <div data-testid="attention-section"><Skel height={96} /></div>;
+  const list = sortAlerts(resource.alerts).map((a) => ({ alert: a, view: alertView(a, currency) })).filter((x) => x.view);
+  if (list.length === 0) return null;
+  const shown = all ? list : list.slice(0, MAX_VISIBLE);
+  return (
+    <div data-testid="attention-section">
+      <RowGroup title={`Merece atenção · ${list.length}`}>
+        {shown.map(({ alert, view }) => (
+          <ListRow key={alert.id} name={alert.item?.cadence === "annual" ? `${alert.name} · anual` : alert.name} meta={alertDetail(alert, currency)} chevron
+            value={<span style={{ ...TYPE.verdict, ...PILL[view.tone], padding: BADGE_PAD, borderRadius: RADIUS.pill, whiteSpace: "nowrap" }}>{view.pill}</span>} onPress={(event) => onOpen(alert, event)} />
+        ))}
+        {!all && list.length > MAX_VISIBLE ? (
+          <button type="button" onClick={() => setAll(true)} style={{ ...TYPE.link, display: "block", width: "100%", minHeight: TOUCH_TARGET, padding: `0 ${SPACE[14]}px`, textAlign: "left", color: T.blue, background: "none", border: "none", borderTop: `1px solid ${T.grayLight}`, cursor: "pointer" }}>{`Ver todos (${list.length})`}</button>
+        ) : null}
+      </RowGroup>
+    </div>
   );
 }

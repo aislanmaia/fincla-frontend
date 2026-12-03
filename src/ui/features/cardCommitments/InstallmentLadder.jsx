@@ -1,10 +1,13 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
+import { AnchoredMenu } from "../../components/AnchoredMenu.jsx";
+import { MenuItem } from "../../components/MenuSection.jsx";
+import { ListRow as PhoneRow, RowGroup } from "../../components/RowGroup.jsx";
 import { CategoryPill } from "../../components/CategoryPill.jsx";
 import { SegmentedControl } from "../../components/SegmentedControl.jsx";
 import { Btn } from "../../components/primitives.jsx";
-import { BAR_H, CONTROL_H, RADIUS, SPACE, T, colorTone } from "../../tokens.js";
-import { TYPE } from "../../typography.js";
+import { BAR_H, CARD_PAD, CONTROL_H, RADIUS, SPACE, T, TOUCH_TARGET, colorTone } from "../../tokens.js";
+import { MONEY_SIZES, TYPE } from "../../typography.js";
 import { SectionError } from "../dashboard/SectionError.jsx";
 import { Skel, Strong } from "./CommitmentsCard.jsx";
 import { RowMenu } from "./RecurringChargesTable.jsx";
@@ -62,7 +65,8 @@ export function ladderColumns(byInvoice) {
 }
 
 const dayMonth = (ymd) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(ymd ?? ""); return m ? `${Number(m[3])} ${monthShort(Number(m[2]))}.` : null; };
-const SORTS = { value: (a, b) => (b.amountCents ?? 0) - (a.amountCents ?? 0), progress: (a, b) => b.n / b.total - a.n / a.total, remaining: (a, b) => (b.remainingCents ?? -1) - (a.remainingCents ?? -1) };
+const endsAt = (s) => (s.lastInvoice ? s.lastInvoice.year * 12 + s.lastInvoice.month : Infinity);
+const SORTS = { ends: (a, b) => endsAt(a) - endsAt(b), value: (a, b) => (b.amountCents ?? 0) - (a.amountCents ?? 0), progress: (a, b) => b.n / b.total - a.n / a.total, remaining: (a, b) => (b.remainingCents ?? -1) - (a.remainingCents ?? -1) };
 
 /** Pure: busca, ordem e agrupamento da lista (produção: Agrupar por Compra/Categoria/Mês; Ordenar por Valor/Progresso/Restante). */
 export function listView(series, { search, sortBy, groupBy, currency }) {
@@ -211,5 +215,79 @@ export function InstallmentsSection({ future, series, columns, currency, today, 
         </>
       )}
     </section>
+  );
+}
+
+// ---- celular (CC.49–CC.59)
+
+const SEARCH_W = "calc(100% - 28px)"; // tokens-ok: largura da busca dentro do grupo (pad 14)
+const ymd = (v) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(v ?? ""); return m ? `${m[3]}/${m[2]}/${m[1].slice(2)}` : null; };
+const SORT_OPTIONS = [{ value: "ends", label: "termina antes" }, { value: "value", label: "valor" }, { value: "progress", label: "progresso" }, { value: "remaining", label: "restante" }];
+
+/** CC.49: "Por mês" (a parcela da fatura aberta) e "Falta pagar" (as parcelas depois dela, N8); ausência é "—", nunca zero. */
+export function MobileInstallmentNumbers({ openCents, fallCents, currency }) {
+  return (
+    <div data-testid="installment-numbers" style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.card, padding: `${SPACE[12]}px ${SPACE[14]}px`, display: "flex", justifyContent: "space-between", gap: SPACE[12] }}>
+      <span style={{ display: "flex", flexDirection: "column", gap: SPACE[2] }}><span style={{ ...TYPE.note, color: T.inkLight }}>Por mês</span><b style={{ ...MONEY_SIZES.figure, color: T.ink }}>{fmtCents(openCents, currency)}</b></span>
+      <span style={{ display: "flex", flexDirection: "column", gap: SPACE[2], alignItems: "flex-end" }}><span style={{ ...TYPE.note, color: T.inkLight }}>Falta pagar</span><b style={{ ...MONEY_SIZES.figure, color: T.ink }}>{fmtCents(fallCents, currency)}</b></span>
+    </div>
+  );
+}
+
+function SortControl({ value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const anchor = useRef(null);
+  const current = SORT_OPTIONS.find((o) => o.value === value) ?? SORT_OPTIONS[0];
+  return (
+    <>
+      <button ref={anchor} type="button" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}
+        style={{ ...TYPE.rowMeta, minWidth: TOUCH_TARGET, minHeight: TOUCH_TARGET, margin: `${-SPACE[12]}px 0`, padding: 0, color: T.inkGhost, background: "none", border: "none", cursor: "pointer", whiteSpace: "nowrap" }}>{`${current.label} ▾`}</button>
+      {open ? (
+        <AnchoredMenu anchorRef={anchor} onClose={() => setOpen(false)} width={200} aria-label="Ordenar parcelas" style={{ background: T.surface, borderRadius: RADIUS.panel, boxShadow: T.panel, padding: SPACE[4] }}>
+          {SORT_OPTIONS.map((o) => <MenuItem key={o.value} label={o.label.charAt(0).toUpperCase() + o.label.slice(1)} onSelect={() => { setOpen(false); onChange(o.value); }} />)}
+        </AnchoredMenu>
+      ) : null}
+    </>
+  );
+}
+
+/**
+ * CC.50–CC.59: "Parcelas neste cartão · N" no celular. Uma linha por compra, na ordem do controle ("termina antes" primeiro): nome,
+ * "compra dd/mm/aa · k/n · termina mmm/aa", barra k/n, valor por fatura e "falta R$ …"; toque abre a compra (`onOpenPurchase`). Busca só com
+ * mais de 8 parcelas. Mesmos modelos do computador (`installmentSeries`, `listView`).
+ */
+export function MobileInstallmentsList({ future, series, currency, onOpenPurchase }) {
+  const [sortBy, setSortBy] = useState("ends");
+  const [search, setSearch] = useState("");
+  const groups = useMemo(() => listView(series, { search, sortBy, groupBy: "purchase", currency }), [series, search, sortBy, currency]);
+  if (future.status === "error" || (future.status === "ready" && future.byInvoice == null)) return <div data-testid="installments-section"><SectionError text="Não foi possível carregar as parcelas." onRetry={future.retry} /></div>;
+  if (future.status !== "ready") return <div data-testid="installments-section" style={{ padding: CARD_PAD.mobile }}><Skel height={120} /></div>;
+  if (series.length === 0) return null;
+  return (
+    <div data-testid="installments-section" style={{ display: "flex", flexDirection: "column", gap: SPACE[8] }}>
+      <RowGroup title={`Parcelas neste cartão · ${series.length}`} aside={<SortControl value={sortBy} onChange={setSortBy} />}>
+        {series.length > 8 ? (
+          <input type="search" aria-label="Buscar parcela, categoria ou valor" placeholder="Buscar parcela, categoria ou valor…" value={search} onChange={(e) => setSearch(e.target.value)}
+            style={{ ...TYPE.support, display: "block", boxSizing: "border-box", width: SEARCH_W, minHeight: TOUCH_TARGET, margin: `0 ${SPACE[14]}px ${SPACE[6]}px`, padding: `0 ${SPACE[12]}px`, border: `1px solid ${T.border}`, borderRadius: RADIUS.control, background: T.surface, color: T.ink }} />
+        ) : null}
+        {groups[0].rows.map((s) => {
+          const falta = s.n < s.total ? `falta ${fmtCents(s.remainingCents, currency)}` : null;
+          return (
+            <PhoneRow key={s.key} name={s.description} progress={s.n / s.total} chevron onPress={(event) => onOpenPurchase(s, event)}
+              meta={`${ymd(s.purchaseDate) ? `compra ${ymd(s.purchaseDate)} · ` : ""}${s.n}/${s.total}${s.lastInvoice ? ` · termina ${shortMonthYear(s.lastInvoice)}` : ""}`}
+              value={<span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: SPACE[2] }}><span style={{ ...MONEY_SIZES.row, color: T.ink }}>{fmtCents(s.amountCents, currency)}</span>{falta ? <span style={{ ...TYPE.note, color: T.inkLight }}>{falta}</span> : null}</span>} />
+          );
+        })}
+      </RowGroup>
+    </div>
+  );
+}
+
+/** CC.57–CC.58: "Quando alivia": a fatura que fica mais leve, "termina {compra} ({N}/{N})" e "−R$ …" (o valor da última parcela). */
+export function MobileReliefGroup({ rows }) {
+  return (
+    <RowGroup title="Quando alivia">
+      {rows.map((r) => <PhoneRow key={r.key} name={r.title} meta={r.detail} value={<span style={{ ...MONEY_SIZES.row, color: T.greenDeep }}>{r.valueText}</span>} />)}
+    </RowGroup>
   );
 }
