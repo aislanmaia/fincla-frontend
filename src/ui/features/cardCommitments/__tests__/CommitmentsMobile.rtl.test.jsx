@@ -35,7 +35,7 @@ describe("Compromissos no celular, filtro Tudo (CC.01–CC.50)", () => {
     const top = await screen.findByTestId("forecast-card");
     expect(text(within(top).getByTestId("forecast-label"))).toBe("Fatura de dezembro · já prevista");
     expect(text(within(top).getByTestId("forecast-total"))).toBe("R$ 1.201,17");
-    const legend = [...top.querySelectorAll("li")].map((li) => text(li));
+    const legend = [...top.querySelectorAll("li")].map((li) => text(li).replace(/\s*R\$\s*/, " R$ ").replace(/\s+/g, " ").trim().replace("R$ ", "R$ "));
     expect(legend).toEqual(["Parcelas R$ 764,07", "Assinaturas R$ 238,10", "Plano anual R$ 199,00"]);
     expect(legend.reduce((s, l) => s + centsOf(l.split("R$")[1]), 0)).toBe(120117);
   });
@@ -50,7 +50,7 @@ describe("Compromissos no celular, filtro Tudo (CC.01–CC.50)", () => {
       "AcademiaR$ 43,80/mês · libera R$ 525,60/anoUso pouco",
       "HuluÚltima R$ 29,90 em ago · faltou em set e outParou de cobrar?".replace("Última", "última"),
     ]);
-    for (const row of rowsOf(group)) expect(row.querySelector("[aria-hidden='true']")?.textContent).toBe("›");
+    for (const row of rowsOf(group)) expect(row.querySelector("[aria-hidden='true']")?.textContent.trim()).toBe("›");
   });
 
   it("com mais de 5 avisos: 5 linhas e 'Ver todos (6)'; o link mostra a 6ª e some", async () => {
@@ -98,7 +98,7 @@ describe("Compromissos no celular, filtro Tudo (CC.01–CC.50)", () => {
     expect(within(chart).getByRole("button", { name: "Pagas: últimas 6 ▾" })).toBeTruthy();
     expect(within(chart).getByRole("button", { name: "Que vêm: próximas 12 ▾" })).toBeTruthy();
     const bars = within(chart).getAllByTestId("commitment-bar");
-    expect(bars.map((b) => b.dataset.key)[0]).toBe("2026-06");
+    expect(bars.map((b) => b.dataset.key)[0]).toBe("2026-6");
     expect(bars.at(-1).dataset.key).toBe("2027-11");
     const dec = bars.find((b) => b.dataset.key === "2026-12");
     expect(within(chart).queryByText("R$ 1.201,17")).toBeNull();

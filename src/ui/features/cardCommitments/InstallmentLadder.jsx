@@ -2,7 +2,7 @@ import { useMemo, useRef, useState } from "react";
 
 import { AnchoredMenu } from "../../components/AnchoredMenu.jsx";
 import { MenuItem } from "../../components/MenuSection.jsx";
-import { ListRow, RowGroup } from "../../components/RowGroup.jsx";
+import { ListRow as PhoneRow, RowGroup } from "../../components/RowGroup.jsx";
 import { CategoryPill } from "../../components/CategoryPill.jsx";
 import { SegmentedControl } from "../../components/SegmentedControl.jsx";
 import { Btn } from "../../components/primitives.jsx";
@@ -272,7 +272,7 @@ export function MobileInstallmentsList({ future, series, currency, onOpenPurchas
         {groups[0].rows.map((s) => {
           const falta = s.n < s.total ? `falta ${fmtCents(s.remainingCents, currency)}` : null;
           return (
-            <ListRow key={s.key} name={s.description} progress={s.n / s.total} chevron onPress={(event) => onOpenPurchase(s, event)}
+            <PhoneRow key={s.key} name={s.description} progress={s.n / s.total} chevron onPress={(event) => onOpenPurchase(s, event)}
               meta={`${ymd(s.purchaseDate) ? `compra ${ymd(s.purchaseDate)} · ` : ""}${s.n}/${s.total}${s.lastInvoice ? ` · termina ${shortMonthYear(s.lastInvoice)}` : ""}`}
               value={<span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: SPACE[2] }}><span style={{ ...MONEY_SIZES.row, color: T.ink }}>{fmtCents(s.amountCents, currency)}</span>{falta ? <span style={{ ...TYPE.note, color: T.inkLight }}>{falta}</span> : null}</span>} />
           );
@@ -286,7 +286,7 @@ export function MobileInstallmentsList({ future, series, currency, onOpenPurchas
 export function MobileReliefGroup({ rows }) {
   return (
     <RowGroup title="Quando alivia">
-      {rows.map((r) => <ListRow key={r.key} name={r.title} meta={r.detail} chevron value={<span style={{ ...MONEY_SIZES.row, color: T.greenDeep }}>{r.valueText}</span>} />)}
+      {rows.map((r) => <PhoneRow key={r.key} name={r.title} meta={r.detail} chevron value={<span style={{ ...MONEY_SIZES.row, color: T.greenDeep }}>{r.valueText}</span>} />)}
     </RowGroup>
   );
 }
