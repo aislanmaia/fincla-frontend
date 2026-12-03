@@ -5,8 +5,9 @@ import { getCategoryCatalog } from "../../../../api/tags";
 import { BottomSheet } from "../../../components/BottomSheet.jsx";
 import { InstallmentTicks } from "../../../components/InstallmentTicks.jsx";
 import { Btn, Select } from "../../../components/primitives.jsx";
+import { SkelBlock } from "../../../components/Skeleton.jsx";
 import { SideDrawer } from "../../../components/SideDrawer.jsx";
-import { pickCategoryTagFromApiTransaction } from "../../../data/transactionsAdapter.js";
+import { pickCategoryTagFromApiTransaction, pickDetailTagMetaMapFromApiTransaction } from "../../../data/transactionsAdapter.js";
 import { CONTROL_H, RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../../../tokens.js";
 import { TYPE } from "../../../typography.js";
 import { cardShortName } from "../../cards/model/cardLabels.js";
@@ -27,6 +28,9 @@ const monthYear = (ymd) => {
  * (`by_invoice[].installments[]` + `remaining_balance`). Lista de pagas ausente = desconhecido (`paidNumbers: null`): a faixa fica
  * neutra e o resumo não afirma quantas estão pagas. Saldo restante incompleto = "—", nunca zero.
  */
+/** Mesma regra do formulário de lançamento (`mergeTransactionTagIds`): categoria primeiro, depois as etiquetas de detalhe, sem repetir. */
+const mergeTagIds = (categoryId, detailIds) => [...new Set([String(categoryId), ...detailIds.map(String)])];
+
 export function purchaseSeriesView({ transaction, byInvoice, remainingBalance }) {
   const part = transaction?.installment_info?.[0] ?? null;
   const seriesId = transaction?.series_id ?? null;
@@ -82,17 +86,22 @@ export function PurchasePanel({ card, transaction, organizationId, isMobile = fa
   const count = view.total ?? 0;
   const subtitle = `${totalCents == null ? "" : `${fmtCents(totalCents, currency)} em `}${count}× de ${fmtCents(eachCents, currency)}`;
   const paidCount = view.paidNumbers ? view.paidNumbers.length : null;
-  const summary = [
-    `${view.n}/${view.total}`,
-    paidCount == null ? null : `${paidCount} ${paidCount === 1 ? "paga" : "pagas"}`,
-    view.left == null ? null : `${view.left === 1 ? "falta" : "faltam"} ${view.left} (${view.remainingCents == null ? ABSENT : fmtCents(view.remainingCents, currency)})`,
-    view.lastDue ? `última vence ${view.lastDue}` : null,
-  ].filter(Boolean).join(" · ");
+  const loadingSeries = commitments.status === "loading" || commitments.status === "idle";
+  const failedSeries = commitments.status === "error";
+  const skeleton = <span data-testid="purchase-skeleton" style={{ display: "inline-block", verticalAlign: "middle" }}><SkelBlock width={SPACE[28]} height={SPACE[10]} radius={RADIUS.swatch} /></span>;
+  // JN.08: "{n}/{N}" em negrito; o total e as pagas vêm à parte (esqueleto enquanto chegam; erro não inventa número).
+  const summaryParts = [
+    <b key="n" style={{ ...TYPE.rowName, color: T.ink }}>{`${view.n}/${view.total}`}</b>,
+    loadingSeries ? <span key="p">{skeleton} pagas</span> : paidCount == null ? null : `${paidCount} ${paidCount === 1 ? "paga" : "pagas"}`,
+    view.left == null ? null : <span key="f">{view.left === 1 ? "falta" : "faltam"} {view.left}{failedSeries ? "" : <> ({loadingSeries ? skeleton : view.remainingCents == null ? ABSENT : fmtCents(view.remainingCents, currency)})</>}</span>,
+    !loadingSeries && view.lastDue ? `última vence ${view.lastDue}` : null,
+  ].filter(Boolean);
+  const summary = summaryParts.flatMap((part, index) => (index === 0 ? [part] : [" · ", part]));
   const overline = `Compra parcelada · ${cardShortName(card)}`;
 
   const save = async () => {
     setProblem(null);
-    const result = await update.save({ transaction, description, tagIds: categoryId && categoryId !== current ? [categoryId] : undefined });
+    const result = await update.save({ transaction, description, tagIds: categoryId && categoryId !== current ? mergeTagIds(categoryId, Object.keys(pickDetailTagMetaMapFromApiTransaction(transaction))) : undefined });
     if (result.ok) onClose();
     else setProblem(result.message ?? null);
   };
@@ -103,6 +112,12 @@ export function PurchasePanel({ card, transaction, organizationId, isMobile = fa
         <span style={{ ...TYPE.chipLabel, color: T.inkMid }}>Parcelas</span>
         <InstallmentTicks total={view.total} paidNumbers={view.paidNumbers} current={view.n} />
         <div data-testid="purchase-summary" style={{ ...TYPE.support, color: T.inkMid }}>{summary}</div>
+        {failedSeries ? (
+          <div role="alert" style={{ display: "flex", alignItems: "center", gap: SPACE[8], flexWrap: "wrap", ...TYPE.note, color: T.redDeep }}>
+            <span>Não foi possível abrir o lançamento original.</span>
+            <Btn variant="secondary" size="sm" onClick={commitments.retry}>Tentar de novo</Btn>
+          </div>
+        ) : null}
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: SPACE[6] }}>
         <Label text="Categoria">

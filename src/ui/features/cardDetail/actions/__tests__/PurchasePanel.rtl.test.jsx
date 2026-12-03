@@ -115,6 +115,66 @@ describe("PurchasePanel: salvar categoria e descrição (JN.09–JN.12, N34)", (
   });
 });
 
+describe("PurchasePanel: etiquetas de detalhe (A3)", () => {
+  const WITH_DETAIL = { ...TX, tags: { categoria: TX.tags.categoria, detalhe: [{ id: "det-1", name: "notebook", parent_category_tag_id: "cat-tech" }, { id: "det-2", name: "trabalho", parent_category_tag_id: "cat-tech" }] } };
+  const mountDetail = async (tx) => {
+    http = installHttp(routes());
+    const notices = { notice: null, notify() {}, leave() {}, undo() {} };
+    const onClose = vi.fn();
+    render(<PurchasePanel card={CARD} transaction={tx} organizationId="o1" today="2026-11-27" notices={notices} reload={[]} onMove={() => {}} onRefund={() => {}} onDelete={() => {}} onSeeInstallments={() => {}} onClose={onClose} />);
+    await screen.findByText(/faltam 7/);
+    await waitFor(() => expect(screen.getByRole("combobox", { name: "Categoria" })).toHaveValue("cat-tech"));
+    return onClose;
+  };
+  it("trocar a categoria mantém as etiquetas de detalhe (categoria primeiro, como o formulário)", async () => {
+    const onClose = await mountDetail(WITH_DETAIL);
+    const user = userEvent.setup();
+    await user.selectOptions(screen.getByRole("combobox", { name: "Categoria" }), "cat-food");
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(http.calls.find((c) => c.method === "PUT").data.tag_ids).toEqual(["cat-food", "det-1", "det-2"]);
+  });
+  it("só a descrição mudou: nenhuma etiqueta é enviada (o servidor mantém as atuais)", async () => {
+    const onClose = await mountDetail(WITH_DETAIL);
+    const user = userEvent.setup();
+    const d = screen.getByRole("textbox", { name: "Descrição" });
+    await user.clear(d); await user.type(d, "Notebook Dell 15");
+    await user.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(http.calls.find((c) => c.method === "PUT").data).not.toHaveProperty("tag_ids");
+  });
+});
+
+describe("PurchasePanel: carregando e erro (§5, A4)", () => {
+  it("1ª visita: o resumo traz '3/10' em negrito e esqueleto no valor e nas pagas; nenhum número inventado", async () => {
+    let release;
+    http = installHttp([{ match: /^\/tags\/catalog$/, reply: () => ok(CATALOG) }, { match: /future-commitments/, reply: () => new Promise((resolve) => { release = resolve; }) }]);
+    const notices = { notice: null, notify() {}, leave() {}, undo() {} };
+    render(<PurchasePanel card={CARD} transaction={TX} organizationId="o1" today="2026-11-27" notices={notices} reload={[]} onMove={() => {}} onRefund={() => {}} onDelete={() => {}} onSeeInstallments={() => {}} onClose={() => {}} />);
+    const summary = await screen.findByTestId("purchase-summary");
+    expect(summary.querySelector("b").textContent).toBe("3/10");
+    expect(screen.getAllByTestId("purchase-skeleton").length).toBeGreaterThanOrEqual(2);
+    expect(summary.textContent).not.toMatch(/\d+ pagas|R\$|—/);
+    release({ status: 200, data: FUTURE() });
+    await waitFor(() => expect(screen.queryAllByTestId("purchase-skeleton")).toHaveLength(0));
+    expect(summary).toHaveTextContent("2 pagas");
+  });
+
+  it("erro: 'Não foi possível abrir o lançamento original.' + 'Tentar de novo' (refaz o pedido) e a edição continua", async () => {
+    let bad = true;
+    http = installHttp([{ match: /^\/tags\/catalog$/, reply: () => ok(CATALOG) }, { match: /future-commitments/, reply: () => (bad ? { status: 500, data: {} } : ok(FUTURE())) }]);
+    const notices = { notice: null, notify() {}, leave() {}, undo() {} };
+    render(<PurchasePanel card={CARD} transaction={TX} organizationId="o1" today="2026-11-27" notices={notices} reload={[]} onMove={() => {}} onRefund={() => {}} onDelete={() => {}} onSeeInstallments={() => {}} onClose={() => {}} />);
+    expect(await screen.findByText("Não foi possível abrir o lançamento original.")).toBeInTheDocument();
+    expect(screen.getByTestId("purchase-summary").textContent).not.toMatch(/pagas|R\$|—/);
+    expect(screen.getByRole("button", { name: "Salvar" })).toBeEnabled();
+    bad = false;
+    await userEvent.setup().click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await waitFor(() => expect(screen.queryByText("Não foi possível abrir o lançamento original.")).toBeNull());
+    await waitFor(() => expect(screen.getByTestId("purchase-summary")).toHaveTextContent("2 pagas"));
+  });
+});
+
 describe("PurchasePanel: ações da compra (JN.13–JN.16)", () => {
   it("'Ver as 10 parcelas' e as 3 opções nesta ordem, com o texto de apoio", async () => {
     const h = await open();
