@@ -9,7 +9,7 @@ import { ABSENT, fmtCents, monthName, toCents } from "../../cards/model/format.j
 import { useAccountsForPayment } from "../../cards/model/hooks/useAccountsForPayment.js";
 import { useFutureCommitments } from "../../cards/model/hooks/useFutureCommitments.js";
 import { useInvoiceHistory } from "../../cards/model/hooks/useInvoiceHistory.js";
-import { followingDescription, invoiceKey, moveDestinations, movePreview } from "../../cards/model/moveInstallment.js";
+import { followingDescription, invoiceKey, moveDestinations, movePreview, paidInvoiceEffects } from "../../cards/model/moveInstallment.js";
 import { ActionDialogShell } from "./PaidEffectDialog.jsx";
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
@@ -65,6 +65,25 @@ function ScopeOption({ checked, title, support, onSelect }) {
 }
 
 /**
+ * Soma as linhas das prévias de cada parcela por fatura e só depois tira as de variação 0 (uma parcela que sai e outra que entra na
+ * mesma fatura se anulam). `deltas` = variação somada por fatura, para os efeitos N36a do lote.
+ */
+export function mergePreviews(previews) {
+  const merged = new Map();
+  for (const p of previews) {
+    for (const r of p.rows) {
+      const prev = merged.get(r.key);
+      if (!prev) merged.set(r.key, { ...r });
+      else { prev.deltaCents += r.deltaCents; prev.afterCents = prev.beforeCents == null ? null : prev.beforeCents + prev.deltaCents; }
+    }
+  }
+  const deltas = {};
+  for (const [key, r] of merged) deltas[key] = r.deltaCents;
+  const rows = [...merged.values()].filter((r) => r.deltaCents !== 0).sort((a, b) => a.key.localeCompare(b.key));
+  return { rows, deltas };
+}
+
+/**
  * Janela "Mover parcela para outra fatura" (JN.19, N36, N36a; celular: folha). `rows` = parcelas escolhidas (1 = do painel;
  * várias = lote T7, à vista ignorada); escopo "Só esta parcela" (`single`) ou "Esta e as próximas" (`following`); destino em 2 grupos
  * (D-7); a prévia mostra "antes → depois" de cada fatura afetada e, com fatura paga na origem ou no destino, os efeitos da N36a.
@@ -100,22 +119,14 @@ export function MoveInstallmentDialog({ card, rows = [], organizationId, isMobil
 
   const preview = useMemo(() => {
     if (!targetInvoice || movable.length === 0) return null;
-    const merged = new Map();
-    const effects = [];
-    let disabled = false;
-    for (const row of sending) {
-      const part = installmentOf(row);
-      const p = movePreview({ n: part.installment_number, scope, origin: row.invoice, target: targetInvoice, seriesInstallments: moveSeries({ row, byInvoice: commitments.byInvoice }), before, accountNames, cardAccountId: card?.account_id ?? null, currency });
-      disabled = disabled || p.disabled;
-      for (const r of p.rows) {
-        const prev = merged.get(r.key);
-        if (!prev) merged.set(r.key, { ...r });
-        else { prev.deltaCents += r.deltaCents; prev.afterCents = prev.beforeCents == null ? null : prev.beforeCents + prev.deltaCents; }
-      }
-      for (const e of p.effects) if (!effects.some((x) => x.key === e.key)) effects.push(e);
-    }
-    return { disabled, rows: [...merged.values()].sort((a, b) => a.key.localeCompare(b.key)), effects };
-  }, [targetInvoice, sending, scope, commitments.byInvoice, before, accountNames, card?.account_id, currency]);
+    // Quem já está no destino não anda (o `moveMany` também o ignora); só se TODOS estão no destino a prévia fica desabilitada.
+    const moving = sending.filter((row) => !(row.invoice && row.invoice.year === targetInvoice.year && row.invoice.month === targetInvoice.month));
+    if (moving.length === 0) return { disabled: true, rows: [], effects: [] };
+    const previews = moving.map((row) => movePreview({ n: installmentOf(row).installment_number, scope, origin: row.invoice, target: targetInvoice, seriesInstallments: moveSeries({ row, byInvoice: commitments.byInvoice }), before, accountNames, cardAccountId: card?.account_id ?? null, currency }));
+    const { rows, deltas } = mergePreviews(previews);
+    // N36a do lote: as variações de TODAS as parcelas por fatura paga, somadas, e só depois o texto.
+    return { disabled: previews.some((p) => p.disabled), rows, effects: paidInvoiceEffects({ deltas, before, accountNames, cardAccountId: card?.account_id ?? null, currency }) };
+  }, [targetInvoice, movable.length, sending, scope, commitments.byInvoice, before, accountNames, card?.account_id, currency]);
 
   const first = movable[0] ?? null;
   const part = first ? installmentOf(first) : null;
@@ -178,9 +189,9 @@ export function MoveInstallmentDialog({ card, rows = [], organizationId, isMobil
               <Btn variant="secondary" size="sm" onClick={() => { if (commitments.status === "error") commitments.retry(); if (history.status === "error") history.retry(); }}>Tentar de novo</Btn>
             </div>
           ) : null}
-          {preview && !preview.disabled ? (
+          {preview && !preview.disabled && (preview.rows.length > 0 || preview.effects.length > 0) ? (
             <div style={{ display: "flex", flexDirection: "column", gap: SPACE[8] }}>
-              <span style={{ ...TYPE.chipLabel, color: T.inkMid }}>Como ficam as faturas</span>
+              {preview.rows.length > 0 ? <span style={{ ...TYPE.chipLabel, color: T.inkMid }}>Como ficam as faturas</span> : null}
               {preview.rows.map((r) => (
                 <div key={r.key} data-testid="move-preview-row" style={{ ...TYPE.rowText, paddingBottom: SPACE[8], borderBottom: `1px solid ${T.grayLight}` }}>
                   {`${cap(monthName(r.invoice.month))} · `}<span style={{ color: T.inkLight }}>{fmtCents(r.beforeCents, currency)}</span>{" → "}<b style={{ ...MONEY_SIZES.row }}>{fmtCents(r.afterCents, currency)}</b>

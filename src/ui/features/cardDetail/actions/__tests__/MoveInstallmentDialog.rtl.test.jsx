@@ -7,7 +7,7 @@ import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { installHttp, ok, fail } from "../../../cards/model/hooks/__tests__/httpDouble.js";
 import { useUndoNotice } from "../../../cards/model/hooks/useUndoNotice.js";
 import { useMoveInstallment } from "../../../cards/model/hooks/useMoveInstallment.js";
-import { MoveInstallmentDialog } from "../MoveInstallmentDialog.jsx";
+import { MoveInstallmentDialog, mergePreviews } from "../MoveInstallmentDialog.jsx";
 
 const money = (amount, currency = "BRL") => ({ amount: Number(amount).toFixed(2), currency });
 const CARD = { id: 12, description: "Principal", brand: "Visa", last4: "4821", currency: "BRL", account_id: "acc-1", closing_day: 30, due_day: 7 };
@@ -108,11 +108,8 @@ describe("MoveInstallmentDialog: textos e destinos (JN.19, D-7)", () => {
   });
 });
 
-// "Esta e as próximas" (parcelas 3 a 10): cada uma anda uma fatura, então só a primeira (sai de novembro) e a última (entra em julho) mudam o total.
-const FOLLOWING_ROWS = [
-  "Novembro · R$ 1.638,25 → R$ 1.148,35", "Dezembro · R$ 1.201,17 → R$ 1.201,17", "Janeiro · R$ 900,00 → R$ 900,00", "Fevereiro · R$ 900,00 → R$ 900,00",
-  "Março · R$ 900,00 → R$ 900,00", "Abril · R$ 900,00 → R$ 900,00", "Maio · R$ 900,00 → R$ 900,00", "Junho · R$ 900,00 → R$ 900,00", "Julho · R$ 900,00 → R$ 1.389,90",
-];
+// "Esta e as próximas" (parcelas 3 a 10): cada uma anda uma fatura; só a primeira (sai de novembro) e a última (entra em julho) mudam o total, as do meio ficam fora.
+const FOLLOWING_ROWS = ["Novembro · R$ 1.638,25 → R$ 1.148,35", "Julho · R$ 900,00 → R$ 1.389,90"];
 
 describe("MoveInstallmentDialog: prévia (N36) e Desfazer", () => {
   it("só esta, de novembro para dezembro: 1.638,25 → 1.148,35 e 1.201,17 → 1.691,07, e é o que a API devolve depois de mover", async () => {
@@ -296,6 +293,42 @@ describe("MoveInstallmentDialog: lote (A2)", () => {
     const calls = http.calls.filter((c) => /move-invoice$/.test(c.path)).map((c) => Number(c.path.match(/installments\/(\d+)/)[1]));
     expect(calls).toEqual([11, 13]);
     expect(await screen.findByText("2 parcelas movidas para dezembro")).toBeInTheDocument();
+  });
+});
+
+describe("MoveInstallmentDialog: lote, prévia somada (N36a) e sem linhas vazias", () => {
+  const paidRow = { ...ROW, invoice: { year: 2026, month: 10 }, installment_info: [{ ...ROW.installment_info[0], installment_number: 2 }] };
+  const paidRow2 = { ...paidRow, id: 14, series_id: "ser-9", description: "Sofá" };
+
+  it("duas parcelas saindo da MESMA fatura paga: o efeito soma as duas (184,50 e +R$ 979,80), não só a primeira", async () => {
+    await open({ rows: [paidRow, paidRow2] });
+    await pick("2026-11");
+    const lines = screen.getAllByText(/passa a somar|muda/).map((e) => e.textContent);
+    expect(lines.join("|")).toContain("A fatura de outubro (paga) passa a somar R$ 184,50.");
+    expect(lines.join("|")).toMatch(/O saldo da conta .*muda \+R\$ 979,80 desde 07\/11\./);
+  });
+
+  it("parcela de valor zero: sem linhas, o título 'Como ficam as faturas' some e o botão segue habilitado", async () => {
+    const zero = { ...ROW, id: 16, series_id: "ser-0", installment_info: [{ ...ROW.installment_info[0], amount: money(0) }] };
+    await open({ rows: [zero] });
+    await pick("2026-12");
+    expect(screen.queryAllByTestId("move-preview-row")).toHaveLength(0);
+    expect(screen.queryByText("Como ficam as faturas")).toBeNull();
+    expect(screen.getByRole("button", { name: "Mover parcela" })).toBeEnabled();
+  });
+
+  it("mergePreviews soma por fatura e só depois tira as de variação 0", () => {
+    const r = (key, deltaCents, beforeCents = 1000) => ({ key, invoice: { year: 2026, month: Number(key.slice(5)) }, deltaCents, beforeCents, afterCents: beforeCents + deltaCents, status: "open" });
+    const { rows, deltas } = mergePreviews([{ rows: [r("2026-11", -4899), r("2026-12", 4899)] }, { rows: [r("2026-12", -4899), r("2027-01", 4899)] }]);
+    expect(rows.map((x) => [x.key, x.deltaCents])).toEqual([["2026-11", -4899], ["2027-01", 4899]]);
+    expect(deltas).toEqual({ "2026-11": -4899, "2026-12": 0, "2027-01": 4899 });
+  });
+
+  it("lote com uma parcela já no destino: a prévia segue (só quem anda), não desabilita", async () => {
+    await open({ rows: [ROW, { ...ROW, id: 15, series_id: "ser-8", description: "Cama", invoice: { year: 2026, month: 12 }, installment_info: [{ ...ROW.installment_info[0], installment_number: 4 }] }] });
+    await pick("2026-12");
+    expect(screen.getAllByTestId("move-preview-row").length).toBeGreaterThan(0);
+    expect(screen.getByRole("button", { name: "Mover parcela" })).toBeEnabled();
   });
 });
 
