@@ -99,4 +99,23 @@ describe("chamadas antigas continuam iguais", () => {
     expect(inv.total_amount).toBe(823.97);
     expect(inv.currency).toBe("BRL");
   });
+
+describe("reconciled e paid_account_id (BE-7)", () => {
+  it("a fatura do mês, a atual e o item do histórico trazem os dois campos como o servidor mandou", async () => {
+    apiClient.get.mockResolvedValueOnce({ data: exemplo.invoice });
+    const inv = await getCreditCardInvoice(7, 2026, 11, "org-1");
+    expect(inv).toMatchObject({ reconciled: true, paid_account_id: null });
+    apiClient.get.mockResolvedValueOnce({ data: exemplo.invoice });
+    expect(await getCurrentCreditCardInvoice(7, "org-1")).toMatchObject({ reconciled: true, paid_account_id: null });
+    apiClient.get.mockResolvedValueOnce({ data: { monthly_data: [exemplo.history_item] } });
+    expect((await getInvoiceHistory(7, "org-1", 6)).monthly_data[0]).toMatchObject({ reconciled: true, paid_account_id: null });
+  });
+  it("sem os campos (resposta antiga): continuam undefined, nunca 'não conferida' nem 'sem conta'", async () => {
+    const { reconciled, paid_account_id, ...old } = exemplo.invoice;
+    apiClient.get.mockResolvedValueOnce({ data: old });
+    const inv = await getCreditCardInvoice(7, 2026, 11, "org-1");
+    expect(inv.reconciled).toBeUndefined();
+    expect(inv.paid_account_id).toBeUndefined();
+  });
+});
 });

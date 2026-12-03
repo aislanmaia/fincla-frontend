@@ -28,8 +28,10 @@ export function useCardInvoice({ organizationId, card, year = null, month = null
       raw,
       invoice: raw ? toInvoice(raw, card?.currency ?? null, { today }) : null,
       lastReconciliation: raw ? raw.last_reconciliation : undefined,
+      reconciled: raw ? raw.reconciled : undefined,
+      paidAccountId: raw ? raw.paid_account_id : undefined,
       isEmpty: raw == null,
     };
   }, [resource.status, resource.data, card?.currency, today]);
-  return { ...resource, ...(view ?? { raw: null, invoice: null, lastReconciliation: undefined, isEmpty: false }) };
+  return { ...resource, ...(view ?? { raw: null, invoice: null, lastReconciliation: undefined, reconciled: undefined, paidAccountId: undefined, isEmpty: false }) };
 }
