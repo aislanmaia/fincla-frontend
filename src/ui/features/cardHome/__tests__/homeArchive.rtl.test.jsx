@@ -55,6 +55,8 @@ describe("excluir e arquivar pela tela inicial (TI.101–TI.106, D93, D95)", () 
     const confirm = await screen.findByLabelText(/Excluir Travel/);
     fireEvent.click(within(confirm).getByText("arquivar"));
     await screen.findByLabelText(/Arquivar Travel/);
+    expect(screen.queryByLabelText("Editar cartão")).toBeNull();
+    expect(screen.queryByLabelText(/Excluir Travel/)).toBeNull();
   });
 
   it("'Cartões arquivados (1) ›' abre a gaveta do host com o cartão arquivado", async () => {
