@@ -9,6 +9,13 @@ import { toInvoice } from "../cards/model/invoiceStatus.js";
 import { committedInstallments, focusInvoice, laterInvoices, nextDue, payBar, payableUntil } from "../cards/model/payable.js";
 import { walletOrder } from "../cards/model/wallet.js";
 
+/** Fatura aberta de hoje (fatura = mês do fechamento): até o dia de fechamento é a do mês, depois é a do seguinte. Sem dia de fechamento, a do mês. */
+function openInvoiceRef(card, today) {
+  const [year, month, day] = today.split("-").map(Number);
+  const closing = Number(card.closing_day);
+  return Number.isFinite(closing) && closing > 0 && day > closing ? addMonths({ year, month }, 1) : { year, month };
+}
+
 const same = (a, b) => a.year === b.year && a.month === b.month;
 
 /**
@@ -26,7 +33,8 @@ export function useWalletEntries({ organizationId, cards, today }) {
         ...cards.map(async (card) => {
           const currentRaw = await getCurrentCreditCardInvoice(card.id, organizationId, { emptyAsNull: true });
           const current = currentRaw ? toInvoice(currentRaw, card.currency ?? null, { today }) : null;
-          const prevRef = current ? addMonths(current, -1) : null;
+          // Sem fatura aberta (nenhuma compra no ciclo) a atual vem null; a anterior ainda pode estar fechada e a pagar.
+          const prevRef = addMonths(current ?? openInvoiceRef(card, today), -1);
           const prevRaw = prevRef ? await getCreditCardInvoice(card.id, prevRef.year, prevRef.month, organizationId, { emptyAsNull: true }) : null;
           return { current, previous: prevRaw ? toInvoice(prevRaw, card.currency ?? null, { today }) : null };
         }),

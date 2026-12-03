@@ -5,7 +5,7 @@ import { cleanup, renderHook, waitFor } from "@testing-library/react";
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { hold, installHttp, invoiceWire, money, ok } from "../../cards/model/hooks/__tests__/httpDouble.js";
 import { useCardHomeData } from "../useCardHomeData.js";
-import { TODAY, loja, massRoutes, principal } from "./homeMass.js";
+import { TODAY, loja, massRoutes, principal, travel } from "./homeMass.js";
 
 let http;
 beforeEach(() => { clearRequestMemory(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(TODAY); });
@@ -81,5 +81,20 @@ describe("useCardHomeData (agregador da tela inicial)", () => {
     expect(result.current.payable).toBeNull();
     late.release(ok(invoiceWire({ month: "2026-11", total_amount: money(100) })));
     await waitFor(() => expect(result.current.payable?.totalText).toBe("R$ 100,00"));
+  });
+
+  it("cartão sem fatura aberta (nenhuma compra no ciclo): a fechada do mês anterior continua em 'A pagar' (a atual vem null)", async () => {
+    // Hoje = 02/12: o Travel fecha dia 25, a aberta (dezembro) está vazia e a de novembro, fechada, vence hoje.
+    vi.setSystemTime(new Date(2026, 11, 2, 10, 0, 0));
+    http = installHttp(massRoutes({
+      cards: ok([travel]), overdue: ok({ count: 0, total_amount: null, by_currency: [], oldest_due_date: null, items: [] }),
+      cur3: ok(null),
+      inv3: ok(invoiceWire({ month: "2026-11", status: "closed", closing_date: "2026-11-25", due_date: "2026-12-02", total_amount: money(1165.18) })),
+    }));
+    const { result } = run({ today: "2026-12-02" });
+    await waitFor(() => expect(result.current.payState).toBe("ready"));
+    expect(result.current.payable.totalText).toBe("R$ 1.165,18");
+    expect(result.current.payable.label).toBe("A pagar até 02/12 · 1 fatura");
+    expect(result.current.ordered[0].focus).toMatchObject({ year: 2026, month: 11 });
   });
 });
