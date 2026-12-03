@@ -15,7 +15,8 @@ afterEach(() => { cleanup(); http?.uninstall(); vi.useRealTimers(); delete windo
 
 const mount = (props = {}) => render(<CardHomePage organizationId="org-1" isMobile navigate={() => {}} {...props} />);
 const plain = (s) => s.replace(/ /g, " ").replace(/\s+/g, " ").trim();
-const line = async () => screen.findByRole("button", { name: /A pagar até/ });
+// ByTestId + closest em vez de ByRole+name: o nome acessível é recalculado na página inteira a cada mutação (lento e perto do orçamento do findBy).
+const line = async () => (await screen.findByTestId("payable-line-total")).closest("button");
 const slots = () => [...document.querySelectorAll("[data-slot-block]")].map((el) => el.dataset.slotBlock);
 
 describe("celular: a mesma tela em uma coluna (TI.03, TI.11, TI.21, TI.56, TI.20, TI.66, TI.71)", () => {

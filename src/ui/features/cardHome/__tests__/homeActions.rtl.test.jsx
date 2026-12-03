@@ -22,8 +22,8 @@ describe("tela inicial: janelas e atalhos dos cartões (decisões do orquestrado
   it("'+ Adicionar cartão' abre a janela de criação existente e salvar cria e recarrega a lista", async () => {
     http = installHttp(withWrites());
     render(<CardHomePage organizationId="org-1" navigate={() => {}} />);
-    fireEvent.click(await screen.findByRole("button", { name: "+ Adicionar cartão" }));
-    const dialog = await screen.findByRole("dialog", { name: "Adicionar cartão" });
+    fireEvent.click(await screen.findByText("+ Adicionar cartão"));
+    const dialog = await screen.findByLabelText("Adicionar cartão", { selector: "[role=dialog]" });
     fireEvent.change(within(dialog).getByLabelText("Banco / Emissor"), { target: { value: "Nubank" } });
     fireEvent.change(within(dialog).getByLabelText("Nome do cartão"), { target: { value: "Roxinho" } });
     fireEvent.change(within(dialog).getByLabelText("4 últimos dígitos"), { target: { value: "1234" } });
@@ -41,8 +41,9 @@ describe("tela inicial: janelas e atalhos dos cartões (decisões do orquestrado
   it("'⋯' (Ajustes do cartão) abre 'Editar cartão' com os dados do cartão em foco", async () => {
     http = installHttp(withWrites());
     render(<CardHomePage organizationId="org-1" navigate={() => {}} urlCard="p1" />);
-    fireEvent.click(await screen.findByRole("button", { name: "Ajustes do cartão Principal" }));
-    const dialog = await screen.findByRole("dialog", { name: "Editar cartão" });
+    // ByLabelText em vez de ByRole+name: o nome acessível é recalculado na página inteira a cada mutação e custava 6 s, perto do orçamento de 5 s do findBy.
+    fireEvent.click(await screen.findByLabelText("Ajustes do cartão Principal"));
+    const dialog = await screen.findByLabelText("Editar cartão");
     expect(within(dialog).getByDisplayValue("Principal")).toBeTruthy();
     expect(within(dialog).getByDisplayValue("4821")).toBeTruthy();
   });
