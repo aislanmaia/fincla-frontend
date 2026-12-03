@@ -73,7 +73,7 @@ function useHomeNavigation(navigateProp) {
 
 const LINK_BTN = { ...TYPE.link, minHeight: TOUCH_TARGET, padding: 0, border: "none", background: "transparent", color: T.blue, cursor: "pointer" };
 
-function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, navigate, reloadRef, urlCardProp, onNewItem, onOpenArchived }) {
+function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, navigate, reloadRef, alertsReloadRef, urlCardProp, onNewItem }) {
   const canReconcile = Boolean(onReconcileInvoice);
   const actions = useCardActions();
   const nav = useHomeNavigation(navigate);
@@ -109,10 +109,11 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
   const txRes = useCardTransactions({ organizationId, card, limit: lastPurchases, includeSummary: false, enabled: Boolean(card) });
 
   React.useEffect(() => {
-    reloadRef.current = [walletRes.reload, alertsRes.reload, invoiceRes.reload, futureRes.reload, txRes.list.reload, cardsRes.reload].filter(Boolean);
+    alertsReloadRef.current = [alertsRes.reload].filter(Boolean);
+    reloadRef.current = [walletRes.reload, invoiceRes.reload, futureRes.reload, txRes.list.reload, cardsRes.reload].filter(Boolean);
   });
 
-  const reloadAll = () => reloadRef.current.forEach((fn) => fn());
+  const reloadAll = () => [...reloadRef.current, ...alertsReloadRef.current].forEach((fn) => fn());
   const openCreate = () => setCardDialog({ kind: "create" });
   const openEdit = (c, focusField = null) => setCardDialog({ kind: "edit", card: c, focusField });
   const cardDialogs = (
@@ -123,6 +124,11 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
       {cardDialog?.kind === "edit" ? (
         <EditCardDialog
           card={cardDialog.card} organizationId={organizationId} isMobile={isMobile} focusField={cardDialog.focusField} onClose={() => setCardDialog(null)}
+          deleteCard={{
+            loadCounts: () => actions.cardArchive.loadCounts(cardDialog.card).then((r) => r.counts),
+            onDelete: async () => { const result = await actions.cardArchive.remove(cardDialog.card); if (result.ok) setCardDialog(null); return result; },
+            onArchiveInstead: () => { const c = cardDialog.card; setCardDialog(null); actions.openArchiveCard({ card: c }); },
+          }}
           onSave={async (payload) => { await updateCreditCard(cardDialog.card.id, payload); reloadAll(); }}
           onCancelScheduled={async () => {
             try { await cancelScheduledCycleChange(cardDialog.card.id, organizationId); } catch (error) { if (!isNoScheduledCycleChange(error)) throw error; }
@@ -151,7 +157,7 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
     return <div ref={rootRef} data-testid="card-home-page" data-band={band} style={rootStyle}>{title}<SectionError message={CARDS_FAILED} onRetry={cardsRes.retry} /></div>;
   }
   if (cardsRes.status === "ready" && active.length === 0) {
-    return <div ref={rootRef} data-testid="card-home-page" data-band={band} style={rootStyle}>{title}<CardsEmptyState isMobile={band === "mobile"} archivedLabel={summary?.archivedLabel ?? null} onAdd={openCreate} onOpenArchived={onOpenArchived} />{cardDialogs}</div>;
+    return <div ref={rootRef} data-testid="card-home-page" data-band={band} style={rootStyle}>{title}<CardsEmptyState isMobile={band === "mobile"} archivedLabel={summary?.archivedLabel ?? null} onAdd={openCreate} onOpenArchived={() => actions.openArchivedCards()} />{cardDialogs}</div>;
   }
   // --- Dados dos blocos (useCardHomeData) ---
   const pickCard = (id) => {
@@ -229,7 +235,7 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
           {summary?.addAnotherLabel ? <Btn variant="secondary" size="lg" onClick={() => openCreate()} style={{ borderColor: T.borderHov }}>{summary.addAnotherLabel}</Btn> : null}
         </>
       )}
-      {summary?.archivedLabel ? <button type="button" onClick={() => onOpenArchived?.()} style={{ ...TYPE.rowText, minHeight: TOUCH_TARGET, textAlign: "left", padding: 0, border: "none", background: "transparent", color: T.inkLight, cursor: "pointer" }}>{summary.archivedLabel}</button> : null}
+      {summary?.archivedLabel ? <button type="button" onClick={() => actions.openArchivedCards()} style={{ ...TYPE.rowText, minHeight: TOUCH_TARGET, textAlign: "left", padding: 0, border: "none", background: "transparent", color: T.inkLight, cursor: "pointer" }}>{summary.archivedLabel}</button> : null}
     </div>
   );
 
@@ -277,14 +283,16 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
  * Tela inicial de Cartões (`/cards`, `?card={public_id}`; FE-T03 computador e telas largas, FE-T04 celular). Monta o `CardActionsHost` (as
  * janelas e o painel da compra vêm do P-T1) e a tela dentro dele. Recebe o que `App` entrega às telas do cartão.
  */
-export function CardHomePage({ organizationId, isMobile = false, onReconcileInvoice = null, onNewRefund, onNewItem, onOpenArchived, navigate = null, urlCard = null }) {
+export function CardHomePage({ organizationId, isMobile = false, onReconcileInvoice = null, onNewRefund, onNewItem, navigate = null, urlCard = null }) {
   const todayDate = useToday();
   const today = localToday(todayDate);
   const reloadRef = React.useRef([]);
+  const alertsReloadRef = React.useRef([]);
   const reload = React.useMemo(() => [() => reloadRef.current.forEach((fn) => fn())], []);
+  const reloadAlerts = React.useMemo(() => [() => alertsReloadRef.current.forEach((fn) => fn())], []);
   return (
-    <CardActionsHost organizationId={organizationId} isMobile={isMobile} canReconcile={Boolean(onReconcileInvoice)} reload={reload} onNewRefund={onNewRefund} today={today}>
-      <CardHomeScreen organizationId={organizationId} isMobile={isMobile} onReconcileInvoice={onReconcileInvoice} today={today} navigate={navigate} reloadRef={reloadRef} urlCardProp={urlCard} onNewItem={onNewItem} onOpenArchived={onOpenArchived} />
+    <CardActionsHost organizationId={organizationId} isMobile={isMobile} canReconcile={Boolean(onReconcileInvoice)} reload={reload} reloadAlerts={reloadAlerts} onNewRefund={onNewRefund} today={today}>
+      <CardHomeScreen organizationId={organizationId} isMobile={isMobile} onReconcileInvoice={onReconcileInvoice} today={today} navigate={navigate} reloadRef={reloadRef} alertsReloadRef={alertsReloadRef} urlCardProp={urlCard} onNewItem={onNewItem} />
     </CardActionsHost>
   );
 }

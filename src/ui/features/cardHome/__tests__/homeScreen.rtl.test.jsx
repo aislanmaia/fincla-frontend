@@ -234,15 +234,6 @@ describe("ações da tela inicial", () => {
     expect(navigate).toHaveBeenLastCalledWith(expect.objectContaining({ to: cardCommitmentsPath("p1") }));
     expect(screen.getByText("Próximo vencimento").closest("button, div").textContent).toContain("02/12");
   });
-
-  it("link dos arquivados abre a gaveta de arquivados (quem monta a gaveta é o T02)", async () => {
-    http = installHttp(massRoutes({ cards: ok([principal, loja, { ...travel, archived_at: "2026-10-01T00:00:00" }]) }));
-    const onOpenArchived = vi.fn();
-    mount({ urlCard: "p1", onOpenArchived });
-    const link = await screen.findByRole("button", { name: /arquivado/i });
-    fireEvent.click(link);
-    expect(onOpenArchived).toHaveBeenCalledTimes(1);
-  });
 });
 
 const withEnding = () => {
