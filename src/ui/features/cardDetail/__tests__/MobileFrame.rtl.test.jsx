@@ -114,7 +114,9 @@ describe("Faturas no celular: chips, card e resumo de 6 temas", () => {
     fireEvent.click(within(rows).getAllByRole("button")[0]);
     await screen.findByRole("dialog");
     rerender({ month: 10 });
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(screen.getAllByTestId("strip-tile").find((c) => c.dataset.selected === "true")?.textContent).toMatch(/^out/));
+    await screen.findByTestId("invoice-summary");
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 
   it("alvos de toque >= 44 nas linhas e nos chips", async () => {
