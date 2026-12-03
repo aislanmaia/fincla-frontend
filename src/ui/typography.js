@@ -63,6 +63,7 @@ export const TYPE = Object.freeze(
       chipValue: text(13, 600, 1.5),
       // Cartões (FE-F01). Line-height 1.5 (convenção); títulos grandes 1.2.
       largeTitle: text(34, 700, 1.2, { letterSpacing: "-0.02em" }),
+      screenTitle: text(28, 700, 1.3),
       button: text(14, 600, 1.5),
       buttonSm: text(13, 600, 1.5),
       buttonMobile: text(15, 600, 1.5),
