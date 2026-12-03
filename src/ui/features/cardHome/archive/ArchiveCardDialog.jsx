@@ -4,11 +4,13 @@ import { createPortal } from "react-dom";
 import { BottomSheet } from "../../../components/BottomSheet.jsx";
 import { Btn } from "../../../components/primitives.jsx";
 import { useFocusTrap } from "../../../components/useFocusTrap.js";
-import { RADIUS, SIZE, SPACE, T } from "../../../tokens.js";
+import { RADIUS, SPACE, T } from "../../../tokens.js";
 import { TYPE } from "../../../typography.js";
 import { ClientAccountStrip } from "../../clientView/ClientAccountStrip.jsx";
 import { cardTitle } from "../../cards/model/cardLabels.js";
 import { fmtCents, monthName, plural } from "../../cards/model/format.js";
+
+const CONFIRM_WIDTH = 448; // tokens-ok: TI.101/TI.106 pedem largura 448 (prancha 400); não há token
 
 /**
  * Casco dos dois modais de confirmação do cartão (TI.101, TI.106): caixa central `T.surface` com borda `T.border`, sombra `T.drawer`,
@@ -36,7 +38,7 @@ export function ConfirmShell({ title, isMobile = false, busy = false, onClose, c
   return createPortal(
     <div onClick={() => { if (!busy) onClose?.(); }} style={{ position: "fixed", inset: 0, zIndex: 400, background: T.scrim, display: "flex", alignItems: "center", justifyContent: "center", padding: SPACE[16] }}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onClick={(event) => event.stopPropagation()}
-        style={{ background: T.surface, border: `1px solid ${T.border}`, boxShadow: T.drawer, borderRadius: RADIUS.modal, width: SIZE.dialog, maxWidth: "100%", maxHeight: "100%", overflowY: "auto", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: SPACE[14], padding: SPACE[24], outline: "none" }}>
+        style={{ background: T.surface, border: `1px solid ${T.border}`, boxShadow: T.drawer, borderRadius: RADIUS.modal, width: CONFIRM_WIDTH, maxWidth: "100%", maxHeight: "100%", overflowY: "auto", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: SPACE[14], padding: SPACE[24], outline: "none" }}>
         <h2 style={{ ...TYPE.drawerTitle, margin: 0, color: T.ink }}>{title}</h2>
         <ClientAccountStrip isMobile={false} style={{ width: "auto", margin: `0 -${SPACE[24]}px`, flexShrink: 0 }} />
         {children}
