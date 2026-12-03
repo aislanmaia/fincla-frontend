@@ -1,7 +1,9 @@
-import { PILL_PAD, RADIUS, SPACE, T } from "../../tokens.js";
+import { useEffect, useRef } from "react";
+
+import { PILL_PAD, RADIUS, SIZE, SPACE, T } from "../../tokens.js";
 import { MONEY_SIZES, TYPE } from "../../typography.js";
 import { SkelBlock } from "../../components/Skeleton.jsx";
-import { compareInvoice, ddmm, fmtCents, monthName, shortMonthYear, toCents } from "../cards/model/format.js";
+import { compareInvoice, ddmm, fmtCents, monthName, monthShort, shortMonthYear, toCents } from "../cards/model/format.js";
 import { invoiceSituation } from "../cards/model/invoiceStatus.js";
 
 const PILL_TONES = {
@@ -76,8 +78,41 @@ function Tile({ tile, selected, currency, onSelect }) {
   );
 }
 
+const CHIP_WORD = { paid: "paga", open: "aberta", closed: "fechada", overdue: "vencida" };
+
+/** LF.13: chip de mês do celular ("out · paga" + valor; a prevista sem a linha menor). Mínimo 48, rola de lado, escolhido borda 2. */
+function Chip({ tile, selected, currency, onSelect, chipRef }) {
+  const forecast = tile.kind === "forecast";
+  const word = forecast ? "prevista" : CHIP_WORD[tile.situation?.kind] ?? "";
+  return (
+    <button ref={chipRef} type="button" role="tab" aria-selected={selected} data-testid="strip-tile" data-kind={tile.kind} data-selected={selected ? "true" : "false"} onClick={() => onSelect(tile)}
+      style={{
+        display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 1, flex: "0 0 auto", minHeight: SIZE.cardChipHeightMobile, boxSizing: "border-box", // tokens-ok: gap 1 do chip (LF.13)
+        padding: `${SPACE[6]}px ${SPACE[12]}px`, borderRadius: RADIUS.chip, cursor: "pointer", textAlign: "left", whiteSpace: "nowrap",
+        background: selected ? T.bg : T.surface, border: `${selected ? 2 : 1}px solid ${selected ? T.ink : T.border}`, // tokens-ok: borda 2 do chip escolhido (LF.13)
+      }}>
+      <span style={{ ...(selected ? TYPE.captionStrong : TYPE.caption), color: selected ? T.ink : T.inkLight }}>{`${monthShort(tile.month)}${word ? ` · ${word}` : ""}`}</span>
+      <span style={{ ...MONEY_SIZES.row, color: tile.totalCents == null ? T.inkLight : T.ink }}>{fmtCents(tile.totalCents, currency)}</span>
+    </button>
+  );
+}
+
+function ChipRow({ tiles, selectedKey, currency, onSelect }) {
+  const selectedRef = useRef(null);
+  useEffect(() => { selectedRef.current?.scrollIntoView?.({ inline: "center", block: "nearest" }); }, [selectedKey, tiles.length]);
+  return (
+    <div role="tablist" aria-label="Faturas do cartão" data-testid="strip-chips" style={{ display: "flex", gap: SPACE[8], overflowX: "auto", paddingBottom: SPACE[2], maxWidth: "100%" }}>
+      {tiles.map((tile) => <Chip key={tile.key} tile={tile} selected={tile.key === selectedKey} currency={currency} onSelect={onSelect} chipRef={tile.key === selectedKey ? selectedRef : null} />)}
+    </div>
+  );
+}
+
 /** Linha das faturas (LF.01–LF.12). `loading` = esqueleto na 1ª visita (4 tiles). */
-export function InvoiceStrip({ tiles, link, selectedKey, currency, loading = false, onSelect, onOpenCommitments }) {
+export function InvoiceStrip({ tiles, link, selectedKey, currency, loading = false, mobile = false, onSelect, onOpenCommitments }) {
+  if (loading && mobile) {
+    return <div data-testid="invoice-strip-skeleton" style={{ display: "flex", gap: SPACE[8], overflow: "hidden" }}>{Array.from({ length: 3 }, (_, i) => <SkelBlock key={i} height={SIZE.cardChipHeightMobile} radius={RADIUS.chip} width={104} />)}</div>;
+  }
+  if (mobile) return <ChipRow tiles={tiles} selectedKey={selectedKey} currency={currency} onSelect={onSelect} />;
   if (loading) {
     return (
       <div data-testid="invoice-strip-skeleton" style={{ display: "flex", flexWrap: "wrap", gap: SPACE[10] }}>

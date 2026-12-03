@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { getTransactionsSummary } from "../../../api/transactions";
 import { listBudgets } from "../../../api/budgets";
@@ -32,7 +32,9 @@ import { useCardActions } from "./actions/useCardActions.js";
 import { AllInvoicesSheet } from "./AllInvoicesSheet.jsx";
 import { BarChartCard, evolutionBars, evolutionColor, weekBars } from "./BarChartCard.jsx";
 import { useCardTabMenu } from "./CardTabMenuContext.jsx";
-import { InvoicePanel, PanelEmpty, PanelError, PanelSkeleton } from "./InvoicePanel.jsx";
+import { InvoiceMetric, InvoicePanel, PanelEmpty, PanelError, PanelSkeleton, panelFacts } from "./InvoicePanel.jsx";
+import { InvoiceSummaryRows, summaryThemes } from "./InvoiceSummaryRows.jsx";
+import { InvoiceThemeSheet, SheetLink } from "./InvoiceThemeSheet.jsx";
 import { InvoiceStrip, stripTiles } from "./InvoiceStrip.jsx";
 import { limitMetric } from "./LimitBar.jsx";
 import { TrendRow, trendRows } from "./TrendRow.jsx";
@@ -63,8 +65,16 @@ export function budgetRows({ budgets, breakdown, currency }) {
   });
 }
 
+/** Dentro das folhas do celular os blocos do computador vêm sem a caixa do card (a folha já é a caixa). */
+const BareContext = createContext(false);
 function Block({ children, style, testId }) {
+  const bare = useContext(BareContext);
+  if (bare) return <section data-testid={testId} style={{ display: "flex", flexDirection: "column", gap: SPACE[10], minWidth: 0 }}>{children}</section>;
   return <section data-testid={testId} style={{ ...cardStyle, ...style }}>{children}</section>;
+}
+function GrowBox({ basis, children }) {
+  const bare = useContext(BareContext);
+  return <div style={bare ? { minWidth: 0 } : grow(basis, 1)}>{children}</div>;
 }
 
 function BlockSkeleton({ height = 200 }) {
@@ -120,6 +130,8 @@ export function InvoicesTab({
   });
   const note = useInvoiceNote({ card, organizationId, year, month });
   const [sheet, setSheet] = useState(null);
+  const [theme, setTheme] = useState(null);
+  useEffect(() => { setTheme(null); }, [year, month, card?.id, organizationId]);
   const [evoHot, setEvoHot] = useState(null);
   const payment = useInvoicePayment({ organizationId, card, notices: actions.notices, reload: actions.reload });
 
@@ -199,35 +211,22 @@ export function InvoicesTab({
   })();
   const showBlocks = kind === "real" && detail.status === "ready" && Boolean(invoice);
 
-  return (
-    <div data-testid="card-invoices-tab" style={{ display: "flex", flexDirection: "column", gap: SPACE[16], minWidth: 0 }}>
-      {history.status === "error" ? <SectionError text="Não foi possível carregar as faturas." onRetry={history.retry} /> : (
-        history.status === "ready" && strip.tiles.length === 0 ? <p style={{ ...TYPE.support, color: T.inkMid, margin: 0 }}>Nenhuma fatura neste cartão ainda.</p> : (
-          <InvoiceStrip loading={stripLoading} tiles={strip.tiles} link={strip.link} selectedKey={`${year}-${month}`} currency={currency} color={card.color}
-            onSelect={(tile) => goInvoice({ year: tile.year, month: tile.month })} onOpenCommitments={onOpenCommitments} />
-        )
-      )}
-      {panelBody}
-      {showBlocks ? (
-        <>
-          <div style={row()}>
-            <Block testId="pace-block" style={grow(480, 2)}>
+  // Blocos do computador como elementos: o computador os põe na grade; o celular os abre dentro das folhas dos temas (FC.14).
+  const evoNote = isMobile ? "Toque numa barra para abrir aquela fatura." : "Atual em tom escuro, prevista em tom claro, sem listras. Clicar numa barra abre aquela fatura aqui na aba Faturas.";
+  const paceEl = (<Block testId="pace-block" style={grow(480, 2)}>
               <SpendingPace pace={pace} today={today} closed={invoice.status !== "open"} year={year} month={month} currency={currency} color={card.color}
                 installmentsCents={cs ? toCents(cs.installments_total) : null} averageCents={toCents(raw?.six_month_average)} />
-            </Block>
-            <Block style={grow(320)}>
+            </Block>);
+  const catEl = (<Block style={grow(320)}>
               <CategoryBreakdown breakdown={raw?.category_breakdown} currency={currency} onOpen={(c) => ledger({ categoryId: c.id })} />
-            </Block>
-          </div>
-          <div style={row()}>
-            <Block style={grow(300)}><InvoiceChanges changes={raw?.changes} prevName={prevName} thisName={thisName} currency={currency}
-              onOpen={(t) => ledger(t.categoryId ? { categoryId: t.categoryId } : t.query ? { query: t.query } : {})} /></Block>
-            <div style={grow(300)}>
+            </Block>);
+  const chgEl = (<Block style={grow(300)}><InvoiceChanges changes={raw?.changes} prevName={prevName} thisName={thisName} currency={currency}
+              onOpen={(t) => ledger(t.categoryId ? { categoryId: t.categoryId } : t.query ? { query: t.query } : {})} /></Block>);
+  const weeksEl = (<GrowBox basis={300}>
               <WeeksBlock resource={week} model={weeksModel} color={card.color} installmentsText={cs && toCents(cs.installments_total) != null ? `Parcelas (${fmtCents(toCents(cs.installments_total), currency)}) ficam fora das semanas · barras sólidas` : "Parcelas ficam fora das semanas · barras sólidas"}
                 onPick={(bar) => ledger({ week: bar.week })} />
-            </div>
-            <Block testId="budgets-block" style={grow(300)}>
-              <h2 style={{ ...TYPE.cardTitle, color: T.ink, margin: 0 }}>Orçamentos</h2>
+            </GrowBox>);
+  const budgetsInner = (<>              <h2 style={{ ...TYPE.cardTitle, color: T.ink, margin: 0 }}>Orçamentos</h2>
               {budgets.status === "error" ? <SectionError text="Não foi possível carregar os orçamentos." onRetry={budgets.retry} />
                 : budgets.status !== "ready" ? <SkelBlock height={60} />
                   : budgetList.length === 0 ? (
@@ -241,7 +240,8 @@ export function InvoicesTab({
                       <span style={{ ...TYPE.support, color: T.ink }}>{b.budgetLine}</span><span style={{ ...TYPE.note, color: T.inkLight }}>{b.invoiceLine}</span>
                     </button>
                   ))}
-              <b style={{ ...TYPE.rowName, color: T.ink, paddingTop: SPACE[10], borderTop: `1px solid ${T.grayLight}` }}>Resumo da fatura</b>
+</>);
+  const summaryInner = (<>              <b style={{ ...TYPE.rowName, color: T.ink, paddingTop: SPACE[10], borderTop: `1px solid ${T.grayLight}` }}>Resumo da fatura</b>
               {cs ? (
                 <>
                   <button type="button" style={{ ...TYPE.support, color: T.ink, display: "flex", justifyContent: "space-between", background: "none", border: "none", padding: 0, cursor: "pointer", minHeight: 36 }} onClick={() => ledger({ kind: "installment" })}>
@@ -256,34 +256,73 @@ export function InvoicesTab({
                   </div>
                 </>
               ) : <span style={{ ...TYPE.note, color: T.inkLight }}>—</span>}
-            </Block>
-          </div>
-          <div style={row()}>
-            <Block testId="evolution-block" style={grow(360)}>
+            </>);
+  const budgetsEl = (<Block testId="budgets-block" style={grow(300)}>{budgetsInner}{summaryInner}</Block>);
+  const evoEl = (<Block testId="evolution-block" style={grow(360)}>
               {history.status === "error" ? <SectionError text="Não foi possível carregar as faturas." onRetry={history.retry} /> : (
                 <>
                   <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: SPACE[8] }}>
                     <h2 style={{ ...TYPE.cardTitle, color: T.ink, margin: 0 }}>Evolução das faturas</h2><span style={{ ...TYPE.note, color: T.inkLight }}>últimas 6 + a próxima</span>
                   </div>
                   <BarChartCard area={190} bars={evoBars} onPick={(bar) => goInvoice(bar.target)} onHot={setEvoHot} />
-                  <span style={{ ...TYPE.note, color: T.inkLight }}>Atual em tom escuro, prevista em tom claro, sem listras. Clicar numa barra abre aquela fatura aqui na aba Faturas.</span>
+                  <span style={{ ...TYPE.note, color: T.inkLight }}>{evoNote}</span>
                 </>
               )}
-            </Block>
-            {trend.length > 0 ? (
-              <Block testId="trend-block" style={grow(360)}>
+            </Block>);
+  const trendEl = trend.length > 0 ? (<Block testId="trend-block" style={grow(360)}>
                 <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: SPACE[8] }}>
                   <h2 style={{ ...TYPE.cardTitle, color: T.ink, margin: 0 }}>Tendência por categoria</h2><span style={{ ...TYPE.note, color: T.inkLight }}>6 meses</span>
                 </div>
                 {trend.map((r) => <TrendRow key={`${r.id}:${r.name}`} row={r} onOpen={() => ledger({ categoryId: r.id })} />)}
                 <span style={{ ...TYPE.note, color: T.inkLight }}>O mês atual na cor da categoria; os anteriores em tom claro. Cada linha abre os lançamentos da categoria.</span>
-              </Block>
-            ) : null}
-          </div>
-          <Block testId="recent-block">
+              </Block>) : null;
+  const recentEl = (<Block testId="recent-block">
             <RecentItems items={raw?.items} currency={currency} onViewAll={() => ledger({})}
               onOpenItem={(item) => ledger({ highlightTransactionId: item.transactionIdRaw })} />
-          </Block>
+          </Block>);
+
+  const themes = useMemo(() => (isMobile && showBlocks ? summaryThemes({
+    raw, invoices: history.invoices, selected, prevName, limit, budgetCount: budgetList == null ? null : budgetList.length, today, closed: invoice.status !== "open", currency, color: card.color,
+  }) : []), [isMobile, showBlocks, raw, history.invoices, selected, prevName, limit, budgetList, today, invoice, currency, card.color]);
+  const themeSubtitle = invoice ? `Fatura de ${thisName} · ${fmtCents(invoice.totalCents, currency)}` : "";
+  const panelFacts0 = showBlocks ? panelFacts({ card, invoice, raw, today }) : null;
+  const themeBody = (id) => {
+    switch (id) {
+      case "comparison": return (<><InvoiceMetric kind="previous" facts={panelFacts0} limit={limit} card={card} onMenuItem={onMenuItem} /><InvoiceMetric kind="average" facts={panelFacts0} limit={limit} card={card} onMenuItem={onMenuItem} />{evoEl}</>);
+      case "limit": return <InvoiceMetric kind="limit" facts={panelFacts0} limit={limit} card={card} onMenuItem={onMenuItem} />;
+      case "pace": return (<>{paceEl}{weeksEl}</>);
+      case "changes": return (<>{chgEl}<SheetLink onClick={() => { setTheme(null); ledger({}); }}>Ver esses lançamentos no Extrato ›</SheetLink></>);
+      case "categories": return (<>{catEl}{trendEl}<Block testId="budgets-block">{budgetsInner}</Block></>);
+      case "installments": return (<>{summaryInner}<SheetLink onClick={() => { setTheme(null); onOpenCommitments?.(); }}>Ver em Compromissos ›</SheetLink></>);
+      default: return null;
+    }
+  };
+
+  return (
+    <div data-testid="card-invoices-tab" style={{ display: "flex", flexDirection: "column", gap: SPACE[16], minWidth: 0 }}>
+      {history.status === "error" ? <SectionError text="Não foi possível carregar as faturas." onRetry={history.retry} /> : (
+        history.status === "ready" && strip.tiles.length === 0 ? <p style={{ ...TYPE.support, color: T.inkMid, margin: 0 }}>Nenhuma fatura neste cartão ainda.</p> : (
+          <InvoiceStrip mobile={isMobile} loading={stripLoading} tiles={strip.tiles} link={strip.link} selectedKey={`${year}-${month}`} currency={currency} color={card.color}
+            onSelect={(tile) => goInvoice({ year: tile.year, month: tile.month })} onOpenCommitments={onOpenCommitments} />
+        )
+      )}
+      {panelBody}
+      {showBlocks && isMobile ? (
+        <>
+          <InvoiceSummaryRows themes={themes} color={card.color} onOpen={setTheme} />
+          {theme ? (
+            <InvoiceThemeSheet themeId={theme} subtitle={themeSubtitle} onClose={() => setTheme(null)}>
+              <BareContext.Provider value>{themeBody(theme)}</BareContext.Provider>
+            </InvoiceThemeSheet>
+          ) : null}
+        </>
+      ) : null}
+      {showBlocks && !isMobile ? (
+        <>
+          <div style={row()}>{paceEl}{catEl}</div>
+          <div style={row()}>{chgEl}{weeksEl}{budgetsEl}</div>
+          <div style={row()}>{evoEl}{trendEl}</div>
+          {recentEl}
         </>
       ) : null}
       {sheet === "all" ? <AllInvoicesSheet organizationId={organizationId} card={card} byInvoice={future.byInvoice} today={today} isMobile={isMobile} onSelect={(target) => { setSheet(null); goInvoice(target); }} onClose={() => setSheet(null)} /> : null}

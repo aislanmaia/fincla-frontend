@@ -24,6 +24,20 @@ export function CardDetailHeader({ card, archived, currentInvoice, tab, menu, se
   }
   const line = cardLine(card, { currentInvoice });
   const mine = menu && menu.tab === tab ? menu : null;
+  if (isMobile) {
+    // Celular (SH.05–SH.09): o nome e o "⋯" moram no topo nativo; sobra só o aviso de regra futura e a etiqueta de arquivado.
+    if (!line.futureRule && !archived) return null;
+    return (
+      <header data-testid="card-mobile-notice" style={{ display: "flex", alignItems: "center", gap: SPACE[8], flexWrap: "wrap" }}>
+        {archived ? <span style={{ ...TYPE.stateTag, color: T.inkMid, background: T.grayLight, padding: "3px 10px", borderRadius: 999 }}>Arquivado</span> : null}{/* tokens-ok: etiqueta "Arquivado" (api#590) */}
+        {line.futureRule ? (
+          <p style={{ ...TYPE.rowMeta, color: T.inkLight, margin: 0, flex: 1, minWidth: 0 }}>
+            {line.futureRule.replace(/ Ver$/, "")} <button type="button" onClick={onSeeRule} style={{ ...TYPE.rowMeta, color: T.blue, background: "none", border: "none", padding: 0, minHeight: 44, cursor: "pointer" }}>Ver</button>
+          </p>
+        ) : null}
+      </header>
+    );
+  }
   return (
     <header style={{ display: "flex", alignItems: "baseline", gap: SPACE[16], flexWrap: "wrap" }}>
       <h1 style={{ ...TYPE.screenTitle, margin: 0, color: T.ink }}>{cardTitle(card)}</h1>
