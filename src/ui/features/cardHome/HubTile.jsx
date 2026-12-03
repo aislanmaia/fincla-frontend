@@ -2,7 +2,7 @@ import React from "react";
 
 import { Btn } from "../../components/primitives.jsx";
 import { SkelText } from "../../components/Skeleton.jsx";
-import { RADIUS, SPACE, T } from "../../tokens";
+import { RADIUS, SPACE, T, TOUCH_TARGET } from "../../tokens";
 import { TYPE } from "../../typography";
 
 /** Caixa branca de um bloco da tela inicial (TI.04, TI.15, TI.39, TI.58, TI.67): borda 1 `T.border`, `RADIUS.card`, pad 20. */
@@ -32,7 +32,7 @@ export function SectionError({ message, onRetry, compact = false }) {
  * `TYPE.cardTitle` 16/600, linha 3 `TYPE.rowMeta`. `onPress` o faz botão. `state`: `loading` (esqueleto, mesma altura),
  * `error` ("—" + "Tentar de novo" no tile), `empty` (`emptyText`), `ready`.
  */
-export function HubTile({ label, value, sub = null, onPress = null, state = "ready", emptyText = null, errorMessage = null, onRetry = null }) {
+export function HubTile({ label, value, sub = null, onPress = null, state = "ready", emptyText = null, errorMessage = null, onRetry = null, compact = false }) {
   const [hover, setHover] = React.useState(false);
   const Root = onPress ? "button" : "div";
   const body = state === "loading" ? (
@@ -50,7 +50,7 @@ export function HubTile({ label, value, sub = null, onPress = null, state = "rea
   ) : (
     <>
       <span style={{ ...TYPE.rowMeta, color: T.inkLight }}>{label}</span>
-      <span style={{ ...TYPE.cardTitle, color: T.ink }}>{state === "empty" ? emptyText : value}</span>
+      <span style={{ ...(compact ? TYPE.cardTitleMobile : TYPE.cardTitle), color: T.ink }}>{state === "empty" ? emptyText : value}</span>
       {state === "empty" || !sub ? null : <span style={{ ...TYPE.rowMeta, color: T.inkLight }}>{sub}</span>}
     </>
   );
@@ -64,7 +64,7 @@ export function HubTile({ label, value, sub = null, onPress = null, state = "rea
         style={{
           display: "flex", flexDirection: "column", gap: SPACE[4], flex: 1, boxSizing: "border-box", padding: `${SPACE[14]}px ${SPACE[16]}px`, textAlign: "left",
           background: T.surface, border: `1px solid ${hover && onPress && state === "ready" ? T.borderHov : T.border}`, borderRadius: RADIUS.card, font: "inherit", color: T.ink,
-          cursor: onPress && state === "ready" ? "pointer" : "default", minWidth: 0,
+          cursor: onPress && state === "ready" ? "pointer" : "default", minWidth: 0, minHeight: compact ? TOUCH_TARGET : undefined,
         }}
       >
         {body}

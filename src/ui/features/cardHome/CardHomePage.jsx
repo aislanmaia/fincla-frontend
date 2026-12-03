@@ -27,6 +27,8 @@ import { CardShowcase } from "./CardShowcase.jsx";
 import { CardsEmptyState } from "./CardsEmptyState.jsx";
 import { FocusedInvoiceCard } from "./FocusedInvoiceCard.jsx";
 import { HubTile, SectionError } from "./HubTile.jsx";
+import { PayableSummaryLine } from "./PayableSummaryLine.jsx";
+import { PayableSummarySheet } from "./PayableSummarySheet.jsx";
 import { PayableSummaryCard } from "./PayableSummaryCard.jsx";
 import { RecentPurchasesCard } from "./RecentPurchasesCard.jsx";
 import { UpcomingInstallmentsChart, upcomingNote } from "./UpcomingInstallmentsChart.jsx";
@@ -69,6 +71,8 @@ function useHomeNavigation(navigateProp) {
   return { go, urlCard, setCardParam };
 }
 
+const LINK_BTN = { ...TYPE.link, minHeight: TOUCH_TARGET, padding: 0, border: "none", background: "transparent", color: T.blue, cursor: "pointer" };
+
 function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, navigate, reloadRef, urlCardProp, onNewItem, onOpenArchived }) {
   const canReconcile = Boolean(onReconcileInvoice);
   const actions = useCardActions();
@@ -84,6 +88,7 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
   const [moving, setMoving] = React.useState(false);
   const [showcase, setShowcase] = React.useState(false);
   const [alertsOpen, setAlertsOpen] = React.useState(false);
+  const [sheetOpen, setSheetOpen] = React.useState(false);
   const [cardDialog, setCardDialog] = React.useState(null); // { kind: "create" } | { kind: "edit", card, focusField }
 
   // A carteira nasce com o cartão da N40 na frente; se o cartão da frente sai (outra organização, arquivado), recomeça.
@@ -161,11 +166,12 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
   const openCommitments = (c) => nav.go(cardCommitmentsPath(publicId(c)));
   const openInvoice = (c, inv) => nav.go(invoiceDashboardPath(publicId(c), inv.year, inv.month));
 
-  const payableCard = <PayableSummaryCard state={payState} payable={payable} bars={bars} later={later} failedNames={failedNames} onPickCard={pickCard} onRetry={walletRes.retry} />;
-  const tilesNode = (
-    <div style={{ display: "grid", gridTemplateRows: "1fr 1fr", gap: SPACE[14], minWidth: 0 }}>
-      <HubTile label="Próximo vencimento" state={loadingAll ? "loading" : anyFailed ? "error" : next?.status === "none" ? "empty" : "ready"} emptyText={NEXT_DUE_EMPTY} errorMessage="—" value={next?.status === "ok" ? `${next.date} · ${next.cardName}` : null} sub={next?.status === "ok" ? [next.amountText, next.others > 0 ? `+${next.others === 1 ? "1 cartão" : `${next.others} cartões`} no mesmo dia` : null].filter(Boolean).join(" · ") : null} onPress={() => { const t = payable?.items?.[0]; if (t) pickCard(t.cardId); }} onRetry={walletRes.retry} />
-      <HubTile label="Comprometido em parcelas" state={loadingAll ? "loading" : committed ? "ready" : "empty"} emptyText={COMMITTED_EMPTY} value={committed?.totalText} sub={committed?.until ? `até ${shortMonthYear(committed.until)} · ver parcelas` : "ver parcelas"} onPress={() => card && openCommitments(card)} />
+  const mobile = band === "mobile";
+  const payableCard = mobile ? <PayableSummaryLine state={payState} payable={payable} failedNames={failedNames} onOpen={() => setSheetOpen(true)} onRetry={walletRes.retry} /> : <PayableSummaryCard state={payState} payable={payable} bars={bars} later={later} failedNames={failedNames} onPickCard={pickCard} onRetry={walletRes.retry} />;
+  const tilesFor = (compact) => (
+    <div style={compact ? { display: "grid", gridTemplateColumns: "1fr 1fr", gap: SPACE[10], minWidth: 0 } : { display: "grid", gridTemplateRows: "1fr 1fr", gap: SPACE[14], minWidth: 0 }}>
+      <HubTile compact={compact} label="Próximo vencimento" state={loadingAll ? "loading" : anyFailed ? "error" : next?.status === "none" ? "empty" : "ready"} emptyText={NEXT_DUE_EMPTY} errorMessage="—" value={next?.status === "ok" ? `${next.date} · ${next.cardName}` : null} sub={next?.status === "ok" ? [next.amountText, next.others > 0 ? `+${next.others === 1 ? "1 cartão" : `${next.others} cartões`} no mesmo dia` : null].filter(Boolean).join(" · ") : null} onPress={() => { const t = payable?.items?.[0]; if (t) { setSheetOpen(false); pickCard(t.cardId); } }} onRetry={walletRes.retry} />
+      <HubTile compact={compact} label="Comprometido em parcelas" state={loadingAll ? "loading" : committed ? "ready" : "empty"} emptyText={COMMITTED_EMPTY} value={committed?.totalText} sub={committed?.until ? `até ${shortMonthYear(committed.until)} · ver parcelas` : "ver parcelas"} onPress={() => { if (card) { setSheetOpen(false); openCommitments(card); } }} />
     </div>
   );
   const attentionNode = <AttentionCard status={alertsRes.status === "ready" ? "ready" : alertsRes.status === "error" ? "error" : "loading"} alerts={alertsRes.alerts} partial={alertsRes.partial} isMobile={band === "mobile"} colorOf={colorOf} onOpen={() => setAlertsOpen(true)} onRetry={alertsRes.retry} />;
@@ -204,12 +210,30 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
       {loadingAll || stable.length === 0 ? <WalletSkeleton isMobile={band === "mobile"} /> : (
         <WalletStack entries={stable} frontId={frontId} today={today} isMobile={band === "mobile"} onPick={pickCard} onSettled={(id) => setDetailId(id)} onPhase={(p) => setMoving(p === "moving")} onOpenShowcase={() => setShowcase(true)} />
       )}
-      {summary?.seeAllLabel ? <Btn variant="secondary" size="lg" onClick={() => setShowcase(true)}>{summary.seeAllLabel}</Btn> : null}
-      {summary?.addAnotherLabel ? <Btn variant="secondary" size="lg" onClick={() => openCreate()} style={{ borderColor: T.borderHov }}>{summary.addAnotherLabel}</Btn> : null}
+      {mobile ? (
+        <>
+          {summary?.addAnotherLabel ? <div style={{ display: "flex", justifyContent: "flex-end" }}><button type="button" onClick={() => openCreate()} style={LINK_BTN}>{summary.addAnotherLabel}</button></div> : null}
+          {summary?.seeAllLabel ? (
+            <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                <button type="button" onClick={() => openCreate()} style={LINK_BTN}>+ Adicionar cartão</button>
+                <button type="button" onClick={() => setShowcase(true)} style={LINK_BTN}>{`${summary.seeAllLabel} →`}</button>
+              </div>
+              <span style={{ ...TYPE.rowMeta, color: T.inkGhost, textAlign: "right" }}>ou segure / arraste a carteira para baixo</span>
+            </div>
+          ) : null}
+        </>
+      ) : (
+        <>
+          {summary?.seeAllLabel ? <Btn variant="secondary" size="lg" onClick={() => setShowcase(true)}>{summary.seeAllLabel}</Btn> : null}
+          {summary?.addAnotherLabel ? <Btn variant="secondary" size="lg" onClick={() => openCreate()} style={{ borderColor: T.borderHov }}>{summary.addAnotherLabel}</Btn> : null}
+        </>
+      )}
       {summary?.archivedLabel ? <button type="button" onClick={() => onOpenArchived?.()} style={{ ...TYPE.rowText, minHeight: TOUCH_TARGET, textAlign: "left", padding: 0, border: "none", background: "transparent", color: T.inkLight, cursor: "pointer" }}>{summary.archivedLabel}</button> : null}
     </div>
   );
 
+  const tilesNode = tilesFor(false);
   const nodes = { payable: payableCard, tiles: tilesNode, attention: attentionNode, wallet: walletNode, focused: focusedNode, upcoming: upcomingNode, recent: recentNode };
   const dim = { opacity: moving ? 0 : 1, transition: moving ? `opacity ${MOTION.duration.d120}ms linear` : `opacity ${MOTION.duration.d180}ms ${MOTION.ease.easeOut}` };
   const dependent = new Set(["focused", "upcoming", "recent"]);
@@ -243,6 +267,7 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
       {body}
       {showcase ? <CardShowcase entries={stable} today={today} onClose={() => setShowcase(false)} onChoose={(id) => window.setTimeout(() => pickCard(id), 170)} /> : null}
       {cardDialogs}
+      {sheetOpen && mobile && payable ? <PayableSummarySheet payable={payable} bars={bars} later={later} tiles={tilesFor(true)} onPickCard={(id) => { setSheetOpen(false); pickCard(id); }} onClose={() => setSheetOpen(false)} /> : null}
       {alertsOpen ? <AlertsPanel alerts={withFacts(alertsRes.alerts, ordered, today)} month={Number(today.slice(5, 7))} isMobile={band === "mobile"} colorOf={colorOf} onAction={alertAction} onClose={() => setAlertsOpen(false)} /> : null}
     </div>
   );

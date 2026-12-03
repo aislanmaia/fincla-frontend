@@ -90,7 +90,7 @@ export function AttentionCard({ status, alerts, partial = false, isMobile = fals
         aria-haspopup="dialog"
         aria-label={empty ? ATTENTION_TITLE : `${ATTENTION_TITLE}: ${counts(alerts)}. Abrir lista`}
         disabled={empty}
-        style={{ display: "flex", flexDirection: "column", gap: isMobile ? 0 : SPACE[8], padding: 0, border: "none", background: "transparent", font: "inherit", color: T.ink, textAlign: "left", cursor: empty ? "default" : "pointer", width: "100%" }}
+        style={{ display: "flex", flexDirection: "column", gap: isMobile ? 0 : SPACE[8], padding: 0, border: "none", background: "transparent", font: "inherit", color: T.ink, textAlign: "left", cursor: empty ? "default" : "pointer", width: "100%", minHeight: TOUCH_TARGET }}
       >
         <span style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", width: "100%", paddingBottom: isMobile ? SPACE[8] : 0, minHeight: isMobile ? TOUCH_TARGET - 14 : undefined }}>
           {title}

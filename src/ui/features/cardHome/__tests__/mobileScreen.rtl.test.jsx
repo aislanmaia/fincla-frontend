@@ -4,9 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
-import { installHttp, money, ok } from "../../cards/model/hooks/__tests__/httpDouble.js";
+import { fail, installHttp, invoiceWire, money, ok } from "../../cards/model/hooks/__tests__/httpDouble.js";
+import { smallTouchTargets } from "../../../../test/touchTargets.js";
 import { CardHomePage } from "../CardHomePage.jsx";
-import { TODAY, massRoutes, principal } from "./homeMass.js";
+import { TODAY, massRoutes, principal, travel } from "./homeMass.js";
 
 let http;
 beforeEach(() => { clearRequestMemory(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(TODAY); window.innerWidth = 390; window.innerHeight = 844; });
@@ -30,7 +31,7 @@ describe("celular: a mesma tela em uma coluna (TI.03, TI.11, TI.21, TI.56, TI.20
     http = installHttp(massRoutes());
     mount();
     const btn = await line();
-    expect(plain(btn.textContent)).toBe("A pagar até 07/12 · R$ 3.119,19 · 3 faturas ›");
+    expect(plain(btn.textContent)).toBe("A pagar até 07/12 · R$ 3.119,19 · 3 faturas›");
     expect(btn.style.minHeight).toBe("44px");
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Cartões");
   });
@@ -47,7 +48,7 @@ describe("folha do total (TI.12)", () => {
     const t = plain(sheet.textContent);
     expect(t).toContain("A pagar até 07/12 · 3 faturas");
     expect(t).toContain("R$ 3.119,19");
-    expect(t).toContain("+ R$ 529,41 · Loja · 17/12 (aberta)");
+    expect(t).toContain("+ R$ 529,41 · Loja · 17/12 (fatura de dezembro, ainda aberta)");
     expect(t).toContain("Próximo vencimento");
     expect(t).toContain("02/12 · Travel");
     expect(t).toContain("Comprometido em parcelas");
@@ -70,22 +71,27 @@ describe("folha do total (TI.12)", () => {
   });
 
   it("duas moedas: um total por moeda na folha, nunca a soma", async () => {
-    const usd = { ...principal, id: 4, public_id: "p4", description: "Dólar", last4: "5555", currency: "USD" };
+    const usd = { ...travel, currency: "USD", credit_limit: money(1000, "USD"), used_limit: money(100, "USD") };
     http = installHttp(massRoutes({
-      cards: ok([principal, usd]),
-      overdue: ok({ count: 0, total_amount: null, by_currency: [], oldest_due_date: null, items: [] }),
-      future: ok({ total_amount: money(0), installments: [] }),
-    }).concat([
-      { match: /\/credit-cards\/4\/invoices\/current$/, reply: () => ok({ id: 40, month: "2026-11", status: "open", closing_date: "2026-11-30", due_date: "2026-12-07", total_amount: { amount: "312.40", currency: "USD" }, is_overdue: false }) },
-    ]));
+      cards: ok([principal, usd]), overdue: ok({ count: 0, total_amount: null, by_currency: [], oldest_due_date: null, items: [] }),
+      cur3: ok(invoiceWire({ month: "2026-11", status: "closed", due_date: "2026-12-02", total_amount: money(100, "USD") })),
+      inv3: ok(invoiceWire({ month: "2026-11", status: "closed", due_date: "2026-12-02", total_amount: money(100, "USD") })),
+    }));
     mount();
-    const btn = await line();
-    fireEvent.click(btn);
-    const sheet = await screen.findByRole("dialog");
-    const t = plain(sheet.textContent);
+    fireEvent.click(await line());
+    const t = plain((await screen.findByRole("dialog")).textContent);
     expect(t).toContain("R$ 1.638,25");
-    expect(t).toContain("US$ 312,40");
-    expect(t).not.toContain("1.950");
+    expect(t).toMatch(/US\$ 100,00/);
+    expect(t).not.toContain("1.738");
+  });
+
+  it("erro das faturas: a linha diz 'Não foi possível somar…' e nunca 'Nenhuma fatura a pagar' nem total", async () => {
+    http = installHttp(massRoutes({ overdue: fail(500) }));
+    mount();
+    const alert = await screen.findByText(/Não foi possível somar as faturas de/);
+    expect(plain(alert.textContent)).toBe("Não foi possível somar as faturas de Principal, Loja, Travel.");
+    expect(screen.queryByText(/Nenhuma fatura a pagar/)).toBeNull();
+    expect(screen.queryByRole("button", { name: /A pagar até/ })).toBeNull();
   });
 });
 
@@ -108,5 +114,60 @@ describe("carteira no celular (TI.35, TI.35a, TI.37)", () => {
     expect(screen.getByRole("button", { name: "+ Adicionar outro cartão" }).style.minHeight).toBe("44px");
     expect(screen.queryByText(/Ver todos os cartões/)).toBeNull();
     expect(screen.queryByText("ou segure / arraste a carteira para baixo")).toBeNull();
+  });
+});
+
+describe("alvos de toque, nome longo e vitrine no celular", () => {
+  it("nenhum controle da tela, da folha do total ou da carteira tem alvo menor que 44", async () => {
+    http = installHttp(massRoutes());
+    mount();
+    const btn = await line();
+    await screen.findByLabelText("Carteira com 3 cartões");
+    expect(smallTouchTargets(screen.getByTestId("card-home-page"))).toEqual([]);
+    fireEvent.click(btn);
+    const sheet = await screen.findByRole("dialog");
+    expect(smallTouchTargets(sheet)).toEqual([]);
+  });
+
+  it("nome longo ('Cartão Corporativo Viagens Internacionais'): o valor do resumo e da fatura continua inteiro", async () => {
+    const longName = "Cartão Corporativo Viagens Internacionais";
+    http = installHttp(massRoutes({ cards: ok([{ ...principal, description: longName }]) }));
+    mount();
+    const btn = await line();
+    expect(plain(btn.textContent)).toContain("R$ 1.638,25");
+    const focused = await screen.findByLabelText("Fatura do cartão em foco");
+    await waitFor(() => expect(plain(focused.textContent)).toContain("R$ 1.638,25"));
+    expect(document.body.textContent).toContain(longName);
+  });
+
+  it("vitrine: 'Ver todos os cartões (3) →' abre e Esc fecha, no celular", async () => {
+    http = installHttp(massRoutes());
+    mount();
+    await line();
+    fireEvent.click(screen.getByRole("button", { name: "Ver todos os cartões (3) →" }));
+    const dlg = await screen.findByRole("dialog", { name: "Seus 3 cartões" });
+    fireEvent.keyDown(dlg, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "Seus 3 cartões" })).toBeNull(), { timeout: 2000 });
+  });
+
+  it("reduzir movimento: a folha do total abre e fecha do mesmo jeito (só esmaece)", async () => {
+    window.matchMedia = (q) => ({ matches: /reduce/.test(q), media: q, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} });
+    http = installHttp(massRoutes());
+    mount();
+    fireEvent.click(await line());
+    const sheet = await screen.findByRole("dialog");
+    fireEvent.click(within(sheet).getByRole("button", { name: "Fechar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), { timeout: 2000 });
+  });
+
+  it("tocar num tile da folha fecha a folha e segue (Comprometido abre as parcelas do cartão)", async () => {
+    const seen = [];
+    http = installHttp(massRoutes());
+    mount({ navigate: (n) => seen.push(n.to) });
+    fireEvent.click(await line());
+    const sheet = await screen.findByRole("dialog");
+    fireEvent.click(within(sheet).getByRole("button", { name: /Comprometido em parcelas/ }));
+    await waitFor(() => expect(seen.length).toBe(1));
+    await waitFor(() => expect(screen.queryByRole("dialog", { name: "A pagar" })).toBeNull(), { timeout: 2000 });
   });
 });
