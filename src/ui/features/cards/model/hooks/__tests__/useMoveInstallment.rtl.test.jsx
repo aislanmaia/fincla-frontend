@@ -194,5 +194,18 @@ describe("moveMany: lote com um aviso só (A2)", () => {
     await act(async () => { await result.current.notices.undo(); });
     expect(reloadAccounts).toHaveBeenCalledTimes(2);
   });
+
+  it("Desfazer que falha no meio: as que já voltaram recarregam os blocos mesmo assim, e o aviso vira 'Não foi possível salvar'", async () => {
+    const reload = vi.fn();
+    let n = 0;
+    http = installHttp([{ method: "PATCH", match: /move-invoice$/, reply: () => { n += 1; return n === 3 + 2 ? { status: 500, data: {} } : movedOk; } }]);
+    const { result } = renderHook(() => { const notices = useUndoNotice(); const m = useMoveInstallment({ organizationId: "o1", card: principal, notices, reload: [reload] }); return { notices, m }; });
+    await act(async () => { await result.current.m.moveMany({ items, target }); });
+    expect(reload).toHaveBeenCalledTimes(1);
+    await act(async () => { await result.current.notices.undo(); });
+    expect(moves(http).slice(3)).toEqual([[57, 10], [56, 11]]);
+    expect(reload).toHaveBeenCalledTimes(2);
+    expect(result.current.notices.notice.text).toBe("Não foi possível salvar");
+  });
 });
 

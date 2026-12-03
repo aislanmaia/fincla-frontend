@@ -80,6 +80,17 @@ export function MoveInstallmentDialog({ card, rows = [], organizationId, isMobil
   const [scope, setScope] = useState(initialScope);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null);
+  // "Esta e as próximas" com duas parcelas da mesma compra: só a menor vai, a outra já anda junto (senão andaria duas vezes).
+  const sending = useMemo(() => {
+    if (scope !== "following") return movable;
+    const lowest = new Map();
+    for (const row of movable) {
+      if (row.series_id == null) continue;
+      const n = installmentOf(row).installment_number;
+      if (!lowest.has(String(row.series_id)) || n < lowest.get(String(row.series_id))) lowest.set(String(row.series_id), n);
+    }
+    return movable.filter((row) => row.series_id == null || installmentOf(row).installment_number === lowest.get(String(row.series_id)));
+  }, [movable, scope]);
 
   const currency = card?.currency ?? null;
   const groups = useMemo(() => moveDestinations({ candidates: moveCandidates({ card, history: history.invoices, byInvoice: commitments.byInvoice }) }).groups, [card, history.invoices, commitments.byInvoice]);
@@ -92,7 +103,7 @@ export function MoveInstallmentDialog({ card, rows = [], organizationId, isMobil
     const merged = new Map();
     const effects = [];
     let disabled = false;
-    for (const row of movable) {
+    for (const row of sending) {
       const part = installmentOf(row);
       const p = movePreview({ n: part.installment_number, scope, origin: row.invoice, target: targetInvoice, seriesInstallments: moveSeries({ row, byInvoice: commitments.byInvoice }), before, accountNames, cardAccountId: card?.account_id ?? null, currency });
       disabled = disabled || p.disabled;
@@ -104,7 +115,7 @@ export function MoveInstallmentDialog({ card, rows = [], organizationId, isMobil
       for (const e of p.effects) if (!effects.some((x) => x.key === e.key)) effects.push(e);
     }
     return { disabled, rows: [...merged.values()].sort((a, b) => a.key.localeCompare(b.key)), effects };
-  }, [targetInvoice, movable, scope, commitments.byInvoice, before, accountNames, card?.account_id, currency]);
+  }, [targetInvoice, sending, scope, commitments.byInvoice, before, accountNames, card?.account_id, currency]);
 
   const first = movable[0] ?? null;
   const part = first ? installmentOf(first) : null;
@@ -123,7 +134,7 @@ export function MoveInstallmentDialog({ card, rows = [], organizationId, isMobil
 
   const submit = async () => {
     setBusy(true); setProblem(null);
-    const items = movable.map((row) => ({ transactionId: row.id, n: installmentOf(row).installment_number, purchase: row.description, origin: row.invoice }));
+    const items = sending.map((row) => ({ transactionId: row.id, n: installmentOf(row).installment_number, purchase: row.description, origin: row.invoice }));
     const result = items.length === 1
       ? await move.move({ ...items[0], target: targetInvoice, scope, count: 1, originPaid, targetPaid })
       : await move.moveMany({ items, target: targetInvoice, scope, originPaid, targetPaid });

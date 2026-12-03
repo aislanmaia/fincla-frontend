@@ -170,3 +170,24 @@ describe("Excluir uma compra à vista (A6)", () => {
   });
 });
 
+describe("Excluir: a fatura REAL da parcela, não o calendário (revisão r2)", () => {
+  const lines = () => screen.getAllByTestId("paid-effect-line").map((el) => el.textContent);
+  const ask = async () => { await userEvent.setup().click(screen.getByRole("button", { name: "excluir" })); await screen.findByRole("dialog", { name: "Excluir Notebook Dell?" }); };
+
+  it("parcela 2 movida para dezembro e OUTUBRO paga: só setembro tem efeito (pelo calendário apareceria outubro)", async () => {
+    const rows = SERIES.map((r) => (r.installment_info[0].installment_number === 2 ? { ...r, invoice: { year: 2026, month: 12 } } : r));
+    mount({ r: routes({ history: [hist(9, "paid", 900, { paid_date: "2026-10-07", paid_account_id: "acc-1" }), hist(10, "paid", 1164.3, { paid_date: "2026-11-07", paid_account_id: "acc-1" }), hist(11, "open", 1638.25), hist(12, "open", 800)], series: inventory(rows) }) });
+    await ask();
+    expect(lines().join("|")).toContain("setembro");
+    expect(lines().join("|")).not.toContain("outubro");
+  });
+
+  it("parcela 3 movida PARA outubro (paga): o efeito aparece em outubro (pelo calendário seria novembro, aberta, e não apareceria)", async () => {
+    const rows = SERIES.map((r) => (r.installment_info[0].installment_number === 3 ? { ...r, invoice: { year: 2026, month: 10 } } : r));
+    mount({ r: routes({ history: [hist(9, "open", 900), hist(10, "paid", 1164.3, { paid_date: "2026-11-07", paid_account_id: "acc-1" }), hist(11, "open", 1638.25), hist(12, "open", 800)], series: inventory(rows) }) });
+    await ask();
+    expect(lines()[0]).toBe("A fatura de outubro (paga) passa a somar R$ 184,50."); // as parcelas 2 e 3 estão em outubro: 1.164,30 − 2 × 489,90
+    expect(lines().join("|")).not.toContain("setembro");
+  });
+});
+

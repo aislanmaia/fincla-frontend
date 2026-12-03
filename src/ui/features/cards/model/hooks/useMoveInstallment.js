@@ -50,9 +50,13 @@ export function useMoveInstallment({ organizationId, card, notices, reload = [],
       notices.notify({
         id: `move:${card.id}:${done.map((d) => d.transactionId).join(",")}:${target.year}-${target.month}`,
         text: moveNoticeText({ count: done.length, n: first.n, purchase: first.purchase, month: target.month }),
+        // Se uma devolução falha no meio, as que já voltaram recarregam os blocos mesmo assim (o erro segue para o aviso).
         undo: { run: async () => {
-          for (const d of [...done].reverse()) await moveInstallmentToInvoice(card.id, d.transactionId, organizationId, body(d.origin));
-          afterWrite(organizationId, reloads);
+          try {
+            for (const d of [...done].reverse()) await moveInstallmentToInvoice(card.id, d.transactionId, organizationId, body(d.origin));
+          } finally {
+            afterWrite(organizationId, reloads);
+          }
         } },
       });
     };

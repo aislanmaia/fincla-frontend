@@ -283,5 +283,19 @@ describe("MoveInstallmentDialog: lote (A2)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível mover a parcela.");
     expect(screen.getByTestId("notice")).toHaveTextContent("Parcela 3 do Notebook Dell movida para dezembro");
   });
+
+  it("'Esta e as próximas' com duas parcelas da MESMA compra: só a menor vai (a outra já anda junto); outra compra segue", async () => {
+    const s = server();
+    const OTHER = { ...ROW, id: 13, series_id: "ser-9", description: "Sofá", installment_info: [{ ...ROW.installment_info[0], installment_number: 2 }] };
+    await open({ srv: s, rows: [ROW2, ROW, OTHER] });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("radio", { name: /Esta e as próximas/ }));
+    await pick("2026-12");
+    await user.click(screen.getByRole("button", { name: "Mover parcela" }));
+    await waitFor(() => expect(s.state.moves).toHaveLength(2));
+    const calls = http.calls.filter((c) => /move-invoice$/.test(c.path)).map((c) => Number(c.path.match(/installments\/(\d+)/)[1]));
+    expect(calls).toEqual([11, 13]);
+    expect(await screen.findByText("2 parcelas movidas para dezembro")).toBeInTheDocument();
+  });
 });
 
