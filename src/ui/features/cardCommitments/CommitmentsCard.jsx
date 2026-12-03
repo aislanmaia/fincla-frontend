@@ -44,9 +44,9 @@ function ForecastBar({ parts }) {
       <span role="img" aria-label="Partes da fatura prevista" style={{ display: "flex", height: BAR_H.category, borderRadius: RADIUS.pill, overflow: "hidden", margin: `${SPACE[4]}px 0` }}>
         {parts.map((p) => <span key={p.key} style={{ flex: p.cents, background: p.color, minWidth: 0 }} />)}
       </span>
-      <span style={{ display: "grid", gridTemplateColumns: `repeat(${parts.length === 4 ? 2 : parts.length}, minmax(0, 1fr))`, gap: SPACE[8] }}>
+      <span style={{ display: "flex", flexWrap: "wrap", columnGap: SPACE[16], rowGap: SPACE[8] }}>
         {parts.map((p) => (
-          <span key={p.key} data-testid="legend-item" style={{ display: "flex", flexDirection: "column", gap: SPACE[2], minWidth: 0 }}>
+          <span key={p.key} data-testid="legend-item" style={{ display: "flex", flexDirection: "column", gap: SPACE[2], minWidth: 0, whiteSpace: "nowrap" }}>
             <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[6], ...TYPE.note, color: T.inkLight }}>
               <span data-swatch aria-hidden="true" style={{ flex: "none", width: SIZE.swatch, height: SIZE.swatch, borderRadius: RADIUS.swatch, background: p.color }} />{p.label}
             </span>{" "}

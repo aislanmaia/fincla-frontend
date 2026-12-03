@@ -59,7 +59,7 @@ export function CommitmentsByInvoiceChart({ bars, currency, todayYear, status, h
         <>
           {historyError ? <SectionError text="Não foi possível carregar as faturas." onRetry={onRetryHistory} /> : null}
           <div role="group" aria-label="Faturas" style={{ overflowX: "auto" }}>
-            <div style={{ display: "flex", alignItems: "flex-end", gap: SPACE[8], height: AREA + 48, minWidth: bars.length * 44 }}>{/* tokens-ok: 44 por barra, a grade rola de lado (T4) */}
+            <div style={{ display: "flex", alignItems: "flex-end", gap: SPACE[8], height: AREA + 48, minWidth: bars.length * 64 }}>{/* tokens-ok: 64 por barra, a grade rola de lado (T4) */}
               {bars.map((b) => {
                 const key = `${b.year}-${b.month}`;
                 const colors = COLORS[b.phase] ?? COLORS.future;

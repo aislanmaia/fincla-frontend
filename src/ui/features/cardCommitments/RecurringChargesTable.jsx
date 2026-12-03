@@ -77,10 +77,10 @@ export function RecurringChargesTable({ resource, currency, today, pending, othe
   if (items.length === 0) return null;
   return (
     <section data-testid="subscriptions-section" aria-labelledby="subscriptions-title" style={box}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], padding: `${SPACE[14]}px ${SPACE[20]}px` }}>
+      <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], padding: `${SPACE[14]}px ${SPACE[20]}px` }}>
         <h2 id="subscriptions-title" style={{ ...TYPE.cardTitleMobile, color: T.ink, margin: 0 }}>{`Assinaturas neste cartão · ${items.length}`}</h2>
         <span style={{ display: "flex", alignItems: "center", gap: SPACE[12] }}>
-          <span style={{ ...TYPE.note, color: T.inkLight }}>Ordenar por</span>
+          <span style={{ ...TYPE.note, color: T.inkLight, whiteSpace: "nowrap" }}>Ordenar por</span>
           <SegmentedControl ariaLabel="Ordenar por" value={order} onChange={setOrder} options={[{ value: "year", label: "Por ano" }, { value: "next", label: "Próxima cobrança" }]} />
         </span>
       </div>
