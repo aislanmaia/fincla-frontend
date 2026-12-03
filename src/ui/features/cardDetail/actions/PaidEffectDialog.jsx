@@ -34,7 +34,7 @@ export function ActionDialogShell({ title, ariaLabel = title, subtitle = null, i
   return createPortal(
     <div onClick={() => { if (!busy) onClose?.(); }} style={{ position: "fixed", inset: 0, zIndex: 400, background: T.scrim, display: "flex", alignItems: "center", justifyContent: "center", padding: SPACE[16] }}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label={ariaLabel} tabIndex={-1} onClick={(event) => event.stopPropagation()}
-        style={{ background: T.surface, border: `1px solid ${T.border}`, boxShadow: T.drawer, borderRadius: RADIUS.modal, width: wide ? SIZE.dialogWide : SIZE.dialog, maxWidth: "100%", maxHeight: "100%", overflowY: "auto", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: SPACE[14], padding: `${SPACE[20]}px ${SPACE[24]}px`, outline: "none" }}>
+        style={{ background: T.surface, border: `1px solid ${T.border}`, boxShadow: T.drawer, borderRadius: RADIUS.card, width: wide ? SIZE.dialogWide : SIZE.dialog, maxWidth: "100%", maxHeight: "100%", overflowY: "auto", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: SPACE[14], padding: `${SPACE[20]}px ${SPACE[24]}px`, outline: "none" }}>
         <h2 style={{ ...TYPE.drawerTitle, margin: 0, color: T.ink }}>{title}</h2>
         <ClientAccountStrip isMobile={false} style={{ width: "auto", margin: `0 -${SPACE[24]}px`, flexShrink: 0 }} />
         {children}
