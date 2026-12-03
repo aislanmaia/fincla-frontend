@@ -646,6 +646,8 @@ export interface Transaction {
   refunds_summary?: RefundsSummary | null;
   /** Lista completa dos estornos linkados. Só vem quando include_refunds=true. */
   refunds?: Transaction[] | null;
+  /** A fatura em que o lançamento de cartão cai (BE-10); `null` fora de cartão. */
+  invoice?: { id: number; year: number; month: number } | null;
 }
 
 /** Info de parcela quando a transação aparece na lista por causa do vencimento no range */
