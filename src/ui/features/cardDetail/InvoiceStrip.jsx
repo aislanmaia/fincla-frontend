@@ -1,8 +1,7 @@
 import { RADIUS, SPACE, T } from "../../tokens.js";
-import { TYPE } from "../../typography.js";
+import { MONEY_SIZES, TYPE } from "../../typography.js";
 import { StatusPill } from "../../components/StatusPill.jsx";
-import { SkelBlock, SkelText } from "../../components/Skeleton.jsx";
-import { colorTone } from "../../tokens.js";
+import { SkelBlock } from "../../components/Skeleton.jsx";
 import { compareInvoice, ddmm, fmtCents, monthName, shortMonthYear, toCents } from "../cards/model/format.js";
 import { invoiceSituation } from "../cards/model/invoiceStatus.js";
 
@@ -45,49 +44,43 @@ export function stripTiles({ invoices, byInvoice, today, selected = null }) {
 
 const tileBox = (selected) => ({
   display: "flex", flexDirection: "column", gap: SPACE[4], alignItems: "flex-start", textAlign: "left", boxSizing: "border-box",
-  minWidth: 0, padding: `${SPACE[12]}px ${SPACE[14]}px`, borderRadius: RADIUS.chip, cursor: "pointer",
-  background: T.surface, border: `${selected ? 2 : 1}px solid ${selected ? T.ink : T.border}`, // tokens-ok: realce da tile escolhida (LF.02)
+  flex: "1 1 0", minWidth: 120, padding: `${SPACE[10]}px ${SPACE[14]}px`, borderRadius: RADIUS.chip, cursor: "pointer",
+  background: selected ? T.bg : T.surface, border: `${selected ? 2 : 1}px solid ${selected ? T.ink : T.border}`, // tokens-ok: borda 2 da tile escolhida (LF.05)
 });
 
-function Tile({ tile, selected, currency, color, onSelect }) {
+function Tile({ tile, selected, currency, onSelect }) {
   const forecast = tile.kind === "forecast";
-  const dueLabel = forecast ? "prevista" : `vence ${ddmm(tile.invoice.dueDate)}`;
-  const label = `${monthName(tile.month)} · ${dueLabel}`;
+  const label = forecast ? `${monthName(tile.month)} · prevista` : selected ? `${monthName(tile.month)} · vence ${ddmm(tile.invoice.dueDate)}` : monthName(tile.month);
   return (
-    <button type="button" data-testid="strip-tile" data-kind={tile.kind} data-selected={selected ? "true" : "false"} aria-pressed={selected}
-      aria-label={`Fatura de ${monthName(tile.month)}${forecast ? " prevista" : ""}`} onClick={() => onSelect(tile)}
-      style={{ ...tileBox(selected), ...(forecast ? { background: colorTone(color, "tint"), borderStyle: "dashed" } : null) }}>
-      <span style={{ ...TYPE.rowMeta, color: T.inkLight }}>{label}</span>
-      <span style={{ ...TYPE.kpi, color: tile.totalCents == null ? T.inkLight : T.ink }}>{fmtCents(tile.totalCents, currency)}</span>
+    <button type="button" role="tab" aria-selected={selected} data-testid="strip-tile" data-kind={tile.kind} data-selected={selected ? "true" : "false"}
+      onClick={() => onSelect(tile)} style={tileBox(selected)}>
+      <span style={{ ...(selected && !forecast ? TYPE.chipLabel : TYPE.rowMeta), color: selected && !forecast ? T.ink : T.inkLight }}>{label}</span>
+      <span style={{ ...MONEY_SIZES.kpiMobile, color: tile.totalCents == null ? T.inkLight : T.ink }}>{fmtCents(tile.totalCents, currency)}</span>
       {forecast
-        ? (tile.postedCents != null ? <span style={{ ...TYPE.rowMeta, color: T.inkMid }}>{fmtCents(tile.postedCents, currency)} já lançados</span> : null)
+        ? (tile.postedCents != null ? <span style={{ ...TYPE.note, color: T.inkLight }}>{fmtCents(tile.postedCents, currency)} já lançados</span> : null)
         : <StatusPill status={tile.situation.kind === "no-value" ? "empty" : tile.situation.kind} label={tile.situation.label} />}
     </button>
   );
 }
 
-/** Linha das faturas (MC.09, LF.01–LF.12). `loading` = esqueleto na 1ª visita. */
-export function InvoiceStrip({ tiles, link, selectedKey, currency, color, loading = false, onSelect, onOpenCommitments, onOpenAll }) {
+/** Linha das faturas (LF.01–LF.12). `loading` = esqueleto na 1ª visita (4 tiles). */
+export function InvoiceStrip({ tiles, link, selectedKey, currency, loading = false, onSelect, onOpenCommitments }) {
   if (loading) {
     return (
-      <div data-testid="invoice-strip-skeleton" style={{ display: "grid", gridTemplateColumns: "repeat(5, minmax(0, 1fr))", gap: SPACE[12] }}>
-        {Array.from({ length: 5 }, (_, i) => <SkelBlock key={i} height={88} radius={RADIUS.chip} />)}
-        <SkelText sample="Ver todas as faturas" style={TYPE.link} />
+      <div data-testid="invoice-strip-skeleton" style={{ display: "flex", flexWrap: "wrap", gap: SPACE[10] }}>
+        {Array.from({ length: 4 }, (_, i) => <SkelBlock key={i} height={88} radius={RADIUS.chip} style={{ flex: "1 1 0", minWidth: 120 }} width="auto" />)}
       </div>
     );
   }
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: SPACE[8] }}>
-      <div role="group" aria-label="Faturas do cartão" style={{ display: "grid", gridTemplateColumns: `repeat(${Math.max(tiles.length, 1) + (link ? 1 : 0)}, minmax(0, 1fr))`, gap: SPACE[12] }}>
-        {tiles.map((tile) => <Tile key={tile.key} tile={tile} selected={tile.key === selectedKey} currency={currency} color={color} onSelect={onSelect} />)}
-        {link ? (
-          <button type="button" onClick={onOpenCommitments} style={{ ...tileBox(false), borderStyle: "dashed", justifyContent: "center", background: "transparent" }}>
-            <span style={{ ...TYPE.link, color: T.blue }}>{link.label}</span>
-            <span style={{ ...TYPE.rowMeta, color: T.inkLight }}>{link.hint}</span>
-          </button>
-        ) : null}
-      </div>
-      <button type="button" onClick={onOpenAll} style={{ ...TYPE.link, color: T.blue, background: "none", border: "none", padding: `0 ${SPACE[4]}px`, minHeight: 40, alignSelf: "flex-start", cursor: "pointer" }}>Ver todas as faturas</button>
+    <div role="tablist" aria-label="Faturas do cartão" style={{ display: "flex", flexWrap: "wrap", gap: SPACE[10] }}>
+      {tiles.map((tile) => <Tile key={tile.key} tile={tile} selected={tile.key === selectedKey} currency={currency} onSelect={onSelect} />)}
+      {link ? (
+        <button type="button" onClick={onOpenCommitments} style={{ ...tileBox(false), borderStyle: "dashed", justifyContent: "center", alignItems: "center", textAlign: "center" }}>
+          <span style={{ ...TYPE.link, color: T.inkMid }}>{link.label}</span>
+          <span style={{ ...TYPE.rowMeta, color: T.inkMid }}>{link.hint}</span>
+        </button>
+      ) : null}
     </div>
   );
 }

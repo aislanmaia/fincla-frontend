@@ -43,11 +43,11 @@ export function weekBars({ cycleStart, cycleEnd, today, byWeek, currency }) {
  * Gráfico de barras dos blocos "Saídas por semana" e "Evolução das faturas": cada barra é botão. O valor aparece só na barra
  * escolhida (T45). `bars` = [{ key, label, valueText, heightPct, color, selected, inProgress?, ariaLabel }].
  */
-export function BarChartCard({ bars, onPick, area }) {
+export function BarChartCard({ bars, onPick, onHot, area }) {
   return (
     <div role="group" style={{ display: "flex", alignItems: "flex-end", gap: SPACE[10], height: area, minWidth: 0 }}>
       {bars.map((b) => (
-        <button key={b.key} type="button" aria-label={b.ariaLabel} aria-pressed={b.selected} data-testid="chart-bar" data-key={b.key} onClick={() => onPick(b)}
+        <button key={b.key} type="button" aria-label={b.ariaLabel} aria-pressed={b.selected} data-testid="chart-bar" data-key={b.key} onClick={() => onPick(b)} onMouseEnter={() => onHot?.(b.key)} onFocus={() => onHot?.(b.key)} onMouseLeave={() => onHot?.(null)} onBlur={() => onHot?.(null)}
           style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", gap: SPACE[8], height: "100%", padding: 0, background: "none", border: "none", cursor: "pointer" }}>
           <span style={{ ...TYPE.chipLabel, color: T.ink, visibility: b.selected ? "visible" : "hidden" }}>{b.valueText}</span>
           <span aria-hidden="true" style={{ width: "100%", height: Math.max(b.heightPct > 0 ? 4 : 0, (b.heightPct / 100) * HEIGHT), background: b.color, borderRadius: RADIUS.barTop }} />
