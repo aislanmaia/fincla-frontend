@@ -113,7 +113,7 @@ function FrameBody(props) {
             afterWrite(organizationId, [reloadCards, onTabReload]);
           }}
           deleteCard={{
-            loadCounts: () => actions.cardArchive.loadCounts(card),
+            loadCounts: () => actions.cardArchive.loadCounts(card).then((r) => r.counts),
             onDelete: async () => { const result = await actions.cardArchive.remove(card); if (result?.ok) navigate(cardHomeTarget(cardPublicId)); return result; },
             onArchiveInstead: () => { setDialog(null); actions.openArchiveCard({ card }); },
           }}

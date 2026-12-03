@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
-import { installHttp } from "../../cards/model/hooks/__tests__/httpDouble.js";
+import { installHttp, ok } from "../../cards/model/hooks/__tests__/httpDouble.js";
 import { ledgerMenuItems } from "../../cards/model/menus.js";
 import { CardDetailHeader } from "../CardDetailHeader.jsx";
 import { CardDetailFrame } from "../CardDetailPage.jsx";
@@ -84,5 +84,20 @@ describe("⋯ da aba Faturas na moldura (MN.01)", () => {
     fireEvent.click(await screen.findByRole("menuitem", { name: /Editar cartão/ }));
     expect(await screen.findByText("Editar cartão")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Excluir cartão" })).toBeTruthy();
+  });
+
+  it("excluir cartão: a janela mostra as contagens reais do servidor (14 faturas, 212 compras)", async () => {
+    http = installHttp(routesFor({ extra: [{ method: "GET", match: /\/credit-cards\/\d+\/counts$/, reply: () => ok({ invoices_count: 14, purchases_count: 212 }) }] }));
+    render(frame({ navigate: vi.fn() }));
+    await screen.findByTestId("invoice-panel");
+    const b = await screen.findByRole("button", { name: "Mais ações: Faturas" });
+    await vi.waitFor(() => expect(b.disabled).toBe(false));
+    fireEvent.click(b);
+    fireEvent.click(screen.getByRole("menuitem", { name: /Ajustes do cartão/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Editar cartão/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Excluir cartão" }));
+    const dialog = await screen.findByRole("alertdialog");
+    await vi.waitFor(() => expect(text(dialog)).toContain("14 faturas"));
+    expect(text(dialog)).toContain("212 compras");
   });
 });

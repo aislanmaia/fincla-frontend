@@ -22,6 +22,8 @@ function mount(over = {}) {
 }
 const block = async (id) => screen.findByTestId(id);
 
+const WEEKS_OCT = ["Semana 01–04/10: R$ 0,00", "Semana 05–11/10: R$ 100,00", "Semana 12–18/10: R$ 250,00", "Semana 19–25/10: R$ 0,00", "Semana 26–30/10: R$ 0,00"];
+
 describe("Atalhos: cada linha e cada barra leva ao destino com o chip ou a busca exatos", () => {
   it("Gasto por categoria → Extrato desta fatura filtrado pela categoria", async () => {
     const navigate = mount();
@@ -158,5 +160,18 @@ describe("Atalhos: cada linha e cada barra leva ao destino com o chip ou a busca
     render(<CardDetailFrame cardPublicId={PUB} tab="invoices" year={2026} month={10} navigate={navigate} organizationId={ORG} onReconcileInvoice={vi.fn()} />);
     fireEvent.click((await within(await block("category-breakdown")).findAllByTestId("category-row"))[0]);
     await waitFor(() => expect(navigate).toHaveBeenCalledWith({ to: LEDGER, search: { fc_inv: "2026-10", fc_lcat: "cat-food" } }));
+  });
+
+  it("fatura passada (outubro): 'Saídas por semana' mostra as semanas do ciclo de OUTUBRO e o chip leva fc_inv 2026-10 com a semana de outubro", async () => {
+    const octWeeks = { total_income: money(0), total_expenses: money(350), balance: money(-350), breakdown: { by_category: [], by_month: [], by_invoice: [], by_week: [{ week_start: "2026-10-05", amount: money(100) }, { week_start: "2026-10-12", amount: money(250) }] } };
+    http = installHttp(routesFor({ week: octWeeks, invoice: invoiceWire({ month: "2026-10", status: "paid", paid_date: "2026-11-07", closing_date: "2026-10-30", due_date: "2026-11-07", spending_pace: { cycle_start: "2026-10-01", cycle_end: "2026-10-30", current: [], previous: null } }) }));
+    const navigate = vi.fn();
+    render(<CardDetailFrame cardPublicId={PUB} tab="invoices" year={2026} month={10} navigate={navigate} organizationId={ORG} onReconcileInvoice={vi.fn()} />);
+    const weeks = await block("weeks-block");
+    const labels = (await within(weeks).findAllByTestId("chart-bar")).map((b) => b.getAttribute("aria-label"));
+    expect(labels).toEqual(WEEKS_OCT);
+    expect(labels.join(" ")).not.toMatch(/\/11/);
+    fireEvent.click(within(weeks).getByRole("button", { name: "Semana 12–18/10: R$ 250,00" }));
+    expect(navigate).toHaveBeenLastCalledWith({ to: LEDGER, search: { fc_inv: "2026-10", fc_wk: "2026-10-12..2026-10-18" } });
   });
 });

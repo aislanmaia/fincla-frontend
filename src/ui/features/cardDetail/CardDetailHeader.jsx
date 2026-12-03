@@ -17,7 +17,7 @@ export function CardDetailHeader({ card, archived, currentInvoice, tab, menu, se
   if (loading || !card) {
     return (
       <header data-testid="card-header-skeleton" style={{ display: "flex", alignItems: "baseline", gap: SPACE[16] }}>
-        <SkelText sample="Principal ••4821" style={{ ...TYPE.largeTitle }} as="h1" />
+        <SkelText sample="Principal ••4821" style={{ ...TYPE.screenTitle }} as="h1" />
         <SkelText sample="Mastercard · fecha dia 30 · vence dia 7 · limite R$ 8.000,00" style={{ ...TYPE.rowText }} />
       </header>
     );
@@ -26,7 +26,7 @@ export function CardDetailHeader({ card, archived, currentInvoice, tab, menu, se
   const mine = menu && menu.tab === tab ? menu : null;
   return (
     <header style={{ display: "flex", alignItems: "baseline", gap: SPACE[16], flexWrap: "wrap" }}>
-      <h1 style={{ ...TYPE.emptyTitle, margin: 0, color: T.ink }}>{cardTitle(card)}</h1>
+      <h1 style={{ ...TYPE.screenTitle, margin: 0, color: T.ink }}>{cardTitle(card)}</h1>
       {archived ? <span style={{ ...TYPE.stateTag, color: T.inkMid, background: T.grayLight, padding: "3px 10px", borderRadius: 999 }}>Arquivado</span> : null}{/* tokens-ok: etiqueta "Arquivado" (api#590) */}
       <p style={{ ...TYPE.rowText, color: T.inkLight, margin: 0, flex: 1, minWidth: 0 }}>
         {line.text}
