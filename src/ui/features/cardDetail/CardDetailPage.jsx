@@ -28,7 +28,7 @@ import { InvoicesTab } from "./InvoicesTab.jsx";
 import { CardBreadcrumb } from "./CardBreadcrumb.jsx";
 import { CardDetailHeader } from "./CardDetailHeader.jsx";
 import { CardTabs } from "./CardTabs.jsx";
-import { CardSettingsSheet } from "../cards/ui/CardSettingsSheet.jsx";
+import { CardSettingsSheet, MENU_WIDTH } from "../cards/ui/CardSettingsSheet.jsx";
 import { useMobileMenu, useMobileTop } from "../../layouts/mobileChrome.js";
 import { CardTabMenuContext, useCardTabMenuHost } from "./CardTabMenuContext.jsx";
 
@@ -49,7 +49,7 @@ const column = { display: "flex", flexDirection: "column", gap: SPACE[16], minWi
 
 /** Topo nativo do celular (SH.05–SH.09): registra nome, "‹ Cartões" e o "⋯" da aba aberta; só existe no celular e some com a moldura. */
 function MobileCardChrome({ card, tab, menu, onBack, onOpenSettings }) {
-  useMobileTop({ title: cardTitle(card), back: { label: "Cartões", run: onBack } });
+  useMobileTop({ title: cardTitle(card), swatch: card.color ?? null, menuWidth: MENU_WIDTH, back: { label: "Cartões", run: onBack } });
   const mine = menu && menu.tab === tab ? menu : null;
   const items = (mine?.sections ?? []).flatMap((section) => section.items.map((item) => ({ key: item.id, label: item.label, onRun: () => (item.id === "settings" ? onOpenSettings() : mine.onSelect(item)) })));
   useMobileMenu(items);

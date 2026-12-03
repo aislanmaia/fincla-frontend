@@ -4,6 +4,7 @@ import { ListRow, RowGroup } from "../../components/RowGroup.jsx";
 import { SkelBlock } from "../../components/Skeleton.jsx";
 import { ABSENT, compareInvoice, fmtCents, fmtPercent1, fmtSignedCents, plural, toCents } from "../cards/model/format.js";
 import { paceSummary } from "../invoiceDashboard/SpendingPace.jsx";
+import { changeRows } from "../invoiceDashboard/InvoiceChanges.jsx";
 
 /** Os 6 temas do resumo no celular, na ordem fixa da N64 (híbrido A). `id` é também o da folha que o tema abre. */
 export const THEME_IDS = ["comparison", "limit", "pace", "changes", "categories", "installments"];
@@ -97,14 +98,20 @@ export function summaryThemes({ raw, invoices, selected, prevName, limit, budget
   if (raw?.changes && raw.changes.previous_available === false) {
     themes.push({ id: "changes", name: THEME_NAMES.changes, meta: `sem ${prevName} para comparar`, value: ABSENT, strong: false, tone: "plain", mini: null });
   } else {
+    // A contagem é a da folha: séries (novas/saíram/subiram/caíram) + categorias que mudaram + "Compras do ciclo" (one_off).
     const c = changesCounts(raw?.changes);
+    const model = changeRows({ changes: raw?.changes, prevName, thisName: "", currency });
+    const catN = model.categories.length;
+    const total = model.items.length + catN + (model.oneOff ? 1 : 0);
     const parts = [
       c.added ? `${c.added} ${c.added === 1 ? "nova" : "novas"}` : null,
       c.removed ? `${c.removed} ${c.removed === 1 ? "saiu" : "saíram"}` : null,
       c.up ? `${c.up} ${c.up === 1 ? "subiu" : "subiram"}` : null,
       c.down ? `${c.down} ${c.down === 1 ? "caiu" : "caíram"}` : null,
+      catN ? plural(catN, "categoria", "categorias") : null,
+      model.oneOff ? "compras do ciclo" : null,
     ].filter(Boolean);
-    themes.push({ id: "changes", name: THEME_NAMES.changes, meta: parts.length ? parts.join(" · ") : "nada mudou", value: raw?.changes ? String(c.total) : ABSENT, strong: false, tone: "plain", mini: null });
+    themes.push({ id: "changes", name: THEME_NAMES.changes, meta: parts.length ? parts.join(" · ") : "nada mudou", value: raw?.changes ? String(total) : ABSENT, strong: false, tone: "plain", mini: null });
   }
 
   // 5 · Categorias

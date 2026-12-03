@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 
-import { T } from "../tokens";
+import { SIZE, SPACE, T } from "../tokens";
 import { G } from "../typography";
 import { AnchoredMenu } from "../components/AnchoredMenu.jsx";
 import { SAFE_LEFT, SAFE_RIGHT, SAFE_TOP } from "./safeArea.js";
@@ -19,7 +19,7 @@ const textButton = { ...G, height: TOP_BAR_ROW, minWidth: 44, padding: "0 12px",
 
 const reducedMotion = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function MenuButton({ actions }) {
+function MenuButton({ actions, width = 220 }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef(null);
   const menuId = useId();
@@ -34,7 +34,7 @@ function MenuButton({ actions }) {
         <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
       </button>
       {open ? (
-        <AnchoredMenu anchorRef={buttonRef} id={menuId} onClose={close} width={220} style={{ borderRadius: 12, boxShadow: "0 8px 24px rgba(0,0,0,0.14)", padding: 4 }}>
+        <AnchoredMenu anchorRef={buttonRef} id={menuId} onClose={close} width={width} style={{ borderRadius: 12, boxShadow: "0 8px 24px rgba(0,0,0,0.14)", padding: 4 }}>
           {actions.map((a) => (
             <button key={a.key} type="button" role="menuitem" onClick={(e) => { e.stopPropagation(); setOpen(false); a.onRun(); }}
               style={{ ...G, display: "block", flexShrink: 0, width: "100%", minHeight: 44, padding: "0 12px", border: 0, background: "transparent", textAlign: "left", cursor: "pointer", fontSize: 15, color: a.danger ? T.red : T.ink }}>
@@ -87,8 +87,13 @@ export function MobileTopBar({ config, scrollEl, menuActions = null, selection =
           <ChevronLeft size={22} aria-hidden="true" />
           {config.back.label}
         </button>
-        <b style={{ ...G, fontSize: 17, fontWeight: 600, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: T.ink }}>{config.title}</b>
-        {hasMenu ? <MenuButton actions={menuActions} /> : <span />}
+        {config.swatch ? (
+          <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[8], maxWidth: 200 }}>
+            <span data-testid="top-bar-swatch" aria-hidden="true" style={{ width: SIZE.swatchMd, height: SIZE.swatchMd, borderRadius: SPACE[2], background: config.swatch, flexShrink: 0 }} />
+            <b style={{ ...G, fontSize: 17, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: T.ink }}>{config.title}</b>
+          </span>
+        ) : <b style={{ ...G, fontSize: 17, fontWeight: 600, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: T.ink }}>{config.title}</b>}
+        {hasMenu ? <MenuButton actions={menuActions} width={config.menuWidth ?? undefined} /> : <span />}
       </>
     );
   } else {

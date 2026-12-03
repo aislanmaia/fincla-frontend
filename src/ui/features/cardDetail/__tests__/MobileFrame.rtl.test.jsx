@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 
 import { MobileChromeContext } from "../../../layouts/mobileChrome.js";
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
-import { fail, installHttp, ok } from "../../cards/model/hooks/__tests__/httpDouble.js";
+import { fail, hold, installHttp, ok } from "../../cards/model/hooks/__tests__/httpDouble.js";
 import { CardDetailFrame } from "../CardDetailPage.jsx";
 import { ORG, PUB, TODAY_DATE, invoiceWire, money, routesFor } from "./cardDetailFixture.js";
 
@@ -37,6 +37,8 @@ describe("Moldura do celular: topo nativo, abas segmentadas, sem h1", () => {
     await waitFor(() => expect(ctx.setTop).toHaveBeenCalledWith(expect.objectContaining({ title: expect.stringContaining("Principal") })));
     const top = ctx.setTop.mock.calls.map((c) => c[0]).find((t) => t?.title);
     expect(top.back.label).toBe("Cartões");
+    expect(top.menuWidth).toBe(300);
+    expect(top.swatch).toMatch(/^#/);
     top.back.run();
     expect(navigate).toHaveBeenCalled();
     const tabs = screen.getByRole("tablist", { name: "Abas do cartão" });
@@ -138,6 +140,53 @@ describe("Faturas no celular: chips, card e resumo de 6 temas", () => {
       fireEvent.click(within(dialog).getByRole("button", { name: /Fechar/ }));
       await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     }
+  });
+
+  it("'O que mudou': o número da linha é o nº de linhas da folha (nunca 0 com itens na folha)", async () => {
+    mount(routesFor());
+    const rows = await screen.findByTestId("invoice-summary");
+    const row = within(rows).getAllByRole("button").find((b) => b.textContent.startsWith("O que mudou"));
+    const shown = Number(text(row).match(/(\d+)\s*›?$/)?.[1]);
+    fireEvent.click(row);
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(within(dialog).getAllByTestId("change-row").length).toBeGreaterThan(0));
+    expect(shown).toBe(within(dialog).getAllByTestId("change-row").length);
+    expect(shown).toBeGreaterThan(0);
+  });
+
+  it("resposta atrasada ao trocar de fatura: a folha aberta fecha e nunca mostra dado da fatura anterior", async () => {
+    const slow = hold();
+    const { rerender } = mount(routesFor({ extra: [
+      { method: "GET", match: /\/invoices\/2026\/10$/, reply: () => slow.reply() },
+      { method: "GET", match: /\/invoices\/2026\/11$/, reply: () => ok(withChanges()) },
+    ] }));
+    const rows = await screen.findByTestId("invoice-summary");
+    fireEvent.click(within(rows).getAllByRole("button").find((b) => b.textContent.startsWith("Comparação")));
+    const dialog = await screen.findByRole("dialog");
+    expect(text(dialog)).toContain("R$ 1.638,25");
+    rerender({ month: 10 });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByTestId("invoice-summary")).toBeNull();
+    expect(screen.queryByTestId("invoice-total")).toBeNull();
+    slow.release(ok(invoiceWire({ total_amount: money(777), month_over_month_change: 5 })));
+    await waitFor(() => expect(text(screen.getByTestId("invoice-total"))).toBe("R$ 777,00"));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(text(screen.getByTestId("invoice-summary"))).toContain("+5,0%");
+    expect(text(screen.getByTestId("invoice-summary"))).not.toContain("+40,7%");
+  });
+
+  it("a resposta atrasada da fatura anterior não sobrescreve a nova", async () => {
+    const slow = hold();
+    const { rerender } = mount(routesFor({ extra: [
+      { method: "GET", match: /\/invoices\/2026\/11$/, reply: () => slow.reply() },
+      { method: "GET", match: /\/invoices\/2026\/10$/, reply: () => ok(invoiceWire({ total_amount: money(777) })) },
+    ] }));
+    await screen.findByTestId("invoice-panel-skeleton");
+    rerender({ month: 10 });
+    await waitFor(() => expect(text(screen.getByTestId("invoice-total"))).toBe("R$ 777,00"));
+    slow.release(ok(withChanges()));
+    await new Promise((r) => setTimeout(r, 30));
+    expect(text(screen.getByTestId("invoice-total"))).toBe("R$ 777,00");
   });
 
   it("erro do detalhe não vira resumo vazio; sem lançamento só mostra Comparação e Limite", async () => {

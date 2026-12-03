@@ -67,6 +67,15 @@ describe("summaryThemes (N64): os 6 temas e as fontes dos números", () => {
     expect(t[3]).toMatchObject({ value: "—", meta: "sem outubro para comparar" });
   });
 
+  it("O que mudou conta tudo o que a folha lista: categorias + séries + compras do ciclo (massa de dezembro)", () => {
+    const t = build(invoiceWire());
+    expect(t[3]).toMatchObject({ id: "changes", value: "4" });
+    expect(text(t[3].meta)).toBe("3 categorias · compras do ciclo");
+    const mixed = build(wire({ changes: { ...wire().changes, categories: invoiceWire().changes.categories } }));
+    expect(mixed[3].value).toBe("7");
+    expect(text(mixed[3].meta)).toBe("2 novas · 1 saiu · 1 subiu · 3 categorias");
+  });
+
   it("fatura sem lançamento: só Comparação e Limite", () => {
     expect(build(wire({ items_count: 0 })).map((x) => x.id)).toEqual(["comparison", "limit"]);
   });
