@@ -7,6 +7,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { installHttp, ok } from "../../cards/model/hooks/__tests__/httpDouble.js";
 import { MOTION, RADIUS, SPACE, T } from "../../../tokens";
+import { MOBILE_PAD_BOTTOM } from "../../../layouts/mainScroll.js";
 import { CardHomePage } from "../CardHomePage.jsx";
 import { CardsEmptyState, EMPTY_TEXT, EMPTY_TITLE } from "../CardsEmptyState.jsx";
 
@@ -46,7 +47,10 @@ describe("estado vazio · ordem e presença por faixa", () => {
     render(<CardsEmptyState isMobile onAdd={() => {}} />);
     const wrap = part("cta");
     expect(wrap.style.position).toBe("sticky");
-    expect(wrap.style.bottom).toBe(px(SPACE[12] - 40)); // tokens-ok: 40 = respiro de baixo do shell (mainScroll.js, mobilePadding)
+    expect(wrap.style.bottom).toBe(px(SPACE[12] - MOBILE_PAD_BOTTOM));
+    expect(wrap.style.marginBottom).toBe(px(SPACE[12] - MOBILE_PAD_BOTTOM));
+    expect(wrap.style.marginTop).toBe("auto"); // com conteúdo curto o CTA desce até a base (o vazio ocupa a altura que sobra)
+    expect(document.querySelector("[data-block=empty]").style.flex).toBe("1 0 auto");
     expect(cta().style.width).toBe("100%");
     expect(wrap.parentElement.lastElementChild).toBe(wrap);
   });
@@ -82,6 +86,8 @@ describe("estado vazio · CTA (TI.98)", () => {
   it("vão do texto ao CTA = 24 e a hover/foco/transição saem do CSS da tela (150 ms, translateY −1, T.pop, foco 3 afastado 3)", () => {
     render(<CardsEmptyState onAdd={() => {}} />);
     expect(part("cta").style.marginTop).toBe(px(SPACE[24]));
+    expect(part("cta").style.position).toBe("");
+    expect(document.querySelector("[data-block=empty]").style.flex).toBe("");
     const css = [...document.querySelectorAll("style")].map((s) => s.textContent).join("\n");
     expect(css).toMatch(/\.fincla-empty-cta:hover\{[^}]*translateY\(-1px\)/);
     expect(css).toContain(T.pop);
@@ -236,5 +242,6 @@ describe("estado vazio na tela (TI.94): só o título 'Cartões', sem '+ Adicion
     expect(screen.getByRole("heading", { level: 1 }).textContent).toBe("Cartões");
     expect(addButtons()).toHaveLength(1);
     expect(part("cta").contains(addButtons()[0])).toBe(true);
+    expect(screen.getByTestId("card-home-page").style.flex).toBe(width === 390 ? "1 0 auto" : "");
   });
 });

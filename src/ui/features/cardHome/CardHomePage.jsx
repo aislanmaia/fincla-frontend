@@ -159,7 +159,7 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
   if (cardsRes.status === "ready" && active.length === 0) {
     // TI.94: no vazio o topo é só o título "Cartões"; o único "Adicionar cartão" é o CTA do bloco central (TI.98).
     const emptyTitle = <h1 style={band === "mobile" ? { ...TYPE.largeTitle, margin: 0, color: T.ink } : { margin: 0, fontSize: 30, fontWeight: 800, letterSpacing: "-0.02em", color: T.ink }}>Cartões</h1>; // tokens-ok: PageTitle só sans 30/800 (TI.01)
-    return <div ref={rootRef} data-testid="card-home-page" data-band={band} style={rootStyle}>{emptyTitle}<CardsEmptyState isMobile={band === "mobile"} archivedLabel={summary?.archivedLabel ?? null} onAdd={openCreate} onOpenArchived={() => actions.openArchivedCards()} />{cardDialogs}</div>;
+    return <div ref={rootRef} data-testid="card-home-page" data-band={band} style={band === "mobile" ? { ...rootStyle, flex: "1 0 auto" } : rootStyle}>{emptyTitle}<CardsEmptyState isMobile={band === "mobile"} archivedLabel={summary?.archivedLabel ?? null} onAdd={openCreate} onOpenArchived={() => actions.openArchivedCards()} />{cardDialogs}</div>;
   }
   // --- Dados dos blocos (useCardHomeData) ---
   const pickCard = (id) => {
