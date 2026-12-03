@@ -30,7 +30,7 @@ export function ConfirmShell({ title, role = "dialog", isMobile = false, busy = 
 
   if (isMobile) {
     return (
-      <BottomSheet native trapFocus writes="change" title={title} ariaLabel={title} dismissible={!busy} onClose={onClose}>
+      <BottomSheet native trapFocus writes="change" role={role} title={title} ariaLabel={title} dismissible={!busy} onClose={onClose}>
         <div style={{ display: "flex", flexDirection: "column", gap: SPACE[12], padding: `${SPACE[8]}px ${SPACE[16]}px ${SPACE[24]}px` }}>{children}</div>
       </BottomSheet>
     );
@@ -48,6 +48,18 @@ export function ConfirmShell({ title, role = "dialog", isMobile = false, busy = 
   );
 }
 
+/** Um número de contagem inteiro e não negativo, ou `null`: ausente, vazio ou texto nunca viram 0 (`Number(null)` seria 0). */
+const toCount = (value) => {
+  if (value == null || (typeof value === "string" && value.trim() === "")) return null;
+  const n = Number(value);
+  return Number.isInteger(n) && n >= 0 ? n : null;
+};
+const readCounts = (data) => {
+  const invoices = toCount(data?.invoices_count);
+  const purchases = toCount(data?.purchases_count);
+  return invoices == null || purchases == null ? false : { invoices, purchases };
+};
+
 /**
  * Contagens do cartão (`GET /credit-cards/{id}/counts`, D93) lidas por `loadCounts()` (injetada: o host liga o hook do P-F2).
  * `null` enquanto chegam (esqueleto) e `false` se falharam (frase sem números, §5); nunca vira 0 por falta de resposta.
@@ -59,7 +71,7 @@ export function useCounts(loadCounts) {
     let started;
     try { started = Promise.resolve(loadCounts?.()); } catch (error) { started = Promise.reject(error); }
     started.then(
-      (data) => { if (live) setCounts(data && Number.isFinite(Number(data.invoices_count)) && Number.isFinite(Number(data.purchases_count)) ? { invoices: Number(data.invoices_count), purchases: Number(data.purchases_count) } : false); },
+      (data) => { if (live) setCounts(readCounts(data)); },
       () => { if (live) setCounts(false); },
     );
     return () => { live = false; };
@@ -67,17 +79,14 @@ export function useCounts(loadCounts) {
   return counts;
 }
 
-/** Executa `onConfirm()` uma vez por vez; `{ ok: true }` fecha, `{ ok: false, message? }` deixa a janela aberta com a mensagem. */
+/** Executa `onConfirm()`; o botão desabilitado (`busy`) impede o segundo pedido; `{ ok: true }` fecha, `{ ok: false, message? }` deixa a janela aberta com a mensagem. */
 export function useConfirm(onConfirm, onClose, failText) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const running = useRef(false);
   const run = async () => {
-    if (running.current) return;
-    running.current = true; setBusy(true); setError(null);
+    setBusy(true); setError(null);
     let result;
     try { result = await onConfirm(); } catch { result = { ok: false }; }
-    running.current = false;
     if (result?.ok) { setBusy(false); onClose?.(); return; }
     setBusy(false); setError(result?.message ?? failText);
   };
@@ -102,7 +111,7 @@ export function ArchiveCardDialog({ card, loadCounts, pendingInvoice = null, isM
       <p data-testid="archive-counts" aria-busy={counts === null ? "true" : undefined} style={{ ...TYPE.rowText, margin: 0, color: T.inkMid }}>
         {counts === null ? <>As {SKELETON} e as {SKELETON} continuam em Transações e nos relatórios. Dá para desarquivar quando quiser.</>
           : counts === false ? "As faturas e as compras continuam em Transações e nos relatórios. Dá para desarquivar quando quiser."
-            : <>As {bold(plural(counts.invoices, "fatura", "faturas"))} e as {bold(plural(counts.purchases, "compra", "compras"))} continuam em Transações e nos relatórios. Dá para desarquivar quando quiser.</>}
+            : <>{counts.invoices === 1 ? "A " : "As "}{bold(counts.invoices === 1 ? "fatura" : plural(counts.invoices, "fatura", "faturas"))} e {counts.purchases === 1 ? "a " : "as "}{bold(counts.purchases === 1 ? "compra" : plural(counts.purchases, "compra", "compras"))} continuam em Transações e nos relatórios. Dá para desarquivar quando quiser.</>}
       </p>
       {pendingInvoice ? (
         <p style={{ ...TYPE.rowText, margin: 0, color: T.inkMid }}>

@@ -31,6 +31,45 @@ describe("DeleteCardDialog (TI.106, D95)", () => {
     expect(screen.getByRole("button", { name: "Excluir cartão" })).toBeEnabled();
   });
 
+  it("singular sem número: 'apaga a fatura' e 'A compra continua'; zero continua plural", async () => {
+    mount({ loadCounts: counts(1, 1) });
+    await screen.findByText("apaga a fatura");
+    expect(screen.getByTestId("delete-counts").textContent).toBe("Isto apaga a fatura, com as datas de pagamento. A compra continua em Transações, mas sem cartão e sem fatura.");
+    expect(screen.getByText("compra").tagName).toBe("B");
+    cleanup();
+    mount({ loadCounts: counts(1, 0) });
+    await screen.findByText("apaga a fatura");
+    expect(screen.getByTestId("delete-counts").textContent).toContain("As 0 compras continuam");
+  });
+
+  it.each([["objeto vazio", {}], ["faturas null", { invoices_count: null, purchases_count: 4 }], ["compras null", { invoices_count: 3, purchases_count: null }], ["resposta null", null]])("contagem ausente (%s): frase sem números, nunca 0", async (_n, payload) => {
+    mount({ loadCounts: vi.fn(async () => payload) });
+    await waitFor(() => expect(screen.getByTestId("delete-counts")).not.toHaveAttribute("aria-busy"));
+    expect(screen.getByTestId("delete-counts").textContent).toBe("Isto apaga as faturas do cartão, com as datas de pagamento. As compras continuam em Transações, mas sem cartão e sem fatura.");
+  });
+
+  it("celular: a folha também é alertdialog", () => {
+    mount({ isMobile: true });
+    expect(screen.getByRole("alertdialog", { name: "Excluir Travel ••1093?" })).toBeInTheDocument();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("com o pedido em voo, Esc e o véu não fecham (desktop e celular)", async () => {
+    for (const isMobile of [false, true]) {
+      let release;
+      const onConfirm = vi.fn(() => new Promise((resolve) => { release = resolve; }));
+      const { onClose } = mount({ onConfirm, isMobile });
+      const user = userEvent.setup();
+      await user.click(screen.getByRole("button", { name: "Excluir cartão" }));
+      await user.keyboard("{Escape}");
+      if (!isMobile) await user.click(screen.getByRole("alertdialog").parentElement);
+      expect(onClose).not.toHaveBeenCalled();
+      release({ ok: true });
+      await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+      cleanup();
+    }
+  });
+
   it("'arquivar' é um botão-link que leva ao arquivar, sem excluir", async () => {
     const { onArchiveInstead, onConfirm } = mount();
     await userEvent.setup().click(screen.getByRole("button", { name: "arquivar" }));

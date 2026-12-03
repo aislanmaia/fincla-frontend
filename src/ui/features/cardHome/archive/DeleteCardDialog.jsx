@@ -15,11 +15,10 @@ const bold = (text) => <b style={{ ...TYPE.rowName, color: T.ink }}>{text}</b>;
 export function DeleteCardDialog({ card, loadCounts, isMobile = false, onConfirm, onArchiveInstead, onClose }) {
   const counts = useCounts(loadCounts);
   const { busy, error, run } = useConfirm(onConfirm, onClose, "Não foi possível excluir o cartão.");
-  const faturas = counts ? plural(counts.invoices, "fatura", "faturas") : null;
   return (
     <ConfirmShell title={`Excluir ${cardTitle(card)}?`} role="alertdialog" isMobile={isMobile} busy={busy} onClose={onClose}>
       <p data-testid="delete-counts" aria-busy={counts === null ? "true" : undefined} style={{ ...TYPE.rowText, margin: 0, color: T.inkMid }}>
-        {counts ? <>Isto {bold(`apaga as ${faturas}`)}, com as datas de pagamento. As {bold(plural(counts.purchases, "compra", "compras"))} continuam em Transações, mas {bold("sem cartão e sem fatura")}.</>
+        {counts ? <>Isto {bold(counts.invoices === 1 ? "apaga a fatura" : `apaga as ${plural(counts.invoices, "fatura", "faturas")}`)}, com as datas de pagamento. {counts.purchases === 1 ? <>A {bold("compra")} continua</> : <>As {bold(plural(counts.purchases, "compra", "compras"))} continuam</>} em Transações, mas {bold("sem cartão e sem fatura")}.</>
           : <>Isto {bold("apaga as faturas do cartão")}, com as datas de pagamento. As {bold("compras")} continuam em Transações, mas {bold("sem cartão e sem fatura")}.</>}
       </p>
       <p data-testid="delete-archive-hint" style={{ ...TYPE.rowText, margin: 0, color: T.inkMid }}>

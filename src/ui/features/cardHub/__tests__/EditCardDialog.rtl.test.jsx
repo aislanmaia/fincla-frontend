@@ -205,6 +205,23 @@ describe("EditCardDialog — Excluir cartão (TI.106, D95)", () => {
     expect(dc.onDelete).not.toHaveBeenCalled();
   });
 
+  it("Esc com a confirmação aberta fecha SÓ a confirmação; a edição fica com o que foi mudado", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    setup({}, { deleteCard: deleteCard(), onClose });
+    const limit = screen.getByPlaceholderText("Não cadastrado");
+    await user.clear(limit); await user.type(limit, "7777");
+    await user.click(screen.getByRole("button", { name: "Excluir cartão" }));
+    await screen.findByRole("alertdialog", { name: "Excluir Azul ••7112?" });
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Editar cartão" })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Não cadastrado")).toHaveValue("7777");
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
   it("confirmar chama onDelete uma vez e fecha a edição", async () => {
     const user = userEvent.setup();
     const onClose = vi.fn();
