@@ -107,8 +107,13 @@ export function payBar(payable, { base = null } = {}) {
 
 const NO_NEXT = "Nenhum vencimento a caminho";
 
-/** N14: próximo vencimento (não pagas, não vencidas, ativos, total > 0). Empate e "só vencidas" têm texto próprio (T142). */
-export function nextDue(cards, today) {
+/**
+ * N14 em campos (a regra num lugar só; `nextDue` é o texto dela): próximo vencimento = fatura não paga, não vencida, de cartão ativo, total > 0,
+ * hoje ou depois. Empate no mesmo dia: o 1º por ordem de entrada, e `others` conta os demais.
+ * Devolve `{ status: "none", text }` sem vencimento; senão `{ status: "ok", date: "DD/MM", dueDate: ISO, cardId, cardName,
+ * amount: { amount: "100.00", currency }, amountCents, others }`. A moeda é a da fatura (nunca a de outro cartão); sem moeda conhecida, `currency: null`.
+ */
+export function nextDueParts(cards, today) {
   const cands = [];
   for (const { card, unpaid } of cards ?? []) {
     if (!isActive(card)) continue;
@@ -122,9 +127,25 @@ export function nextDue(cards, today) {
   const min = cands.map((c) => c.invoice.dueDate).sort()[0];
   const same = cands.filter((c) => c.invoice.dueDate === min);
   const first = same[0];
-  const base = `${ddmm(min)} · ${first.cardName} ${fmtCents(first.invoice.totalCents, first.currency)}`;
-  const others = same.length - 1;
-  return { status: "ok", text: others > 0 ? `${base} · +${plural(others, "cartão", "cartões")} no mesmo dia` : base };
+  const cents = first.invoice.totalCents;
+  return {
+    status: "ok",
+    date: ddmm(min),
+    dueDate: min,
+    cardId: first.cardId,
+    cardName: first.cardName,
+    amount: { amount: (cents / 100).toFixed(2), currency: first.currency },
+    amountCents: cents,
+    others: same.length - 1,
+  };
+}
+
+/** N14: o texto de `nextDueParts`. Empate e "só vencidas" têm texto próprio (T142). */
+export function nextDue(cards, today) {
+  const p = nextDueParts(cards, today);
+  if (p.status !== "ok") return p;
+  const base = `${p.date} · ${p.cardName} ${fmtCents(p.amountCents, p.amount.currency)}`;
+  return { status: "ok", text: p.others > 0 ? `${base} · +${plural(p.others, "cartão", "cartões")} no mesmo dia` : base };
 }
 
 /**

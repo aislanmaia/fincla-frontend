@@ -984,6 +984,8 @@ export interface UpdateCreditCardRequest {
   notes?: string | null;
   /** A partir de qual fatura valem novos dias de vencimento/fechamento. Omitido = `next_invoice`. Ignorado se os dias não mudam. */
   apply_from?: CardCycleApplyFrom;
+  /** BE-12: `true` arquiva, `false` desarquiva; omitido ou `null` não muda. Editar outro campo nunca arquiva. */
+  archived?: boolean | null;
 }
 
 export type CardCycleApplyFrom = "next_invoice" | "open_invoice" | "all_history";
@@ -1018,6 +1020,8 @@ export interface CreditCard {
   limit_usage_percent: number | null;
   /** Dias ao longo do tempo, do mais antigo ao mais novo. `due_day`/`closing_day` são os da fatura aberta hoje; uma mudança agendada aparece só aqui. */
   cycle_rules?: CardCycleRule[];
+  /** BE-12: quando foi arquivado (ISO 8601 UTC, com `Z`); `null` = ativo; ausente = resposta antiga. */
+  archived_at?: string | null;
   /** Parcelas que ainda vão cair (BE-9); chega desembrulhado (`unwrapMoney`). `amount: null` / ausente = não sei, nunca 0. */
   future_installments?: { amount: number | null; last_invoice: { year: number; month: number } | null } | null;
 }

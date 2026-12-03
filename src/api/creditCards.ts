@@ -72,12 +72,14 @@ export type FutureCommitmentsWithByInvoice = FutureCommitmentsResponse & { by_in
  * Lista todos os cartões de crédito de uma organização
  */
 export const listCreditCards = async (
-  organizationId: string
+  organizationId: string,
+  { includeArchived = false }: { includeArchived?: boolean } = {}
 ): Promise<CreditCard[]> => {
   const response = await apiClient.get<CreditCard[]>(
     '/credit-cards',
     {
-      params: { organization_id: organizationId },
+      // BE-12: o padrão do servidor é só ativos; o parâmetro só vai quando pedido (a chamada antiga não muda).
+      params: { organization_id: organizationId, ...(includeArchived ? { include_archived: true } : {}) },
     }
   );
   return unwrapMoney(response.data);
@@ -146,6 +148,22 @@ export const cancelScheduledCycleChange = async (
     { params: { organization_id: organizationId } }
   );
   return unwrapMoney(response.data);
+};
+
+/** BE-12: as contagens das confirmações de arquivar e excluir (também de cartão arquivado). Nunca `null`: sem nada, `0` e `0`. */
+export interface CardCounts {
+  invoices_count: number;
+  purchases_count: number;
+}
+
+export const getCardCounts = async (
+  cardId: number,
+  organizationId: string
+): Promise<CardCounts> => {
+  const response = await apiClient.get<CardCounts>(`/credit-cards/${cardId}/counts`, {
+    params: { organization_id: organizationId },
+  });
+  return response.data;
 };
 
 /**
