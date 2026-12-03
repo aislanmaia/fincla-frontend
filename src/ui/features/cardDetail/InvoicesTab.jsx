@@ -155,7 +155,7 @@ export function InvoicesTab({
   const ledger = useCallback((extra = {}) => navigate(cardLedgerLink(cardPublicId, { invoice: selected, ...extra })), [navigate, cardPublicId, selected]);
 
   // ---- Linha das faturas
-  const strip = useMemo(() => stripTiles({ invoices: history.invoices, byInvoice: future.status === "ready" ? future.byInvoice : null, today, selected }), [history.invoices, future.status, future.byInvoice, today, selected]);
+  const strip = useMemo(() => stripTiles({ invoices: history.invoices, byInvoice: future.status === "ready" ? future.byInvoice : null, today, selected, card }), [history.invoices, future.status, future.byInvoice, today, selected, card]);
   const open = history.invoices.find((i) => i.status === "open") ?? null;
   const overdue = history.invoices.filter((i) => i.status === "closed" && i.isOverdue).map((i) => i.totalCents);
   const oldestClosed = [...history.invoices].filter((i) => i.status === "closed").sort(compareInvoice)[0] ?? null;

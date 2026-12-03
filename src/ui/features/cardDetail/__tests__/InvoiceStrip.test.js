@@ -70,4 +70,21 @@ describe("stripTiles (LF.02–LF.12): pagas → aberta → previstas → link", 
     const { tiles } = stripTiles({ invoices: history, byInvoice: [entry(2026, 12), entry(2027, 1), entry(2027, 2)], today: TODAY, selected: { year: 2027, month: 2 } });
     expect(keys(tiles)).toEqual(["past:2026-9", "past:2026-10", "open:2026-11", "forecast:2026-12", "forecast:2027-1", "forecast:2027-2"]);
   });
+  it("aberta que só existe em by_invoice (sem lançamento): tile 'aberta' sem valor ('—'), e previsto 0 sem nada lançado não vira tile", () => {
+    const zero = { installments_amount: money(0), posted_amount: money(0), projected_total: money(0) };
+    const byInvoice = [
+      { invoice: { year: 2026, month: 12 }, status: "closed" }, { invoice: { year: 2027, month: 1 }, status: "open", ...zero },
+      entry(2027, 2, { ...zero, status: "forecast" }), entry(2027, 3, { projected_total: money(0), posted_amount: money(10) }),
+    ];
+    const { tiles } = stripTiles({ invoices: [inv(2026, 9, { status: "paid", paid_date: "2026-10-07" })], byInvoice, today: TODAY });
+    expect(keys(tiles)).toEqual(["past:2026-9", "open:2027-1", "forecast:2027-3"]);
+    const open = tiles.find((t) => t.kind === "open");
+    expect(open.totalCents).toBeNull();
+    expect(open.situation.label).toBe("Sem compras neste ciclo");
+  });
+
+  it("previsto null (não sei) continua tile: ausência não é 'mês sem nada'", () => {
+    const { tiles } = stripTiles({ invoices: [], byInvoice: [entry(2027, 2, { projected_total: null, posted_amount: money(0) })], today: TODAY });
+    expect(keys(tiles)).toEqual(["forecast:2027-2"]);
+  });
 });
