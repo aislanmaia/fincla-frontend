@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import axios from "axios";
 import apiClient from "../../../../../api/client";
 import { getCreditCardInvoice, getInvoiceHistory, getFutureCommitments, listCreditCards, markInvoicePaid } from "../../../../../api/creditCards";
 import { listTransactions } from "../../../../../api/transactions";
@@ -12,7 +13,6 @@ import { DEMO_ORGANIZATION_ID, installDemoCardsApi, resetDemoCardsApi } from "..
 
 const NOW = new Date(2026, 11, 3, 12, 0, 0); // 03/12/2026, data LOCAL
 let demo;
-let original;
 const wire = async (path, params = {}) => (await apiClient.get(path, { params: { organization_id: DEMO_ORGANIZATION_ID, ...params } })).data;
 const keysOf = (o) => Object.keys(o).sort();
 
@@ -20,7 +20,6 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(NOW);
   resetDemoCardsApi();
-  original = apiClient.defaults.adapter;
   demo = installDemoCardsApi({ scenario: "demo" });
 });
 afterEach(() => { demo.uninstall(); vi.useRealTimers(); });
@@ -86,19 +85,39 @@ describe("demoCardsApi: respostas de exemplo no formato da API", () => {
     expect(after.paid_date).toBe("2026-12-03");
   });
 
-  it("pedido de OUTRA organização passa direto para o adaptador original; desinstalar devolve o original", async () => {
-    const calls = [];
+  it("pedido de OUTRA organização chega ao adaptador REAL do axios (o padrão é uma lista de nomes, não uma função)", async () => {
     demo.uninstall();
-    apiClient.defaults.adapter = async (config) => { calls.push(config.url); return { status: 200, statusText: "", data: ["real"], headers: {}, config }; };
+    expect(Array.isArray(apiClient.defaults.adapter)).toBe(true); // o padrão do axios, sem trocar por função
     const real = apiClient.defaults.adapter;
+    const spy = vi.spyOn(axios, "getAdapter").mockImplementation(() => async (config) => ({ status: 200, statusText: "", data: ["real"], headers: {}, config }));
     demo = installDemoCardsApi({ scenario: "demo" });
-    const mine = await apiClient.get("/credit-cards", { params: { organization_id: "org-real" } });
-    expect(mine.data).toEqual(["real"]);
-    expect(calls).toEqual(["/credit-cards"]);
+    const other = await apiClient.get("/auth/me", { params: { organization_id: "org-real" } });
+    expect(other.data).toEqual(["real"]);
+    expect(spy).toHaveBeenCalledWith(real);
+    spy.mockRestore();
     demo.uninstall();
     expect(apiClient.defaults.adapter).toBe(real);
-    apiClient.defaults.adapter = original;
     demo = installDemoCardsApi({ scenario: "demo" });
+  });
+
+  it("o pedido sem organização (auth, sessão) também segue para o adaptador real", async () => {
+    const spy = vi.spyOn(axios, "getAdapter").mockImplementation(() => async (config) => ({ status: 200, statusText: "", data: { ok: true }, headers: {}, config }));
+    expect((await apiClient.get("/auth/me")).data).toEqual({ ok: true });
+    spy.mockRestore();
+  });
+
+  it("'hoje' é a data LOCAL: às 22h30 de 20/12 em São Paulo (já 21/12 em UTC) a fatura aberta ainda é a de dezembro", async () => {
+    const tz = process.env.TZ;
+    process.env.TZ = "America/Sao_Paulo";
+    try {
+      vi.setSystemTime(new Date("2026-12-21T01:30:00Z")); // 20/12 22:30 local
+      const [card] = await wire("/credit-cards");
+      const current = await wire(`/credit-cards/${card.id}/invoices/current`);
+      expect(current.month).toBe("2026-12");
+      expect(current.status).toBe("open");
+    } finally {
+      if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
+    }
   });
 
   it("cenário vazio: lista vazia e escrita recusada, nunca cartão inventado", async () => {

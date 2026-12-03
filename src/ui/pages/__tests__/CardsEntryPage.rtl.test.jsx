@@ -4,6 +4,7 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
+import axios from "axios";
 import apiClient from "../../../api/client";
 import { clearRequestMemory } from "../../features/cards/model/hooks/requestKey.js";
 import { DEMO_ORGANIZATION_ID, resetDemoCardsApi } from "../../features/cards/demo/demoCardsApi.js";
@@ -40,10 +41,22 @@ describe("CardsEntryPage (N44): demonstração e vazio", () => {
     expect(apiClient.defaults.adapter).toBe(initialAdapter);
   });
 
+  it("no vazio (live sem organização) um pedido de sessão/outra organização ainda chega ao adaptador real", async () => {
+    const spy = vi.spyOn(axios, "getAdapter").mockImplementation(() => async (config) => ({ status: 200, statusText: "", data: { me: true }, headers: {}, config }));
+    let answer;
+    render(<CardsEntryPage dataMode="live" organizationId={null}>{() => <button onClick={async () => { answer = (await apiClient.get("/auth/me")).data; }}>ping</button>}</CardsEntryPage>);
+    fireEvent.click(await screen.findByText("ping"));
+    await waitFor(() => expect(answer).toEqual({ me: true }));
+    spy.mockRestore();
+  });
+
   it("mock sem organização: a tela inicial nova com os cartões de exemplo, na ordem da carteira", async () => {
     home({ dataMode: "mock", organizationId: null });
-    expect(await screen.findByText(/A pagar até/)).toBeInTheDocument();
-    const names = (await screen.findAllByText(/^(Principal|Viagens)$/)).map((n) => n.textContent);
+    // O esqueleto também diz "A pagar até": só o nome do cartão prova que os dados chegaram.
+    const namesNow = () => screen.queryAllByText(/^(Principal|Viagens)$/).map((n) => n.textContent);
+    await waitFor(() => expect(namesNow()).toContain("Viagens"), { timeout: 6000 });
+    const names = namesNow();
+    expect(screen.getByText(/A pagar até 18\/12/)).toBeInTheDocument();
     expect(names[0]).toBe("Principal");
     expect(names).toContain("Viagens");
     expect(screen.queryByText("Você ainda não tem cartões")).toBeNull();
@@ -57,7 +70,7 @@ describe("CardsEntryPage (N44): demonstração e vazio", () => {
 
   it("a janela de novo cartão abre na demonstração", async () => {
     home({ dataMode: "mock", organizationId: null });
-    await screen.findByText(/A pagar até/);
+    await screen.findAllByText("Viagens", {}, { timeout: 6000 });
     fireEvent.click(screen.getAllByRole("button", { name: /Adicionar cartão/ })[0]);
     expect(await screen.findByRole("dialog")).toBeInTheDocument();
   });

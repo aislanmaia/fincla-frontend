@@ -1,4 +1,4 @@
-import { AxiosError } from "axios";
+import axios, { AxiosError } from "axios";
 
 import apiClient from "../../../../api/client";
 import { addDays, addMonths, compareInvoice, daysBetween, daysInMonth, localToday, parseYmd, ymd } from "../model/format.js";
@@ -642,7 +642,7 @@ const orgOf = (config, body) => config.params?.organization_id ?? body?.organiza
 function adapter(config) {
   let body;
   try { body = typeof config.data === "string" ? JSON.parse(config.data) : config.data; } catch { body = undefined; }
-  if (orgOf(config, body) !== DEMO_ORGANIZATION_ID) return original(config);
+  if (orgOf(config, body) !== DEMO_ORGANIZATION_ID) return axios.getAdapter(original)(config);
   const path = String(config.url).replace(/^https?:\/\/[^/]+/, "").replace(/^\/v1/, "");
   const method = (config.method || "get").toUpperCase();
   const out = route({ method, path, params: config.params ?? {}, body: body ?? {}, today: localToday() });

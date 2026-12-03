@@ -42,7 +42,6 @@ import { OnboardingFlow } from "./features/onboarding/OnboardingFlow.jsx";
 import { useFirstStepsLiveStatus } from "./features/onboarding/useFirstStepsLiveStatus.js";
 import { submitOnboarding } from "./features/onboarding/onboardingApi.js";
 import {
-  buildImmediateCreditCardPreview,
   buildImmediateRecurringPreview,
 } from "./features/onboarding/onboardingValueUtils.js";
 
@@ -170,7 +169,6 @@ export default function App() {
   const [onboardingSubmitting, setOnboardingSubmitting] = useState(false);
   const [onboardingError, setOnboardingError] = useState("");
   const [extraRecs,         setExtraRecs]          = useState([]); // recorrências semeadas pelo onboarding
-  const [extraCards,        setExtraCards]         = useState([]); // cartões semeados pelo onboarding
   const shownExtraRecs = isClientView ? NO_SEEDS : extraRecs;
   // Synthetic transactions derived from seeded recorrências (shown in Transações when empty)
   const extraTx = shownExtraRecs.map((r, i) => ({
@@ -355,7 +353,6 @@ export default function App() {
       setShowOnboarding(false);
       setOnboardingData(null);
       setExtraRecs([]);
-      setExtraCards([]);
       setRequestedDataMode("live");
     }, []),
   });
@@ -597,10 +594,8 @@ export default function App() {
           setCenarios([]);
           setCenarioId(null);
           const recurringPreview = buildImmediateRecurringPreview(data);
-          const creditCardPreview = buildImmediateCreditCardPreview(data);
 
           setExtraRecs(recurringPreview ? [recurringPreview] : []);
-          setExtraCards(creditCardPreview ? [creditCardPreview] : []);
 
           navigate({ to: "/dashboard", replace: true });
         } catch (error) {

@@ -43,7 +43,7 @@ function FI({ val, set, ph, type = "text", inputMode, maxLength, label, required
 }
 
 /**
- * Sheet "Adicionar / Editar cartão" usado pela `CartoesPage`.
+ * Sheet "Adicionar / Editar cartão" usado por `cardHub/CreateCardDialog`.
  *
  * Permanece "stateless": todo o estado de rascunho (`draft*`), os handlers
  * de salvar/atualizar/cancelar, e flags de loading/erro/sucesso são
