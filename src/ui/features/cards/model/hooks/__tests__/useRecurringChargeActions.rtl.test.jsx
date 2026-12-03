@@ -31,6 +31,14 @@ describe("useRecurringChargeActions (BE-1/2)", () => {
     expect(reload).toHaveBeenCalledTimes(2);
     expect(result.current.notices.notice).toBeNull();
   });
+  it("PATCH, POST e DELETE do ack levam organization_id", async () => {
+    const { result } = setup([PATCHOK, { match: /alerts\/.+\/ack$/, reply: () => ok({ id: "a1" }) }]);
+    await act(async () => { await result.current.a.dismiss(item); });
+    await act(async () => { await result.current.a.ack({ id: "a1" }); });
+    await act(async () => { await result.current.notices.undo(); });
+    expect(http.calls.map((c) => c.method)).toEqual(["PATCH", "POST", "DELETE"]);
+    expect(http.calls.map((c) => c.params.organization_id)).toEqual(["o1", "o1", "o1"]);
+  });
   it("'Uso pouco' grava na hora sem aviso; 'Continuo usando' manda false", async () => {
     const reload = vi.fn();
     const { result } = setup([PATCHOK], [reload]);

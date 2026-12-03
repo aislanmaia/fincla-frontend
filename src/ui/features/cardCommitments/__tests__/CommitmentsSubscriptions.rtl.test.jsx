@@ -22,7 +22,7 @@ const R = (amount) => ({ amount: Number(amount).toFixed(2), currency: "BRL" });
 
 /** A stateful double of the recurring-charges API: the real mutations change what the next GET says. */
 function statefulApi() {
-  const state = { dismissed: new Set(), lowUsage: new Set(["academia"]), acked: new Set(), failNext: false, writes: [] };
+  const state = { dismissed: new Set(), lowUsage: new Set(["academia"]), acked: new Set(), failNext: false, writes: [], orgs: [] };
   const wire = () => {
     const items = Object.values(ITEMS).filter((i) => !state.dismissed.has(i.key)).map((i) => ({ ...i, is_low_usage: state.lowUsage.has(i.key) }));
     const monthly = items.filter((i) => i.cadence === "monthly").reduce((s, i) => s + Number(i.current_amount.amount), 0);
@@ -32,6 +32,8 @@ function statefulApi() {
   };
   const write = (call, apply) => {
     state.writes.push(`${call.method} ${call.path}${call.data ? ` ${JSON.stringify(call.data)}` : ""}`);
+    state.orgs.push(call.params.organization_id);
+    if (call.params.organization_id !== ORG) return fail(422);
     if (state.failNext) { state.failNext = false; return fail(500); }
     apply();
     return ok({});
@@ -149,6 +151,23 @@ describe("Ações de aviso: gravam e o Desfazer volta (S §6)", () => {
     fireEvent.click(within(alertCard("Academia")).getByRole("button", { name: "Continuo usando" }));
     await waitFor(() => expect(within(screen.getByTestId("attention-section")).queryByText(/marcada por você como uso pouco/)).toBeNull());
     expect(api.state.writes[0]).toMatch(/\/recurring-charges\/academia \{"is_low_usage":false\}$/);
+  });
+
+  it("toda escrita (PATCH, POST e DELETE do ack) leva a organização; sem ela o dublê responde 422 e a tela avisa", async () => {
+    const api = statefulApi();
+    mount({ routes: api.routes() });
+    await attention();
+    fireEvent.click(within(alertCard("Duolingo")).getByRole("button", { name: "Entendi" }));
+    await waitFor(() => expect(api.state.writes).toHaveLength(1));
+    fireEvent.click(await screen.findByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(api.state.writes).toHaveLength(2));
+    fireEvent.click(within(alertCard("Spotify")).getByRole("button", { name: "Não é assinatura" }));
+    await waitFor(() => expect(api.state.writes).toHaveLength(3));
+    fireEvent.click(within(alertCard("Academia")).getByRole("button", { name: "Continuo usando" }));
+    await waitFor(() => expect(api.state.writes).toHaveLength(4));
+    expect(api.state.writes.map((w) => w.split(" ")[0])).toEqual(["POST", "DELETE", "PATCH", "PATCH"]);
+    expect(api.state.orgs).toEqual([ORG, ORG, ORG, ORG]);
+    expect(screen.queryByText("Não foi possível salvar")).toBeNull();
   });
 
   it("erro ao gravar: aviso 'Não foi possível salvar', a linha fica como estava e nada é recarregado", async () => {
