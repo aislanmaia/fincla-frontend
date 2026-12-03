@@ -1,10 +1,11 @@
 import { useState } from "react";
 
-import { CONTROL_H, RADIUS, SIZE, SPACE, T } from "../../tokens.js";
+import { ChoiceChip } from "../../components/ChoiceChip.jsx";
+import { CARD_PAD, CONTROL_H, RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../../tokens.js";
 import { TYPE } from "../../typography.js";
 import { SectionError } from "../dashboard/SectionError.jsx";
 import { Skel, cardBox } from "./CommitmentsCard.jsx";
-import { fmtCents, monthName, shortMonthYear } from "../cards/model/format.js";
+import { fmtCents, monthName, monthShort, shortMonthYear } from "../cards/model/format.js";
 
 const AREA = 270; // tokens-ok: altura da área das barras (CP.40)
 export const BAR_MAX_W = 160; // tokens-ok: largura máxima da pilha (CP.41)
@@ -84,6 +85,86 @@ export function CommitmentsByInvoiceChart({ bars, currency, todayYear, status, h
               })}
             </div>
           </div>
+        </>
+      )}
+    </section>
+  );
+}
+
+// ---- celular (CC.38–CC.44)
+
+const swatch8 = (color) => <span data-swatch aria-hidden="true" style={{ width: SIZE.swatch, height: SIZE.swatch, borderRadius: RADIUS.swatch, background: color, display: "inline-block", flex: "none" }} />;
+const M_AREA = 120; // tokens-ok: altura da área das barras no celular (CC.41)
+
+/**
+ * Pure (CC.40): the text of the two period chips on the phone ("Pagas: últimas 6", "Que vêm: próximas 12"). `paid`/`future` are the
+ * choices of the sheet (number, "none"/"all"/"last", or a range); `period` is `paidPeriod`'s answer (its label tells "Últimas 24 faturas").
+ */
+export function mobilePeriodLabels({ paid, future, period }) {
+  let paidText = "Pagas: escolher";
+  if (paid === "none") paidText = "Pagas: nenhuma";
+  else if (paid === "all") paidText = period?.label === "Últimas 24 faturas" ? "Pagas: últimas 24" : "Pagas: desde o início";
+  else if (typeof paid === "number") paidText = `Pagas: últimas ${paid}`;
+  else if (paid && period?.label && period.from && period.to) paidText = `Pagas: ${shortMonthYear(period.from)}–${shortMonthYear(period.to)}`;
+  let futureText;
+  if (future === "last") futureText = "Que vêm: até a última parcela";
+  else if (future && typeof future === "object") futureText = `Que vêm: até ${shortMonthYear(future)}`;
+  else futureText = `Que vêm: próximas ${future}`;
+  return { paid: paidText, future: futureText };
+}
+
+/**
+ * CC.38–CC.44: "Compromissos por fatura" no celular: chips de período, uma barra por fatura (cronológica), o mês só na 1ª, a cada 3, na
+ * atual e na seguinte; o 1º toque numa barra mostra o total e o 2º abre aquela fatura (T128). Mesmos dados e mesma pilha do computador.
+ */
+export function MobileCommitmentsChart({ bars, currency, todayYear, status, historyError, labels, onOpenPeriod, onRetryFuture, onRetryHistory, onPick }) {
+  const [hot, setHot] = useState(null);
+  const openAt = bars.findIndex((b) => b.label.includes("·"));
+  const first = bars[0];
+  const last = bars.at(-1);
+  const area = first && last ? `Compromissos por fatura de ${shortMonthYear(first)} a ${shortMonthYear(last)}` : "Compromissos por fatura";
+  return (
+    <section data-testid="commitments-chart" aria-labelledby="chart-title" style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.card, padding: CARD_PAD.mobile, boxSizing: "border-box", minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE[8] }}>
+      <h2 id="chart-title" style={{ ...TYPE.cardTitleMobile, color: T.ink, margin: 0 }}>Compromissos por fatura</h2>
+      <span style={{ display: "flex", flexWrap: "wrap", gap: SPACE[6] }}>
+        <ChoiceChip tone="active" height={36} label={`${labels.paid} ▾`} aria-haspopup="dialog" onClick={(e) => onOpenPeriod(e.currentTarget)} />
+        <ChoiceChip tone="active" height={36} label={`${labels.future} ▾`} aria-haspopup="dialog" onClick={(e) => onOpenPeriod(e.currentTarget)} />
+      </span>
+      {status === "error" ? <SectionError text="Não foi possível carregar as faturas." onRetry={onRetryFuture} /> : status !== "ready" ? <Skel height={M_AREA} /> : (
+        <>
+          {historyError ? <SectionError text="Não foi possível carregar as faturas." onRetry={onRetryHistory} /> : null}
+          <div role="group" aria-label={area} data-testid="chart-area" style={{ display: "flex", alignItems: "stretch", gap: 3, height: M_AREA }}>{/* tokens-ok: gap 3 entre barras (CC.41) */}
+            {bars.map((b, i) => {
+              const key = `${b.year}-${b.month}`;
+              const colors = COLORS[b.phase] ?? COLORS.future;
+              const shown = hot === key;
+              const subs = b.partial ? 0 : (b.recurringCents ?? 0);
+              const current = b.label.includes("·");
+              const labelled = i === 0 || i % 3 === 0 || current || i === openAt + 1;
+              const align = i < 2 ? "flex-start" : i >= bars.length - 2 ? "flex-end" : "center";
+              return (
+                <button key={key} type="button" data-testid="commitment-bar" data-key={key} data-phase={b.phase} aria-label={barAriaLabel(b, todayYear, currency)}
+                  onClick={() => (hot === key ? onPick({ year: b.year, month: b.month }) : setHot(key))}
+                  style={{ flex: 1, minWidth: 0, height: "100%", minHeight: TOUCH_TARGET, display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", gap: SPACE[2], padding: 0, background: "none", border: "none", cursor: "pointer", position: "relative" }}>
+                  <span style={{ display: "flex", width: 0, minHeight: 14, justifyContent: align, overflow: "visible" }}>{/* tokens-ok: faixa do valor, 14 */}
+                    {shown ? <span style={{ ...TYPE.chipLabel, color: T.ink, whiteSpace: "nowrap" }}>{b.partial ? "—" : b.valueText}</span> : null}
+                  </span>
+                  <span aria-hidden="true" style={{ flex: 1, minHeight: 0, width: "100%", display: "flex", alignItems: "flex-end" }}>
+                    <span data-testid="bar-stack" style={{ width: "100%", maxWidth: BAR_MAX_W, height: `${b.heightPct ?? 0}%`, minHeight: 2, display: "flex", flexDirection: "column", gap: 1 }}>{/* tokens-ok: gap 1 entre partes (CC.42) */}
+                      {subs > 0 ? <span data-testid="bar-subscriptions" style={{ flexGrow: subs, flexShrink: 1, flexBasis: 0, minHeight: 1, background: colors.subscriptions, borderRadius: partsOf(b) === 2 ? "3px 3px 1px 1px" : RADIUS.barTopXs }} /> : null}
+                      {(b.installmentsCents ?? 0) > 0 ? <span data-testid="bar-installments" style={{ flexGrow: b.installmentsCents, flexShrink: 1, flexBasis: 0, minHeight: 1, background: colors.installments, borderRadius: partsOf(b) === 2 ? "1px" : RADIUS.barTopXs }} /> : null}
+                    </span>
+                  </span>
+                  <span style={{ ...(current ? TYPE.chartAxisActive : TYPE.chartAxis), height: 12, color: current || shown ? T.ink : T.inkLight, whiteSpace: "nowrap", overflow: "visible", width: 0, display: "flex", justifyContent: align }}>{labelled ? monthShort(b.month) : ""}</span>{/* tokens-ok: altura do rótulo do mês, 12 (CC.43) */}
+                </button>
+              );
+            })}
+          </div>
+          <span data-testid="chart-legend" style={{ display: "flex", flexWrap: "wrap", gap: SPACE[12], ...TYPE.caption, color: T.inkLight }}>
+            <span style={{ ...group, gap: SPACE[4] }}>{swatch8(T.purpleSoft)}parcelas</span>
+            <span style={{ ...group, gap: SPACE[4] }}>{swatch8(T.tealBar)}assinaturas</span>
+            <span>toque numa barra para ver</span>
+          </span>
         </>
       )}
     </section>
