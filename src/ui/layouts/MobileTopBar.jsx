@@ -70,6 +70,7 @@ export function MobileTopBar({ config, scrollEl, menuActions = null, selection =
   const stop = (fn) => (e) => { e.stopPropagation(); fn(); };
   const hasMenu = menuActions?.length > 0;
 
+  const innerTitle = <b style={{ ...G, fontSize: 17, fontWeight: 600, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: T.ink }}>{config.title}</b>;
   let row;
   if (selection) {
     row = (
@@ -90,9 +91,9 @@ export function MobileTopBar({ config, scrollEl, menuActions = null, selection =
         {config.swatch ? (
           <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[8], maxWidth: 200 }}>
             <span data-testid="top-bar-swatch" aria-hidden="true" style={{ width: SIZE.swatchMd, height: SIZE.swatchMd, borderRadius: SPACE[2], background: config.swatch, flexShrink: 0 }} />
-            <b style={{ ...G, fontSize: 17, fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: T.ink }}>{config.title}</b>
+            {innerTitle}
           </span>
-        ) : <b style={{ ...G, fontSize: 17, fontWeight: 600, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: T.ink }}>{config.title}</b>}
+        ) : innerTitle}
         {hasMenu ? <MenuButton actions={menuActions} width={config.menuWidth ?? undefined} /> : <span />}
       </>
     );
