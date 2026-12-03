@@ -1,7 +1,7 @@
 import React from "react";
 
 import { SkelBlock, SkelText } from "../../components/Skeleton.jsx";
-import { MOTION, RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../../tokens";
+import { CARD_PAD, MOTION, RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../../tokens";
 import { MONEY_SIZES, TYPE } from "../../typography";
 import { monthName } from "../cards/model/format.js";
 import { installmentLabel } from "../cards/model/installments.js";
@@ -63,7 +63,7 @@ export function UpcomingInstallmentsChart({ state, chart, note, color, isMobile 
   const [active, setActive] = React.useState(null);
   const title = <b style={{ ...(isMobile ? TYPE.sheetTitle : TYPE.cardTitle), color: T.ink }}>Parcelas que ainda vêm</b>;
   const link = <button type="button" onClick={onSeeInstallments} style={{ ...TYPE.link, minHeight: isMobile ? TOUCH_TARGET : undefined, padding: 0, border: "none", background: "transparent", color: T.blue, cursor: "pointer" }}>Ver parcelas</button>;
-  const shell = { gap: SPACE[12], ...(isMobile ? { padding: "14px 16px" } : null) };
+  const shell = { gap: SPACE[12], ...(isMobile ? { padding: CARD_PAD.mobile } : null) };
   const areaHeight = isMobile ? CHART.hMobile + CHART.top : CHART.h;
   const area = { height: areaHeight, paddingTop: CHART.top, boxSizing: "border-box", display: "flex", alignItems: "stretch", gap: SPACE[10] };
 

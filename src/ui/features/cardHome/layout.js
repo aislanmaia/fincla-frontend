@@ -1,3 +1,4 @@
+import { SPACE } from "../../tokens";
 import { layoutBand, showcasePageSize } from "../cards/model/wallet.js";
 
 /**
@@ -27,8 +28,8 @@ export function homeArrangement(band) {
     return {
       band,
       rows: [
-        { kind: "grid", template: "minmax(0,1.9fr) minmax(0,0.9fr) minmax(0,1.5fr)", gap: 14, cells: ["payable", "tiles", "attention"] },
-        { kind: "flex", gap: 24, columns: [col(["wallet", "recent"], { width: WALLET_W }), col(["focused", "upcoming"], { flex: 1 })] },
+        { kind: "grid", template: "minmax(0,1.9fr) minmax(0,0.9fr) minmax(0,1.5fr)", gap: SPACE[14], cells: ["payable", "tiles", "attention"] },
+        { kind: "flex", gap: SPACE[24], columns: [col(["wallet", "recent"], { width: WALLET_W }), col(["focused", "upcoming"], { flex: 1 })] },
       ],
     };
   }
@@ -36,7 +37,7 @@ export function homeArrangement(band) {
     return {
       band,
       rows: [
-        { kind: "flex", gap: 24, columns: [col(["wallet", "recent"], { width: WALLET_W }), col(["focused", "upcoming"], { flex: 1 }), col(["payable", "attention", "tiles"], { width: SIDE_W })] },
+        { kind: "flex", gap: SPACE[24], columns: [col(["wallet", "recent"], { width: WALLET_W }), col(["focused", "upcoming"], { flex: 1 }), col(["payable", "attention", "tiles"], { width: SIDE_W })] },
       ],
     };
   }
@@ -44,14 +45,14 @@ export function homeArrangement(band) {
     return {
       band,
       rows: [
-        { kind: "flex", gap: 24, columns: [col(["wallet"], { width: WALLET_W }), col(["focused"], { flex: 1.6 }), col(["payable", "attention"], { flex: 1 })] },
-        { kind: "flex", gap: 24, columns: [col(["upcoming"], { flex: 1.6 }), col(["recent"], { flex: 1 }), col(["tiles"], { width: WALLET_W })] },
+        { kind: "flex", gap: SPACE[24], columns: [col(["wallet"], { width: WALLET_W }), col(["focused"], { flex: 1.6 }), col(["payable", "attention"], { flex: 1 })] },
+        { kind: "flex", gap: SPACE[24], columns: [col(["upcoming"], { flex: 1.6 }), col(["recent"], { flex: 1 }), col(["tiles"], { width: WALLET_W })] },
       ],
     };
   }
   // Tablet e celular: uma coluna. No celular o resumo "A pagar" vira a linha TI.11 e os tiles vão para dentro da folha TI.12.
   const order = band === "mobile" ? ["payable", "attention", "wallet", "focused", "upcoming", "recent", "tiles"] : ["payable", "tiles", "attention", "wallet", "focused", "upcoming", "recent"];
-  return { band, rows: [{ kind: "stack", gap: band === "mobile" ? 8 : 16, cells: order }] };
+  return { band, rows: [{ kind: "stack", gap: band === "mobile" ? SPACE[8] : SPACE[16], cells: order }] };
 }
 
 /** Todos os blocos de uma arrumação, na ordem em que aparecem. */

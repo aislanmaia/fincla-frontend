@@ -34,6 +34,9 @@ import { WalletStack } from "./WalletStack.jsx";
 import { homeArrangement, homeBandOf } from "./layout.js";
 import { useCardHomeData } from "./useCardHomeData.js";
 
+const PAD_MOBILE = "12px 16px 24px"; // tokens-ok: margem da tela no celular (TI.01)
+const PAD_DESKTOP = "24px 32px 24px"; // tokens-ok: margem da tela no computador (TI.01)
+
 export const CARDS_FAILED = "Não foi possível carregar seus cartões.";
 export const NEXT_DUE_EMPTY = "Nenhum vencimento a caminho";
 export const COMMITTED_EMPTY = "Nenhuma parcela nas próximas faturas";
@@ -131,7 +134,7 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
   const publicId = (c) => c.public_id ?? c.id;
 
   // --- Estados da tela inteira (§5) ---
-  const rootStyle = { display: "flex", flexDirection: "column", gap: band === "mobile" ? SPACE[8] : SPACE[20], padding: band === "mobile" ? "12px 16px 24px" : "24px 32px 24px", boxSizing: "border-box", minWidth: 0 };
+  const rootStyle = { display: "flex", flexDirection: "column", gap: band === "mobile" ? SPACE[8] : SPACE[20], padding: band === "mobile" ? PAD_MOBILE : PAD_DESKTOP, boxSizing: "border-box", minWidth: 0 };
   const title = band === "mobile"
     ? <h1 style={{ ...TYPE.largeTitle, margin: 0, color: T.ink }}>Cartões</h1>
     : (

@@ -19,6 +19,10 @@ export const INVOICE_FAILED = "Não foi possível carregar a fatura deste cartã
 export const NO_CATEGORIES = "Sem compras nesta fatura ainda.";
 export const NO_PURCHASES_IN_CYCLE = "Sem compras neste ciclo";
 
+const NOTICE_ICON = { flex: "none", marginTop: 3 }; // tokens-ok: ícone alinhado à 1ª linha do aviso (TI.48a)
+const NOTICE_LEAD = { fontWeight: 600 }; // tokens-ok: "A fatura fechou." em 600 (TI.48a)
+const BIG_VALUE = { ...MONEY_SIZES.display, lineHeight: 1.05, color: T.ink }; // tokens-ok: valor grande com entrelinha 1.05 (TI.43)
+
 const STATUS_WORD = { paid: "paga", overdue: "vencida", closed: "fechada", open: "aberta" };
 
 /** TI.45: "venceu em 17/11" · "vence em 07/12"; paga: "paga em 28/11". Sem data, nada. */
@@ -129,8 +133,8 @@ export function FocusedInvoiceCard({
 
   const notice = actions.notice ? (
     <div style={{ ...TYPE.support, display: "flex", alignItems: "flex-start", gap: SPACE[10], padding: `${SPACE[10]}px ${SPACE[12]}px`, background: T.blueLight, color: T.blueDeep, borderRadius: RADIUS.chip, lineHeight: 1.45 }}> {/* tokens-ok: aviso "A fatura fechou" lh 1.45 (TI.48a) */}
-      <ArrowLeftRight size={isMobile ? 16 : 13} aria-hidden="true" style={{ flex: "none", marginTop: 3 }} />
-      <span><b style={{ fontWeight: 600 }}>A fatura fechou.</b> Confira com a fatura do banco antes de pagar.</span>
+      <ArrowLeftRight size={isMobile ? 16 : 13} aria-hidden="true" style={NOTICE_ICON} />
+      <span><b style={NOTICE_LEAD}>A fatura fechou.</b> Confira com a fatura do banco antes de pagar.</span>
     </div>
   ) : null;
   const conferirButton = actions.conferir?.kind === "button" ? <Btn variant="secondary" size="lg" onClick={() => onReconcile?.(card, invoice)}>{actions.conferir.label}</Btn> : null;
@@ -199,7 +203,7 @@ export function FocusedInvoiceCard({
       <div style={{ display: "flex", flexDirection: "column", gap: SPACE[4], alignItems: "flex-start" }}>
         <StatusPill status={situation.kind} label={situation.label} />
         <span style={{ ...TYPE.rowMeta, color: T.inkLight }}>Fatura de {monthName(invoice.month)}</span>
-        {showValue ? <span style={{ ...MONEY_SIZES.display, lineHeight: 1.05, color: T.ink }}>{valueText}</span> : null}
+        {showValue ? <span style={BIG_VALUE}>{valueText}</span> : null}
         {showValue && dueText(invoice, situation) ? <span style={{ ...TYPE.rowText, color: T.inkMid }}>{dueText(invoice, situation)}</span> : null}
         {comparisonLine}
         {limitLine}

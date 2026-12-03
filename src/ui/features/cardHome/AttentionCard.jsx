@@ -24,6 +24,9 @@ export function LevelTag({ level }) {
   return <span style={{ ...TYPE.stateTag, display: "inline-flex", justifyContent: "center", padding: PILL_PAD, borderRadius: RADIUS.pill, background: l.bg, color: l.fg, whiteSpace: "nowrap" }}>{l.label}</span>;
 }
 
+const SENTENCE_MOBILE = { ...TYPE.rowText, color: T.ink, lineHeight: 1.5, minWidth: 0 }; // tokens-ok: frase de até 2 linhas, entrelinha 1.5 (TI.20)
+const CHEVRON = { fontSize: 16, color: T.inkFaint }; // tokens-ok: seta "›" da linha do celular (TI.20)
+
 const counts = (alerts) => {
   const n = (level) => alerts.filter((a) => a.level === level).length;
   return `${n("urgent")} urgente${n("urgent") === 1 ? "" : "s"}, ${n("attention")} de atenção, ${n("ok")} em dia`;
@@ -33,7 +36,7 @@ const counts = (alerts) => {
 function AlertLine({ alert, color, isMobile, first }) {
   const grid = isMobile ? `${SIZE.alertTagCol}px minmax(0,1fr) 12px` : `${SIZE.alertTagCol}px ${SIZE.swatchMd}px minmax(0,1fr)`;
   const sentence = (
-    <span style={isMobile ? { ...TYPE.rowText, color: T.ink, lineHeight: 1.5, minWidth: 0 } : { ...TYPE.rowText, color: T.ink, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+    <span style={isMobile ? SENTENCE_MOBILE : { ...TYPE.rowText, color: T.ink, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
       <b style={{ ...TYPE.rowName }}>{alert.cardName}</b>{" · "}{alert.text}
     </span>
   );
@@ -42,7 +45,7 @@ function AlertLine({ alert, color, isMobile, first }) {
       <LevelTag level={alert.level} />
       {isMobile ? null : <span aria-hidden="true" style={{ width: SIZE.swatchMd, height: SIZE.swatchMd, borderRadius: RADIUS.swatch, background: color ?? T.categoryNeutral }} />}
       {sentence}
-      {isMobile ? <span aria-hidden="true" style={{ fontSize: 16, color: T.inkFaint }}>›</span> : null}
+      {isMobile ? <span aria-hidden="true" style={CHEVRON}>›</span> : null}
     </span>
   );
 }

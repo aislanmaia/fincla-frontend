@@ -15,6 +15,7 @@ const reducedMotion = () => typeof window !== "undefined" && typeof window.match
 const LEAVE_MS = MOTION.duration.d140;
 const ENTER_MS = MOTION.duration.d220;
 const WHEEL_LOCK_MS = MOTION.wheelMs;
+const CAPTION_NAME = { ...TYPE.rowName, fontWeight: 700 }; // tokens-ok: nome em negrito na legenda (TI.77)
 const PAD = { top: 28, right: 72, bottom: 28, left: 28 }; // tokens-ok: pad da grade da vitrine (TI.75)
 
 /** Medida da grade (largura e altura úteis, sem o pad) por `ResizeObserver` quando existe e pelo redimensionar da janela; `null` até medir. */
@@ -60,7 +61,7 @@ function GridCard({ entry, today, onChoose, style }) {
         <b style={{ position: "absolute", right: 14, bottom: 12, ...WALLET_TYPE.gBrand, ...muted }}>{v.brand ?? ""}</b>
       </button>
       <span style={{ display: "flex", flexDirection: "column", gap: SPACE[2], minHeight: 44, ...white }}> {/* tokens-ok: legenda de 44 (TI.77) */}
-        <b style={{ ...TYPE.rowName, fontWeight: 700 }}>{v.name} {v.last}</b>
+        <b style={CAPTION_NAME}>{v.name} {v.last}</b>
         <span style={{ ...TYPE.support, ...muted }}>{v.statusLabel.toLowerCase()}{v.amount === "—" ? "" : ` · ${v.amount}`}</span>
         {v.conferir ? <span style={{ ...TYPE.support, color: T.amberBorder }}>● Conferir limite</span> : null}
       </span>
@@ -162,7 +163,7 @@ export function CardShowcase({ entries, today, onChoose, onClose, topOffset = 64
         <div
           ref={gridRef}
           data-testid="showcase-grid"
-          style={{ position: "absolute", left: 48, right: 48, top: 88, bottom: 24, boxSizing: "border-box", padding: `${PAD.top}px ${PAD.right}px ${PAD.bottom}px ${PAD.left}px`, display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0, 380px))`, justifyContent: "center", alignContent: "center", columnGap: 24, rowGap: 20 }}
+          style={{ position: "absolute", left: 48, right: 48, top: 88, bottom: 24, boxSizing: "border-box", padding: `${PAD.top}px ${PAD.right}px ${PAD.bottom}px ${PAD.left}px`, display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0, 380px))`, justifyContent: "center", alignContent: "center", columnGap: SPACE[24], rowGap: SPACE[20] }}
         >
           {visible.map((entry, i) => <GridCard key={entry.card.id} entry={entry} today={today} onChoose={(id) => { onChoose(id); onClose(); }} style={itemStyle(i)} />)}
         </div>

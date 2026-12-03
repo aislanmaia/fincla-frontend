@@ -9,6 +9,8 @@ import { PAYABLE_EMPTY } from "./PayableSummaryCard.jsx";
  * Resumo "A pagar" do celular (TI.11): uma linha de 44, "A pagar até 07/12 · **R$ 3.119,19** · 3 faturas ›", que abre a folha TI.12.
  * Rótulo e contagem em `TYPE.support` `T.inkLight`; o valor em `TYPE.rowName` `T.ink`; o "›" em `T.inkFaint`. Sem fatura a pagar a linha é só a frase.
  */
+const CHEVRON = { fontSize: 14, color: T.inkFaint }; // tokens-ok: seta "›" da linha do resumo (TI.11)
+
 export function PayableSummaryLine({ state, payable, onOpen }) {
   const shell = { display: "flex", alignItems: "center", gap: SPACE[6], width: "100%", minHeight: TOUCH_TARGET, boxSizing: "border-box", padding: `0 ${SPACE[12]}px`, background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.chip, textAlign: "left", font: "inherit" };
   if (state === "loading") return <div style={shell}><SkelText sample="A pagar até 07/12 · R$ 3.119,19 · 3 faturas" style={{ ...TYPE.support }} /></div>;
@@ -23,7 +25,7 @@ export function PayableSummaryLine({ state, payable, onOpen }) {
         <span>·</span>
         <span>{count}</span>
       </span>
-      <span aria-hidden="true" style={{ fontSize: 14, color: T.inkFaint }}>›</span>
+      <span aria-hidden="true" style={CHEVRON}>›</span>
     </button>
   );
 }

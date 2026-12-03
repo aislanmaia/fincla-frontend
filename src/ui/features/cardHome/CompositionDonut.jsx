@@ -20,11 +20,13 @@ export function donutStops(categories) {
  * Rosca da composição da fatura (TI.52): `SIZE.donut` 132, miolo `T.surface` com inset 22 e o total no centro (`MONEY_SIZES.row`).
  * Anel nas cores das categorias; sem categorias o anel é `T.border` vazio.
  */
+const ROUND = "50%"; // tokens-ok: círculo da rosca (TI.52)
+
 export function CompositionDonut({ categories, centerText }) {
   const stops = donutStops(categories);
   return (
-    <div role="img" aria-label={`Composição da fatura: ${centerText}`} style={{ position: "relative", flex: "none", width: SIZE.donut, height: SIZE.donut, borderRadius: "50%", background: stops ? `conic-gradient(${stops.join(", ")})` : T.border }}>
-      <div style={{ position: "absolute", inset: SIZE.donutRing, borderRadius: "50%", background: T.surface, display: "flex", alignItems: "center", justifyContent: "center", ...MONEY_SIZES.row, color: T.ink }}>{centerText}</div>
+    <div role="img" aria-label={`Composição da fatura: ${centerText}`} style={{ position: "relative", flex: "none", width: SIZE.donut, height: SIZE.donut, borderRadius: ROUND, background: stops ? `conic-gradient(${stops.join(", ")})` : T.border }}>
+      <div style={{ position: "absolute", inset: SIZE.donutRing, borderRadius: ROUND, background: T.surface, display: "flex", alignItems: "center", justifyContent: "center", ...MONEY_SIZES.row, color: T.ink }}>{centerText}</div>
     </div>
   );
 }

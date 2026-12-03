@@ -10,6 +10,8 @@ import { ABSENT, ddmm } from "../cards/model/format.js";
 import { installmentLabel } from "../cards/model/installments.js";
 import { Panel, SectionError } from "./HubTile.jsx";
 
+const PAD_MOBILE = "14px 16px 8px"; // tokens-ok: card do celular, pad 14 16 8 (TI.71)
+
 export const RECENT_EMPTY = "Nenhuma compra neste cartão ainda.";
 export const RECENT_FAILED = "Não foi possível carregar as compras.";
 
@@ -80,7 +82,7 @@ export function RecentPurchasesCard({ state, rows, limit = 4, cardCurrency, layo
   else if (!rows || rows.length === 0) body = <span style={{ ...TYPE.rowText, color: T.inkLight, padding: `${SPACE[8]}px 0` }}>{RECENT_EMPTY}</span>;
   else body = rows.slice(0, limit).map((row) => <Line key={row.id} row={row} cardCurrency={cardCurrency} layout={layout} onOpen={onOpenPurchase} />);
   const card = (
-    <Panel data-block="recent" aria-label="Últimas compras" style={{ gap: SPACE[2], flex: 1, padding: mobile ? "14px 16px 8px" : `${SPACE[20]}px ${SPACE[20]}px ${SPACE[8]}px` }}>
+    <Panel data-block="recent" aria-label="Últimas compras" style={{ gap: SPACE[2], flex: 1, padding: mobile ? PAD_MOBILE : `${SPACE[20]}px ${SPACE[20]}px ${SPACE[8]}px` }}>
       {mobile
         ? <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><span style={{ ...TYPE.rowMeta, color: T.inkLight }}>neste cartão</span>{link}</div>
         : <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", paddingBottom: SPACE[6] }}>{heading}{link}</div>}

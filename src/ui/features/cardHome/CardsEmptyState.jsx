@@ -7,13 +7,16 @@ import { TYPE } from "../../typography";
 
 export const EMPTY_TITLE = "Você ainda não tem cartões";
 export const EMPTY_TEXT = "Adicione um cartão para ver suas faturas, o que já está comprometido em parcelas e quanto ainda cabe no limite.";
+const ART_SHADOW = "drop-shadow(0 8px 20px rgba(0,0,0,0.12))"; // tokens-ok: sombra da ilustração (TI.95)
+const BAR_LONG = { height: 8, borderRadius: 999 }; // tokens-ok: barras cinza da prévia, 8 de altura (TI.100)
+const BAR_SHORT = "60%"; // tokens-ok: 2ª barra da prévia a 60% (TI.100)
 const PREVIEWS = ["Faturas e vencimentos", "Parcelas futuras", "Quanto cabe no limite"];
 
 const reducedMotion = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 function Illustration({ isMobile }) {
   return (
-    <svg role="img" aria-label="Carteira com um cartão" width={isMobile ? 180 : 240} height={isMobile ? 136 : 190} viewBox="0 0 240 190" style={{ display: "block", filter: "drop-shadow(0 8px 20px rgba(0,0,0,0.12))" }}>
+    <svg role="img" aria-label="Carteira com um cartão" width={isMobile ? 180 : 240} height={isMobile ? 136 : 190} viewBox="0 0 240 190" style={{ display: "block", filter: ART_SHADOW }}>
       <defs><linearGradient id="empty-card" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor={T.darkPurple} /><stop offset="1" stopColor={T.blueBar} /></linearGradient></defs>
       <g transform="rotate(-4 120 70)"><rect x="38" y="14" width="164" height="104" rx="14" fill="url(#empty-card)" /></g>
       <rect x="20" y="70" width="200" height="104" rx="16" fill={T.grayLight} />
@@ -46,8 +49,8 @@ export function CardsEmptyState({ isMobile = false, archivedLabel = null, onAdd,
         {PREVIEWS.map((label) => (
           <div key={label} data-preview={label} style={{ display: "flex", flexDirection: "column", gap: isMobile ? SPACE[8] : SPACE[10], boxSizing: "border-box", width: isMobile ? "100%" : 232, height: isMobile ? undefined : 120, padding: isMobile ? "12px 14px" : SPACE[16], background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.card, textAlign: "left" }}> {/* tokens-ok: prévia 232×120 (TI.100) */}
             <b style={{ ...TYPE.rowName, color: T.ink }}>{label}</b>
-            <span aria-hidden="true" style={{ height: 8, borderRadius: 999, background: T.border }} />
-            <span aria-hidden="true" style={{ height: 8, width: "60%", borderRadius: 999, background: T.borderHov }} />
+            <span aria-hidden="true" style={{ ...BAR_LONG, background: T.border }} />
+            <span aria-hidden="true" style={{ ...BAR_LONG, width: BAR_SHORT, background: T.borderHov }} />
           </div>
         ))}
       </div>
