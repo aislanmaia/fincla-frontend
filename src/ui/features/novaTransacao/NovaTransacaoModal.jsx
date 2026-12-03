@@ -1035,13 +1035,15 @@ export const NovaTransacaoModal = ({
       setTags([]);
       setDetailTagIds([]);
       setDetailTagLabelById({});
-      setMethod("debito");
-      setCardPanelOpen(false);
+      // "Adicionar assinatura" no cartão abre com `fc_card`: nova recorrência já no cartão (editar mantém o comportamento de antes).
+      const recurrenceCardId = !preConfig?.isEditRecorrencia && preConfig?.cartaoId != null && String(preConfig.cartaoId) ? String(preConfig.cartaoId) : "";
+      setMethod(recurrenceCardId ? "credito" : "debito");
+      setCardPanelOpen(Boolean(recurrenceCardId));
       setCardPanelExiting(false);
       setRecurrencePanelOpen(true);
       setRecurrencePanelExiting(false);
       setIsRecurring(true);
-      setCardId("");
+      setCardId(recurrenceCardId);
       setRecurrenceFrequency(preConfig?.freqRec || "mensal");
       setRecurrenceEndKind(preConfig?.encRec || "sem-fim");
       setRecurrenceValueKind(preConfig?.valorTipoRec || "fixo");
@@ -1412,9 +1414,12 @@ export const NovaTransacaoModal = ({
     // prioridade; sem essa trava, toda recarga da lista (ex.: depois de
     // criar um cartão Y) reaplicava o cartão X do preConfig por cima da
     // seleção que o usuário acabou de fazer, sem aviso nenhum.
-    if (want && realIds.includes(want) && !preConfigCardWantAppliedRef.current) {
+    // `want` pode ser o id do picker ou o public_id (URL `fc_card`): o picker sempre usa o id.
+    const wantRow = want ? modalCardsRows.find((r) => String(r.id) === want || (r.publicId && String(r.publicId) === want)) : null;
+    const wantId = wantRow ? String(wantRow.id) : null;
+    if (wantId && !preConfigCardWantAppliedRef.current) {
       preConfigCardWantAppliedRef.current = true;
-      if (cardId !== want) setCardId(want);
+      if (cardId !== wantId) setCardId(wantId);
       return;
     }
     if (cardId && cardId !== "novo" && realIds.includes(String(cardId))) return;
