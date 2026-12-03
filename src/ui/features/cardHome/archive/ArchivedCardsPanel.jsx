@@ -3,6 +3,7 @@ import { useMemo, useRef, useState } from "react";
 import { BottomSheet } from "../../../components/BottomSheet.jsx";
 import { SideDrawer } from "../../../components/SideDrawer.jsx";
 import { Btn } from "../../../components/primitives.jsx";
+import { SkelBlock } from "../../../components/Skeleton.jsx";
 import { RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../../../tokens.js";
 import { TYPE } from "../../../typography.js";
 import { cardTitle } from "../../cards/model/cardLabels.js";
@@ -60,7 +61,7 @@ function Row({ organizationId, card, today, busy, onOpenCard, onUnarchive }) {
  * só leitura: `onOpenCard`, sem escrita) e "Desarquivar" (`onUnarchive(card)` → `{ ok }`; o aviso "{cartão} de volta à carteira" com Desfazer é de
  * quem chama). Falha mostra "Não foi possível desarquivar o cartão." e o cartão continua na lista.
  */
-export function ArchivedCardsPanel({ organizationId, cards, today = localToday(), isMobile = false, onOpenCard, onUnarchive, onClose }) {
+export function ArchivedCardsPanel({ organizationId, cards, status = "ready", onRetry, today = localToday(), isMobile = false, onOpenCard, onUnarchive, onClose }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
@@ -72,9 +73,22 @@ export function ArchivedCardsPanel({ organizationId, cards, today = localToday()
     running.current = false; setBusy(false);
     if (!result?.ok) setError(result?.message ?? "Não foi possível desarquivar o cartão.");
   };
-  const title = `Cartões arquivados · ${cards.length}`;
+  const title = status === "ready" ? `Cartões arquivados · ${cards.length}` : "Cartões arquivados";
   const subtitle = "Fora da carteira e dos totais; o histórico continua";
-  const list = (
+  const skeletonRow = (key) => (
+    <div key={key} data-testid="archived-skeleton-row" aria-hidden="true" style={{ display: "grid", gridTemplateColumns: `${SIZE.swatchLg}px minmax(0, 1fr)`, alignItems: "center", gap: SPACE[12], padding: `${SPACE[14]}px 0`, borderTop: `1px solid ${T.grayLight}` }}>
+      <SkelBlock width={SIZE.swatchLg} height={SIZE.swatchLg} radius={RADIUS.swatch} />
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE[6] }}><SkelBlock width="40%" height={SPACE[14]} /><SkelBlock width="70%" height={SPACE[12]} /></div>
+    </div>
+  );
+  const list = status === "loading" ? (
+    <div role="status" aria-busy="true" aria-label="Carregando cartões arquivados" style={{ display: "flex", flexDirection: "column" }}>{[0, 1].map(skeletonRow)}</div>
+  ) : status === "error" ? (
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: SPACE[12] }}>
+      <div role="alert" style={{ ...TYPE.note, color: T.redDeep }}>Não foi possível carregar os cartões arquivados.</div>
+      <Btn variant="secondary" size="sm" onClick={onRetry}>Tentar de novo</Btn>
+    </div>
+  ) : (
     <div style={{ display: "flex", flexDirection: "column" }}>
       {error ? <div role="alert" style={{ ...TYPE.note, color: T.redDeep, paddingBottom: SPACE[8] }}>{error}</div> : null}
       {cards.map((card) => <Row key={card.id} organizationId={organizationId} card={card} today={today} busy={busy} onOpenCard={onOpenCard} onUnarchive={unarchive} />)}

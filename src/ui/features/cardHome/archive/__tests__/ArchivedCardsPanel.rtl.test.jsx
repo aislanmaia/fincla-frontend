@@ -84,4 +84,27 @@ describe("ArchivedCardsPanel (TI.104, TI.105, D94)", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "Fechar" }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
+
+  describe("§5: a lista ainda chega ou falhou", () => {
+    const shell = (props) => render(<ArchivedCardsPanel organizationId="o1" cards={[]} today="2026-12-02" onUnarchive={vi.fn()} onOpenCard={vi.fn()} onClose={vi.fn()} {...props} />);
+
+    it("carregando: esqueleto de 2 linhas, nenhuma linha de cartão, sem contagem inventada no título", () => {
+      http = installHttp([]);
+      shell({ status: "loading" });
+      expect(screen.getByRole("dialog", { name: "Cartões arquivados" })).toBeInTheDocument();
+      expect(screen.getAllByTestId("archived-skeleton-row")).toHaveLength(2);
+      expect(screen.queryByTestId("archived-row")).toBeNull();
+      expect(screen.queryByRole("button", { name: "Desarquivar" })).toBeNull();
+    });
+
+    it("falhou: 'Não foi possível carregar os cartões arquivados.' e 'Tentar de novo' refaz o pedido", async () => {
+      http = installHttp([]);
+      const onRetry = vi.fn();
+      shell({ status: "error", onRetry });
+      expect(screen.getByText("Não foi possível carregar os cartões arquivados.")).toBeInTheDocument();
+      expect(screen.queryByTestId("archived-skeleton-row")).toBeNull();
+      await userEvent.setup().click(screen.getByRole("button", { name: "Tentar de novo" }));
+      expect(onRetry).toHaveBeenCalledTimes(1);
+    });
+  });
 });
