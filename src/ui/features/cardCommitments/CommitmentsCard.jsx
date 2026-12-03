@@ -1,7 +1,10 @@
 import { useId, useState } from "react";
 
+import { ListRow, RowGroup } from "../../components/RowGroup.jsx";
+import { SegmentedBar } from "../../components/SegmentedBar.jsx";
 import { SkelBlock } from "../../components/Skeleton.jsx";
-import { BAR_H, CARD_PAD, RADIUS, SIZE, SPACE, T } from "../../tokens.js";
+import { Tip } from "../../components/Tip.jsx";
+import { BAR_H, CARD_PAD, RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../../tokens.js";
 import { MONEY_SIZES, TYPE } from "../../typography.js";
 import { SectionError } from "../dashboard/SectionError.jsx";
 import { commitmentRatio, forecastParts, reliefHeadline } from "../cards/model/commitments.js";
@@ -176,6 +179,98 @@ export function AverageCard({ currency, average, periodLabel, loading, error, on
         </div>
       ))}
       <span style={{ ...TYPE.note, color: T.inkLight, paddingTop: SPACE[4] }}>{`Segue o mesmo recorte do gráfico por fatura (“${periodLabel}”).`}</span>
+    </div>
+  );
+}
+
+// ---- celular (CC.06–CC.27)
+
+const ELEVATED_TIP = "A partir de 30% do limite comprometido por parcelas e assinaturas todo mês, consideramos o comprometimento elevado.";
+const mobileBox = { background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.card, padding: CARD_PAD.mobile, boxSizing: "border-box", minWidth: 0 };
+
+/** CC.06–CC.10: o card "já prevista" do celular: rótulo, valor, barra dividida (largura = valor) e a legenda cor · nome · valor. */
+export function MobileForecastCard({ currency, future, onRetry }) {
+  if (future.status !== "ready" && future.status !== "error") return <div style={mobileBox}><Skel height={72} /></div>;
+  if (future.status === "error" || future.byInvoice == null) return <div data-testid="forecast-error" style={mobileBox}><SectionError text="Não foi possível carregar a fatura prevista." onRetry={onRetry} /></div>;
+  const forecast = forecastView(future.forecast, currency);
+  if (!forecast) return null;
+  return (
+    <section data-testid="forecast-card" aria-label="Fatura prevista" style={{ ...mobileBox, display: "flex", flexDirection: "column", gap: SPACE[4] }}>
+      <span data-testid="forecast-label" style={{ ...TYPE.kpiLabelMobile, color: T.inkLight }}>{`Fatura de ${forecast.monthLabel} · já prevista`}</span>
+      <span data-testid="forecast-total" style={{ ...MONEY_SIZES.metric, color: T.ink }}>{forecast.totalText}</span>
+      {forecast.parts.length ? <SegmentedBar variant="compact" isMobile currency={currency} ariaLabel="Partes da fatura prevista" parts={forecast.parts.map((p) => ({ key: p.key, label: p.label, amount: p.cents / 100, color: p.color }))} /> : null}
+    </section>
+  );
+}
+
+function ElevatedTipButton() {
+  return (
+    <Tip label={ELEVATED_TIP} pos="top">
+      <button type="button" aria-label="Por que elevado" style={{ ...TYPE.verdict, display: "inline-flex", alignItems: "center", justifyContent: "center", minWidth: TOUCH_TARGET, minHeight: TOUCH_TARGET, margin: `${-(TOUCH_TARGET - SIZE.swatchLg - 2) / 2}px`, padding: 0, border: "none", background: "transparent", color: T.inkMid, cursor: "pointer" }}>
+        <span aria-hidden="true" style={{ display: "inline-flex", alignItems: "center", justifyContent: "center", width: SIZE.swatchLg + 2, height: SIZE.swatchLg + 2, borderRadius: RADIUS.pill, background: T.grayLight }}>ⓘ</span>{/* tokens-ok: glifo 14×14 em alvo 44 (CC.26) */}
+      </button>
+    </Tip>
+  );
+}
+
+/** The row title wraps (never cut with an ellipsis); the value on the right never shrinks. */
+const WRAP = { whiteSpace: "normal" };
+const plainValue = { ...TYPE.rowText, color: T.inkLight, whiteSpace: "nowrap" };
+
+/**
+ * CC.23–CC.27: o grupo "Resumo": assinaturas (›, abre o filtro Assinaturas), comprometimento mensal (sem ›; selo e ⓘ só com
+ * "Elevado"; sem limite, o link "Informar limite") e quando alivia (›, abre o filtro Parcelas). Linha sem dado some; ausência é "—".
+ */
+export function MobileSummaryGroup({ currency, recurring, future, card, openInstallmentsCents, relief, onSubscriptions, onInstallments, onInformLimit }) {
+  const recurringReady = recurring.status === "ready";
+  if (!recurringReady && recurring.status !== "error") return <div style={mobileBox}><Skel height={96} /></div>;
+  const limitCents = toCents(card.credit_limit);
+  const monthlyCents = recurringReady ? toCents(recurring.totals?.monthly) : null;
+  const yearlyCents = recurringReady ? toCents(recurring.totals?.yearly) : null;
+  const ratio = recurringReady && future.status === "ready" ? commitmentRatio({ installmentsCents: openInstallmentsCents, monthlyTotalCents: monthlyCents, limitCents }) : null;
+  const headline = relief ? reliefHeadline(relief) : null;
+  const hasItems = recurringReady && recurring.items.length > 0;
+  const rows = [];
+  if (hasItems) rows.push(<ListRow key="subs" name={<span style={WRAP}>Você gasta em assinaturas</span>} meta={`${fmtCents(yearlyCents, currency)} por ano`} value={`${fmtCents(monthlyCents, currency)}/mês`} chevron onPress={onSubscriptions} />);
+  const ratioValue = recurring.status === "error" || !ratio ? "—" : ratio.noLimit
+    ? <button type="button" onClick={onInformLimit} style={{ ...TYPE.link, minHeight: TOUCH_TARGET, padding: 0, color: T.blue, background: "none", border: "none", cursor: "pointer" }}>Informar limite</button>
+    : ratio.elevated
+      ? <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[4] }}><span style={{ ...TYPE.verdict, padding: BADGE_PAD, borderRadius: RADIUS.pill, background: T.amberLight, color: T.amberInk, whiteSpace: "nowrap" }}>{`${ratio.text} · Elevado`}</span><ElevatedTipButton /></span>
+      : <span style={plainValue}>{ratio.text}</span>;
+  rows.push(<ListRow key="ratio" name={<span style={WRAP}>Comprometimento mensal</span>} meta={ratio && !ratio.noLimit ? `${fmtCents(openInstallmentsCents + monthlyCents, currency)} do limite de ${fmtCents(limitCents, currency)}` : ratio?.noLimit ? ratio.text : null} value={ratioValue} />);
+  if (headline) rows.push(<ListRow key="relief" name={<span style={WRAP}>Quando alivia</span>} meta={headline.detail} value={headline.valueLabel} chevron onPress={onInstallments} />);
+  return <RowGroup title="Resumo">{rows}</RowGroup>;
+}
+
+/** Pure (CC.48): per category, what makes the average: "parcelas", "assinaturas" or "parcelas e assinaturas" (from the same history rows). */
+export function averageComposition(rows) {
+  const flags = new Map();
+  for (const h of rows ?? []) {
+    if (h.invoice_id === null) continue;
+    for (const c of h.commitments_category_breakdown ?? []) {
+      const key = c.category_id ?? "none";
+      const cur = flags.get(key) ?? { inst: false, rec: false };
+      if ((toCents(c.installments_amount) ?? 0) > 0) cur.inst = true;
+      if ((toCents(c.recurring_charges_amount) ?? 0) > 0) cur.rec = true;
+      flags.set(key, cur);
+    }
+  }
+  return Object.fromEntries([...flags].map(([key, f]) => [key, f.inst && f.rec ? "parcelas e assinaturas" : f.rec ? "assinaturas" : "parcelas"]));
+}
+
+/** CC.48: "Média por categoria · jun a nov" no celular: maior primeiro; o toque leva ao filtro do que compõe a média. Carregando e erro ficam no bloco. */
+export function MobileAverageGroup({ currency, average, composition, loading, error, onRetry, onPick }) {
+  if (error) return <div data-testid="average-card"><SectionError text="Não foi possível carregar as faturas." onRetry={onRetry} /></div>;
+  if (loading) return <div data-testid="average-card" style={mobileBox}><Skel height={96} /></div>;
+  if (!average) return null;
+  return (
+    <div data-testid="average-card">
+      <RowGroup title={average.title}>
+        {average.rows.map((r) => {
+          const kind = composition[r.id] ?? "parcelas";
+          return <ListRow key={r.id} name={r.name} meta={kind} value={fmtCents(r.averageCents, currency)} chevron onPress={() => onPick(kind === "assinaturas" ? "subscriptions" : "installments")} />;
+        })}
+      </RowGroup>
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { ChoiceChip } from "../../components/ChoiceChip.jsx";
 import { SegmentedControl } from "../../components/SegmentedControl.jsx";
 import { SPACE, T } from "../../tokens.js";
 import { TYPE } from "../../typography.js";
@@ -16,12 +17,14 @@ import { useRecurringCharges } from "../cards/model/hooks/useRecurringCharges.js
 import { useRecurringChargeActions } from "../cards/model/hooks/useRecurringChargeActions.js";
 import { futureInstallmentsCents } from "../cards/model/limit.js";
 import { commitmentsMenuItems } from "../cards/model/menus.js";
-import { AverageCard, CommitmentsCard, ReliefCard } from "./CommitmentsCard.jsx";
-import { CommitmentsByInvoiceChart, PeriodChip } from "./CommitmentsByInvoiceChart.jsx";
+import { AverageCard, CommitmentsCard, MobileAverageGroup, MobileForecastCard, MobileSummaryGroup, ReliefCard, averageComposition } from "./CommitmentsCard.jsx";
+import { CommitmentsByInvoiceChart, MobileCommitmentsChart, PeriodChip, mobilePeriodLabels } from "./CommitmentsByInvoiceChart.jsx";
 import { CommitmentsEmptyState } from "./CommitmentsEmptyState.jsx";
-import { InstallmentsSection, installmentSeries, ladderColumns, purchaseOf } from "./InstallmentLadder.jsx";
+import { InstallmentsSection, MobileInstallmentNumbers, MobileInstallmentsList, MobileReliefGroup, installmentSeries, ladderColumns, purchaseOf } from "./InstallmentLadder.jsx";
 import { PeriodSheet } from "./PeriodSheet.jsx";
-import { RecurringAlerts } from "./RecurringAlerts.jsx";
+import { RecurringAlerts, RecurringAlertsList } from "./RecurringAlerts.jsx";
+import { RecurringChargesList } from "./RecurringChargesList.jsx";
+import { RecurringFoundSheet } from "./RecurringFoundSheet.jsx";
 import { RecurringChargeSheet } from "./RecurringChargeSheet.jsx";
 import { RecurringChargesTable } from "./RecurringChargesTable.jsx";
 
@@ -35,7 +38,7 @@ const DEFAULT_FUTURE = 12;
  * Escada) e o gráfico por fatura. Cada fonte (future-commitments, recurring-charges, history) fala por si; as escritas passam pelo
  * `useRecurringChargeActions` e pelo `CardActionsHost`, e o aviso com Desfazer é o do host.
  */
-export function CommitmentsTab({ card, organizationId, today = localToday(), navigate, cardPublicId, archived, registerReload, settings }) {
+export function CommitmentsTab({ card, organizationId, today = localToday(), navigate, cardPublicId, archived, registerReload, settings, isMobile = false }) {
   const actions = useCardActions();
   const currency = card.currency;
   const todayYear = Number(today.slice(0, 4));
@@ -52,7 +55,8 @@ export function CommitmentsTab({ card, organizationId, today = localToday(), nav
   const [panelOpen, setPanelOpen] = useState(false);
   const [panelSeen, setPanelSeen] = useState(false);
   const paidChip = useRef(null);
-  const openPanel = useCallback(() => { setPanelOpen(true); setPanelSeen(true); }, []);
+  const opener = useRef(null); // celular: quem abriu a folha (o foco volta para ele ao fechar)
+  const openPanel = useCallback((el) => { opener.current = el && el.nodeType === 1 ? el : null; setPanelOpen(true); setPanelSeen(true); }, []);
 
   const picking = paidChoice && typeof paidChoice === "object";
   const askedMonths = paidChoice === "none" ? 0 : paidChoice === "all" ? MAX_MONTHS : typeof paidChoice === "number" ? paidChoice : null;
@@ -123,6 +127,13 @@ export function CommitmentsTab({ card, organizationId, today = localToday(), nav
   const seeAll = useCallback(() => navigate({ to: "/recurring" }), [navigate]);
   const addSubscription = useCallback(() => navigate({ search: (prev) => ({ ...prev, [FC.MODAL]: FC_MODAL.NEW_RECURRING, [FC.CARD]: cardPublicId }) }), [navigate, cardPublicId]);
   const [detailKey, setDetailKey] = useState(null);
+  const [foundAlert, setFoundAlert] = useState(null);
+  const openDetail = useCallback((key, el) => { opener.current = el && el.nodeType === 1 ? el : null; setDetailKey(key); }, []);
+  const openAlert = useCallback((alert, event) => {
+    opener.current = event?.currentTarget ?? null;
+    if (alert.type === "new") setFoundAlert(alert);
+    else setDetailKey(alert.item?.key ?? alert.item_key);
+  }, []);
   const detailItem = detailKey ? recurring.items.find((i) => i.key === detailKey) ?? null : null;
   const fromMenu = useCallback((id, item) => { if (id === "charges") seeEntries(item.name); else rec.dismiss(item); }, [seeEntries, rec]);
   const lowUsage = useCallback((item, value) => rec.setLowUsage(item, value), [rec]);
@@ -142,9 +153,35 @@ export function CommitmentsTab({ card, organizationId, today = localToday(), nav
   const monthlyOnly = monthlyCents != null && recurring.items?.length > 0;
   const reliefFooter = `Até lá, falta pagar ${fmtCents(fallCents, currency)} em parcelas.${monthlyOnly ? ` As assinaturas seguem em ${fmtCents(monthlyCents, currency)}/mês.` : ""}`;
 
+  const mobileLabels = mobilePeriodLabels({ paid: paidChoice, future: futureChoice, period });
+  const detailItemFound = detailItem ?? (detailKey ? (recurring.alerts ?? []).find((a) => (a.item?.key ?? a.item_key) === detailKey)?.item ?? null : null);
   const showRelief = showInstallments && future.status === "ready" && reliefRows.length > 0;
   const showAverage = filter === "all" && paidChoice !== "none";
   const chartStatus = future.status === "error" || (future.status === "ready" && !byInvoice) ? "error" : future.status === "ready" && (paidChoice === "none" || paid.status === "ready" || paid.status === "error") ? "ready" : "loading";
+  const averageRows = useMemo(() => (paidRows ? averageComposition(paidRows) : {}), [paidRows]);
+  const goFilter = useCallback((value) => setFilterChoice(value), []);
+  const mobileBody = empty ? <CommitmentsEmptyState mobile archived={archived} onAddSubscription={addSubscription} onSeeAll={seeAll} /> : (
+    <>
+      {options.length > 1 && ready ? (
+        <span role="group" aria-label="Mostrar" style={{ display: "flex", flexWrap: "wrap", gap: SPACE[6] }}>
+          {options.map((o) => <ChoiceChip key={o.value} label={o.label} selected={filter === o.value} onClick={() => setFilterChoice(o.value)} />)}
+        </span>
+      ) : null}
+      {filter === "all" ? <MobileForecastCard currency={currency} future={future} onRetry={future.retry} /> : null}
+      {filter === "installments" ? <MobileInstallmentNumbers openCents={openInstallmentsCents} fallCents={fallCents} currency={currency} /> : null}
+      {showSubs ? <RecurringAlertsList resource={recurring} currency={currency} onOpen={openAlert} /> : null}
+      {filter === "all" ? <MobileSummaryGroup currency={currency} recurring={recurring} future={future} card={card} openInstallmentsCents={openInstallmentsCents} relief={relief}
+        onSubscriptions={() => goFilter("subscriptions")} onInstallments={() => goFilter("installments")} onInformLimit={settings.onLimit} /> : null}
+      {filter === "all" ? (
+        <MobileCommitmentsChart bars={chart} currency={currency} todayYear={todayYear} status={chartStatus} historyError={paidError} labels={mobileLabels} onOpenPeriod={openPanel} onRetryFuture={future.retry} onRetryHistory={paid.retry} onPick={goInvoice} />
+      ) : null}
+      {showAverage ? <MobileAverageGroup currency={currency} average={average} composition={averageRows} loading={paid.status !== "ready" && paid.status !== "error"} error={paid.status === "error"} onRetry={paid.retry}
+        onPick={(kind) => goFilter(kind === "subscriptions" ? "subscriptions" : "installments")} /> : null}
+      {showSubs ? <RecurringChargesList resource={recurring} currency={currency} otherAccountsCount={recurring.otherAccountsCount} showError onOpen={(item, event) => openDetail(item.key, event?.currentTarget)} onSeeAll={seeAll} /> : null}
+      {showInstallments ? <MobileInstallmentsList future={future} series={series} currency={currency} onOpenPurchase={(s, event) => { opener.current = event?.currentTarget ?? null; actions.openPurchase({ card, transaction: purchaseOf(s.item, s.invoice) }); }} /> : null}
+      {filter === "installments" && showRelief ? <MobileReliefGroup rows={reliefRows} /> : null}
+    </>
+  );
   const body = empty ? <CommitmentsEmptyState archived={archived} onAddSubscription={addSubscription} onSeeAll={seeAll} /> : (
     <>
       {options.length > 1 && ready ? <span><SegmentedControl ariaLabel="Mostrar" value={filter} onChange={setFilterChoice} options={options} /></span> : null}
@@ -173,16 +210,22 @@ export function CommitmentsTab({ card, organizationId, today = localToday(), nav
       ) : null}
     </>
   );
+  const mobilePanel = panelOpen && isMobile;
   return (
-    <div data-testid="commitments-tab" style={{ display: "flex", flexDirection: "column", gap: SPACE[16], minWidth: 0 }}>
-      {body}
+    <div data-testid="commitments-tab" style={{ display: "flex", flexDirection: "column", gap: isMobile ? SPACE[10] : SPACE[16], minWidth: 0 }}>
+      {isMobile ? mobileBody : body}
       {panelOpen ? (
-        <PeriodSheet anchorRef={paidChip} paid={paidChoice} future={futureChoiceForSheet} first={firstInvoice} current={current} total={chart.length}
+        <PeriodSheet anchorRef={paidChip} paid={paidChoice} future={futureChoiceForSheet} first={firstInvoice} current={current} total={chart.length} mobile={mobilePanel} returnFocusTo={opener.current}
           onPaid={setPaidChoice} onFuture={setFutureChoice} onReset={reset} onClose={() => setPanelOpen(false)} />
       ) : null}
-      {detailItem ? (
-        <RecurringChargeSheet item={detailItem} currency={currency} today={today} pending={rec.pending} onLowUsage={lowUsage}
+      {detailItemFound ? (
+        <RecurringChargeSheet item={detailItemFound} currency={currency} today={today} pending={rec.pending} onLowUsage={lowUsage} mobile={isMobile} returnFocusTo={opener.current}
           onDismiss={async (item) => { const result = await rec.dismiss(item); if (result?.ok) setDetailKey(null); }} onSeeCharges={(item) => { setDetailKey(null); seeEntries(item.name); }} onClose={() => setDetailKey(null)} />
+      ) : null}
+      {foundAlert ? (
+        <RecurringFoundSheet alert={foundAlert} currency={currency} pending={rec.pending} returnFocusTo={opener.current} onClose={() => setFoundAlert(null)}
+          onAck={async () => { const result = await rec.ack(foundAlert); if (result?.ok) setFoundAlert(null); }}
+          onDismiss={async () => { const result = await rec.dismiss(foundAlert.item); if (result?.ok) setFoundAlert(null); }} />
       ) : null}
     </div>
   );

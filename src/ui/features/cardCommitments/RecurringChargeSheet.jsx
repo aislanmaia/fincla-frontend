@@ -1,6 +1,7 @@
+import { BottomSheet } from "../../components/BottomSheet.jsx";
 import { Switch } from "../../components/Switch.jsx";
 import { SideDrawer } from "../../components/SideDrawer.jsx";
-import { CONTROL_H, RADIUS, SIZE, SPACE, T } from "../../tokens.js";
+import { CONTROL_H, RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../../tokens.js";
 import { MONEY_SIZES, TYPE } from "../../typography.js";
 import { Btn } from "../../components/primitives.jsx";
 import { BADGE_PAD } from "./CommitmentsCard.jsx";
@@ -44,15 +45,14 @@ const number = (label, value) => (
  * CC.36 no computador: o detalhe da assinatura numa gaveta (`SideDrawer` 460). "Uso pouco" grava na hora; "Não é assinatura"
  * grava e fecha, com Desfazer no aviso. "Ver cobranças" leva ao Extrato pela descrição.
  */
-export function RecurringChargeSheet({ item, currency, today, pending, onLowUsage, onDismiss, onSeeCharges, onClose }) {
+export function RecurringChargeSheet({ item, currency, today, pending, onLowUsage, onDismiss, onSeeCharges, onClose, mobile = false, returnFocusTo = null }) {
   const money = (v) => fmtCents(toCents(v), currency);
   const note = increaseNote(item, currency);
   const charges = (item.history ?? []).slice(0, 3);
-  return (
-    <SideDrawer title={item.name} ariaLabel={item.name} width={SIZE.drawerW} writes="change" onClose={onClose}>
-      <div style={{ display: "flex", flexDirection: "column", gap: SPACE[12], padding: `0 ${SPACE[24]}px ${SPACE[24]}px` }}>
-        <span style={{ ...TYPE.note, color: T.inkLight }}>{chargeSubtitle(item, today)}</span>
-        <div style={{ display: "flex", gap: SPACE[16], flexWrap: "wrap" }}>
+  const body = (
+      <div style={{ display: "flex", flexDirection: "column", gap: mobile ? SPACE[4] : SPACE[12], padding: mobile ? `${SPACE[8]}px ${SPACE[16]}px ${SPACE[24]}px` : `0 ${SPACE[24]}px ${SPACE[24]}px` }}>
+        {mobile ? null : <span style={{ ...TYPE.note, color: T.inkLight }}>{chargeSubtitle(item, today)}</span>}
+        <div style={{ display: "flex", gap: SPACE[16], flexWrap: "wrap", margin: mobile ? `${SPACE[8]}px 0 ${SPACE[4]}px` : undefined }}>
           {item.cadence === "annual" ? null : number("Por mês", money(item.current_amount))}
           {number("Por ano", money(item.yearly_amount))}
           {number("Próxima", item.next_charge ? ddmm(item.next_charge.date) : "—")}
@@ -72,7 +72,7 @@ export function RecurringChargeSheet({ item, currency, today, pending, onLowUsag
             );
           })}
         </div>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], borderTop: `1px solid ${T.grayLight}`, paddingTop: SPACE[8] }}>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], borderTop: `1px solid ${T.grayLight}`, paddingTop: SPACE[8], minHeight: mobile ? 56 : undefined }}>{/* tokens-ok: "Uso pouco" mín. 56 (CC.36) */}
           <span style={{ display: "flex", flexDirection: "column" }}>
             <b style={{ ...TYPE.rowName, color: T.ink }}>Uso pouco</b>
             <span style={{ ...TYPE.note, color: T.inkLight }}>entra na conta de quanto dá para economizar</span>
@@ -80,9 +80,10 @@ export function RecurringChargeSheet({ item, currency, today, pending, onLowUsag
           <Switch checked={Boolean(item.is_low_usage)} ariaLabel="Uso pouco" disabled={pending} onChange={(v) => onLowUsage(item, v)} />
         </div>
         <Btn variant="secondary" size="xl" full onClick={() => onSeeCharges(item)}>Ver cobranças</Btn>
-        <button type="button" disabled={pending} onClick={() => onDismiss(item)} style={{ ...TYPE.buttonMobile, minHeight: CONTROL_H.lg, border: "none", background: "none", color: T.redDeep, cursor: "pointer" }}>Não é assinatura</button>
+        <button type="button" disabled={pending} onClick={() => onDismiss(item)} style={{ ...TYPE.buttonMobile, minHeight: mobile ? TOUCH_TARGET : CONTROL_H.lg, border: "none", background: "none", color: T.redDeep, cursor: "pointer" }}>Não é assinatura</button>
         <span style={{ ...TYPE.note, color: T.inkLight, textAlign: "center" }}>{`Não apaga lançamento nem cancela na ${item.name}. Tem Desfazer.`}</span>
       </div>
-    </SideDrawer>
   );
+  if (mobile) return <BottomSheet native writes="change" title={item.name} subtitle={chargeSubtitle(item, today)} sheetHeight="640px" trapFocus returnFocusTo={returnFocusTo} testIdPrefix="charge-sheet" onClose={onClose}>{body}</BottomSheet>;
+  return <SideDrawer title={item.name} ariaLabel={item.name} width={SIZE.drawerW} writes="change" onClose={onClose}>{body}</SideDrawer>;
 }
