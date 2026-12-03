@@ -31,7 +31,8 @@ const SIDE = 16; // tokens-ok: a página do celular tem 16 de margem; grupos e l
 const ROW_MIN = 64; // tokens-ok: EC.09 a linha tem no mínimo 64
 const GROUP_MIN = 36; // tokens-ok: EC.08 o grupo tem no mínimo 36
 const BARS_AREA = 104; // tokens-ok: EC.15 área das barras 104
-const BAR_MAX = 40; // tokens-ok: EC.15 barra máx. 40
+const BAR_W_MAX = 40; // tokens-ok: EC.15 "máx. 40" = LARGURA máxima da barra (decisão T06 r2)
+const BAR_H_MAX = 70; // tokens-ok: EC.15 altura da barra mais alta na prancha (área 104 menos rótulo, gap e respiro)
 const BAR_MIN_ACTIVE = 6; // tokens-ok: EX.17 semana em curso, 6 de altura
 const SHEET_H = "590px"; // tokens-ok: EC.11 a folha do resumo tem 590 de altura
 
@@ -219,14 +220,14 @@ function WeekBars({ model, withCategory, onPick }) {
   return (
     <div role="group" aria-label="Saídas por semana da fatura" style={{ display: "flex", alignItems: "flex-end", gap: SPACE[10], height: BARS_AREA, padding: `0 ${SPACE[14]}px ${SPACE[10]}px`, boxSizing: "border-box" }}>
       {model.bars.map((bar) => {
-        const total = bar.totalCents ? (bar.heightPct / 100) * BAR_MAX : 0;
-        const part = withCategory && bar.partCents != null ? (bar.partPct / 100) * BAR_MAX : 0;
+        const total = bar.totalCents ? (bar.heightPct / 100) * BAR_H_MAX : 0;
+        const part = withCategory && bar.partCents != null ? (bar.partPct / 100) * BAR_H_MAX : 0;
         const height = bar.inProgress ? Math.max(BAR_MIN_ACTIVE, total) : total;
         const [, m, d] = bar.start.split("-");
         return (
           <button key={bar.key} type="button" data-testid="week-bar-m" aria-pressed={bar.chosen} aria-label={`Semana ${bar.rangeLabel}: ${bar.valueText}`} onClick={() => onPick(bar)} {...pressable}
             style={{ flex: 1, minWidth: TOUCH_TARGET, minHeight: TOUCH_TARGET, height: "100%", display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", gap: SPACE[4], padding: 0, border: 0, background: "transparent", cursor: "pointer" }}>
-            <span aria-hidden="true" style={{ width: "100%", maxWidth: BAR_MAX, height, display: "flex", flexDirection: "column", justifyContent: "flex-end", borderRadius: RADIUS.barTopSm, overflow: "hidden", opacity: bar.faded ? 0.3 : 1 }}>
+            <span aria-hidden="true" style={{ width: "100%", maxWidth: BAR_W_MAX, height, display: "flex", flexDirection: "column", justifyContent: "flex-end", borderRadius: RADIUS.barTopSm, overflow: "hidden", opacity: bar.faded ? 0.3 : 1 }}>
               {withCategory ? <span style={{ flex: 1, background: T.border }} /> : null}
               <span style={{ height: withCategory ? part : "100%", flex: withCategory ? "none" : 1, background: T.purple }} />
             </span>
@@ -253,7 +254,7 @@ export function LedgerSummarySheet({ status, retry, recorte, total, count, rows,
       <>
         <p style={{ ...TYPE.note, color: T.inkLight, margin: `-${SPACE[8]}px 0 0` }}>{recorteSentence({ recorte, total, count })}</p>
         <RowGroup title="Por categoria">
-          {rows.map((row) => <ListRow key={row.name} name={row.name} meta={`${shares[row.name]}%`} value={row.valueText} swatchColor={row.color ?? null} chevron selected={row.state === "chosen"} onPress={() => onToggleCategory(row)} />)}
+          {rows.map((row) => <ListRow key={row.name} name={row.name} value={<span style={{ display: "inline-flex", alignItems: "baseline", gap: SPACE[10] }}><span style={{ ...TYPE.rowMeta, color: T.inkLight }}>{shares[row.name]}%</span><span style={{ ...TYPE.rowText, color: row.state === "chosen" ? T.ink : T.inkLight }}>{row.valueText}</span></span>} swatchColor={row.color ?? null} chevron selected={row.state === "chosen"} onPress={() => onToggleCategory(row)} />)}
         </RowGroup>
         {weeksStatus === "off" ? null : (
           <RowGroup title="Saídas por semana">
