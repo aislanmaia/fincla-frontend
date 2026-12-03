@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, renderHook, waitFor } from "@testing-library/react";
 
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
-import { hold, installHttp, ok } from "../../cards/model/hooks/__tests__/httpDouble.js";
+import { hold, installHttp, invoiceWire, money, ok } from "../../cards/model/hooks/__tests__/httpDouble.js";
 import { useCardHomeData } from "../useCardHomeData.js";
 import { TODAY, loja, massRoutes, principal } from "./homeMass.js";
 
@@ -61,5 +61,25 @@ describe("useCardHomeData (agregador da tela inicial)", () => {
     slow.release(ok([principal, loja]));
     await new Promise((r) => setTimeout(r, 50));
     expect(result.current.active.map((c) => c.id)).toEqual([loja.id]);
+  });
+
+  it("duas organizações com o MESMO id de cartão: a fotografia de uma nunca serve à outra, nem enquanto a nova carrega", async () => {
+    const late = hold();
+    http = installHttp([
+      { match: /\/credit-cards$/, reply: () => ok([principal]) },
+      { match: /\/credit-cards\/overdue-invoices$/, reply: () => ok({ count: 0, total_amount: null, by_currency: [], oldest_due_date: null, items: [] }) },
+      { match: /\/credit-cards\/1\/invoices\/current$/, reply: (c) => (c.params.organization_id === "org-1" ? ok(invoiceWire({ month: "2026-11", total_amount: money(1638.25) })) : late.reply()) },
+      ...massRoutes(),
+    ]);
+    const { result, rerender } = run();
+    await waitFor(() => expect(result.current.payable?.totalText).toBe("R$ 1.638,25"));
+    rerender({ organizationId: "org-2" });
+    await waitFor(() => expect(result.current.cardsRes.status).toBe("ready"));
+    await new Promise((r) => setTimeout(r, 30));
+    // Os cartões da org-2 já chegaram, a fatura dela ainda não: nada da org-1 pode aparecer no lugar.
+    expect(result.current.payState).toBe("loading");
+    expect(result.current.payable).toBeNull();
+    late.release(ok(invoiceWire({ month: "2026-11", total_amount: money(100) })));
+    await waitFor(() => expect(result.current.payable?.totalText).toBe("R$ 100,00"));
   });
 });
