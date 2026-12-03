@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { UndoToast } from "../../transactions/UndoToast.jsx";
 import { MarkPaidDialog } from "../../invoiceDashboard/PayControls.jsx";
+import { PARTIAL_DELETE_NOTICE, serverRefusal } from "../../cardTransactions/ledgerActions.js";
 import { installmentOf } from "../../cardTransactions/ledgerModel.js";
 import { toCents } from "../../cards/model/format.js";
 import { listTransactions } from "../../../../api/transactions";
@@ -85,16 +86,23 @@ function DeleteSurface({ card, transaction }) {
     setBusy(true);
     notices.leave("mutation-started");
     try {
-      if (!deleteTransactions) throw new Error("deleteTransactions não foi injetado no host");
       const { trashIds } = await deleteTransactions({ ids: [transaction.id] });
       afterWrite(organizationId, reload);
+      // Sem lixeira (trashIds vazio) não há o que desfazer: o aviso não oferece o Desfazer.
       notices.notify({
         id: `delete:${card.id}:${transaction.id}`,
         text: deleteNoticeText({ count: 1, installment: Boolean(installmentOf(transaction)) }),
-        undo: { run: async () => { await restore({ trashIds }); afterWrite(organizationId, reload); } },
+        undo: trashIds.length > 0 ? { run: async () => { await restore({ trashIds }); afterWrite(organizationId, reload); } } : null,
       });
-    } catch {
-      notices.notify({ id: `delete-failed:${transaction.id}`, text: SAVE_FAILED_NOTICE, undo: null });
+    } catch (error) {
+      // O erro traz `.trashIds` do que já foi para a lixeira: o aviso mostra a falha com o Desfazer dessas e a tela recarrega.
+      const trashIds = Array.isArray(error?.trashIds) ? error.trashIds : [];
+      if (trashIds.length > 0) {
+        afterWrite(organizationId, reload);
+        notices.notify({ id: `delete-partial:${transaction.id}`, text: PARTIAL_DELETE_NOTICE, undo: { run: async () => { await restore({ trashIds }); afterWrite(organizationId, reload); } } });
+      } else {
+        notices.notify({ id: `delete-failed:${transaction.id}`, text: serverRefusal(error) ?? SAVE_FAILED_NOTICE, undo: null });
+      }
     }
     close();
   }, [notices, deleteTransactions, restore, transaction, card.id, organizationId, reload, close]);
@@ -161,8 +169,8 @@ function Surface({ active }) {
  * - `onNewRefund({ card, transaction })`: abre o formulário de estorno pré-configurado (de FE-F07/App).
  * - `onOpenInstallments({ card, transaction })`: "Ver as N parcelas" (Extrato com a busca pela descrição, N34).
  * - `onReconcileFile({ card, invoice, file })`: entrega o arquivo de "Conferir fatura" ao fluxo de conciliação existente.
- * - `deleteTransactions({ ids }) → { trashIds }` e `restore({ trashIds })`: exclusão com lixeira (BE-13) e o Desfazer dela. Injetados
- *   até o `useDeleteTransactions` (P-F2) existir; sem eles "Excluir a compra" avisa "Não foi possível salvar" e não apaga nada.
+ * - `deleteTransactions({ ids }) → { trashIds }` e `restore({ trashIds })`: exclusão com lixeira (BE-13) e o Desfazer dela. Quem monta o host
+ *   entrega os do `useDeleteTransactions`.
  * - `reloadAlerts`: recarga dos avisos (arquivar e desarquivar tiram o cartão deles); soma-se a `reload` no `useCardArchive` que o host monta.
  * - `onOpenArchivedCard({ card })`: "Faturas" de um cartão arquivado (a tela abre o cartão em modo só leitura).
  * - `openArchiveCard({ card })` e `openArchivedCards()`: o diálogo "Arquivar {cartão}?" (contagens do servidor e `pendingInvoice` = fatura aberta,

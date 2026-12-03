@@ -1,107 +1,91 @@
 import { useState } from "react";
 
-import { Card } from "../../components/primitives.jsx";
-import { formatMoney } from "../../money/formatMoney.js";
-import { T } from "../../tokens.js";
-import { G, NUM } from "../../typography.js";
-import { groupCategories } from "./categoryGroups.js";
-import { LedgerModal } from "./LedgerDialogs.jsx";
-import { fmtCount } from "../../formatters.js";
-import { categoryColorForCategory } from "../../data/categoryLabels.js";
+import { SkelBlock } from "../../components/Skeleton.jsx";
+import { CARD_PAD, RADIUS, SIZE, SPACE, T, colorTone } from "../../tokens.js";
+import { MONEY_SIZES, TYPE } from "../../typography.js";
+import { SectionError } from "../dashboard/SectionError.jsx";
 
-const COLORS = [T.blue, T.green, T.amber, T.purple, T.red, T.inkMid];
-const byLabel = (name) => categoryColorForCategory({ label: name });
-/* A cor é da categoria (mapa único, chave estável via `colorForCategory`), não da posição na lista:
-   a posição só colore o que nenhum mapa conhece (QA display-and-pagination, BUG-02). */
-const rowColor = (colorForCategory, row, index) => colorForCategory(row.category) ?? COLORS[index % COLORS.length];
-const validAmount = (row) => row.amount != null && Number.isFinite(Number(row.amount)) && row.amount_currency;
-const RADIUS = 38;
-const CIRCUMFERENCE = 2 * Math.PI * RADIUS;
+const DONUT = 104; // tokens-ok: EX.06 rosca 104×104
+const STROKE = 6; // tokens-ok: EX.06 traço 6
+const RADIUS_PX = (DONUT - STROKE) / 2;
+const CIRCLE = 2 * Math.PI * RADIUS_PX;
 
-function Donut({ rows, total, colorForCategory }) {
-  const rest = Math.max(0, total - rows.reduce((acc, row) => acc + Math.abs(Number(row.amount)), 0));
+function Donut({ rows }) {
+  const total = rows.reduce((sum, row) => sum + (row.cents ?? 0), 0);
   let offset = 0;
-  return <svg role="img" aria-label="Distribuição das saídas por categoria" viewBox="0 0 100 100" width="112" height="112" style={{ flex: "none" }}>
-    <circle cx="50" cy="50" r={RADIUS} fill="none" stroke={T.grayLight} strokeWidth="14" />
-    {/* O resto (atrás do "Ver mais") fica no anel como fatia neutra: a rosca sempre fecha o total. */}
-    {total > 0 && rest > 0 && <circle cx="50" cy="50" r={RADIUS} fill="none" stroke={T.borderHov} strokeWidth="14" strokeDasharray={`${rest / total * CIRCUMFERENCE} ${CIRCUMFERENCE}`} strokeDashoffset={-(1 - rest / total) * CIRCUMFERENCE} transform="rotate(-90 50 50)" />}
-    {total > 0 && rows.map((row, index) => {
-      const share = Math.abs(Number(row.amount)) / total;
-      const length = share * CIRCUMFERENCE;
-      const segment = <circle key={`${row.category}-${index}`} cx="50" cy="50" r={RADIUS} fill="none" stroke={rowColor(colorForCategory, row, index)} strokeWidth="14" strokeDasharray={`${length} ${CIRCUMFERENCE - length}`} strokeDashoffset={-offset} transform="rotate(-90 50 50)" />;
-      offset += length;
-      return segment;
-    })}
-  </svg>;
+  return (
+    <svg role="img" aria-label="Distribuição das saídas por categoria" viewBox={`0 0 ${DONUT} ${DONUT}`} width={DONUT} height={DONUT} style={{ flex: "none" }}>
+      <circle cx={DONUT / 2} cy={DONUT / 2} r={RADIUS_PX} fill="none" stroke={T.grayLight} strokeWidth={STROKE} />
+      {total > 0 ? rows.filter((row) => (row.cents ?? 0) > 0).map((row) => {
+        const length = (row.cents / total) * CIRCLE;
+        const segment = <circle key={row.name} cx={DONUT / 2} cy={DONUT / 2} r={RADIUS_PX} fill="none" stroke={row.color ?? T.categoryNeutral} strokeWidth={STROKE} strokeDasharray={`${length} ${CIRCLE - length}`} strokeDashoffset={-offset} transform={`rotate(-90 ${DONUT / 2} ${DONUT / 2})`} opacity={row.state === "faded" ? 0.4 : 1} />;
+        offset += length;
+        return segment;
+      }) : null}
+    </svg>
+  );
 }
 
+// tokens-ok: EX.08 a linha da legenda sangra 8 para os lados (margem 0 −8, fundo do hover)
+const LEGEND_BLEED = { width: "calc(100% + 16px)", margin: "0 -8px" };
+// tokens-ok: EX.08 o › tem 14 de corpo e 12 de largura
+const CHEVRON = { fontSize: 14, width: 12 };
 
-/** Uma linha de categoria: botão que filtra a tela inteira (ou texto, se a categoria não tem filtro possível). */
-function CategoryRow({ row, color, sum, currency, state, onToggle }) {
+/** EX.08–EX.12: uma linha da legenda; botão `aria-pressed` que filtra (ou tira o filtro) da categoria. */
+function LegendRow({ row, onToggle }) {
   const [hover, setHover] = useState(false);
-  const selected = state === true;
-  const action = state !== null && onToggle ? () => onToggle(row.category) : null;
-  const percent = sum > 0 ? Math.round(Math.abs(Number(row.amount)) / sum * 100) : 0;
-  const content = <>
-    <span aria-hidden="true" style={{ width: 9, height: 9, borderRadius: 99, flex: "none", background: color }} />
-    <span style={{ ...G, flex: 1, minWidth: 0, fontSize: 11, textAlign: "left", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", fontWeight: selected ? 700 : 400 }} title={row.category}>{row.category}</span>
-    <span style={{ ...G, ...NUM, fontSize: 11, color: T.inkMid }}>{percent}%</span>
-    <strong style={{ ...G, ...NUM, fontSize: 11, whiteSpace: "nowrap" }}>{formatMoney(row.amount, currency) ?? "—"}</strong>
-  </>;
-  const rowStyle = { display: "flex", alignItems: "center", gap: 7, width: "100%", minHeight: 26, padding: "2px 6px", borderRadius: 7, border: 0, background: selected ? T.blueLight : hover && action ? T.grayLight : "none", color: T.ink, boxSizing: "border-box" };
-  if (!action) return <div style={rowStyle}>{content}</div>;
-  return <button type="button" aria-pressed={selected}
-    aria-label={`Filtrar por ${row.category}`}
-    title={selected ? `Remover o filtro ${row.category}` : `Filtrar por ${row.category}`}
-    onClick={action} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)} style={{ ...rowStyle, cursor: "pointer" }}>{content}</button>;
+  const chosen = row.state === "chosen";
+  const faded = row.state === "faded";
+  const noSpend = row.cents === 0;
+  const nameStyle = chosen ? { ...TYPE.chipLabel, color: T.ink } : { ...TYPE.note, color: faded || noSpend ? T.inkGhost : T.ink, textDecoration: hover ? "underline" : "none" };
+  return (
+    <button type="button" aria-pressed={chosen} aria-label={`Filtrar por ${row.name}`} onClick={() => onToggle(row)} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+      style={{ display: "flex", alignItems: "center", gap: SPACE[8], ...LEGEND_BLEED, minHeight: 30, padding: `0 ${SPACE[8]}px`, border: "none", borderRadius: RADIUS.option, boxSizing: "border-box", cursor: "pointer", textAlign: "left", ...TYPE.note, color: faded || noSpend ? T.inkGhost : T.ink, background: chosen ? colorTone(row.color, "tint") : hover ? T.grayLight : "transparent" }}>
+      <span aria-hidden="true" style={{ width: SIZE.swatch, height: SIZE.swatch, borderRadius: RADIUS.swatch, flex: "none", background: row.color ?? T.categoryNeutral, opacity: faded ? 0.4 : noSpend ? 0.35 : 1 }} />
+      <span style={{ ...nameStyle, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.name}</span>
+      <span style={{ ...(noSpend ? TYPE.chipLabel : TYPE.stateTag), color: chosen ? T.ink : faded || noSpend ? T.inkGhost : T.ink, whiteSpace: "nowrap" }}>{row.valueText}</span>
+      <span aria-hidden="true" style={{ ...CHEVRON, color: chosen ? colorTone(row.color, "strong") : T.inkFaint }}>{chosen ? "✕" : "›"}</span>
+    </button>
+  );
 }
 
 /**
- * Resumo do recorte filtrado: total, donut e legenda de categorias. Os valores vêm do
- * backend sobre TODO o resultado filtrado, não da página carregada. A legenda é
- * clicável: marcar uma categoria isola a tela inteira nela (mesmo filtro da faceta).
+ * EX.05–EX.12: "Resumo do recorte": rosca, o total (ou o recorte filtrado) e a legenda clicável. Os números vêm prontos de quem
+ * chama (`header`, `rows`): a tela não soma moedas nem inventa valor. Estados (§5): esqueleto com a altura final; vazio
+ * "Nenhum lançamento neste recorte."; erro "Não foi possível carregar o resumo." (a lista continua).
+ * `header` = { label, value, of? }; `rows` = [{ name, color, cents, valueText, state: "default" | "chosen" | "faded" }].
  */
-export function CardTransactionsSummary({ summary, loading, error, isCategorySelected, onToggleCategory, isMobile, selectedLabel = null, onClearSelection, colorForCategory = byLabel }) {
-  const [allOpen, setAllOpen] = useState(null);
-  const categories = (summary?.breakdown?.by_category ?? []).filter(validAmount);
-  const currencies = [...new Set(categories.map((row) => row.amount_currency))];
-  const totals = (summary?.by_currency ?? []).filter((row) => row?.currency && row.amount != null && row.amount !== "" && Number.isFinite(Number(row.amount)));
-  return <Card as="section" aria-label="Resumo dos lançamentos filtrados" style={{ padding: 18, minWidth: 0, display: "flex", flexDirection: "column", gap: 12 }}>
-    <div><h2 style={{ ...G, fontSize: 15, margin: "0 0 4px" }}>Resumo do recorte</h2><p style={{ ...G, fontSize: 11, color: T.inkMid, margin: 0 }}>Todos os lançamentos que correspondem aos filtros · dados da API</p></div>
-    {onClearSelection && selectedLabel && <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 8, minWidth: 0, padding: "6px 6px 6px 10px", borderRadius: 10, background: T.blueLight }}>
-      <span style={{ ...G, flex: "1 1 140px", minWidth: 0, fontSize: 12, color: T.ink, overflowWrap: "anywhere" }}>Categorias selecionadas: <strong>{selectedLabel}</strong></span>
-      <button type="button" onClick={onClearSelection} style={{ ...G, flex: "none", minHeight: 44, padding: "0 12px", border: `1px solid ${T.blue}`, borderRadius: 99, background: T.surface, color: T.blue, fontWeight: 700, fontSize: 12, cursor: "pointer" }}>Limpar seleção</button>
-    </div>}
-    {loading && <p role="status" style={{ ...G, fontSize: 12, color: T.inkMid }}>Carregando resumo…</p>}
-    {error && <p role="alert" style={{ ...G, fontSize: 12, color: T.inkMid }}>Não foi possível carregar o resumo.</p>}
-    {summary && <strong style={{ ...G, ...NUM, fontSize: 22 }}>{fmtCount(summary.total_transactions)} lançamento{summary.total_transactions === 1 ? "" : "s"}</strong>}
-    {summary && <div style={{ display: "flex", flexDirection: "column", gap: 3 }}><span style={{ ...G, fontSize: 11, color: T.inkMid }}>Total movimentado no recorte</span>{totals.length === 0 ? <strong style={{ ...G, ...NUM, fontSize: 16 }}>—</strong> : totals.map((row) => <strong key={row.currency} style={{ ...G, ...NUM, fontSize: 16 }}>{formatMoney(row.amount, row.currency) ?? "—"}</strong>)}</div>}
-    {summary && currencies.length === 0 && <p style={{ ...G, fontSize: 12, color: T.inkMid }}>Sem gastos por categoria neste recorte.</p>}
-    {currencies.map((currency) => {
-      const { visible, all, hidden } = groupCategories(categories.filter((row) => row.amount_currency === currency));
-      const sum = all.reduce((acc, row) => acc + Math.abs(Number(row.amount)), 0);
-      return <div key={currency} style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        {currencies.length > 1 && <h3 style={{ ...G, margin: 0, fontSize: 11, color: T.inkMid }}>{currency}</h3>}
-        {/* Card estreito: a legenda desce para baixo da rosca em vez de espremer os nomes. */}
-        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, minWidth: 0 }}>
-          <Donut rows={visible} total={sum} colorForCategory={colorForCategory} />
-          <ul aria-label={`Categorias em ${currency}`} style={{ listStyle: "none", margin: 0, padding: 0, flex: isMobile ? "1 1 230px" : "1 1 190px", minWidth: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-            {visible.map((row, index) => <li key={`${row.category}-${index}`}>
-              {/* `null` = a categoria não existe no catálogo: sem id não há filtro possível. */}
-              <CategoryRow row={row} color={rowColor(colorForCategory, row, index)} sum={sum} currency={currency} state={isCategorySelected ? isCategorySelected(row.category) : false} onToggle={onToggleCategory} />
-            </li>)}
-          </ul>
+export function CardTransactionsSummary({ status, retry, header, rows, onToggleCategory }) {
+  let body;
+  if (status === "error") body = <SectionError text="Não foi possível carregar o resumo." onRetry={retry} />;
+  else if (status !== "ready") body = <SkelBlock height={DONUT} />;
+  else if (rows.length === 0 && !header?.count) body = <p style={{ ...TYPE.support, color: T.inkMid, margin: 0 }}>Nenhum lançamento neste recorte.</p>;
+  else {
+    body = (
+      <div style={{ display: "flex", gap: SPACE[16], alignItems: "flex-start", minWidth: 0 }}>
+        <Donut rows={rows} />
+        <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE[14] }}>
+          <div style={{ paddingBottom: SPACE[4] }}>
+            <div style={{ ...TYPE.note, color: T.inkLight }}>{header.label}</div>
+            <div style={{ display: "flex", alignItems: "baseline", gap: SPACE[6], flexWrap: "wrap" }}>
+              <span data-testid="recorte-total" style={{ ...MONEY_SIZES.kpiMobile, color: T.ink }}>{header.value}</span>
+              {header.of ? <span style={{ ...TYPE.note, color: T.inkGhost }}>{header.of}</span> : null}
+            </div>
+          </div>
+          <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+            {rows.map((row) => <LegendRow key={row.name} row={row} onToggle={onToggleCategory} />)}
+          </div>
         </div>
-        {hidden > 0 && <button type="button" onClick={() => setAllOpen(currency)} style={{ ...G, alignSelf: "flex-start", border: 0, background: "none", color: T.blue, fontSize: 11, fontWeight: 700, cursor: "pointer", padding: "2px 0" }}>Ver mais {hidden} {hidden === 1 ? "categoria" : "categorias"}</button>}
-        {allOpen === currency && <LedgerModal title="Categorias do recorte" onClose={() => setAllOpen(null)}>
-          <p style={{ ...G, margin: 0, fontSize: 12, color: T.inkMid }}>Do maior para o menor valor. Clique numa categoria para filtrar a lista; clique de novo para remover.</p>
-          <ul aria-label={`Todas as categorias em ${currency}`} style={{ listStyle: "none", margin: 0, padding: 0, display: "flex", flexDirection: "column", gap: 2 }}>
-            {all.map((row, index) => <li key={`${row.category}-${index}`}>
-              <CategoryRow row={row} color={rowColor(colorForCategory, row, index)} sum={sum} currency={currency} state={isCategorySelected ? isCategorySelected(row.category) : false} onToggle={onToggleCategory} />
-            </li>)}
-          </ul>
-        </LedgerModal>}
-      </div>;
-    })}
-  </Card>;
+      </div>
+    );
+  }
+  return (
+    <section aria-label="Resumo do recorte" data-testid="recorte-summary" style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.card, padding: CARD_PAD.desktop, boxSizing: "border-box", minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE[12] }}>
+      <div>
+        <h2 style={{ ...TYPE.cardTitle, color: T.ink, margin: 0 }}>Resumo do recorte</h2>
+        <p style={{ ...TYPE.note, color: T.inkLight, margin: 0 }}>Todos os lançamentos que correspondem aos filtros</p>
+      </div>
+      {body}
+    </section>
+  );
 }
