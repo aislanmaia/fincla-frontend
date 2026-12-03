@@ -89,7 +89,7 @@ export function InvoiceStrip({ tiles, link, selectedKey, currency, loading = fal
     <div role="tablist" aria-label="Faturas do cartão" style={{ display: "flex", flexWrap: "wrap", gap: SPACE[10] }}>
       {tiles.map((tile) => <Tile key={tile.key} tile={tile} selected={tile.key === selectedKey} currency={currency} onSelect={onSelect} />)}
       {link ? (
-        <button type="button" onClick={onOpenCommitments} style={{ ...tileBox(false), borderStyle: "dashed", justifyContent: "center", alignItems: "center", textAlign: "center" }}>
+        <button type="button" data-testid="strip-link" onClick={onOpenCommitments} style={{ ...tileBox(false), borderStyle: "dashed", justifyContent: "center", alignItems: "center", textAlign: "center" }}>
           <span style={{ ...TYPE.link, color: T.inkMid }}>{link.label}</span>
           <span style={{ ...TYPE.rowMeta, color: T.inkMid }}>{link.hint}</span>
         </button>
