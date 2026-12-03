@@ -315,16 +315,78 @@ export const getLedgerAssistant = async (
   return response.data;
 };
 
+/** O que a lixeira guardou de uma exclusão (BE-13): o id para restaurar e TODOS os ids que saíram (compra parcelada = as N parcelas). */
+export interface TrashedTransaction {
+  /** `null` quando o servidor não devolveu corpo (backend antigo): não há como restaurar. */
+  trashId: string | null;
+  transactionIds: number[];
+}
+
+type TrashWire = { trash_id?: string | null; transaction_ids?: number[] | null } | '' | null | undefined;
+
+const fromTrashWire = (data: TrashWire, fallbackIds: number[]): TrashedTransaction => {
+  const wire = data && typeof data === 'object' ? data : null;
+  // Sem corpo, o id da lixeira fica `null` (nunca inventado) e só a linha pedida é dada como excluída.
+  return {
+    trashId: typeof wire?.trash_id === 'string' ? wire.trash_id : null,
+    transactionIds: Array.isArray(wire?.transaction_ids) ? wire.transaction_ids : fallbackIds,
+  };
+};
+
 /**
- * Deleta uma transação
+ * Exclui uma transação PARA A LIXEIRA (BE-13): `200 {trash_id, transaction_ids}` (era `204` sem corpo). Parcela de cartão leva a compra
+ * inteira. `422` = ainda depende dela (aporte de meta); `404` = não existe nesta organização.
  */
 export const deleteTransaction = async (
   transactionId: number,
   organizationId: string
-): Promise<void> => {
-  await apiClient.delete(`/transactions/${transactionId}`, {
+): Promise<TrashedTransaction> => {
+  const response = await apiClient.delete<TrashWire>(`/transactions/${transactionId}`, {
     params: { organization_id: organizationId },
   });
+  return fromTrashWire(response.data, [transactionId]);
+};
+
+/**
+ * "Excluir em lote": não existe rota de lote, então é um `DELETE` por compra, em sequência. Um id que a resposta anterior já
+ * levou (outra parcela da mesma compra) não faz 2º pedido. Falha no meio: para e relança o erro do servidor com `trashed` = o que
+ * já foi para a lixeira, para o Desfazer cobrir essas.
+ */
+export const deleteTransactions = async (
+  ids: number[],
+  organizationId: string
+): Promise<TrashedTransaction[]> => {
+  const trashed: TrashedTransaction[] = [];
+  const covered = new Set<number>();
+  for (const id of ids) {
+    if (covered.has(id)) continue;
+    try {
+      const item = await deleteTransaction(id, organizationId);
+      trashed.push(item);
+      item.transactionIds.forEach((done) => covered.add(done));
+      covered.add(id);
+    } catch (error) {
+      throw Object.assign(error ?? new Error('delete'), { trashed });
+    }
+  }
+  return trashed;
+};
+
+/**
+ * Desfazer da exclusão: devolve as MESMAS linhas, com os mesmos ids, à fatura e à situação que ela tem agora. `422` com o passo
+ * (`detail.message`) quando algo não pode voltar — o item continua na lixeira; `404` se já não está nela.
+ */
+export const restoreTrash = async (
+  trashId: string | null | undefined,
+  organizationId: string
+): Promise<TrashedTransaction> => {
+  if (!trashId) throw new Error('restoreTrash: sem id de lixeira');
+  const response = await apiClient.post<TrashWire>(
+    `/transactions/trash/${trashId}/restore`,
+    undefined,
+    { params: { organization_id: organizationId } }
+  );
+  return fromTrashWire(response.data, []);
 };
 
 /**

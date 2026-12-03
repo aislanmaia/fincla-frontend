@@ -1,0 +1,64 @@
+{
+  "id": 4821,
+  "organization_id": "3f0c1d2e-8a4b-4c6d-9e1f-2a3b4c5d6e7f",
+  "type": "expense",
+  "description": "Notebook",
+  "tags": {
+    "categoria": [
+      {
+        "id": "9b1c2d3e-4f50-4a6b-8c7d-0e1f2a3b4c5d",
+        "name": "Eletrônicos",
+        "label": "Eletrônicos",
+        "tag_type": {
+          "id": "1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d",
+          "name": "categoria",
+          "description": "Categoria da transação",
+          "is_required": true,
+          "max_per_transaction": 1
+        },
+        "color": "#7C3AED",
+        "is_default": true,
+        "is_active": true,
+        "organization_id": "3f0c1d2e-8a4b-4c6d-9e1f-2a3b4c5d6e7f",
+        "sort_order": 3,
+        "is_onboarding_highlight": false,
+        "icon_key": "laptop",
+        "parent_category_tag_id": null,
+        "system_key": null,
+        "custom_name": null,
+        "custom_icon_key": null,
+        "allowed_transaction_types": ["expense"],
+        "is_fallback": false
+      }
+    ]
+  },
+  "value": { "amount": "300.00", "currency": "BRL" },
+  "payment_method": "credit_card",
+  "date": "2026-01-10T00:00:00",
+  "recurring": false,
+  "created_at": "2025-12-18T14:31:02",
+  "updated_at": "2025-12-18T14:31:02",
+  "credit_card_id": 12,
+  "series_id": "8d6f5c1a-2b3e-4f70-9a8b-7c6d5e4f3a2b",
+  "account_id": null,
+  "status": "confirmed",
+  "paid_at": null,
+  "installment_info": [
+    {
+      "installment_number": 1,
+      "total_installments": 3,
+      "due_date": "2026-01-10",
+      "amount": { "amount": "100.00", "currency": "BRL" },
+      "purchase_date": "2025-12-18"
+    }
+  ],
+  "category": "Eletrônicos",
+  "refund_of_transaction_id": null,
+  "refunds_summary": {
+    "count": 1,
+    "total_value": { "amount": "50.00", "currency": "BRL" },
+    "by_currency": [{ "amount": "50.00", "currency": "BRL" }]
+  },
+  "refunds": null,
+  "invoice": { "id": 77, "year": 2026, "month": 1 }
+}
