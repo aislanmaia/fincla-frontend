@@ -1,5 +1,5 @@
 /** @vitest-environment jsdom */
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
@@ -183,3 +183,64 @@ describe("EditCardDialog: focusField='limit' (Alterar limite, F09)", () => {
     await waitFor(() => expect(screen.getByPlaceholderText("Não cadastrado")).toHaveFocus());
   });
 });
+
+describe("EditCardDialog — Excluir cartão (TI.106, D95)", () => {
+  const deleteCard = (over = {}) => ({ loadCounts: vi.fn(async () => ({ invoices_count: 14, purchases_count: 212 })), onDelete: vi.fn(async () => ({ ok: true })), onArchiveInstead: vi.fn(), ...over });
+
+  it("sem a configuração de exclusão o botão não existe", () => {
+    setup();
+    expect(screen.queryByRole("button", { name: "Excluir cartão" })).toBeNull();
+  });
+
+  it("o botão abre a janela de excluir com as contagens reais e Cancelar volta ao editar", async () => {
+    const user = userEvent.setup();
+    const dc = deleteCard();
+    setup({}, { deleteCard: dc });
+    await user.click(screen.getByRole("button", { name: "Excluir cartão" }));
+    expect(await screen.findByRole("alertdialog", { name: "Excluir Azul ••7112?" })).toBeInTheDocument();
+    expect(await screen.findByText("apaga as 14 faturas")).toBeInTheDocument();
+    await user.click(within(screen.getByRole("alertdialog", { name: "Excluir Azul ••7112?" })).getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("alertdialog", { name: "Excluir Azul ••7112?" })).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Editar cartão" })).toBeInTheDocument();
+    expect(dc.onDelete).not.toHaveBeenCalled();
+  });
+
+  it("Esc com a confirmação aberta fecha SÓ a confirmação; a edição fica com o que foi mudado", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    setup({}, { deleteCard: deleteCard(), onClose });
+    const limit = screen.getByPlaceholderText("Não cadastrado");
+    await user.clear(limit); await user.type(limit, "7777");
+    await user.click(screen.getByRole("button", { name: "Excluir cartão" }));
+    await screen.findByRole("alertdialog", { name: "Excluir Azul ••7112?" });
+    await user.keyboard("{Escape}");
+    expect(screen.queryByRole("alertdialog")).toBeNull();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByRole("dialog", { name: "Editar cartão" })).toBeInTheDocument();
+    expect(screen.getByPlaceholderText("Não cadastrado")).toHaveValue("7777");
+    await user.keyboard("{Escape}");
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("confirmar chama onDelete uma vez e fecha a edição", async () => {
+    const user = userEvent.setup();
+    const onClose = vi.fn();
+    const dc = deleteCard();
+    setup({}, { deleteCard: dc, onClose });
+    await user.click(screen.getByRole("button", { name: "Excluir cartão" }));
+    const dialog = await screen.findByRole("alertdialog", { name: "Excluir Azul ••7112?" });
+    await user.click(within(dialog).getByRole("button", { name: "Excluir cartão" }));
+    await waitFor(() => expect(dc.onDelete).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+  });
+
+  it("'arquivar' dentro da janela chama onArchiveInstead", async () => {
+    const user = userEvent.setup();
+    const dc = deleteCard();
+    setup({}, { deleteCard: dc });
+    await user.click(screen.getByRole("button", { name: "Excluir cartão" }));
+    await user.click(await screen.findByRole("button", { name: "arquivar" }));
+    expect(dc.onArchiveInstead).toHaveBeenCalledTimes(1);
+  });
+});
+
