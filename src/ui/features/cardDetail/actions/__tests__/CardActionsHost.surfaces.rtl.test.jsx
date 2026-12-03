@@ -105,6 +105,29 @@ describe("CardActionsHost: desenha a superfície aberta (FE-T01)", () => {
     expect(screen.queryByRole("dialog", { name: "Marcar fatura de novembro como paga" })).toBeNull();
     expect(reload).toHaveBeenCalledTimes(1);
     expect(http.calls.some((c) => /unmark-paid/.test(c.path))).toBe(false);
+    // A7: o Desfazer da INTERFACE (o aviso que o host desenha) chama unmark-paid e recarrega de novo.
+    await user.click(screen.getByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(http.calls.some((c) => /unmark-paid$/.test(c.path))).toBe(true));
+    await waitFor(() => expect(reload).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull());
+  });
+
+  it("o host desenha o aviso TO.01/TO.02 e ele NÃO some por tempo (N38, A5)", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      mount({}, ROUTES([{ method: "PATCH", match: /mark-paid$/, reply: () => ok({ invoice_id: 9, month: "2026-11", status: "paid", paid_date: TODAY, paid_account_id: "acc-1" }) }]));
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      await user.click(screen.getByRole("button", { name: "abrir-paga" }));
+      await screen.findByRole("combobox", { name: "Pago com a conta" });
+      await user.click(screen.getByRole("button", { name: "Marcar como paga" }));
+      const toast = (await screen.findByRole("button", { name: "Desfazer" })).closest("[role=status]");
+      expect(toast).toHaveTextContent("Fatura de novembro do Principal marcada como paga");
+      expect(within(toast).getByRole("button", { name: "Desfazer" })).toBeInTheDocument();
+      await act(async () => { vi.advanceTimersByTime(10 * 60 * 1000); });
+      expect(toast).toBeInTheDocument();
+      expect(toast).toHaveTextContent("marcada como paga");
+      expect(screen.getByRole("button", { name: "Desfazer" })).toBeInTheDocument();
+    } finally { vi.useRealTimers(); }
   });
 
   it("abrir outro fluxo apaga o aviso anterior (N38) e fechar a janela não apaga", async () => {

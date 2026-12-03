@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
+import { UndoToast } from "../../transactions/UndoToast.jsx";
 import { MarkPaidDialog } from "../../invoiceDashboard/PayControls.jsx";
 import { installmentOf } from "../../cardTransactions/ledgerModel.js";
 import { toCents } from "../../cards/model/format.js";
@@ -183,5 +184,12 @@ export function CardActionsHost({ organizationId, isMobile = false, canReconcile
     openReconcile: (args = {}) => { if (canReconcile) open(ACTION_KINDS.reconcile, args, [args.card]); },
   }), [active, notices, organizationId, isMobile, canReconcile, reload, reloadAccounts, onNewRefund, onOpenInstallments, onReconcileFile, deleteTransactions, restore, today, close, open, leave]);
 
-  return <CardActionsContext.Provider value={value}>{children}<Surface active={active} /></CardActionsContext.Provider>;
+  const notice = notices.notice;
+  return (
+    <CardActionsContext.Provider value={value}>
+      {children}
+      <Surface active={active} />
+      <UndoToast toast={notice ? { id: notice.id, label: notice.text } : null} onUndo={notice?.undo ? () => notices.undo() : undefined} ttlMs={null} variant="cards" isMobile={isMobile} />
+    </CardActionsContext.Provider>
+  );
 }
