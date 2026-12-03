@@ -64,12 +64,12 @@ export function WalletStack({ entries, frontId, today, isMobile = false, onPick,
     onPhase?.("moving");
     if (reducedMotion()) {
       setFade(true);
-      later(FADE_MS, () => { setOrder(swapped); pendingRef.current = null; setFade(false); onSettled?.(target); onPhase?.("idle"); });
+      later(() => { setOrder(swapped); pendingRef.current = null; setFade(false); onSettled?.(target); onPhase?.("idle"); }, FADE_MS);
       return undefined;
     }
     setLift(target);
-    later(SWAP_AT, () => { setLift(null); setMoved({ picked: target, sank: from[0] }); setOrder(swapped); pendingRef.current = null; });
-    later(SETTLE_AT, () => { setMoved({ picked: null, sank: null }); onSettled?.(target); onPhase?.("idle"); });
+    later(() => { setLift(null); setMoved({ picked: target, sank: from[0] }); setOrder(swapped); pendingRef.current = null; }, SWAP_AT);
+    later(() => { setMoved({ picked: null, sank: null }); onSettled?.(target); onPhase?.("idle"); }, SETTLE_AT);
     return undefined;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [frontId]);
