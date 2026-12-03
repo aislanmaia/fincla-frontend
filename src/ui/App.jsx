@@ -1,4 +1,5 @@
 import { SponsoredAccessPage } from "./pages/SponsoredAccessPage.jsx";
+import { refundOfPurchase } from "./features/cardDetail/actions/refundOfPurchase.js";
 import { buildTxModalPreConfig } from "./features/novaTransacao/buildTxModalPreConfig.js";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -406,31 +407,12 @@ export default function App() {
     openTxModal({ [FC.MODAL]: FC_MODAL.NEW_REFUND, ...(isUuidString(id) ? { [FC.CARD]: id } : {}) });
   };
 
-  /** "Lançar estorno" das telas do cartão: o painel oficial de Nova transação, já como estorno ligado à compra. */
-  const onRefundCardItem = ({ transactionId, cardId, description, amount, dateLabel, category }) => {
-    if (transactionId == null) return;
-    const id = Number(transactionId);
-    setModalPreConfig({
-      tipo: "despesa",
-      isEstorno: true,
-      method: "credito",
-      ...(cardId != null ? { cartaoId: String(cardId) } : {}),
-      ...(category ? { cat: category } : {}),
-      categoryTagId: null,
-      refundOfTransactionId: id,
-      refundLinkedTx: {
-        id,
-        desc: description,
-        dateLabel,
-        val: Math.abs(Number(amount) || 0),
-        cat: category,
-        categoryTagId: null,
-        paymentMethodKey: "credito",
-        cardId: cardId != null && Number.isFinite(Number(cardId)) ? Number(cardId) : null,
-      },
-      valorInicial: Math.abs(Number(amount) || 0),
-    });
-    openTxModal({ [FC.MODAL]: FC_MODAL.NEW_REFUND, [FC.TX]: String(id) });
+  /** "Lançar estorno" das telas do cartão: o painel oficial de Nova transação, já como estorno ligado à compra. Recebe o que o `CardActionsHost` entrega: `{ card, transaction }`. */
+  const onRefundCardItem = (args) => {
+    const refund = refundOfPurchase(args);
+    if (!refund) return;
+    setModalPreConfig(refund.preConfig);
+    openTxModal({ [FC.MODAL]: FC_MODAL.NEW_REFUND, [FC.TX]: String(refund.id) });
   };
 
   /** O que toda tela de cartão recebe do `App`: a conta, o aviso de lista velha e os atalhos que abrem a Nova transação. */

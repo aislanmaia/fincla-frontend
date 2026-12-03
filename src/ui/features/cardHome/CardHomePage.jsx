@@ -293,7 +293,7 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
  * Tela inicial de Cartões (`/cards`, `?card={public_id}`; FE-T03 computador e telas largas, FE-T04 celular). Monta o `CardActionsHost` (as
  * janelas e o painel da compra vêm do P-T1) e a tela dentro dele. Recebe o que `App` entrega às telas do cartão.
  */
-export function CardHomePage({ organizationId, isMobile = false, onReconcileInvoice = null, onNewRefund, onNewItem, navigate = null, urlCard = null, transactionsRefreshToken = 0, onTransactionsInvalidate }) {
+export function CardHomePage({ organizationId, isMobile = false, onReconcileInvoice = null, onRefund, onNewItem, navigate = null, urlCard = null, transactionsRefreshToken = 0, onTransactionsInvalidate }) {
   const todayDate = useToday();
   const today = localToday(todayDate);
   const routerCard = useRouterCard();
@@ -304,7 +304,7 @@ export function CardHomePage({ organizationId, isMobile = false, onReconcileInvo
   // Salvou no painel oficial de Nova transação: esquece a memória e recarrega. Mutação daqui: avisa Transações e Visão Geral.
   const reload = useTransactionsSync({ organizationId, token: transactionsRefreshToken, reload: localReload, reloadOnToken: reloadAlerts, onInvalidate: onTransactionsInvalidate });
   return (
-    <CardActionsHost organizationId={organizationId} isMobile={isMobile} canReconcile={Boolean(onReconcileInvoice)} reload={reload} reloadAlerts={reloadAlerts} onNewRefund={onNewRefund} today={today} routeKey={urlCard ?? routerCard ?? ""}>
+    <CardActionsHost organizationId={organizationId} isMobile={isMobile} canReconcile={Boolean(onReconcileInvoice)} reload={reload} reloadAlerts={reloadAlerts} onNewRefund={onRefund} today={today} routeKey={urlCard ?? routerCard ?? ""}>
       <CardHomeScreen organizationId={organizationId} isMobile={isMobile} onReconcileInvoice={onReconcileInvoice} today={today} navigate={navigate} reloadRef={reloadRef} alertsReloadRef={alertsReloadRef} urlCardProp={urlCard} onNewItem={onNewItem} />
     </CardActionsHost>
   );
