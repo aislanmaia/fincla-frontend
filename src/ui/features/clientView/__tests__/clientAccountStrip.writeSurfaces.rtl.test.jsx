@@ -21,9 +21,7 @@ import { AdjustBudgetDialog } from "../../dashboard/AdjustBudgetDialog.jsx";
 import { NotesDialog } from "../../cardHub/NotesDialog.jsx";
 import { EditCardDialog } from "../../cardHub/EditCardDialog.jsx";
 import { CreateCardDialog } from "../../cardHub/CreateCardDialog.jsx";
-import { HubInvoices } from "../../cardHub/HubInvoices.jsx";
 import { PayControls } from "../../invoiceDashboard/PayControls.jsx";
-import { DeleteInvoiceItemModal, ReallocateInstallmentModal } from "../../creditCards/CartoesModals.jsx";
 import { viewedClientStore } from "../viewedClientStore.js";
 import { WRITERS as CARD_ACTIONS_WRITERS } from "./writeSurfaces/cardActions.js";
 import { WRITERS as CARD_ARCHIVE_WRITERS } from "./writeSurfaces/cardArchive.js";
@@ -31,7 +29,6 @@ import { WRITERS as CARD_COMMITMENTS_WRITERS } from "./writeSurfaces/cardCommitm
 import { WRITERS as CARD_DETAIL_WRITERS } from "./writeSurfaces/cardDetail.js";
 import { WRITERS as CARD_HOME_WRITERS } from "./writeSurfaces/cardHome.js";
 import { WRITERS as CARD_TRANSACTIONS_WRITERS } from "./writeSurfaces/cardTransactions.js";
-import { WRITERS as CARDS_LEGACY_WRITERS } from "./writeSurfaces/cardsLegacy.js";
 
 /**
  * R11 acceptance: every place where a consultant SAVES inside a client's panel shows whose account it changes
@@ -307,7 +304,6 @@ const ALERT = { category: { name: "Lazer" }, budget: { limit: { amount: "500", c
 const BUDGET = { id: "bud-1", baseAmount: 500, monthLimit: null };
 const GOAL = { id: "goal-1", nome: "Viagem", atual: 100, meta: 1000, moeda: "BRL" };
 const CARD = { id: "card-1", public_id: CARD_ID, brand: "Visa", description: "Cartão", last4: "1234", credit_limit: null, due_day: 10, closing_day: 3, currency: "BRL" };
-const INVOICE = { key: "2026-12", year: 2026, month: 12, status: "open", total: 100, itemsCount: 1, isEmpty: false, dueDate: "2026-12-10", overdue: false };
 const MUTATION = { pending: false, error: null };
 
 /**
@@ -337,9 +333,6 @@ const COMPONENTS = [
   { id: "card-edit", text: CHANGE, files: ["features/cardHub/EditCardDialog.jsx", "features/cardHub/HubDialog.jsx"], node: () => <EditCardDialog card={CARD} organizationId={CAMILA} isMobile={false} onSave={noop} onCancelScheduled={noop} onClose={noop} /> },
   { id: "invoice-pay-controls", text: CHANGE, files: ["features/invoiceDashboard/PayControls.jsx"], node: () => <PayControls status="open" paidDate={null} mutation={MUTATION} onMarkPaid={noop} onUnmarkPaid={noop} now={new Date("2026-12-01T12:00:00")} /> },
   { id: "invoice-unmark-paid", text: CHANGE, files: ["features/invoiceDashboard/PayControls.jsx"], node: () => <PayControls status="paid" paidDate="2026-12-01" mutation={MUTATION} onMarkPaid={noop} onUnmarkPaid={noop} now={new Date("2026-12-01T12:00:00")} /> },
-  { id: "card-hub-pay-invoice", text: CHANGE, files: ["features/cardHub/HubInvoices.jsx"], node: () => <HubInvoices invoices={[INVOICE]} currentKey="2026-12" cardId={CARD_ID} currency="BRL" isMobile={false} now={new Date("2026-12-01T12:00:00")} onNavigate={noop} onMarkPaid={noop} /> },
-  { id: "invoice-move-installment", text: CHANGE, files: ["features/creditCards/CartoesModals.jsx"], node: () => <ReallocateInstallmentModal installmentModal={{ desc: "TV", vParcela: 100 }} installmentTarget={null} setInstallmentTarget={noop} installmentSaved={false} card={{}} formatBRL={(v) => String(v)} isMobile={false} onClose={noop} onConfirm={noop} /> },
-  { id: "invoice-delete-item", text: CHANGE, files: ["features/creditCards/CartoesModals.jsx"], node: () => <DeleteInvoiceItemModal open item={{ description: "TV", amount: 100, affectedInvoices: [] }} formatBRL={(v) => String(v)} isDeleting={false} isMobile={false} onClose={noop} onConfirm={noop} /> },
 ];
 
 describe("R11 — each write surface shows whose account it changes, and saves into it", () => {
@@ -437,7 +430,6 @@ const WRITERS = {
   "pages/StatementReconciliationPage.jsx": { strip: ["statement-reconciliation-page"] },
   "pages/TransacoesPage.jsx": { strip: ["confirm-action-modal", "confirm-action-inline", "bulk-move-desktop"] },
   // The card areas keep their own rows, one file per area, so parallel tickets never edit the same lines.
-  ...CARDS_LEGACY_WRITERS,
   ...CARD_HOME_WRITERS,
   ...CARD_DETAIL_WRITERS,
   ...CARD_ACTIONS_WRITERS,

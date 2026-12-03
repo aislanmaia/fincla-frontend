@@ -1,32 +1,82 @@
 /** @vitest-environment jsdom */
 
-import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { useState } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
+import apiClient from "../../../api/client";
+import { clearRequestMemory } from "../../features/cards/model/hooks/requestKey.js";
+import { DEMO_ORGANIZATION_ID, resetDemoCardsApi } from "../../features/cards/demo/demoCardsApi.js";
+import { CardHomePage } from "../../features/cardHome/CardHomePage.jsx";
+import { CardDetailFrame } from "../../features/cardDetail/CardDetailPage.jsx";
+import { cardTabFromPathname } from "../../routing/cardNav.js";
 import { CardsEntryPage } from "../CardsEntryPage.jsx";
 
-const renderEntry = (props = {}) => render(
-  <CardsEntryPage
-    hub={<div>Hub novo</div>}
-    classic={<div>Tela clássica</div>}
-    dataMode="live"
-    organizationId="org-1"
-    {...props}
-  />,
-);
+const PRINCIPAL = "d1a50000-0000-4000-8000-000000000001";
+let initialAdapter;
+beforeEach(() => {
+  clearRequestMemory();
+  resetDemoCardsApi();
+  initialAdapter = apiClient.defaults.adapter;
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(2026, 11, 3, 12, 0, 0)); // 03/12/2026
+});
+afterEach(() => { cleanup(); vi.useRealTimers(); apiClient.defaults.adapter = initialAdapter; });
 
-describe("CardsEntryPage", () => {
-  afterEach(() => cleanup());
+const home = (props) => render(<CardsEntryPage {...props}>{(scope) => <CardHomePage {...scope} navigate={() => {}} />}</CardsEntryPage>);
 
-  it("abre o Hub em /cards com dados reais, com ou sem ?view=new", () => {
-    const { rerender } = renderEntry();
-    expect(screen.getByText("Hub novo")).toBeInTheDocument();
-    rerender(<CardsEntryPage hub={<div>Hub novo</div>} classic={<div>Tela clássica</div>} dataMode="live" organizationId="org-1" />);
-    expect(screen.getByText("Hub novo")).toBeInTheDocument();
+function Frame({ scope }) {
+  const [tab, setTab] = useState("invoices");
+  const navigate = ({ to }) => { const next = cardTabFromPathname(to); if (next) setTab(next); };
+  return <CardDetailFrame {...scope} cardPublicId={PRINCIPAL} tab={tab} year={2026} month={12} navigate={navigate} isMobile={false} onNewItem={vi.fn()} onNewCardRefund={vi.fn()} onReconcileInvoice={vi.fn()} />;
+}
+
+describe("CardsEntryPage (N44): demonstração e vazio", () => {
+  it("com organização real o Hub recebe a organização e a API NÃO é trocada", () => {
+    let seen;
+    render(<CardsEntryPage dataMode="live" organizationId="org-real">{(scope) => { seen = scope; return <div>Hub</div>; }}</CardsEntryPage>);
+    expect(screen.getByText("Hub")).toBeInTheDocument();
+    expect(seen.organizationId).toBe("org-real");
+    expect(apiClient.defaults.adapter).toBe(initialAdapter);
   });
 
-  it("mantém a tela clássica sem dados reais (demo/vazio)", () => {
-    renderEntry({ dataMode: "empty" });
-    expect(screen.getByText("Tela clássica")).toBeInTheDocument();
+  it("mock sem organização: a tela inicial nova com os cartões de exemplo, na ordem da carteira", async () => {
+    home({ dataMode: "mock", organizationId: null });
+    expect(await screen.findByText(/A pagar até/)).toBeInTheDocument();
+    const names = (await screen.findAllByText(/^(Principal|Viagens)$/)).map((n) => n.textContent);
+    expect(names[0]).toBe("Principal");
+    expect(names).toContain("Viagens");
+    expect(screen.queryByText("Você ainda não tem cartões")).toBeNull();
+  });
+
+  it.each([["empty", null], ["live", null], ["empty", "org-1"]])("modo %s com organização %s: o vazio, sem cartão inventado", async (dataMode, organizationId) => {
+    home({ dataMode, organizationId });
+    expect(await screen.findByText("Você ainda não tem cartões")).toBeInTheDocument();
+    expect(screen.queryByText("Principal")).toBeNull();
+  });
+
+  it("a janela de novo cartão abre na demonstração", async () => {
+    home({ dataMode: "mock", organizationId: null });
+    await screen.findByText(/A pagar até/);
+    fireEvent.click(screen.getAllByRole("button", { name: /Adicionar cartão/ })[0]);
+    expect(await screen.findByRole("dialog")).toBeInTheDocument();
+  });
+
+  it("dentro do cartão: as três abas trocam e mostram as compras de exemplo (valor e ordem)", async () => {
+    render(<CardsEntryPage dataMode="mock" organizationId={null}>{(scope) => <Frame scope={scope} />}</CardsEntryPage>);
+    const panel = await screen.findByTestId("invoice-panel");
+    expect(panel.textContent).toContain("Fatura de dezembro");
+    fireEvent.click(screen.getByRole("tab", { name: "Extrato" }));
+    const row = await screen.findByText("Notebook");
+    expect(row).toBeInTheDocument();
+    const text = document.body.textContent;
+    expect(text).toMatch(/Notebook.{0,3}3\/10/);
+    expect(text).toMatch(/Compras pessoais.*R\$\s*489,90/);
+    // Ordem: data da compra, da mais nova para a mais antiga (Hotel 02/11 → Notebook 26/08 → Geladeira 29/06).
+    expect(text.indexOf("Hotel em Gramado")).toBeLessThan(text.indexOf("Notebook"));
+    expect(text.indexOf("Notebook")).toBeLessThan(text.indexOf("Geladeira"));
+    fireEvent.click(screen.getByRole("tab", { name: "Compromissos" }));
+    await waitFor(() => expect(screen.getByRole("tab", { name: "Compromissos" }).getAttribute("aria-selected")).toBe("true"));
+    await waitFor(() => expect(within(document.body).getAllByText(/Notebook|Geladeira|Hotel/).length).toBeGreaterThan(0));
   });
 });

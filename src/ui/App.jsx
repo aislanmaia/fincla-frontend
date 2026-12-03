@@ -54,7 +54,6 @@ import { ConfiguracoesPage } from "./pages/ConfiguracoesPage.jsx";
 import { OrcamentosPage } from "./pages/OrcamentosPage.jsx";
 import { RelatoriosPage } from "./pages/RelatoriosPage.jsx";
 import { SimulacaoPage as SimulacaoPageView } from "./pages/SimulacaoPage.jsx";
-import { CartoesPage } from "./pages/CartoesPage.jsx";
 import { CardsEntryPage } from "./pages/CardsEntryPage.jsx";
 import { StatementReconciliationPage } from "./pages/StatementReconciliationPage.jsx";
 import { fillsAvailableHeight } from "./routing/statementImportRoute.js";
@@ -519,40 +518,9 @@ export default function App() {
             }} />,
     // Dentro do cartão: UMA moldura para as três abas (rota-pai `cards/$cardId`); a aba aberta vem do caminho,
     // então trocar de aba não remonta a moldura.
-    cardDetail: <CardDetailPage tab={cardTabFromPathname(pathname)} {...cardScreenProps} />,
-    cards:      <CardsEntryPage dataMode={dataMode} organizationId={account.organizationId}
-      hub={<CardHomePage {...cardScreenProps} />}
-      classic={<CartoesPage    onNav={navTo} isMobile={isMobile} cards={dataMode==="empty" ? (isClientView ? NO_SEEDS : extraCards) : undefined} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} onTransactionsInvalidate={bumpTransactionsList} onOpenTransaction={(transactionId) => { navigate({ search: (prev) => ({ ...prev, [FC.TX]: String(transactionId), [FC.MODAL]: FC_MODAL.EDIT_TRANSACTION }) }); }} onNewItem={onNewCardItem} onLaunchRefund={(item, fromCard) => {
-      // Abre o drawer já configurado pra estorno linkado à compra original (transaction_id pai).
-      if (!item || item.transactionId == null) return;
-      const cardIdNum = fromCard?.cardId != null && Number.isFinite(Number(fromCard.cardId))
-        ? Number(fromCard.cardId)
-        : null;
-      const totalCompraOriginal = item.parcela?.total != null
-        ? Number(item.parcela.total)
-        : Number(item.val);
-      setModalPreConfig({
-        tipo: "despesa",
-        isEstorno: true,
-        method: "credito",
-        cartaoId: cardIdNum != null ? String(cardIdNum) : undefined,
-        cat: item.cat,
-        categoryTagId: null,
-        refundOfTransactionId: Number(item.transactionId),
-        refundLinkedTx: {
-          id: Number(item.transactionId),
-          desc: item.desc,
-          dateLabel: item.data,
-          val: Math.abs(totalCompraOriginal),
-          cat: item.cat,
-          categoryTagId: null,
-          paymentMethodKey: "credito",
-          cardId: cardIdNum,
-        },
-        valorInicial: Math.abs(totalCompraOriginal),
-      });
-      openTxModal({ [FC.MODAL]: FC_MODAL.NEW_REFUND, [FC.TX]: String(item.transactionId) });
-    }} />} />,
+    cardDetail: <CardsEntryPage dataMode={dataMode} organizationId={account.organizationId}>{(scope) => <CardDetailPage tab={cardTabFromPathname(pathname)} {...cardScreenProps} {...scope} />}</CardsEntryPage>,
+    // Sem organização o `CardsEntryPage` troca o cliente de API: `mock` = cartões de exemplo, `empty`/`live` = vazio (N44).
+    cards:      <CardsEntryPage dataMode={dataMode} organizationId={account.organizationId}>{(scope) => <CardHomePage {...cardScreenProps} {...scope} />}</CardsEntryPage>,
     budgets:   <OrcamentosPage onNav={navTo} isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} />,
     accounts:     <AccountsPage isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} onOpenAccountTransactions={(accountId) => navTo("transactions", { accountId })}
       // Conciliar extrato reescreve os livros da organização: só o dono e o consultor dela operam (a API recusa os demais).
