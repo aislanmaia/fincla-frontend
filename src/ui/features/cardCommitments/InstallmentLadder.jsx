@@ -122,7 +122,7 @@ export function InstallmentLadder({ series, columns, currency, today, onOpenPurc
             const label = current ? `${monthShort(e.invoice.month)} · atual` : e.invoice.year === todayYear ? monthShort(e.invoice.month) : shortMonthYear(e.invoice);
             return (
               <button key={keyOf(e.invoice)} type="button" role="columnheader" data-testid="ladder-month" data-key={keyOf(e.invoice)} onClick={() => onOpenInvoice(e.invoice)}
-                style={{ ...head, border: "none", borderRadius: RADIUS.option, padding: `${SPACE[4]}px ${SPACE[8]}px`, cursor: "pointer", background: current ? T.ink : "transparent", color: current ? T.surface : T.inkLight }}>{label}</button>
+                style={{ ...head, border: "none", borderRadius: RADIUS.option, padding: `${SPACE[6]}px 0`, cursor: "pointer", background: current ? T.ink : "transparent", color: current ? T.surface : T.inkLight }}>{label}</button>
             );
           })}
         </div>
@@ -146,7 +146,7 @@ export function InstallmentLadder({ series, columns, currency, today, onOpenPurc
               const full = state === "current";
               return (
                 <button key={keyOf(e.invoice)} type="button" data-testid="ladder-cell" role="cell" data-state={state} onClick={() => onOpenPurchase(purchaseOf(first, e.invoice))}
-                  style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: SPACE[2], minHeight: CONTROL_H.lg, border: "none", borderRadius: RADIUS.control, cursor: "pointer",
+                  style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: SPACE[2], minHeight: CONTROL_H.lg, padding: 0, border: "none", borderRadius: RADIUS.control, cursor: "pointer",
                     background: full ? color : colorTone(color, "tint"), color: full ? T.surface : T.ink, ...(last ? { boxShadow: `inset -4px 0 0 ${T.ink}` } : null) }}>{/* tokens-ok: marca do último degrau (CP.70) */}
                   <b style={{ ...TYPE.chipValue }}>{plain(sum, currency)}</b>
                   <small style={{ ...TYPE.caption, opacity: 0.85 }}>{`${first.installment_number}/${first.total_installments}${last ? " · última" : ""}`}</small>
@@ -182,7 +182,7 @@ export function InstallmentsSection({ future, series, columns, currency, today, 
   return (
     <section data-testid="installments-section" aria-labelledby="installments-title" style={box}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], padding: `${SPACE[14]}px ${SPACE[20]}px` }}>
-        <h2 id="installments-title" style={{ ...TYPE.cardTitle, color: T.ink, margin: 0 }}>{`Parcelas neste cartão · ${series.length}`}</h2>
+        <h2 id="installments-title" style={{ ...(view === "ladder" ? TYPE.cardTitle : TYPE.cardTitleMobile), color: T.ink, margin: 0 }}>{`Parcelas neste cartão · ${series.length}`}</h2>
         <SegmentedControl ariaLabel="Ver como" value={view} onChange={setView} options={[{ value: "list", label: "Lista" }, { value: "ladder", label: "Escada por fatura" }]} />
       </div>
       {view === "ladder" ? <InstallmentLadder series={series} columns={columns} currency={currency} today={today} onOpenPurchase={onOpenPurchase} onOpenInvoice={onOpenInvoice} /> : (

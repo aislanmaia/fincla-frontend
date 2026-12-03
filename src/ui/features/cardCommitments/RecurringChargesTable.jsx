@@ -78,7 +78,7 @@ export function RecurringChargesTable({ resource, currency, today, pending, othe
   return (
     <section data-testid="subscriptions-section" aria-labelledby="subscriptions-title" style={box}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], padding: `${SPACE[14]}px ${SPACE[20]}px` }}>
-        <h2 id="subscriptions-title" style={{ ...TYPE.cardTitle, color: T.ink, margin: 0 }}>{`Assinaturas neste cartão · ${items.length}`}</h2>
+        <h2 id="subscriptions-title" style={{ ...TYPE.cardTitleMobile, color: T.ink, margin: 0 }}>{`Assinaturas neste cartão · ${items.length}`}</h2>
         <span style={{ display: "flex", alignItems: "center", gap: SPACE[12] }}>
           <span style={{ ...TYPE.note, color: T.inkLight }}>Ordenar por</span>
           <SegmentedControl ariaLabel="Ordenar por" value={order} onChange={setOrder} options={[{ value: "year", label: "Por ano" }, { value: "next", label: "Próxima cobrança" }]} />
@@ -92,7 +92,7 @@ export function RecurringChargesTable({ resource, currency, today, pending, othe
           {items.map((item) => <Row key={item.key} item={item} currency={currency} today={today} pending={pending} onLowUsage={onLowUsage} onOpen={() => onOpen(item)} onMenu={onMenu} />)}
         </div>
       </div>
-      <div data-testid="subscriptions-footer" style={{ ...TYPE.note, color: T.inkLight, padding: `${SPACE[12]}px ${SPACE[20]}px`, borderTop: `1px solid ${T.grayLight}` }}>
+      <div data-testid="subscriptions-footer" style={{ ...TYPE.note, color: T.inkLight, padding: `${SPACE[12]}px ${SPACE[20]}px`, borderTop: `1px solid ${T.grayLight}`, background: T.surface }}>
         Só as cobradas neste cartão.{" "}
         <button type="button" onClick={onSeeAll} style={{ ...TYPE.chipLabel, color: T.blue, background: "none", border: "none", padding: 0, cursor: "pointer" }}>Ver todas as recorrências</button>
         {otherAccountsCount > 0 ? ` (+${otherAccountsCount} em outras contas)` : ""}

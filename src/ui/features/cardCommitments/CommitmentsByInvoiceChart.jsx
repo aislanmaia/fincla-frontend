@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-import { RADIUS, SPACE, T } from "../../tokens.js";
+import { CONTROL_H, RADIUS, SPACE, T } from "../../tokens.js";
 import { TYPE } from "../../typography.js";
 import { SectionError } from "../dashboard/SectionError.jsx";
 import { Skel, cardBox } from "./CommitmentsCard.jsx";
@@ -27,7 +27,7 @@ export function barAriaLabel(bar, todayYear, currency) {
 export function PeriodChip({ chipRef, label, expanded, onOpen }) {
   return (
     <button ref={chipRef} type="button" aria-haspopup="dialog" aria-expanded={expanded} onClick={onOpen}
-      style={{ ...TYPE.chipLabel, minHeight: 36, padding: `0 ${SPACE[12]}px`, borderRadius: RADIUS.pill, border: `1px solid ${T.blue}`, background: T.blueLight, color: T.blueDeep, cursor: "pointer", whiteSpace: "nowrap" }}>{`${label} ▾`}</button>
+      style={{ ...TYPE.chipLabel, minHeight: CONTROL_H.xs, padding: `0 ${SPACE[12]}px`, borderRadius: RADIUS.pill, border: `1px solid ${T.blue}`, background: T.blueLight, color: T.blueDeep, cursor: "pointer", whiteSpace: "nowrap" }}>{`${label} ▾`}</button>
   );
 }
 
@@ -45,7 +45,7 @@ export function CommitmentsByInvoiceChart({ bars, currency, todayYear, status, h
   return (
     <section data-testid="commitments-chart" aria-labelledby="chart-title" style={{ ...cardBox, display: "flex", flexDirection: "column", gap: SPACE[12] }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: SPACE[12] }}>
-        <h2 id="chart-title" style={{ ...TYPE.cardTitle, color: T.ink, margin: 0 }}>Compromissos por fatura</h2>
+        <h2 id="chart-title" style={{ ...TYPE.cardTitleMobile, color: T.ink, margin: 0 }}>Compromissos por fatura</h2>
         <span style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: SPACE[16] }}>
           <span style={group}><span style={{ ...TYPE.note, color: T.inkLight }}>Já pagas</span>{paidChip}</span>
           <span style={group}><span style={{ ...TYPE.note, color: T.inkLight }}>Que ainda vêm</span>{futureChip}</span>
@@ -75,7 +75,7 @@ export function CommitmentsByInvoiceChart({ bars, currency, todayYear, status, h
                       {subs > 0 ? <span data-testid="bar-subscriptions" style={{ display: "block", height: scale(subs), background: colors.subscriptions }} /> : null}
                       {(b.installmentsCents ?? 0) > 0 ? <span data-testid="bar-installments" style={{ display: "block", height: scale(b.installmentsCents), background: colors.installments }} /> : null}
                     </span>
-                    <span style={{ ...(b.label.includes("·") ? TYPE.chipLabel : TYPE.caption), color: shown || b.label.includes("·") ? T.ink : T.inkLight, whiteSpace: "nowrap" }}>{barLabel(b, todayYear)}</span>
+                    <span style={{ ...(b.label.includes("·") ? TYPE.axisLabelActive : TYPE.axisLabel), color: shown || b.label.includes("·") ? T.ink : T.inkLight, whiteSpace: "nowrap" }}>{barLabel(b, todayYear)}</span>
                   </button>
                 );
               })}
