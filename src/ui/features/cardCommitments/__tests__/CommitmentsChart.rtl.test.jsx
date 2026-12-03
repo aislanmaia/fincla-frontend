@@ -255,3 +255,47 @@ describe("Período do gráfico e da média (CP.38–CP.39, N61–N63)", () => {
     expect(search).toMatchObject({ a: 1, fc_modal: "new-recurring", fc_card: PUB });
   });
 });
+
+describe("Geometria do gráfico (CP.37, CP.40, CP.41)", () => {
+  const stackOf = (label) => within(barOf(label)).getByTestId("bar-stack");
+  const pct = (el) => Number.parseFloat(el.style.height);
+
+  it("área de 270 com gap 10 e padding-topo 6", async () => {
+    mount();
+    await waitFor(() => expect(bars()).toHaveLength(18));
+    const area = screen.getByTestId("chart-area");
+    expect(area.style.height).toBe("270px");
+    expect(area.style.gap).toBe("10px");
+    expect(area.style.paddingTop).toBe("6px");
+  });
+
+  it("toda pilha tem 72% da largura, no máximo 160, e gap 2 entre as partes", async () => {
+    mount();
+    await waitFor(() => expect(bars()).toHaveLength(18));
+    for (const label of ["jun", "dez", "ago/27"]) {
+      const stack = stackOf(label);
+      expect(stack.style.width).toBe("72%");
+      expect(stack.style.maxWidth).toBe("160px");
+      expect(stack.style.gap).toBe("2px");
+    }
+  });
+
+  it("a maior pilha enche a área (100%) e as outras são proporcionais ao total (ago/27 = 238,10 de 1.201,17)", async () => {
+    mount();
+    await waitFor(() => expect(bars()).toHaveLength(18));
+    const heights = bars().map((b) => pct(within(b).getByTestId("bar-stack")));
+    expect(Math.max(...heights)).toBe(100);
+    expect(stackOf("dez").style.height).toBe("100%");
+    expect(pct(stackOf("ago/27"))).toBeCloseTo((238.1 / 1201.17) * 100, 1);
+  });
+
+  it("legenda: quadrados 10×10 em roxo claro (parcelas) e verde-água (assinaturas), as cores das barras futuras", async () => {
+    mount();
+    await waitFor(() => expect(bars()).toHaveLength(18));
+    const swatches = [...within(screen.getByTestId("chart-legend")).getByText("parcelas").querySelectorAll("[data-swatch]"), ...within(screen.getByTestId("chart-legend")).getByText("assinaturas").querySelectorAll("[data-swatch]")];
+    expect(swatches.map((s) => s.style.background)).toEqual(["rgb(196, 181, 253)", "rgb(153, 246, 228)"]);
+    for (const s of swatches) { expect(s.style.width).toBe("10px"); expect(s.style.height).toBe("10px"); }
+    expect(within(barOf("jan/27")).getByTestId("bar-installments").style.background).toBe("rgb(196, 181, 253)");
+    expect(within(barOf("jan/27")).getByTestId("bar-subscriptions").style.background).toBe("rgb(153, 246, 228)");
+  });
+});
