@@ -33,12 +33,12 @@ function Illustration({ isMobile, still }) {
     <div data-part="illustration" style={{ display: "flex", justifyContent: "center" }}>
       <div role="img" aria-label="Carteira com um cartão" style={{ position: "relative", width: box.w, height: box.h }}>
         <div aria-hidden="true" style={{ position: "absolute", left: "50%", top: 0, width: ART.w, height: ART.h, marginLeft: -ART.w / 2, transform: `scale(${scale})`, transformOrigin: "top center" }}>
-          <div data-art="flap" style={{ position: "absolute", left: 14, right: 14, top: 84, height: 30, borderRadius: "18px 18px 8px 8px", backgroundColor: T.borderHov }} />
+          <div data-art="flap" style={{ position: "absolute", left: 14, right: 14, top: 84, height: 30, borderRadius: "18px 18px 8px 8px", backgroundColor: T.borderHov }} /> {/* tokens-ok: aba da carteira 30 de altura (FinalVazio) */}
           <div data-art="card" style={{ position: "absolute", left: 38, top: 26, width: 164, height: 104, borderRadius: 14, backgroundImage: `linear-gradient(135deg, ${T.darkPurple} 0%, ${T.blueBar} 100%)`, boxShadow: T.pop, transform: "rotate(-4deg)", ...(still ? null : { animation: `fincla-card-in ${MOTION.duration.d700}ms ${MOTION.ease.easeOut} 150ms both` }) }}> {/* tokens-ok: cartão 164×104 raio 14 (TI.95) */}
-            <i style={{ position: "absolute", left: 16, top: 18, width: 26, height: 18, borderRadius: 4, background: "rgba(255,255,255,0.65)" }} />
-            <b style={{ position: "absolute", left: 16, bottom: 16, width: 70, height: 8, borderRadius: 999, background: "rgba(255,255,255,0.7)" }} />
+            <i style={{ position: "absolute", left: 16, top: 18, width: 26, height: 18, borderRadius: 4, background: "rgba(255,255,255,0.65)" }} /> {/* tokens-ok: detalhes do cartão da ilustração: chip 26×18 (FinalVazio) */}
+            <b style={{ position: "absolute", left: 16, bottom: 16, width: 70, height: 8, borderRadius: 999, background: "rgba(255,255,255,0.7)" }} /> {/* tokens-ok: detalhes do cartão da ilustração: barra 70×8 (FinalVazio) */}
           </div>
-          <div data-art="pocket" style={{ position: "absolute", left: 14, right: 14, top: 84, height: 96, borderRadius: 18, backgroundColor: T.grayLight }} />
+          <div data-art="pocket" style={{ position: "absolute", left: 14, right: 14, top: 84, height: 96, borderRadius: 18, backgroundColor: T.grayLight }} /> {/* tokens-ok: bolso 96 de altura, raio 18 (FinalVazio) */}
           <div data-art="stitch" style={{ position: "absolute", left: 30, right: 30, top: 162, height: 0, borderTop: `2px dashed ${T.inkFaint}` }} />
         </div>
       </div>
@@ -63,7 +63,7 @@ function Thumbnail({ label, mobile }) {
   if (label === "Parcelas futuras") {
     return (
       <div style={{ display: "flex", alignItems: "flex-end", gap: SPACE[6], height: 46, flex: "none" }}> {/* tokens-ok: miniatura 46 de altura */}
-        {COLUMNS.map((h, i) => <span key={i} data-sk="column" style={{ flex: 1, height: h, borderRadius: "4px 4px 2px 2px", backgroundColor: i === 0 ? T.borderHov : T.border }} />)}
+        {COLUMNS.map((h, i) => <span key={i} data-sk="column" style={{ flex: 1, height: h, borderRadius: "4px 4px 2px 2px", backgroundColor: i === 0 ? T.borderHov : T.border }} />)} {/* tokens-ok: colunas da miniatura: raio 4 4 2 2 (FinalVazio) */}
       </div>
     );
   }
@@ -71,7 +71,7 @@ function Thumbnail({ label, mobile }) {
     <>
       <span data-sk="bar" style={{ display: "block", flex: "none", width: "55%", height: 10, borderRadius: 999, backgroundColor: T.border }} />{/* tokens-ok: esqueleto 10 de altura (TI.100) */}
       <div data-sk="track" style={{ height: 8, flex: "none", borderRadius: 999, backgroundColor: T.grayLight, overflow: "hidden" }}>{/* tokens-ok: trilho 8 */}
-        <div data-sk="fill" style={{ width: "40%", height: 8, backgroundColor: T.borderHov }} />
+        <div data-sk="fill" style={{ width: "40%", height: 8, backgroundColor: T.borderHov }} /> {/* tokens-ok: trilho/preenchimento de 8 de altura, 40% (FinalVazio) */}
       </div>
     </>
   );
