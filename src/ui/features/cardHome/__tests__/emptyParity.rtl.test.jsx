@@ -42,11 +42,11 @@ describe("estado vazio · ordem e presença por faixa", () => {
     expect(screen.queryByText("O QUE APARECE AQUI DEPOIS")).toBeNull();
   });
 
-  it("celular: CTA fixo no fim da coluna (sticky, 12 acima da barra), largura inteira, depois das 3 prévias", () => {
+  it("celular: CTA fixo no fim da coluna (sticky, 12 acima da barra: o respiro de 40 do shell é descontado), largura inteira, depois das 3 prévias", () => {
     render(<CardsEmptyState isMobile onAdd={() => {}} />);
     const wrap = part("cta");
     expect(wrap.style.position).toBe("sticky");
-    expect(wrap.style.bottom).toBe(px(SPACE[12]));
+    expect(wrap.style.bottom).toBe(px(SPACE[12] - 40)); // tokens-ok: 40 = respiro de baixo do shell (mainScroll.js, mobilePadding)
     expect(cta().style.width).toBe("100%");
     expect(wrap.parentElement.lastElementChild).toBe(wrap);
   });

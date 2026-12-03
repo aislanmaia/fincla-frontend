@@ -8,6 +8,7 @@ import { TYPE } from "../../typography";
 export const EMPTY_TITLE = "Você ainda não tem cartões";
 export const EMPTY_TEXT = "Adicione um cartão para ver suas faturas, o que já está comprometido em parcelas e quanto ainda cabe no limite.";
 const GAP_LABEL = 40; // tokens-ok: vão do CTA ao rótulo na prancha (FinalVazio): 18 + 22
+const SHELL_PAD_BOTTOM = 40; // tokens-ok: respiro de baixo da área de conteúdo no celular (mainScroll.js); o sticky conta a partir da borda do respiro
 const ART = { w: 240, h: 190 }; // tokens-ok: caixa da ilustração (TI.95)
 const ART_MOBILE = { w: 180, h: 136 }; // tokens-ok: ilustração no celular (TI.95)
 const PREVIEWS = [
@@ -96,7 +97,7 @@ export function CardsEmptyState({ isMobile = false, archivedLabel = null, onAdd,
   );
   const ctaNode = (
     <div data-part="cta" style={isMobile
-      ? { position: "sticky", bottom: SPACE[12], zIndex: 1, width: "100%", marginTop: gapBlocks, ...rise(380) }
+      ? { position: "sticky", bottom: SPACE[12] - SHELL_PAD_BOTTOM, zIndex: 1, width: "100%", marginTop: gapBlocks, ...rise(380) }
       : { marginTop: SPACE[24], ...rise(380) }}>
       <Btn
         variant="dark" size="cta" full={isMobile} onClick={onAdd} className="fincla-empty-cta"
