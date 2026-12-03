@@ -1,7 +1,9 @@
 /**
- * Linhas da tabela R11 (`clientAccountStrip.writeSurfaces.rtl.test.jsx`) da área "AR/FE-T02 (arquivar, arquivados e excluir)".
- * Cada arquivo `.jsx` novo da área que chega a uma escrita da API entra aqui com a faixa que desenha
- * (`{ strip: [ids das superfícies] }`), ou `{ exempt }` / `{ readonly }` com o motivo.
- * Vazio até a área ter tela: as cascas de FE-F07 não escrevem.
+ * Linhas da tabela R11 (`clientAccountStrip.writeSurfaces.rtl.test.jsx`) da área "arquivar, arquivados e excluir cartão" (FE-T02).
+ *
+ * `ArchiveCardDialog`, `DeleteCardDialog` e `ArchivedCardsPanel` NÃO chegam a uma escrita da API sozinhos: recebem `onConfirm`,
+ * `onUnarchive` e `loadCounts` por prop, e quem liga o PATCH `{archived}`/DELETE (o host, com o `useCardArchive` do P-F2) é quem
+ * entra na tabela. Por isso esta tabela fica vazia hoje. A prova de que as três superfícies mostram a faixa do cliente (computador e
+ * celular) é `cardHome/archive/__tests__/clientStrip.rtl.test.jsx`; a do botão "Excluir cartão" no `EditCardDialog` é o teste dele.
  */
 export const WRITERS = {};

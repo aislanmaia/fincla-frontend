@@ -30,6 +30,10 @@ import { createContext, useContext } from "react";
  *   Lançar estorno de uma compra: delega a `onNewRefund` do host (o formulário de estorno é de FE-F07/App), pré-configurado a partir da compra.
  * @property {(args: { card: object, invoice?: object }) => void} openReconcile
  *   JN.21: "Conferir fatura"; só dono/consultor (`canReconcile`); sem papel, não abre.
+ * @property {(args: { card: object }) => void} openArchiveCard
+ *   TI.101/TI.102: "Arquivar {cartão}?" com as contagens do servidor e o aviso de fatura em aberto/vencida (calculado pelo host). Escreve pelo `useCardArchive`.
+ * @property {() => void} openArchivedCards
+ *   TI.104/TI.105: a gaveta "Cartões arquivados" (esqueleto e "Tentar de novo" em §5); "Desarquivar" pelo `useCardArchive`.
  * @property {() => void} close   Fecha a superfície aberta; NÃO apaga o aviso com Desfazer.
  * @property {{ notice: object | null, undo: () => Promise<unknown>, notify: Function, leave: Function }} notices
  *   O aviso TO.01 com Desfazer (`useUndoNotice`).
@@ -42,6 +46,8 @@ export const ACTION_KINDS = Object.freeze({
   delete: "delete",
   refund: "refund",
   reconcile: "reconcile",
+  archive: "archive",
+  archived: "archived",
 });
 
 export const CardActionsContext = createContext(null);

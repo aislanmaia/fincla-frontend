@@ -39,7 +39,7 @@ const FOCUSABLE = 'a[href], button:not([disabled]), input:not([disabled]), selec
  * nunca por `onAnimationEnd`, que não é garantido e deixaria a camada presa.
  */
 export function BottomSheet({
-  title, ariaLabel = title, closeLabel = "Fechar", testIdPrefix = "bottom-sheet", footer = null, onClose, children,
+  title, ariaLabel = title, role = "dialog", closeLabel = "Fechar", testIdPrefix = "bottom-sheet", footer = null, onClose, children,
   /** `false` = nada fecha (Esc, ✕, fundo, arrasto) — ex.: enquanto um lote está em voo. */
   dismissible = true,
   /** `false` = o toque no FUNDO não fecha (ex.: há valores editados); ✕/Esc seguem fechando. */
@@ -261,7 +261,7 @@ export function BottomSheet({
       <div ref={backdropRef} className="fincla-sheet-backdrop" data-testid={`${testIdPrefix}-backdrop`} aria-hidden="true" onClick={() => { if (backdropDismissible) requestClose(); }}
         style={{ position: "absolute", inset: 0, background: panel ? "rgba(15,23,35,0.5)" : "rgba(0,0,0,0.45)", animation: closing === "animated" ? `backdropOut ${SHEET_SLIDE_MS}ms ${SHEET_EASE} both` : closing ? "none" : "backdropIn 0.22s ease-out both" }} />
       {/* Entra e sai SÓLIDA pela borda (sem fade): `finclaSheetIn/Out` são exclusivos da primitiva. */}
-      <div ref={sheetRef} className="fincla-sheet" role="dialog" aria-modal="true" aria-label={ariaLabel} data-closing={closing ?? ""}
+      <div ref={sheetRef} className="fincla-sheet" role={role} aria-modal="true" aria-label={ariaLabel} data-closing={closing ?? ""}
         style={{ position: "relative", background: T.surface, borderRadius: native && !panel ? "20px 20px 0 0" : "24px 24px 0 0", maxHeight: tall ? "none" : "85dvh", ...(heightValue ? { height: heightValue } : {}), display: "flex", flexDirection: "column",
           // Aparelho deitado: a folha sangra até as bordas, mas o conteúdo recua do entalhe.
           paddingLeft: SAFE_LEFT, paddingRight: SAFE_RIGHT, boxSizing: "border-box",
