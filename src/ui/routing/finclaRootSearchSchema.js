@@ -106,12 +106,6 @@ const fcCalViewSchema = z.preprocess((val) => {
   return s === "week" || s === "month" ? s : undefined;
 }, z.enum(["week", "month"]).optional());
 
-/** `new` (Hub de Cartões em desenvolvimento) ou `undefined`. */
-const viewSchema = z.preprocess((val) => {
-  const s = val == null ? "" : String(val).trim();
-  return s === "new" ? s : undefined;
-}, z.literal("new").optional());
-
 /** `new`: `card` (diálogo de novo cartão em /cards) ou `budget` (novo orçamento em /planning/budgets); qualquer outro valor é descartado. */
 const newItemSchema = z.preprocess((val) => {
   const s = typeof val === "string" ? val.trim() : "";
@@ -152,7 +146,6 @@ export const finclaRootSearchSchema = z.object({
   [FC.TX_TYPE]: fcStrictEnum(["expense", "income"]),
   [FC.TX_STATUS]: fcStrictEnum(["paid", "to_pay"]),
   [FC.TX_ACCOUNT]: optionalTrimmedString(1024),
-  [FC.VIEW]: viewSchema,
   [FC.HUB_CARD]: hubCardSchema,
   [FC.NEW_CARD]: newItemSchema,
   [FC.LEDGER_INVOICE]: fcYmSchema,

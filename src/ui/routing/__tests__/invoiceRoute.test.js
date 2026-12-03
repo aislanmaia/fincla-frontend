@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import {
-  CARD_ALL_TRANSACTIONS_ROUTE_PATTERN,
-  CARD_COMMITMENTS_ROUTE_PATTERN,
-  INVOICE_ROUTE_PATTERN,
+  CARD_COMMITMENTS_TAB_PATTERN,
+  CARD_INVOICES_TAB_PATTERN,
+  CARD_LEDGER_TAB_PATTERN,
   cardAllTransactionsPath,
   cardCommitmentsPath,
   cardLedgerLink,
@@ -12,7 +12,7 @@ import {
 } from "../invoiceRoute.js";
 import * as invoiceRoute from "../invoiceRoute.js";
 import { parseFinclaRootSearch } from "../finclaRootSearchSchema.js";
-import { mergeNavSearch } from "../searchContract.js";
+import { FC } from "../searchContract.js";
 
 describe("rota do dashboard da fatura", () => {
   const cardId = "00000000-0000-4000-8000-000000000007";
@@ -21,9 +21,12 @@ describe("rota do dashboard da fatura", () => {
   });
 
   it("as três abas do cartão têm um caminho cada, e a rota por fatura do Extrato saiu", () => {
-    expect(INVOICE_ROUTE_PATTERN).toBe("cards/$cardId/invoices/$year/$month");
-    expect(CARD_ALL_TRANSACTIONS_ROUTE_PATTERN).toBe("cards/$cardId/transactions");
-    expect(CARD_COMMITMENTS_ROUTE_PATTERN).toBe("cards/$cardId/commitments");
+    expect(CARD_INVOICES_TAB_PATTERN).toBe("invoices/$year/$month");
+    expect(CARD_LEDGER_TAB_PATTERN).toBe("transactions");
+    expect(CARD_COMMITMENTS_TAB_PATTERN).toBe("commitments");
+    expect(invoiceRoute.INVOICE_ROUTE_PATTERN).toBeUndefined();
+    expect(invoiceRoute.CARD_ALL_TRANSACTIONS_ROUTE_PATTERN).toBeUndefined();
+    expect(invoiceRoute.CARD_COMMITMENTS_ROUTE_PATTERN).toBeUndefined();
     expect(cardAllTransactionsPath(cardId)).toBe(`/cards/${cardId}/transactions`);
     expect(cardCommitmentsPath(cardId)).toBe(`/cards/${cardId}/commitments`);
     expect(invoiceRoute.cardTransactionsPath).toBeUndefined();
@@ -61,13 +64,9 @@ describe("?view=new", () => {
     expect(parseFinclaRootSearch({ view: "new", card: "7" }).card).toBeUndefined();
   });
 
-  it("sobrevive ao schema só com o valor new", () => {
-    expect(parseFinclaRootSearch({ view: "new" }).view).toBe("new");
-    expect(parseFinclaRootSearch({ view: "classic" }).view).toBeUndefined();
-    expect(parseFinclaRootSearch({ view: "outro" }).view).toBeUndefined();
-  });
-
-  it("não vaza para outras telas ao navegar", () => {
-    expect(mergeNavSearch({ view: "new" }, "dashboard").view).toBeUndefined();
+  it("o ?view=new antigo (Hub clássico) é descartado: a chave não existe mais no contrato", () => {
+    expect(parseFinclaRootSearch({ view: "new" }).view).toBeUndefined();
+    expect(parseFinclaRootSearch({ view: "new", card: "00000000-0000-4000-8000-000000000007" }).view).toBeUndefined();
+    expect(FC.VIEW).toBeUndefined();
   });
 });

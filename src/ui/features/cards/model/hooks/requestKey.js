@@ -9,12 +9,19 @@ export const requestKey = (...parts) => JSON.stringify(parts.map((p) => (p === u
 // Dado em memória por chave (situação 2: revisita). A chave carrega a organização: uma organização nunca lê a memória da outra.
 const MEMORY = new Map();
 
+// "Geração" da memória: sobe quando ela é esquecida. Um pedido que saiu ANTES do esquecimento (resposta pré-mutação) não pode voltar a ela.
+let EPOCH = 0;
+const GENERATION = new Map();
+const organizationOf = (key) => { try { return JSON.parse(key)[1] ?? null; } catch { return null; } };
+const generationOf = (key) => `${EPOCH}:${GENERATION.get(organizationOf(key)) ?? 0}`;
+
 /** Esquece tudo (troca de usuário, sair da conta). */
-export const clearRequestMemory = () => MEMORY.clear();
+export const clearRequestMemory = () => { EPOCH += 1; MEMORY.clear(); };
 
 /** Esquece as respostas de uma organização (depois de uma mutação que muda o dado; o hook de escrita chama). */
 export const forgetOrganization = (organizationId) => {
-  for (const key of [...MEMORY.keys()]) if (JSON.parse(key)[1] === organizationId) MEMORY.delete(key);
+  GENERATION.set(organizationId, (GENERATION.get(organizationId) ?? 0) + 1);
+  for (const key of [...MEMORY.keys()]) if (organizationOf(key) === organizationId) MEMORY.delete(key);
 };
 
 /** Erro de pedido, no formato que a tela lê: o status HTTP (ou null), 403 separado (sem "Tentar de novo"). */
@@ -48,6 +55,7 @@ export function useKeyedResource({ key, load, enabled = true }) {
   useEffect(() => {
     if (!enabled || !key) return undefined;
     const mine = ++sequence.current;
+    const generation = generationOf(key);
     const remembered = MEMORY.get(key);
     setState((prev) => {
       if (remembered) return { key, status: "ready", data: remembered.data, error: null, isRefreshing: true, refreshError: null };
@@ -59,7 +67,8 @@ export function useKeyedResource({ key, load, enabled = true }) {
       .then(() => loadRef.current())
       .then(
         (data) => {
-          MEMORY.set(key, { data });
+          // Resposta de antes de uma mutação (a memória foi esquecida enquanto ela voava) ou de um pedido já superado não vira memória.
+          if (sequence.current === mine && generationOf(key) === generation) MEMORY.set(key, { data });
           if (!alive || currentKey.current !== key || sequence.current !== mine) return;
           setState({ key, status: "ready", data, error: null, isRefreshing: false, refreshError: null });
         },
