@@ -145,6 +145,12 @@ export function CardLedgerTab({ card, organizationId, history, today, navigate, 
   const rows = list.status === "ready" ? list.data?.data ?? [] : [];
   const total = list.status === "ready" ? list.data?.pagination?.total ?? null : null;
   const hasMore = total != null && rows.length < total;
+  // Quem saiu da lista (movida para outra fatura, excluída por fora) sai da seleção: o cabeçalho nunca diz "0 selecionados".
+  useEffect(() => {
+    if (list.status !== "ready") return;
+    const present = new Set(rows.map((r) => r.id));
+    setSelected((cur) => { const next = cur.filter((id) => present.has(id)); return next.length === cur.length ? cur : next; });
+  }, [list.status, list.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const [loadingMore, setLoadingMore] = useState(false);
   const loadMore = useCallback(() => {
     if (loadingMore) return;

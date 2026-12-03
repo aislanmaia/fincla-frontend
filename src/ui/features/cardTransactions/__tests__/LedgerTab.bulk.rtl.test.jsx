@@ -4,7 +4,7 @@ import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/re
 
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { ok } from "../../cards/model/hooks/__tests__/httpDouble.js";
-import { TODAY_DATE } from "./ledgerFixture.js";
+import { ROWS, TODAY_DATE, filterRows } from "./ledgerFixture.js";
 import { mountLedger, text } from "./ledgerHarness.jsx";
 
 let ctx;
@@ -71,6 +71,25 @@ describe("Excluir em lote com Desfazer (lixeira, BE-13)", () => {
     expect(await screen.findByText("Não foi possível salvar")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull();
     expect(screen.getAllByTestId("ledger-row")).toHaveLength(10);
+  });
+});
+
+describe("Seleção que sai da lista", () => {
+  it("quem some da lista depois de uma gravação (aqui, a marcada some junto) sai da seleção: o cabeçalho volta à contagem, nunca '0 selecionados'", async () => {
+    let gone = [];
+    const list = (call) => {
+      const found = filterRows(call.params, ROWS.filter((r) => !gone.includes(r.id)));
+      return ok({ data: found, pagination: { total: found.length, page: 1, limit: 30, pages: 1 } });
+    };
+    ctx = mountLedger({ routes: { list } });
+    await waitRows(10);
+    fireEvent.click(box("Mercado"));
+    expect(count()).toBe("1 selecionado · R$ 230,00");
+    gone = [906, 907];
+    fireEvent.click(within(screen.getAllByTestId("ledger-row").find((r) => text(r).includes("Padaria"))).getByRole("button", { name: "Excluir Padaria" }));
+    await waitRows(8);
+    await waitFor(() => expect(count()).toMatch(/^8 lançamentos · R\$ /));
+    expect(screen.queryByRole("toolbar", { name: "Ações em lote" })).toBeNull();
   });
 });
 
