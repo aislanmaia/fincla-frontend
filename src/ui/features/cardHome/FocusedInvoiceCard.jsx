@@ -55,7 +55,7 @@ function ActionRow({ children }) {
  */
 export function FocusedInvoiceCard({
   state, card, view, today, isMobile = false, canReconcile = false,
-  onMarkPaid, onReconcile, onSeeStatement, onLaunch, onViewInvoice, onSettings, onEditLimit, onAnalysis, onRetry,
+  onMarkPaid, onReconcile, onSeeDifference, onSeeStatement, onLaunch, onViewInvoice, onSettings, onEditLimit, onAnalysis, onRetry,
 }) {
   const color = card.color ?? T.categoryNeutral;
   const name = cardTitle(card);
@@ -117,10 +117,14 @@ export function FocusedInvoiceCard({
   const showValue = situation.kind !== "empty";
   const valueText = showValue ? fmtCents(invoice.totalCents, invoice.currency) : null;
   const seal = actions.seal;
+  const importId = lastReconciliation?.import_id ?? null;
   const sealButton = seal ? (
-    <button type="button" onClick={() => seal.clickable && onReconcile?.(card, invoice)} style={{ ...TYPE.chipValue, minHeight: 28, padding: 0, border: "none", background: "transparent", textAlign: "left", color: seal.tone === "green" ? T.greenDeep : seal.tone === "amber" ? T.amberDeep : T.inkMid, cursor: seal.clickable ? "pointer" : "default" }}>
-      {seal.text}
-    </button>
+    <span style={{ display: "flex", alignItems: "baseline", flexWrap: "wrap", gap: `${SPACE[2]}px ${SPACE[8]}px` }}>
+      <button type="button" onClick={() => seal.clickable && onReconcile?.(card, invoice)} style={{ ...TYPE.chipValue, minHeight: 28, padding: 0, border: "none", background: "transparent", textAlign: "left", color: seal.tone === "green" ? T.greenDeep : seal.tone === "amber" ? T.amberDeep : T.inkMid, cursor: seal.clickable ? "pointer" : "default" }}>
+        {seal.text}
+      </button>
+      {seal.actionLabel && importId ? <button type="button" onClick={() => onSeeDifference?.(card, importId)} style={{ ...TYPE.link, minHeight: isMobile ? TOUCH_TARGET : undefined, padding: 0, border: "none", background: "transparent", color: T.blue, cursor: "pointer" }}>{seal.actionLabel}</button> : null}
+    </span>
   ) : null;
 
   const notice = actions.notice ? (

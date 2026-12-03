@@ -1,0 +1,79 @@
+import React from "react";
+
+import { getCreditCardInvoice, getCurrentCreditCardInvoice, getOverdueInvoices } from "../../../api/creditCards";
+import { requestKey, useKeyedResource } from "../cards/model/hooks/requestKey.js";
+import { useCardAlerts } from "../cards/model/hooks/useCardAlerts.js";
+import { useCards } from "../cards/model/hooks/useCards.js";
+import { addMonths } from "../cards/model/format.js";
+import { toInvoice } from "../cards/model/invoiceStatus.js";
+import { committedInstallments, focusInvoice, laterInvoices, nextDue, payBar, payableUntil } from "../cards/model/payable.js";
+import { walletOrder } from "../cards/model/wallet.js";
+
+const same = (a, b) => a.year === b.year && a.month === b.month;
+
+/**
+ * "Fotografia" de cada cartão ativo para a carteira, o "A pagar" e os tiles (D4): fatura atual, a do mês anterior e as vencidas da
+ * organização, tudo normalizado com o `today` local. Cada cartão que falha entra em `failed` (o total do "A pagar" NÃO aparece quando
+ * falta algum) e as vencidas que falham derrubam todos. A chave é organização + cartões + dia: resposta de outra organização é descartada.
+ */
+export function useWalletEntries({ organizationId, cards, today }) {
+  const ids = cards.map((c) => c.id).join(",");
+  const resource = useKeyedResource({
+    key: organizationId && ids ? requestKey("wallet-entries", organizationId, ids, today) : null,
+    load: async () => {
+      const [overdueResult, ...perCard] = await Promise.allSettled([
+        getOverdueInvoices(organizationId),
+        ...cards.map(async (card) => {
+          const currentRaw = await getCurrentCreditCardInvoice(card.id, organizationId, { emptyAsNull: true });
+          const current = currentRaw ? toInvoice(currentRaw, card.currency ?? null, { today }) : null;
+          const prevRef = current ? addMonths(current, -1) : null;
+          const prevRaw = prevRef ? await getCreditCardInvoice(card.id, prevRef.year, prevRef.month, organizationId, { emptyAsNull: true }) : null;
+          return { current, previous: prevRaw ? toInvoice(prevRaw, card.currency ?? null, { today }) : null };
+        }),
+      ]);
+      const overdueItems = overdueResult.status === "fulfilled" ? overdueResult.value.items ?? [] : [];
+      const failed = cards.filter((_, i) => overdueResult.status === "rejected" || perCard[i].status === "rejected").map((c) => ({ id: c.id, name: c.description || c.brand || "Cartão" }));
+      const entries = cards.map((card, i) => {
+        const got = perCard[i].status === "fulfilled" ? perCard[i].value : { current: null, previous: null };
+        const overdue = overdueItems.filter((x) => String(x.credit_card_id) === String(card.id)).map((x) => toInvoice(x, card.currency ?? null, { today }));
+        const unpaid = [...overdue];
+        for (const inv of [got.previous, got.current]) if (inv && inv.status !== "paid" && !unpaid.some((u) => same(u, inv))) unpaid.push(inv);
+        return { card, focus: focusInvoice(unpaid), open: got.current && got.current.status === "open" ? got.current : null, overdue, unpaid };
+      });
+      return { entries, failed };
+    },
+  });
+  return { ...resource, entries: resource.data?.entries ?? [], failed: resource.data?.failed ?? [] };
+}
+
+
+/**
+ * Tudo o que a tela inicial lê da organização, num lugar só (D4): os cartões, a "fotografia" de cada um (`useWalletEntries`), os avisos,
+ * a carteira na ordem da N40 (`?card=` primeiro) e os números dos blocos "A pagar", "Próximo vencimento" e "Comprometido em parcelas".
+ * Nada aqui soma moedas nem transforma ausência em zero: o total do "A pagar" NÃO existe quando uma fatura falhou (`payState: "error"`).
+ * Resposta de outra organização ou de outro dia é descartada pela chave dos pedidos.
+ */
+export function useCardHomeData({ organizationId, today, urlCard = null }) {
+  const cardsRes = useCards({ organizationId, includeArchived: true });
+  const summary = cardsRes.summary;
+  const active = cardsRes.active;
+  const walletRes = useWalletEntries({ organizationId, cards: active, today });
+  const alertsRes = useCardAlerts({ organizationId, cards: active, today });
+
+  const ordered = React.useMemo(() => (walletRes.status === "ready" ? walletOrder(walletRes.entries.map((e) => ({ ...e })), { urlCard }) : []), [walletRes.status, walletRes.entries, urlCard]);
+  // Ordem estável (a da lista de cartões) para a pilha e a vitrine: a N40 só decide quem nasce na frente.
+  const stable = React.useMemo(() => [...ordered].sort((a, b) => active.findIndex((c) => c.id === a.card.id) - active.findIndex((c) => c.id === b.card.id)), [ordered, active]);
+
+  const loadingAll = cardsRes.status !== "ready" || walletRes.status === "loading" || walletRes.status === "idle";
+  const walletReady = walletRes.status === "ready";
+  const anyFailed = walletRes.status === "error" || (walletReady && walletRes.failed.length > 0);
+  const payInputs = walletReady ? walletRes.entries : [];
+  const payable = walletReady && !anyFailed ? payableUntil(payInputs) : null;
+  const payState = loadingAll ? "loading" : anyFailed ? "error" : "ready";
+  const bars = payable ? payBar(payable) : [];
+  const later = payable ? laterInvoices(payInputs, payable) : { lines: [], extra: null };
+  const next = walletReady ? nextDue(payInputs, today) : null;
+  const committed = walletReady ? committedInstallments(active.map((c) => ({ card: c, futureInstallments: c.future_installments }))) : null;
+
+  return { cardsRes, summary, active, walletRes, alertsRes, ordered, stable, loadingAll, anyFailed, payState, payable, bars, later, next, committed, failedNames: walletRes.failed.map((f) => f.name) };
+}
