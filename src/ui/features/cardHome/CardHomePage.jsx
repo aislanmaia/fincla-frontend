@@ -57,6 +57,13 @@ function useContentWidth(ref) {
   return width;
 }
 
+/** `?card=` da URL, reativo (re-renderiza quando o roteador resolve outra rota); `null` sem roteador (testes isolados). */
+function useRouterCard() {
+  const router = useRouter({ warn: false });
+  const subscribe = React.useCallback((notify) => (router ? router.subscribe("onResolved", notify) : () => {}), [router]);
+  return React.useSyncExternalStore(subscribe, () => router?.state?.location?.search?.[FC.HUB_CARD] ?? null, () => null);
+}
+
 /** Navegação e `?card=`: pelo roteador quando existe (na tela real sempre); sem ele (testes isolados) o `navigate` da prop. */
 function useHomeNavigation(navigateProp) {
   const router = useRouter({ warn: false });
@@ -289,6 +296,7 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
 export function CardHomePage({ organizationId, isMobile = false, onReconcileInvoice = null, onNewRefund, onNewItem, navigate = null, urlCard = null, transactionsRefreshToken = 0, onTransactionsInvalidate }) {
   const todayDate = useToday();
   const today = localToday(todayDate);
+  const routerCard = useRouterCard();
   const reloadRef = React.useRef([]);
   const alertsReloadRef = React.useRef([]);
   const reloadAlerts = React.useMemo(() => [() => alertsReloadRef.current.forEach((fn) => fn())], []);
@@ -296,7 +304,7 @@ export function CardHomePage({ organizationId, isMobile = false, onReconcileInvo
   // Salvou no painel oficial de Nova transação: esquece a memória e recarrega. Mutação daqui: avisa Transações e Visão Geral.
   const reload = useTransactionsSync({ organizationId, token: transactionsRefreshToken, reload: localReload, reloadOnToken: reloadAlerts, onInvalidate: onTransactionsInvalidate });
   return (
-    <CardActionsHost organizationId={organizationId} isMobile={isMobile} canReconcile={Boolean(onReconcileInvoice)} reload={reload} reloadAlerts={reloadAlerts} onNewRefund={onNewRefund} today={today} routeKey={urlCard ?? ""}>
+    <CardActionsHost organizationId={organizationId} isMobile={isMobile} canReconcile={Boolean(onReconcileInvoice)} reload={reload} reloadAlerts={reloadAlerts} onNewRefund={onNewRefund} today={today} routeKey={urlCard ?? routerCard ?? ""}>
       <CardHomeScreen organizationId={organizationId} isMobile={isMobile} onReconcileInvoice={onReconcileInvoice} today={today} navigate={navigate} reloadRef={reloadRef} alertsReloadRef={alertsReloadRef} urlCardProp={urlCard} onNewItem={onNewItem} />
     </CardActionsHost>
   );

@@ -1,12 +1,16 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { installHttp, invoiceWire, money, ok } from "../../cards/model/hooks/__tests__/httpDouble.js";
+import { Outlet, RouterProvider, createMemoryHistory, createRootRoute, createRoute, createRouter } from "@tanstack/react-router";
+import { zodValidator } from "@tanstack/zod-adapter";
+
+import { finclaRootSearchSchema } from "../../../routing/finclaRootSearchSchema.js";
 import { CardHomePage } from "../CardHomePage.jsx";
-import { TODAY, massRoutes } from "./homeMass.js";
+import { TODAY, loja, massRoutes, principal, travel } from "./homeMass.js";
 
 let http;
 beforeEach(() => { clearRequestMemory(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(TODAY); });
@@ -44,19 +48,24 @@ describe("tela inicial x painel oficial de Nova transação (A2)", () => {
     await waitFor(() => expect(onTransactionsInvalidate).toHaveBeenCalled());
   });
 
-  it("trocar o cartão em foco (a URL muda) tira o aviso com o Desfazer (N38)", async () => {
+  it("trocar o cartão em foco pelo ROTEADOR real (?card=) tira o aviso com o Desfazer (N38), sem prop injetada", async () => {
+    const A = "00000000-0000-4000-8000-0000000000a2"; // Loja (fatura vencida: tem "Marcar como paga")
+    const B = "00000000-0000-4000-8000-0000000000b1"; // Principal
     http = installHttp([
       { method: "PATCH", match: /\/mark-paid$/, reply: () => ok({ card_id: 2, year: 2026, month: 11, status: "paid", paid_date: "2026-11-27", paid_account_id: "acc-1" }) },
-      ...massRoutes(),
+      ...massRoutes({ cards: ok([{ ...principal, public_id: B }, { ...loja, public_id: A }, travel]) }),
     ]);
-    const view = render(page({ urlCard: "p2" }));
+    const root = createRootRoute({ validateSearch: zodValidator(finclaRootSearchSchema), component: Outlet });
+    const cards = createRoute({ getParentRoute: () => root, path: "cards", component: () => <CardHomePage organizationId="org-1" /> });
+    const router = createRouter({ routeTree: root.addChildren([cards]), history: createMemoryHistory({ initialEntries: [`/cards?card=${A}`] }) });
+    render(<RouterProvider router={router} />);
     const focused = await screen.findByLabelText("Fatura do cartão em foco");
     fireEvent.click(await within(focused).findByRole("button", { name: "Marcar como paga" }));
     const dialog = await screen.findByRole("dialog");
     await waitFor(() => expect(within(dialog).getByRole("button", { name: "Marcar como paga" }).disabled).toBe(false));
     fireEvent.click(within(dialog).getByRole("button", { name: "Marcar como paga" }));
     await screen.findByText(/marcada como paga/);
-    view.rerender(page({ urlCard: "p1" }));
+    await act(async () => { await router.navigate({ to: "/cards", search: { card: B } }); });
     await waitFor(() => expect(screen.queryByText(/marcada como paga/)).toBeNull());
   });
 });
