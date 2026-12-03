@@ -104,14 +104,15 @@ function Row({ row, cardCurrency, density, selected, onSelect, open, highlighted
   );
 }
 
-function GroupHeader({ label, valueText, onToggle, collapsed, testId }) {
+/** EX.30: o grupo das parcelas é `captionStrong` 11/600 em `T.inkMid` (valor 11/700); EX.31: o grupo por dia é `caption` em `T.inkLight`. */
+function GroupHeader({ label, valueText, onToggle, collapsed, testId, strong = false }) {
   const content = (
     <>
       <span>{label}</span>
-      <b style={{ marginLeft: "auto", color: T.ink }}>{valueText}</b>
+      <b style={{ marginLeft: "auto", color: T.ink, ...(strong ? { fontWeight: 700 } : {}) }}>{valueText}</b>
     </>
   );
-  const style = { ...TYPE.caption, display: "flex", alignItems: "center", gap: SPACE[8], width: "100%", minHeight: 32, padding: `0 ${SPACE[14]}px`, boxSizing: "border-box", background: T.bg, borderBottom: `1px solid ${T.border}`, borderTop: "none", borderLeft: "none", borderRight: "none", color: T.inkLight, textAlign: "left" };
+  const style = { ...(strong ? TYPE.captionStrong : TYPE.caption), display: "flex", alignItems: "center", gap: SPACE[8], width: "100%", minHeight: 32, padding: `0 ${SPACE[14]}px`, boxSizing: "border-box", background: T.bg, borderBottom: `1px solid ${T.border}`, borderTop: "none", borderLeft: "none", borderRight: "none", color: strong ? T.inkMid : T.inkLight, textAlign: "left" };
   return onToggle
     ? <button type="button" data-testid={testId} aria-expanded={!collapsed} onClick={onToggle} style={{ ...style, cursor: "pointer" }}>{content}</button>
     : <div data-testid={testId} style={style}>{content}</div>;
@@ -150,7 +151,7 @@ export function CardTransactionsTable({
       <div role="list">
         {sections.parcels.length > 0 ? (
           <>
-            <GroupHeader testId="parcels-group" label={`Parcelas desta fatura · ${plural(sections.parcels.length, "item", "itens")}`} valueText={subtotalText(sections.parcels, cardCurrency)} />
+            <GroupHeader testId="parcels-group" strong label={`Parcelas desta fatura · ${plural(sections.parcels.length, "item", "itens")}`} valueText={subtotalText(sections.parcels, cardCurrency)} />
             {sections.parcels.map(renderRow)}
           </>
         ) : null}

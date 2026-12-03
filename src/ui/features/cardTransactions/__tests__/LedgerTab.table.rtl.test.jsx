@@ -33,4 +33,13 @@ describe("Tabela do Extrato: não rola de lado a 1280 (largura não muda conteú
     expect(LEDGER_COLUMNS).toContain("minmax(min(124px,10.5%),1fr)");
     expect(LEDGER_COLUMNS).toContain("minmax(min(156px,14%),1fr)");
   });
+
+  it("EX.30: o grupo 'Parcelas desta fatura' é captionStrong 11/600 em inkMid, com o valor em 700", async () => {
+    stubWidth(true);
+    ctx = mountLedger();
+    const group = await screen.findByTestId("parcels-group");
+    expect(group.style.fontWeight).toBe("600");
+    expect(group.style.color).toBe("rgb(55, 65, 81)");
+    expect(group.querySelector("b").style.fontWeight).toBe("700");
+  });
 });
