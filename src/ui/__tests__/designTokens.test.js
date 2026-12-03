@@ -240,6 +240,7 @@ describe("TYPE: estilos tipográficos por papel (E3)", () => {
       chipValue: { ...FONT, fontSize: 13, fontWeight: 600, lineHeight: 1.5 },
       // Cartões (FE-F01)
       largeTitle: { ...FONT, fontSize: 34, fontWeight: 700, lineHeight: 1.2, letterSpacing: "-0.02em" },
+      screenTitle: { ...FONT, fontSize: 28, fontWeight: 700, lineHeight: 1.3 },
       button: { ...FONT, fontSize: 14, fontWeight: 600, lineHeight: 1.5 },
       buttonSm: { ...FONT, fontSize: 13, fontWeight: 600, lineHeight: 1.5 },
       buttonMobile: { ...FONT, fontSize: 15, fontWeight: 600, lineHeight: 1.5 },

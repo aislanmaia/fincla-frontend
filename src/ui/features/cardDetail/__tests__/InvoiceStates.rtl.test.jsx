@@ -77,6 +77,15 @@ describe("Carregando e valores ausentes", () => {
     expect(await screen.findByTestId("invoice-total")).toBeTruthy();
   });
 
+  it("selo da tile escolhida ('Aberta · fecha em 3 dias') quebra a linha e fica dentro da tile (nunca nowrap)", async () => {
+    mount(routesFor());
+    const tile = (await screen.findAllByTestId("strip-tile")).find((t) => t.dataset.selected === "true");
+    const pill = within(tile).getByText("Aberta · fecha em 3 dias");
+    expect(pill.style.whiteSpace).toBe("normal");
+    expect(pill.style.maxWidth).toBe("100%");
+    expect(text(tile)).toContain("R$ 1.638,25");
+  });
+
   it("total ausente é '—', nunca R$ 0,00; anterior/média ausentes viram '—'", async () => {
     mount(routesFor({ invoice: invoiceWire({ total_amount: null, previous_month_total: null, six_month_average: null }) }));
     const p = await screen.findByTestId("invoice-panel");
@@ -125,6 +134,23 @@ describe("Troca de fatura, cartão e organização com resposta atrasada", () =>
     await screen.findByTestId("invoice-panel-skeleton");
     rerender(frame({ organizationId: "org-2" }));
     await waitFor(() => expect(text(screen.getByTestId("invoice-total"))).toBe("R$ 99,00"));
+    slow.release(ok(invoiceWire()));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(text(screen.getByTestId("invoice-total"))).toBe("R$ 99,00");
+  });
+
+  it("troca de cartão: a resposta atrasada do cartão anterior não aparece no novo", async () => {
+    const slow = hold();
+    const LOJA = "22222222-2222-4222-8222-222222222222";
+    http = installHttp(routesFor({ cards: [cardWire(), cardWire({ id: 2, public_id: LOJA, description: "Loja", last4: "7710" })], extra: [
+      { method: "GET", match: /\/credit-cards\/1\/invoices\/2026\/11$/, reply: slow.reply },
+      { method: "GET", match: /\/credit-cards\/2\/invoices\/2026\/11$/, reply: () => ok(invoiceWire({ total_amount: money(99) })) },
+    ] }));
+    const { rerender } = render(frame());
+    await screen.findByTestId("invoice-panel-skeleton");
+    rerender(frame({ cardPublicId: LOJA }));
+    await waitFor(() => expect(text(screen.getByTestId("invoice-total"))).toBe("R$ 99,00"));
+    expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("Loja");
     slow.release(ok(invoiceWire()));
     await new Promise((r) => setTimeout(r, 20));
     expect(text(screen.getByTestId("invoice-total"))).toBe("R$ 99,00");

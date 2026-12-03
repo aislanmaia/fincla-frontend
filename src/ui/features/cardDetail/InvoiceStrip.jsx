@@ -1,9 +1,22 @@
-import { RADIUS, SPACE, T } from "../../tokens.js";
+import { PILL_PAD, RADIUS, SPACE, T } from "../../tokens.js";
 import { MONEY_SIZES, TYPE } from "../../typography.js";
-import { StatusPill } from "../../components/StatusPill.jsx";
 import { SkelBlock } from "../../components/Skeleton.jsx";
 import { compareInvoice, ddmm, fmtCents, monthName, shortMonthYear, toCents } from "../cards/model/format.js";
 import { invoiceSituation } from "../cards/model/invoiceStatus.js";
+
+const PILL_TONES = {
+  overdue: { bg: T.redLight, fg: T.redDeep }, open: { bg: T.blueLight, fg: T.blueDeep }, closed: { bg: T.amberLight, fg: T.amberInk },
+  paid: { bg: T.greenLight, fg: T.greenDeep }, empty: { bg: T.grayLight, fg: T.inkMid },
+};
+/**
+ * Selo da situação dentro da tile. Igual ao `StatusPill`, mas QUEBRA a linha (o do componente é `nowrap` e "Aberta · fecha em 2 dias"
+ * passava da tile a 1440): o texto nunca sai da tile e nenhum valor é cortado.
+ */
+function TilePill({ status, label }) {
+  if (!label) return null;
+  const tone = PILL_TONES[status] ?? PILL_TONES.empty;
+  return <span data-status={status} style={{ ...TYPE.stateTag, display: "inline-block", boxSizing: "border-box", maxWidth: "100%", padding: PILL_PAD, borderRadius: RADIUS.chip, background: tone.bg, color: tone.fg, whiteSpace: "normal", overflowWrap: "anywhere" }}>{label}</span>;
+}
 
 const PAST_TILES = 3;
 const FORECAST_TILES = 2;
@@ -58,7 +71,7 @@ function Tile({ tile, selected, currency, onSelect }) {
       <span style={{ ...MONEY_SIZES.kpiMobile, color: tile.totalCents == null ? T.inkLight : T.ink }}>{fmtCents(tile.totalCents, currency)}</span>
       {forecast
         ? (tile.postedCents != null ? <span style={{ ...TYPE.note, color: T.inkLight }}>{fmtCents(tile.postedCents, currency)} já lançados</span> : null)
-        : <StatusPill status={tile.situation.kind === "no-value" ? "empty" : tile.situation.kind} label={tile.situation.label} />}
+        : <TilePill status={tile.situation.kind === "no-value" ? "empty" : tile.situation.kind} label={tile.situation.label} />}
     </button>
   );
 }
@@ -76,7 +89,7 @@ export function InvoiceStrip({ tiles, link, selectedKey, currency, loading = fal
     <div role="tablist" aria-label="Faturas do cartão" style={{ display: "flex", flexWrap: "wrap", gap: SPACE[10] }}>
       {tiles.map((tile) => <Tile key={tile.key} tile={tile} selected={tile.key === selectedKey} currency={currency} onSelect={onSelect} />)}
       {link ? (
-        <button type="button" onClick={onOpenCommitments} style={{ ...tileBox(false), borderStyle: "dashed", justifyContent: "center", alignItems: "center", textAlign: "center" }}>
+        <button type="button" data-testid="strip-link" onClick={onOpenCommitments} style={{ ...tileBox(false), borderStyle: "dashed", justifyContent: "center", alignItems: "center", textAlign: "center" }}>
           <span style={{ ...TYPE.link, color: T.inkMid }}>{link.label}</span>
           <span style={{ ...TYPE.rowMeta, color: T.inkMid }}>{link.hint}</span>
         </button>
