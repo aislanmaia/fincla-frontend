@@ -1,14 +1,11 @@
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 
-import { requestKey, useKeyedResource } from "../../cards/model/hooks/requestKey.js";
+import { useCards } from "../../cards/model/hooks/useCards.js";
 import { useInvoiceHistory } from "../../cards/model/hooks/useInvoiceHistory.js";
-import { afterWrite } from "../../cards/model/hooks/useUndoNotice.js";
-import { cardTitle } from "../../cards/model/cardLabels.js";
 import { compareInvoice } from "../../cards/model/format.js";
 import { invoiceSituation } from "../../cards/model/invoiceStatus.js";
 import { ArchiveCardDialog } from "../../cardHome/archive/ArchiveCardDialog.jsx";
 import { ArchivedCardsPanel } from "../../cardHome/archive/ArchivedCardsPanel.jsx";
-import { getCardCounts, listArchivedCards } from "./archiveReads.js";
 import { useCardActions } from "./useCardActions.js";
 
 const UNPAID = new Set(["open", "closed", "overdue"]);
@@ -25,51 +22,27 @@ export function pendingInvoiceOf(invoices, today) {
   return pick ? { month: pick.month, totalCents: pick.totalCents } : null;
 }
 
-/** "Arquivar o cartão": o host lê as contagens e a fatura pendente (histórico do cartão); a escrita (`archiveCard`) vem injetada. */
+/**
+ * "Arquivar o cartão": o host lê as contagens (`cardArchive.loadCounts`, null na falha = frase sem números) e a fatura pendente (histórico do
+ * cartão); a escrita, o aviso com Desfazer e as recargas são do `useCardArchive`, que o host monta uma vez.
+ */
 export function ArchiveSurface({ card }) {
-  const ctx = useCardActions();
-  const { organizationId, isMobile, today, notices, reload, archiveCard, unarchiveCard, close } = ctx;
+  const { organizationId, isMobile, today, cardArchive, close } = useCardActions();
   const history = useInvoiceHistory({ organizationId, card, months: 24, today });
   const pendingInvoice = useMemo(() => (history.status === "ready" ? pendingInvoiceOf(history.invoices, today) : null), [history.status, history.invoices, today]);
-  const loadCounts = useCallback(() => getCardCounts(card.id, organizationId), [card.id, organizationId]);
-  const onConfirm = useCallback(async () => {
-    try {
-      if (!archiveCard) return { ok: false };
-      const result = await archiveCard({ card });
-      if (result?.ok === false) return result;
-    } catch { return { ok: false }; }
-    afterWrite(organizationId, reload);
-    notices.notify({
-      id: `archive:${card.id}`,
-      text: `${cardTitle(card)} arquivado`,
-      undo: { run: async () => { try { const back = await unarchiveCard?.({ card }); if (!unarchiveCard || back?.ok === false) throw new Error("undo failed"); } finally { afterWrite(organizationId, reload); } } },
-    });
-    return { ok: true };
-  }, [archiveCard, unarchiveCard, card, organizationId, reload, notices]);
+  const loadCounts = useCallback(() => cardArchive.loadCounts(card).then((result) => result.counts), [cardArchive.loadCounts, card]); // eslint-disable-line react-hooks/exhaustive-deps
+  const onConfirm = useCallback(() => cardArchive.archive(card), [cardArchive.archive, card]); // eslint-disable-line react-hooks/exhaustive-deps
   return <ArchiveCardDialog card={card} loadCounts={loadCounts} pendingInvoice={pendingInvoice} isMobile={isMobile} onConfirm={onConfirm} onClose={close} />;
 }
 
-/** "Cartões arquivados": a lista vem de `GET /credit-cards?include_archived=true`; desarquivar usa `unarchiveCard` injetada. */
+/** "Cartões arquivados": a lista vem de `GET /credit-cards?include_archived=true`; desarquivar é do `useCardArchive`. */
 export function ArchivedSurface() {
-  const ctx = useCardActions();
-  const { organizationId, isMobile, today, notices, reload, archiveCard, unarchiveCard, onOpenArchivedCard, close } = ctx;
-  const list = useKeyedResource({ key: organizationId ? requestKey("archived-cards", organizationId) : null, load: () => listArchivedCards(organizationId) });
-  const onUnarchive = useCallback(async (card) => {
-    try {
-      if (!unarchiveCard) return { ok: false };
-      const result = await unarchiveCard({ card });
-      if (result?.ok === false) return result;
-    } catch { return { ok: false }; }
-    afterWrite(organizationId, [list.reload, ...reload]);
-    notices.notify({
-      id: `unarchive:${card.id}`,
-      text: `${cardTitle(card)} de volta à carteira`,
-      undo: { run: async () => { try { const back = await archiveCard?.({ card }); if (!archiveCard || back?.ok === false) throw new Error("undo failed"); } finally { afterWrite(organizationId, [list.reload, ...reload]); } } },
-    });
-    return { ok: true };
-  }, [unarchiveCard, archiveCard, organizationId, list.reload, reload, notices]);
+  const { organizationId, isMobile, today, cardArchive, archivedReload, onOpenArchivedCard, close } = useCardActions();
+  const list = useCards({ organizationId, includeArchived: true });
+  const { reload } = list;
+  // O Desfazer do aviso (arquivar de novo) também atualiza a gaveta enquanto ela está aberta.
+  useEffect(() => { archivedReload.current = reload; return () => { archivedReload.current = null; }; }, [archivedReload, reload]);
   const status = list.status === "ready" ? "ready" : list.status === "error" ? "error" : "loading";
-  return <ArchivedCardsPanel organizationId={organizationId} cards={list.status === "ready" ? list.data ?? [] : []} status={status} onRetry={list.retry} today={today} isMobile={isMobile}
-    onOpenCard={(card) => { close(); onOpenArchivedCard?.({ card }); }} onUnarchive={onUnarchive} onClose={close} />;
+  return <ArchivedCardsPanel organizationId={organizationId} cards={status === "ready" ? list.archived : []} status={status} onRetry={list.retry} today={today} isMobile={isMobile}
+    onOpenCard={(card) => { close(); onOpenArchivedCard?.({ card }); }} onUnarchive={(card) => cardArchive.unarchive(card)} onClose={close} />;
 }
-

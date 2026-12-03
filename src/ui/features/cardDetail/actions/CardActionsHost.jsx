@@ -6,6 +6,7 @@ import { installmentOf } from "../../cardTransactions/ledgerModel.js";
 import { toCents } from "../../cards/model/format.js";
 import { listTransactions } from "../../../../api/transactions";
 import { requestKey, useKeyedResource } from "../../cards/model/hooks/requestKey.js";
+import { useCardArchive } from "../../cards/model/hooks/useCardArchive.js";
 import { useAccountsForPayment } from "../../cards/model/hooks/useAccountsForPayment.js";
 import { useInvoiceHistory } from "../../cards/model/hooks/useInvoiceHistory.js";
 import { useInvoicePayment } from "../../cards/model/hooks/useInvoicePayment.js";
@@ -13,6 +14,7 @@ import { useMoveInstallment } from "../../cards/model/hooks/useMoveInstallment.j
 import { SAVE_FAILED_NOTICE, afterWrite, useUndoNotice } from "../../cards/model/hooks/useUndoNotice.js";
 import { invoiceKey, paidInvoiceEffects } from "../../cards/model/moveInstallment.js";
 import { deleteNoticeText } from "../../cards/model/undo.js";
+import { ArchiveSurface, ArchivedSurface } from "./ArchiveSurfaces.jsx";
 import { moveBefore, MoveInstallmentDialog } from "./MoveInstallmentDialog.jsx";
 import { PaidEffectDialog } from "./PaidEffectDialog.jsx";
 import { PurchasePanel } from "./PurchasePanel.jsx";
@@ -143,6 +145,8 @@ function Surface({ active }) {
   if (kind === ACTION_KINDS.move) return <MoveSurface card={args.card} rows={args.rows} scope={args.scope} />;
   if (kind === ACTION_KINDS.delete) return <DeleteSurface key={args.transaction.id} card={args.card} transaction={args.transaction} />;
   if (kind === ACTION_KINDS.reconcile) return <ReconcileSurface card={args.card} invoice={args.invoice} />;
+  if (kind === ACTION_KINDS.archive) return <ArchiveSurface key={args.card.id} card={args.card} />;
+  if (kind === ACTION_KINDS.archived) return <ArchivedSurface />;
   return null;
 }
 
@@ -159,12 +163,19 @@ function Surface({ active }) {
  * - `onReconcileFile({ card, invoice, file })`: entrega o arquivo de "Conferir fatura" ao fluxo de conciliação existente.
  * - `deleteTransactions({ ids }) → { trashIds }` e `restore({ trashIds })`: exclusão com lixeira (BE-13) e o Desfazer dela. Injetados
  *   até o `useDeleteTransactions` (P-F2) existir; sem eles "Excluir a compra" avisa "Não foi possível salvar" e não apaga nada.
+ * - `reloadAlerts`: recarga dos avisos (arquivar e desarquivar tiram o cartão deles); soma-se a `reload` no `useCardArchive` que o host monta.
+ * - `onOpenArchivedCard({ card })`: "Faturas" de um cartão arquivado (a tela abre o cartão em modo só leitura).
+ * - `openArchiveCard({ card })` e `openArchivedCards()`: o diálogo "Arquivar {cartão}?" (contagens do servidor e `pendingInvoice` = fatura aberta,
+ *   fechada ou vencida, calculada AQUI pelo histórico do cartão, TI.102) e a gaveta "Cartões arquivados" (`include_archived`, §5).
  * - `today`: data local `YYYY-MM-DD` (nunca `toISOString()`).
  */
-export function CardActionsHost({ organizationId, isMobile = false, canReconcile = false, reload = [], reloadAccounts = [], onNewRefund, onOpenInstallments, onReconcileFile, deleteTransactions, restore, today, children }) {
+export function CardActionsHost({ organizationId, isMobile = false, canReconcile = false, reload = [], reloadAlerts = [], reloadAccounts = [], onNewRefund, onOpenArchivedCard, onOpenInstallments, onReconcileFile, deleteTransactions, restore, today, children }) {
   const notices = useUndoNotice();
   const [active, setActive] = useState(null);
   const { leave } = notices;
+  const archivedReload = useRef(null);
+  const reloadArchived = useCallback(() => archivedReload.current?.(), []);
+  const cardArchive = useCardArchive({ organizationId, notices, reload: useMemo(() => [...reload, reloadArchived], [reload, reloadArchived]), reloadAlerts });
 
   const open = useCallback((kind, args, required) => {
     if (!need(...required)) return;
@@ -175,14 +186,16 @@ export function CardActionsHost({ organizationId, isMobile = false, canReconcile
   const close = useCallback(() => setActive(null), []);
 
   const value = useMemo(() => ({
-    active, notices, organizationId, isMobile, canReconcile, reload, reloadAccounts, onNewRefund, onOpenInstallments, onReconcileFile, deleteTransactions, restore, today, close,
+    active, notices, cardArchive, archivedReload, onOpenArchivedCard, organizationId, isMobile, canReconcile, reload, reloadAccounts, onNewRefund, onOpenInstallments, onReconcileFile, deleteTransactions, restore, today, close,
     openPurchase: (args = {}) => open(ACTION_KINDS.purchase, args, [args.card, args.transaction]),
     openMarkPaid: (args = {}) => open(ACTION_KINDS.markPaid, args, [args.card, args.invoice]),
     openMoveInstallment: (args = {}) => open(ACTION_KINDS.move, args, [args.card, args.rows?.length ? args.rows : null]),
     openDeletePurchase: (args = {}) => open(ACTION_KINDS.delete, args, [args.card, args.transaction]),
     openRefund: (args = {}) => { if (need(args.card, args.transaction)) { leave("flow-opened"); setActive(null); onNewRefund?.(args); } },
+    openArchiveCard: (args = {}) => open(ACTION_KINDS.archive, args, [args.card]),
+    openArchivedCards: () => open(ACTION_KINDS.archived, {}, []),
     openReconcile: (args = {}) => { if (canReconcile) open(ACTION_KINDS.reconcile, args, [args.card]); },
-  }), [active, notices, organizationId, isMobile, canReconcile, reload, reloadAccounts, onNewRefund, onOpenInstallments, onReconcileFile, deleteTransactions, restore, today, close, open, leave]);
+  }), [active, notices, cardArchive, onOpenArchivedCard, organizationId, isMobile, canReconcile, reload, reloadAccounts, onNewRefund, onOpenInstallments, onReconcileFile, deleteTransactions, restore, today, close, open, leave]);
 
   const notice = notices.notice;
   return (

@@ -37,9 +37,14 @@ function Trigger() {
     <button type="button" onClick={() => a.notices.undo()}>desfazer-aviso</button>
   </>;
 }
+/** PATCH /credit-cards/{id} do dublê: guarda o corpo; `replies` = respostas em ordem (a última se repete). */
+function patch(replies = [ok({})]) {
+  const bodies = []; let n = 0;
+  return { bodies, route: { method: "PATCH", match: /^\/credit-cards\/\d+$/, reply: (call) => { bodies.push(call.data); return replies[Math.min(n++, replies.length - 1)]; } } };
+}
 function mount(routes, props = {}) {
   http = installHttp(routes);
-  const host = { archiveCard: vi.fn(async () => ({ ok: true })), unarchiveCard: vi.fn(async () => ({ ok: true })), onOpenArchivedCard: vi.fn(), reload: [vi.fn()] };
+  const host = { onOpenArchivedCard: vi.fn(), reload: [vi.fn()], reloadAlerts: [vi.fn()] };
   render(<CardActionsHost organizationId="o1" today={TODAY} {...host} {...props}><Trigger /></CardActionsHost>);
   return host;
 }
@@ -87,37 +92,57 @@ describe("openArchiveCard (TI.101, TI.102)", () => {
   });
 
   it("confirmar: escreve, recarrega, avisa '{cartão} arquivado' e o Desfazer desarquiva e recarrega", async () => {
-    const host = mount([counts, history([PAID])]);
+    const p = patch();
+    const host = mount([counts, history([PAID]), p.route]);
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "abrir-arquivar" }));
     await user.click(await screen.findByRole("button", { name: "Arquivar cartão" }));
     await waitFor(() => expect(screen.getByTestId("notice")).toHaveTextContent("Travel ••1093 arquivado"));
-    expect(host.archiveCard).toHaveBeenCalledWith({ card: CARD });
+    expect(p.bodies).toEqual([{ organization_id: "o1", archived: true }].map((b) => expect.objectContaining({ archived: true })));
     expect(host.reload[0]).toHaveBeenCalledTimes(1);
+    expect(host.reloadAlerts[0]).toHaveBeenCalledTimes(1);
     expect(screen.queryByRole("dialog", { name: "Arquivar Travel ••1093?" })).toBeNull();
     await user.click(screen.getByRole("button", { name: "Desfazer" }));
-    await waitFor(() => expect(host.unarchiveCard).toHaveBeenCalledWith({ card: CARD }));
+    await waitFor(() => expect(p.bodies).toHaveLength(2));
+    expect(p.bodies[1]).toMatchObject({ archived: false });
     expect(host.reload[0]).toHaveBeenCalledTimes(2);
+    expect(host.reloadAlerts[0]).toHaveBeenCalledTimes(2);
   });
 
   it("falha ao arquivar (ou sem escrita injetada): a janela fica aberta com a mensagem e nenhum aviso aparece", async () => {
-    const host = mount([counts, history([])], { archiveCard: vi.fn(async () => ({ ok: false })) });
+    const p = patch([fail(500)]);
+    const host = mount([counts, history([]), p.route]);
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "abrir-arquivar" }));
     await user.click(await screen.findByRole("button", { name: "Arquivar cartão" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível arquivar o cartão.");
     expect(screen.getByTestId("notice")).toHaveTextContent("");
     expect(host.reload[0]).not.toHaveBeenCalled();
+    expect(host.reloadAlerts[0]).not.toHaveBeenCalled();
   });
 
-  it("o Desfazer que falha vira 'Não foi possível salvar' e ainda recarrega", async () => {
-    const host = mount([counts, history([])], { unarchiveCard: vi.fn(async () => ({ ok: false })) });
+  it("contagens do servidor ausentes ({}): frase sem números e o botão continua", async () => {
+    mount([{ ...counts, reply: () => ok({}) }, history([])]);
+    await userEvent.setup().click(screen.getByRole("button", { name: "abrir-arquivar" }));
+    await waitFor(() => expect(screen.getByTestId("archive-counts").textContent).toBe("As faturas e as compras continuam em Transações e nos relatórios. Dá para desarquivar quando quiser."));
+    expect(screen.getByRole("button", { name: "Arquivar cartão" })).toBeEnabled();
+  });
+
+  it("contagens falharam (500): frase sem números", async () => {
+    mount([{ ...counts, reply: () => fail(500) }, history([])]);
+    await userEvent.setup().click(screen.getByRole("button", { name: "abrir-arquivar" }));
+    await waitFor(() => expect(screen.getByTestId("archive-counts").textContent).toBe("As faturas e as compras continuam em Transações e nos relatórios. Dá para desarquivar quando quiser."));
+  });
+
+  it("o Desfazer que falha vira 'Não foi possível salvar' (nada mudou no servidor: sem nova recarga)", async () => {
+    const p = patch([ok({}), fail(500)]);
+    const host = mount([counts, history([]), p.route]);
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "abrir-arquivar" }));
     await user.click(await screen.findByRole("button", { name: "Arquivar cartão" }));
     await user.click(await screen.findByRole("button", { name: "Desfazer" }));
     await waitFor(() => expect(screen.getByTestId("notice")).toHaveTextContent("Não foi possível salvar"));
-    expect(host.reload[0]).toHaveBeenCalledTimes(2);
+    expect(host.reload[0]).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -159,20 +184,23 @@ describe("openArchivedCards (TI.104, §5)", () => {
 
   it("Desarquivar: escreve, tira da lista, recarrega, avisa 'de volta à carteira' e o Desfazer arquiva de novo", async () => {
     let cards = [OTHER];
-    const host = mount([{ method: "GET", match: /^\/credit-cards$/, reply: () => ok(cards) }, hist6], { unarchiveCard: vi.fn(async () => { cards = []; return { ok: true }; }) });
+    const p = patch(); const base = p.route.reply;
+    p.route.reply = (call) => { cards = []; return base(call); };
+    const host = mount([{ method: "GET", match: /^\/credit-cards$/, reply: () => ok(cards) }, hist6, p.route]);
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "abrir-arquivados" }));
     await user.click(await screen.findByRole("button", { name: "Desarquivar" }));
     await waitFor(() => expect(screen.queryByTestId("archived-row")).toBeNull());
-    expect(host.unarchiveCard).toHaveBeenCalledWith({ card: expect.objectContaining({ id: 6 }) });
+    expect(p.bodies[0]).toMatchObject({ archived: false });
     expect(host.reload[0]).toHaveBeenCalledTimes(1);
-    expect(screen.getByTestId("notice")).toHaveTextContent("Loja ••7710 de volta à carteira");
+    expect(host.reloadAlerts[0]).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId("notice")).toHaveTextContent("Loja de volta à carteira");
     await user.click(screen.getByRole("button", { name: "Desfazer" }));
-    await waitFor(() => expect(host.archiveCard).toHaveBeenCalledWith({ card: expect.objectContaining({ id: 6 }) }));
+    await waitFor(() => expect(p.bodies[1]).toMatchObject({ archived: true }));
   });
 
   it("falha ao desarquivar: o cartão continua na lista e não há aviso", async () => {
-    mount([list([OTHER]), hist6], { unarchiveCard: vi.fn(async () => ({ ok: false })) });
+    mount([list([OTHER]), hist6, patch([fail(500)]).route]);
     const user = userEvent.setup();
     await user.click(screen.getByRole("button", { name: "abrir-arquivados" }));
     await user.click(await screen.findByRole("button", { name: "Desarquivar" }));
