@@ -140,3 +140,59 @@ describe("useMoveInstallment (BE-6)", () => {
     });
   });
 });
+
+describe("moveMany: lote com um aviso só (A2)", () => {
+  const items = [
+    { transactionId: 55, n: 3, purchase: "Notebook", origin: { year: 2026, month: 11 } },
+    { transactionId: 56, n: 4, purchase: "Geladeira", origin: { year: 2026, month: 11 } },
+    { transactionId: 57, n: 2, purchase: "Sofá", origin: { year: 2026, month: 10 } },
+  ];
+  const target = { year: 2026, month: 12 };
+  const moves = (http) => http.calls.filter((c) => /move-invoice$/.test(c.path)).map((c) => [Number(c.path.match(/installments\/(\d+)/)[1]), c.data.target_month]);
+
+  it("move todas, avisa UMA vez ('3 parcelas movidas para dezembro') e o Desfazer devolve todas em ordem inversa", async () => {
+    const { result } = setup([{ method: "PATCH", match: /move-invoice$/, reply: () => movedOk }]);
+    await act(async () => { const r = await result.current.m.moveMany({ items, target }); expect(r.ok).toBe(true); });
+    expect(moves(http)).toEqual([[55, 12], [56, 12], [57, 12]]);
+    expect(result.current.notices.notice.text).toBe("3 parcelas movidas para dezembro");
+    await act(async () => { await result.current.notices.undo(); });
+    expect(moves(http).slice(3)).toEqual([[57, 10], [56, 11], [55, 11]]);
+    expect(result.current.notices.notice).toBeNull();
+  });
+
+  it("falha na 2ª: para, devolve 'Não foi possível mover a parcela.' e o Desfazer devolve só a 1ª", async () => {
+    let n = 0;
+    const { result } = setup([{ method: "PATCH", match: /move-invoice$/, reply: () => (++n === 2 ? { status: 500, data: {} } : movedOk) }]);
+    let out;
+    await act(async () => { out = await result.current.m.moveMany({ items, target }); });
+    expect(out.ok).toBe(false);
+    expect(out.message).toBe("Não foi possível mover a parcela.");
+    expect(moves(http)).toEqual([[55, 12], [56, 12]]);
+    expect(result.current.notices.notice.text).toBe("Parcela 3 do Notebook movida para dezembro");
+    await act(async () => { await result.current.notices.undo(); });
+    expect(moves(http).slice(2)).toEqual([[55, 11]]);
+  });
+
+  it("falha na 1ª: nada foi movido e não há aviso", async () => {
+    const { result } = setup([{ method: "PATCH", match: /move-invoice$/, reply: () => ({ status: 500, data: {} }) }]);
+    await act(async () => { await result.current.m.moveMany({ items, target }); });
+    expect(result.current.notices.notice).toBeNull();
+    expect(moves(http)).toHaveLength(1);
+  });
+
+  it("itens que já estão no destino ficam de fora; se sobra nenhum, não faz pedido", async () => {
+    const { result } = setup([{ match: /move-invoice$/, reply: () => movedOk }]);
+    await act(async () => { await result.current.m.moveMany({ items: [{ ...items[0], origin: target }], target }); });
+    expect(http.calls).toHaveLength(0);
+  });
+
+  it("fatura paga em qualquer ponta recarrega as contas no mover e no Desfazer", async () => {
+    const reloadAccounts = vi.fn();
+    http = installHttp([{ method: "PATCH", match: /move-invoice$/, reply: () => movedOk }]);
+    const { result } = renderHook(() => { const notices = useUndoNotice(); const m = useMoveInstallment({ organizationId: "o1", card: principal, notices, reloadAccounts: [reloadAccounts] }); return { notices, m }; });
+    await act(async () => { await result.current.m.moveMany({ items, target, originPaid: true }); });
+    await act(async () => { await result.current.notices.undo(); });
+    expect(reloadAccounts).toHaveBeenCalledTimes(2);
+  });
+});
+

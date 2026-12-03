@@ -32,5 +32,40 @@ export function useMoveInstallment({ organizationId, card, notices, reload = [],
     return result;
   }, [action.run, card?.id, organizationId, notices, reload, reloadAccounts]);
 
-  return { move, pending: action.pending, error: action.error };
+  /**
+   * Lote (A2): `items` = [{ transactionId, n, purchase, origin }] para o MESMO `target`/`scope`, em ordem. UM aviso ("{n} parcelas movidas
+   * para {mês}") cujo Desfazer devolve TODAS as que foram, em ordem inversa, cada uma à sua origem. Falha na k-ésima: para, devolve
+   * "Não foi possível mover a parcela." e o aviso (com Desfazer) cobre só as k−1 que já foram. Quem já está no destino fica de fora.
+   */
+  const moveMany = useCallback(async ({ items, target, scope = "single", originPaid = false, targetPaid = false }) => {
+    const todo = (items ?? []).filter((item) => !(item.origin.year === target.year && item.origin.month === target.month));
+    if (todo.length === 0) return { ok: false, skipped: true };
+    notices.leave("mutation-started");
+    const body = (to) => ({ target_year: to.year, target_month: to.month, scope });
+    const reloads = originPaid || targetPaid ? [...reload, ...reloadAccounts] : reload;
+    const done = [];
+    const announce = () => {
+      if (done.length === 0) return;
+      const first = done[0];
+      notices.notify({
+        id: `move:${card.id}:${done.map((d) => d.transactionId).join(",")}:${target.year}-${target.month}`,
+        text: moveNoticeText({ count: done.length, n: first.n, purchase: first.purchase, month: target.month }),
+        undo: { run: async () => {
+          for (const d of [...done].reverse()) await moveInstallmentToInvoice(card.id, d.transactionId, organizationId, body(d.origin));
+          afterWrite(organizationId, reloads);
+        } },
+      });
+    };
+    const result = await action.run(async () => {
+      for (const item of todo) {
+        try { await moveInstallmentToInvoice(card.id, item.transactionId, organizationId, body(target)); } catch (error) { throw Object.assign(error ?? new Error("move"), { moved: done.length }); }
+        done.push(item);
+      }
+    }, () => MOVE_FAILED);
+    if (done.length > 0) afterWrite(organizationId, reloads);
+    announce();
+    return { ...result, moved: done.length };
+  }, [action.run, card?.id, organizationId, notices, reload, reloadAccounts]);
+
+  return { move, moveMany, pending: action.pending, error: action.error };
 }

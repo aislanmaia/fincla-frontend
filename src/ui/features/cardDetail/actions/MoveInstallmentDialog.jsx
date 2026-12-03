@@ -123,11 +123,11 @@ export function MoveInstallmentDialog({ card, rows = [], organizationId, isMobil
 
   const submit = async () => {
     setBusy(true); setProblem(null);
-    for (const row of movable) {
-      const rowPart = installmentOf(row);
-      const result = await move.move({ transactionId: row.id, n: rowPart.installment_number, purchase: row.description, origin: row.invoice, target: targetInvoice, scope, count: movable.length, originPaid, targetPaid });
-      if (!result.ok) { setBusy(false); setProblem(result.message ?? null); return; }
-    }
+    const items = movable.map((row) => ({ transactionId: row.id, n: installmentOf(row).installment_number, purchase: row.description, origin: row.invoice }));
+    const result = items.length === 1
+      ? await move.move({ ...items[0], target: targetInvoice, scope, count: 1, originPaid, targetPaid })
+      : await move.moveMany({ items, target: targetInvoice, scope, originPaid, targetPaid });
+    if (!result.ok) { setBusy(false); setProblem(result.message ?? null); return; }
     setBusy(false);
     onClose();
   };
@@ -161,6 +161,12 @@ export function MoveInstallmentDialog({ card, rows = [], organizationId, isMobil
               ))}
             </Select>
           </label>
+          {(commitments.status === "error" || history.status === "error") ? (
+            <div role="alert" style={{ display: "flex", alignItems: "center", gap: SPACE[8], flexWrap: "wrap", ...TYPE.note, color: T.redDeep }}>
+              <span>Não foi possível calcular a prévia.</span>
+              <Btn variant="secondary" size="sm" onClick={() => { if (commitments.status === "error") commitments.retry(); if (history.status === "error") history.retry(); }}>Tentar de novo</Btn>
+            </div>
+          ) : null}
           {preview && !preview.disabled ? (
             <div style={{ display: "flex", flexDirection: "column", gap: SPACE[8] }}>
               <span style={{ ...TYPE.chipLabel, color: T.inkMid }}>Como ficam as faturas</span>

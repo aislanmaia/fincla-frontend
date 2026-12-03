@@ -33,10 +33,14 @@ function server() {
         monthly_breakdown: [],
         by_invoice: [
           { invoice: { year: 2026, month: 11 }, status: "open", projected_total: money(state.nov), installments: state.parcelaEm === "nov" ? [{ transaction_id: 11, series_id: "ser-1", amount: money(489.9), installment_number: 3, total_installments: 10, due_date: "2026-12-07" }] : [] },
-          { invoice: { year: 2026, month: 12 }, status: "forecast", projected_total: money(state.dez), installments: state.parcelaEm === "dez" ? [{ transaction_id: 11, series_id: "ser-1", amount: money(489.9), installment_number: 3, total_installments: 10, due_date: "2027-01-07" }] : [] },
-          { invoice: { year: 2027, month: 1 }, status: "forecast", projected_total: money(900), installments: [] },
-          { invoice: { year: 2027, month: 2 }, status: "forecast", projected_total: money(900), installments: [] },
-          { invoice: { year: 2027, month: 3 }, status: "forecast", projected_total: money(900), installments: [] },
+          { invoice: { year: 2026, month: 12 }, status: "forecast", posted_amount: money(764.07), expected_monthly_amount: money(237.1), projected_total: money(state.dez), installments: [...(state.parcelaEm === "dez" ? [{ transaction_id: 11, series_id: "ser-1", amount: money(489.9), installment_number: 3, total_installments: 10, due_date: "2027-01-07" }] : []), { transaction_id: 24, series_id: "ser-1", amount: money(489.9), installment_number: 4, total_installments: 10, due_date: "2027-01-07" }] },
+          { invoice: { year: 2027, month: 1 }, status: "forecast", projected_total: money(900), installments: [{ transaction_id: 25, series_id: "ser-1", amount: money(489.9), installment_number: 5, total_installments: 10, due_date: "2027-01-07" }] },
+          { invoice: { year: 2027, month: 2 }, status: "forecast", projected_total: money(900), installments: [{ transaction_id: 26, series_id: "ser-1", amount: money(489.9), installment_number: 6, total_installments: 10, due_date: "2027-02-07" }] },
+          { invoice: { year: 2027, month: 3 }, status: "forecast", projected_total: money(900), installments: [{ transaction_id: 27, series_id: "ser-1", amount: money(489.9), installment_number: 7, total_installments: 10, due_date: "2027-03-07" }] },
+          { invoice: { year: 2027, month: 4 }, status: "forecast", projected_total: money(900), installments: [{ transaction_id: 28, series_id: "ser-1", amount: money(489.9), installment_number: 8, total_installments: 10, due_date: "2027-04-07" }] },
+          { invoice: { year: 2027, month: 5 }, status: "forecast", projected_total: money(900), installments: [{ transaction_id: 29, series_id: "ser-1", amount: money(489.9), installment_number: 9, total_installments: 10, due_date: "2027-05-07" }] },
+          { invoice: { year: 2027, month: 6 }, status: "forecast", projected_total: money(900), installments: [{ transaction_id: 30, series_id: "ser-1", amount: money(489.9), installment_number: 10, total_installments: 10, due_date: "2027-06-07" }] },
+          { invoice: { year: 2027, month: 7 }, status: "forecast", projected_total: money(900), installments: [] },
         ],
         remaining_balance: { complete: true, series: [] },
       }) },
@@ -104,6 +108,12 @@ describe("MoveInstallmentDialog: textos e destinos (JN.19, D-7)", () => {
   });
 });
 
+// "Esta e as próximas" (parcelas 3 a 10): cada uma anda uma fatura, então só a primeira (sai de novembro) e a última (entra em julho) mudam o total.
+const FOLLOWING_ROWS = [
+  "Novembro · R$ 1.638,25 → R$ 1.148,35", "Dezembro · R$ 1.201,17 → R$ 1.201,17", "Janeiro · R$ 900,00 → R$ 900,00", "Fevereiro · R$ 900,00 → R$ 900,00",
+  "Março · R$ 900,00 → R$ 900,00", "Abril · R$ 900,00 → R$ 900,00", "Maio · R$ 900,00 → R$ 900,00", "Junho · R$ 900,00 → R$ 900,00", "Julho · R$ 900,00 → R$ 1.389,90",
+];
+
 describe("MoveInstallmentDialog: prévia (N36) e Desfazer", () => {
   it("só esta, de novembro para dezembro: 1.638,25 → 1.148,35 e 1.201,17 → 1.691,07, e é o que a API devolve depois de mover", async () => {
     await open();
@@ -135,6 +145,7 @@ describe("MoveInstallmentDialog: prévia (N36) e Desfazer", () => {
     await user.click(screen.getByRole("radio", { name: /Esta e as próximas/ }));
     await pick("2026-12");
     expect(screen.getByText(/a última passa para a de/)).toBeInTheDocument();
+    expect(screen.getAllByTestId("move-preview-row").map((r) => r.textContent)).toEqual(FOLLOWING_ROWS);
     await user.click(screen.getByRole("button", { name: "Mover parcela" }));
     await waitFor(() => expect(srv.state.moves).toHaveLength(1));
     expect(srv.state.moves[0].scope).toBe("following");
@@ -227,3 +238,50 @@ describe("MoveInstallmentDialog: casos de borda", () => {
     expect(screen.getByRole("button", { name: "Mover parcela" })).toHaveStyle({ height: "48px" });
   });
 });
+
+describe("MoveInstallmentDialog: erro ao calcular a prévia (A4, T156)", () => {
+  it("future-commitments falhou: 'Não foi possível calcular a prévia.', 'Tentar de novo' refaz e 'Mover parcela' fica desabilitado", async () => {
+    const s = server();
+    let fail500 = true;
+    const route = s.routes.find((r) => /future-commitments/.test(String(r.match)));
+    const good = route.reply;
+    route.reply = () => (fail500 ? fail(500) : good());
+    http = installHttp(s.routes); srv = s;
+    render(<Harness />);
+    expect(await screen.findByText("Não foi possível calcular a prévia.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Mover parcela" })).toBeDisabled();
+    fail500 = false;
+    await userEvent.setup().click(screen.getByRole("button", { name: "Tentar de novo" }));
+    await waitFor(() => expect(screen.queryByText("Não foi possível calcular a prévia.")).toBeNull());
+    await waitFor(() => expect(within(screen.getByRole("combobox", { name: "Para a fatura" })).getAllByRole("option").length).toBeGreaterThan(1));
+  });
+});
+
+describe("MoveInstallmentDialog: lote (A2)", () => {
+  const ROW2 = { ...ROW, id: 12, description: "Geladeira", installment_info: [{ ...ROW.installment_info[0], installment_number: 4 }] };
+  it("move todas as parcelas escolhidas, UM aviso e o Desfazer devolve as duas", async () => {
+    const s = server();
+    await open({ srv: s, rows: [ROW, ROW2] });
+    await pick("2026-12");
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "Mover parcela" }));
+    await waitFor(() => expect(s.state.moves).toHaveLength(2));
+    expect(await screen.findByText("2 parcelas movidas para dezembro")).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "desfazer-aviso" }));
+    await waitFor(() => expect(s.state.moves).toHaveLength(4));
+    expect(s.state.moves.slice(2).map((m) => m.target_month)).toEqual([11, 11]);
+  });
+
+  it("falha na 2ª: 'Não foi possível mover a parcela.', janela aberta e Desfazer da 1ª", async () => {
+    const s = server();
+    let n = 0;
+    const patch = s.routes.find((r) => r.method === "PATCH"); const good = patch.reply;
+    patch.reply = (call) => (++n === 2 ? fail(500) : good(call));
+    await open({ srv: s, rows: [ROW, ROW2] });
+    await pick("2026-12");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Mover parcela" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível mover a parcela.");
+    expect(screen.getByTestId("notice")).toHaveTextContent("Parcela 3 do Notebook Dell movida para dezembro");
+  });
+});
+
