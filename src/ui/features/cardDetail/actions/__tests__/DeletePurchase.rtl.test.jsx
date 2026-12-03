@@ -64,6 +64,24 @@ describe("Excluir a compra: sem fatura paga (JN.16, N36a)", () => {
     expect(reload).not.toHaveBeenCalled();
   });
 
+  it("sem trashIds (nada foi para a lixeira) o aviso NÃO mostra o Desfazer", async () => {
+    mount({ r: routes({ history: NONE_PAID }), deleteTransactions: vi.fn(async () => ({ trashIds: [] })) });
+    await userEvent.setup().click(screen.getByRole("button", { name: "excluir" }));
+    await waitFor(() => expect(screen.getByTestId("notice")).toHaveTextContent("Compra parcelada excluída"));
+    expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull();
+  });
+
+  it("falha que traz trashIds: o aviso diz a falha, oferece o Desfazer dessas, e a tela recarrega", async () => {
+    const reload = vi.fn();
+    const { restore } = mount({ r: routes({ history: NONE_PAID }), deleteTransactions: vi.fn(async () => { throw Object.assign(new Error("boom"), { trashIds: ["t1"] }); }), reload: [reload] });
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "excluir" }));
+    await waitFor(() => expect(document.body.textContent).toContain("Não foi possível excluir todos os lançamentos"));
+    expect(reload).toHaveBeenCalledTimes(1);
+    await user.click(await screen.findByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(restore).toHaveBeenCalledWith({ trashIds: ["t1"] }));
+  });
+
   it("falha ao desfazer: o aviso vira 'Não foi possível salvar'", async () => {
     mount({ r: routes({ history: NONE_PAID }), restore: vi.fn(async () => { throw new Error("boom"); }) });
     const user = userEvent.setup();

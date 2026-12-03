@@ -10,10 +10,11 @@ export function mountLedger({ url = "", routes, props = {}, wrap = (node) => nod
   window.history.replaceState({}, "", `/cards/${PUB}/transactions`);
   const http = installHttp(ledgerRoutes(routes));
   const navigate = vi.fn();
-  const deleteTransactions = vi.fn(async ({ ids }) => ({ trashIds: ids.map((id) => `trash-${id}`) }));
-  const restore = vi.fn(async () => ({}));
   const utils = render(wrap(<CardDetailFrame cardPublicId={PUB} tab="ledger" year={null} month={null} navigate={navigate} search={Object.fromEntries(new URLSearchParams(url))} organizationId={ORG} onNewItem={vi.fn()} onNewCardRefund={vi.fn()}
-    deleteTransactions={deleteTransactions} restore={restore} {...props} />));
-  return { http, navigate, deleteTransactions, restore, ...utils };
+    {...props} />));
+  // O que foi pedido ao servidor (hook real sobre o dublê HTTP): ids excluídos e trash_ids restaurados, na ordem.
+  const deleted = () => http.calls.filter((c) => c.method === "DELETE").map((c) => Number(c.path.split("/").pop()));
+  const restored = () => http.calls.filter((c) => c.method === "POST" && /\/restore$/.test(c.path)).map((c) => c.path.split("/")[3]);
+  return { http, navigate, deleted, restored, ...utils };
 }
 export const text = (el) => el.textContent.replace(/ /g, " ");

@@ -40,16 +40,16 @@ describe("Seleção: 'N selecionados · R$ X' por moeda (D65)", () => {
 });
 
 describe("Excluir em lote com Desfazer (lixeira, BE-13)", () => {
-  it("à vista em fatura aberta: exclui direto pelo contrato injetado, avisa '2 lançamentos excluídos' e Desfazer restaura os mesmos", async () => {
+  it("à vista em fatura aberta: exclui direto pelo hook real sobre o HTTP, avisa '2 lançamentos excluídos' e Desfazer restaura os mesmos", async () => {
     ctx = mountLedger();
     await waitRows(10);
     for (const b of boxes("Drogasil").slice(0, 2)) fireEvent.click(b);
     fireEvent.click(screen.getByRole("button", { name: "Excluir 2" }));
-    await waitFor(() => expect(ctx.deleteTransactions).toHaveBeenCalledWith({ ids: [902, 903] }));
+    await waitFor(() => expect(ctx.deleted()).toEqual([902, 903]));
     const undo = await screen.findByRole("button", { name: "Desfazer" });
     expect(document.body.textContent).toContain("2 lançamentos excluídos");
     fireEvent.click(undo);
-    await waitFor(() => expect(ctx.restore).toHaveBeenCalledWith({ trashIds: ["trash-902", "trash-903"] }));
+    await waitFor(() => expect(ctx.restored()).toEqual(["trash-903", "trash-902"]));
   });
 
   it("com parcela na seleção não exclui direto: pergunta primeiro (série fora de vista) e só então exclui", async () => {
@@ -57,14 +57,14 @@ describe("Excluir em lote com Desfazer (lixeira, BE-13)", () => {
     await waitRows(10);
     fireEvent.click(box("Notebook"));
     fireEvent.click(screen.getByRole("button", { name: "Excluir 1" }));
-    expect(ctx.deleteTransactions).not.toHaveBeenCalled();
+    expect(ctx.deleted()).toEqual([]);
     const dialog = await screen.findByRole("dialog", { name: "Excluir 1 lançamento?" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Excluir 1" }));
-    await waitFor(() => expect(ctx.deleteTransactions).toHaveBeenCalledWith({ ids: [909] }));
+    await waitFor(() => expect(ctx.deleted()).toEqual([909]));
   });
 
   it("falha ao excluir: 'Não foi possível salvar', nada some e não há Desfazer", async () => {
-    ctx = mountLedger({ props: { deleteTransactions: vi.fn(async () => { throw new Error("boom"); }) } });
+    ctx = mountLedger({ routes: { extra: [{ method: "DELETE", match: /^\/transactions\/\d+$/, reply: () => ({ status: 500, data: {} }) }] } });
     await waitRows(10);
     fireEvent.click(box("iFood"));
     fireEvent.click(screen.getByRole("button", { name: "Excluir 1" }));

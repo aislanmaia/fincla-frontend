@@ -5,7 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { CardDetailFrame } from "../../cardDetail/CardDetailPage.jsx";
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { hold, installHttp, ok } from "../../cards/model/hooks/__tests__/httpDouble.js";
-import { ORG, PUB, ROWS, TODAY_DATE, filterRows, ledgerRoutes } from "./ledgerFixture.js";
+import { ORG, PUB, ROWS, TODAY_DATE, filterRows, ledgerRoutes, money, summaryOf } from "./ledgerFixture.js";
 import { mountLedger, text } from "./ledgerHarness.jsx";
 
 let ctx;
@@ -59,7 +59,7 @@ describe("Estados de carregamento (§5): as 5 situações da lista", () => {
       return page(ROWS.slice(2, 3));
     } })) };
     window.history.replaceState({}, "", `/cards/${PUB}/transactions`);
-    const props = { cardPublicId: PUB, tab: "ledger", year: null, month: null, navigate: vi.fn(), onNewItem: vi.fn(), onNewCardRefund: vi.fn(), deleteTransactions: vi.fn(), restore: vi.fn() };
+    const props = { cardPublicId: PUB, tab: "ledger", year: null, month: null, navigate: vi.fn(), onNewItem: vi.fn(), onNewCardRefund: vi.fn() };
     const view = render(<CardDetailFrame {...props} organizationId={ORG} />);
     await screen.findByTestId("ledger-skeleton");
     view.rerender(<CardDetailFrame {...props} organizationId="org-2" />);
@@ -69,6 +69,29 @@ describe("Estados de carregamento (§5): as 5 situações da lista", () => {
     await new Promise((r) => setTimeout(r, 50));
     expect(screen.getAllByTestId("ledger-row")).toHaveLength(1);
     expect(screen.queryByText("iFood")).toBeNull();
+  });
+
+  it("(4b) troca de organização com o RESUMO antigo atrasado: total e legenda são os da organização nova, nunca o número da anterior", async () => {
+    const slow = hold();
+    const old = [{ ...ROWS[0], value: money(999.99) }];
+    ctx = { http: installHttp(ledgerRoutes({
+      list: (call) => page(call.params.organization_id === ORG ? old : ROWS.slice(2, 3)),
+      summary: async (call) => {
+        if (call.params.organization_id === ORG) { await slow.reply(); return ok(summaryOf(call.params, old)); }
+        return ok(summaryOf(call.params, ROWS.slice(2, 3)));
+      },
+    })) };
+    window.history.replaceState({}, "", `/cards/${PUB}/transactions`);
+    const props = { cardPublicId: PUB, tab: "ledger", year: null, month: null, navigate: vi.fn(), onNewItem: vi.fn(), onNewCardRefund: vi.fn() };
+    const view = render(<CardDetailFrame {...props} organizationId={ORG} />);
+    await waitRows(1);
+    view.rerender(<CardDetailFrame {...props} organizationId="org-2" />);
+    await waitFor(() => expect(text(screen.getByTestId("recorte-total"))).toBe("R$ 82,97"));
+    await act(async () => { slow.release(); });
+    await new Promise((r) => setTimeout(r, 80));
+    expect(text(screen.getByTestId("recorte-total"))).toBe("R$ 82,97");
+    expect(within(screen.getByTestId("recorte-summary")).getByRole("button", { name: "Filtrar por Saúde" })).toBeTruthy();
+    expect(document.body.textContent).not.toContain("999,99");
   });
 
   it("(5) recarga depois de salvar: a lista troca no lugar, sem esqueleto", async () => {
@@ -104,7 +127,7 @@ describe("Ausência de dinheiro nunca vira zero", () => {
 describe("Contagens com milhar", () => {
   it("o cabeçalho diz '1.235 lançamentos' (nunca '1235')", async () => {
     ctx = mountLedger({ routes: { list: () => ok({ data: ROWS, pagination: { total: 1235, page: 1, limit: 30, pages: 42 } }) } });
-    await waitFor(() => expect(text(screen.getByTestId("ledger-count"))).toContain("1.235 lançamentos"));
+    await waitFor(() => expect(text(screen.getByTestId("ledger-count"))).toBe("1.235 lançamentos · R$ 1.638,25"));
     expect(text(screen.getByTestId("ledger-count"))).not.toContain("1235");
   });
 });

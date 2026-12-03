@@ -134,3 +134,19 @@ describe("Estados do resumo e da lista (§5): erro não é vazio e 'Tentar de no
     await waitFor(() => expect(screen.getAllByText("Nenhum lançamento neste recorte.")).toHaveLength(2)); // o resumo e a lista dizem o mesmo
   });
 });
+
+describe("Categoria + semana: resumo e pedido do resumo (N35, D52)", () => {
+  it("'Filtrando · 2 lançamentos' com R$ 367,36 e a categoria no pedido de /transactions/summary", async () => {
+    ctx = mountLedger();
+    fireEvent.click(await legend("Alimentação"));
+    await waitRows(4);
+    fireEvent.click(await weekBar("02–08/11"));
+    await waitRows(2);
+    const summary = within(screen.getByTestId("recorte-summary"));
+    await waitFor(() => expect(text(screen.getByTestId("recorte-summary"))).toContain("Filtrando · 2 lançamentos"));
+    expect(text(screen.getByTestId("recorte-total"))).toBe("R$ 367,36");
+    expect(summary.getByText(/^de R\$ 1\.638,25/)).toBeTruthy();
+    const asked = ctx.http.calls.filter((c) => c.path === "/transactions/summary").map((c) => c.params);
+    expect(asked.some((p) => p.category === "cat-food" && p.date_start === "2026-11-02" && p.date_end === "2026-11-08")).toBe(true);
+  });
+});

@@ -1,6 +1,47 @@
 import { refusalReason } from "../../../api/apiError";
 import { bulkCategorizeTransactions } from "../../../api/transactions";
 import { moveInstallmentToInvoice } from "../../../api/creditCards";
+import { toCents } from "../cards/model/format.js";
+import { invoiceKey, paidInvoiceEffects } from "../cards/model/moveInstallment.js";
+import { moveBefore } from "../cardDetail/actions/MoveInstallmentDialog.jsx";
+import { installmentOf, signedCents } from "./ledgerModel.js";
+
+/** Aviso quando o lote parou no meio: o que já foi para a lixeira pode voltar pelo Desfazer (texto sem SPEC: lista do Owner). */
+export const PARTIAL_DELETE_NOTICE = "Não foi possível excluir todos os lançamentos. Os já excluídos podem ser desfeitos.";
+
+/**
+ * N36a para o lote: as faturas PAGAS que mudam ao excluir estas linhas. Excluir uma parcela leva a COMPRA inteira, então cada série
+ * entra pelo inventário (`inventories[series_id]` = as linhas da série lidas do servidor, completas), uma vez só; a linha à vista entra
+ * pelo valor com sinal (estorno/receita ao contrário: excluir sobe a fatura). `null` = não dá para saber (inventário incompleto, linha sem
+ * fatura, fatura anterior ao histórico lido): quem chama pergunta SEM linhas de efeito. `[]` = nenhuma paga.
+ */
+export function selectionDeleteEffects({ rows, inventories, history, window, accountNames = {}, cardAccountId = null, currency }) {
+  if (window == null) return null;
+  const before = moveBefore({ history, byInvoice: [] });
+  const deltas = {};
+  const seen = new Set();
+  const add = (invoice, cents) => {
+    if (!invoice || invoice.year == null || invoice.month == null || cents == null) return false;
+    const key = invoiceKey(invoice);
+    if (key < window) return false;
+    if (before[key]?.status === "paid") deltas[key] = (deltas[key] ?? 0) - cents;
+    return true;
+  };
+  for (const row of rows) {
+    const part = installmentOf(row);
+    if (part) {
+      const sid = row.series_id == null ? null : String(row.series_id);
+      if (sid == null) return null;
+      if (seen.has(sid)) continue;
+      seen.add(sid);
+      const series = inventories?.[sid];
+      if (!Array.isArray(series) || series.length !== part.total_installments) return null;
+      for (const r of series) if (!add(r.invoice, toCents((installmentOf(r) ?? { amount: r.value }).amount))) return null;
+    } else if (!add(row.invoice, signedCents(row))) return null;
+  }
+  return paidInvoiceEffects({ deltas, before, accountNames, cardAccountId, currency });
+}
+
 
 /**
  * Roda uma ação por linha sem parar na primeira falha; devolve quem passou, quem falhou e a causa das recusas

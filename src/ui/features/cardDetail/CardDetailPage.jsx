@@ -20,6 +20,7 @@ import { CardActionsHost } from "./actions/CardActionsHost.jsx";
 import { useCardActions } from "./actions/useCardActions.js";
 import { afterWrite } from "../cards/model/hooks/useUndoNotice.js";
 import { useCards } from "../cards/model/hooks/useCards.js";
+import { useDeleteTransactions } from "../cards/model/hooks/useDeleteTransactions.js";
 import { useInvoiceHistory } from "../cards/model/hooks/useInvoiceHistory.js";
 import { cardTitle } from "../cards/model/cardLabels.js";
 import { localToday } from "../cards/model/format.js";
@@ -141,7 +142,7 @@ function CardExport({ card, params, onClose }) {
  * (`navigate({ to, search? })`). Carrega cartões (com os arquivados) e o histórico de faturas UMA vez para as três abas, monta o
  * `CardActionsHost` e o registro do "⋯" (`CardTabMenuContext`). Troca de aba só troca o filho: a moldura continua montada.
  */
-export function CardDetailFrame({ organizationId, transactionsRefreshToken, onTransactionsInvalidate, deleteTransactions, restore, onReconcileInvoice, onNewCardRefund, onRefund, ...props }) {
+export function CardDetailFrame({ organizationId, transactionsRefreshToken, onTransactionsInvalidate, onReconcileInvoice, onNewCardRefund, onRefund, ...props }) {
   const { navigate, cardPublicId } = props;
   // "Ver as N parcelas" (N34): o Extrato com a busca pela descrição da compra, em todas as faturas.
   const openInstallments = useCallback(({ transaction }) => navigate({ to: cardTabPath(cardPublicId, "ledger"), search: { fc_q: transaction.description } }), [navigate, cardPublicId]);
@@ -153,9 +154,11 @@ export function CardDetailFrame({ organizationId, transactionsRefreshToken, onTr
   const registerReload = useCallback((fn) => { tabReloads.current.add(fn); return () => tabReloads.current.delete(fn); }, []);
   const onTabReload = useCallback(() => { for (const fn of [...tabReloads.current]) fn(); }, []);
   const reload = useMemo(() => [history.reload, cards.reload, onTabReload], [history.reload, cards.reload, onTabReload]);
+  // Excluir/restaurar com a lixeira (BE-13): o hook real, montado uma vez para a moldura (painel da compra e lote do Extrato).
+  const trash = useDeleteTransactions({ organizationId, reload });
   return (
     <CardActionsHost organizationId={organizationId} isMobile={props.isMobile} canReconcile={Boolean(onReconcileInvoice)} reload={reload} onNewRefund={onRefund} onOpenInstallments={openInstallments}
-      deleteTransactions={deleteTransactions} restore={restore} today={today}>
+      deleteTransactions={trash.deleteTransactions} restore={trash.restore} today={today}>
       <FrameBody {...props} organizationId={organizationId} today={today} cards={cards} history={history} registerReload={registerReload} onTabReload={onTabReload}
         onReconcileInvoice={onReconcileInvoice} onNewCardRefund={onNewCardRefund} />
     </CardActionsHost>

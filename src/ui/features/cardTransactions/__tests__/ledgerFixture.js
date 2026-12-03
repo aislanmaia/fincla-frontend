@@ -81,9 +81,12 @@ export const SORTS = { date: (a, b) => b.date.localeCompare(a.date) };
  * Rotas do Extrato sobre o dublê HTTP (`installHttp`): cartão, histórico, catálogo de categorias, lista e resumo calculados das
  * linhas pelos MESMOS parâmetros que a tela manda. `list`/`summary` deixam o teste trocar a resposta (erro, atraso).
  */
-export function ledgerRoutes({ rows = ROWS, list, summary, extra = [], invoice = invoiceWire() } = {}) {
+export function ledgerRoutes({ rows = ROWS, list, summary, extra = [], invoice = invoiceWire(), trashOf = (id) => ({ trash_id: `trash-${id}`, transaction_ids: [id] }) } = {}) {
   return [
     ...extra,
+    // Lixeira (BE-13) no nível HTTP: o hook real de excluir/restaurar roda sobre estas rotas.
+    { method: "DELETE", match: /^\/transactions\/\d+$/, reply: (call) => ok(trashOf(Number(call.path.split("/").pop()))) },
+    { method: "POST", match: /^\/transactions\/trash\/[^/]+\/restore$/, reply: (call) => ok({ trash_id: call.path.split("/")[3], transaction_ids: [] }) },
     { method: "GET", match: /^\/credit-cards$/, reply: () => ok([cardWire()]) },
     { method: "GET", match: /\/invoices\/history$/, reply: () => ok(historyWire()) },
     { method: "GET", match: /\/future-commitments$/, reply: () => ok(futureWire()) },

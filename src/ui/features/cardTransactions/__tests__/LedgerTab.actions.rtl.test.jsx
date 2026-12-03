@@ -33,7 +33,7 @@ describe("Linha: painel da compra, ✎ Editar e 🗑 Excluir (pelo CardActionsHo
     ctx = mountLedger();
     await waitRows();
     fireEvent.click(within(row("iFood")).getByRole("button", { name: "Excluir iFood" }));
-    await waitFor(() => expect(ctx.deleteTransactions).toHaveBeenCalledWith({ ids: [901] }));
+    await waitFor(() => expect(ctx.deleted()).toEqual([901]));
     expect(await screen.findByText("Lançamento excluído")).toBeTruthy();
   });
 });
@@ -53,7 +53,7 @@ describe("'Ver as N parcelas' (N34)", () => {
     function Stateful() {
       const [search, setSearch] = useState({});
       return <CardDetailFrame cardPublicId={PUB} tab="ledger" year={null} month={null} organizationId={ORG} search={search} onNewItem={vi.fn()} onNewCardRefund={vi.fn()}
-        deleteTransactions={vi.fn()} restore={vi.fn()} navigate={(target) => { calls.push(target); setSearch(target.search); }} />;
+        navigate={(target) => { calls.push(target); setSearch(target.search); }} />;
     }
     render(<Stateful />);
     await waitRows();

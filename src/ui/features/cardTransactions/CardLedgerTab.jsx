@@ -9,7 +9,6 @@ import { filePrefixOf } from "../export/exportRequest.js";
 import { ExportPanel } from "../export/ExportPanel.jsx";
 import { useExportSummary } from "../export/useExportSummary.js";
 import { useCategoryTagsData } from "../tags/useCategoryTagsData.js";
-import { moveBefore } from "../cardDetail/actions/MoveInstallmentDialog.jsx";
 import { PaidEffectDialog } from "../cardDetail/actions/PaidEffectDialog.jsx";
 import { useCardActions } from "../cardDetail/actions/useCardActions.js";
 import { useCardTabMenu } from "../cardDetail/CardTabMenuContext.jsx";
@@ -20,7 +19,7 @@ import { requestKey, useKeyedResource } from "../cards/model/hooks/requestKey.js
 import { afterWrite } from "../cards/model/hooks/useUndoNotice.js";
 import { cycleWeeks, searchScope } from "../cards/model/ledger.js";
 import { ledgerMenuItems } from "../cards/model/menus.js";
-import { invoiceKey as keyOf, paidInvoiceEffects } from "../cards/model/moveInstallment.js";
+import { invoiceKey as keyOf } from "../cards/model/moveInstallment.js";
 import { deleteNoticeText } from "../cards/model/undo.js";
 import { focusInvoice } from "../cards/model/payable.js";
 import { readListPrefs, writeListPrefs } from "../transactions/listPrefs.js";
@@ -32,7 +31,7 @@ import { CardTransactionsSummary } from "./CardTransactionsSummary.jsx";
 import { CardTransactionsTable } from "./CardTransactionsTable.jsx";
 import { categoryColorResolver, ledgerScope, readLedgerSearch, weeksScope, withCategory, withWeek } from "./cardTransactionsModel.js";
 import { CategorizeDialog } from "./LedgerDialogs.jsx";
-import { categorizeRows } from "./ledgerActions.js";
+import { PARTIAL_DELETE_NOTICE, categorizeRows, selectionDeleteEffects } from "./ledgerActions.js";
 import { clearClickFilters, clickFilterCount, createFilterHistory, pushFilters, redoFilters, toggleCategory, toggleWeek, undoFilters, weekRangeLabel } from "./ledgerHistory.js";
 import { installmentOf, listSections, selectionLine, trackMoves } from "./ledgerModel.js";
 import { AssistantDrawer } from "./LedgerPanels.jsx";
@@ -249,33 +248,52 @@ export function CardLedgerTab({ card, organizationId, history, today, navigate, 
   const doDelete = async (ids, count) => {
     setDialog(null);
     actions.notices.leave("mutation-started");
+    const undoOf = (trashIds) => ({ run: async () => { await actions.restore({ trashIds }); afterWrite(organizationId, actions.reload); } });
     try {
-      if (!actions.deleteTransactions) throw new Error("deleteTransactions não foi injetado no host");
       const { trashIds } = await actions.deleteTransactions({ ids });
       setSelected([]);
       afterWrite(organizationId, actions.reload);
-      actions.notices.notify({ id: `delete:${card.id}:${ids.join(",")}`, text: deleteNoticeText({ count }), undo: { run: async () => { await actions.restore({ trashIds }); afterWrite(organizationId, actions.reload); } } });
-    } catch {
-      actions.notices.notify({ id: `delete-failed:${ids.join(",")}`, text: "Não foi possível salvar", undo: null });
+      // Sem lixeira (trashIds vazio) não há o que desfazer: o aviso não oferece o Desfazer.
+      actions.notices.notify({ id: `delete:${card.id}:${ids.join(",")}`, text: deleteNoticeText({ count }), undo: trashIds.length > 0 ? undoOf(trashIds) : null });
+    } catch (error) {
+      // Falha no meio do lote: o erro traz `.trashIds` das que já foram. O aviso mostra a falha COM o Desfazer dessas, e a lista recarrega.
+      const trashIds = Array.isArray(error?.trashIds) ? error.trashIds : [];
+      if (trashIds.length > 0) {
+        setSelected([]);
+        afterWrite(organizationId, actions.reload);
+        actions.notices.notify({ id: `delete-partial:${card.id}:${ids.join(",")}`, text: PARTIAL_DELETE_NOTICE, undo: undoOf(trashIds) });
+      } else {
+        actions.notices.notify({ id: `delete-failed:${ids.join(",")}`, text: "Não foi possível salvar", undo: null });
+      }
     }
   };
-  const paidEffects = useMemo(() => {
-    if (history.status !== "ready") return null;
-    const before = moveBefore({ history: history.invoices, byInvoice: [] });
-    const deltas = {};
-    for (const row of selectedRows) {
-      const inv = row.invoice;
-      const c = toCents(row.value);
-      if (!inv || c == null) return null;
-      deltas[keyOf(inv)] = (deltas[keyOf(inv)] ?? 0) - c;
+  const [checkingDelete, setCheckingDelete] = useState(false);
+  /** As séries das parcelas marcadas, lidas do servidor (excluir uma parcela leva a compra inteira). `null` = a leitura falhou. */
+  const loadInventories = async (target) => {
+    const series = new Map();
+    for (const r of target) if (installmentOf(r) && r.series_id != null) series.set(String(r.series_id), r);
+    try {
+      const out = {};
+      await Promise.all([...series].map(async ([sid, r]) => {
+        const response = await listTransactions({ organization_id: organizationId, credit_card_id: card.id, description: r.description, limit: 100, page: 1, sort_by: "date", sort_order: "asc" });
+        out[sid] = (response?.data ?? []).filter((x) => x.series_id != null && String(x.series_id) === sid);
+      }));
+      return out;
+    } catch { return null; }
+  };
+  const askDelete = async () => {
+    if (selectedRows.length === 0 || checkingDelete) return;
+    const target = [...selectedRows];
+    setCheckingDelete(true);
+    let effects = null;
+    if (history.status === "ready") {
+      const inventories = target.some((r) => installmentOf(r)) ? await loadInventories(target) : {};
+      const keys = (history.rows ?? []).filter((r) => r.year != null && r.month != null).map((r) => keyOf(r)).sort();
+      if (inventories) effects = selectionDeleteEffects({ rows: target, inventories, history: history.invoices, window: keys[0] ?? null, cardAccountId: card.account_id ?? null, currency });
     }
-    return paidInvoiceEffects({ deltas, before, cardAccountId: card.account_id ?? null, currency });
-  }, [selectedRows, history.status, history.invoices]);
-  const askDelete = () => {
-    if (selectedRows.length === 0) return;
-    const unknown = paidEffects == null || installmentRows.length > 0;
-    if (paidEffects?.length === 0 && !unknown) { doDelete(selectedRows.map((r) => r.id), selectedRows.length); return; }
-    setDialog({ kind: "delete", effects: paidEffects ?? [] });
+    setCheckingDelete(false);
+    if (Array.isArray(effects) && effects.length === 0) { doDelete(target.map((r) => r.id), target.length); return; }
+    setDialog({ kind: "delete", effects: effects ?? [] });
   };
   const submitCategory = async (categoryId) => {
     const target = selectedRows.filter((r) => r.type !== "refund");
