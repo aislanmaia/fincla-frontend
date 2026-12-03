@@ -2,23 +2,18 @@ import { useCallback, useEffect, useMemo } from "react";
 
 import { useCards } from "../../cards/model/hooks/useCards.js";
 import { useInvoiceHistory } from "../../cards/model/hooks/useInvoiceHistory.js";
-import { compareInvoice } from "../../cards/model/format.js";
-import { invoiceSituation } from "../../cards/model/invoiceStatus.js";
+import { focusInvoice } from "../../cards/model/payable.js";
 import { ArchiveCardDialog } from "../../cardHome/archive/ArchiveCardDialog.jsx";
 import { ArchivedCardsPanel } from "../../cardHome/archive/ArchivedCardsPanel.jsx";
 import { useCardActions } from "./useCardActions.js";
 
-const UNPAID = new Set(["open", "closed", "overdue"]);
-
 /**
- * TI.102: a fatura que o cartão ainda deve, para o aviso do arquivar. Só entram faturas com valor a pagar e sem pagamento (aberta,
- * fechada ou vencida; vazia, sem valor e paga não). A VENCIDA mais antiga vem primeiro; sem vencida, a mais recente. `null` = nenhuma.
+ * TI.102: a fatura que o cartão ainda deve, para o aviso do arquivar. A escolha é a N10 (`focusInvoice`): vencida mais antiga; senão a
+ * fechada não paga mais antiga; senão a aberta. Antes dela saem as faturas sem valor a pagar (vazia, zero, sem total): não valem aviso nem
+ * tomam o lugar de uma que tem. `null` = nenhuma.
  */
-export function pendingInvoiceOf(invoices, today) {
-  const unpaid = (invoices ?? [])
-    .filter((inv) => inv.month != null && inv.totalCents != null && inv.totalCents > 0 && UNPAID.has(invoiceSituation(inv, today).kind))
-    .sort(compareInvoice);
-  const pick = unpaid.find((inv) => invoiceSituation(inv, today).kind === "overdue") ?? unpaid[unpaid.length - 1];
+export function pendingInvoiceOf(invoices) {
+  const pick = focusInvoice((invoices ?? []).filter((inv) => inv.month != null && inv.totalCents != null && inv.totalCents > 0));
   return pick ? { month: pick.month, totalCents: pick.totalCents } : null;
 }
 
@@ -29,7 +24,7 @@ export function pendingInvoiceOf(invoices, today) {
 export function ArchiveSurface({ card }) {
   const { organizationId, isMobile, today, cardArchive, close } = useCardActions();
   const history = useInvoiceHistory({ organizationId, card, months: 24, today });
-  const pendingInvoice = useMemo(() => (history.status === "ready" ? pendingInvoiceOf(history.invoices, today) : null), [history.status, history.invoices, today]);
+  const pendingInvoice = useMemo(() => (history.status === "ready" ? pendingInvoiceOf(history.invoices) : null), [history.status, history.invoices]);
   const loadCounts = useCallback(() => cardArchive.loadCounts(card).then((result) => result.counts), [cardArchive.loadCounts, card]); // eslint-disable-line react-hooks/exhaustive-deps
   const onConfirm = useCallback(() => cardArchive.archive(card), [cardArchive.archive, card]); // eslint-disable-line react-hooks/exhaustive-deps
   return <ArchiveCardDialog card={card} loadCounts={loadCounts} pendingInvoice={pendingInvoice} isMobile={isMobile} onConfirm={onConfirm} onClose={close} />;

@@ -21,6 +21,7 @@ const TODAY = "2026-11-27";
 const row = (month, extra = {}) => ({ year: 2026, month, month_name: "x", total_amount: money(500), status: "open", is_overdue: false, items_count: 3, invoice_id: 100 + month, closing_date: `2026-${String(month).padStart(2, "0")}-30`, due_date: `2026-${String(month + 1).padStart(2, "0")}-07`, ...extra });
 const PAID = row(9, { status: "paid", paid_date: "2026-10-30" });
 const OVERDUE = row(10, { is_overdue: true, days_overdue: 20, total_amount: money(900) });
+const CLOSED = row(11, { status: "closed", closing_date: "2026-11-20", due_date: "2026-12-07", total_amount: money(1165.18) });
 const OPEN = row(11, { total_amount: money(1165.18) });
 const history = (rows) => ({ match: /\/credit-cards\/5\/invoices\/history$/, reply: () => ok({ monthly_data: rows }) });
 const counts = { method: "GET", match: /\/credit-cards\/5\/counts$/, reply: () => ok({ invoices_count: 14, purchases_count: 212 }) };
@@ -55,6 +56,12 @@ describe("pendingInvoiceOf (TI.102)", () => {
     const overdue = inv({ ...OVERDUE }); const open = inv({ ...OPEN }); const paid = inv({ ...PAID });
     expect(pendingInvoiceOf([paid, open, overdue], TODAY)).toEqual({ month: 10, totalCents: 90000 });
     expect(pendingInvoiceOf([paid, open], TODAY)).toEqual({ month: 11, totalCents: 116518 });
+    // N10: fechada + aberta ao mesmo tempo → a FECHADA (a aberta é a mais recente, mas não é a que vence primeiro).
+    const closed = inv({ ...CLOSED }); const dec = inv({ ...row(12, { total_amount: money(300) }), closing_date: "2026-12-20", due_date: "2027-01-07" });
+    expect(pendingInvoiceOf([paid, dec, closed], TODAY)).toEqual({ month: 11, totalCents: 116518 });
+    expect(pendingInvoiceOf([paid, closed, dec, inv({ ...OVERDUE })], TODAY)).toEqual({ month: 10, totalCents: 90000 });
+    // fatura vazia ou sem valor não toma o lugar da que tem valor
+    expect(pendingInvoiceOf([inv({ ...CLOSED, total_amount: money(0), items_count: 0 }), dec], TODAY)).toEqual({ month: 12, totalCents: 30000 });
     expect(pendingInvoiceOf([paid, inv({ ...OPEN, items_count: 0, total_amount: money(0) })], TODAY)).toBeNull();
     expect(pendingInvoiceOf([], TODAY)).toBeNull();
     expect(pendingInvoiceOf(null, TODAY)).toBeNull();
@@ -81,6 +88,13 @@ describe("openArchiveCard (TI.101, TI.102)", () => {
     await userEvent.setup().click(screen.getByRole("button", { name: "abrir-arquivar" }));
     await screen.findByText("14 faturas");
     expect(screen.queryByText(/ainda não está paga/)).toBeNull();
+  });
+
+  it("fechada + aberta ao mesmo tempo: o aviso nomeia a FECHADA (gabarito TI.102: novembro, R$ 1.165,18)", async () => {
+    mount([counts, history([PAID, { ...row(12, { total_amount: money(300) }), closing_date: "2026-12-20", due_date: "2027-01-07" }, CLOSED])]);
+    await userEvent.setup().click(screen.getByRole("button", { name: "abrir-arquivar" }));
+    expect(await screen.findByText("A fatura de novembro (R$ 1.165,18) ainda não está paga. Ela continua contando no saldo da conta que paga o cartão.")).toBeInTheDocument();
+    expect(screen.queryByText(/dezembro/)).toBeNull();
   });
 
   it("histórico falhou: sem aviso inventado e o botão continua", async () => {
