@@ -47,6 +47,16 @@ describe("telas largas: o mesmo conjunto de blocos, só rearrumado (largura não
   });
 });
 
+describe("casca da tela", () => {
+  it("o recuo das laterais, do topo e da base é do shell (mainScrollStyle): a tela não soma um segundo recuo", async () => {
+    http = installHttp(massRoutes());
+    mount();
+    await screen.findByLabelText(/A pagar até/);
+    const style = screen.getByTestId("card-home-page").style;
+    expect(style.padding === "" || style.padding === "0px").toBe(true);
+  });
+});
+
 describe("dinheiro: duas moedas, nulos e limite", () => {
   const usd = { ...travel, currency: "USD", credit_limit: money(1000, "USD"), used_limit: money(100, "USD") };
 
