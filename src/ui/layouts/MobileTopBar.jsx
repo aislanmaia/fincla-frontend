@@ -77,7 +77,7 @@ export function MobileTopBar({ config, scrollEl, menuActions = null, selection =
       <>
         <button type="button" onClick={stop(selection.onCancel)} style={{ ...textButton, justifySelf: "start" }}>Cancelar</button>
         <b style={{ ...G, fontSize: 17, fontWeight: 600, color: T.ink }}>{selection.count === 1 ? "1 selecionado" : `${selection.count} selecionados`}</b>
-        <button type="button" onClick={stop(selection.onDone)} style={{ ...textButton, justifySelf: "end", fontWeight: 600 }}>Concluir</button>
+        <button type="button" onClick={stop(selection.onDone)} style={{ ...textButton, justifySelf: "end", fontWeight: 700 }}>Concluir</button>
       </>
     );
   } else if (config.kind === "inner" && config.back) {

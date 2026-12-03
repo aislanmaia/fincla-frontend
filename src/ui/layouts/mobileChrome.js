@@ -29,7 +29,8 @@ export function useMobileSelection(selection) {
   const latest = useRef(selection);
   latest.current = selection;
   const count = selection?.count ?? 0;
-  const active = Boolean(selection) && count > 0;
+  // `allowEmpty` (Cartões): o modo já vale com 0 marcados (EC.17); sem ele, só com algo marcado (Transações).
+  const active = Boolean(selection) && (count > 0 || Boolean(selection.allowEmpty));
   useEffect(() => {
     if (!setSelection) return undefined;
     if (!active) { setSelection(null); return undefined; }

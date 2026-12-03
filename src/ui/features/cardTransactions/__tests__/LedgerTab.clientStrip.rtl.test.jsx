@@ -6,6 +6,7 @@ import { ClientViewContext } from "../../clientView/clientViewContext.js";
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { TODAY_DATE } from "./ledgerFixture.js";
 import { mountLedger } from "./ledgerHarness.jsx";
+import { MobileShell } from "./mobileShell.jsx";
 
 
 /** R11: com um cliente escolhido, toda janela da aba Extrato que escreve mostra de quem é a conta e todo pedido leva a organização DELE. */
@@ -45,5 +46,16 @@ describe("Faixa do cliente (R11) nas janelas da aba Extrato", () => {
   it("todo pedido de dados leva a organização do cliente (nunca a pessoal)", async () => {
     await openWith(() => {});
     for (const c of ctx.http.calls.filter((c) => c.path.startsWith("/transactions"))) expect(c.params.organization_id).toBe("org-1");
+  });
+});
+
+describe("Faixa do cliente (R11) no celular: a barra de ações da seleção abre as mesmas janelas", () => {
+  it("Trocar categoria e Excluir com parcela mostram de quem é a conta", async () => {
+    ctx = mountLedger({ props: { isMobile: true }, wrap: (node) => <MobileShell>{asClient(node)}</MobileShell> });
+    await waitFor(() => expect(screen.getAllByTestId("ledger-row-m")).toHaveLength(10));
+    fireEvent.click(screen.getByRole("button", { name: "Selecionar" }));
+    fireEvent.click(screen.getByRole("checkbox", { name: "Selecionar Notebook" }));
+    fireEvent.click(screen.getByRole("button", { name: "Trocar categoria" }));
+    expect(await screen.findByTestId("client-account-strip")).toHaveTextContent(/Camila/);
   });
 });

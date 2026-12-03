@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { getTransactionsSummary, listTransactions } from "../../../api/transactions";
+import { ChoiceChip } from "../../components/ChoiceChip.jsx";
+import { FilterChip } from "../../components/FilterChip.jsx";
 import { Btn } from "../../components/primitives.jsx";
-import { RADIUS, SPACE, T } from "../../tokens.js";
+import { useHasMobileChrome, useMobileSelection } from "../../layouts/mobileChrome.js";
+import { CONTROL_H, RADIUS, SPACE, T, TOUCH_TARGET } from "../../tokens.js";
 import { TYPE } from "../../typography.js";
 import { cardExportName } from "../export/invoiceExport.js";
 import { filePrefixOf } from "../export/exportRequest.js";
@@ -22,22 +25,29 @@ import { ledgerMenuItems } from "../cards/model/menus.js";
 import { invoiceKey as keyOf } from "../cards/model/moveInstallment.js";
 import { deleteNoticeText } from "../cards/model/undo.js";
 import { focusInvoice } from "../cards/model/payable.js";
-import { readListPrefs, writeListPrefs } from "../transactions/listPrefs.js";
+import { STORAGE_KEY as LIST_PREFS_KEY, readListPrefs, writeListPrefs } from "../transactions/listPrefs.js";
 import { assistantFailureMessage, assistantFromApi } from "./assistantModel.js";
 import { BulkActions } from "./BulkActions.jsx";
 import { CardOutflowsChart } from "./CardOutflowsChart.jsx";
-import { LedgerFilterBar, KIND_LABELS } from "./CardTimeScopePanel.jsx";
+import { LedgerFilterBar, KIND_LABELS, RadioMenu } from "./CardTimeScopePanel.jsx";
+import { LedgerChip, LedgerFiltersSheet, LedgerMobileList, LedgerSearchField, LedgerSelectingBar, LedgerSummaryRow, LedgerSummarySheet } from "./LedgerMobileBars.jsx";
 import { CardTransactionsSummary } from "./CardTransactionsSummary.jsx";
 import { CardTransactionsTable } from "./CardTransactionsTable.jsx";
 import { categoryColorResolver, summaryLegendRows, ledgerScope, readLedgerSearch, weeksScope, withCategory, withWeek } from "./cardTransactionsModel.js";
 import { CategorizeDialog } from "./LedgerDialogs.jsx";
 import { PARTIAL_DELETE_NOTICE, categorizeRows, selectionDeleteEffects, serverRefusal } from "./ledgerActions.js";
 import { clearClickFilters, clickFilterCount, createFilterHistory, pushFilters, redoFilters, toggleCategory, toggleWeek, undoFilters, weekRangeLabel } from "./ledgerHistory.js";
-import { installmentOf, listSections, selectionLine, trackMoves } from "./ledgerModel.js";
+import { filterNoticeText, filtersChipLabel, installmentOf, listSections, selectionLine, trackMoves } from "./ledgerModel.js";
 import { AssistantDrawer } from "./LedgerPanels.jsx";
 import { ListDisplayPanel, SORT_OPTIONS } from "./ListDisplayPanel.jsx";
 import { extratoWeekBars, parcelsCents } from "./outflowsModel.js";
 import { useLedgerAssistant } from "./useLedgerAssistant.js";
+
+// Sem escolha de AGRUPAMENTO guardada o celular agrupa por dia, como a prancha (EC.08). Escolher só a densidade grava só a densidade
+// (a tela Transações lê o mesmo registro; `grouped` ausente = o padrão dela).
+const storedPrefsRecord = () => { try { return typeof localStorage === "undefined" ? null : JSON.parse(localStorage.getItem(LIST_PREFS_KEY) ?? "null"); } catch { return null; } };
+const hasStoredListPrefs = () => storedPrefsRecord()?.grouped !== undefined;
+const writeDensityOnly = (density) => { try { localStorage.setItem(LIST_PREFS_KEY, JSON.stringify({ ...(storedPrefsRecord() ?? {}), density })); } catch { /* sem armazenamento: vale só nesta tela */ } };
 
 const PAGE_SIZE = 30;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -85,7 +95,7 @@ function useEntry(search) {
  * faturas, "Exibição", lista com o grupo de parcelas e seleção com ações em lote. Escreve só pelo `CardActionsHost` (painel da
  * compra, mover, excluir) e por `deleteTransactions`/`restore` injetados nele. Toda leitura leva a organização do cartão em foco.
  */
-export function CardLedgerTab({ card, organizationId, history, today, navigate, cardPublicId, archived, onNewItem, registerReload, search: urlSearch, isMobile = false }) {
+export function CardLedgerTab({ card, organizationId, history, today, navigate, cardPublicId, archived, onNewItem, registerReload, search: urlSearch, isMobile = false, onSelectingChange: props_onSelectingChange }) {
   const actions = useCardActions();
   const entry = useEntry(urlSearch);
   const currency = card.currency;
@@ -104,11 +114,14 @@ export function CardLedgerTab({ card, organizationId, history, today, navigate, 
   const [kind, setKind] = useState(entry.kind);
   const [filterHistory, setFilterHistory] = useState(() => createFilterHistory({ categoryId: entry.categoryId, week: entry.week, last: entry.categoryId ? "category" : entry.week ? "week" : null }));
   const filters = filterHistory.present;
-  const [prefs, setPrefs] = useState(readListPrefs);
+  const [prefs, setPrefs] = useState(() => { const stored = readListPrefs(); return isMobile && !hasStoredListPrefs() ? { ...stored, grouped: true } : stored; });
   const [sort, setSort] = useState("date:desc");
   const [displayOpen, setDisplayOpen] = useState(false);
   const [collapsed, setCollapsed] = useState(() => new Set());
   const [selected, setSelected] = useState([]);
+  const [selecting, setSelecting] = useState(false); // celular: o modo Selecionar (EC.06)
+  const [sheet, setSheet] = useState(null); // celular: "summary" | "filters" | "invoice"
+  const invoiceChipRef = useRef(null);
   const [dialog, setDialog] = useState(null);
   const searchRef = useRef(null);
   const tableRef = useRef(null);
@@ -204,10 +217,11 @@ export function CardLedgerTab({ card, organizationId, history, today, navigate, 
     const chosenName = filters.categoryId ? categoryById(filters.categoryId)?.label ?? null : null;
     const legend = summaryLegendRows({ universe, sourceBy, chosenName, faded: Boolean(filters.categoryId && options), colorOf, format: fmt });
     const rec = pRecorte ? sumRecorte.data : sumAll.data;
-    const count = rec?.total_transactions ?? 0;
+    const known = rec?.total_transactions;
+    const count = known ?? 0;
     const header = pRecorte
-      ? { label: filters.categoryId ? `Filtrando · ${plural(count, "lançamento", "lançamentos")}` : `Semana ${weekLabel} · ${plural(count, "lançamento", "lançamentos")}`, value: totalText(rec), of: `de ${totalText(sumAll.data)}`, count }
-      : { label: "Total movimentado no recorte", value: totalText(sumAll.data), count };
+      ? { label: filters.categoryId ? `Filtrando · ${plural(count, "lançamento", "lançamentos")}` : `Semana ${weekLabel} · ${plural(count, "lançamento", "lançamentos")}`, value: totalText(rec), of: `de ${totalText(sumAll.data)}`, count: known ?? null }
+      : { label: "Total movimentado no recorte", value: totalText(sumAll.data), count: known ?? null };
     return { header, rows: legend };
   }, [summaryStatus, legendSource.data, sumAll.data, sumRecorte.data, filters, options, pRecorte, categories]);
 
@@ -327,14 +341,53 @@ export function CardLedgerTab({ card, organizationId, history, today, navigate, 
   const onMenuItem = useCallback((item) => {
     switch (item.id) {
       case "new-purchase": onNewItem?.(cardPublicId); break;
-      case "select": focusFirstBox(); break;
+      case "select": if (isMobile) setSelecting(true); else focusFirstBox(); break;
       case "export-entries": setDialog({ kind: "export" }); break;
       case "display": setDisplayOpen(true); break;
       case "assistant": setDialog({ kind: "assistant" }); break;
       default: break;
     }
-  }, [onNewItem, cardPublicId]);
+  }, [onNewItem, cardPublicId, isMobile]);
   useCardTabMenu("ledger", { sections, onSelect: onMenuItem });
+
+  // ---- celular: Selecionar (EC.17, EC.20), folhas e aviso pós-toque (EC.16)
+  const exitSelecting = () => { setSelecting(false); setSelected([]); };
+  const shellDrawsSelection = useHasMobileChrome() && isMobile;
+  const canMove = installmentRows.length > 0;
+  useMobileSelection(shellDrawsSelection && selecting ? {
+    count: selected.length,
+    allowEmpty: true,
+    onCancel: exitSelecting,
+    onDone: exitSelecting,
+    // As mesmas 4 ações do computador (EX.28), cada uma é a mesma função: diálogo de categoria, mover do host, exportar e excluir com a lixeira.
+    actions: [
+      { key: "categorize", size: "xl", label: "Trocar categoria", disabled: selected.length === 0, onRun: () => setDialog({ kind: "categorize" }) },
+      { key: "move", size: "xl", label: "Mover para outra fatura", disabled: !canMove, onRun: () => { if (canMove) actions.openMoveInstallment({ card, rows: installmentRows }); } },
+      { key: "export", size: "xl", label: "Exportar", disabled: selected.length === 0, onRun: () => setDialog({ kind: "export-selection", ids: selected }) },
+      { key: "delete", size: "xl", label: selected.length > 0 ? `Excluir ${selected.length}` : "Excluir", disabled: selected.length === 0, danger: true, onRun: askDelete },
+    ],
+  } : null);
+  // EC.17: o modo seleção esconde o segmentado das abas (quem desenha é a moldura do cartão).
+  const onSelectingChange = props_onSelectingChange;
+  useEffect(() => { onSelectingChange?.(isMobile && selecting); return () => onSelectingChange?.(false); }, [onSelectingChange, isMobile, selecting]);
+  const afterTapFilter = (text, id) => {
+    setSheet(null);
+    actions.notices.notify({ id: `${id}:${Date.now()}`, text, undo: { run: async () => { setFilterHistory(undoFilters); } } });
+  };
+  const onSheetCategory = (row) => {
+    const c = categoryByName(row.name);
+    if (!c) return;
+    const next = toggleCategory(filters, c.id);
+    step(next);
+    if (next.categoryId) afterTapFilter(filterNoticeText({ category: c.label }), "ledger-filter-category"); else setSheet(null);
+  };
+  const onSheetWeek = (bar) => {
+    const next = toggleWeek(filters, { from: bar.start, to: bar.end });
+    step(next);
+    if (next.week) afterTapFilter(filterNoticeText({ weekLabel: weekRangeLabel(bar.start, bar.end) }), "ledger-filter-week"); else setSheet(null);
+  };
+  const recorteSummaryData = summaryStatus === "ready" ? (pRecorte ? sumRecorte.data : sumAll.data) : null;
+  const clearCount = clickFilterCount(filters) + (kind ? 1 : 0);
 
   // ---- lista
   const grouped = prefs.grouped && sortOption.field === "date";
@@ -350,6 +403,48 @@ export function CardLedgerTab({ card, organizationId, history, today, navigate, 
   const listStatus = !ready ? (history.status === "ready" ? "ready" : history.status === "error" ? "error" : "loading") : list.status;
   const openRow = (row) => actions.openPurchase({ card, transaction: row });
   const showInvoiceNote = searching && !restricted;
+
+  const dialogs = (
+    <>
+      {dialog?.kind === "categorize" ? <CategorizeDialog rows={selectedRows} categories={categories} onSubmit={submitCategory} onClose={() => setDialog(null)} /> : null}
+      {dialog?.kind === "delete" ? <PaidEffectDialog title={`Excluir ${plural(selectedRows.length, "lançamento", "lançamentos")}?`} confirmLabel={`Excluir ${selectedRows.length}`} effects={dialog.effects} isMobile={isMobile} onConfirm={() => doDelete(selectedRows.map((r) => r.id), selectedRows.length)} onClose={() => setDialog(null)} /> : null}
+      {dialog?.kind === "export" ? <ExportPanel title={`${name} · Lançamentos`} filePrefix={filePrefixOf("cartao", name)} filtersText={[`Cartão: ${cardTitle(card)}`, invoiceLabel, ...filtersText]} filterParams={exportParams} count={total} summary={exportSummary.data} summaryError={exportSummary.error} onClose={() => setDialog(null)} /> : null}
+      {dialog?.kind === "export-selection" ? <ExportPanel title={`${name} · Lançamentos`} filePrefix={filePrefixOf("cartao", name)} filtersText={[]} filterParams={{ organization_id: organizationId }} selection={{ ids: dialog.ids, count: dialog.ids.length, summary: selectionSummary.data, error: selectionSummary.error }} onClose={() => setDialog(null)} /> : null}
+      {dialog?.kind === "assistant" ? <AssistantDrawer insights={insights} loading={!assistant.current} error={assistant.current && assistant.error ? assistantFailureMessage(assistant.error) : null} onRetry={assistant.retry}
+        categoryLabelOf={(id) => categoryById(id)?.label} onApply={applySuggestion} onClose={() => setDialog(null)} isMobile={isMobile}
+        onSelect={(ids) => { setSelected(rows.filter((r) => ids.includes(r.id)).map((r) => r.id)); setDialog(null); }} onCategorize={(ids) => { setSelected(ids); setDialog({ kind: "categorize" }); }} /> : null}
+    </>
+  );
+  if (isMobile) {
+    return (
+      <div data-testid="card-ledger-tab" style={{ ...column, gap: SPACE[8] }}>
+        {selecting ? (shellDrawsSelection ? null : <LedgerSelectingBar onCancel={exitSelecting} />) : (
+          <>
+            <LedgerSearchField value={text} onChange={setText} inputRef={searchRef} />
+            <LedgerSummaryRow summary={recorteSummaryData} onOpen={() => setSheet("summary")} />
+            <div role="group" aria-label="Filtros do extrato" style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: SPACE[8] }}>
+              <LedgerChip forwardedRef={invoiceChipRef} label={`${invoiceLabel} ▾`} haspopup="menu" expanded={sheet === "invoice"} onClick={() => setSheet(sheet === "invoice" ? null : "invoice")} />
+              <LedgerChip label={filtersChipLabel(clearCount)} haspopup="dialog" onClick={() => setSheet("filters")} />
+              {chips.map((c) => <FilterChip key={c.id} isMobile label={c.label} swatchColor={c.id === "category" ? c.color ?? null : undefined} onRemove={c.onRemove} />)}
+              <span data-testid="select-chip-slot" style={{ marginLeft: "auto", marginRight: -(TOUCH_TARGET - CONTROL_H.xs) / 2 }}><ChoiceChip label="Selecionar" onClick={() => setSelecting(true)} /></span>
+            </div>
+          </>
+        )}
+        {sheet === "invoice" ? <RadioMenu anchorRef={invoiceChipRef} label="Fatura" value={selectedInvoice ? keyOf(selectedInvoice) : null} options={history.invoices.map((i) => ({ id: i.key, label: `${monthName(i.month)} ${i.year}`, invoice: i }))}
+          onPick={(o) => { pickInvoice(o.invoice); setSheet(null); invoiceChipRef.current?.focus(); }} onClose={() => { setSheet(null); invoiceChipRef.current?.focus(); }} /> : null}
+        <LedgerMobileList status={listStatus} retry={list.retry} rows={rows} total={total} cardCurrency={currency} sections={sectionsOfList} collapsedKeys={collapsed}
+          selecting={selecting} selected={selected} onToggleRow={toggleRow} movedByRow={moved} showInvoice={showInvoiceNote} openId={openId} highlightId={highlightId} onOpen={openRow} onEdit={openRow} onDelete={(row) => actions.openDeletePurchase({ card, transaction: row })}
+          hasMore={hasMore} loadingMore={loadingMore} onMore={loadMore} />
+        {sheet === "summary" ? <LedgerSummarySheet status={summaryStatus} retry={summaryRetry} recorte={showInvoiceNote ? "Todas as faturas" : [invoiceLabel, ...filtersText].join(" · ")} total={summaryView.header?.value} count={summaryView.header?.count ?? null}
+          rows={summaryView.rows} weeks={weeksModel} weeksStatus={weeksStatus} withCategory={Boolean(filters.categoryId)} onRetryWeeks={() => { sumWeeks.retry(); sumWeeksCat.retry(); }} onToggleCategory={onSheetCategory} onPickWeek={onSheetWeek} onClose={() => setSheet(null)} /> : null}
+        {sheet === "filters" ? <LedgerFiltersSheet kind={kind} kinds={Object.entries(KIND_LABELS).map(([id, label]) => ({ id, label }))} clearCount={clearCount} onKind={(k) => { setKind(k); setSheet(null); }} onClear={() => { onClear(); setSheet(null); }} onClose={() => setSheet(null)} /> : null}
+        <ListDisplayPanel isMobile sort={sort} density={prefs.density} grouped={grouped} canGroup={sortOption.field === "date"} open={displayOpen} onOpenChange={setDisplayOpen}
+          onSort={setSort} onDensity={(density) => { setPrefs({ ...prefs, density }); writeDensityOnly(density); }} onGroup={(g) => { const next = { ...prefs, grouped: g }; setPrefs(next); writeListPrefs(next); }}
+          onCollapseAll={() => setCollapsed(new Set(dayKeys))} onExpandAll={() => setCollapsed(new Set())} />
+        {dialogs}
+      </div>
+    );
+  }
 
   return (
     <div data-testid="card-ledger-tab" style={column}>
@@ -380,13 +475,7 @@ export function CardLedgerTab({ card, organizationId, history, today, navigate, 
           movedByRow={moved} showInvoice={showInvoiceNote} openId={openId} highlightId={highlightId} onOpen={openRow} onEdit={openRow} onDelete={(row) => actions.openDeletePurchase({ card, transaction: row })}
           hasMore={hasMore} loadingMore={loadingMore} onMore={loadMore} />
       </div>
-      {dialog?.kind === "categorize" ? <CategorizeDialog rows={selectedRows} categories={categories} onSubmit={submitCategory} onClose={() => setDialog(null)} /> : null}
-      {dialog?.kind === "delete" ? <PaidEffectDialog title={`Excluir ${plural(selectedRows.length, "lançamento", "lançamentos")}?`} confirmLabel={`Excluir ${selectedRows.length}`} effects={dialog.effects} isMobile={isMobile} onConfirm={() => doDelete(selectedRows.map((r) => r.id), selectedRows.length)} onClose={() => setDialog(null)} /> : null}
-      {dialog?.kind === "export" ? <ExportPanel title={`${name} · Lançamentos`} filePrefix={filePrefixOf("cartao", name)} filtersText={[`Cartão: ${cardTitle(card)}`, invoiceLabel, ...filtersText]} filterParams={exportParams} count={total} summary={exportSummary.data} summaryError={exportSummary.error} onClose={() => setDialog(null)} /> : null}
-      {dialog?.kind === "export-selection" ? <ExportPanel title={`${name} · Lançamentos`} filePrefix={filePrefixOf("cartao", name)} filtersText={[]} filterParams={{ organization_id: organizationId }} selection={{ ids: dialog.ids, count: dialog.ids.length, summary: selectionSummary.data, error: selectionSummary.error }} onClose={() => setDialog(null)} /> : null}
-      {dialog?.kind === "assistant" ? <AssistantDrawer insights={insights} loading={!assistant.current} error={assistant.current && assistant.error ? assistantFailureMessage(assistant.error) : null} onRetry={assistant.retry}
-        categoryLabelOf={(id) => categoryById(id)?.label} onApply={applySuggestion} onClose={() => setDialog(null)} isMobile={isMobile}
-        onSelect={(ids) => { setSelected(rows.filter((r) => ids.includes(r.id)).map((r) => r.id)); setDialog(null); }} onCategorize={(ids) => { setSelected(ids); setDialog({ kind: "categorize" }); }} /> : null}
+      {dialogs}
     </div>
   );
 }

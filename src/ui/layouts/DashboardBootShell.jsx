@@ -41,7 +41,7 @@ export function DashboardBootShell({ isMobile }) {
           {isMobile ? null : <Sidebar page="dashboard" onNav={noop} user={null} />}
           <div style={{ flex: 1, display: "flex", flexDirection: "column", overflow: "hidden", ...bandOverlap(viewingClient && isMobile) }}>
             {isMobile ? <MobileTopBar config={mobileTopConfig("/")} scrollEl={null} /> : <Topbar onNew={noop} onNav={noop} page="dashboard" user={null} newDisabled={viewingClient} />}
-            <div className="fincla-scroll" style={mainScrollStyle({ selfScrolling: false, ledger: false, fillsHeight: false, isMobile, mobileTop: isMobile ? "large" : null })}>
+            <div className="fincla-scroll" style={mainScrollStyle({ selfScrolling: false, fillsHeight: false, isMobile, mobileTop: isMobile ? "large" : null })}>
               {/* O lugar do "Primeiros passos" da última visita (mesma altura guardada que o app reserva): a página não desce quando o app assume. */}
               {viewingClient ? null : <FirstStepsSlot organizationId={readStoredActiveOrg()} activeSegment="dashboard" onboardingData={null} dismissed={false} probe={{ loaded: false }} />}
               <DashboardPage

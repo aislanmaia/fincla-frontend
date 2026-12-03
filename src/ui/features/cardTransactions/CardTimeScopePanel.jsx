@@ -16,7 +16,7 @@ const squareBtn = { ...TYPE.button, width: CONTROL_H.xs, height: CONTROL_H.xs, p
 const option = { ...TYPE.rowText, display: "block", width: "100%", minHeight: CONTROL_H.lg, padding: `0 ${SPACE[10]}px`, border: "none", borderRadius: RADIUS.option, textAlign: "left", cursor: "pointer", background: "transparent", color: T.ink };
 
 /** Menu de escolha única preso a um botão (a fatura, o tipo): `role=menuitemradio`, Esc fecha e devolve o foco. */
-function RadioMenu({ anchorRef, label, options, value, onPick, onClose }) {
+export function RadioMenu({ anchorRef, label, options, value, onPick, onClose }) {
   const id = useId();
   return (
     <AnchoredMenu anchorRef={anchorRef} id={id} onClose={onClose} width={230} aria-label={label} style={{ borderRadius: RADIUS.panel, padding: SPACE[6] }}>
