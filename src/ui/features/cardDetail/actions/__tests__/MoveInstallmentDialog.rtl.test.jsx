@@ -25,8 +25,9 @@ function server() {
     state,
     routes: [
       { match: /\/invoices\/history$/, reply: () => ok({ card_id: 12, card_name: "Principal", monthly_data: [
-        historyRow(10, "paid", 1164.3, { paid_date: "2026-11-07", paid_account_id: "acc-1", reconciled: true, due_date: "2026-11-07" }),
-        historyRow(11, "open", state.nov, { due_date: "2026-12-07" }),
+        ...(state.midPaid
+          ? [historyRow(10, "open", 1164.3, { due_date: "2026-11-07" }), historyRow(11, "paid", state.nov, { paid_date: "2026-12-07", paid_account_id: "acc-1", due_date: "2026-12-07" })]
+          : [historyRow(10, "paid", 1164.3, { paid_date: "2026-11-07", paid_account_id: "acc-1", reconciled: true, due_date: "2026-11-07" }), historyRow(11, "open", state.nov, { due_date: "2026-12-07" })]),
       ] }) },
       { match: /future-commitments$/, reply: () => ok({
         monthly_breakdown: [],
@@ -57,9 +58,9 @@ let http;
 beforeEach(() => clearRequestMemory());
 afterEach(() => { cleanup(); http?.uninstall(); });
 
-function Harness({ isMobile = false, onClose = () => {}, rows = [ROW], card = CARD, reload = [] }) {
+function Harness({ isMobile = false, onClose = () => {}, rows = [ROW], card = CARD, reload = [], reloadAccounts = [] }) {
   const notices = useUndoNotice();
-  const move = useMoveInstallment({ organizationId: "o1", card, notices, reload });
+  const move = useMoveInstallment({ organizationId: "o1", card, notices, reload, reloadAccounts });
   return <>
     <MoveInstallmentDialog card={card} rows={rows} organizationId="o1" isMobile={isMobile} today={TODAY} move={move} onClose={onClose} />
     <output data-testid="notice">{notices.notice?.text ?? ""}</output>
@@ -162,6 +163,47 @@ describe("MoveInstallmentDialog: fatura paga (N36a)", () => {
     expect(screen.getByText("A fatura de outubro (paga) passa a somar R$ 674,40.")).toBeInTheDocument();
     expect(screen.getByText(/O saldo da conta .*muda \+R\$ 489,90 desde 07\/11\./)).toBeInTheDocument();
     expect(screen.getByText("A fatura de outubro foi conferida com a do banco e deixa de bater.")).toBeInTheDocument();
+  });
+});
+
+describe("MoveInstallmentDialog: saldo das contas (BE-7)", () => {
+  const paidRow = { ...ROW, invoice: { year: 2026, month: 10 }, installment_info: [{ ...ROW.installment_info[0], installment_number: 2 }] };
+  const go = async () => { const user = userEvent.setup(); await user.click(screen.getByRole("button", { name: "Mover parcela" })); await waitFor(() => expect(screen.getByTestId("notice").textContent).not.toBe("")); return user; };
+
+  it("mover DE fatura paga recarrega o saldo das contas, e o Desfazer também", async () => {
+    const reloadAccounts = vi.fn();
+    await open({ rows: [paidRow], reloadAccounts: [reloadAccounts] });
+    await pick("2026-11");
+    const user = await go();
+    expect(reloadAccounts).toHaveBeenCalledTimes(1);
+    await user.click(screen.getByRole("button", { name: "desfazer-aviso" }));
+    await waitFor(() => expect(reloadAccounts).toHaveBeenCalledTimes(2));
+  });
+
+  it("mover PARA fatura paga também recarrega o saldo das contas", async () => {
+    const reloadAccounts = vi.fn();
+    await open({ reloadAccounts: [reloadAccounts] });
+    await pick("2026-10");
+    await go();
+    expect(reloadAccounts).toHaveBeenCalledTimes(1);
+  });
+
+  it("'Esta e as próximas' com uma paga no MEIO (origem e destino abertos) conta como fatura paga", async () => {
+    const reloadAccounts = vi.fn();
+    const srv = server(); srv.state.midPaid = true;
+    await open({ srv, rows: [{ ...paidRow }], reloadAccounts: [reloadAccounts] });
+    await userEvent.setup().click(screen.getByRole("radio", { name: /Esta e as próximas/ }));
+    await pick("2026-12");
+    await go();
+    expect(reloadAccounts).toHaveBeenCalledTimes(1);
+  });
+
+  it("entre faturas não pagas o saldo das contas não é recarregado", async () => {
+    const reloadAccounts = vi.fn();
+    await open({ reloadAccounts: [reloadAccounts] });
+    await pick("2026-12");
+    await go();
+    expect(reloadAccounts).not.toHaveBeenCalled();
   });
 });
 

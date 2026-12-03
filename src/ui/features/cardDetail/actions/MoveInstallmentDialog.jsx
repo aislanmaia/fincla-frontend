@@ -115,11 +115,17 @@ export function MoveInstallmentDialog({ card, rows = [], organizationId, isMobil
   }, [first, commitments.byInvoice]);
   const followingText = targetInvoice && lastInvoice && first?.invoice ? followingDescription({ lastInvoice, origin: first.invoice, target: targetInvoice }) : "Esta e as seguintes andam juntas.";
 
+  // BE-7: com fatura paga em QUALQUER ponta (origem, uma do meio em "esta e as próximas" ou o destino) o saldo da conta que pagou muda.
+  // `preview.effects` traz uma entrada por fatura paga afetada (N36a); o destino é a única que não é "origem".
+  const targetKey = targetInvoice ? invoiceKey(targetInvoice) : null;
+  const targetPaid = targetKey != null && before[targetKey]?.status === "paid";
+  const originPaid = (preview?.effects ?? []).some((effect) => effect.key !== targetKey);
+
   const submit = async () => {
     setBusy(true); setProblem(null);
     for (const row of movable) {
       const rowPart = installmentOf(row);
-      const result = await move.move({ transactionId: row.id, n: rowPart.installment_number, purchase: row.description, origin: row.invoice, target: targetInvoice, scope, count: movable.length });
+      const result = await move.move({ transactionId: row.id, n: rowPart.installment_number, purchase: row.description, origin: row.invoice, target: targetInvoice, scope, count: movable.length, originPaid, targetPaid });
       if (!result.ok) { setBusy(false); setProblem(result.message ?? null); return; }
     }
     setBusy(false);

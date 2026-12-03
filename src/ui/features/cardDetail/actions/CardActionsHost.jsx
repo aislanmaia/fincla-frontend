@@ -97,7 +97,7 @@ function MarkPaidSurface({ card, invoice }) {
 
 function MoveSurface({ card, rows, scope }) {
   const ctx = useCardActions();
-  const move = useMoveInstallment({ organizationId: ctx.organizationId, card, notices: ctx.notices, reload: ctx.reload });
+  const move = useMoveInstallment({ organizationId: ctx.organizationId, card, notices: ctx.notices, reload: ctx.reload, reloadAccounts: ctx.reloadAccounts });
   return <MoveInstallmentDialog card={card} rows={rows} scope={scope} organizationId={ctx.organizationId} isMobile={ctx.isMobile} today={ctx.today} move={move} onClose={ctx.close} />;
 }
 
@@ -136,6 +136,7 @@ function Surface({ active }) {
  * - `isMobile`: celular usa folha (`BottomSheet native`); computador usa gaveta/janela.
  * - `canReconcile`: papel + plano (`canConferir`); sem ele `openReconcile` não abre.
  * - `reload`: funções que recarregam os blocos afetados por uma escrita (fatura, histórico, "A pagar até"…).
+ * - `reloadAccounts`: recarrega o bloco de saldo/contas; mover e Desfazer o chamam quando há fatura paga em qualquer ponta (BE-7).
  * - `onNewRefund({ card, transaction })`: abre o formulário de estorno pré-configurado (de FE-F07/App).
  * - `onOpenInstallments({ card, transaction })`: "Ver as N parcelas" (Extrato com a busca pela descrição, N34).
  * - `onReconcileFile({ card, invoice, file })`: entrega o arquivo de "Conferir fatura" ao fluxo de conciliação existente.
@@ -143,7 +144,7 @@ function Surface({ active }) {
  *   até o `useDeleteTransactions` (P-F2) existir; sem eles "Excluir a compra" avisa "Não foi possível salvar" e não apaga nada.
  * - `today`: data local `YYYY-MM-DD` (nunca `toISOString()`).
  */
-export function CardActionsHost({ organizationId, isMobile = false, canReconcile = false, reload = [], onNewRefund, onOpenInstallments, onReconcileFile, deleteTransactions, restore, today, children }) {
+export function CardActionsHost({ organizationId, isMobile = false, canReconcile = false, reload = [], reloadAccounts = [], onNewRefund, onOpenInstallments, onReconcileFile, deleteTransactions, restore, today, children }) {
   const notices = useUndoNotice();
   const [active, setActive] = useState(null);
   const { leave } = notices;
@@ -157,14 +158,14 @@ export function CardActionsHost({ organizationId, isMobile = false, canReconcile
   const close = useCallback(() => setActive(null), []);
 
   const value = useMemo(() => ({
-    active, notices, organizationId, isMobile, canReconcile, reload, onNewRefund, onOpenInstallments, onReconcileFile, deleteTransactions, restore, today, close,
+    active, notices, organizationId, isMobile, canReconcile, reload, reloadAccounts, onNewRefund, onOpenInstallments, onReconcileFile, deleteTransactions, restore, today, close,
     openPurchase: (args = {}) => open(ACTION_KINDS.purchase, args, [args.card, args.transaction]),
     openMarkPaid: (args = {}) => open(ACTION_KINDS.markPaid, args, [args.card, args.invoice]),
     openMoveInstallment: (args = {}) => open(ACTION_KINDS.move, args, [args.card, args.rows?.length ? args.rows : null]),
     openDeletePurchase: (args = {}) => open(ACTION_KINDS.delete, args, [args.card, args.transaction]),
     openRefund: (args = {}) => { if (need(args.card, args.transaction)) { leave("flow-opened"); setActive(null); onNewRefund?.(args); } },
     openReconcile: (args = {}) => { if (canReconcile) open(ACTION_KINDS.reconcile, args, [args.card]); },
-  }), [active, notices, organizationId, isMobile, canReconcile, reload, onNewRefund, onOpenInstallments, onReconcileFile, deleteTransactions, restore, today, close, open, leave]);
+  }), [active, notices, organizationId, isMobile, canReconcile, reload, reloadAccounts, onNewRefund, onOpenInstallments, onReconcileFile, deleteTransactions, restore, today, close, open, leave]);
 
   return <CardActionsContext.Provider value={value}>{children}<Surface active={active} /></CardActionsContext.Provider>;
 }
