@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
 
 import { smallTouchTargets } from "../../../../test/touchTargets.js";
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
@@ -100,6 +100,24 @@ describe("EC.10: deslizar, e as mesmas ações sem gesto (teclado)", () => {
     expect(await screen.findByText("Lançamento excluído")).toBeTruthy();
     fireEvent.click(edit);
     expect(await screen.findByRole("dialog")).toBeTruthy();
+  });
+});
+
+describe("EC.10: o foco de teclado revela as ações da linha; Esc recolhe", () => {
+  it("foco por teclado na linha mostra 'Editar' e 'Excluir'; Esc fecha", async () => {
+    ctx = mount();
+    await waitRows();
+    const swipe = row("iFood").closest("[data-testid='swipe-row']");
+    expect(swipe.getAttribute("data-open")).toBe("false");
+    // O jsdom não decide `:focus-visible`: o teste fixa a resposta do navegador (teclado = true), como o teste do SwipeRow.
+    const realMatches = Element.prototype.matches;
+    Element.prototype.matches = function matches(selector) { return selector === ":focus-visible" ? true : realMatches.call(this, selector); };
+    try {
+      act(() => within(swipe).getByRole("button", { name: "Abrir iFood" }).focus());
+      expect(swipe.getAttribute("data-open")).toBe("true");
+      fireEvent.keyDown(swipe, { key: "Escape" });
+      expect(swipe.getAttribute("data-open")).toBe("false");
+    } finally { Element.prototype.matches = realMatches; }
   });
 });
 
@@ -242,6 +260,14 @@ describe("MN.02 no celular", () => {
     expect(items).toEqual(expect.arrayContaining(["Lançar compra", "Selecionar lançamentos", "Exportar lançamentos", "Exibição", "Assistente"]));
     fireEvent.click(screen.getByRole("menuitem", { name: "Selecionar lançamentos" }));
     expect(screen.getAllByRole("checkbox").length).toBe(10);
+  });
+
+  it("'Assistente' do '⋯' abre a folha do Assistente sobre o recorte", async () => {
+    ctx = mount();
+    await waitRows();
+    fireEvent.click(await screen.findByRole("button", { name: /Mais ações/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Assistente" }));
+    expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 
   it("'Exibição' abre a folha com Ordenar por · Densidade · Agrupamento; a escolha vale na hora", async () => {
