@@ -42,7 +42,7 @@ describe("Extrato (computador): o gabarito de novembro", () => {
     const card = await screen.findByTestId("weeks-card");
     const bars = await within(card).findAllByTestId("week-bar");
     expect(bars.map((b) => b.getAttribute("aria-label"))).toEqual([
-      "Semana 31/10–01/11: R$ 0,00", "Semana 02–08/11: R$ 467,36", "Semana 09–15/11: R$ 201,06", "Semana 16–22/11: R$ 133,94", "Semana 23–29/11: R$ 71,82", "Semana 30/11: R$ 0,00",
+      "Semana 30/10–01/11: R$ 0,00", "Semana 02–08/11: R$ 467,36", "Semana 09–15/11: R$ 201,06", "Semana 16–22/11: R$ 133,94", "Semana 23–29/11: R$ 71,82",
     ]);
     expect(text(card)).toContain("Barras sólidas, previsto em tom claro · as parcelas (R$ 764,07) não entram numa semana; ficam no grupo da lista");
     expect(text(bars[4])).toContain("em curso");

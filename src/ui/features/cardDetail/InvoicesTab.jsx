@@ -45,12 +45,15 @@ const row = (flex) => ({ display: "flex", flexWrap: "wrap", gap: SPACE[16], alig
 const grow = (basis, factor = 1) => ({ flex: `${factor} 1 ${basis}px`, minWidth: 0 });
 const linkBtn = { ...TYPE.link, color: T.blue, background: "none", border: "none", padding: 0, cursor: "pointer", textAlign: "left" };
 
-/** O ciclo da fatura quando o servidor não mandou `spending_pace`: do dia seguinte ao fechamento anterior até o fechamento. */
+/**
+ * O ciclo da fatura quando o servidor não mandou `spending_pace`: do dia do fechamento anterior até o dia ANTES deste fechamento
+ * (a compra feita no dia do fechamento vai para a fatura seguinte; é o ciclo que a API desenha).
+ */
 export function cycleOf(card, { year, month }) {
   const { closingDate } = invoiceDates(card, { year, month });
   const prev = addMonths({ year, month }, -1);
   const { closingDate: prevClosing } = invoiceDates(card, prev);
-  return closingDate && prevClosing ? { start: addDays(prevClosing, 1), end: closingDate } : null;
+  return closingDate && prevClosing ? { start: prevClosing, end: addDays(closingDate, -1) } : null;
 }
 
 /** FA.40: orçamentos só das categorias DESTA fatura que têm orçamento mensal ativo. */
