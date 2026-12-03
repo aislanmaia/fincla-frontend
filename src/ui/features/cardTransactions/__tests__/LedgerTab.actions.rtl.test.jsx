@@ -1,10 +1,12 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { useState } from "react";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
-import { ok } from "../../cards/model/hooks/__tests__/httpDouble.js";
-import { TODAY_DATE } from "./ledgerFixture.js";
+import { CardDetailFrame } from "../../cardDetail/CardDetailPage.jsx";
+import { installHttp, ok } from "../../cards/model/hooks/__tests__/httpDouble.js";
+import { ORG, PUB, TODAY_DATE, ledgerRoutes } from "./ledgerFixture.js";
 import { mountLedger, text } from "./ledgerHarness.jsx";
 
 let ctx;
@@ -33,6 +35,36 @@ describe("Linha: painel da compra, ✎ Editar e 🗑 Excluir (pelo CardActionsHo
     fireEvent.click(within(row("iFood")).getByRole("button", { name: "Excluir iFood" }));
     await waitFor(() => expect(ctx.deleteTransactions).toHaveBeenCalledWith({ ids: [901] }));
     expect(await screen.findByText("Lançamento excluído")).toBeTruthy();
+  });
+});
+
+describe("'Ver as N parcelas' (N34)", () => {
+  it("do painel da compra, navega para o Extrato com a busca pela descrição (todas as faturas)", async () => {
+    ctx = mountLedger();
+    await waitRows();
+    fireEvent.click(within(row("Notebook")).getByRole("button", { name: "Abrir Notebook" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ver as 10 parcelas" }));
+    expect(ctx.navigate).toHaveBeenCalledWith({ to: `/cards/${PUB}/transactions`, search: { fc_q: "Notebook" } });
+  });
+
+  it("a busca que chega pela URL com a aba já aberta preenche a caixa e refaz a lista sem a fatura", async () => {
+    const calls = [];
+    ctx = { http: installHttp(ledgerRoutes()) };
+    function Stateful() {
+      const [search, setSearch] = useState({});
+      return <CardDetailFrame cardPublicId={PUB} tab="ledger" year={null} month={null} organizationId={ORG} search={search} onNewItem={vi.fn()} onNewCardRefund={vi.fn()}
+        deleteTransactions={vi.fn()} restore={vi.fn()} navigate={(target) => { calls.push(target); setSearch(target.search); }} />;
+    }
+    render(<Stateful />);
+    await waitRows();
+    fireEvent.click(within(row("Notebook")).getByRole("button", { name: "Abrir Notebook" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Ver as 10 parcelas" }));
+    await waitFor(() => expect(screen.getByRole("searchbox", { name: "Buscar por descrição" }).value).toBe("Notebook"));
+    await waitFor(() => expect(screen.getAllByTestId("ledger-row")).toHaveLength(1));
+    const last = ctx.http.calls.filter((c) => c.path === "/transactions").at(-1).params;
+    expect(last.description).toBe("Notebook");
+    expect(last.invoice_id).toBeUndefined();
+    expect(calls).toHaveLength(1);
   });
 });
 

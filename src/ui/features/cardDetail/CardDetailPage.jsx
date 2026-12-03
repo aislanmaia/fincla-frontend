@@ -1,5 +1,5 @@
 import { useCallback, useMemo, useRef, useState } from "react";
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 
 import { cancelScheduledCycleChange, updateCreditCard } from "../../../api/creditCards";
 import { SPACE, T } from "../../tokens.js";
@@ -15,6 +15,7 @@ import { filePrefixOf } from "../export/exportRequest.js";
 import { useExportSummary } from "../export/useExportSummary.js";
 import { CommitmentsTab } from "../cardCommitments/CommitmentsTab.jsx";
 import { CardLedgerTab } from "../cardTransactions/CardLedgerTab.jsx";
+import { readLedgerSearch } from "../cardTransactions/cardTransactionsModel.js";
 import { CardActionsHost } from "./actions/CardActionsHost.jsx";
 import { useCardActions } from "./actions/useCardActions.js";
 import { afterWrite } from "../cards/model/hooks/useUndoNotice.js";
@@ -46,7 +47,7 @@ export function entryInvoice(invoices) {
 const column = { display: "flex", flexDirection: "column", gap: SPACE[16], minWidth: 0 };
 
 function FrameBody(props) {
-  const { cardPublicId, tab, year, month, navigate, isMobile = false, organizationId, onNewItem, onNewCardRefund, onReconcileInvoice, today, cards, history, registerReload, onTabReload } = props;
+  const { cardPublicId, tab, year, month, navigate, search, isMobile = false, organizationId, onNewItem, onNewCardRefund, onReconcileInvoice, today, cards, history, registerReload, onTabReload } = props;
   const actions = useCardActions();
   const cardArchive = actions.cardArchive;
   const menuHost = useCardTabMenuHost();
@@ -93,7 +94,7 @@ function FrameBody(props) {
   const Tab = TABS[tab];
   const shared = {
     card, cards: cards.cards, cardPublicId, organizationId, history, today, year, month, navigate, isMobile, archived, canReconcile,
-    onNewItem, onNewCardRefund, onReconcileInvoice, registerReload, settings, onTabReload,
+    onNewItem, onNewCardRefund, onReconcileInvoice, registerReload, settings, onTabReload, search,
     onOpenCommitments: () => navigate({ to: cardTabPath(cardPublicId, "commitments") }),
   };
   return (
@@ -103,7 +104,7 @@ function FrameBody(props) {
         <CardDetailHeader card={card} archived={archived} currentInvoice={open ? { year: open.year, month: open.month } : null} tab={tab} menu={menuHost.menu}
           settings={settings} isMobile={isMobile} onOpenSettings={() => setDialog("settings")} onSeeRule={() => setDialog("edit")} />
         <CardTabs tab={tab} onSelect={goTab} />
-        {Tab ? <Tab {...shared} /> : null}
+        {Tab ? <Tab key={tab === "ledger" ? `ledger:${JSON.stringify(readLedgerSearch(search))}` : tab} {...shared} /> : null}
       </div>
       {dialog === "edit" || dialog === "limit" ? (
         <EditCardDialog key={`${organizationId}:${card.id}`} card={card} organizationId={organizationId} isMobile={isMobile} focusField={dialog === "limit" ? "limit" : undefined}
@@ -141,6 +142,9 @@ function CardExport({ card, params, onClose }) {
  * `CardActionsHost` e o registro do "⋯" (`CardTabMenuContext`). Troca de aba só troca o filho: a moldura continua montada.
  */
 export function CardDetailFrame({ organizationId, transactionsRefreshToken, onTransactionsInvalidate, deleteTransactions, restore, onReconcileInvoice, onNewCardRefund, onRefund, ...props }) {
+  const { navigate, cardPublicId } = props;
+  // "Ver as N parcelas" (N34): o Extrato com a busca pela descrição da compra, em todas as faturas.
+  const openInstallments = useCallback(({ transaction }) => navigate({ to: cardTabPath(cardPublicId, "ledger"), search: { fc_q: transaction.description } }), [navigate, cardPublicId]);
   const today = localToday();
   const cards = useCards({ organizationId, includeArchived: true });
   const found = (cards.cards ?? []).find((c) => c.public_id === props.cardPublicId) ?? null;
@@ -150,7 +154,7 @@ export function CardDetailFrame({ organizationId, transactionsRefreshToken, onTr
   const onTabReload = useCallback(() => { for (const fn of [...tabReloads.current]) fn(); }, []);
   const reload = useMemo(() => [history.reload, cards.reload, onTabReload], [history.reload, cards.reload, onTabReload]);
   return (
-    <CardActionsHost organizationId={organizationId} isMobile={props.isMobile} canReconcile={Boolean(onReconcileInvoice)} reload={reload} onNewRefund={onRefund}
+    <CardActionsHost organizationId={organizationId} isMobile={props.isMobile} canReconcile={Boolean(onReconcileInvoice)} reload={reload} onNewRefund={onRefund} onOpenInstallments={openInstallments}
       deleteTransactions={deleteTransactions} restore={restore} today={today}>
       <FrameBody {...props} organizationId={organizationId} today={today} cards={cards} history={history} registerReload={registerReload} onTabReload={onTabReload}
         onReconcileInvoice={onReconcileInvoice} onNewCardRefund={onNewCardRefund} />
@@ -162,11 +166,12 @@ export function CardDetailFrame({ organizationId, transactionsRefreshToken, onTr
 export function CardDetailPage({ tab, ...props }) {
   const params = useParams({ strict: false });
   const navigate = useNavigate();
+  const search = useSearch({ strict: false });
   const year = params.year ? Number(params.year) : null;
   const month = params.month ? Number(params.month) : null;
   return (
     <div data-testid="card-detail-page" data-tab={tab} style={{ color: T.ink }}>
-      <CardDetailFrame {...props} tab={tab} cardPublicId={params.cardId} year={year} month={month} navigate={navigate} />
+      <CardDetailFrame {...props} tab={tab} cardPublicId={params.cardId} year={year} month={month} navigate={navigate} search={search} />
     </div>
   );
 }

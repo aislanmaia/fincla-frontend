@@ -74,10 +74,10 @@ const totalText = (summary) => {
 
 const plural = (n, one, many) => `${n.toLocaleString("pt-BR")} ${n === 1 ? one : many}`; // 1.235 (milhar com ponto)
 
-/** Lê a URL de entrada uma vez: a prop `search` (roteador) ou o endereço do navegador. */
+/** Lê a URL de entrada uma vez: a prop `search` que o roteador entrega à moldura (nunca o endereço do navegador). */
 function useEntry(search) {
   const ref = useRef(null);
-  if (ref.current === null) ref.current = readLedgerSearch(search ?? (typeof window === "undefined" ? "" : window.location.search));
+  if (ref.current === null) ref.current = readLedgerSearch(search ?? {});
   return ref.current;
 }
 
