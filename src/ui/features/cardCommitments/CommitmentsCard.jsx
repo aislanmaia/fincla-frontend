@@ -213,6 +213,8 @@ function ElevatedTipButton() {
   );
 }
 
+/** The row title wraps (never cut with an ellipsis); the value on the right never shrinks. */
+const WRAP = { whiteSpace: "normal" };
 const plainValue = { ...TYPE.rowText, color: T.inkLight, whiteSpace: "nowrap" };
 
 /**
@@ -229,14 +231,14 @@ export function MobileSummaryGroup({ currency, recurring, future, card, openInst
   const headline = relief ? reliefHeadline(relief) : null;
   const hasItems = recurringReady && recurring.items.length > 0;
   const rows = [];
-  if (hasItems) rows.push(<ListRow key="subs" name="Você gasta em assinaturas" meta={`${fmtCents(yearlyCents, currency)} por ano`} value={`${fmtCents(monthlyCents, currency)}/mês`} chevron onPress={onSubscriptions} />);
+  if (hasItems) rows.push(<ListRow key="subs" name={<span style={WRAP}>Você gasta em assinaturas</span>} meta={`${fmtCents(yearlyCents, currency)} por ano`} value={`${fmtCents(monthlyCents, currency)}/mês`} chevron onPress={onSubscriptions} />);
   const ratioValue = recurring.status === "error" || !ratio ? "—" : ratio.noLimit
     ? <button type="button" onClick={onInformLimit} style={{ ...TYPE.link, minHeight: TOUCH_TARGET, padding: 0, color: T.blue, background: "none", border: "none", cursor: "pointer" }}>Informar limite</button>
     : ratio.elevated
       ? <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[4] }}><span style={{ ...TYPE.verdict, padding: BADGE_PAD, borderRadius: RADIUS.pill, background: T.amberLight, color: T.amberInk, whiteSpace: "nowrap" }}>{`${ratio.text} · Elevado`}</span><ElevatedTipButton /></span>
       : <span style={plainValue}>{ratio.text}</span>;
-  rows.push(<ListRow key="ratio" name="Comprometimento mensal" meta={ratio && !ratio.noLimit ? `${fmtCents(openInstallmentsCents + monthlyCents, currency)} do limite de ${fmtCents(limitCents, currency)}` : ratio?.noLimit ? ratio.text : null} value={ratioValue} />);
-  if (headline) rows.push(<ListRow key="relief" name="Quando alivia" meta={headline.detail} value={headline.valueLabel} chevron onPress={onInstallments} />);
+  rows.push(<ListRow key="ratio" name={<span style={WRAP}>Comprometimento mensal</span>} meta={ratio && !ratio.noLimit ? `${fmtCents(openInstallmentsCents + monthlyCents, currency)} do limite de ${fmtCents(limitCents, currency)}` : ratio?.noLimit ? ratio.text : null} value={ratioValue} />);
+  if (headline) rows.push(<ListRow key="relief" name={<span style={WRAP}>Quando alivia</span>} meta={headline.detail} value={headline.valueLabel} chevron onPress={onInstallments} />);
   return <RowGroup title="Resumo">{rows}</RowGroup>;
 }
 

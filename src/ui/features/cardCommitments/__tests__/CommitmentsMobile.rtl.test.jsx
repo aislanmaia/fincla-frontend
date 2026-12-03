@@ -4,7 +4,8 @@ import { cleanup, fireEvent, screen, within } from "@testing-library/react";
 
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { smallTouchTargets } from "../../../../test/touchTargets.js";
-import { ALERTS, ITEMS, TODAY_DATE, ok, recurringWire, routesFor } from "./commitmentsFixture.js";
+import { ALERTS, ITEMS, TODAY_DATE, byInvoiceWire, cardWire, futureWire, ok, recurringWire, routesFor } from "./commitmentsFixture.js";
+import { labelledBars } from "../CommitmentsByInvoiceChart.jsx";
 import { centsOf, mountMobile, text } from "./mobileMount.jsx";
 
 let view;
@@ -170,9 +171,70 @@ describe("Compromissos no celular, filtro Tudo (CC.01–CC.50)", () => {
   it("sem dado de assinaturas, o comprometimento mostra '—' e nunca 0 (erro ≠ vazio)", async () => {
     mount({ routes: { recurring: () => ({ status: 500, data: {} }) } });
     await screen.findByText("Parcelas neste cartão · 2");
-    expect(screen.queryByRole("region", { name: "Resumo" })).not.toBeNull();
+    const summary = screen.getByRole("region", { name: "Resumo" });
+    const ratio = [...summary.querySelectorAll("[data-row]")].find((r) => text(r).startsWith("Comprometimento mensal"));
+    expect(text(ratio)).toContain("—");
+    expect(text(ratio)).not.toMatch(/0,0%|0%/);
     expect(document.body.textContent).not.toContain("R$ 0,00");
     expect(await screen.findAllByText("Não foi possível carregar as assinaturas.")).toHaveLength(1);
+  });
+});
+
+describe("Revisão r1: quebra, rótulos vizinhos, moeda", () => {
+  it("a meta do aviso quebra de linha (sem nowrap) e o selo fica fora da área do texto; nada de dinheiro cortado", async () => {
+    mount();
+    const group = await screen.findByRole("region", { name: "Merece atenção · 5" });
+    const meta = within(group).getByText(/última R\$ 29,90 em ago/);
+    expect(meta.style.whiteSpace).not.toBe("nowrap");
+    expect(meta.style.textOverflow).not.toBe("ellipsis");
+    const pill = within(group).getByText("Parou de cobrar?");
+    expect(meta.contains(pill)).toBe(false);
+    expect(meta.closest("[data-row]").firstElementChild.contains(pill)).toBe(false);
+    const subs = await screen.findByRole("region", { name: "Assinaturas neste cartão · 5" });
+    for (const el of within(subs).getAllByText(/^(todo mês|anual) · /)) expect(el.style.whiteSpace).not.toBe("nowrap");
+  });
+
+  it("os títulos do Resumo quebram a linha (não são cortados) e o valor da direita não encolhe", async () => {
+    mount();
+    const title = await screen.findByText("Você gasta em assinaturas");
+    expect(title.style.whiteSpace).toBe("normal");
+    expect(screen.getByText("Comprometimento mensal").style.whiteSpace).toBe("normal");
+    expect(within(screen.getByRole("region", { name: "Resumo" })).getByText("R$ 238,10/mês").style.whiteSpace).toBe("nowrap");
+  });
+
+  it("rótulos de mês: o da atual fica, e nunca duas colunas vizinhas têm rótulo (a seguinte não cola)", async () => {
+    mount();
+    const chart = await screen.findByTestId("commitments-chart");
+    const labels = within(chart).getAllByTestId("bar-month").map((el) => el.textContent);
+    expect(labels[5]).toBe("nov");
+    expect(labels[6]).toBe("");
+    for (let i = 1; i < labels.length; i += 1) expect(Boolean(labels[i]) && Boolean(labels[i - 1])).toBe(false);
+    expect(labels[0]).toBe("jun");
+  });
+
+  it("labelledBars: atual e seguinte lado a lado → só a atual; o próximo a cada 3", () => {
+    const bars = Array.from({ length: 12 }, () => ({}));
+    expect([...labelledBars(bars, 5)].sort((a, b) => a - b)).toEqual([0, 3, 5, 9]);
+    expect([...labelledBars(bars, 0)].sort((a, b) => a - b)).toEqual([0, 3, 6, 9]);
+    expect([...labelledBars(bars, 3)].sort((a, b) => a - b)).toEqual([0, 3, 6, 9]);
+  });
+
+  it("cartão em dólar: US$ no topo, no resumo, na lista, nas parcelas e no gráfico; nunca R$", async () => {
+    const usd = (m) => ({ ...m, currency: "USD" });
+    const by = byInvoiceWire().map((e) => ({ ...e, installments_amount: usd(e.installments_amount), recurring_posted_amount: usd(e.recurring_posted_amount), posted_amount: usd(e.posted_amount), expected_monthly_amount: usd(e.expected_monthly_amount), expected_annual_amount: usd(e.expected_annual_amount), expected_recurring_amount: usd(e.expected_recurring_amount), projected_total: usd(e.projected_total) }));
+    mount({ routes: { cards: [cardWire({ currency: "USD" })], future: futureWire({ by_invoice: by }) } });
+    expect(text(await screen.findByTestId("forecast-total"))).toBe("US$ 1.201,17");
+    const summary = await screen.findByRole("region", { name: "Resumo" });
+    expect(text(summary)).toContain("US$ 238,10/mês");
+    expect(text(summary)).toContain("US$ 1.002,17 do limite de US$ 8.000,00");
+    const subs = await screen.findByRole("region", { name: "Assinaturas neste cartão · 5" });
+    expect(text(subs)).toContain("US$ 99,50");
+    const parc = await screen.findByRole("region", { name: "Parcelas neste cartão · 2" });
+    expect(text(parc)).toContain("US$ 489,90");
+    expect(text(parc)).toContain("falta US$ 3.429,30");
+    for (const bar of within(screen.getByTestId("commitments-chart")).getAllByTestId("commitment-bar")) expect(bar.getAttribute("aria-label")).toMatch(/US\$/);
+    expect(document.body.textContent).not.toContain("R$");
+    for (const el of document.body.querySelectorAll("[aria-label],[title]")) expect(`${el.getAttribute("aria-label")} ${el.getAttribute("title")}`).not.toContain("R$");
   });
 });
 void ok;

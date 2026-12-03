@@ -24,6 +24,8 @@ describe("Filtros no celular (CC.49–CC.59)", () => {
       "Fatura de julho/27termina Notebook Dell (10/10)−R$ 489,90",
       "Fatura de agosto/27termina Geladeira Brastemp Frost Free Inverse 462 litros (12/12)−R$ 274,13",
     ]);
+    for (const row of relief.querySelectorAll("[data-row]")) { expect(row.tagName).toBe("DIV"); expect(row.textContent).not.toContain("›"); }
+    expect(within(relief).queryAllByRole("button")).toHaveLength(0);
     expect(screen.queryByTestId("commitments-chart")).toBeNull();
     expect(screen.getByRole("button", { name: "Parcelas · 2" }).getAttribute("aria-pressed")).toBe("true");
   });

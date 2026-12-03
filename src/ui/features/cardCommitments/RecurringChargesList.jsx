@@ -31,7 +31,7 @@ export function RecurringChargesList({ resource, currency, otherAccountsCount, o
     <div data-testid="subscriptions-section" style={{ display: "flex", flexDirection: "column", gap: SPACE[6] }}>
       <RowGroup title={`Assinaturas neste cartão · ${items.length}`} aside={<span style={{ ...TYPE.rowMeta, color: T.inkGhost, whiteSpace: "nowrap" }}>{`${fmtCents(monthly, currency)}/mês`}</span>}>
         {items.map((item) => (
-          <ListRow key={item.key} name={item.name} meta={<span style={{ whiteSpace: "nowrap" }}>{chargeMeta(item, currency)}</span>} chevron onPress={(event) => onOpen(item, event)}
+          <ListRow key={item.key} name={item.name} meta={chargeMeta(item, currency)} chevron onPress={(event) => onOpen(item, event)}
             value={<span style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: SPACE[2] }}><span style={{ ...MONEY_SIZES.row, color: T.ink }}>{fmtCents(toCents(item.current_amount), currency)}</span><span style={{ ...TYPE.note, color: T.inkLight }}>{item.next_charge ? ddmm(item.next_charge.date) : "—"}</span></span>} />
         ))}
       </RowGroup>

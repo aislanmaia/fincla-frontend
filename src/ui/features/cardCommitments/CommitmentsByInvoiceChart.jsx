@@ -116,12 +116,28 @@ export function mobilePeriodLabels({ paid, future, period }) {
 }
 
 /**
+ * Pure (CC.43): which columns get a month label: the current one always, then the first and every 3rd; never two neighbouring columns
+ * (the one after the current only gets a label when it is not next to another one, so "dez" and "jan" never touch).
+ */
+export function labelledBars(bars, openAt) {
+  const set = new Set();
+  if (openAt >= 0) set.add(openAt);
+  bars.forEach((_, i) => {
+    if (set.has(i) || !(i === 0 || i % 3 === 0 || i === openAt + 1)) return;
+    if (set.has(i - 1) || set.has(i + 1)) return;
+    set.add(i);
+  });
+  return set;
+}
+
+/**
  * CC.38–CC.44: "Compromissos por fatura" no celular: chips de período, uma barra por fatura (cronológica), o mês só na 1ª, a cada 3, na
  * atual e na seguinte; o 1º toque numa barra mostra o total e o 2º abre aquela fatura (T128). Mesmos dados e mesma pilha do computador.
  */
 export function MobileCommitmentsChart({ bars, currency, todayYear, status, historyError, labels, onOpenPeriod, onRetryFuture, onRetryHistory, onPick }) {
   const [hot, setHot] = useState(null);
   const openAt = bars.findIndex((b) => b.label.includes("·"));
+  const labelled = labelledBars(bars, openAt);
   const first = bars[0];
   const last = bars.at(-1);
   const area = first && last ? `Compromissos por fatura de ${shortMonthYear(first)} a ${shortMonthYear(last)}` : "Compromissos por fatura";
@@ -142,7 +158,6 @@ export function MobileCommitmentsChart({ bars, currency, todayYear, status, hist
               const shown = hot === key;
               const subs = b.partial ? 0 : (b.recurringCents ?? 0);
               const current = b.label.includes("·");
-              const labelled = i === 0 || i % 3 === 0 || current || i === openAt + 1;
               const align = i < 2 ? "flex-start" : i >= bars.length - 2 ? "flex-end" : "center";
               return (
                 <button key={key} type="button" data-testid="commitment-bar" data-key={key} data-phase={b.phase} aria-label={barAriaLabel(b, todayYear, currency)}
@@ -157,7 +172,7 @@ export function MobileCommitmentsChart({ bars, currency, todayYear, status, hist
                       {(b.installmentsCents ?? 0) > 0 ? <span data-testid="bar-installments" style={{ flexGrow: b.installmentsCents, flexShrink: 1, flexBasis: 0, minHeight: 1, background: colors.installments, borderRadius: partsOf(b) === 2 ? M_BASE : RADIUS.barTopXs }} /> : null}
                     </span>
                   </span>
-                  <span style={{ ...(current ? TYPE.chartAxisActive : TYPE.chartAxis), height: 12, color: current || shown ? T.ink : T.inkLight, whiteSpace: "nowrap", overflow: "visible", width: 0, display: "flex", justifyContent: align }}>{labelled ? monthShort(b.month) : ""}</span>{/* tokens-ok: altura do rótulo do mês, 12 (CC.43) */}
+                  <span data-testid="bar-month" style={{ ...(current ? TYPE.chartAxisActive : TYPE.chartAxis), height: 12, color: current || shown ? T.ink : T.inkLight, whiteSpace: "nowrap", overflow: "visible", width: 0, display: "flex", justifyContent: align }}>{labelled.has(i) ? monthShort(b.month) : ""}</span>{/* tokens-ok: altura do rótulo do mês, 12 (CC.43) */}
                 </button>
               );
             })}

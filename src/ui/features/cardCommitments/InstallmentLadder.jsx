@@ -287,7 +287,7 @@ export function MobileInstallmentsList({ future, series, currency, onOpenPurchas
 export function MobileReliefGroup({ rows }) {
   return (
     <RowGroup title="Quando alivia">
-      {rows.map((r) => <PhoneRow key={r.key} name={r.title} meta={r.detail} chevron value={<span style={{ ...MONEY_SIZES.row, color: T.greenDeep }}>{r.valueText}</span>} />)}
+      {rows.map((r) => <PhoneRow key={r.key} name={r.title} meta={r.detail} value={<span style={{ ...MONEY_SIZES.row, color: T.greenDeep }}>{r.valueText}</span>} />)}
     </RowGroup>
   );
 }

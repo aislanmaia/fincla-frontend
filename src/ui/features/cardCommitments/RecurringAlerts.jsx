@@ -156,7 +156,7 @@ export function RecurringAlertsList({ resource, currency, onOpen }) {
     <div data-testid="attention-section">
       <RowGroup title={`Merece atenção · ${list.length}`}>
         {shown.map(({ alert, view }) => (
-          <ListRow key={alert.id} name={alert.item?.cadence === "annual" ? `${alert.name} · anual` : alert.name} meta={<span style={{ whiteSpace: "nowrap" }}>{alertDetail(alert, currency)}</span>} chevron
+          <ListRow key={alert.id} name={alert.item?.cadence === "annual" ? `${alert.name} · anual` : alert.name} meta={alertDetail(alert, currency)} chevron
             value={<span style={{ ...TYPE.verdict, ...PILL[view.tone], padding: BADGE_PAD, borderRadius: RADIUS.pill, whiteSpace: "nowrap" }}>{view.pill}</span>} onPress={(event) => onOpen(alert, event)} />
         ))}
         {!all && list.length > MAX_VISIBLE ? (
