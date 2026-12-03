@@ -15,9 +15,9 @@ const CONFIRM_WIDTH = 448; // tokens-ok: TI.101/TI.106 pedem largura 448 (pranch
 /**
  * Casco dos dois modais de confirmação do cartão (TI.101, TI.106): caixa central `T.surface` com borda `T.border`, sombra `T.drawer`,
  * véu `T.scrim`, `RADIUS.modal`, pad 24 e gap 14; no celular, folha `BottomSheet native`. Mostra a faixa do cliente (R11): ambos escrevem.
- * Esc e o véu fecham, a menos que `busy`. Também usado por `DeleteCardDialog`.
+ * Esc e o véu fecham, a menos que `busy`. `role` é "alertdialog" no excluir (confirmação destrutiva). Também usado por `DeleteCardDialog`.
  */
-export function ConfirmShell({ title, isMobile = false, busy = false, onClose, children }) {
+export function ConfirmShell({ title, role = "dialog", isMobile = false, busy = false, onClose, children }) {
   const ref = useRef(null);
   useFocusTrap(ref, !isMobile);
   useEffect(() => {
@@ -37,7 +37,7 @@ export function ConfirmShell({ title, isMobile = false, busy = false, onClose, c
   }
   return createPortal(
     <div onClick={() => { if (!busy) onClose?.(); }} style={{ position: "fixed", inset: 0, zIndex: 400, background: T.scrim, display: "flex", alignItems: "center", justifyContent: "center", padding: SPACE[16] }}>
-      <div ref={ref} role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} onClick={(event) => event.stopPropagation()}
+      <div ref={ref} role={role} aria-modal="true" aria-label={title} tabIndex={-1} onClick={(event) => event.stopPropagation()}
         style={{ background: T.surface, border: `1px solid ${T.border}`, boxShadow: T.drawer, borderRadius: RADIUS.modal, width: CONFIRM_WIDTH, maxWidth: "100%", maxHeight: "100%", overflowY: "auto", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: SPACE[14], padding: SPACE[24], outline: "none" }}>
         <h2 style={{ ...TYPE.drawerTitle, margin: 0, color: T.ink }}>{title}</h2>
         <ClientAccountStrip isMobile={false} style={{ width: "auto", margin: `0 -${SPACE[24]}px`, flexShrink: 0 }} />
@@ -89,7 +89,7 @@ const SKELETON = <span aria-hidden="true" style={{ display: "inline-block", widt
 
 /**
  * "Arquivar {cartão}?" (TI.101, TI.102, D93). `loadCounts` traz as faturas e compras reais; `pendingInvoice` ({ month, totalCents }) é a fatura
- * aberta ou vencida que o cartão ainda tem: o aviso só informa, o botão continua. `onConfirm()` faz o PATCH {archived:true} e o aviso
+ * aberta ou vencida que o cartão ainda tem, calculada pelo host da tela que abre o diálogo (não por aqui): o aviso só informa, o botão continua. `onConfirm()` faz o PATCH {archived:true} e o aviso
  * "{cartão} arquivado" com Desfazer (quem chama; `useCardArchive`, P-F2) e devolve `{ ok }`.
  */
 export function ArchiveCardDialog({ card, loadCounts, pendingInvoice = null, isMobile = false, onConfirm, onClose }) {

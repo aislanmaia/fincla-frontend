@@ -18,7 +18,7 @@ afterEach(cleanup);
 describe("DeleteCardDialog (TI.106, D95)", () => {
   it("título, o que se perde com as contagens reais e a sugestão de arquivar", async () => {
     mount();
-    expect(screen.getByRole("dialog", { name: "Excluir Travel ••1093?" })).toBeInTheDocument();
+    expect(screen.getByRole("alertdialog", { name: "Excluir Travel ••1093?" })).toBeInTheDocument();
     await screen.findByText("apaga as 14 faturas");
     expect(screen.getByTestId("delete-counts").textContent).toBe("Isto apaga as 14 faturas, com as datas de pagamento. As 212 compras continuam em Transações, mas sem cartão e sem fatura.");
     expect(screen.getByText("sem cartão e sem fatura").tagName).toBe("B");

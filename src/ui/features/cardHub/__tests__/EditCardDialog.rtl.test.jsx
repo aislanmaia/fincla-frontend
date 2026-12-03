@@ -197,10 +197,10 @@ describe("EditCardDialog — Excluir cartão (TI.106, D95)", () => {
     const dc = deleteCard();
     setup({}, { deleteCard: dc });
     await user.click(screen.getByRole("button", { name: "Excluir cartão" }));
-    expect(await screen.findByRole("dialog", { name: "Excluir Azul ••7112?" })).toBeInTheDocument();
+    expect(await screen.findByRole("alertdialog", { name: "Excluir Azul ••7112?" })).toBeInTheDocument();
     expect(await screen.findByText("apaga as 14 faturas")).toBeInTheDocument();
-    await user.click(within(screen.getByRole("dialog", { name: "Excluir Azul ••7112?" })).getByRole("button", { name: "Cancelar" }));
-    expect(screen.queryByRole("dialog", { name: "Excluir Azul ••7112?" })).toBeNull();
+    await user.click(within(screen.getByRole("alertdialog", { name: "Excluir Azul ••7112?" })).getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("alertdialog", { name: "Excluir Azul ••7112?" })).toBeNull();
     expect(screen.getByRole("dialog", { name: "Editar cartão" })).toBeInTheDocument();
     expect(dc.onDelete).not.toHaveBeenCalled();
   });
@@ -211,7 +211,7 @@ describe("EditCardDialog — Excluir cartão (TI.106, D95)", () => {
     const dc = deleteCard();
     setup({}, { deleteCard: dc, onClose });
     await user.click(screen.getByRole("button", { name: "Excluir cartão" }));
-    const dialog = await screen.findByRole("dialog", { name: "Excluir Azul ••7112?" });
+    const dialog = await screen.findByRole("alertdialog", { name: "Excluir Azul ••7112?" });
     await user.click(within(dialog).getByRole("button", { name: "Excluir cartão" }));
     await waitFor(() => expect(dc.onDelete).toHaveBeenCalledTimes(1));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
