@@ -30,6 +30,8 @@ import { InvoicesTab } from "./InvoicesTab.jsx";
 import { CardBreadcrumb } from "./CardBreadcrumb.jsx";
 import { CardDetailHeader } from "./CardDetailHeader.jsx";
 import { CardTabs } from "./CardTabs.jsx";
+import { CardSettingsSheet, MENU_WIDTH } from "../cards/ui/CardSettingsSheet.jsx";
+import { useMobileMenu, useMobileTop } from "../../layouts/mobileChrome.js";
 import { CardTabMenuContext, useCardTabMenuHost } from "./CardTabMenuContext.jsx";
 
 const TABS = { invoices: InvoicesTab, ledger: CardLedgerTab, commitments: CommitmentsTab };
@@ -46,6 +48,15 @@ export function entryInvoice(invoices) {
 }
 
 const column = { display: "flex", flexDirection: "column", gap: SPACE[16], minWidth: 0 };
+
+/** Topo nativo do celular (SH.05–SH.09): registra nome, "‹ Cartões" e o "⋯" da aba aberta; só existe no celular e some com a moldura. */
+function MobileCardChrome({ card, tab, menu, onBack, onOpenSettings }) {
+  useMobileTop({ title: cardTitle(card), swatch: card.color ?? null, menuWidth: MENU_WIDTH, back: { label: "Cartões", run: onBack } });
+  const mine = menu && menu.tab === tab ? menu : null;
+  const items = (mine?.sections ?? []).flatMap((section) => section.items.map((item) => ({ key: item.id, label: item.label, onRun: () => (item.id === "settings" ? onOpenSettings() : mine.onSelect(item)) })));
+  useMobileMenu(items);
+  return null;
+}
 
 function FrameBody(props) {
   const { cardPublicId, tab, year, month, navigate, search, isMobile = false, organizationId, onNewItem, onNewCardRefund, onReconcileInvoice, today, cards, history, registerReload, onTabReload } = props;
@@ -101,12 +112,18 @@ function FrameBody(props) {
   return (
     <CardTabMenuContext.Provider value={menuHost.api}>
       <div data-testid="card-frame" style={{ ...column, gap: SPACE[20] }}>
+        {isMobile ? <MobileCardChrome card={card} tab={tab} menu={menuHost.menu} onBack={() => navigate(cardHomeTarget(cardPublicId))} onOpenSettings={() => setDialog("settings")} /> : null}
         {isMobile ? null : <CardBreadcrumb card={card} onBack={() => navigate(cardHomeTarget(cardPublicId))} />}
         <CardDetailHeader card={card} archived={archived} currentInvoice={open ? { year: open.year, month: open.month } : null} tab={tab} menu={menuHost.menu}
           settings={settings} isMobile={isMobile} onOpenSettings={() => setDialog("settings")} onSeeRule={() => setDialog("edit")} />
-        <CardTabs tab={tab} onSelect={goTab} />
+        <CardTabs tab={tab} onSelect={goTab} isMobile={isMobile} />
         {Tab ? <Tab key={tab === "ledger" ? `ledger:${JSON.stringify(readLedgerSearch(search))}` : tab} {...shared} /> : null}
       </div>
+      {isMobile && dialog === "settings" ? (
+        <CardSettingsSheet card={card} archived={archived} isMobile onClose={() => setDialog(null)}
+          onEdit={() => setDialog("edit")} onLimit={() => setDialog("limit")} onNotes={() => setDialog("notes")} onExport={() => setDialog("export")}
+          onArchive={() => { setDialog(null); settings.onArchive(); }} onUnarchive={() => { setDialog(null); settings.onUnarchive(); }} />
+      ) : null}
       {dialog === "edit" || dialog === "limit" ? (
         <EditCardDialog key={`${organizationId}:${card.id}`} card={card} organizationId={organizationId} isMobile={isMobile} focusField={dialog === "limit" ? "limit" : undefined}
           onSave={async (payload) => { const updated = await updateCreditCard(card.id, payload); afterWrite(organizationId, [reloadCards, onTabReload]); return updated; }}

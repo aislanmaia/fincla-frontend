@@ -74,14 +74,18 @@ export function useMobileTop(top) {
   latest.current = top;
   const title = top?.title ?? null;
   const label = top?.back?.label ?? null;
+  const swatch = top?.swatch ?? null;
+  const menuWidth = top?.menuWidth ?? null;
   useEffect(() => {
     if (!setTop) return undefined;
     setTop({
       title,
       back: label ? { label, run: () => latest.current?.back?.run?.() } : null,
+      ...(swatch ? { swatch } : null),
+      ...(menuWidth ? { menuWidth } : null),
     });
     return () => setTop(null);
-  }, [setTop, title, label]);
+  }, [setTop, title, label, swatch, menuWidth]);
 }
 
 /**
@@ -105,5 +109,5 @@ export function useMobileScroller(ref) {
 /** O que o topo mostra: título e voltar da tela (se registrou) por cima dos da rota. `goTo({ to, search })` navega. */
 export function resolveMobileTop(config, top, goTo) {
   const back = top?.back ?? (config.back ? { label: config.back.label, run: () => goTo(config.back) } : null);
-  return { ...config, title: top?.title ?? config.title, back };
+  return { ...config, title: top?.title ?? config.title, back, ...(top?.swatch ? { swatch: top.swatch } : null), ...(top?.menuWidth ? { menuWidth: top.menuWidth } : null) };
 }

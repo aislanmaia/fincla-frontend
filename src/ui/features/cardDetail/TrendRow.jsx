@@ -1,4 +1,4 @@
-import { RADIUS, SIZE, SPACE, T, colorTone } from "../../tokens.js";
+import { RADIUS, SIZE, SPACE, T, TOUCH_TARGET, colorTone } from "../../tokens.js";
 import { TYPE } from "../../typography.js";
 import { addMonths, toCents } from "../cards/model/format.js";
 
@@ -51,10 +51,10 @@ function Spark({ values, color }) {
   );
 }
 
-export function TrendRow({ row, onOpen }) {
+export function TrendRow({ row, onOpen, compact = false }) {
   return (
     <button type="button" data-testid="trend-row" onClick={onOpen}
-      style={{ display: "flex", alignItems: "center", gap: SPACE[10], width: "100%", minHeight: 36, boxSizing: "border-box", padding: 0, background: "none", border: "none", borderTop: `1px solid ${T.grayLight}`, cursor: "pointer", textAlign: "left" }}>
+      style={{ display: "flex", alignItems: "center", gap: SPACE[10], width: "100%", minHeight: compact ? TOUCH_TARGET : 36, boxSizing: "border-box", padding: 0, background: "none", border: "none", borderTop: `1px solid ${T.grayLight}`, cursor: "pointer", textAlign: "left" }}>
       <span aria-hidden="true" style={{ width: SIZE.swatch, height: SIZE.swatch, borderRadius: RADIUS.swatch, background: row.color ?? T.categoryNeutral, flexShrink: 0 }} />
       <span style={{ ...TYPE.support, color: T.ink, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.name}</span>
       <Spark values={row.values} color={row.color} />

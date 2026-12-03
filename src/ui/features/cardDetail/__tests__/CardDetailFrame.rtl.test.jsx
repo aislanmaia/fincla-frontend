@@ -60,6 +60,18 @@ describe("Painel da fatura aberta: gabarito da massa (SPEC §7)", () => {
     expect(segments[0].style.width).toBe("100%");
   });
 
+  it("computador: Evolução e Saídas por semana têm barras de LARGURA máx. 56 e altura proporcional (a maior enche a área)", async () => {
+    mount();
+    await panel();
+    for (const id of ["evolution-block", "weeks-block"]) {
+      const block = await screen.findByTestId(id);
+      await waitFor(() => expect(within(block).getAllByTestId("chart-bar-fill").length).toBeGreaterThan(0));
+      const fills = within(block).getAllByTestId("chart-bar-fill");
+      expect(fills.every((f) => f.style.maxWidth === "56px"), id).toBe(true);
+      expect(Math.max(...fills.map((f) => Number.parseFloat(f.style.height))), id).toBe(100);
+    }
+  });
+
   it("barra do limite com 2 segmentos: cor do cartão e tom claro; nenhum vermelho", async () => {
     mount();
     await panel();

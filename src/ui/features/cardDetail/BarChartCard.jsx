@@ -3,7 +3,10 @@ import { TYPE } from "../../typography.js";
 import { compareInvoice, fmtCents, monthShort, toCents } from "../cards/model/format.js";
 import { cycleWeeks } from "../cards/model/ledger.js";
 
-const HEIGHT = 56;
+const AXIS_LABEL_H = 18; // tokens-ok: linha do rótulo do eixo com altura fixa (a escolhida em negrito não cresce)
+const BAR_MAX_W = 56; // tokens-ok: largura máxima da barra (FA.35, prancha `.bar i`)
+const BAR_MAX_W_SHEET = 34; // tokens-ok: largura máxima da barra na folha Comparação (FC.14a)
+const SHEET_AREA = 120; // tokens-ok: área do gráfico da folha Comparação (FC.14a)
 
 /**
  * FA.44: "Evolução das faturas": as últimas 6 + a próxima prevista. Rótulos: a paga mais recente "out · paga", as antigas "jun",
@@ -43,15 +46,22 @@ export function weekBars({ cycleStart, cycleEnd, today, byWeek, currency }) {
  * Gráfico de barras dos blocos "Saídas por semana" e "Evolução das faturas": cada barra é botão. O valor aparece só na barra
  * escolhida (T45). `bars` = [{ key, label, valueText, heightPct, color, selected, inProgress?, ariaLabel }].
  */
-export function BarChartCard({ bars, onPick, onHot, area }) {
+// O destaque por foco só vale para teclado (:focus-visible): abrir a folha não destaca a barra que recebeu o foco.
+const focusVisible = (el) => { try { return el.matches(":focus-visible"); } catch { return true; } };
+
+export function BarChartCard({ bars, onPick, onHot, area, compact = false }) {
+  // A altura é proporcional à área: a maior barra enche o espaço entre o valor e o rótulo; 34/56 é a LARGURA máxima.
+  const maxWidth = compact ? BAR_MAX_W_SHEET : BAR_MAX_W;
   return (
-    <div role="group" style={{ display: "flex", alignItems: "flex-end", gap: SPACE[10], height: area, minWidth: 0 }}>
-      {bars.map((b) => (
-        <button key={b.key} type="button" aria-label={b.ariaLabel} aria-pressed={b.selected} data-testid="chart-bar" data-key={b.key} onClick={() => onPick(b)} onMouseEnter={() => onHot?.(b.key)} onFocus={() => onHot?.(b.key)} onMouseLeave={() => onHot?.(null)} onBlur={() => onHot?.(null)}
+    <div role="group" style={{ display: "flex", alignItems: "flex-end", gap: compact ? SPACE[6] : SPACE[10], height: compact ? SHEET_AREA : area, minWidth: 0 }}>
+      {bars.map((b, index) => (
+        <button key={b.key} type="button" aria-label={b.ariaLabel} aria-pressed={b.selected} data-testid="chart-bar" data-key={b.key} onClick={() => onPick(b)} onMouseEnter={() => onHot?.(b.key)} onFocus={(e) => { if (compact && !focusVisible(e.currentTarget)) return; onHot?.(b.key); }} onMouseLeave={() => onHot?.(null)} onBlur={() => onHot?.(null)}
           style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", gap: SPACE[8], height: "100%", padding: 0, background: "none", border: "none", cursor: "pointer" }}>
-          <span style={{ ...TYPE.chipLabel, color: T.ink, visibility: b.selected ? "visible" : "hidden" }}>{b.valueText}</span>
-          <span aria-hidden="true" style={{ width: "100%", height: Math.max(b.heightPct > 0 ? 4 : 0, (b.heightPct / 100) * HEIGHT), background: b.color, borderRadius: RADIUS.barTop }} />
-          <span style={{ ...(b.inProgress || b.selected ? TYPE.chipLabel : TYPE.caption), color: b.selected ? T.ink : T.inkLight, whiteSpace: "nowrap" }}>{b.label}</span>
+          <span style={{ ...TYPE.chipLabel, color: T.ink, visibility: b.selected ? "visible" : "hidden", whiteSpace: "nowrap", ...(compact ? { alignSelf: index === 0 ? "flex-start" : index === bars.length - 1 ? "flex-end" : "center" } : null) }}>{b.valueText}</span>
+          <span aria-hidden="true" style={{ flex: 1, minHeight: 0, width: "100%", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+            <span data-testid="chart-bar-fill" style={{ width: "100%", maxWidth, height: `${b.heightPct}%`, minHeight: b.heightPct > 0 ? 4 : 0, background: b.color, borderRadius: RADIUS.barTop }} />{/* tokens-ok: altura mínima de 4 para barra não vazia */}
+          </span>
+          <span style={{ ...(b.inProgress || b.selected ? TYPE.chipLabel : compact ? TYPE.chartAxis : TYPE.caption), color: b.selected ? T.ink : T.inkLight, whiteSpace: "nowrap", height: AXIS_LABEL_H, lineHeight: `${AXIS_LABEL_H}px`, flexShrink: 0 }}>{compact ? b.label.split(" · ")[0] : b.label}</span>
         </button>
       ))}
     </div>

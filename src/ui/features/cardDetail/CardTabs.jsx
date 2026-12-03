@@ -2,13 +2,18 @@ import { useRef } from "react";
 
 import { CONTROL_H, SPACE, T } from "../../tokens.js";
 import { TYPE } from "../../typography.js";
+import { SegmentedControl } from "../../components/SegmentedControl.jsx";
 
 export const TAB_LABELS = { invoices: "Faturas", ledger: "Extrato", commitments: "Compromissos" };
 const ORDER = ["invoices", "ledger", "commitments"];
 
 /** MC.08–MC.10: o trilho das abas (`role=tablist`). ←/→ trocam de aba; trocar de aba é trocar de rota (`onSelect`). */
-export function CardTabs({ tab, onSelect }) {
+export function CardTabs({ tab, onSelect, isMobile = false }) {
   const refs = useRef({});
+  if (isMobile) {
+    // MC.11: segmentado de 44, grade 0.8fr 0.8fr 1.2fr, abaixo do topo.
+    return <SegmentedControl role="tablist" size="mobile" ariaLabel="Abas do cartão" columns="0.8fr 0.8fr 1.2fr" value={tab} onChange={onSelect} options={ORDER.map((id) => ({ value: id, label: TAB_LABELS[id] }))} />;
+  }
   const move = (event) => {
     const step = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
     if (!step) return;

@@ -4,12 +4,12 @@ import { Pencil } from "lucide-react";
 import { Btn } from "../../components/primitives.jsx";
 import { SkelBlock, SkelText } from "../../components/Skeleton.jsx";
 import { StatusPill } from "../../components/StatusPill.jsx";
-import { CARD_PAD, RADIUS, SPACE, T } from "../../tokens.js";
+import { BAR_H, CARD_PAD, RADIUS, SPACE, T, TOUCH_TARGET, colorTone } from "../../tokens.js";
 import { MONEY_SIZES, TYPE } from "../../typography.js";
 import { SectionError } from "../dashboard/SectionError.jsx";
 import { CardContextMenu } from "../cards/ui/CardContextMenu.jsx";
 import { ReconcileStatus } from "../cards/ui/ReconcileStatus.jsx";
-import { addMonths, fmtCents, monthName, toCents } from "../cards/model/format.js";
+import { addMonths, ddmm, fmtCents, monthName, toCents } from "../cards/model/format.js";
 import { invoiceDates } from "../cards/model/cardLabels.js";
 import { invoiceActions } from "../cards/model/invoiceStatus.js";
 import { categoryList, comparison, invoiceHeader, sixMonthAverage } from "../cards/model/invoiceMetrics.js";
@@ -70,9 +70,70 @@ export function PanelEmpty() {
 }
 
 /**
+ * FC.01–FC.05 (celular): o card da fatura. Ciclo (FC.02), valor 36 (FC.03), barra do ciclo (FC.04) e a ação do momento (FC.05:
+ * link, aviso + Conferir + Marcar como paga, conferida, paga). Tudo que decide ação vem de `invoiceActions` (o mesmo do computador).
+ */
+function MobileInvoiceCard({ cd, invoice, facts, actions, reconcile, paid }) {
+  const cycleMarker = facts.timeline.markers?.find((m) => m.id === "cycle") ?? null;
+  const closeMarker = facts.timeline.markers?.find((m) => m.id === "close") ?? null;
+  const closeText = invoice.status === "open" ? `fecha ${closeMarker?.sub ?? ""}`.trim() : `fechou ${ddmm(invoice.closingDate)}`;
+  const line = facts.pace ? `${ddmm(facts.pace.cycleStart)} a ${ddmm(facts.pace.cycleEnd)} · ${closeText} · vence ${ddmm(invoice.dueDate)}` : `${closeText} · vence ${ddmm(invoice.dueDate)}`;
+  const showBar = invoice.status === "open" && cycleMarker?.sub;
+  return (
+    <section data-testid="invoice-panel" data-kind="real" data-status={invoice.status} data-layout="mobile" aria-label={`Fatura de ${monthName(invoice.month)}`}
+      style={{ ...card, padding: CARD_PAD.mobile, gap: SPACE[6] }}>
+      <span data-testid="invoice-cycle-line" style={{ ...TYPE.rowMeta, color: T.inkLight }}>{line}</span>
+      {paid ? <span style={{ alignSelf: "flex-start" }}><StatusPill status="paid" label="Paga" /></span> : null}
+      <span data-testid="invoice-total" style={{ ...MONEY_SIZES.display, color: T.ink }}>{fmtCents(invoice.totalCents, facts.currency)}</span>
+      {showBar ? (
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE[4] }}>
+          <div aria-hidden="true" style={{ height: BAR_H.invoice, borderRadius: RADIUS.pill, background: colorTone(cd.color ?? T.categoryNeutral, "faint"), overflow: "hidden" }}>
+            <div data-testid="cycle-fill" style={{ width: `${Math.min(100, cycleMarker.fill ?? 0)}%`, height: "100%", background: cd.color ?? T.categoryNeutral }} />
+          </div>
+          <span style={{ ...TYPE.caption, color: T.inkLight }}>{cycleMarker.sub.replace(/^hoje · /, "ciclo: ")}</span>
+        </div>
+      ) : null}
+      {paid ? <span style={{ ...TYPE.support, color: T.inkMid }}>{facts.timeline.paidLine}</span> : null}
+      {reconcile}
+    </section>
+  );
+}
+
+/** Uma das 3 métricas do painel (FA.12–FA.16): `previous`, `average` ou `limit`. O computador as põe em grade; o celular as abre em folhas (FC.14a/b). */
+export function InvoiceMetric({ kind, facts, limit, card: cd, onMenuItem, mobile = false }) {
+  const linkBtn = { ...TYPE.link, color: T.blue, background: "none", border: "none", padding: 0, cursor: "pointer", ...(mobile ? { minHeight: TOUCH_TARGET } : null) };
+  if (kind === "previous") {
+    return (
+        <MetricTile testId="metric-previous" label={`Comparado a ${facts.prevName}`} value={facts.vsPrevious?.insideValue ?? "—"} tone={facts.vsPrevious?.direction === "up" ? "up" : facts.vsPrevious?.direction === "down" ? "down" : "neutral"} support={facts.vsPrevious?.insideMeta ?? null} />
+    );
+  }
+  if (kind === "average") {
+    return (
+        <MetricTile testId="metric-average" label="Comparado à média de 6 meses" value={facts.vsAverage?.value ?? "—"} tone={facts.vsAverage ? (facts.vsAverage.direction === "above" ? "up" : facts.vsAverage.direction === "below" ? "down" : "neutral") : "neutral"} support={facts.vsAverage?.meta ?? null} />
+    );
+  }
+  return (
+        <MetricTile testId="metric-limit" label={limit.label} compactValue={limit.state !== "ok"} dot={limit.dot} badge={limit.attention ? "Atenção" : null}
+          value={limit.state === "ok" ? limit.percentText
+            : limit.state === "sem-limite" ? <>{limit.line} · <button type="button" onClick={() => onMenuItem({ id: "limit" })} style={linkBtn}>{limit.action}</button></>
+              : limit.title}
+          support={limit.state === "ok" ? limit.line : limit.state === "conferir" ? limit.detail?.text : null}>
+          {limit.state === "ok" || limit.state === "conferir" ? <LimitBar segments={limit.segments} color={cd.color} tone={limit.barTone} /> : null}
+          {limit.state === "conferir" ? (
+            <span style={{ display: "flex", gap: SPACE[12], flexWrap: "wrap" }}>
+              {limit.detail?.markPaidLabel ? <button type="button" onClick={() => onMenuItem({ id: "mark-paid-oldest" })} style={linkBtn}>{limit.detail.markPaidLabel}</button> : null}
+              <button type="button" onClick={() => onMenuItem({ id: "limit" })} style={linkBtn}>{limit.detail.editLabel}</button>
+            </span>
+          ) : null}
+        </MetricTile>
+  );
+}
+
+/**
  * FA.01–FA.17: o painel da fatura escolhida. Tudo o que decide ação (conferir, marcar como paga, desfazer) vem de `invoiceActions`
  * (N20/N65/N66) com o papel de `canReconcile`; o painel só desenha. `kind`: "real" · "forecast". Dinheiro ausente aparece "—".
  */
+
 export function InvoicePanel({
   card: cd, invoice, raw, kind = "real", forecastEntry = null, year, month, lastReconciliation, today, canReconcile, archived = false, isMobile = false,
   limit, note, menuSections, onMenuItem, onReconcile, onSeeDifference, onMarkPaid, onOpenNote, pending = null,
@@ -90,6 +151,14 @@ export function InvoicePanel({
       onReconcile={onReconcile} onSeeDifference={onSeeDifference}
       pairedAction={actions.markPaid ? <Btn variant="dark" size="md" disabled={pending === "mark-paid"} onClick={onMarkPaid}>{pending === "mark-paid" ? "Marcando…" : "Marcar como paga"}</Btn> : null} />
   );
+  if (isMobile) {
+    const mobileReconcile = (
+      <ReconcileStatus invoice={invoice} lastReconciliation={lastReconciliation} canReconcile={canReconcile} archived={archived} isMobile today={today}
+        onReconcile={onReconcile} onSeeDifference={onSeeDifference}
+        pairedAction={actions.markPaid ? <Btn variant="dark" size="lg" disabled={pending === "mark-paid"} onClick={onMarkPaid}>{pending === "mark-paid" ? "Marcando…" : "Marcar como paga"}</Btn> : null} />
+    );
+    return <MobileInvoiceCard cd={cd} invoice={invoice} facts={facts} actions={actions} reconcile={mobileReconcile} paid={paid} />;
+  }
   const noteText = note.status === "ok" ? note.text?.trim() : "";
   return (
     <section data-testid="invoice-panel" data-kind="real" data-status={invoice.status} aria-label={`Fatura de ${monthName(month)}`} style={card}>
@@ -115,21 +184,9 @@ export function InvoicePanel({
         </div>
       ) : <CycleTimeline model={facts.timeline} />}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: SPACE[16], paddingTop: SPACE[14], borderTop: `1px solid ${T.grayLight}` }}>
-        <MetricTile testId="metric-previous" label={`Comparado a ${facts.prevName}`} value={facts.vsPrevious?.insideValue ?? "—"} tone={facts.vsPrevious?.direction === "up" ? "up" : facts.vsPrevious?.direction === "down" ? "down" : "neutral"} support={facts.vsPrevious?.insideMeta ?? null} />
-        <MetricTile testId="metric-average" label="Comparado à média de 6 meses" value={facts.vsAverage?.value ?? "—"} tone={facts.vsAverage ? (facts.vsAverage.direction === "above" ? "up" : facts.vsAverage.direction === "below" ? "down" : "neutral") : "neutral"} support={facts.vsAverage?.meta ?? null} />
-        <MetricTile testId="metric-limit" label={limit.label} compactValue={limit.state !== "ok"} dot={limit.dot} badge={limit.attention ? "Atenção" : null}
-          value={limit.state === "ok" ? limit.percentText
-            : limit.state === "sem-limite" ? <>{limit.line} · <button type="button" onClick={() => onMenuItem({ id: "limit" })} style={{ ...TYPE.link, color: T.blue, background: "none", border: "none", padding: 0, cursor: "pointer" }}>{limit.action}</button></>
-              : limit.title}
-          support={limit.state === "ok" ? limit.line : limit.state === "conferir" ? limit.detail?.text : null}>
-          {limit.state === "ok" || limit.state === "conferir" ? <LimitBar segments={limit.segments} color={cd.color} tone={limit.barTone} /> : null}
-          {limit.state === "conferir" ? (
-            <span style={{ display: "flex", gap: SPACE[12], flexWrap: "wrap" }}>
-              {limit.detail?.markPaidLabel ? <button type="button" onClick={() => onMenuItem({ id: "mark-paid-oldest" })} style={{ ...TYPE.link, color: T.blue, background: "none", border: "none", padding: 0, cursor: "pointer" }}>{limit.detail.markPaidLabel}</button> : null}
-              <button type="button" onClick={() => onMenuItem({ id: "limit" })} style={{ ...TYPE.link, color: T.blue, background: "none", border: "none", padding: 0, cursor: "pointer" }}>{limit.detail.editLabel}</button>
-            </span>
-          ) : null}
-        </MetricTile>
+        <InvoiceMetric kind="previous" facts={facts} limit={limit} card={cd} onMenuItem={onMenuItem} />
+        <InvoiceMetric kind="average" facts={facts} limit={limit} card={cd} onMenuItem={onMenuItem} />
+        <InvoiceMetric kind="limit" facts={facts} limit={limit} card={cd} onMenuItem={onMenuItem} />
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: SPACE[10], paddingTop: SPACE[10], borderTop: `1px solid ${T.grayLight}`, flexWrap: "wrap" }}>
         <Pencil size={14} aria-hidden="true" color={T.inkMid} />

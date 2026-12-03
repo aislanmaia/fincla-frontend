@@ -33,7 +33,7 @@ export function paceSummary({ pace, today, closed }) {
  * FA.19–FA.25: "Velocidade de gasto". Linha em degrau (o acumulado só sobe quando há compra). `monthLabel`/`prevLabel` = "Novembro" / "Outubro".
  * `installmentsCents` = parcelas já garantidas (o acumulado começa nelas); `averageCents` = média de 6 meses (rodapé, ausente = some).
  */
-export function SpendingPace({ pace, today, closed = false, year, month, currency, color, installmentsCents = null, averageCents = null }) {
+export function SpendingPace({ pace, today, closed = false, year, month, currency, color, installmentsCents = null, averageCents = null, compact = false }) {
   const summary = paceSummary({ pace, today, closed });
   const current = pace?.current ?? [];
   const previous = pace?.previous?.points ?? [];
@@ -56,7 +56,7 @@ export function SpendingPace({ pace, today, closed = false, year, month, currenc
   return (
     <section data-testid="spending-pace" aria-label="Velocidade de gasto" style={{ display: "flex", flexDirection: "column", gap: SPACE[10], minWidth: 0 }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: SPACE[8], flexWrap: "wrap" }}>
-        <h2 style={{ ...TYPE.cardTitle, color: T.ink, margin: 0 }}>Velocidade de gasto</h2>
+        <h2 style={compact ? { ...TYPE.kpiLabelMobile, color: T.inkLight, margin: 0 } : { ...TYPE.cardTitle, color: T.ink, margin: 0 }}>Velocidade de gasto</h2>
         <span style={{ ...TYPE.note, color: T.inkLight }}>{`Acumulado por dia do ciclo${installmentsCents != null ? ` · começa nos ${fmtCents(installmentsCents, currency)} de parcelas já garantidas` : ""}`}</span>
       </div>
       {more == null ? null : (
