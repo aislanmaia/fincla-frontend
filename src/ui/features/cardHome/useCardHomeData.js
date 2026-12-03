@@ -6,7 +6,8 @@ import { useCardAlerts } from "../cards/model/hooks/useCardAlerts.js";
 import { useCards } from "../cards/model/hooks/useCards.js";
 import { addMonths } from "../cards/model/format.js";
 import { toInvoice } from "../cards/model/invoiceStatus.js";
-import { committedInstallments, focusInvoice, laterInvoices, nextDue, payBar, payableUntil } from "../cards/model/payable.js";
+import { committedInstallments, focusInvoice, laterInvoices, payBar, payableUntil } from "../cards/model/payable.js";
+import { nextDueParts } from "./nextDueParts.js";
 import { walletOrder } from "../cards/model/wallet.js";
 
 /** Fatura aberta de hoje (fatura = mês do fechamento): até o dia de fechamento é a do mês, depois é a do seguinte. Sem dia de fechamento, a do mês. */
@@ -80,7 +81,7 @@ export function useCardHomeData({ organizationId, today, urlCard = null }) {
   const payState = loadingAll ? "loading" : anyFailed ? "error" : "ready";
   const bars = payable ? payBar(payable) : [];
   const later = payable ? laterInvoices(payInputs, payable) : { lines: [], extra: null };
-  const next = walletReady ? nextDue(payInputs, today) : null;
+  const next = walletReady ? nextDueParts(payInputs, today) : null;
   const committed = walletReady ? committedInstallments(active.map((c) => ({ card: c, futureInstallments: c.future_installments }))) : null;
 
   return { cardsRes, summary, active, walletRes, alertsRes, ordered, stable, loadingAll, anyFailed, payState, payable, bars, later, next, committed, failedNames: walletRes.failed.map((f) => f.name) };

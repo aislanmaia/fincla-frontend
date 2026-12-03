@@ -15,7 +15,7 @@ import { useCardActions } from "../cardDetail/actions/useCardActions.js";
 import { CreateCardDialog } from "../cardHub/CreateCardDialog.jsx";
 import { EditCardDialog } from "../cardHub/EditCardDialog.jsx";
 import { useToday } from "../cardHub/useToday.js";
-import { localToday } from "../cards/model/format.js";
+import { localToday, shortMonthYear } from "../cards/model/format.js";
 import { useCardInvoice } from "../cards/model/hooks/useCardInvoice.js";
 import { useCardTransactions } from "../cards/model/hooks/useCardTransactions.js";
 import { useFutureCommitments } from "../cards/model/hooks/useFutureCommitments.js";
@@ -30,6 +30,7 @@ import { HubTile, SectionError } from "./HubTile.jsx";
 import { PayableSummaryCard } from "./PayableSummaryCard.jsx";
 import { RecentPurchasesCard } from "./RecentPurchasesCard.jsx";
 import { UpcomingInstallmentsChart, upcomingNote } from "./UpcomingInstallmentsChart.jsx";
+import { WalletSkeleton } from "./WalletSkeleton.jsx";
 import { WalletStack } from "./WalletStack.jsx";
 import { homeArrangement, homeBandOf } from "./layout.js";
 import { useCardHomeData } from "./useCardHomeData.js";
@@ -163,8 +164,8 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
   const payableCard = <PayableSummaryCard state={payState} payable={payable} bars={bars} later={later} failedNames={failedNames} onPickCard={pickCard} onRetry={walletRes.retry} />;
   const tilesNode = (
     <div style={{ display: "grid", gridTemplateRows: "1fr 1fr", gap: SPACE[14], minWidth: 0 }}>
-      <HubTile label="Próximo vencimento" state={loadingAll ? "loading" : anyFailed ? "error" : next?.status === "none" ? "empty" : "ready"} emptyText={NEXT_DUE_EMPTY} errorMessage="—" value={next?.status === "ok" ? next.text.split(" R$")[0] : null} sub={next?.status === "ok" ? next.text.slice(next.text.indexOf("R$")) : null} onPress={() => { const t = payable?.items?.[0]; if (t) pickCard(t.cardId); }} onRetry={walletRes.retry} />
-      <HubTile label="Comprometido em parcelas" state={loadingAll ? "loading" : committed ? "ready" : "empty"} emptyText={COMMITTED_EMPTY} value={committed?.totalText} sub={committed?.until ? `até ${committed.text.split(" até ")[1]} · ver parcelas` : "ver parcelas"} onPress={() => card && openCommitments(card)} />
+      <HubTile label="Próximo vencimento" state={loadingAll ? "loading" : anyFailed ? "error" : next?.status === "none" ? "empty" : "ready"} emptyText={NEXT_DUE_EMPTY} errorMessage="—" value={next?.status === "ok" ? `${next.date} · ${next.cardName}` : null} sub={next?.status === "ok" ? [next.amountText, next.others > 0 ? `+${next.others === 1 ? "1 cartão" : `${next.others} cartões`} no mesmo dia` : null].filter(Boolean).join(" · ") : null} onPress={() => { const t = payable?.items?.[0]; if (t) pickCard(t.cardId); }} onRetry={walletRes.retry} />
+      <HubTile label="Comprometido em parcelas" state={loadingAll ? "loading" : committed ? "ready" : "empty"} emptyText={COMMITTED_EMPTY} value={committed?.totalText} sub={committed?.until ? `até ${shortMonthYear(committed.until)} · ver parcelas` : "ver parcelas"} onPress={() => card && openCommitments(card)} />
     </div>
   );
   const attentionNode = <AttentionCard status={alertsRes.status === "ready" ? "ready" : alertsRes.status === "error" ? "error" : "loading"} alerts={alertsRes.alerts} partial={alertsRes.partial} isMobile={band === "mobile"} colorOf={colorOf} onOpen={() => setAlertsOpen(true)} onRetry={alertsRes.retry} />;
@@ -200,7 +201,7 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
 
   const walletNode = (
     <div data-block="wallet" style={{ display: "flex", flexDirection: "column", gap: SPACE[16], minWidth: 0 }}>
-      {loadingAll || stable.length === 0 ? <SkelText sample="Carteira" style={{ ...TYPE.rowMeta }} /> : (
+      {loadingAll || stable.length === 0 ? <WalletSkeleton isMobile={band === "mobile"} /> : (
         <WalletStack entries={stable} frontId={frontId} today={today} isMobile={band === "mobile"} onPick={pickCard} onSettled={(id) => setDetailId(id)} onPhase={(p) => setMoving(p === "moving")} onOpenShowcase={() => setShowcase(true)} />
       )}
       {summary?.seeAllLabel ? <Btn variant="secondary" size="lg" onClick={() => setShowcase(true)}>{summary.seeAllLabel}</Btn> : null}
