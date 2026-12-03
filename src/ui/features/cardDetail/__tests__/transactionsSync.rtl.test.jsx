@@ -59,3 +59,40 @@ describe("Cartões x painel oficial de Nova transação (A2)", () => {
     expect(onTransactionsInvalidate).toHaveBeenCalled();
   });
 });
+
+describe("Desfazer sem cronômetro: sai ao trocar de rota (N38)", () => {
+  async function markPaidNotice() {
+    let paid = false;
+    http = installHttp(routesFor({ invoice: invoiceWire({ status: "open", closing_date: "2026-11-25", due_date: "2026-12-02" }), extra: [
+      { method: "PATCH", match: /\/mark-paid$/, reply: () => { paid = true; return ok({ card_id: 1, year: 2026, month: 11, status: "paid", paid_date: "2026-11-27", paid_account_id: "acc-1" }); } },
+      { method: "GET", match: /\/invoices\/2026\/11$/, reply: () => ok(invoiceWire(paid ? { status: "paid", closing_date: "2026-10-30", due_date: "2026-11-07", paid_date: "2026-11-07" } : { status: "open", closing_date: "2026-11-25", due_date: "2026-12-02" })) },
+    ] }));
+    const view = render(frame({ search: {} }));
+    const p = await screen.findByTestId("invoice-panel");
+    fireEvent.click(await within(p).findByRole("button", { name: "Marcar como paga" }));
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Marcar como paga" }).disabled).toBe(false));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Marcar como paga" }));
+    await screen.findByText("Fatura de novembro do Principal marcada como paga");
+    return view;
+  }
+
+  it("trocar de fatura (a rota muda) tira o aviso com o Desfazer", async () => {
+    const view = await markPaidNotice();
+    view.rerender(frame({ search: {}, month: 10 }));
+    await waitFor(() => expect(screen.queryByText("Fatura de novembro do Principal marcada como paga")).toBeNull());
+  });
+
+  it("trocar de aba tira o aviso", async () => {
+    const view = await markPaidNotice();
+    view.rerender(frame({ search: {}, tab: "commitments" }));
+    await waitFor(() => expect(screen.queryByText("Fatura de novembro do Principal marcada como paga")).toBeNull());
+  });
+
+  it("mudar só os filtros da URL (search) não tira o aviso: o filtro é a própria ação que avisa", async () => {
+    const view = await markPaidNotice();
+    view.rerender(frame({ search: { fc_cat: "cat-food" } }));
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.getByText("Fatura de novembro do Principal marcada como paga")).toBeTruthy();
+  });
+});

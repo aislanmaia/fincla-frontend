@@ -43,4 +43,20 @@ describe("tela inicial x painel oficial de Nova transação (A2)", () => {
     fireEvent.click(within(dialog).getByRole("button", { name: "Marcar como paga" }));
     await waitFor(() => expect(onTransactionsInvalidate).toHaveBeenCalled());
   });
+
+  it("trocar o cartão em foco (a URL muda) tira o aviso com o Desfazer (N38)", async () => {
+    http = installHttp([
+      { method: "PATCH", match: /\/mark-paid$/, reply: () => ok({ card_id: 2, year: 2026, month: 11, status: "paid", paid_date: "2026-11-27", paid_account_id: "acc-1" }) },
+      ...massRoutes(),
+    ]);
+    const view = render(page({ urlCard: "p2" }));
+    const focused = await screen.findByLabelText("Fatura do cartão em foco");
+    fireEvent.click(await within(focused).findByRole("button", { name: "Marcar como paga" }));
+    const dialog = await screen.findByRole("dialog");
+    await waitFor(() => expect(within(dialog).getByRole("button", { name: "Marcar como paga" }).disabled).toBe(false));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Marcar como paga" }));
+    await screen.findByText(/marcada como paga/);
+    view.rerender(page({ urlCard: "p1" }));
+    await waitFor(() => expect(screen.queryByText(/marcada como paga/)).toBeNull());
+  });
 });

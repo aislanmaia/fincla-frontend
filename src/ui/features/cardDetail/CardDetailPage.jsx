@@ -179,7 +179,8 @@ export function CardDetailFrame({ organizationId, transactionsRefreshToken, onTr
   const trash = useDeleteTransactions({ organizationId, reload });
   return (
     <CardActionsHost organizationId={organizationId} isMobile={props.isMobile} canReconcile={Boolean(onReconcileInvoice)} reload={reload} onNewRefund={onRefund} onOpenInstallments={openInstallments}
-      deleteTransactions={trash.deleteTransactions} restore={trash.restore} today={today}>
+      deleteTransactions={trash.deleteTransactions} restore={trash.restore} today={today}
+      routeKey={`${cardPublicId}|${props.tab}|${props.year ?? ""}|${props.month ?? ""}`}>
       <FrameBody {...props} organizationId={organizationId} today={today} cards={cards} history={history} registerReload={registerReload} onTabReload={onTabReload}
         onReconcileInvoice={onReconcileInvoice} onNewCardRefund={onNewCardRefund} />
     </CardActionsHost>

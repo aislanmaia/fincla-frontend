@@ -296,7 +296,7 @@ export function CardHomePage({ organizationId, isMobile = false, onReconcileInvo
   // Salvou no painel oficial de Nova transação: esquece a memória e recarrega. Mutação daqui: avisa Transações e Visão Geral.
   const reload = useTransactionsSync({ organizationId, token: transactionsRefreshToken, reload: localReload, reloadOnToken: reloadAlerts, onInvalidate: onTransactionsInvalidate });
   return (
-    <CardActionsHost organizationId={organizationId} isMobile={isMobile} canReconcile={Boolean(onReconcileInvoice)} reload={reload} reloadAlerts={reloadAlerts} onNewRefund={onNewRefund} today={today}>
+    <CardActionsHost organizationId={organizationId} isMobile={isMobile} canReconcile={Boolean(onReconcileInvoice)} reload={reload} reloadAlerts={reloadAlerts} onNewRefund={onNewRefund} today={today} routeKey={urlCard ?? ""}>
       <CardHomeScreen organizationId={organizationId} isMobile={isMobile} onReconcileInvoice={onReconcileInvoice} today={today} navigate={navigate} reloadRef={reloadRef} alertsReloadRef={alertsReloadRef} urlCardProp={urlCard} onNewItem={onNewItem} />
     </CardActionsHost>
   );
