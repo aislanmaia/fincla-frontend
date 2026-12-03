@@ -279,8 +279,11 @@ describe("Folhas do celular: segmentado, categorias, limite, foco, moeda, previs
     const group = await waitFor(() => within(dialog).getAllByRole("group")[0]);
     expect(group.style.height).toBe("120px");
     expect(group.style.gap).toBe("6px");
-    const bars = within(dialog).getAllByTestId("chart-bar").map((b) => Number.parseFloat(b.children[1].style.height));
-    expect(Math.max(...bars)).toBeLessThanOrEqual(34);
+    const fills = within(dialog).getAllByTestId("chart-bar-fill");
+    expect(fills.every((f) => f.style.maxWidth === "34px")).toBe(true); // 34 é a LARGURA máxima, não a altura
+    const heights = fills.map((f) => Number.parseFloat(f.style.height));
+    expect(Math.max(...heights)).toBe(100); // a maior barra enche a área
+    expect(heights[0]).toBeCloseTo((1210 / 1638.25) * 100, 0);
     const title = within(dialog).getByText("Evolução das faturas");
     expect(title.style.fontSize).toBe("11px");
     expect(title.style.fontWeight).toBe("600");
@@ -317,5 +320,24 @@ describe("Folhas do celular: segmentado, categorias, limite, foco, moeda, previs
       expect(text(el)).not.toContain("R$");
     }
     expect(text(row(rows, "Limite usado agora"))).toContain("US$");
+  });
+});
+
+describe("O que mudou: aba vazia aponta para a outra", () => {
+  it("sem itens: 'Item a item' diz 'Nada em Item a item; veja Por categoria.'", async () => {
+    mount(routesFor());
+    const { dialog } = await openTheme("O que mudou");
+    await waitFor(() => expect(within(dialog).getAllByTestId("change-row").length).toBeGreaterThan(0));
+    fireEvent.click(within(dialog).getByRole("tab", { name: "Item a item" }));
+    await waitFor(() => expect(text(dialog)).toContain("Nada em Item a item; veja Por categoria."));
+    expect(text(dialog)).not.toContain("Sem mudanças identificadas");
+  });
+
+  it("sem categorias mas com itens: 'Por categoria' diz 'Nada por categoria; veja Item a item.'", async () => {
+    const base = invoiceWire();
+    const only = invoiceWire({ changes: { ...base.changes, categories: [], one_off: null, items: [{ change_type: "new", description: "Netflix", series_id: "s9", current_amount: money(40), previous_amount: null, change_amount: null }] } });
+    mount(routesFor({ extra: [{ method: "GET", match: /\/invoices\/2026\/11$/, reply: () => ok(only) }] }));
+    const { dialog } = await openTheme("O que mudou");
+    await waitFor(() => expect(text(dialog)).toContain("Nada por categoria; veja Item a item."));
   });
 });

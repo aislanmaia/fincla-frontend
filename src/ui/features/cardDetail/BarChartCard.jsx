@@ -3,7 +3,8 @@ import { TYPE } from "../../typography.js";
 import { compareInvoice, fmtCents, monthShort, toCents } from "../cards/model/format.js";
 import { cycleWeeks } from "../cards/model/ledger.js";
 
-const HEIGHT = 56;
+const BAR_MAX_W = 56; // tokens-ok: largura máxima da barra (FA.35, prancha `.bar i`)
+const BAR_MAX_W_SHEET = 34; // tokens-ok: largura máxima da barra na folha Comparação (FC.14a)
 const SHEET_AREA = 120; // tokens-ok: área do gráfico da folha Comparação (FC.14a)
 
 /**
@@ -45,14 +46,17 @@ export function weekBars({ cycleStart, cycleEnd, today, byWeek, currency }) {
  * escolhida (T45). `bars` = [{ key, label, valueText, heightPct, color, selected, inProgress?, ariaLabel }].
  */
 export function BarChartCard({ bars, onPick, onHot, area, compact = false }) {
-  const height = compact ? 34 : HEIGHT; // tokens-ok: barra máx. 34 na folha Comparação (FC.14a)
+  // A altura é proporcional à área: a maior barra enche o espaço entre o valor e o rótulo; 34/56 é a LARGURA máxima.
+  const maxWidth = compact ? BAR_MAX_W_SHEET : BAR_MAX_W;
   return (
     <div role="group" style={{ display: "flex", alignItems: "flex-end", gap: compact ? SPACE[6] : SPACE[10], height: compact ? SHEET_AREA : area, minWidth: 0 }}>
       {bars.map((b) => (
         <button key={b.key} type="button" aria-label={b.ariaLabel} aria-pressed={b.selected} data-testid="chart-bar" data-key={b.key} onClick={() => onPick(b)} onMouseEnter={() => onHot?.(b.key)} onFocus={() => onHot?.(b.key)} onMouseLeave={() => onHot?.(null)} onBlur={() => onHot?.(null)}
           style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", gap: SPACE[8], height: "100%", padding: 0, background: "none", border: "none", cursor: "pointer" }}>
           <span style={{ ...TYPE.chipLabel, color: T.ink, visibility: b.selected ? "visible" : "hidden" }}>{b.valueText}</span>
-          <span aria-hidden="true" style={{ width: "100%", height: Math.max(b.heightPct > 0 ? 4 : 0, (b.heightPct / 100) * height), background: b.color, borderRadius: RADIUS.barTop }} />
+          <span aria-hidden="true" style={{ flex: 1, minHeight: 0, width: "100%", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
+            <span data-testid="chart-bar-fill" style={{ width: "100%", maxWidth, height: `${b.heightPct}%`, minHeight: b.heightPct > 0 ? 4 : 0, background: b.color, borderRadius: RADIUS.barTop }} />{/* tokens-ok: altura mínima de 4 para barra não vazia */}
+          </span>
           <span style={{ ...(b.inProgress || b.selected ? TYPE.chipLabel : compact ? TYPE.chartAxis : TYPE.caption), color: b.selected ? T.ink : T.inkLight, whiteSpace: "nowrap" }}>{b.label}</span>
         </button>
       ))}

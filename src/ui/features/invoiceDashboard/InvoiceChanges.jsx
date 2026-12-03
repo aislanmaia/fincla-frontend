@@ -46,6 +46,9 @@ export function InvoiceChanges({ changes, prevName, thisName, currency, onOpen, 
   const full = changeRows({ changes, prevName, thisName, currency });
   // Celular (FC.14d): o segmentado escolhe "Por categoria" (categorias + compras do ciclo) ou "Item a item" (séries).
   const model = view === "category" ? { ...full, items: [] } : view === "item" ? { ...full, categories: [], oneOff: null } : full;
+  // Aba escolhida vazia, a outra não: aponta para a outra (texto novo, Owner).
+  const otherCount = view === "category" ? full.items.length : view === "item" ? full.categories.length + (full.oneOff ? 1 : 0) : 0;
+  const otherText = otherCount > 0 ? (view === "category" ? "Nada por categoria; veja Item a item." : "Nada em Item a item; veja Por categoria.") : null;
   return (
     <section data-testid="invoice-changes" aria-label={`Mudou desde ${prevName}`} style={{ display: "flex", flexDirection: "column", gap: SPACE[6], minWidth: 0 }}>
       <div style={{ display: "flex", flexDirection: "column" }}>
@@ -54,7 +57,7 @@ export function InvoiceChanges({ changes, prevName, thisName, currency, onOpen, 
       </div>
       {model.unavailable ? <p style={{ ...TYPE.support, color: T.inkMid, margin: 0 }}>{`Sem fatura de ${prevName} para comparar.`}</p> : (
         <>
-          {model.categories.length + model.items.length === 0 && !model.oneOff ? <p style={{ ...TYPE.support, color: T.inkMid, margin: 0 }}>Sem mudanças identificadas nesta comparação.</p> : null}
+          {model.categories.length + model.items.length === 0 && !model.oneOff ? <p style={{ ...TYPE.support, color: T.inkMid, margin: 0 }}>{otherText ?? "Sem mudanças identificadas nesta comparação."}</p> : null}
           {model.categories.map((c) => (
             <button key={`${c.id}:${c.name}`} type="button" data-testid="change-row" style={rowS} onClick={() => onOpen({ categoryId: c.id, categoryName: c.name })}>
               <span aria-hidden="true" style={{ width: SIZE.swatch, height: SIZE.swatch, borderRadius: RADIUS.swatch, background: c.color ?? T.categoryNeutral, flexShrink: 0 }} />
