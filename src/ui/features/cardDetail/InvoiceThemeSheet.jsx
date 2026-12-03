@@ -11,7 +11,7 @@ import { THEME_NAMES } from "./InvoiceSummaryRows.jsx";
 export function InvoiceThemeSheet({ themeId, subtitle, onClose, children }) {
   return (
     <BottomSheet native title={THEME_NAMES[themeId]} subtitle={subtitle} sheetHeight="520px" trapFocus testIdPrefix="theme-sheet" onClose={onClose}>
-      <div data-testid={`theme-sheet-${themeId}`} style={{ display: "flex", flexDirection: "column", gap: SPACE[16], padding: `${SPACE[8]}px ${SPACE[16]}px ${SPACE[24]}px`, minWidth: 0 }}>
+      <div data-testid={`theme-sheet-${themeId}`} tabIndex={0} aria-label={THEME_NAMES[themeId]} style={{ outline: "none",  display: "flex", flexDirection: "column", gap: SPACE[16], padding: `${SPACE[8]}px ${SPACE[16]}px ${SPACE[24]}px`, minWidth: 0 }}>
         {children}
       </div>
     </BottomSheet>

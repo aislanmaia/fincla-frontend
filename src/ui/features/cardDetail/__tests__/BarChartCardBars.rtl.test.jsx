@@ -27,4 +27,20 @@ describe("<BarChartCard>: 56/34 é largura máxima; a altura é proporcional à 
     expect(screen.getByRole("group").style.height).toBe("120px");
     expect(screen.getByRole("group").style.gap).toBe("6px");
   });
+
+  it("folha: rótulo do eixo só o mês (sem o estado), valor sem quebra de linha e alinhado às bordas nas pontas", () => {
+    const withState = bars.map((b, i) => ({ ...b, label: ["set · paga", "out · aberta", "nov · prevista"][i] }));
+    render(<BarChartCard bars={withState} area={190} compact onPick={() => {}} />);
+    const buttons = screen.getAllByTestId("chart-bar");
+    expect(buttons.map((b) => b.lastChild.textContent)).toEqual(["set", "out", "nov"]);
+    const values = buttons.map((b) => b.firstChild);
+    expect(values.every((v) => v.style.whiteSpace === "nowrap")).toBe(true);
+    expect(values.map((v) => v.style.alignSelf)).toEqual(["flex-start", "center", "flex-end"]);
+  });
+
+  it("computador: o rótulo mantém o estado e o valor também não quebra", () => {
+    render(<BarChartCard bars={bars.map((b) => ({ ...b, label: "nov · aberta" }))} area={190} onPick={() => {}} />);
+    expect(screen.getAllByTestId("chart-bar")[0].lastChild.textContent).toBe("nov · aberta");
+    expect(screen.getAllByTestId("chart-bar")[0].firstChild.style.whiteSpace).toBe("nowrap");
+  });
 });

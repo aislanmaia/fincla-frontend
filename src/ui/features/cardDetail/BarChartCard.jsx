@@ -45,19 +45,22 @@ export function weekBars({ cycleStart, cycleEnd, today, byWeek, currency }) {
  * Gráfico de barras dos blocos "Saídas por semana" e "Evolução das faturas": cada barra é botão. O valor aparece só na barra
  * escolhida (T45). `bars` = [{ key, label, valueText, heightPct, color, selected, inProgress?, ariaLabel }].
  */
+// O destaque por foco só vale para teclado (:focus-visible): abrir a folha não destaca a barra que recebeu o foco.
+const focusVisible = (el) => { try { return el.matches(":focus-visible"); } catch { return true; } };
+
 export function BarChartCard({ bars, onPick, onHot, area, compact = false }) {
   // A altura é proporcional à área: a maior barra enche o espaço entre o valor e o rótulo; 34/56 é a LARGURA máxima.
   const maxWidth = compact ? BAR_MAX_W_SHEET : BAR_MAX_W;
   return (
     <div role="group" style={{ display: "flex", alignItems: "flex-end", gap: compact ? SPACE[6] : SPACE[10], height: compact ? SHEET_AREA : area, minWidth: 0 }}>
-      {bars.map((b) => (
-        <button key={b.key} type="button" aria-label={b.ariaLabel} aria-pressed={b.selected} data-testid="chart-bar" data-key={b.key} onClick={() => onPick(b)} onMouseEnter={() => onHot?.(b.key)} onFocus={() => onHot?.(b.key)} onMouseLeave={() => onHot?.(null)} onBlur={() => onHot?.(null)}
+      {bars.map((b, index) => (
+        <button key={b.key} type="button" aria-label={b.ariaLabel} aria-pressed={b.selected} data-testid="chart-bar" data-key={b.key} onClick={() => onPick(b)} onMouseEnter={() => onHot?.(b.key)} onFocus={(e) => { if (compact && !focusVisible(e.currentTarget)) return; onHot?.(b.key); }} onMouseLeave={() => onHot?.(null)} onBlur={() => onHot?.(null)}
           style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", gap: SPACE[8], height: "100%", padding: 0, background: "none", border: "none", cursor: "pointer" }}>
-          <span style={{ ...TYPE.chipLabel, color: T.ink, visibility: b.selected ? "visible" : "hidden" }}>{b.valueText}</span>
+          <span style={{ ...TYPE.chipLabel, color: T.ink, visibility: b.selected ? "visible" : "hidden", whiteSpace: "nowrap", ...(compact ? { alignSelf: index === 0 ? "flex-start" : index === bars.length - 1 ? "flex-end" : "center" } : null) }}>{b.valueText}</span>
           <span aria-hidden="true" style={{ flex: 1, minHeight: 0, width: "100%", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
             <span data-testid="chart-bar-fill" style={{ width: "100%", maxWidth, height: `${b.heightPct}%`, minHeight: b.heightPct > 0 ? 4 : 0, background: b.color, borderRadius: RADIUS.barTop }} />{/* tokens-ok: altura mínima de 4 para barra não vazia */}
           </span>
-          <span style={{ ...(b.inProgress || b.selected ? TYPE.chipLabel : compact ? TYPE.chartAxis : TYPE.caption), color: b.selected ? T.ink : T.inkLight, whiteSpace: "nowrap" }}>{b.label}</span>
+          <span style={{ ...(b.inProgress || b.selected ? TYPE.chipLabel : compact ? TYPE.chartAxis : TYPE.caption), color: b.selected ? T.ink : T.inkLight, whiteSpace: "nowrap" }}>{compact ? b.label.split(" · ")[0] : b.label}</span>
         </button>
       ))}
     </div>

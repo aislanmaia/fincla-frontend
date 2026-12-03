@@ -290,6 +290,17 @@ describe("Folhas do celular: segmentado, categorias, limite, foco, moeda, previs
     expect(title.style.textTransform).toBe("uppercase");
   });
 
+  it("ao abrir a folha Comparação: o destaque é a fatura escolhida e o foco não está numa barra", async () => {
+    mount(routes());
+    const { dialog } = await openTheme("Comparação");
+    const bars = await waitFor(() => { const b = within(dialog).getAllByTestId("chart-bar"); expect(b.length).toBeGreaterThan(1); return b; });
+    expect(bars.filter((b) => b.getAttribute("aria-pressed") === "true")).toHaveLength(1);
+    expect(bars.find((b) => b.getAttribute("aria-pressed") === "true").lastChild.textContent).toBe("nov");
+    expect(bars.map((b) => b.lastChild.textContent).every((t) => !t.includes("·"))).toBe(true);
+    expect(bars.some((b) => b === document.activeElement)).toBe(false);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+  });
+
   it("chip 'dez · prevista' vale projected_total; abrir a prevista: sem os 6 temas, card com o valor previsto", async () => {
     const { rerender } = mount(routes());
     await screen.findByTestId("invoice-summary");
