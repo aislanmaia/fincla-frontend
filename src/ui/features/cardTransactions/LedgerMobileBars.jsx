@@ -27,6 +27,7 @@ const pressable = {
   onFocus: (e) => { if (focusVisible(e.currentTarget)) ringOn(e.currentTarget); }, onBlur: (e) => ringOff(e.currentTarget),
 };
 
+const SHELL_PAD = 14; // tokens-ok: o shell do celular recua 14 de cada lado (mainScroll.js); a lista sangra esse recuo
 const SIDE = 16; // tokens-ok: a página do celular tem 16 de margem; grupos e linhas sangram essa margem (EC.08)
 const ROW_MIN = 64; // tokens-ok: EC.09 a linha tem no mínimo 64
 const GROUP_MIN = 36; // tokens-ok: EC.08 o grupo tem no mínimo 36
@@ -198,7 +199,7 @@ export function LedgerMobileList({ status, retry, rows, total, cardCurrency, sec
     );
   }
   return (
-    <section aria-label="Lançamentos do cartão" style={{ margin: `0 -${SIDE}px`, background: T.surface, minWidth: 0, borderTop: `1px solid ${T.border}` }}>
+    <section aria-label="Lançamentos do cartão" style={{ margin: `0 -${SHELL_PAD}px`, background: T.surface, minWidth: 0, borderTop: `1px solid ${T.border}` }}>
       {body}
       {status === "ready" && rows.length > 0 ? (
         <div style={{ ...TYPE.caption, color: T.inkLight, display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE[12], padding: `${SPACE[8]}px ${SIDE}px` }}>

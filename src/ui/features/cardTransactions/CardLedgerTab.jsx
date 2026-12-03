@@ -357,10 +357,10 @@ export function CardLedgerTab({ card, organizationId, history, today, navigate, 
     onDone: exitSelecting,
     // As mesmas 4 ações do computador (EX.28), cada uma é a mesma função: diálogo de categoria, mover do host, exportar e excluir com a lixeira.
     actions: [
-      { key: "categorize", label: "Trocar categoria", onRun: () => setDialog({ kind: "categorize" }) },
-      { key: "move", label: "Mover para outra fatura", disabled: !canMove, onRun: () => { if (canMove) actions.openMoveInstallment({ card, rows: installmentRows }); } },
-      { key: "export", label: "Exportar", onRun: () => setDialog({ kind: "export-selection", ids: selected }) },
-      { key: "delete", label: `Excluir ${selected.length}`, danger: true, onRun: askDelete },
+      { key: "categorize", size: "xl", label: "Trocar categoria", onRun: () => setDialog({ kind: "categorize" }) },
+      { key: "move", size: "xl", label: "Mover para outra fatura", disabled: !canMove, onRun: () => { if (canMove) actions.openMoveInstallment({ card, rows: installmentRows }); } },
+      { key: "export", size: "xl", label: "Exportar", onRun: () => setDialog({ kind: "export-selection", ids: selected }) },
+      { key: "delete", size: "xl", label: `Excluir ${selected.length}`, danger: true, onRun: askDelete },
     ],
   } : null);
   const afterTapFilter = (text, id) => {

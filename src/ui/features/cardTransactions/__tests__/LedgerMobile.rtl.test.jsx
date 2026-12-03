@@ -211,6 +211,22 @@ describe("EC.17–EC.20: Selecionar, topo e barra de ações", () => {
     expect(row("iFood").style.background).toBe("rgb(239, 246, 255)");
   });
 
+  it("EC.20: a barra é uma grade 2×2 de botões de 48 (raio chip, texto 15/600), Excluir com borda e texto de perigo; EC.17: 'Concluir' em negrito 700", async () => {
+    ctx = mount();
+    await waitRows();
+    fireEvent.click(screen.getByRole("button", { name: "Selecionar" }));
+    select("iFood", "Notebook");
+    await screen.findByText("2 selecionados");
+    expect(bar().getAttribute("data-layout")).toBe("grid");
+    expect(bar().style.gridTemplateColumns).toBe("1fr 1fr");
+    const buttons = within(bar()).getAllByRole("button");
+    expect(buttons.map((b) => b.style.height)).toEqual(["48px", "48px", "48px", "48px"]);
+    expect(buttons.map((b) => b.style.fontSize)).toEqual(["15px", "15px", "15px", "15px"]);
+    expect(buttons[3].style.borderColor).toBe("rgb(254, 202, 202)");
+    expect(buttons[3].style.color).toBe("rgb(185, 28, 28)");
+    expect(screen.getByRole("button", { name: "Concluir" }).style.fontWeight).toBe("700");
+  });
+
   it("Excluir da barra = o mesmo do computador: lixeira pelo HTTP, aviso '2 lançamentos excluídos' e Desfazer restaura (série pergunta antes)", async () => {
     ctx = mount();
     await waitRows();

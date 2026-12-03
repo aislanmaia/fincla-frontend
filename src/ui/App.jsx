@@ -201,8 +201,7 @@ export default function App() {
   /* A tela é dona do próprio scroll? Só Transações no mobile, por enquanto.
      O `padding-bottom` de 40 também sai: ele existe para dar respiro ao fim de
      uma página que rola, e numa tela autocontida vira uma faixa morta. */
-  const ledgerScreen = isMobile && /^\/cards\/[^/]+\/transactions\/?$/.test(pathname);
-  const selfScrollingScreen = isMobile && (activeSegment === "transactions" || ledgerScreen);
+  const selfScrollingScreen = isMobile && activeSegment === "transactions";
   // A tela inicial do Conciliar extrato no computador ocupa a altura que sobra (área de soltar grande).
   const fillsHeight = !selfScrollingScreen && fillsAvailableHeight(pathname, isMobile);
 
@@ -756,7 +755,7 @@ export default function App() {
           data-fincla-main-scroll
           ref={setMainEl}
           className={selfScrollingScreen ? undefined : "fincla-scroll"}
-          style={mainScrollStyle({ selfScrolling: selfScrollingScreen, ledger: ledgerScreen, fillsHeight, isMobile, mobileTop })}>
+          style={mainScrollStyle({ selfScrolling: selfScrollingScreen, fillsHeight, isMobile, mobileTop })}>
           {/* O aviso é da assinatura do consultor: dentro do painel do cliente só confunde. */}
           {isClientView ? null : <AccessNotice user={session.user} />}
           {!isClientView && activeSegment === "dashboard" && onboardingWarnings.length > 0 && (

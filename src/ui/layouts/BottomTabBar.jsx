@@ -4,8 +4,8 @@ import { ChevronRight, LogOut, Plus } from "lucide-react";
 import { BottomSheet } from "../components/BottomSheet.jsx";
 import { useClientView } from "../features/clientView/clientViewContext.js";
 import { AccountAreaSwitcher } from "../features/consultant/AccountAreaSwitcher.jsx";
-import { T } from "../tokens";
-import { G } from "../typography";
+import { CONTROL_H, RADIUS, SPACE, T } from "../tokens";
+import { G, TYPE } from "../typography";
 import { SAFE_LEFT, SAFE_RIGHT } from "./safeArea.js";
 import { SIDEBAR_NAV } from "./Sidebar.jsx";
 
@@ -80,6 +80,19 @@ const BAR_BASE = { position: "relative", flex: "none", zIndex: 40, boxSizing: "b
  */
 export function BottomTabBar({ page, onNav, onNew, user = null, hasPersonalArea, selectionActions = null, newDisabled = false }) {
   const [moreOpen, setMoreOpen] = useState(false);
+  if (selectionActions?.length && selectionActions.some((a) => a.size === "xl")) {
+    // Grade 2x2 de botões altos (Cartões, EC.20): barra pad 12 16 28, botão 48, raio chip, texto TYPE.buttonMobile.
+    return (
+      <div data-testid="selection-actions" data-layout="grid" style={{ ...BAR_BASE, background: T.surface, display: "grid", gridTemplateColumns: "1fr 1fr", gap: SPACE[8], padding: `${SPACE[12]}px ${SPACE[16]}px`, paddingLeft: `calc(${SPACE[16]}px + ${SAFE_LEFT})`, paddingRight: `calc(${SPACE[16]}px + ${SAFE_RIGHT})`, paddingBottom: `max(${SPACE[28]}px, env(safe-area-inset-bottom, 0px))` }}>
+        {selectionActions.map((a) => (
+          <button key={a.key} type="button" onClick={a.onRun}
+            style={{ ...G, ...TYPE.buttonMobile, height: CONTROL_H.xl, padding: `0 ${SPACE[8]}px`, boxSizing: "border-box", border: `1px solid ${a.danger ? T.redBorder : T.border}`, borderRadius: RADIUS.chip, background: T.surface, color: a.danger ? T.redDeep : T.ink, cursor: "pointer", textAlign: "center" }}>
+            {a.label}
+          </button>
+        ))}
+      </div>
+    );
+  }
   if (selectionActions?.length) {
     return (
       <div data-testid="selection-actions" style={{ ...BAR_BASE, background: "#fff", padding: "12px 16px", paddingLeft: `calc(16px + ${SAFE_LEFT})`, paddingRight: `calc(16px + ${SAFE_RIGHT})`, paddingBottom: "max(22px, env(safe-area-inset-bottom, 0px))", display: "flex", gap: 8 }}>
