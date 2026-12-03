@@ -15,7 +15,7 @@ import { useCardActions } from "../cardDetail/actions/useCardActions.js";
 import { CreateCardDialog } from "../cardHub/CreateCardDialog.jsx";
 import { EditCardDialog } from "../cardHub/EditCardDialog.jsx";
 import { useToday } from "../cardHub/useToday.js";
-import { localToday, shortMonthYear } from "../cards/model/format.js";
+import { fmtCents, localToday, shortMonthYear } from "../cards/model/format.js";
 import { useCardInvoice } from "../cards/model/hooks/useCardInvoice.js";
 import { useCardTransactions } from "../cards/model/hooks/useCardTransactions.js";
 import { useFutureCommitments } from "../cards/model/hooks/useFutureCommitments.js";
@@ -170,7 +170,7 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
   const payableCard = mobile ? <PayableSummaryLine state={payState} payable={payable} failedNames={failedNames} onOpen={() => setSheetOpen(true)} onRetry={walletRes.retry} /> : <PayableSummaryCard state={payState} payable={payable} bars={bars} later={later} failedNames={failedNames} onPickCard={pickCard} onRetry={walletRes.retry} />;
   const tilesFor = (compact) => (
     <div style={compact ? { display: "grid", gridTemplateColumns: "1fr 1fr", gap: SPACE[10], minWidth: 0 } : { display: "grid", gridTemplateRows: "1fr 1fr", gap: SPACE[14], minWidth: 0 }}>
-      <HubTile compact={compact} label="Próximo vencimento" state={loadingAll ? "loading" : anyFailed ? "error" : next?.status === "none" ? "empty" : "ready"} emptyText={NEXT_DUE_EMPTY} errorMessage="—" value={next?.status === "ok" ? `${next.date} · ${next.cardName}` : null} sub={next?.status === "ok" ? [next.amountText, next.others > 0 ? `+${next.others === 1 ? "1 cartão" : `${next.others} cartões`} no mesmo dia` : null].filter(Boolean).join(" · ") : null} onPress={() => { const t = payable?.items?.[0]; if (t) { setSheetOpen(false); pickCard(t.cardId); } }} onRetry={walletRes.retry} />
+      <HubTile compact={compact} label="Próximo vencimento" state={loadingAll ? "loading" : anyFailed ? "error" : next?.status === "none" ? "empty" : "ready"} emptyText={NEXT_DUE_EMPTY} errorMessage="—" value={next?.status === "ok" ? `${next.date} · ${next.cardName}` : null} sub={next?.status === "ok" ? [fmtCents(next.amountCents, next.amount.currency), next.others > 0 ? `+${next.others === 1 ? "1 cartão" : `${next.others} cartões`} no mesmo dia` : null].filter(Boolean).join(" · ") : null} onPress={() => { const t = payable?.items?.[0]; if (t) { setSheetOpen(false); pickCard(t.cardId); } }} onRetry={walletRes.retry} />
       <HubTile compact={compact} label="Comprometido em parcelas" state={loadingAll ? "loading" : committed ? "ready" : "empty"} emptyText={COMMITTED_EMPTY} value={committed?.totalText} sub={committed?.until ? `até ${shortMonthYear(committed.until)} · ver parcelas` : "ver parcelas"} onPress={() => { if (card) { setSheetOpen(false); openCommitments(card); } }} />
     </div>
   );

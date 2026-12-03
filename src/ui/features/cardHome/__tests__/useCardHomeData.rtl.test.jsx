@@ -21,7 +21,7 @@ describe("useCardHomeData (agregador da tela inicial)", () => {
     expect(result.current.payable.totalText).toBe("R$ 3.119,19");
     expect(result.current.payable.label).toBe("A pagar até 07/12 · 3 faturas");
     expect(result.current.committed.text).toBe("R$ 5.855,92 até jul/27");
-    expect(result.current.next).toMatchObject({ status: "ok", date: "02/12", cardName: "Travel", amountText: "R$ 1.165,18" });
+    expect(result.current.next).toMatchObject({ status: "ok", date: "02/12", cardName: "Travel", amountCents: 116518, amount: { amount: "1165.18", currency: "BRL" } });
   });
 
   it("a carteira nasce com o cartão mais urgente na frente (vencida primeiro) e respeita ?card=", async () => {

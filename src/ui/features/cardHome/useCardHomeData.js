@@ -6,8 +6,7 @@ import { useCardAlerts } from "../cards/model/hooks/useCardAlerts.js";
 import { useCards } from "../cards/model/hooks/useCards.js";
 import { addMonths } from "../cards/model/format.js";
 import { toInvoice } from "../cards/model/invoiceStatus.js";
-import { committedInstallments, focusInvoice, laterInvoices, payBar, payableUntil } from "../cards/model/payable.js";
-import { nextDueParts } from "./nextDueParts.js";
+import { committedInstallments, focusInvoice, laterInvoices, nextDueParts, payBar, payableUntil } from "../cards/model/payable.js";
 import { walletOrder } from "../cards/model/wallet.js";
 
 /** Fatura aberta de hoje (fatura = mês do fechamento): até o dia de fechamento é a do mês, depois é a do seguinte. Sem dia de fechamento, a do mês. */
