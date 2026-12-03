@@ -1,9 +1,11 @@
 import { RADIUS, SPACE, T } from "../../tokens.js";
 import { TYPE } from "../../typography.js";
+import { paceAxisLabels } from "../cards/model/axisLabels.js";
 import { addMonths, ddmm, daysBetween, fmtCents, monthName, toCents, capitalize } from "../cards/model/format.js";
 
 const W = 706;
 const H = 240;
+const AXIS_FONT = 12; // tokens-ok: corpo do rótulo do eixo (rowMeta/chipLabel 12), para a estimativa de largura
 const PAD = { left: 8, right: 150, top: 16, bottom: 28 };
 
 const cumulativeAt = (points, day) => {
@@ -72,6 +74,12 @@ export function SpendingPace({ pace: wirePace, today, closed = false, year, mont
   const last = current.filter((p) => toCents(p.cumulative) != null).at(-1);
   const lastPrev = previous.filter((p) => toCents(p.cumulative) != null).at(-1);
   const more = summary?.deltaCents;
+  // BUG-05: "hoje · dd/mm" encosta no "dd/mm" do fim nos últimos dias do ciclo; o eixo decide a forma que não se sobrepõe.
+  const showToday = !closed && Boolean(summary);
+  const axis = current.length === 0 ? null : paceAxisLabels({
+    startX: PAD.left, endX: W - PAD.right, todayX: showToday ? x(summary.day) : null, startText: ddmm(pace?.cycle_start), endText: ddmm(pace?.cycle_end),
+    todayText: showToday ? `hoje · ${ddmm(today)}` : null, fontSize: AXIS_FONT,
+  });
   return (
     <section data-testid="spending-pace" aria-label="Velocidade de gasto" style={{ display: "flex", flexDirection: "column", gap: SPACE[10], minWidth: 0 }}>
       <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: SPACE[8], flexWrap: "wrap" }}>
@@ -100,8 +108,8 @@ export function SpendingPace({ pace: wirePace, today, closed = false, year, mont
           </>) : null}
           {lastPrev ? <text x={x(lastPrev.day) + 9} y={y(toCents(lastPrev.cumulative)) + 4} style={{ ...TYPE.note, fill: T.inkLight }}>{`${prevLabel} · ${fmtCents(toCents(lastPrev.cumulative), currency)}`}</text> : null}
           <text x={PAD.left} y={H - 8} style={{ ...TYPE.rowMeta, fill: T.inkGhost }}>{ddmm(pace.cycle_start)}</text>
-          {!closed && summary ? <text x={x(summary.day)} y={H - 8} textAnchor="middle" style={{ ...TYPE.chipLabel, fill: T.ink }}>{`hoje · ${ddmm(today)}`}</text> : null}
-          <text x={W - PAD.right} y={H - 8} textAnchor="end" style={{ ...TYPE.rowMeta, fill: T.inkGhost }}>{ddmm(pace.cycle_end)}</text>
+          {axis?.today ? <text data-testid="pace-today" x={x(summary.day)} y={H - 8} textAnchor={axis.today.anchor} style={{ ...TYPE.chipLabel, fill: T.ink }}>{axis.today.text}</text> : null}
+          {axis?.end ? <text data-testid="pace-end" x={W - PAD.right} y={H - 8} textAnchor="end" style={{ ...TYPE.rowMeta, fill: T.inkGhost }}>{ddmm(pace.cycle_end)}</text> : null}
         </svg>
       )}
       {averageCents == null ? null : <span style={{ ...TYPE.note, color: T.inkLight }}>{`Média de 6 meses: ${fmtCents(averageCents, currency)}`}</span>}

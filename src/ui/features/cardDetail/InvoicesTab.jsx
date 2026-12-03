@@ -24,7 +24,7 @@ import { useCardInvoice } from "../cards/model/hooks/useCardInvoice.js";
 import { useFutureCommitments } from "../cards/model/hooks/useFutureCommitments.js";
 import { useInvoicePayment } from "../cards/model/hooks/useInvoicePayment.js";
 import { invoiceDates } from "../cards/model/cardLabels.js";
-import { addDays, addMonths, compareInvoice, fmtCents, monthName, plural, toCents } from "../cards/model/format.js";
+import { addDays, addMonths, compareInvoice, ddmm, fmtCents, monthName, plural, toCents } from "../cards/model/format.js";
 import { toInvoice } from "../cards/model/invoiceStatus.js";
 import { categoryList } from "../cards/model/invoiceMetrics.js";
 import { futureInstallmentsCents } from "../cards/model/limit.js";
@@ -107,7 +107,7 @@ function WeeksBlock({ resource, model, color, onPick, installmentsText }) {
   const defaultKey = model.weeks.find((w) => w.cents === max && max > 0)?.weekStart ?? null;
   const bars = model.weeks.map((w) => ({
     key: w.weekStart, label: w.inProgress ? `${w.rangeLabel} em curso` : w.rangeLabel, valueText: w.valueText, heightPct: w.heightPct, color: w.inProgress ? colorTone(color, "light") : color ?? T.categoryNeutral,
-    selected: (hot ?? defaultKey) === w.weekStart, inProgress: w.inProgress, ariaLabel: `Semana ${w.rangeLabel}: ${w.valueText}`, week: { from: w.start, to: w.end }, rangeLabel: w.rangeLabel,
+    shortLabel: ddmm(w.start), selected: (hot ?? defaultKey) === w.weekStart, inProgress: w.inProgress, ariaLabel: `Semana ${w.rangeLabel}: ${w.valueText}`, week: { from: w.start, to: w.end }, rangeLabel: w.rangeLabel,
   }));
   return (
     <Block testId="weeks-block">

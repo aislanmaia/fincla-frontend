@@ -89,3 +89,35 @@ describe("SpendingPace (FA.19–FA.25)", () => {
     expect(screen.getByText("O ciclo ainda não começou.")).toBeTruthy();
   });
 });
+
+describe("SpendingPace: eixo X sem sobreposição (BUG-05)", () => {
+  afterEach(cleanup);
+  // Ciclo real do Principal: 06/11–05/12, 30 dias; hoje 03/12 = dia 28.
+  const cycle = { cycle_start: "2026-11-06", cycle_end: "2026-12-05", current: [pt(1, "2026-11-06", 0), pt(28, "2026-12-03", 874.18)],
+    previous: { cycle_start: "2026-10-06", cycle_end: "2026-11-05", points: [pt(1, "2026-10-06", 0), pt(30, "2026-11-04", 1164.3)] } };
+  const base = { pace: cycle, year: 2026, month: 12, currency: "BRL", color: "#7C3AED", installmentsCents: null, averageCents: null };
+  const axis = () => ({ today: screen.getByTestId("pace-today"), end: screen.queryByTestId("pace-end") });
+
+  it("hoje a 2 dias do fim: 'hoje · 03/12' acaba no ponto (text-anchor end) e a data do fim continua lá", () => {
+    render(<SpendingPace {...base} today="2026-12-03" />);
+    const { today, end } = axis();
+    expect(today.textContent).toBe("hoje · 03/12");
+    expect(today.getAttribute("text-anchor")).toBe("end");
+    expect(end?.textContent).toBe("05/12");
+  });
+  it("hoje no meio do ciclo: centrado, como no gabarito", () => {
+    render(<SpendingPace {...base} pace={{ ...cycle, current: [pt(1, "2026-11-06", 0), pt(15, "2026-11-20", 400)] }} today="2026-11-20" />);
+    expect(axis().today.getAttribute("text-anchor")).toBe("middle");
+  });
+  it("hoje no último dia do ciclo: a data do fim sai (é a mesma de hoje) e nada se sobrepõe", () => {
+    render(<SpendingPace {...base} pace={{ ...cycle, current: [pt(1, "2026-11-06", 0), pt(30, "2026-12-05", 900)] }} today="2026-12-05" />);
+    const { today, end } = axis();
+    expect(today.textContent).toContain("hoje");
+    expect(end).toBeNull();
+  });
+  it("fatura fechada: sem 'hoje', com início e fim", () => {
+    render(<SpendingPace {...base} closed today="2026-12-20" />);
+    expect(screen.queryByTestId("pace-today")).toBeNull();
+    expect(screen.getByTestId("pace-end").textContent).toBe("05/12");
+  });
+});
