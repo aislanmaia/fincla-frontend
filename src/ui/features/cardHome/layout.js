@@ -51,7 +51,7 @@ export function homeArrangement(band) {
     };
   }
   // Tablet e celular: uma coluna. No celular o resumo "A pagar" vira a linha TI.11 e os tiles vão para dentro da folha TI.12.
-  const order = band === "mobile" ? ["payable", "attention", "wallet", "focused", "upcoming", "recent", "tiles"] : ["payable", "tiles", "attention", "wallet", "focused", "upcoming", "recent"];
+  const order = band === "mobile" ? ["payable", "wallet", "focused", "attention", "upcoming", "recent"] : ["payable", "tiles", "attention", "wallet", "focused", "upcoming", "recent"];
   return { band, rows: [{ kind: "stack", gap: band === "mobile" ? SPACE[8] : SPACE[16], cells: order }] };
 }
 

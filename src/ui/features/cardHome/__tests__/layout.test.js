@@ -14,10 +14,17 @@ describe("largura → faixa (N42), sem ResizeObserver", () => {
 });
 
 describe("arrumação por faixa: o conjunto de blocos é o mesmo", () => {
-  it.each(["tablet", "desktop", "three-columns", "two-bands", "mobile"])("%s tem os %i blocos, cada um uma vez", (band) => {
+  it.each(["tablet", "desktop", "three-columns", "two-bands"])("%s tem os %i blocos, cada um uma vez", (band) => {
     const blocks = blocksOf(homeArrangement(band));
     expect([...blocks].sort()).toEqual([...HOME_BLOCKS].sort());
     expect(new Set(blocks).size).toBe(HOME_BLOCKS.length);
+  });
+
+  it("celular (TI.03, TI.11, TI.21, TI.56, TI.20, TI.66, TI.71): resumo em linha, carteira, fatura, avisos, parcelas, compras; os tiles vivem na folha do total", () => {
+    const a = homeArrangement("mobile");
+    expect(a.rows).toHaveLength(1);
+    expect(a.rows[0].cells).toEqual(["payable", "wallet", "focused", "attention", "upcoming", "recent"]);
+    expect(a.rows[0].gap).toBe(8);
   });
 
   it("computador: 3 colunas em cima e, embaixo, 380 (carteira + últimas compras) ao lado de fatura + parcelas", () => {
