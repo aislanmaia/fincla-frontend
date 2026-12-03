@@ -5,7 +5,7 @@ import { ChoiceChip } from "../../components/ChoiceChip.jsx";
 import { FilterChip } from "../../components/FilterChip.jsx";
 import { Btn } from "../../components/primitives.jsx";
 import { useHasMobileChrome, useMobileSelection } from "../../layouts/mobileChrome.js";
-import { RADIUS, SPACE, T } from "../../tokens.js";
+import { CONTROL_H, RADIUS, SPACE, T, TOUCH_TARGET } from "../../tokens.js";
 import { TYPE } from "../../typography.js";
 import { cardExportName } from "../export/invoiceExport.js";
 import { filePrefixOf } from "../export/exportRequest.js";
@@ -25,7 +25,7 @@ import { ledgerMenuItems } from "../cards/model/menus.js";
 import { invoiceKey as keyOf } from "../cards/model/moveInstallment.js";
 import { deleteNoticeText } from "../cards/model/undo.js";
 import { focusInvoice } from "../cards/model/payable.js";
-import { readListPrefs, writeListPrefs } from "../transactions/listPrefs.js";
+import { STORAGE_KEY as LIST_PREFS_KEY, readListPrefs, writeListPrefs } from "../transactions/listPrefs.js";
 import { assistantFailureMessage, assistantFromApi } from "./assistantModel.js";
 import { BulkActions } from "./BulkActions.jsx";
 import { CardOutflowsChart } from "./CardOutflowsChart.jsx";
@@ -43,9 +43,11 @@ import { ListDisplayPanel, SORT_OPTIONS } from "./ListDisplayPanel.jsx";
 import { extratoWeekBars, parcelsCents } from "./outflowsModel.js";
 import { useLedgerAssistant } from "./useLedgerAssistant.js";
 
-// Chave de `listPrefs.js` (não exportada): sem escolha guardada o celular agrupa por dia, como a prancha (EC.08).
-const LIST_PREFS_KEY = "fincla:transactions:list-prefs";
-const hasStoredListPrefs = () => { try { return typeof localStorage !== "undefined" && localStorage.getItem(LIST_PREFS_KEY) != null; } catch { return false; } };
+// Sem escolha de AGRUPAMENTO guardada o celular agrupa por dia, como a prancha (EC.08). Escolher só a densidade grava só a densidade
+// (a tela Transações lê o mesmo registro; `grouped` ausente = o padrão dela).
+const storedPrefsRecord = () => { try { return typeof localStorage === "undefined" ? null : JSON.parse(localStorage.getItem(LIST_PREFS_KEY) ?? "null"); } catch { return null; } };
+const hasStoredListPrefs = () => storedPrefsRecord()?.grouped !== undefined;
+const writeDensityOnly = (density) => { try { localStorage.setItem(LIST_PREFS_KEY, JSON.stringify({ ...(storedPrefsRecord() ?? {}), density })); } catch { /* sem armazenamento: vale só nesta tela */ } };
 
 const PAGE_SIZE = 30;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -93,7 +95,7 @@ function useEntry(search) {
  * faturas, "Exibição", lista com o grupo de parcelas e seleção com ações em lote. Escreve só pelo `CardActionsHost` (painel da
  * compra, mover, excluir) e por `deleteTransactions`/`restore` injetados nele. Toda leitura leva a organização do cartão em foco.
  */
-export function CardLedgerTab({ card, organizationId, history, today, navigate, cardPublicId, archived, onNewItem, registerReload, search: urlSearch, isMobile = false }) {
+export function CardLedgerTab({ card, organizationId, history, today, navigate, cardPublicId, archived, onNewItem, registerReload, search: urlSearch, isMobile = false, onSelectingChange: props_onSelectingChange }) {
   const actions = useCardActions();
   const entry = useEntry(urlSearch);
   const currency = card.currency;
@@ -215,10 +217,11 @@ export function CardLedgerTab({ card, organizationId, history, today, navigate, 
     const chosenName = filters.categoryId ? categoryById(filters.categoryId)?.label ?? null : null;
     const legend = summaryLegendRows({ universe, sourceBy, chosenName, faded: Boolean(filters.categoryId && options), colorOf, format: fmt });
     const rec = pRecorte ? sumRecorte.data : sumAll.data;
-    const count = rec?.total_transactions ?? 0;
+    const known = rec?.total_transactions;
+    const count = known ?? 0;
     const header = pRecorte
-      ? { label: filters.categoryId ? `Filtrando · ${plural(count, "lançamento", "lançamentos")}` : `Semana ${weekLabel} · ${plural(count, "lançamento", "lançamentos")}`, value: totalText(rec), of: `de ${totalText(sumAll.data)}`, count }
-      : { label: "Total movimentado no recorte", value: totalText(sumAll.data), count };
+      ? { label: filters.categoryId ? `Filtrando · ${plural(count, "lançamento", "lançamentos")}` : `Semana ${weekLabel} · ${plural(count, "lançamento", "lançamentos")}`, value: totalText(rec), of: `de ${totalText(sumAll.data)}`, count: known ?? null }
+      : { label: "Total movimentado no recorte", value: totalText(sumAll.data), count: known ?? null };
     return { header, rows: legend };
   }, [summaryStatus, legendSource.data, sumAll.data, sumRecorte.data, filters, options, pRecorte, categories]);
 
@@ -353,16 +356,20 @@ export function CardLedgerTab({ card, organizationId, history, today, navigate, 
   const canMove = installmentRows.length > 0;
   useMobileSelection(shellDrawsSelection && selecting ? {
     count: selected.length,
+    allowEmpty: true,
     onCancel: exitSelecting,
     onDone: exitSelecting,
     // As mesmas 4 ações do computador (EX.28), cada uma é a mesma função: diálogo de categoria, mover do host, exportar e excluir com a lixeira.
     actions: [
-      { key: "categorize", size: "xl", label: "Trocar categoria", onRun: () => setDialog({ kind: "categorize" }) },
+      { key: "categorize", size: "xl", label: "Trocar categoria", disabled: selected.length === 0, onRun: () => setDialog({ kind: "categorize" }) },
       { key: "move", size: "xl", label: "Mover para outra fatura", disabled: !canMove, onRun: () => { if (canMove) actions.openMoveInstallment({ card, rows: installmentRows }); } },
-      { key: "export", size: "xl", label: "Exportar", onRun: () => setDialog({ kind: "export-selection", ids: selected }) },
-      { key: "delete", size: "xl", label: `Excluir ${selected.length}`, danger: true, onRun: askDelete },
+      { key: "export", size: "xl", label: "Exportar", disabled: selected.length === 0, onRun: () => setDialog({ kind: "export-selection", ids: selected }) },
+      { key: "delete", size: "xl", label: selected.length > 0 ? `Excluir ${selected.length}` : "Excluir", disabled: selected.length === 0, danger: true, onRun: askDelete },
     ],
   } : null);
+  // EC.17: o modo seleção esconde o segmentado das abas (quem desenha é a moldura do cartão).
+  const onSelectingChange = props_onSelectingChange;
+  useEffect(() => { onSelectingChange?.(isMobile && selecting); return () => onSelectingChange?.(false); }, [onSelectingChange, isMobile, selecting]);
   const afterTapFilter = (text, id) => {
     setSheet(null);
     actions.notices.notify({ id: `${id}:${Date.now()}`, text, undo: { run: async () => { setFilterHistory(undoFilters); } } });
@@ -411,7 +418,7 @@ export function CardLedgerTab({ card, organizationId, history, today, navigate, 
   if (isMobile) {
     return (
       <div data-testid="card-ledger-tab" style={{ ...column, gap: SPACE[8] }}>
-        {selecting ? (selected.length === 0 ? <LedgerSelectingBar onCancel={exitSelecting} /> : null) : (
+        {selecting ? (shellDrawsSelection ? null : <LedgerSelectingBar onCancel={exitSelecting} />) : (
           <>
             <LedgerSearchField value={text} onChange={setText} inputRef={searchRef} />
             <LedgerSummaryRow summary={recorteSummaryData} onOpen={() => setSheet("summary")} />
@@ -419,7 +426,7 @@ export function CardLedgerTab({ card, organizationId, history, today, navigate, 
               <LedgerChip forwardedRef={invoiceChipRef} label={`${invoiceLabel} ▾`} haspopup="menu" expanded={sheet === "invoice"} onClick={() => setSheet(sheet === "invoice" ? null : "invoice")} />
               <LedgerChip label={filtersChipLabel(clearCount)} haspopup="dialog" onClick={() => setSheet("filters")} />
               {chips.map((c) => <FilterChip key={c.id} isMobile label={c.label} swatchColor={c.id === "category" ? c.color ?? null : undefined} onRemove={c.onRemove} />)}
-              <span style={{ marginLeft: "auto" }}><ChoiceChip label="Selecionar" onClick={() => setSelecting(true)} /></span>
+              <span data-testid="select-chip-slot" style={{ marginLeft: "auto", marginRight: -(TOUCH_TARGET - CONTROL_H.xs) / 2 }}><ChoiceChip label="Selecionar" onClick={() => setSelecting(true)} /></span>
             </div>
           </>
         )}
@@ -428,11 +435,11 @@ export function CardLedgerTab({ card, organizationId, history, today, navigate, 
         <LedgerMobileList status={listStatus} retry={list.retry} rows={rows} total={total} cardCurrency={currency} sections={sectionsOfList} collapsedKeys={collapsed}
           selecting={selecting} selected={selected} onToggleRow={toggleRow} movedByRow={moved} showInvoice={showInvoiceNote} openId={openId} highlightId={highlightId} onOpen={openRow} onEdit={openRow} onDelete={(row) => actions.openDeletePurchase({ card, transaction: row })}
           hasMore={hasMore} loadingMore={loadingMore} onMore={loadMore} />
-        {sheet === "summary" ? <LedgerSummarySheet status={summaryStatus} retry={summaryRetry} recorte={showInvoiceNote ? "Todas as faturas" : [invoiceLabel, ...filtersText].join(" · ")} total={summaryView.header?.value} count={summaryView.header?.count ?? 0}
+        {sheet === "summary" ? <LedgerSummarySheet status={summaryStatus} retry={summaryRetry} recorte={showInvoiceNote ? "Todas as faturas" : [invoiceLabel, ...filtersText].join(" · ")} total={summaryView.header?.value} count={summaryView.header?.count ?? null}
           rows={summaryView.rows} weeks={weeksModel} weeksStatus={weeksStatus} withCategory={Boolean(filters.categoryId)} onRetryWeeks={() => { sumWeeks.retry(); sumWeeksCat.retry(); }} onToggleCategory={onSheetCategory} onPickWeek={onSheetWeek} onClose={() => setSheet(null)} /> : null}
         {sheet === "filters" ? <LedgerFiltersSheet kind={kind} kinds={Object.entries(KIND_LABELS).map(([id, label]) => ({ id, label }))} clearCount={clearCount} onKind={(k) => { setKind(k); setSheet(null); }} onClear={() => { onClear(); setSheet(null); }} onClose={() => setSheet(null)} /> : null}
         <ListDisplayPanel isMobile sort={sort} density={prefs.density} grouped={grouped} canGroup={sortOption.field === "date"} open={displayOpen} onOpenChange={setDisplayOpen}
-          onSort={setSort} onDensity={(density) => { const next = { ...prefs, density }; setPrefs(next); writeListPrefs(next); }} onGroup={(g) => { const next = { ...prefs, grouped: g }; setPrefs(next); writeListPrefs(next); }}
+          onSort={setSort} onDensity={(density) => { setPrefs({ ...prefs, density }); writeDensityOnly(density); }} onGroup={(g) => { const next = { ...prefs, grouped: g }; setPrefs(next); writeListPrefs(next); }}
           onCollapseAll={() => setCollapsed(new Set(dayKeys))} onExpandAll={() => setCollapsed(new Set())} />
         {dialogs}
       </div>

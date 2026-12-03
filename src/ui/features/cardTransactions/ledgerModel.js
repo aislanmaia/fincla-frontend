@@ -191,7 +191,10 @@ export function mobileRowMeta(row, { showInvoice = false, movedMonth = null } = 
 }
 
 /** EC.12: a frase da folha do resumo. */
-export const recorteSentence = ({ recorte, total, count }) => `${recorte} · ${total} · ${fmtCount(count)} ${count === 1 ? "lançamento" : "lançamentos"}. Toque numa categoria ou semana para ver os lançamentos.`;
+/** "{n} lançamento(s)"; contagem ausente é "—" (nunca 0: ausência não é zero). */
+export const countText = (count) => (count == null || !Number.isFinite(Number(count)) ? "—" : `${fmtCount(count)} ${Number(count) === 1 ? "lançamento" : "lançamentos"}`);
+
+export const recorteSentence = ({ recorte, total, count }) => `${recorte} · ${total} · ${countText(count)}. Toque numa categoria ou semana para ver os lançamentos.`;
 
 /** EC.14: "{p}%" de cada categoria sobre o total do recorte (arredondado); `rows` = linhas da legenda ({ name, cents }). */
 export function categoryShares(rows) {

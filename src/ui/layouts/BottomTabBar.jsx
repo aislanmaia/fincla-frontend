@@ -85,8 +85,8 @@ export function BottomTabBar({ page, onNav, onNew, user = null, hasPersonalArea,
     return (
       <div data-testid="selection-actions" data-layout="grid" style={{ ...BAR_BASE, background: T.surface, display: "grid", gridTemplateColumns: "1fr 1fr", gap: SPACE[8], padding: `${SPACE[12]}px ${SPACE[16]}px`, paddingLeft: `calc(${SPACE[16]}px + ${SAFE_LEFT})`, paddingRight: `calc(${SPACE[16]}px + ${SAFE_RIGHT})`, paddingBottom: `max(${SPACE[28]}px, env(safe-area-inset-bottom, 0px))` }}>
         {selectionActions.map((a) => (
-          <button key={a.key} type="button" onClick={a.onRun}
-            style={{ ...G, ...TYPE.buttonMobile, height: CONTROL_H.xl, padding: `0 ${SPACE[8]}px`, boxSizing: "border-box", border: `1px solid ${a.danger ? T.redBorder : T.border}`, borderRadius: RADIUS.chip, background: T.surface, color: a.danger ? T.redDeep : T.ink, cursor: "pointer", textAlign: "center" }}>
+          <button key={a.key} type="button" onClick={a.onRun} disabled={a.disabled}
+            style={{ ...G, ...TYPE.buttonMobile, opacity: a.disabled ? 0.48 : 1, cursor: a.disabled ? "not-allowed" : "pointer", height: CONTROL_H.xl, padding: `0 ${SPACE[8]}px`, boxSizing: "border-box", border: `1px solid ${a.danger ? T.redBorder : T.border}`, borderRadius: RADIUS.chip, background: T.surface, color: a.danger ? T.redDeep : T.ink, textAlign: "center" }}>
             {a.label}
           </button>
         ))}

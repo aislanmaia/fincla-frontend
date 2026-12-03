@@ -6,7 +6,7 @@
  * "Compacto" no celular sem escolher de novo.
  */
 
-const STORAGE_KEY = "fincla:transactions:list-prefs";
+export const STORAGE_KEY = "fincla:transactions:list-prefs";
 
 /**
  * Alturas por densidade.

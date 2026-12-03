@@ -8,14 +8,13 @@ import { ListRow, RowGroup } from "../../components/RowGroup.jsx";
 import { SkelBlock } from "../../components/Skeleton.jsx";
 import { SwipeRow } from "../../components/SwipeRow.jsx";
 import { pickCategoryTagFromApiTransaction } from "../../data/transactionsAdapter.js";
-import { fmtCount } from "../../formatters.js";
 import { formatMoneyAbs } from "../../money/formatMoney.js";
 import { useSwipeActions } from "../transactions/useSwipeActions.js";
 import { CONTROL_H, RADIUS, SPACE, T, TOUCH_TARGET } from "../../tokens.js";
 import { MONEY_SIZES, TYPE } from "../../typography.js";
 import { SectionError } from "../dashboard/SectionError.jsx";
 import { fmtCents, plural } from "../cards/model/format.js";
-import { categoryShares, dayText, filtersChipLabel, groupSubtotal, installmentOf, mobileRowMeta, purchaseDate, recorteSentence, rowCurrency } from "./ledgerModel.js";
+import { categoryShares, countText, dayText, filtersChipLabel, groupSubtotal, installmentOf, mobileRowMeta, purchaseDate, recorteSentence, rowCurrency } from "./ledgerModel.js";
 
 // Foco (anel 2px T.blue) só por teclado e pressionado .82, desenhados no VISUAL (convenção da SPEC §2).
 const focusVisible = (el) => { try { return el.matches(":focus-visible"); } catch { return true; } };
@@ -65,7 +64,7 @@ const totalOf = (summary) => {
 
 /** EC.03: "Resumo do recorte · R$ {valor} · {n} lançamentos" + "abrir ›"; com filtro mostra o recorte. Mínimo 44, sem fundo nem borda. */
 export function LedgerSummaryRow({ summary, onOpen }) {
-  const count = summary ? `${fmtCount(summary.total_transactions)} lançamento${summary.total_transactions === 1 ? "" : "s"}` : null;
+  const count = summary ? countText(summary.total_transactions) : null;
   return (
     <button type="button" onClick={onOpen} {...pressable} style={{ ...TYPE.support, display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[8], width: "100%", minHeight: TOUCH_TARGET, padding: 0, border: 0, background: "transparent", color: T.ink, textAlign: "left", cursor: "pointer" }}>
       <span style={{ minWidth: 0 }}>
@@ -250,26 +249,33 @@ export function LedgerSummarySheet({ status, retry, recorte, total, count, rows,
   let body;
   if (status === "error") body = <SectionError text="Não foi possível carregar o resumo." onRetry={retry} />;
   else if (status !== "ready") body = <SkelBlock height={BARS_AREA * 2} />;
+  else if (rows.length === 0 && count === 0) body = <p style={{ ...TYPE.support, color: T.inkMid, margin: 0 }}>Nenhum lançamento neste recorte.</p>;
   else {
+    // Os blocos da coluna não encolhem (`flex: none`): quem rola é o corpo da folha, nunca um grupo recortado (a 6ª categoria saía pela metade).
+    const block = { flex: "none" };
     body = (
       <>
-        <p style={{ ...TYPE.note, color: T.inkLight, margin: 0 }}>{/* EC.12 pede margem superior −8, mas dentro do contêiner rolável a margem negativa recorta a 1ª linha: o −8 fica de fora */}{recorteSentence({ recorte, total, count })}</p>
-        <RowGroup title="Por categoria">
-          {rows.map((row) => <ListRow key={row.name} name={row.name} value={<span style={{ display: "inline-flex", alignItems: "baseline", gap: SPACE[10] }}><span style={{ ...TYPE.rowMeta, color: T.inkLight }}>{shares[row.name]}%</span><span style={{ ...TYPE.rowText, color: row.state === "chosen" ? T.ink : T.inkLight }}>{row.valueText}</span></span>} swatchColor={row.color ?? null} chevron selected={row.state === "chosen"} onPress={() => onToggleCategory(row)} />)}
-        </RowGroup>
-        {weeksStatus === "off" ? null : (
-          <RowGroup title="Saídas por semana">
-            {weeksStatus === "error" ? <div style={{ padding: `0 ${SPACE[14]}px ${SPACE[10]}px` }}><SectionError text="Não foi possível carregar o resumo." onRetry={onRetryWeeks} /></div>
-              : weeksStatus !== "ready" || !weeks ? <div style={{ padding: `0 ${SPACE[14]}px ${SPACE[10]}px` }}><SkelBlock height={BARS_AREA} /></div>
-              : <WeekBars model={weeks} withCategory={withCategory} onPick={onPickWeek} />}
+        <p style={{ ...TYPE.note, color: T.inkLight, margin: 0, ...block }}>{/* EC.12 pede margem superior −8, mas dentro do contêiner rolável a margem negativa recorta a 1ª linha: o −8 fica de fora */}{recorteSentence({ recorte, total, count })}</p>
+        <div style={block}>
+          <RowGroup title="Por categoria">
+            {rows.map((row) => <ListRow key={row.name} name={row.name} value={<span style={{ display: "inline-flex", alignItems: "baseline", gap: SPACE[10] }}><span style={{ ...TYPE.rowMeta, color: T.inkLight }}>{shares[row.name]}%</span><span style={{ ...TYPE.rowText, color: row.state === "chosen" ? T.ink : T.inkLight }}>{row.valueText}</span></span>} swatchColor={row.color ?? null} chevron selected={row.state === "chosen"} onPress={() => onToggleCategory(row)} />)}
           </RowGroup>
+        </div>
+        {weeksStatus === "off" ? null : (
+          <div style={block}>
+            <RowGroup title="Saídas por semana">
+              {weeksStatus === "error" ? <div style={{ padding: `0 ${SPACE[14]}px ${SPACE[10]}px` }}><SectionError text="Não foi possível carregar o resumo." onRetry={onRetryWeeks} /></div>
+                : weeksStatus !== "ready" || !weeks ? <div style={{ padding: `0 ${SPACE[14]}px ${SPACE[10]}px` }}><SkelBlock height={BARS_AREA} /></div>
+                : <WeekBars model={weeks} withCategory={withCategory} onPick={onPickWeek} />}
+            </RowGroup>
+          </div>
         )}
       </>
     );
   }
   return (
     <BottomSheet native title="Resumo do recorte" sheetHeight={SHEET_H} trapFocus onClose={onClose}>
-      <div style={{ display: "flex", flexDirection: "column", gap: SPACE[12], padding: `0 ${SIDE}px ${SIDE}px`, overflowY: "auto" }}>{body}</div>
+      <div data-testid="summary-sheet-column" style={{ display: "flex", flexDirection: "column", flex: "none", gap: SPACE[12], padding: `0 0 ${SIDE}px` }}>{body}</div>
     </BottomSheet>
   );
 }

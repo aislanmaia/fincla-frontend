@@ -64,6 +64,7 @@ function FrameBody(props) {
   const cardArchive = actions.cardArchive;
   const menuHost = useCardTabMenuHost();
   const [dialog, setDialog] = useState(null);
+  const [tabSelecting, setTabSelecting] = useState(false); // EC.17: a aba em modo seleção esconde o segmentado
   const card = (cards.cards ?? []).find((c) => c.public_id === cardPublicId) ?? null;
   const archived = Boolean(card?.archived_at);
   const canReconcile = Boolean(onReconcileInvoice);
@@ -106,7 +107,7 @@ function FrameBody(props) {
   const Tab = TABS[tab];
   const shared = {
     card, cards: cards.cards, cardPublicId, organizationId, history, today, year, month, navigate, isMobile, archived, canReconcile,
-    onNewItem, onNewCardRefund, onReconcileInvoice, registerReload, settings, onTabReload, search,
+    onNewItem, onNewCardRefund, onReconcileInvoice, registerReload, settings, onTabReload, search, onSelectingChange: setTabSelecting,
     onOpenCommitments: () => navigate({ to: cardTabPath(cardPublicId, "commitments") }),
   };
   return (
@@ -116,7 +117,7 @@ function FrameBody(props) {
         {isMobile ? null : <CardBreadcrumb card={card} onBack={() => navigate(cardHomeTarget(cardPublicId))} />}
         <CardDetailHeader card={card} archived={archived} currentInvoice={open ? { year: open.year, month: open.month } : null} tab={tab} menu={menuHost.menu}
           settings={settings} isMobile={isMobile} onOpenSettings={() => setDialog("settings")} onSeeRule={() => setDialog("edit")} />
-        <CardTabs tab={tab} onSelect={goTab} isMobile={isMobile} />
+        {isMobile && tabSelecting ? null : <CardTabs tab={tab} onSelect={goTab} isMobile={isMobile} />}
         {Tab ? <Tab key={tab === "ledger" ? `ledger:${JSON.stringify(readLedgerSearch(search))}` : tab} {...shared} /> : null}
       </div>
       {isMobile && dialog === "settings" ? (

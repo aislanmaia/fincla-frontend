@@ -1,13 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { act, cleanup, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 
 import { smallTouchTargets } from "../../../../test/touchTargets.js";
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { fail, ok } from "../../cards/model/hooks/__tests__/httpDouble.js";
-import { TODAY_DATE, ledgerRoutes } from "./ledgerFixture.js";
+import { TODAY_DATE, ledgerRoutes, summaryOf } from "./ledgerFixture.js";
 import { mountLedger } from "./ledgerHarness.jsx";
 import { MobileShell } from "./mobileShell.jsx";
+import { LedgerSummarySheet } from "../LedgerMobileBars.jsx";
 
 let ctx;
 const text = (el) => el.textContent.replace(/\s+/g, " ");
@@ -44,6 +45,15 @@ describe("EC.03–EC.06: busca, resumo e chips", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Limpar busca" }));
     expect(search.value).toBe("");
     await waitRows(10);
+  });
+
+  it("'Selecionar' fica na mesma linha dos outros chips a 360: o espaço do alvo de 44 além do chip (6) é devolvido à margem da linha", async () => {
+    ctx = mount();
+    await waitRows();
+    const slot = screen.getByTestId("select-chip-slot");
+    expect(slot.style.marginLeft).toBe("auto");
+    expect(slot.style.marginRight).toBe("-6px");
+    expect(slot.parentElement.style.flexWrap).toBe("wrap"); // quebra só se os chips de filtro ativos não couberem
   });
 
   it("todos os controles têm alvo de 44", async () => {
@@ -153,9 +163,47 @@ describe("EC.11–EC.16: folha do resumo e filtros por toque", () => {
     await waitRows();
     const sheet = await open();
     const phrase = within(sheet).getByText(/Toque numa categoria ou semana/);
-    const scroller = phrase.parentElement;
-    expect(scroller.style.overflowY).toBe("auto");
+    expect(phrase.parentElement.style.flex).toMatch(/none|0 0 auto/);
     expect(parseFloat(phrase.style.marginTop || "0")).toBeGreaterThanOrEqual(0);
+  });
+
+  it("resumo sem a contagem do servidor: '—' na linha e na folha, nunca 0", async () => {
+    ctx = mount({ routes: { summary: (call, rows) => { const { total_transactions, ...rest } = summaryOf(call.params, rows); return ok(rest); } } });
+    await waitFor(() => expect(text(screen.getByRole("button", { name: /Resumo do recorte/ }))).toMatch(/· —abrir ›$/));
+    expect(text(screen.getByRole("button", { name: /Resumo do recorte/ }))).not.toMatch(/\b0 lançamentos/);
+    const sheet = await open();
+    expect(text(sheet)).toMatch(/· —\. Toque numa categoria/);
+  });
+
+  it("folha: com 10 categorias todas estão na folha e nenhum bloco encolhe (a folha rola; a 6ª não sai pela metade)", () => {
+    const rows = Array.from({ length: 10 }, (_, i) => ({ name: `Cat ${i + 1}`, color: "#7C3AED", cents: 1000 - i * 10, valueText: `R$ ${10 - i},00`, state: "default" }));
+    render(<LedgerSummarySheet status="ready" retry={() => {}} recorte="Fatura de novembro" total="R$ 90,00" count={10} rows={rows} weeks={null} weeksStatus="off" withCategory={false} onToggleCategory={() => {}} onPickWeek={() => {}} onClose={() => {}} />);
+    const group = screen.getByRole("region", { name: "Por categoria" });
+    expect(within(group).getAllByRole("button")).toHaveLength(10);
+    const column = screen.getByTestId("summary-sheet-column");
+    expect(column.style.flex).toMatch(/none|0 0 auto/);
+    for (const child of column.children) expect(child.style.flex).toMatch(/none|0 0 auto/);
+  });
+
+  it("folha do resumo vazia: 'Nenhum lançamento neste recorte.'", () => {
+    render(<LedgerSummarySheet status="ready" retry={() => {}} recorte="Fatura de novembro" total="R$ 0,00" count={0} rows={[]} weeks={null} weeksStatus="off" withCategory={false} onToggleCategory={() => {}} onPickWeek={() => {}} onClose={() => {}} />);
+    expect(screen.getByText("Nenhum lançamento neste recorte.")).toBeTruthy();
+    expect(screen.queryByRole("region", { name: "Por categoria" })).toBeNull();
+  });
+
+  it("as folhas (resumo e filtros) prendem o foco dentro e o devolvem ao botão que as abriu", async () => {
+    ctx = mount();
+    await waitRows();
+    for (const name of [/Resumo do recorte/, /^Filtros/]) {
+      const opener = screen.getByRole("button", { name });
+      opener.focus();
+      fireEvent.click(opener);
+      const dialog = await screen.findByRole("dialog");
+      await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+      fireEvent.click(within(dialog).getByRole("button", { name: "Fechar" }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      await waitFor(() => expect(document.activeElement).toBe(opener));
+    }
   });
 
   it("tocar numa categoria fecha a folha, filtra a lista, mostra o chip e o aviso 'Mostrando só …'; Desfazer volta", async () => {
@@ -227,6 +275,46 @@ describe("EC.17–EC.20: Selecionar, topo e barra de ações", () => {
     expect(screen.getByRole("button", { name: "Concluir" }).style.fontWeight).toBe("700");
   });
 
+  it("EC.17/item 6: ao tocar 'Selecionar' o topo e a barra de baixo já são os do modo seleção (0 selecionados, ações apagadas); sem 'Cancelar' solto na tela nem a barra normal com '+'", async () => {
+    ctx = mount();
+    await waitRows();
+    fireEvent.click(screen.getByRole("button", { name: "Selecionar" }));
+    expect(await screen.findByText("0 selecionados")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Cancelar" })).toHaveLength(1); // o do topo; a tela não desenha outro
+    expect(screen.getByRole("button", { name: "Concluir" })).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Nova transação" })).toBeNull();
+    expect(screen.queryByRole("navigation", { name: "Navegação principal" })).toBeNull();
+    expect(within(bar()).getAllByRole("button").map((b) => [text(b), b.disabled])).toEqual([["Trocar categoria", true], ["Mover para outra fatura", true], ["Exportar", true], ["Excluir", true]]);
+    select("iFood");
+    expect(await screen.findByText("1 selecionado")).toBeTruthy();
+    expect(within(bar()).getByRole("button", { name: "Excluir 1" }).disabled).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByTestId("selection-actions")).toBeNull();
+  });
+
+  it("EC.17: no modo seleção o segmentado das abas some; ao sair volta", async () => {
+    ctx = mount();
+    await waitRows();
+    expect(screen.getByRole("tablist", { name: "Abas do cartão" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Selecionar" }));
+    await waitFor(() => expect(screen.queryByRole("tablist", { name: "Abas do cartão" })).toBeNull());
+    fireEvent.click(screen.getByRole("button", { name: "Concluir" }));
+    expect(await screen.findByRole("tablist", { name: "Abas do cartão" })).toBeTruthy();
+  });
+
+  it("Excluir de uma compra parcelada passa pela janela de confirmação: nada é excluído antes de confirmar; confirmar exclui e o Desfazer restaura", async () => {
+    ctx = mount();
+    await waitRows();
+    fireEvent.click(screen.getByRole("button", { name: "Selecionar" }));
+    select("Notebook");
+    fireEvent.click(within(bar()).getByRole("button", { name: "Excluir 1" }));
+    const dialog = await screen.findByRole("dialog", { name: "Excluir 1 lançamento?" });
+    expect(ctx.deleted()).toEqual([]);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Excluir 1" }));
+    await waitFor(() => expect(ctx.deleted()).toEqual([909]));
+    expect(await screen.findByRole("button", { name: "Desfazer" })).toBeTruthy();
+  });
+
   it("Excluir da barra = o mesmo do computador: lixeira pelo HTTP, aviso '2 lançamentos excluídos' e Desfazer restaura (série pergunta antes)", async () => {
     ctx = mount();
     await waitRows();
@@ -244,9 +332,11 @@ describe("EC.17–EC.20: Selecionar, topo e barra de ações", () => {
     await waitRows();
     fireEvent.click(screen.getByRole("button", { name: "Selecionar" }));
     select("iFood");
+    expect(within(bar()).getByRole("button", { name: "Mover para outra fatura" }).disabled).toBe(true);
     fireEvent.click(within(bar()).getByRole("button", { name: "Mover para outra fatura" }));
     expect(screen.queryByRole("dialog")).toBeNull();
     select("Notebook");
+    expect(within(bar()).getByRole("button", { name: "Mover para outra fatura" }).disabled).toBe(false);
     fireEvent.click(within(bar()).getByRole("button", { name: "Mover para outra fatura" }));
     expect(await screen.findByRole("dialog", { name: /Mover/ })).toBeTruthy();
   });
@@ -317,5 +407,17 @@ describe("MN.02 no celular", () => {
       const last = ctx.http.calls.filter((c) => c.method === "GET" && c.path === "/transactions").at(-1);
       expect(last.params).toMatchObject({ sort_by: "value", sort_order: "desc" });
     });
+  });
+
+  it("escolher só a densidade grava só a densidade (a tela Transações lê o mesmo registro): `grouped` não é gravado; o padrão agrupado do celular continua valendo", async () => {
+    ctx = mount();
+    await waitRows();
+    fireEvent.click(await screen.findByRole("button", { name: /Mais ações/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Exibição" }));
+    const sheet = await screen.findByRole("dialog", { name: "Exibição" });
+    fireEvent.click(within(sheet).getByRole("radio", { name: "Compacto" }));
+    const record = JSON.parse(localStorage.getItem("fincla:transactions:list-prefs"));
+    expect(record).toEqual({ density: "compacto" });
+    expect(screen.getAllByTestId("day-group-m").length).toBeGreaterThan(0); // segue agrupado por dia
   });
 });
