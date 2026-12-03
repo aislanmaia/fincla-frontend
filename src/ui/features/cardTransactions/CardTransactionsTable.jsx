@@ -13,9 +13,28 @@ import { RowCheckbox } from "../selection/BulkSelection.jsx";
 import { DENSITIES } from "../transactions/listPrefs.js";
 import { groupSubtotal, installmentOf, lastInstallmentLabel, rowCurrency, rowStatusText } from "./ledgerModel.js";
 
-/** EX.29: as colunas da lista, em px (22 · 58 · 140 · 124 · 62 · 96 · 92 · 156 · 92 · 86). */
-export const LEDGER_COLUMNS = "22px 58px minmax(140px,2.2fr) minmax(124px,1fr) 62px 96px 92px minmax(156px,1fr) 92px 86px";
-const TABLE_MIN_WIDTH = 1040; // tokens-ok: soma das colunas de EX.29 + gaps 10 + pad 12 (a tabela larga rola dentro do quadro, T4)
+/**
+ * EX.29: as colunas da lista, em px (22 · 58 · 140 · 124 · 62 · 96 · 92 · 156 · 92 · 86). Os três mínimos das colunas flexíveis valem
+ * `min(px, %)`: a 1440 (quadro de 1155) os % passam do px e o desenho é o da prancha; a 1280 (quadro de 995) encolhem e a tabela
+ * cabe sem rolar de lado.
+ */
+export const LEDGER_COLUMNS = "22px 58px minmax(min(140px,12%),2.2fr) minmax(min(124px,10.5%),1fr) 62px 96px 92px minmax(min(156px,14%),1fr) 92px 86px";
+const TABLE_MIN_WIDTH = 1040; // tokens-ok: soma das colunas de EX.29 + gaps 10 + pad 12 (abaixo de 1280 a tabela larga rola dentro do quadro, T4)
+const WIDE_QUERY = "(min-width: 1280px)";
+
+/** ≥ 1280 a tabela se ajusta ao quadro (sem rolar de lado); abaixo disso ela guarda a largura mínima e rola dentro do quadro. */
+function useFitsWide() {
+  const [wide, setWide] = useState(() => typeof window !== "undefined" && Boolean(window.matchMedia?.(WIDE_QUERY).matches));
+  useEffect(() => {
+    if (typeof window === "undefined" || !window.matchMedia) return undefined;
+    const query = window.matchMedia(WIDE_QUERY);
+    const sync = () => setWide(query.matches);
+    sync();
+    query.addEventListener("change", sync);
+    return () => query.removeEventListener("change", sync);
+  }, []);
+  return wide;
+}
 
 const shortDay = new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "short", timeZone: "UTC" });
 const weekday = new Intl.DateTimeFormat("pt-BR", { weekday: "short", timeZone: "UTC" });
@@ -112,6 +131,7 @@ export function CardTransactionsTable({
   status, retry, rows, total, cardCurrency, sections, density = "padrao", selected, onToggleRow, onToggleAll, headerText, selectionActive, bulk,
   collapsedKeys, onToggleDay, movedByRow, showInvoice, openId, highlightId, onOpen, onEdit, onDelete, hasMore, loadingMore, onMore,
 }) {
+  const wide = useFitsWide();
   const highlightRef = useRef(null);
   useEffect(() => {
     if (highlightId != null && typeof highlightRef.current?.scrollIntoView === "function") highlightRef.current.scrollIntoView({ block: "center" });
@@ -150,7 +170,7 @@ export function CardTransactionsTable({
   };
   return (
     <section aria-label="Lançamentos do cartão" style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.card, minWidth: 0, overflowX: "auto", overflowY: "hidden" }}>
-      <div style={{ minWidth: TABLE_MIN_WIDTH }}>
+      <div style={{ minWidth: wide ? 0 : TABLE_MIN_WIDTH }}>
         <div style={{ ...TYPE.stateTag, display: "flex", alignItems: "center", flexWrap: "wrap", gap: `${SPACE[6]}px ${SPACE[10]}px`, padding: `${SPACE[12]}px ${SPACE[14]}px`, borderBottom: `1px solid ${T.border}` }}>
           <RowCheckbox aria-label="Selecionar lançamentos carregados" checked={allChecked} onChange={() => onToggleAll(!allChecked)} />
           <span data-testid="ledger-count" style={{ color: selectionActive ? T.blue : T.ink }}>{headerText}</span>
