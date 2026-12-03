@@ -11,6 +11,7 @@ import {
   scheduledCycleChange,
 } from "../../data/creditCardsAdapter.js";
 import { HubDialog } from "./HubDialog.jsx";
+import { DeleteCardDialog } from "../cardHome/archive/DeleteCardDialog.jsx";
 import { ClosingDaySuggestion } from "../creditCards/ClosingDaySuggestion.jsx";
 import { APPLY_FROM, CycleChangeOptions, ScheduledCycleNotice, applyFromToSend, cycleDaysChanged } from "../creditCards/CycleChangeOptions.jsx";
 
@@ -25,8 +26,10 @@ const validLimit = (value, currency) => !value || (currencyUsesDotDecimal(curren
 const limitToSend = (value, currency) => (currencyUsesDotDecimal(currency) && value ? readDotDecimalMoney(value).value : value);
 
 /** Edits the fields supported by PATCH /credit-cards/{id}; the settling account is immutable here. */
+/** `deleteCard` ({ loadCounts, onDelete, onArchiveInstead }) liga o botão "Excluir cartão" (TI.106, D95); sem ele o botão não existe. */
 /** `focusField="limit"` ("Alterar limite", AJ.01) abre com o foco no campo de limite total; sem ele o foco fica no painel. */
-export function EditCardDialog({ card, organizationId, isMobile, onSave, onCancelScheduled, onClose, focusField = null }) {
+export function EditCardDialog({ card, organizationId, isMobile, onSave, onCancelScheduled, onClose, focusField = null, deleteCard = null }) {
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const [brand, setBrand] = useState(card.brand ?? "");
   const [name, setName] = useState(card.description ?? "");
   const [last4, setLast4] = useState(card.last4 ?? "");
@@ -92,7 +95,8 @@ export function EditCardDialog({ card, organizationId, isMobile, onSave, onCance
     <input value={value} onChange={(event) => setValue(event.target.value)} style={field} {...extra} />
   </label>;
 
-  return <HubDialog writes title="Editar cartão" isMobile={isMobile} onClose={onClose} footer={
+  return <>
+  <HubDialog writes title="Editar cartão" isMobile={isMobile} onClose={onClose} footer={
     <div style={{ padding: "14px 20px", borderTop: `1px solid ${T.border}`, display: "flex", justifyContent: "flex-end", gap: 8 }}>
       <button type="button" onClick={onClose} disabled={saving} style={{ ...field, width: "auto", cursor: "pointer" }}>Cancelar</button>
       <button type="submit" form={formId} disabled={!canSave || saving}
@@ -122,6 +126,16 @@ export function EditCardDialog({ card, organizationId, isMobile, onSave, onCance
       <p style={{ ...G, margin: 0, fontSize: 11, lineHeight: 1.5, color: T.inkLight }}>
         Deixe o limite vazio para manter o valor atual. O dia de fechamento é obrigatório.
       </p>
+      {deleteCard ? (
+        <button type="button" disabled={saving} onClick={() => setConfirmingDelete(true)}
+          style={{ ...G, alignSelf: "flex-start", border: 0, background: "none", padding: 0, cursor: "pointer", color: T.redDeep, fontSize: 12, fontWeight: 700 }}>Excluir cartão</button>
+      ) : null}
     </form>
-  </HubDialog>;
+  </HubDialog>
+  {deleteCard && confirmingDelete ? (
+    <DeleteCardDialog card={card} isMobile={isMobile} loadCounts={deleteCard.loadCounts} onArchiveInstead={deleteCard.onArchiveInstead}
+      onConfirm={async () => { const result = await deleteCard.onDelete(); if (result?.ok) onClose?.(); return result; }}
+      onClose={() => setConfirmingDelete(false)} />
+  ) : null}
+  </>;
 }
