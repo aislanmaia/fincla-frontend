@@ -59,6 +59,18 @@ describe("folha do total (TI.12)", () => {
     expect(document.activeElement).toBe(btn);
   });
 
+  it("tocar em 'Próximo vencimento' fecha a folha e põe na frente o cartão do vencimento (Travel, 02/12), não o da vencida", async () => {
+    http = installHttp(massRoutes());
+    mount();
+    const btn = await line();
+    await waitFor(() => expect(screen.getByTestId("card-home-page").dataset.front).toBe("2"));
+    fireEvent.click(btn);
+    const sheet = await screen.findByRole("dialog");
+    fireEvent.click(within(sheet).getByRole("button", { name: /Próximo vencimento/ }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), { timeout: 2000 });
+    await waitFor(() => expect(screen.getByTestId("card-home-page").dataset.front).toBe("3"), { timeout: 2000 });
+  });
+
   it("Esc também fecha, e a folha não existe antes do toque", async () => {
     http = installHttp(massRoutes());
     mount();
@@ -78,20 +90,43 @@ describe("folha do total (TI.12)", () => {
       inv3: ok(invoiceWire({ month: "2026-11", status: "closed", due_date: "2026-12-02", total_amount: money(100, "USD") })),
     }));
     mount();
-    fireEvent.click(await line());
-    const t = plain((await screen.findByRole("dialog")).textContent);
-    expect(t).toContain("R$ 1.638,25");
-    expect(t).toMatch(/US\$ 100,00/);
+    const line = await screen.findByRole("button", { name: /A pagar até/ });
+    fireEvent.click(line);
+    const sheet = await screen.findByRole("dialog");
+    const t = plain(sheet.textContent);
     expect(t).not.toContain("1.738");
+    expect(within(sheet).getByTestId("payable-total").textContent.replace(/\u00a0/g, " ")).toBe("R$ 1.638,25 + US$ 100,00");
+    expect(within(line).getByTestId("payable-line-total").textContent.replace(/\u00a0/g, " ")).toBe("R$ 1.638,25 + US$ 100,00");
   });
 
-  it("erro das faturas: a linha diz 'Não foi possível somar…' e nunca 'Nenhuma fatura a pagar' nem total", async () => {
+  it("erro das faturas: a linha diz 'Não foi possível somar…' (nunca 'Nenhuma fatura a pagar' nem total) e ainda abre a folha, com '—' nos tiles", async () => {
     http = installHttp(massRoutes({ overdue: fail(500) }));
     mount();
-    const alert = await screen.findByText(/Não foi possível somar as faturas de/);
-    expect(plain(alert.textContent)).toBe("Não foi possível somar as faturas de Principal, Loja, Travel.");
+    const btn = await screen.findByRole("button", { name: /Não foi possível somar as faturas de/ });
+    expect(plain(btn.textContent)).toBe("Não foi possível somar as faturas de Principal, Loja, Travel.›");
     expect(screen.queryByText(/Nenhuma fatura a pagar/)).toBeNull();
-    expect(screen.queryByRole("button", { name: /A pagar até/ })).toBeNull();
+    fireEvent.click(btn);
+    const sheet = await screen.findByRole("dialog");
+    const t = plain(sheet.textContent);
+    expect(t).toContain("Não foi possível somar as faturas de Principal, Loja, Travel.");
+    expect(t).not.toContain("Nenhuma fatura a pagar");
+    expect(within(sheet).queryByTestId("payable-total")).toBeNull();
+    const tile = within(sheet).getByText("Próximo vencimento").closest("[data-tile]");
+    expect(plain(tile.textContent)).toContain("—");
+  });
+
+  it("sem fatura a pagar: a linha diz 'Nenhuma fatura a pagar nos seus cartões.' e abre a folha com o vazio dos tiles", async () => {
+    http = installHttp(massRoutes({
+      cards: ok([principal]), overdue: ok({ count: 0, total_amount: null, by_currency: [], oldest_due_date: null, items: [] }),
+      cur1: ok(invoiceWire({ month: "2026-11", total_amount: money(0) })), inv1: () => ok(invoiceWire({ month: "2026-11", total_amount: money(0) })),
+    }));
+    mount();
+    const btn = await screen.findByRole("button", { name: /Nenhuma fatura a pagar/ });
+    fireEvent.click(btn);
+    const sheet = await screen.findByRole("dialog");
+    const t = plain(sheet.textContent);
+    expect(t).toContain("Nenhuma fatura a pagar nos seus cartões.");
+    expect(t).toContain("Nenhum vencimento a caminho");
   });
 });
 

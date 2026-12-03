@@ -11,23 +11,22 @@ import { PAYABLE_EMPTY, payableFailed } from "./PayableSummaryCard.jsx";
  */
 const CHEVRON = { fontSize: 14, color: T.inkFaint }; // tokens-ok: seta "›" da linha do resumo (TI.11)
 
-export function PayableSummaryLine({ state, payable, failedNames = [], onOpen, onRetry }) {
+export function PayableSummaryLine({ state, payable, failedNames = [], onOpen }) {
   const shell = { display: "flex", alignItems: "center", gap: SPACE[6], width: "100%", minHeight: TOUCH_TARGET, boxSizing: "border-box", padding: `0 ${SPACE[12]}px`, background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.chip, textAlign: "left" };
   if (state === "loading") return <div style={shell}><SkelText sample="A pagar até 07/12 · R$ 3.119,19 · 3 faturas" style={{ ...TYPE.support }} /></div>;
-  // Falha: nunca "Nenhuma fatura a pagar" (ausência não é zero) nem total; a frase da SPEC e "Tentar de novo".
-  if (state === "error") {
+  // Falha ou nada a pagar: a frase da SPEC (ausência não é zero, nunca total) e a linha ainda abre a folha, onde os tiles mostram o vazio ou "—".
+  if (state === "error" || !payable) {
     return (
-      <div role="alert" style={{ ...shell, alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", paddingTop: SPACE[8], paddingBottom: SPACE[8] }}>
-        <span style={{ ...TYPE.support, color: T.inkMid, flex: 1, minWidth: 0 }}>{payableFailed(failedNames)}</span>
-        {onRetry ? <button type="button" onClick={onRetry} style={{ ...TYPE.link, minHeight: TOUCH_TARGET, padding: 0, border: "none", background: "transparent", color: T.blue, cursor: "pointer" }}>Tentar de novo</button> : null}
-      </div>
+      <button type="button" onClick={onOpen} aria-haspopup="dialog" style={{ ...shell, ...TYPE.support, color: T.inkLight, cursor: "pointer" }}>
+        <span style={{ ...TYPE.support, color: state === "error" ? T.inkMid : T.inkLight, flex: 1, minWidth: 0 }}>{state === "error" ? payableFailed(failedNames) : PAYABLE_EMPTY}</span>
+        <span aria-hidden="true" style={CHEVRON}>›</span>
+      </button>
     );
   }
-  if (!payable) return <div style={shell}><span style={{ ...TYPE.support, color: T.inkLight }}>{PAYABLE_EMPTY}</span></div>;
   const [head, count] = payable.label.split(" · ");
   return (
     <button type="button" onClick={onOpen} aria-haspopup="dialog" style={{ ...shell, ...TYPE.support, color: T.ink, cursor: "pointer" }}>
-      <span style={{ ...TYPE.support, color: T.inkLight, flex: 1, minWidth: 0 }}>{head} · <b style={{ ...TYPE.rowName, color: T.ink }}>{payable.totalText}</b> · {count}</span>
+      <span style={{ ...TYPE.support, color: T.inkLight, flex: 1, minWidth: 0 }}>{head} · <b data-testid="payable-line-total" style={{ ...TYPE.rowName, color: T.ink }}>{payable.totalText}</b> · {count}</span>
       <span aria-hidden="true" style={CHEVRON}>›</span>
     </button>
   );

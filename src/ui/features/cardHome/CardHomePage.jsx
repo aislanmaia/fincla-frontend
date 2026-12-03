@@ -167,10 +167,10 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
   const openInvoice = (c, inv) => nav.go(invoiceDashboardPath(publicId(c), inv.year, inv.month));
 
   const mobile = band === "mobile";
-  const payableCard = mobile ? <PayableSummaryLine state={payState} payable={payable} failedNames={failedNames} onOpen={() => setSheetOpen(true)} onRetry={walletRes.retry} /> : <PayableSummaryCard state={payState} payable={payable} bars={bars} later={later} failedNames={failedNames} onPickCard={pickCard} onRetry={walletRes.retry} />;
+  const payableCard = mobile ? <PayableSummaryLine state={payState} payable={payable} failedNames={failedNames} onOpen={() => setSheetOpen(true)} /> : <PayableSummaryCard state={payState} payable={payable} bars={bars} later={later} failedNames={failedNames} onPickCard={pickCard} onRetry={walletRes.retry} />;
   const tilesFor = (compact) => (
     <div style={compact ? { display: "grid", gridTemplateColumns: "1fr 1fr", gap: SPACE[10], minWidth: 0 } : { display: "grid", gridTemplateRows: "1fr 1fr", gap: SPACE[14], minWidth: 0 }}>
-      <HubTile compact={compact} label="Próximo vencimento" state={loadingAll ? "loading" : anyFailed ? "error" : next?.status === "none" ? "empty" : "ready"} emptyText={NEXT_DUE_EMPTY} errorMessage="—" value={next?.status === "ok" ? `${next.date} · ${next.cardName}` : null} sub={next?.status === "ok" ? [fmtCents(next.amountCents, next.amount.currency), next.others > 0 ? `+${next.others === 1 ? "1 cartão" : `${next.others} cartões`} no mesmo dia` : null].filter(Boolean).join(" · ") : null} onPress={() => { const t = payable?.items?.[0]; if (t) { setSheetOpen(false); pickCard(t.cardId); } }} onRetry={walletRes.retry} />
+      <HubTile compact={compact} label="Próximo vencimento" state={loadingAll ? "loading" : anyFailed ? "error" : next?.status === "none" ? "empty" : "ready"} emptyText={NEXT_DUE_EMPTY} errorMessage="—" value={next?.status === "ok" ? `${next.date} · ${next.cardName}` : null} sub={next?.status === "ok" ? [fmtCents(next.amountCents, next.amount.currency), next.others > 0 ? `+${next.others === 1 ? "1 cartão" : `${next.others} cartões`} no mesmo dia` : null].filter(Boolean).join(" · ") : null} onPress={() => { if (next?.status === "ok") { setSheetOpen(false); pickCard(next.cardId); } }} onRetry={walletRes.retry} />
       <HubTile compact={compact} label="Comprometido em parcelas" state={loadingAll ? "loading" : committed ? "ready" : "empty"} emptyText={COMMITTED_EMPTY} value={committed?.totalText} sub={committed?.until ? `até ${shortMonthYear(committed.until)} · ver parcelas` : "ver parcelas"} onPress={() => { if (card) { setSheetOpen(false); openCommitments(card); } }} />
     </div>
   );
@@ -267,7 +267,7 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
       {body}
       {showcase ? <CardShowcase entries={stable} today={today} onClose={() => setShowcase(false)} onChoose={(id) => window.setTimeout(() => pickCard(id), 170)} /> : null}
       {cardDialogs}
-      {sheetOpen && mobile && payable ? <PayableSummarySheet payable={payable} bars={bars} later={later} tiles={tilesFor(true)} onPickCard={(id) => { setSheetOpen(false); pickCard(id); }} onClose={() => setSheetOpen(false)} /> : null}
+      {sheetOpen && mobile && payState !== "loading" ? <PayableSummarySheet state={payState} payable={payable} bars={bars} later={later} failedNames={failedNames} onRetry={walletRes.retry} tiles={tilesFor(true)} onPickCard={(id) => { setSheetOpen(false); pickCard(id); }} onClose={() => setSheetOpen(false)} /> : null}
       {alertsOpen ? <AlertsPanel alerts={withFacts(alertsRes.alerts, ordered, today)} month={Number(today.slice(5, 7))} isMobile={band === "mobile"} colorOf={colorOf} onAction={alertAction} onClose={() => setAlertsOpen(false)} /> : null}
     </div>
   );
