@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { PILL_PAD, RADIUS, SIZE, SPACE, T } from "../../tokens.js";
 import { MONEY_SIZES, TYPE } from "../../typography.js";
@@ -63,12 +63,12 @@ const tileBox = (selected) => ({
   background: selected ? T.bg : T.surface, border: `${selected ? 2 : 1}px solid ${selected ? T.ink : T.border}`, // tokens-ok: borda 2 da tile escolhida (LF.05)
 });
 
-function Tile({ tile, selected, currency, onSelect }) {
+function Tile({ tile, selected, currency, onSelect, rove }) {
   const forecast = tile.kind === "forecast";
   const label = forecast ? `${monthName(tile.month)} · prevista` : selected ? `${monthName(tile.month)} · vence ${ddmm(tile.invoice.dueDate)}` : monthName(tile.month);
   return (
     <button type="button" role="tab" aria-selected={selected} data-testid="strip-tile" data-kind={tile.kind} data-selected={selected ? "true" : "false"}
-      onClick={() => onSelect(tile)} style={tileBox(selected)}>
+      {...rove} onClick={() => onSelect(tile)} style={tileBox(selected)}>
       <span style={{ ...(selected && !forecast ? TYPE.chipLabel : TYPE.rowMeta), color: selected && !forecast ? T.ink : T.inkLight }}>{label}</span>
       <span style={{ ...MONEY_SIZES.kpiMobile, color: tile.totalCents == null ? T.inkLight : T.ink }}>{fmtCents(tile.totalCents, currency)}</span>
       {forecast
@@ -78,14 +78,36 @@ function Tile({ tile, selected, currency, onSelect }) {
   );
 }
 
+/**
+ * Navegação por teclado do tablist das faturas (roving tabindex): só uma aba entra na ordem do Tab (a que tem o foco, senão a
+ * escolhida, senão a primeira); setas, Home e End movem o FOCO (dando a volta nas pontas); Enter/Espaço escolhem, pelo clique do botão.
+ */
+function useRovingTabs(tiles, selectedKey) {
+  const [focusKey, setFocusKey] = useState(null);
+  useEffect(() => { setFocusKey(null); }, [selectedKey]);
+  const stop = tiles.some((t) => t.key === focusKey) ? focusKey : tiles.some((t) => t.key === selectedKey) ? selectedKey : tiles[0]?.key ?? null;
+  const tabProps = (key) => ({ tabIndex: key === stop ? 0 : -1, onFocus: () => setFocusKey(key) });
+  const onKeyDown = useCallback((event) => {
+    const tabs = [...event.currentTarget.querySelectorAll('[role="tab"]')];
+    const at = tabs.indexOf(event.target.closest?.('[role="tab"]'));
+    if (at < 0 || tabs.length === 0) return;
+    const last = tabs.length - 1;
+    const next = { ArrowRight: at === last ? 0 : at + 1, ArrowLeft: at === 0 ? last : at - 1, Home: 0, End: last }[event.key];
+    if (next == null) return;
+    event.preventDefault();
+    tabs[next].focus();
+  }, []);
+  return { tabProps, onKeyDown };
+}
+
 const CHIP_WORD = { paid: "paga", open: "aberta", closed: "fechada", overdue: "vencida" };
 
 /** LF.13: chip de mês do celular ("out · paga" + valor; a prevista sem a linha menor). Mínimo 48, rola de lado, escolhido borda 2. */
-function Chip({ tile, selected, currency, onSelect, chipRef }) {
+function Chip({ tile, selected, currency, onSelect, chipRef, rove }) {
   const forecast = tile.kind === "forecast";
   const word = forecast ? "prevista" : CHIP_WORD[tile.situation?.kind] ?? "";
   return (
-    <button ref={chipRef} type="button" role="tab" aria-selected={selected} data-testid="strip-tile" data-kind={tile.kind} data-selected={selected ? "true" : "false"} onClick={() => onSelect(tile)}
+    <button ref={chipRef} type="button" role="tab" aria-selected={selected} data-testid="strip-tile" data-kind={tile.kind} data-selected={selected ? "true" : "false"} {...rove} onClick={() => onSelect(tile)}
       style={{
         display: "flex", flexDirection: "column", alignItems: "flex-start", gap: 1, flex: "0 0 auto", minHeight: SIZE.cardChipHeightMobile, boxSizing: "border-box", // tokens-ok: gap 1 do chip (LF.13)
         padding: `${SPACE[6]}px ${SPACE[12]}px`, borderRadius: RADIUS.chip, cursor: "pointer", textAlign: "left", whiteSpace: "nowrap",
@@ -100,9 +122,10 @@ function Chip({ tile, selected, currency, onSelect, chipRef }) {
 function ChipRow({ tiles, selectedKey, currency, onSelect }) {
   const selectedRef = useRef(null);
   useEffect(() => { selectedRef.current?.scrollIntoView?.({ inline: "center", block: "nearest" }); }, [selectedKey, tiles.length]);
+  const { tabProps, onKeyDown } = useRovingTabs(tiles, selectedKey);
   return (
-    <div role="tablist" aria-label="Faturas do cartão" data-testid="strip-chips" style={{ display: "flex", gap: SPACE[8], overflowX: "auto", paddingBottom: SPACE[2], maxWidth: "100%" }}>
-      {tiles.map((tile) => <Chip key={tile.key} tile={tile} selected={tile.key === selectedKey} currency={currency} onSelect={onSelect} chipRef={tile.key === selectedKey ? selectedRef : null} />)}
+    <div role="tablist" aria-label="Faturas do cartão" data-testid="strip-chips" onKeyDown={onKeyDown} style={{ display: "flex", gap: SPACE[8], overflowX: "auto", paddingBottom: SPACE[2], maxWidth: "100%" }}>
+      {tiles.map((tile) => <Chip key={tile.key} tile={tile} selected={tile.key === selectedKey} currency={currency} onSelect={onSelect} chipRef={tile.key === selectedKey ? selectedRef : null} rove={tabProps(tile.key)} />)}
     </div>
   );
 }
@@ -120,9 +143,17 @@ export function InvoiceStrip({ tiles, link, selectedKey, currency, loading = fal
       </div>
     );
   }
+  return <DesktopStrip tiles={tiles} link={link} selectedKey={selectedKey} currency={currency} onSelect={onSelect} onOpenCommitments={onOpenCommitments} />;
+}
+
+/** Computador: o tablist só tem abas; o link "até {mmm/aa} →" é um botão vizinho, fora dele (não é uma aba). */
+function DesktopStrip({ tiles, link, selectedKey, currency, onSelect, onOpenCommitments }) {
+  const { tabProps, onKeyDown } = useRovingTabs(tiles, selectedKey);
   return (
-    <div role="tablist" aria-label="Faturas do cartão" style={{ display: "flex", flexWrap: "wrap", gap: SPACE[10] }}>
-      {tiles.map((tile) => <Tile key={tile.key} tile={tile} selected={tile.key === selectedKey} currency={currency} onSelect={onSelect} />)}
+    <div style={{ display: "flex", gap: SPACE[10], alignItems: "stretch" }}>
+      <div role="tablist" aria-label="Faturas do cartão" onKeyDown={onKeyDown} style={{ display: "flex", flexWrap: "wrap", gap: SPACE[10], flex: `${Math.max(tiles.length, 1)} 1 0`, minWidth: 0 }}>
+        {tiles.map((tile) => <Tile key={tile.key} tile={tile} selected={tile.key === selectedKey} currency={currency} onSelect={onSelect} rove={tabProps(tile.key)} />)}
+      </div>
       {link ? (
         <button type="button" data-testid="strip-link" onClick={onOpenCommitments} style={{ ...tileBox(false), borderStyle: "dashed", justifyContent: "center", alignItems: "center", textAlign: "center" }}>
           <span style={{ ...TYPE.link, color: T.inkMid }}>{link.label}</span>
