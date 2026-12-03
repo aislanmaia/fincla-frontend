@@ -155,7 +155,9 @@
         "amount": "-12.34",
         "currency": "BRL"
       }
-    }
+    },
+    "reconciled": true,
+    "paid_account_id": null
   },
   "history_item": {
     "year": 2026,
@@ -225,6 +227,8 @@
         "amount": "-12.34",
         "currency": "BRL"
       }
-    }
+    },
+    "reconciled": true,
+    "paid_account_id": null
   }
 }

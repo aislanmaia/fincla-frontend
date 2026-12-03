@@ -60,4 +60,11 @@ describe("useUpdateCardTransaction", () => {
     await act(async () => { await result.current.t.save({ transaction: cash, description: "Ok" }); });
     expect(result.current.notices.notice).toBeNull();
   });
+  it("editar em fatura paga segue 409 no servidor: a mensagem é a do §6 e nada recarrega", async () => {
+    const reload = vi.fn();
+    const { result } = setup([{ ...PUT, reply: () => ({ status: 409, data: { detail: { code: "conflict", message: "Reabra a fatura paga antes de alterar seus lançamentos." } } }) }], [reload]);
+    await act(async () => { await result.current.t.save({ transaction: cash, description: "Ok" }); });
+    expect(result.current.t.error).toBe("Não foi possível salvar a compra.");
+    expect(reload).not.toHaveBeenCalled();
+  });
 });

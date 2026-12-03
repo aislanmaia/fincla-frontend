@@ -30,7 +30,13 @@ export interface LastReconciliation {
 }
 
 /** `InvoiceResponse` + `last_reconciliation`: `null` = nunca conferida; ausente = resposta antiga (desconhecido). */
-export type CardInvoiceResponse = InvoiceResponse & { last_reconciliation?: LastReconciliation | null };
+export type CardInvoiceResponse = InvoiceResponse & {
+  last_reconciliation?: LastReconciliation | null;
+  /** BE-7: a fatura foi conferida com o extrato. Ausente = resposta antiga (desconhecido, nunca `false`). */
+  reconciled?: boolean;
+  /** BE-7: a conta que pagou a fatura; `null` = não paga (ou paga sem conta). Ausente = resposta antiga. */
+  paid_account_id?: string | null;
+};
 
 export interface ByInvoiceInstallment {
   transaction_id: number;

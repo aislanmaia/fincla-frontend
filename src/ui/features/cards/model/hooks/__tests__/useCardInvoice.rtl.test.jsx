@@ -185,4 +185,18 @@ describe("useCardInvoice", () => {
     expect(result.current).toMatchObject({ status: "ready", isRefreshing: false });
     expect(http.count(/\/invoices\/current$/)).toBe(1);
   });
+
+  it("reconciled e paid_account_id (BE-7): chegam como o servidor mandou; ausentes ficam undefined (nunca false/null inventado)", async () => {
+    http = installHttp([
+      { match: /\/invoices\/2026\/11$/, reply: () => ok(invoiceWire({ status: "paid", reconciled: true, paid_account_id: "acc-9" })) },
+      { match: /\/invoices\/2026\/10$/, reply: () => ok(invoiceWire({ month: "2026-10" })) },
+    ]);
+    const a = renderHook(() => useCardInvoice({ organizationId: "o-be7", card: principal, year: 2026, month: 11 }));
+    const b = renderHook(() => useCardInvoice({ organizationId: "o-be7", card: principal, year: 2026, month: 10 }));
+    await waitFor(() => expect(a.result.current.status).toBe("ready"));
+    await waitFor(() => expect(b.result.current.status).toBe("ready"));
+    expect(a.result.current).toMatchObject({ reconciled: true, paidAccountId: "acc-9" });
+    expect(b.result.current.reconciled).toBeUndefined();
+    expect(b.result.current.paidAccountId).toBeUndefined();
+  });
 });
