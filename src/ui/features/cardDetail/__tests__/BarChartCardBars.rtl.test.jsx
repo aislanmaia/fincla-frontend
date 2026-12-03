@@ -43,4 +43,15 @@ describe("<BarChartCard>: 56/34 é largura máxima; a altura é proporcional à 
     expect(screen.getAllByTestId("chart-bar")[0].lastChild.textContent).toBe("nov · aberta");
     expect(screen.getAllByTestId("chart-bar")[0].firstChild.style.whiteSpace).toBe("nowrap");
   });
+
+  it("a linha do rótulo do eixo tem a mesma altura em todas as barras (a escolhida não fica mais alta)", () => {
+    for (const compact of [false, true]) {
+      cleanup();
+      render(<BarChartCard bars={bars} area={190} compact={compact} onPick={() => {}} />);
+      const labels = screen.getAllByTestId("chart-bar").map((b) => b.lastChild);
+      expect(new Set(labels.map((l) => l.style.height)).size).toBe(1);
+      expect(labels[0].style.height).toBe("18px");
+      expect(new Set(labels.map((l) => l.style.lineHeight)).size).toBe(1);
+    }
+  });
 });
