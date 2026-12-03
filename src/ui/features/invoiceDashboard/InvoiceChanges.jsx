@@ -1,4 +1,4 @@
-import { RADIUS, SIZE, SPACE, T } from "../../tokens.js";
+import { RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../../tokens.js";
 import { TYPE } from "../../typography.js";
 import { fmtCents, fmtSignedCents, plural, toCents } from "../cards/model/format.js";
 
@@ -40,7 +40,8 @@ const row = { display: "flex", alignItems: "center", gap: SPACE[10], minHeight: 
 const chevron = <span aria-hidden="true" style={{ ...TYPE.largeTitle, fontSize: 16, color: T.inkFaint, lineHeight: 1 }}>›</span>; // tokens-ok: "›" 16 (FA.31)
 
 /** FA.30–FA.32. Cada linha é botão: `onOpen({ categoryId })` · `onOpen({ query })` · `onOpen({})` (Compras do ciclo → Extrato desta fatura sem filtro). */
-export function InvoiceChanges({ changes, prevName, thisName, currency, onOpen }) {
+export function InvoiceChanges({ changes, prevName, thisName, currency, onOpen, compact = false }) {
+  const rowS = compact ? { ...row, minHeight: TOUCH_TARGET } : row; // celular (FC.14): linha de 44
   const model = changeRows({ changes, prevName, thisName, currency });
   return (
     <section data-testid="invoice-changes" aria-label={`Mudou desde ${prevName}`} style={{ display: "flex", flexDirection: "column", gap: SPACE[6], minWidth: 0 }}>
@@ -52,21 +53,21 @@ export function InvoiceChanges({ changes, prevName, thisName, currency, onOpen }
         <>
           {model.categories.length + model.items.length === 0 && !model.oneOff ? <p style={{ ...TYPE.support, color: T.inkMid, margin: 0 }}>Sem mudanças identificadas nesta comparação.</p> : null}
           {model.categories.map((c) => (
-            <button key={`${c.id}:${c.name}`} type="button" data-testid="change-row" style={row} onClick={() => onOpen({ categoryId: c.id, categoryName: c.name })}>
+            <button key={`${c.id}:${c.name}`} type="button" data-testid="change-row" style={rowS} onClick={() => onOpen({ categoryId: c.id, categoryName: c.name })}>
               <span aria-hidden="true" style={{ width: SIZE.swatch, height: SIZE.swatch, borderRadius: RADIUS.swatch, background: c.color ?? T.categoryNeutral, flexShrink: 0 }} />
               <span style={{ ...TYPE.support, color: T.ink, flex: 1, minWidth: 0 }}>{c.note ? `${c.name} · ${c.note}` : c.name}</span>
               <b style={{ ...TYPE.chipValue, color: c.up ? T.redDeep : T.greenDeep }}>{c.valueText}</b>{chevron}
             </button>
           ))}
           {model.items.map((i) => (
-            <button key={i.key} type="button" data-testid="change-row" style={row} onClick={() => onOpen({ query: i.query })}>
+            <button key={i.key} type="button" data-testid="change-row" style={rowS} onClick={() => onOpen({ query: i.query })}>
               <span style={{ ...TYPE.support, color: T.ink, flex: 1, minWidth: 0 }}>{i.description}</span>
               <span style={{ ...TYPE.note, color: T.inkLight }}>{i.tag}</span>
               <b style={{ ...TYPE.chipValue, color: i.up ? T.redDeep : T.greenDeep }}>{i.valueText}</b>{chevron}
             </button>
           ))}
           {model.oneOff ? (
-            <button type="button" data-testid="change-row" style={row} onClick={() => onOpen({})}>
+            <button type="button" data-testid="change-row" style={rowS} onClick={() => onOpen({})}>
               <span style={{ ...TYPE.rowMeta, color: T.inkMid, flex: 1, minWidth: 0 }}>Compras do ciclo</span>
               <span style={{ ...TYPE.rowMeta, color: T.inkMid }}>{model.oneOff.previous} → <b style={{ fontWeight: 600 }}>{model.oneOff.current}</b> · {model.oneOff.counts}</span>{chevron}{/* tokens-ok: negrito do valor dentro da frase */}
             </button>

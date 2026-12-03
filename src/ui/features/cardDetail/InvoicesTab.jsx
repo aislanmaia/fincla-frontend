@@ -3,7 +3,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import { getTransactionsSummary } from "../../../api/transactions";
 import { listBudgets } from "../../../api/budgets";
 import { SkelBlock } from "../../components/Skeleton.jsx";
-import { CARD_PAD, RADIUS, SPACE, T, colorTone } from "../../tokens.js";
+import { CARD_PAD, RADIUS, SPACE, T, TOUCH_TARGET, colorTone } from "../../tokens.js";
 import { TYPE } from "../../typography.js";
 import { cardLedgerLink, invoiceDashboardPath } from "../../routing/invoiceRoute.js";
 import { cardInvoiceReconciliationPath } from "../../routing/cardInvoiceImportRoute.js";
@@ -218,9 +218,9 @@ export function InvoicesTab({
                 installmentsCents={cs ? toCents(cs.installments_total) : null} averageCents={toCents(raw?.six_month_average)} />
             </Block>);
   const catEl = (<Block style={grow(320)}>
-              <CategoryBreakdown breakdown={raw?.category_breakdown} currency={currency} onOpen={(c) => ledger({ categoryId: c.id })} />
+              <CategoryBreakdown compact={isMobile} breakdown={raw?.category_breakdown} currency={currency} onOpen={(c) => ledger({ categoryId: c.id })} />
             </Block>);
-  const chgEl = (<Block style={grow(300)}><InvoiceChanges changes={raw?.changes} prevName={prevName} thisName={thisName} currency={currency}
+  const chgEl = (<Block style={grow(300)}><InvoiceChanges compact={isMobile} changes={raw?.changes} prevName={prevName} thisName={thisName} currency={currency}
               onOpen={(t) => ledger(t.categoryId ? { categoryId: t.categoryId } : t.query ? { query: t.query } : {})} /></Block>);
   const weeksEl = (<GrowBox basis={300}>
               <WeeksBlock resource={week} model={weeksModel} color={card.color} installmentsText={cs && toCents(cs.installments_total) != null ? `Parcelas (${fmtCents(toCents(cs.installments_total), currency)}) ficam fora das semanas · barras sólidas` : "Parcelas ficam fora das semanas · barras sólidas"}
@@ -232,7 +232,7 @@ export function InvoicesTab({
                   : budgetList.length === 0 ? (
                     <>
                       <span style={{ ...TYPE.support, color: T.inkMid }}>Nenhuma categoria desta fatura tem orçamento.</span>
-                      <button type="button" style={linkBtn} onClick={() => navigate({ to: "/planning/budgets", search: (prev) => mergeNavSearch(prev, "planning", { newBudget: true }) })}>Criar orçamento</button>
+                      <button type="button" style={isMobile ? { ...linkBtn, minHeight: TOUCH_TARGET } : linkBtn} onClick={() => navigate({ to: "/planning/budgets", search: (prev) => mergeNavSearch(prev, "planning", { newBudget: true }) })}>Criar orçamento</button>
                     </>
                   ) : budgetList.map((b) => (
                     <button key={b.id} type="button" data-testid="budget-row" onClick={() => ledger({ categoryId: b.id })}
@@ -244,7 +244,7 @@ export function InvoicesTab({
   const summaryInner = (<>              <b style={{ ...TYPE.rowName, color: T.ink, paddingTop: SPACE[10], borderTop: `1px solid ${T.grayLight}` }}>Resumo da fatura</b>
               {cs ? (
                 <>
-                  <button type="button" style={{ ...TYPE.support, color: T.ink, display: "flex", justifyContent: "space-between", background: "none", border: "none", padding: 0, cursor: "pointer", minHeight: 36 }} onClick={() => ledger({ kind: "installment" })}>
+                  <button type="button" style={{ ...TYPE.support, color: T.ink, display: "flex", justifyContent: "space-between", background: "none", border: "none", padding: 0, cursor: "pointer", minHeight: isMobile ? TOUCH_TARGET : 36 }} onClick={() => ledger({ kind: "installment" })}>
                     <span>{`Parcelas · ${cs.installments_count}`}</span><b style={{ ...TYPE.chipValue }}>{fmtCents(toCents(cs.installments_total), currency)}</b>
                   </button>
                   <div style={{ ...TYPE.support, color: T.ink, display: "flex", justifyContent: "space-between", minHeight: 36, alignItems: "center" }}>
@@ -273,7 +273,7 @@ export function InvoicesTab({
                 <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: SPACE[8] }}>
                   <h2 style={{ ...TYPE.cardTitle, color: T.ink, margin: 0 }}>Tendência por categoria</h2><span style={{ ...TYPE.note, color: T.inkLight }}>6 meses</span>
                 </div>
-                {trend.map((r) => <TrendRow key={`${r.id}:${r.name}`} row={r} onOpen={() => ledger({ categoryId: r.id })} />)}
+                {trend.map((r) => <TrendRow compact={isMobile} key={`${r.id}:${r.name}`} row={r} onOpen={() => ledger({ categoryId: r.id })} />)}
                 <span style={{ ...TYPE.note, color: T.inkLight }}>O mês atual na cor da categoria; os anteriores em tom claro. Cada linha abre os lançamentos da categoria.</span>
               </Block>) : null;
   const recentEl = (<Block testId="recent-block">

@@ -1,4 +1,4 @@
-import { BAR_H, RADIUS, SIZE, SPACE, T } from "../../tokens.js";
+import { BAR_H, RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../../tokens.js";
 import { TYPE } from "../../typography.js";
 import { categoryList } from "../cards/model/invoiceMetrics.js";
 import { fmtCents } from "../cards/model/format.js";
@@ -8,7 +8,7 @@ import { fmtCents } from "../cards/model/format.js";
  * (■ nome · % · valor), na ordem da N24. Cada linha abre o Extrato filtrado pela categoria (`onOpen({ id, name })`).
  * Total desconhecido aparece "—". Sem categorias o bloco some (§5: "Gasto por categoria … somem").
  */
-export function CategoryBreakdown({ breakdown, currency, onOpen }) {
+export function CategoryBreakdown({ breakdown, currency, onOpen, compact = false }) {
   const list = categoryList(breakdown);
   if (list.length === 0) return null;
   return (
@@ -23,7 +23,7 @@ export function CategoryBreakdown({ breakdown, currency, onOpen }) {
       <div style={{ display: "flex", flexDirection: "column" }}>
         {list.map((c) => (
           <button key={`${c.id}:${c.name}`} type="button" data-testid="category-row" onClick={() => onOpen?.({ id: c.id, name: c.name })}
-            style={{ display: "flex", alignItems: "center", gap: SPACE[10], minHeight: 36, padding: 0, background: "none", border: "none", borderTop: `1px solid ${T.grayLight}`, cursor: "pointer", textAlign: "left" }}>
+            style={{ display: "flex", alignItems: "center", gap: SPACE[10], minHeight: compact ? TOUCH_TARGET : 36, padding: 0, background: "none", border: "none", borderTop: `1px solid ${T.grayLight}`, cursor: "pointer", textAlign: "left" }}>
             <span aria-hidden="true" style={{ width: SIZE.swatch, height: SIZE.swatch, borderRadius: RADIUS.swatch, background: c.color ?? T.categoryNeutral, flexShrink: 0 }} />
             <span style={{ ...TYPE.support, color: T.ink, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span>
             <span style={{ ...TYPE.note, color: T.inkLight }}>{c.percent == null ? "—" : `${c.percent}%`}</span>

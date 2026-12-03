@@ -126,6 +126,20 @@ describe("Faturas no celular: chips, card e resumo de 6 temas", () => {
     for (const c of screen.getAllByTestId("strip-tile")) expect(Number.parseInt(c.style.minHeight, 10)).toBeGreaterThanOrEqual(44);
   });
 
+  it("dentro das folhas, toda linha tocável tem alvo >= 44", async () => {
+    mount(routes());
+    const rows = await screen.findByTestId("invoice-summary");
+    for (const name of ["O que mudou", "Categorias", "Parcelas e estornos"]) {
+      fireEvent.click(within(rows).getAllByRole("button").find((b) => b.textContent.startsWith(name)));
+      const dialog = await screen.findByRole("dialog");
+      await waitFor(() => expect(within(dialog).getAllByRole("button").length).toBeGreaterThan(1));
+      const small = within(dialog).getAllByRole("button").filter((b) => !/Fechar/.test(b.getAttribute("aria-label") ?? b.textContent) && Number.parseInt(b.style.minHeight || "0", 10) < 44).map((b) => b.textContent.slice(0, 30));
+      expect(small, name).toEqual([]);
+      fireEvent.click(within(dialog).getByRole("button", { name: /Fechar/ }));
+      await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    }
+  });
+
   it("erro do detalhe não vira resumo vazio; sem lançamento só mostra Comparação e Limite", async () => {
     mount(routesFor({ extra: [{ method: "GET", match: /\/invoices\/2026\/11$/, reply: () => fail(500) }] }));
     expect(await screen.findByTestId("invoice-panel-error")).toBeTruthy();
