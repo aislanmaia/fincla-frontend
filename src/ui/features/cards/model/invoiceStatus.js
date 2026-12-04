@@ -55,8 +55,8 @@ export function invoiceSituation(inv, today) {
   }
   if (inv.isEmpty) return { kind: "empty", label: "Sem compras neste ciclo" };
   const toClose = daysBetween(today, inv.closingDate);
-  if (toClose == null || toClose < 0) return { kind: "open", label: "Aberta" };
-  return { kind: "open", label: toClose === 0 ? "Aberta · fecha hoje" : `Aberta · fecha em ${plural(toClose, "dia", "dias")}` };
+  if (toClose == null || toClose <= 0) return { kind: "open", label: "Aberta" }; // no dia do fechamento a fatura já está fechada
+  return { kind: "open", label: `Aberta · fecha em ${plural(toClose, "dia", "dias")}` };
 }
 
 const paidLineOf = (inv) => `Paga em ${ddmm(inv.paidDate)} · ${fmtCents(inv.totalCents, inv.currency)}`;
@@ -97,7 +97,7 @@ export function markPaidAvailability(inv, { archived = false, today = null } = {
   if (inv.status === "paid") hint = `Paga em ${ddmm(inv.paidDate)}`;
   else if (inv.status === "open") {
     const left = daysBetween(today, inv.closingDate);
-    hint = left == null || left < 0 ? null : left === 0 ? "fecha hoje" : `fecha em ${plural(left, "dia", "dias")}`;
+    hint = left == null || left <= 0 ? null : `fecha em ${plural(left, "dia", "dias")}`;
   }
   return { available, hint };
 }
