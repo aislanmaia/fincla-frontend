@@ -46,6 +46,9 @@ export function limitParts(card) {
   }
 }
 
+/** O símbolo da moeda nunca fica numa linha e o número na outra ("R$ / 1.347,53"): espaço antes de dígito vira não separável. */
+export const keepMoneyTogether = (text) => text.replace(/(\S) (?=\d)/g, "$1\u00a0");
+
 const HIGHLIGHT = { ok: T.ink, conferir: T.amberInk, none: T.inkLight };
 const COMPARISON_TONE = { up: T.amberDeep, down: T.greenDeep, neutral: T.inkMid };
 
@@ -203,7 +206,7 @@ export function FocusedInvoiceCard({
     <button type="button" onClick={() => onReconcile?.(card, invoice)} style={{ ...TYPE.link, minHeight: isMobile ? TOUCH_TARGET : 36, padding: 0, border: "none", background: "transparent", color: T.blue, cursor: "pointer" }}>{actions.conferir.label}</button>
   ) : null;
 
-  const comparisonLine = cmp ? <span style={{ ...TYPE.chipValue, color: COMPARISON_TONE[cmp.tone] ?? T.inkMid }}>{cmp.text}</span> : null;
+  const comparisonLine = cmp ? <span style={{ ...TYPE.chipValue, color: COMPARISON_TONE[cmp.tone] ?? T.inkMid }}>{keepMoneyTogether(cmp.text)}</span> : null;
   const limitLine = (
     <span style={{ ...TYPE.rowMeta, color: T.inkLight }}>
       <span style={{ ...TYPE.support, color: T.inkMid }}>Limite:</span>{" "}

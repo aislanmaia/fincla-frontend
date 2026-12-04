@@ -7,10 +7,12 @@ import { WalletCardArt } from "./WalletCardArt.jsx";
 const reducedMotion = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /** Posição de cada cartão da pilha por lugar `j` (0 = frente): 3 visíveis; os outros ficam parados, invisíveis e inertes (TI.22). */
-export function slotOf(j, { isMobile = false } = {}) {
+export function slotOf(j, { isMobile = false, count = WALLET.visible } = {}) {
   const peek = isMobile ? WALLET.peekMobile : WALLET.peek;
   if (j >= WALLET.visible) return { y: 0, scale: 0.88, opacity: 0, z: 0, visible: false }; // tokens-ok: escala dos cartões fora da pilha (TI.22)
-  return { y: (WALLET.visible - 1 - j) * peek, scale: 1 - WALLET.scaleStep * j, opacity: 1, z: 10 - j, visible: true };
+  // Com menos cartões que a pilha cheia, a frente sobe: nada de vão vazio acima (1 cartão = sem faixa de trás).
+  const depth = Math.max(1, Math.min(count, WALLET.visible));
+  return { y: (depth - 1 - j) * peek, scale: 1 - WALLET.scaleStep * j, opacity: 1, z: 10 - j, visible: true };
 }
 
 const SWAP_AT = MOTION.duration.d140;
@@ -78,7 +80,8 @@ export function WalletStack({ entries, frontId, today, isMobile = false, onPick,
   React.useEffect(() => () => { clearTimers(); window.clearTimeout(gesture.current.timer); }, []);
 
   const byId = new Map(entries.map((e) => [e.card.id, e]));
-  const height = (isMobile ? WALLET.hMobile : WALLET.h) + 2 * (isMobile ? WALLET.peekMobile : WALLET.peek);
+  const depth = Math.max(1, Math.min(entries.length, WALLET.visible));
+  const height = (isMobile ? WALLET.hMobile : WALLET.h) + (depth - 1) * (isMobile ? WALLET.peekMobile : WALLET.peek);
   const cardH = isMobile ? WALLET.hMobile : WALLET.h;
 
   const onPointerDown = (e) => {
@@ -105,7 +108,7 @@ export function WalletStack({ entries, frontId, today, isMobile = false, onPick,
       {order.map((id, j) => {
         const entry = byId.get(id);
         if (!entry) return null;
-        const slot = slotOf(j, { isMobile });
+        const slot = slotOf(j, { isMobile, count: entries.length });
         const front = j === 0;
         const lifted = lift === id;
         const y = slot.y + (lifted ? -WALLET.lift : 0);
