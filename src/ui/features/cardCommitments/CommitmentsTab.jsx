@@ -6,6 +6,7 @@ import { SPACE, T } from "../../tokens.js";
 import { TYPE } from "../../typography.js";
 import { cardLedgerLink, invoiceDashboardPath } from "../../routing/invoiceRoute.js";
 import { FC, FC_MODAL } from "../../routing/searchContract.js";
+import { useUrlChoice } from "../../routing/useUrlChoice.js";
 import { useCardActions } from "../cardDetail/actions/useCardActions.js";
 import { useCardTabMenu } from "../cardDetail/CardTabMenuContext.jsx";
 import { reliefList } from "../cards/model/commitments.js";
@@ -20,6 +21,7 @@ import { commitmentsMenuItems } from "../cards/model/menus.js";
 import { AverageCard, CommitmentsCard, MobileAverageGroup, MobileForecastCard, MobileSummaryGroup, ReliefCard, averageComposition } from "./CommitmentsCard.jsx";
 import { CommitmentsByInvoiceChart, MobileCommitmentsChart, PeriodChip, mobilePeriodLabels } from "./CommitmentsByInvoiceChart.jsx";
 import { CommitmentsEmptyState } from "./CommitmentsEmptyState.jsx";
+import { CommitmentsFilterEmpty } from "./CommitmentsFilterEmpty.jsx";
 import { InstallmentsSection, MobileInstallmentNumbers, MobileInstallmentsList, MobileReliefGroup, installmentSeries, ladderColumns, purchaseOf } from "./InstallmentLadder.jsx";
 import { PeriodSheet } from "./PeriodSheet.jsx";
 import { RecurringAlerts, RecurringAlertsList } from "./RecurringAlerts.jsx";
@@ -38,7 +40,7 @@ const DEFAULT_FUTURE = 12;
  * Escada) e o gráfico por fatura. Cada fonte (future-commitments, recurring-charges, history) fala por si; as escritas passam pelo
  * `useRecurringChargeActions` e pelo `CardActionsHost`, e o aviso com Desfazer é o do host.
  */
-export function CommitmentsTab({ card, organizationId, today = localToday(), navigate, cardPublicId, archived, registerReload, settings, isMobile = false }) {
+export function CommitmentsTab({ card, organizationId, today = localToday(), navigate, cardPublicId, archived, registerReload, settings, onNewItem, isMobile = false }) {
   const actions = useCardActions();
   const currency = card.currency;
   const todayYear = Number(today.slice(0, 4));
@@ -115,15 +117,18 @@ export function CommitmentsTab({ card, organizationId, today = localToday(), nav
   const empty = ready && series.length === 0 && recurring.items.length === 0;
   const hasInstallments = series.length > 0;
   const subsCount = recurring.status === "ready" ? recurring.items.length : 0;
-  const [filterChoice, setFilterChoice] = useState("all");
-  const options = [{ value: "all", label: "Tudo" }, ...(hasInstallments ? [{ value: "installments", label: `Parcelas · ${series.length}` }] : []), ...(subsCount > 0 ? [{ value: "subscriptions", label: `Assinaturas · ${subsCount}` }] : [])];
-  const filter = options.some((o) => o.value === filterChoice) ? filterChoice : "all";
+  // Os filtros ficam sempre visíveis (inclusive com 0); o escolhido mora no endereço (`?show=`), trocado por replace (OWNER-0412E, substitui CP.02/CC.04).
+  const [urlFilter, setFilterChoice] = useUrlChoice(FC.SHOW, ["installments", "subscriptions"]);
+  const options = [{ value: "all", label: "Tudo" }, { value: "installments", label: `Parcelas · ${series.length}` }, { value: "subscriptions", label: `Assinaturas · ${subsCount}` }];
+  const filter = urlFilter ?? "all";
+  const filterEmpty = ready && ((filter === "installments" && !hasInstallments) || (filter === "subscriptions" && subsCount === 0)) ? filter : null;
   const showSubs = filter !== "installments";
   const showInstallments = filter !== "subscriptions";
 
   // ---- navegação e ações
   const goInvoice = useCallback((target) => navigate({ to: invoiceDashboardPath(cardPublicId, target.year, target.month) }), [navigate, cardPublicId]);
   const seeEntries = useCallback((query) => navigate(cardLedgerLink(cardPublicId, { query })), [navigate, cardPublicId]);
+  const addInstallment = useCallback(() => onNewItem?.(cardPublicId, { parcelado: true }), [onNewItem, cardPublicId]);
   const seeAll = useCallback(() => navigate({ to: "/recurring" }), [navigate]);
   const addSubscription = useCallback(() => navigate({ search: (prev) => ({ ...prev, [FC.MODAL]: FC_MODAL.NEW_RECURRING, [FC.CARD]: cardPublicId }) }), [navigate, cardPublicId]);
   const [detailKey, setDetailKey] = useState(null);
@@ -162,11 +167,13 @@ export function CommitmentsTab({ card, organizationId, today = localToday(), nav
   const goFilter = useCallback((value) => setFilterChoice(value), []);
   const mobileBody = empty ? <CommitmentsEmptyState mobile archived={archived} onAddSubscription={addSubscription} onSeeAll={seeAll} /> : (
     <>
-      {options.length > 1 && ready ? (
+      {ready ? (
         <span role="group" aria-label="Mostrar" style={{ display: "flex", flexWrap: "wrap", gap: SPACE[6] }}>
           {options.map((o) => <ChoiceChip key={o.value} label={o.label} selected={filter === o.value} onClick={() => setFilterChoice(o.value)} />)}
         </span>
       ) : null}
+      {filterEmpty ? <CommitmentsFilterEmpty mobile kind={filterEmpty} archived={archived} onAction={filterEmpty === "subscriptions" ? addSubscription : addInstallment} onSeeAll={seeAll} /> : null}
+      {filterEmpty ? null : <>
       {filter === "all" ? <MobileForecastCard currency={currency} future={future} onRetry={future.retry} /> : null}
       {filter === "installments" ? <MobileInstallmentNumbers openCents={openInstallmentsCents} fallCents={fallCents} currency={currency} /> : null}
       {showSubs ? <RecurringAlertsList resource={recurring} currency={currency} onOpen={openAlert} /> : null}
@@ -180,13 +187,16 @@ export function CommitmentsTab({ card, organizationId, today = localToday(), nav
       {showSubs ? <RecurringChargesList resource={recurring} currency={currency} otherAccountsCount={recurring.otherAccountsCount} showError onOpen={(item, event) => openDetail(item.key, event?.currentTarget)} onSeeAll={seeAll} /> : null}
       {showInstallments ? <MobileInstallmentsList future={future} series={series} currency={currency} onOpenPurchase={(s, event) => { opener.current = event?.currentTarget ?? null; actions.openPurchase({ card, transaction: purchaseOf(s.item, s.invoice) }); }} /> : null}
       {filter === "installments" && showRelief ? <MobileReliefGroup rows={reliefRows} /> : null}
+      </>}
     </>
   );
   const body = empty ? <CommitmentsEmptyState archived={archived} onAddSubscription={addSubscription} onSeeAll={seeAll} /> : (
     <>
-      {options.length > 1 && ready ? <span><SegmentedControl ariaLabel="Mostrar" value={filter} onChange={setFilterChoice} options={options} /></span> : null}
+      {ready ? <span><SegmentedControl ariaLabel="Mostrar" value={filter} onChange={setFilterChoice} options={options} /></span> : null}
       <CommitmentsCard currency={currency} future={future} recurring={recurring} card={card} openInstallmentsCents={openInstallmentsCents} hasInstallments={hasInstallments} relief={relief}
         onRetryFuture={future.retry} onRetryRecurring={recurring.retry} onInformLimit={settings.onLimit} showRecurringError={false} />
+      {filterEmpty ? <CommitmentsFilterEmpty kind={filterEmpty} archived={archived} onAction={filterEmpty === "subscriptions" ? addSubscription : addInstallment} onSeeAll={seeAll} /> : (
+      <>
       {showSubs ? <RecurringAlerts resource={recurring} currency={currency} pending={rec.pending} onAck={rec.ack} onDismiss={rec.dismiss} onContinue={rec.continueUsing} onDetail={(a) => setDetailKey(a.item?.key ?? a.item_key)} /> : null}
       {filter === "all" ? (
         <CommitmentsByInvoiceChart bars={chart} currency={currency} todayYear={todayYear} status={chartStatus} historyError={paidError} onRetryFuture={future.retry} onRetryHistory={paid.retry} onPick={goInvoice}
@@ -208,6 +218,8 @@ export function CommitmentsTab({ card, organizationId, today = localToday(), nav
           </div>
         </section>
       ) : null}
+      </>
+      )}
     </>
   );
   const mobilePanel = panelOpen && isMobile;

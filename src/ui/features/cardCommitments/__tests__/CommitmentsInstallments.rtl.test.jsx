@@ -40,11 +40,11 @@ describe("Filtro Tudo · Parcelas · Assinaturas (CP.01–CP.03)", () => {
     expect(screen.getByTestId("subscriptions-section")).toBeInTheDocument();
   });
 
-  it("opção sem itens some, e com o filtro dela ativo volta para Tudo", async () => {
+  it("os filtros ficam sempre visíveis, inclusive 'Assinaturas · 0' (substitui CP.02/CC.04)", async () => {
     mount({ routes: routesFor({ recurring: recurringWire({ items: [], alerts: [] }) }) });
     await listSection();
     const group = screen.getByRole("group", { name: "Mostrar" });
-    expect(within(group).queryByRole("button", { name: /Assinaturas/ })).toBeNull();
+    expect(within(group).getAllByRole("button").map((b) => text(b))).toEqual(["Tudo", "Parcelas · 2", "Assinaturas · 0"]);
   });
 });
 
