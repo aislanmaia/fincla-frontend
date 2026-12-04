@@ -43,19 +43,19 @@ describe("faixa superior da carteira (TI.27, TI.26)", () => {
     expect(name.style.textOverflow).toBe("ellipsis");
   });
 
-  it("BUG-13: nome curto (até 8 letras) não encolhe; nome longo cede com piso de ~8 caracteres; o selo fica", () => {
+  it("BUG-13: nome curto (até 8 letras) não encolhe; nome longo cede com reticências depois do final; o selo fica", () => {
     const c = strip({ card: { ...loja, used_limit: { amount: "1200.00", currency: "BRL" } }, focus: focusOf({ status: "open", is_overdue: true, days_overdue: 10, closing_date: "2026-11-16", due_date: "2026-11-23" }), open: null });
     const name = c.querySelector("b");
     expect(name.textContent).toBe("Loja");
     expect(name.style.flex).toBe("0 0 auto"); // não encolhe: nome curto aparece inteiro
     const last = name.nextElementSibling; // o final cede antes do nome (faixa estreita), com reticências; o selo não encolhe
     expect(last.textContent).toBe("••7710");
-    expect(last.style.flex).toBe("0 1 auto");
+    expect(last.style.flex).toBe("0 1000 auto");
     expect(last.style.textOverflow).toBe("ellipsis");
     const long = strip({ card: { ...loja, description: "Cartão da empresa" }, focus: focusOf({ status: "open", closing_date: "2026-12-20", due_date: "2027-01-05" }), open: null });
     expect(long.querySelector("b").textContent).toBe("Cartão da empresa");
-    expect(long.querySelector("b").style.flex).toBe("0 0.05 auto"); // cede depois do final
-    expect(long.querySelector("b").style.minWidth).toBe("4.4em"); // piso de ~8 caracteres antes das reticências
+    expect(long.querySelector("b").style.flex).toBe("0 1 auto"); // cede depois do final (o final encolhe 1000 vezes mais depressa)
+    expect(long.querySelector("b").style.minWidth).toBe("0px"); // cede com reticências só depois do final no piso
     const longLast = long.querySelector("b").nextElementSibling; // nome longo: o final guarda "••" + 2 dígitos, cortado limpo
     expect(longLast.textContent).toBe("••7710");
     expect(longLast.style.minWidth).toBe("1.9em");

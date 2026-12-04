@@ -14,18 +14,19 @@ const SHORT_STATUS = { paid: "Paga", overdue: "Vencida", closed: "Fechada", open
 
 /**
  * BUG-13: nome curto (até 8 caracteres) aparece inteiro: não encolhe; se a faixa estreita não comporta tudo, quem cede é o final (••1234), nunca o nome nem o selo.
- * Nome mais longo só cede (reticências) depois do final, e nunca abaixo de ~8 caracteres (largura média de um caractere do nome, em em).
+ * Nome mais longo só cede (reticências) depois que o final chegou ao piso; sem espaço nem para o piso, é ele que cede.
  */
 const NAME_PRIORITY_CHARS = 8;
-const NAME_CHAR_EM = 0.55; // tokens-ok: largura média de um caractere do nome (16/700), só para o piso de 8 caracteres
+// O final encolhe muito mais depressa que o nome: o espaço que falta sai dele (até o piso) antes de tocar o nome. (Soma de fatores < 1 faria o flex encolher só uma fração do que falta.)
+const LAST_SHRINK = 1000;
 const LAST_FLOOR_EM = 1.9; // tokens-ok: "••" + 2 dígitos (13/400 tabular) = piso visível do final com nome longo
 /** Final (••NNNN): nome curto tem prioridade e o final pode sumir (faixa estreita); com nome longo ele guarda o piso "••" + 2 dígitos (cortado limpo, sem reticências no meio dos pontos). */
 const lastFlex = (name) => (Array.from(name).length <= NAME_PRIORITY_CHARS
-  ? { flex: "0 1 auto", minWidth: 0, textOverflow: "ellipsis" }
-  : { flex: "0 1 auto", minWidth: `${LAST_FLOOR_EM}em`, textOverflow: "clip" });
+  ? { flex: `0 ${LAST_SHRINK} auto`, minWidth: 0, textOverflow: "ellipsis" }
+  : { flex: `0 ${LAST_SHRINK} auto`, minWidth: `${LAST_FLOOR_EM}em`, textOverflow: "clip" });
 const nameFlex = (name) => (Array.from(name).length <= NAME_PRIORITY_CHARS
   ? { flex: "0 0 auto" }
-  : { flex: "0 0.05 auto", minWidth: `${NAME_PRIORITY_CHARS * NAME_CHAR_EM}em` });
+  : { flex: "0 1 auto", minWidth: 0 });
 
 /** Tudo o que a arte de um cartão diz (TI.23–TI.32), já como texto: o mesmo para a carteira (TI.22) e para a grade da vitrine (TI.76). */
 export function walletCardView(entry, today) {
