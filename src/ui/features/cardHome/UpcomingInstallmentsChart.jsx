@@ -47,7 +47,7 @@ function Bar({ bar, color, index, isMobile, active, onActivate, onDeactivate }) 
         onFocus={() => onActivate(index)}
         onBlur={onDeactivate}
         onClick={() => onActivate(index)}
-        style={{ position: "relative", width: `${CHART.barPct}%`, minWidth: isMobile ? TOUCH_TARGET / 2 : 0, height, padding: 0, border: "none", borderRadius: RADIUS.barTop, background: color, opacity: bar.isCurrent || active ? 1 : FORECAST_OPACITY, cursor: "pointer" }}
+        style={{ position: "relative", width: `${CHART.barPct}%`, minWidth: isMobile ? TOUCH_TARGET / 2 : 0, maxWidth: isMobile ? undefined : CHART.barWMax, height, padding: 0, border: "none", borderRadius: RADIUS.barTop, background: color, opacity: bar.isCurrent || active ? 1 : FORECAST_OPACITY, cursor: "pointer" }}
       >
         {active ? (
           <span role="status" style={{ ...TYPE.bubble, position: "absolute", bottom: "100%", left: "50%", transform: "translateX(-50%)", marginBottom: SPACE[4], padding: "3px 8px", borderRadius: RADIUS.option, background: T.ink, color: T.surface, whiteSpace: "nowrap", transition: `opacity ${MOTION.duration.d120}ms linear` }}> {/* tokens-ok: balão pad 3 8 (TI.64) */}

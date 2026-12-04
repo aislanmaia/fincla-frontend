@@ -268,32 +268,34 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
 
   const focusedView = invoiceRes.status === "ready" ? { invoice: invoiceRes.invoice, raw: invoiceRes.raw, lastReconciliation: invoiceRes.lastReconciliation } : null;
   const focusedState = !card ? "loading" : !focus ? "ready" : invoiceRes.status === "error" ? "error" : invoiceRes.status === "ready" ? "ready" : "loading";
-  const focusedNode = card ? (
+  // Enquanto a lista de cartões carrega, os blocos do cartão em foco já aparecem em esqueleto, com a altura final (Owner 04/12).
+  const cardsLoading = !card && cardsRes.status !== "error";
+  const focusedNode = !card ? (cardsLoading ? <FocusedInvoiceCard state="loading" card={null} view={null} today={today} isMobile={band === "mobile"} /> : null) : (
     <FocusedInvoiceCard
       state={focusedState} card={card} view={focus ? focusedView : { invoice: null, raw: null, lastReconciliation: undefined }} today={today} isMobile={band === "mobile"} canReconcile={canReconcile}
       onMarkPaid={(c, inv) => actions.openMarkPaid({ card: c, invoice: inv })} onReconcile={(c) => onReconcileInvoice?.(publicId(c))} onSeeDifference={(c, importId) => nav.go(cardInvoiceReconciliationPath(publicId(c), importId))}
       onSeeStatement={openStatement} onLaunch={(c) => onNewItem?.(publicId(c))} onViewInvoice={openInvoice} onSettings={(c, el) => setSettingsMenu({ card: c, anchorRef: { current: el } })} onEditLimit={(c) => openEdit(c, "limit")} onAnalysis={openInvoice}
       onRetry={invoiceRes.retry}
     />
-  ) : null;
+  );
 
   const chart = futureRes.status === "ready" ? upcomingBars(futureRes.byInvoice, { currency: card?.currency ?? null, lastInvoice: card?.future_installments?.last_invoice ?? null }) : null;
   const lastBar = chart?.bars?.[chart.bars.length - 1] ?? null;
-  const upcomingNode = card ? (
+  const upcomingNode = !card ? (cardsLoading ? <UpcomingInstallmentsChart state="loading" chart={null} color={T.border} isMobile={band === "mobile"} /> : null) : (
     <UpcomingInstallmentsChart
       state={futureRes.status === "error" ? "error" : futureRes.status === "ready" ? "ready" : "loading"} chart={chart} color={card.color}
       note={chart && !chart.empty ? upcomingNote(futureRes.byInvoice, lastBar ? { year: lastBar.year, month: lastBar.month } : null) : null}
       isMobile={band === "mobile"} noteParts={chart && !chart.empty ? upcomingNoteParts(futureRes.byInvoice, lastBar ? { year: lastBar.year, month: lastBar.month } : null) : null} onSeeInstallments={() => openCommitments(card)} onSeeMore={() => openCommitments(card)} onRetry={futureRes.retry}
     />
-  ) : null;
+  );
 
   const recentLayout = band === "mobile" ? "mobile" : band === "two-bands" ? "one-line" : "two-floors";
-  const recentNode = card ? (
+  const recentNode = !card ? (cardsLoading ? <RecentPurchasesCard state="loading" rows={[]} limit={lastPurchases} cardCurrency={null} layout={recentLayout} /> : null) : (
     <RecentPurchasesCard
       state={txRes.list.status === "error" ? "error" : txRes.list.status === "ready" ? "ready" : "loading"} rows={txRes.list.rows} limit={lastPurchases} cardCurrency={card.currency} layout={recentLayout}
       onOpenPurchase={(row) => actions.openPurchase({ card, transaction: row })} onSeeStatement={() => openStatement(card)} onRetry={txRes.list.retry}
     />
-  ) : null;
+  );
 
   const walletNode = (
     <div data-block="wallet" style={{ display: "flex", flexDirection: "column", gap: SPACE[16], minWidth: 0 }}>
