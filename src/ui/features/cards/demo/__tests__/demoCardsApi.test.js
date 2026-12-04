@@ -24,6 +24,17 @@ beforeEach(() => {
 });
 afterEach(() => { demo.uninstall(); vi.useRealTimers(); });
 
+describe("demoCardsApi: o ciclo é o da API (do fechamento anterior ao dia antes deste fechamento)", () => {
+  it("fatura de dezembro: começa no dia do fechamento de novembro e termina um dia antes do de dezembro", async () => {
+    const [card] = await wire("/credit-cards");
+    const pad = (n) => String(n).padStart(2, "0");
+    const invoice = await wire(`/credit-cards/${card.id}/invoices/2026/12`, { include_metrics: true });
+    const day = card.closing_day;
+    expect(invoice.spending_pace.cycle_start).toBe(`2026-11-${pad(Math.min(day, 30))}`);
+    expect(invoice.spending_pace.cycle_end).toBe(`2026-12-${pad(day - 1)}`);
+  });
+});
+
 describe("demoCardsApi: respostas de exemplo no formato da API", () => {
   it("cada resposta traz ao menos os campos do exemplo canônico (o contrato do FE)", async () => {
     const [card] = await wire("/credit-cards");
@@ -106,11 +117,11 @@ describe("demoCardsApi: respostas de exemplo no formato da API", () => {
     spy.mockRestore();
   });
 
-  it("'hoje' é a data LOCAL: às 22h30 de 20/12 em São Paulo (já 21/12 em UTC) a fatura aberta ainda é a de dezembro", async () => {
+  it("'hoje' é a data LOCAL: às 22h30 de 19/12 em São Paulo (já 20/12 em UTC, dia do fechamento) a fatura aberta ainda é a de dezembro", async () => {
     const tz = process.env.TZ;
     process.env.TZ = "America/Sao_Paulo";
     try {
-      vi.setSystemTime(new Date("2026-12-21T01:30:00Z")); // 20/12 22:30 local
+      vi.setSystemTime(new Date("2026-12-20T01:30:00Z")); // 19/12 22:30 local
       const [card] = await wire("/credit-cards");
       const current = await wire(`/credit-cards/${card.id}/invoices/current`);
       expect(current.month).toBe("2026-12");

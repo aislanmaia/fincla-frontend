@@ -60,10 +60,11 @@ describe("ciclo por regra (T117)", () => {
   });
   it("which invoice a purchase of a day falls in", () => {
     expect(invoiceForDate(principal, "2026-11-27")).toEqual({ year: 2026, month: 11 });
-    expect(invoiceForDate(principal, "2026-11-30")).toEqual({ year: 2026, month: 11 });
+    expect(invoiceForDate(principal, "2026-11-30")).toEqual({ year: 2026, month: 12 }); // no dia do fechamento já é a seguinte
     expect(invoiceForDate(principal, "2026-12-01")).toEqual({ year: 2026, month: 12 });
     expect(invoiceForDate(loja, "2026-11-27")).toEqual({ year: 2026, month: 12 });
-    expect(invoiceForDate(loja, "2026-11-10")).toEqual({ year: 2026, month: 11 });
+    expect(invoiceForDate(loja, "2026-11-09")).toEqual({ year: 2026, month: 11 });
+    expect(invoiceForDate(loja, "2026-11-10")).toEqual({ year: 2026, month: 12 });
     expect(invoiceForDate(loja, "2026-12-27")).toEqual({ year: 2027, month: 1 });
     expect(invoiceForDate({ id: 9 }, "2026-11-27")).toBeNull();
   });
@@ -87,17 +88,25 @@ describe("N28 compra hoje → fatura", () => {
   });
 });
 
+describe("closing day: the purchase made ON it already belongs to the next invoice (backend rule)", () => {
+  it("invoiceForDate and purchaseNextText with today = closing day", () => {
+    expect(invoiceForDate(principal, "2026-11-29")).toEqual({ year: 2026, month: 11 });
+    expect(invoiceForDate(principal, "2026-11-30")).toEqual({ year: 2026, month: 12 });
+    expect(purchaseNextText(principal, { today: "2026-11-30" })).toBe("compras a partir de 30/12 entram na fatura de janeiro");
+  });
+});
+
 describe("N29 compras a partir de", () => {
   const today = "2026-11-27";
   it("massa", () => {
-    expect(purchaseNextText(principal, { invoice: { year: 2026, month: 11 }, closingDate: "2026-11-30", today })).toBe("compras a partir de 01/12 entram na fatura de dezembro");
-    expect(purchaseNextText(loja, { invoice: { year: 2026, month: 12 }, closingDate: "2026-12-10", today })).toBe("compras a partir de 11/12 entram na fatura de janeiro");
+    expect(purchaseNextText(principal, { invoice: { year: 2026, month: 11 }, closingDate: "2026-11-30", today })).toBe("compras a partir de 30/11 entram na fatura de dezembro");
+    expect(purchaseNextText(loja, { invoice: { year: 2026, month: 12 }, closingDate: "2026-12-10", today })).toBe("compras a partir de 10/12 entram na fatura de janeiro");
   });
   it("year turn and computed closing", () => {
-    expect(purchaseNextText({ ...principal, closing_day: 31 }, { invoice: { year: 2026, month: 12 }, today })).toBe("compras a partir de 01/01 entram na fatura de janeiro");
-    expect(purchaseNextText(principal, { today })).toBe("compras a partir de 01/12 entram na fatura de dezembro");
+    expect(purchaseNextText({ ...principal, closing_day: 31 }, { invoice: { year: 2026, month: 12 }, today })).toBe("compras a partir de 31/12 entram na fatura de janeiro");
+    expect(purchaseNextText(principal, { today })).toBe("compras a partir de 30/11 entram na fatura de dezembro");
   });
-  it("day 31 in a 30-day month closes on the 30th, so the next day is the 1st", () => {
-    expect(purchaseNextText({ ...principal, closing_day: 31 }, { invoice: { year: 2026, month: 11 }, today })).toBe("compras a partir de 01/12 entram na fatura de dezembro");
+  it("day 31 in a 30-day month closes on the 30th", () => {
+    expect(purchaseNextText({ ...principal, closing_day: 31 }, { invoice: { year: 2026, month: 11 }, today })).toBe("compras a partir de 30/11 entram na fatura de dezembro");
   });
 });

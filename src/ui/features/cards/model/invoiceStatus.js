@@ -23,7 +23,7 @@ export function toInvoice(raw, fallbackCurrency = null, { today = null } = {}) {
   const totalCents = toCents(total);
   const closingDate = raw?.closing_date ?? null;
   let status = raw?.status === "paid" ? "paid" : "open";
-  if (status !== "paid" && (isOverdue || raw?.status === "closed" || (today && closingDate && closingDate < today))) status = "closed";
+  if (status !== "paid" && (isOverdue || raw?.status === "closed" || (today && closingDate && closingDate <= today))) status = "closed";
   return {
     year: year == null ? null : Number(year),
     month: month == null ? null : Number(month),
