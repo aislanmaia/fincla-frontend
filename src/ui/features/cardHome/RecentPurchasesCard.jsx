@@ -10,7 +10,7 @@ import { ABSENT, ddmm } from "../cards/model/format.js";
 import { installmentLabel } from "../cards/model/installments.js";
 import { Panel, SectionError } from "./HubTile.jsx";
 
-const PAD_MOBILE = "14px 16px 8px"; // tokens-ok: card do celular, pad 14 16 8 (TI.71)
+const PAD_MOBILE = "4px 16px 6px"; // tokens-ok: card do celular, pad 4 16 6 (prancha 04/12)
 
 export const RECENT_EMPTY = "Nenhuma compra neste cartão ainda.";
 export const RECENT_FAILED = "Não foi possível carregar as compras.";
@@ -42,9 +42,11 @@ function Line({ row, cardCurrency, layout, onOpen }) {
   const base = { width: "100%", boxSizing: "border-box", border: "none", borderTop: `1px solid ${T.grayLight}`, background: hover ? T.surfaceHov : "transparent", font: "inherit", color: T.ink, textAlign: "left", cursor: "pointer", alignItems: "center" };
   const events = { onMouseEnter: () => setHover(true), onMouseLeave: () => setHover(false), onClick: () => onOpen?.(row) };
   if (layout === "mobile") {
+    // Prancha 04/12: dois andares. Em cima nome (reticências) e valor; embaixo a data e, se parcelada, "· parcela 1/M · falta M−1" (TI.69).
     return (
-      <button type="button" data-purchase={row.id} {...events} style={{ ...base, display: "grid", gridTemplateColumns: "44px minmax(0,1fr) 96px", gap: SPACE[10], minHeight: 47, padding: 0 }}> {/* tokens-ok: linha do celular mín. 47 (TI.71) */}
-        <span style={{ ...TYPE.rowMeta, color: T.inkLight }}>{date}</span>{name}{amount}
+      <button type="button" data-purchase={row.id} {...events} style={{ ...base, display: "grid", gridTemplateColumns: "minmax(0,1fr) auto", columnGap: SPACE[12], rowGap: SPACE[2], minHeight: 52, padding: `${SPACE[10]}px 0` }}> {/* tokens-ok: linha do celular mín. 52 (prancha 04/12) */}
+        {name}{amount}
+        <span style={{ gridColumn: "1 / -1", ...TYPE.rowMeta, color: T.inkLight }}>{parcelText ? `${date} · ${parcelText}` : date}</span>
       </button>
     );
   }
@@ -77,7 +79,7 @@ function Line({ row, cardCurrency, layout, onOpen }) {
 export function RecentPurchasesCard({ state, rows, limit = 4, cardCurrency, layout = "two-floors", onOpenPurchase, onSeeStatement, onRetry }) {
   const mobile = layout === "mobile";
   const heading = mobile ? <b style={{ ...TYPE.sheetTitle, color: T.ink }}>Últimas compras</b> : <b style={{ ...TYPE.cardTitle, color: T.ink }}>Últimas compras</b>;
-  const link = <button type="button" onClick={onSeeStatement} style={{ ...TYPE.link, padding: 0, minHeight: mobile ? 44 : undefined, border: "none", background: "transparent", color: T.blue, cursor: "pointer" }}>Ver extrato</button>;
+  const link = <button type="button" onClick={onSeeStatement} style={{ ...TYPE.link, display: "inline-flex", alignItems: "center", gap: SPACE[4], padding: 0, minHeight: mobile ? 44 : undefined, border: "none", background: "transparent", color: T.blue, textDecoration: "none", cursor: "pointer" }}>Ver extrato{mobile ? <span aria-hidden="true">›</span> : null}</button>;
   let body;
   if (state === "loading") body = Array.from({ length: limit }, (_, i) => <SkelBlock key={i} height={46} />);
   else if (state === "error") body = <SectionError message={RECENT_FAILED} onRetry={onRetry} />;
@@ -86,10 +88,10 @@ export function RecentPurchasesCard({ state, rows, limit = 4, cardCurrency, layo
   const card = (
     <Panel data-block="recent" aria-label="Últimas compras" style={{ gap: SPACE[2], flex: 1, padding: mobile ? PAD_MOBILE : `${SPACE[20]}px ${SPACE[20]}px ${SPACE[8]}px` }}>
       {mobile
-        ? <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline" }}><span style={{ ...TYPE.rowMeta, color: T.inkLight }}>neste cartão</span>{link}</div>
+        ? <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", minHeight: 44 }}>{heading}{link}</div>
         : <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", paddingBottom: SPACE[6] }}>{heading}{link}</div>}
       {body}
     </Panel>
   );
-  return mobile ? <div style={{ display: "flex", flexDirection: "column", gap: SPACE[10] }}>{heading}{card}</div> : card;
+  return card;
 }

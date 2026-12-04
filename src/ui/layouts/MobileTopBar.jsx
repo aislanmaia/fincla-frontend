@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 
 import { SIZE, SPACE, T } from "../tokens";
-import { G } from "../typography";
+import { G, TYPE } from "../typography";
 import { AnchoredMenu } from "../components/AnchoredMenu.jsx";
 import { SAFE_LEFT, SAFE_RIGHT, SAFE_TOP } from "./safeArea.js";
 
@@ -24,23 +24,34 @@ function MenuButton({ actions, width = 220 }) {
   const buttonRef = useRef(null);
   const menuId = useId();
   const close = useCallback(() => setOpen(false), []);
+  // Menu com seções (Cartões): ações com `section` (título) e `next` ("›"); a quebra de seção vira divisor. Sem `section`, o menu plano de sempre.
+  const sectioned = actions.some((a) => a.section);
+  const menuLabel = actions.find((a) => a.menuLabel)?.menuLabel ?? "Mais ações";
+  const item = (a) => (
+    <button key={a.key} type="button" role="menuitem" onClick={(e) => { e.stopPropagation(); setOpen(false); a.onRun(); }}
+      style={{ ...G, display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[8], flexShrink: 0, width: "100%", minHeight: 44, padding: "0 12px", border: 0, background: "transparent", textAlign: "left", cursor: "pointer", fontSize: 15, color: a.danger ? T.red : T.ink }}>
+      {a.label}{a.next ? <span aria-hidden="true" style={{ color: T.inkFaint }}>›</span> : null}
+    </button>
+  );
+  const groups = [];
+  if (sectioned) for (const a of actions) { const last = groups[groups.length - 1]; if (last && last.title === a.section) last.items.push(a); else groups.push({ title: a.section, items: [a] }); }
   // Menu em portal (AnchoredMenu): acima da lista, com a camada que engole o toque fora, foco que entra e volta ao "⋯",
   // e fechamento só por gesto de rolagem do usuário. Antes era um popover absoluto: o toque fora vazava para a linha de baixo.
   return (
     <div style={{ position: "relative", justifySelf: "end" }}>
-      <button ref={buttonRef} type="button" aria-label="Mais ações" aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
+      <button ref={buttonRef} type="button" aria-label={menuLabel} aria-haspopup="menu" aria-expanded={open} aria-controls={open ? menuId : undefined}
         onClick={(e) => { e.stopPropagation(); setOpen((v) => !v); }}
         style={{ width: 44, height: 44, border: 0, background: "transparent", color: T.ink, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
         <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
       </button>
       {open ? (
-        <AnchoredMenu anchorRef={buttonRef} id={menuId} onClose={close} width={width} style={{ borderRadius: 12, boxShadow: "0 8px 24px rgba(0,0,0,0.14)", padding: 4 }}>
-          {actions.map((a) => (
-            <button key={a.key} type="button" role="menuitem" onClick={(e) => { e.stopPropagation(); setOpen(false); a.onRun(); }}
-              style={{ ...G, display: "block", flexShrink: 0, width: "100%", minHeight: 44, padding: "0 12px", border: 0, background: "transparent", textAlign: "left", cursor: "pointer", fontSize: 15, color: a.danger ? T.red : T.ink }}>
-              {a.label}
-            </button>
-          ))}
+        <AnchoredMenu anchorRef={buttonRef} id={menuId} onClose={close} width={sectioned ? Math.max(width, 300) : width} style={{ borderRadius: 12, boxShadow: "0 8px 24px rgba(0,0,0,0.14)", padding: 4 }}>
+          {sectioned ? groups.map((g, i) => (
+            <div key={g.title ?? i} role="group" aria-label={g.title ?? undefined} style={i > 0 ? { borderTop: `8px solid ${T.grayLight}`, marginTop: 4 } : undefined}>
+              {g.title ? <div style={{ ...TYPE.tableHead, color: T.inkGhost, padding: `${SPACE[10]}px 12px ${SPACE[4]}px` }}>{g.title}</div> : null}
+              {g.items.map(item)}
+            </div>
+          )) : actions.map(item)}
         </AnchoredMenu>
       ) : null}
     </div>

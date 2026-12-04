@@ -51,7 +51,7 @@ export function useMobileMenu(actions) {
   const setMenu = ctx?.setMenu;
   const latest = useRef(actions);
   latest.current = actions;
-  const key = (actions ?? []).map((a) => `${a.key}:${a.label}`).join("|");
+  const key = (actions ?? []).map((a) => `${a.key}:${a.label}:${a.section ?? ""}`).join("|");
   useEffect(() => {
     if (!setMenu) return undefined;
     if (!key) { setMenu(null); return undefined; }

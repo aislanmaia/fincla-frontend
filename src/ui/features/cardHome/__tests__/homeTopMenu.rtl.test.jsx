@@ -7,6 +7,7 @@ import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { installHttp, ok } from "../../cards/model/hooks/__tests__/httpDouble.js";
 import { homeMenuSections } from "../HomeTopMenu.jsx";
 import { CardHomePage } from "../CardHomePage.jsx";
+import { NativeTopShell } from "../../../../test/nativeTopShell.jsx";
 import { TODAY, loja, massRoutes, principal, travel } from "./homeMass.js";
 
 let http;
@@ -95,7 +96,7 @@ describe("entrar na fatura pelo cabeçalho do card (celular e computador)", () =
     await screen.findByLabelText("Carteira com 3 cartões");
     const focused = await screen.findByLabelText("Fatura do cartão em foco");
     const row = await within(focused).findByRole("button", { name: "Abrir a fatura de novembro" });
-    expect(row.style.minHeight).toBe("44px");
+    expect(Number.parseInt(row.style.minHeight, 10)).toBeGreaterThanOrEqual(44);
     expect(row.textContent).toContain("Fatura de novembro");
     expect(row.textContent).toContain("›");
     expect(row.style.textDecoration).toBe("none");
@@ -113,5 +114,23 @@ describe("entrar na fatura pelo cabeçalho do card (celular e computador)", () =
     fireEvent.click(row);
     expect(navigate).toHaveBeenCalledWith({ to: "/cards/p1/invoices/2026/11", search: undefined });
     expect(within(focused).getByLabelText("Ajustes do cartão Principal")).toBeTruthy();
+  });
+});
+
+describe("barra compacta do topo (ao rolar) com o mesmo menu", () => {
+  it("'⋯' na barra compacta abre o menu com as mesmas seções e itens, na mesma ordem", async () => {
+    http = installHttp(massRoutes({ cards: ok([principal, loja, { ...travel, archived_at: "2026-10-01T00:00:00" }]) }));
+    render(<NativeTopShell config={{ kind: "main", title: "Cartões" }} goTo={() => {}}><CardHomePage organizationId="org-1" isMobile navigate={() => {}} urlCard="p1" /></NativeTopShell>);
+    await screen.findByLabelText("Carteira com 2 cartões");
+    const bar = screen.getByTestId("mobile-top-bar");
+    await waitFor(() => expect(within(bar).getByLabelText("Mais ações de Cartões")).toBeTruthy());
+    fireEvent.click(within(bar).getByLabelText("Mais ações de Cartões"));
+    const menu = await screen.findByRole("menu");
+    expect([...menu.querySelectorAll('[role="group"] > div:first-child')].map((e) => e.textContent)).toEqual(["Principal ••4821", "Cartões"]);
+    expect([...menu.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent.replace("›", ""))).toEqual([
+      "Ver fatura de novembro", "Ajustes do cartão", "Adicionar cartão", "Ver todos os cartões (2)", "Cartões arquivados (1)",
+    ]);
+    fireEvent.click(within(menu).getByRole("menuitem", { name: /Ajustes do cartão/ }));
+    expect(await screen.findByRole("dialog", { name: "Ajustes do cartão Principal ••4821" })).toBeTruthy();
   });
 });

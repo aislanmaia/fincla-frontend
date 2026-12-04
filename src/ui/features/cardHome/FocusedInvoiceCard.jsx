@@ -57,7 +57,7 @@ function ActionRow({ children }) {
  */
 function InvoiceEntry({ children, label, onPress, disabled = false, compact = false }) {
   const [hover, setHover] = React.useState(false);
-  const base = { display: "flex", alignItems: "center", gap: SPACE[10], minWidth: 0, flex: 1, minHeight: TOUCH_TARGET, boxSizing: "border-box", border: "none", textAlign: "left", color: T.ink, textDecoration: "none", ...(compact ? { padding: 0, background: "transparent" } : { padding: `0 ${SPACE[4]}px`, margin: `0 -${SPACE[4]}px`, borderRadius: RADIUS.control }) };
+  const base = { display: "flex", alignItems: "center", gap: SPACE[10], minWidth: 0, flex: 1, minHeight: compact ? TOUCH_TARGET : 48, /* tokens-ok: cabeçalho de dois andares do celular, 48 (prancha 04/12) */ boxSizing: "border-box", border: "none", textAlign: "left", color: T.ink, textDecoration: "none", ...(compact ? { padding: 0, background: "transparent" } : { padding: `0 ${SPACE[4]}px`, margin: `0 -${SPACE[4]}px`, borderRadius: RADIUS.control }) };
   if (disabled) return <div style={base}>{children}</div>;
   return (
     <button type="button" aria-label={label} onClick={onPress}
@@ -83,7 +83,7 @@ export function FocusedInvoiceCard({
 }) {
   const color = card.color ?? T.categoryNeutral;
   const name = cardTitle(card);
-  const shell = { borderTop: `4px solid ${color}`, gap: isMobile ? SPACE[8] : SPACE[16], ...(isMobile ? { padding: "14px 16px" } : null) }; // tokens-ok: pad do celular `CARD_PAD.mobile` (TI.56)
+  const shell = { borderTop: `4px solid ${color}`, gap: isMobile ? SPACE[8] : SPACE[16], ...(isMobile ? { padding: `${SPACE[4]}px ${SPACE[16]}px ${SPACE[14]}px` } : null) }; // prancha 04/12: pad 4 16 14 no celular
   const settingsButton = (
     <Btn variant="secondary" aria-label={`Ajustes do cartão ${card.description ?? name}`} aria-haspopup="menu" onClick={(e) => onSettings?.(card, e.currentTarget)} style={{ width: isMobile ? TOUCH_TARGET : CONTROL_H.md, height: isMobile ? TOUCH_TARGET : CONTROL_H.md, padding: 0, borderRadius: RADIUS.control }}>
       <MoreHorizontal size={18} aria-hidden="true" />
@@ -113,9 +113,15 @@ export function FocusedInvoiceCard({
   const headTitle = (txt) => <h2 style={{ ...(isMobile ? TYPE.cardTitleMobile : TYPE.drawerTitle), margin: 0, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{txt}</h2>;
   // Celular: o cabeçalho inteiro é uma linha tocável (44) com "›" que abre a fatura em foco; o "⋯" mora no topo da tela.
   // Computador: o nome do cartão abre a fatura (com "›" discreto) e o "⋯" abre "Ajustes do cartão".
+  // Celular (hierarquia aprovada 04/12): dois andares — cartão pequeno em cima, "Fatura de {mês}" embaixo — e à direita a etiqueta e o "›".
+  const situationNow = invoice ? invoiceSituation(invoice, today) : null;
   const header = isMobile ? (
     <InvoiceEntry label={`Abrir a fatura de ${invoice ? monthName(invoice.month) : name}`} disabled={!invoice} onPress={() => invoice && onViewInvoice?.(card, invoice)}>
-      {swatch}{headTitle(invoice ? `Fatura de ${monthName(invoice.month)}` : name)}
+      <span style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
+        {invoice ? <span style={{ ...TYPE.rowMeta, color: T.inkLight, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span> : null}
+        <h2 style={{ ...TYPE.sheetTitle, margin: 0, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{invoice ? `Fatura de ${monthName(invoice.month)}` : name}</h2>
+      </span>
+      {situationNow ? <StatusPill status={situationNow.kind} label={situationNow.label} /> : null}
     </InvoiceEntry>
   ) : (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], minWidth: 0 }}>
@@ -202,20 +208,21 @@ export function FocusedInvoiceCard({
   );
 
   if (isMobile) {
+    const due = showValue ? dueText(invoice, situation) : null;
     return (
       <Panel data-block="focused" aria-label="Fatura do cartão em foco" style={shell}>
         {header}
-        <StatusPill status={situation.kind} label={situation.label} />
-        {showValue ? <span style={{ ...MONEY_SIZES.metric, color: T.ink }}>{valueText}</span> : null}
-        {showValue && dueText(invoice, situation) ? <span style={{ ...TYPE.support, color: T.inkMid }}>{dueText(invoice, situation)}</span> : null}
+        {showValue ? (
+          <div style={{ display: "flex", alignItems: "baseline", flexWrap: "wrap", columnGap: SPACE[10], rowGap: SPACE[2] }}>
+            <span style={{ ...MONEY_SIZES.metric, color: T.ink }}>{valueText}</span>
+            {due ? <span style={{ ...TYPE.support, color: T.inkMid }}>{due}</span> : null}
+          </div>
+        ) : null}
         {comparisonLine}
         {limitLine}
         {notice}
         {sealButton}
-        <div style={{ display: "grid", gridTemplateColumns: conferirButton && markPaid ? "1fr 1fr" : "1fr", gap: SPACE[8] }}>
-          {conferirButton}{markPaid}
-          {!conferirButton && !markPaid && actions.links.includes("Ver fatura") ? <Btn variant="secondary" size="lg" onClick={() => onViewInvoice?.(card, invoice)}>Ver fatura</Btn> : null}
-        </div>
+        {conferirButton || markPaid ? <div style={{ display: "grid", gridTemplateColumns: conferirButton && markPaid ? "1fr 1fr" : "1fr", gap: SPACE[8] }}>{conferirButton}{markPaid}</div> : null}
         {conferirLink}
       </Panel>
     );
