@@ -200,7 +200,9 @@ describe("PurchasePanel: ações da compra (JN.13–JN.16)", () => {
     const h = await open();
     expect(within(screen.getByRole("button", { name: /Excluir a compra/ })).getByText("Excluir a compra")).toHaveStyle({ color: "rgb(185, 28, 28)" });
     await userEvent.setup().click(screen.getByRole("button", { name: "Fechar" }));
-    expect(h.onClose).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(h.onClose).toHaveBeenCalledTimes(1)); // a gaveta sai em 200 ms e só então fecha
+    // Cabeçalho do padrão de gaveta (SideDrawer): a linha de cima, o nome como título e o valor embaixo; sem "✕" desenhado à mão.
+    expect(screen.getAllByRole("button", { name: "Fechar" })).toHaveLength(1);
   });
 
   it("celular: folha 'Corrigir compra' com opções de 48 e botões de 48", async () => {
@@ -230,6 +232,10 @@ describe("PurchasePanel: compra à vista (BUG-12)", () => {
     await openCash(info);
     expect(screen.getByText("Compra à vista · Principal")).toBeInTheDocument();
     expect(screen.getByText("R$ 250,00")).toBeInTheDocument();
+    // Cabeçalho padrão da gaveta (SideDrawer panel): linha de cima, nome como título, valor embaixo, tudo dentro do mesmo cabeçalho.
+    const header = screen.getByTestId("side-drawer-header");
+    expect([...header.querySelectorAll("span,h2")].map((n) => n.textContent)).toEqual(["Compra à vista · Principal", "Compra para mover", "R$ 250,00"]);
+    expect(screen.getByTestId("side-drawer").style.borderRadius).toBe("");
     expect(screen.queryByTestId("purchase-summary")).toBeNull();
     expect(screen.queryByText("Parcelas")).toBeNull();
     expect(screen.queryByText(/parcela/i)).toBeNull();

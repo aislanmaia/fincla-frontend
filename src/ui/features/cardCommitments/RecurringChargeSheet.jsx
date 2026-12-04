@@ -50,8 +50,7 @@ export function RecurringChargeSheet({ item, currency, today, pending, onLowUsag
   const note = increaseNote(item, currency);
   const charges = (item.history ?? []).slice(0, 3);
   const body = (
-      <div style={{ display: "flex", flexDirection: "column", gap: mobile ? SPACE[4] : SPACE[12], padding: mobile ? `${SPACE[8]}px ${SPACE[16]}px ${SPACE[24]}px` : `0 ${SPACE[24]}px ${SPACE[24]}px` }}>
-        {mobile ? null : <span style={{ ...TYPE.note, color: T.inkLight }}>{chargeSubtitle(item, today)}</span>}
+      <div style={{ display: "flex", flexDirection: "column", gap: mobile ? SPACE[4] : SPACE[12], padding: mobile ? `${SPACE[8]}px ${SPACE[16]}px ${SPACE[24]}px` : 0 }}>
         <div style={{ display: "flex", gap: SPACE[16], flexWrap: "wrap", margin: mobile ? `${SPACE[8]}px 0 ${SPACE[4]}px` : undefined }}>
           {item.cadence === "annual" ? null : number("Por mês", money(item.current_amount))}
           {number("Por ano", money(item.yearly_amount))}
@@ -85,5 +84,5 @@ export function RecurringChargeSheet({ item, currency, today, pending, onLowUsag
       </div>
   );
   if (mobile) return <BottomSheet native writes="change" title={item.name} subtitle={chargeSubtitle(item, today)} sheetHeight="640px" trapFocus returnFocusTo={returnFocusTo} testIdPrefix="charge-sheet" onClose={onClose}>{body}</BottomSheet>;
-  return <SideDrawer title={item.name} ariaLabel={item.name} width={SIZE.drawerW} writes="change" onClose={onClose}>{body}</SideDrawer>;
+  return <SideDrawer title={item.name} subtitle={chargeSubtitle(item, today)} ariaLabel={item.name} appearance="panel" width={SIZE.drawerW} closeSize={TOUCH_TARGET} writes="change" onClose={onClose}>{body}</SideDrawer>;
 }

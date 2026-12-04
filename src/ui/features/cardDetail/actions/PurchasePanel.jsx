@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useState } from "react";
-import { X } from "lucide-react";
 
 import { getCategoryCatalog } from "../../../../api/tags";
 import { BottomSheet } from "../../../components/BottomSheet.jsx";
@@ -158,20 +157,8 @@ export function PurchasePanel({ card, transaction, organizationId, isMobile = fa
     );
   }
   return (
-    <SideDrawer title={transaction.description} ariaLabel={transaction.description} hideHeader appearance="card" width={SIZE.purchaseDrawer} writes="change" onClose={onClose}>
-      <div style={{ padding: `${SPACE[24]}px ${SPACE[28]}px`, display: "flex", flexDirection: "column", gap: SPACE[20] }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: SPACE[12] }}>
-          <div style={{ display: "flex", flexDirection: "column", gap: SPACE[4] }}>
-            <span style={{ ...TYPE.note, color: T.inkLight }}>{overline}</span>
-            <h2 style={{ ...TYPE.drawerTitle, margin: 0, color: T.ink }}>{transaction.description}</h2>
-            <span style={{ ...TYPE.rowText, color: T.inkMid }}>{subtitle}</span>
-          </div>
-          <button type="button" aria-label="Fechar" onClick={onClose} style={{ width: TOUCH_TARGET, height: TOUCH_TARGET, flexShrink: 0, display: "flex", alignItems: "center", justifyContent: "center", background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.control, color: T.ink, cursor: "pointer" }}>
-            <X size={18} aria-hidden="true" />
-          </button>
-        </div>
-        {body}
-      </div>
+    <SideDrawer title={transaction.description} ariaLabel={transaction.description} eyebrow={overline} subtitle={subtitle} appearance="panel" width={SIZE.purchaseDrawer} closeSize={TOUCH_TARGET} writes="change" onClose={onClose}>
+      {body}
     </SideDrawer>
   );
 }

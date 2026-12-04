@@ -252,6 +252,11 @@ describe("gaveta de avisos", () => {
     const drawer = await screen.findByRole("dialog", { name: /O que precisa da sua atenção · novembro/ });
     fireEvent.click(within(drawer).getByRole("button", { name: /Loja · Fatura de novembro vencida/ }));
     expect(within(drawer).getByRole("button", { name: /Avisos/ })).toBeTruthy();
+    // O nome do aviso e o "‹" moram no cabeçalho da gaveta (padrão do SideDrawer), sem cabeçalho nem título desenhados à mão no corpo.
+    const header = within(drawer).getByTestId("side-drawer-header");
+    expect(within(header).getByRole("heading", { name: "Loja · Fatura de novembro vencida" })).toBeTruthy();
+    expect(within(header).getByRole("button", { name: "Avisos" })).toBeTruthy();
+    expect(within(drawer).getAllByRole("heading")).toHaveLength(1);
     const text = drawer.textContent;
     expect(text).toContain("Valor");
     expect(text).toContain("R$ 315,76");

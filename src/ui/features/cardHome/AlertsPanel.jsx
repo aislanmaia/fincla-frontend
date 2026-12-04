@@ -54,18 +54,21 @@ function AlertList({ alerts, colorOf, onPick }) {
   );
 }
 
-function AlertDetail({ alert, color, onBack, onAction }) {
+/** `drawer`: na gaveta do computador o nome do aviso e o "‹" ficam no cabeçalho do `SideDrawer`; na folha do celular seguem aqui dentro. */
+function AlertDetail({ alert, color, drawer = false, onBack, onAction }) {
   const payable = alert.kind === "overdue" || alert.kind === "due-soon";
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE[14] }}>
-      <button type="button" onClick={onBack} style={{ ...TYPE.rowName, display: "inline-flex", alignItems: "center", gap: SPACE[4], alignSelf: "flex-start", minHeight: TOUCH_TARGET, padding: 0, border: "none", background: "transparent", color: T.blue, cursor: "pointer" }}>
-        <ChevronLeft size={16} aria-hidden="true" />Avisos
-      </button>
+      {drawer ? null : (
+        <button type="button" onClick={onBack} style={{ ...TYPE.rowName, display: "inline-flex", alignItems: "center", gap: SPACE[4], alignSelf: "flex-start", minHeight: TOUCH_TARGET, padding: 0, border: "none", background: "transparent", color: T.blue, cursor: "pointer" }}>
+          <ChevronLeft size={16} aria-hidden="true" />Avisos
+        </button>
+      )}
       <div style={{ display: "flex", flexDirection: "column", gap: SPACE[10] }}>
         <LevelTag level={alert.level} />
-        <h2 style={{ ...TYPE.drawerTitle, margin: 0, color: T.ink, display: "flex", alignItems: "center", gap: SPACE[10] }}>
+        {drawer ? null : <h2 style={{ ...TYPE.drawerTitle, margin: 0, color: T.ink, display: "flex", alignItems: "center", gap: SPACE[10] }}>
           <Swatch color={color} size={SIZE.swatchLg} />{alert.cardName} · {alert.text}
-        </h2>
+        </h2>}
         {alert.detail ? <span style={{ ...TYPE.rowText, color: T.inkMid }}>{alert.detail}</span> : null}
       </div>
       {(alert.facts ?? []).map((f) => (
@@ -94,7 +97,7 @@ export function AlertsPanel({ alerts, month, isMobile = false, colorOf = () => n
   const open = alerts.find((a) => a.id === openId) ?? null;
   const title = `O que precisa da sua atenção · ${monthName(month)}`;
   const content = open ? (
-    <AlertDetail alert={open} color={colorOf(open.cardId)} onBack={() => setOpenId(null)} onAction={onAction} />
+    <AlertDetail alert={open} color={colorOf(open.cardId)} drawer={!isMobile} onBack={() => setOpenId(null)} onAction={onAction} />
   ) : (
     <AlertList alerts={alerts} colorOf={colorOf} onPick={(a) => setOpenId(a.id)} />
   );
@@ -107,8 +110,8 @@ export function AlertsPanel({ alerts, month, isMobile = false, colorOf = () => n
     );
   }
   return (
-    <SideDrawer title={title} subtitle="Toque num aviso para ver o detalhe" ariaLabel={title} appearance="card" width={SIZE.drawerW} hideHeader={Boolean(open)} view={open ? "detail" : "list"} onClose={onClose}>
-      <div style={{ padding: SPACE[24], display: "flex", flexDirection: "column", gap: SPACE[14] }}>{content}</div>
+    <SideDrawer title={open ? `${open.cardName} · ${open.text}` : title} subtitle={open ? null : "Toque num aviso para ver o detalhe"} ariaLabel={title} onBack={open ? () => setOpenId(null) : null} backLabel="Avisos" appearance="panel" width={SIZE.drawerW} closeSize={TOUCH_TARGET} view={open ? "detail" : "list"} onClose={onClose}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE[14] }}>{content}</div>
     </SideDrawer>
   );
 }
