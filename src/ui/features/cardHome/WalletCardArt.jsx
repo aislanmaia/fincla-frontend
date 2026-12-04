@@ -113,7 +113,7 @@ export function WalletCardArt({ entry, today, isMobile = false, front = true }) 
   // ao lado do nome se cabe na coluna, senão na própria linha abaixo da faixa.
   const metaW = v.meta && front && colW != null ? measureText(v.meta, fontOf(WALLET_TYPE.meta)) + SAFETY_PX : 0;
   const metaPlace = front && v.meta ? pickMetaPlacement({ colW, metaW }) : null;
-  const metaStyle = { ...WALLET_TYPE.meta, color: ON_DARK.muted, whiteSpace: "nowrap" };
+  const metaStyle = { ...WALLET_TYPE.meta, color: ON_DARK.muted, whiteSpace: "nowrap", textAlign: "left" };
   const white = { color: T.surface };
   const muted = { color: ON_DARK.muted };
   return (
