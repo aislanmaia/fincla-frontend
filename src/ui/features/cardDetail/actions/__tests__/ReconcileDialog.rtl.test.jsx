@@ -15,10 +15,10 @@ const setup = (props = {}) => {
 };
 const pdf = () => new File(["%PDF"], "fatura.pdf", { type: "application/pdf" });
 
-describe("ReconcileDialog: Conferir fatura (JN.21)", () => {
+describe("ReconcileDialog: Conciliar fatura (JN.21)", () => {
   it("título sem o mês, o cartão, o envio e o que a tela mostra depois de ler", () => {
     setup();
-    expect(screen.getByRole("dialog", { name: "Conferir fatura" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Conciliar fatura" })).toBeInTheDocument();
     expect(screen.getByText("Principal ••4821")).toBeInTheDocument();
     expect(screen.getByText("Enviar o PDF ou a planilha da fatura do banco")).toBeInTheDocument();
     expect(screen.getByText("ou arraste o arquivo para cá")).toBeInTheDocument();
@@ -54,8 +54,8 @@ describe("ReconcileDialog: Conferir fatura (JN.21)", () => {
     expect(onFile).not.toHaveBeenCalled();
   });
 
-  it("celular: folha 'Conferir fatura'", () => {
+  it("celular: folha 'Conciliar fatura'", () => {
     setup({ isMobile: true });
-    expect(screen.getByRole("dialog", { name: "Conferir fatura" })).toBeInTheDocument();
+    expect(screen.getByRole("dialog", { name: "Conciliar fatura" })).toBeInTheDocument();
   });
 });

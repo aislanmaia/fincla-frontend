@@ -114,30 +114,30 @@ export function reconciliationState(rec, fallbackCurrency = null) {
   const date = localDdmm(rec.concluded_at);
   const cents = toCents(rec.final_difference);
   const currency = currencyOf(rec.final_difference, fallbackCurrency);
-  if (cents == null) return { kind: "sem-valor", date, text: `Conferida com a fatura do banco em ${date}`, tone: "mid" };
-  if (cents === 0) return { kind: "ok", date, text: `✓ Conferida com a fatura do banco em ${date}`, tone: "green" };
+  if (cents == null) return { kind: "sem-valor", date, text: `Conciliada com a fatura do banco em ${date}`, tone: "mid" };
+  if (cents === 0) return { kind: "ok", date, text: `✓ Conciliada com a fatura do banco em ${date}`, tone: "green" };
   const diff = Math.abs(cents);
   return {
     kind: "diferenca", date, differenceCents: diff, tone: "amber", actionLabel: "Ver diferença",
-    text: `⚠ Diferença de ${fmtCents(diff, currency)} com a fatura do banco · conferida em ${date}`,
+    text: `⚠ Diferença de ${fmtCents(diff, currency)} com a fatura do banco · conciliada em ${date}`,
   };
 }
 
 /** Todo "Conferir…" e "Ver diferença": papel que pode conferir E plano com `bulk_import` (hoje todos têm). */
 export const canConferir = ({ role, hasBulkImport = true }) => Boolean(canReconcile(role)) && Boolean(hasBulkImport);
 
-/** N66: o aviso "A fatura fechou" e o botão "Conferir". */
+/** N66: o aviso "A fatura fechou" e o botão "Conciliar fatura". */
 export function showCloseNotice({ invoice, rec, role, hasBulkImport = true, archived = false }) {
   return !archived && invoice.status === "closed" && !noValue(invoice) && rec.kind === "nunca" && canConferir({ role, hasBulkImport });
 }
 
-const CONFERIR_LINK = "Conferir com a fatura do banco ›";
-const CONFERIR_FULL = "Conferir com a fatura do banco";
+const CONFERIR_LINK = "Conciliar com a fatura do banco ›";
+const CONFERIR_FULL = "Conciliar com a fatura do banco";
 
 /**
  * N20 (dentro) e N21 (card da tela inicial, `surface: "home"`): o que a fatura oferece por situação, conferência e papel.
  * `lastReconciliation` = `last_reconciliation` da fatura (BE-15): `null` = nunca conferida; AUSENTE (`undefined`) = desconhecido (§5),
- * sem aviso nem selo, só o link "Conferir…" (nunca afirma "não conferida"). Só descreve; quem desenha decide o layout.
+ * sem aviso nem selo, só o link "Conciliar…" (nunca afirma "não conciliada"). Só descreve; quem desenha decide o layout.
  */
 export function invoiceActions({ invoice, today, role, hasBulkImport = true, archived = false, lastReconciliation, surface = "inside", isMobile = false }) {
   const none = { situation: invoice.status, notice: false, conferir: null, seal: null, paidBadge: false, paidLine: null, markPaid: false, hint: null, unarchive: false, links: [], menu: { conferirLabel: null, undoPayment: false } };
@@ -150,7 +150,7 @@ export function invoiceActions({ invoice, today, role, hasBulkImport = true, arc
   const open = invoice.status === "open";
   const out = {
     ...none,
-    menu: { conferirLabel: can ? (rec.kind === "nunca" ? CONFERIR_FULL : "Conferir novamente") : null, undoPayment: paid },
+    menu: { conferirLabel: can ? (rec.kind === "nunca" ? CONFERIR_FULL : "Conciliar novamente") : null, undoPayment: paid },
     seal: rec.kind === "nunca" ? null : { kind: rec.kind, text: rec.text, tone: rec.tone, clickable: can, actionLabel: can && rec.kind === "diferenca" ? rec.actionLabel : null },
   };
 
@@ -164,7 +164,7 @@ export function invoiceActions({ invoice, today, role, hasBulkImport = true, arc
     out.markPaid = markPaidAvailability(invoice).available;
     const wouldNotice = showCloseNotice({ invoice, rec, role, hasBulkImport, archived });
     out.notice = wouldNotice && !unknown;
-    if (out.notice) out.conferir = { kind: "button", label: isMobile ? "Conferir" : CONFERIR_FULL };
+    if (out.notice) out.conferir = { kind: "button", label: isMobile ? "Conciliar fatura" : CONFERIR_FULL };
     else if (wouldNotice && unknown) out.conferir = { kind: "link", label: CONFERIR_LINK };
   }
 

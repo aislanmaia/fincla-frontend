@@ -170,7 +170,7 @@ function Surface({ active }) {
  * - `onNewRefund({ card, transaction })`: abre o formulário de estorno pré-configurado (de FE-F07/App).
  * - `registerRefundListener(fn) → desfaz`: o `App` avisa quando a Nova transação criou um estorno (`fn({ id })`); aqui vira o aviso "Estorno lançado" com Desfazer (T161), que apaga o estorno.
  * - `onOpenInstallments({ card, transaction })`: "Ver as N parcelas" (Extrato com a busca pela descrição, N34).
- * - `onReconcileFile({ card, invoice, file })`: entrega o arquivo de "Conferir fatura" ao fluxo de conciliação existente.
+ * - `onReconcileFile({ card, invoice, file })`: entrega o arquivo de "Conciliar fatura" ao fluxo de conciliação existente.
  * - `deleteTransactions({ ids }) → { trashIds }` e `restore({ trashIds })`: exclusão com lixeira (BE-13) e o Desfazer dela. Quem monta o host
  *   entrega os do `useDeleteTransactions`.
  * - `reloadAlerts`: recarga dos avisos (arquivar e desarquivar tiram o cartão deles); soma-se a `reload` no `useCardArchive` que o host monta.

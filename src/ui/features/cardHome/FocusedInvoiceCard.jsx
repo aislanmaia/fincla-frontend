@@ -134,7 +134,7 @@ export function FocusedInvoiceCard({
   const notice = actions.notice ? (
     <div style={{ ...TYPE.support, display: "flex", alignItems: "flex-start", gap: SPACE[10], padding: `${SPACE[10]}px ${SPACE[12]}px`, background: T.blueLight, color: T.blueDeep, borderRadius: RADIUS.chip, lineHeight: 1.45 }}> {/* tokens-ok: aviso "A fatura fechou" lh 1.45 (TI.48a) */}
       <ArrowLeftRight size={isMobile ? 16 : 13} aria-hidden="true" style={NOTICE_ICON} />
-      <span><b style={NOTICE_LEAD}>A fatura fechou.</b> Confira com a fatura do banco antes de pagar.</span>
+      <span><b style={NOTICE_LEAD}>A fatura fechou.</b> Concilie com a fatura do banco antes de pagar.</span>
     </div>
   ) : null;
   const conferirButton = actions.conferir?.kind === "button" ? <Btn variant="secondary" size="lg" onClick={() => onReconcile?.(card, invoice)}>{actions.conferir.label}</Btn> : null;

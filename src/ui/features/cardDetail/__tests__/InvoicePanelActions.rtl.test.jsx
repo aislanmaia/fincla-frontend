@@ -33,27 +33,27 @@ function mount({ situation, rec, role, extraRoutes = [] }) {
   return { onReconcileInvoice, navigate };
 }
 
-// Esperado por célula (N20 · N65 · N66 · FA.05–FA.08): [aviso, botão Conferir, link Conferir ›, selo, Ver diferença, Marcar como paga, dica "fecha em"]
+// Esperado por célula (N20 · N65 · N66 · FA.05–FA.08): [aviso, botão Conciliar, link Conciliar ›, selo, Ver diferença, Marcar como paga, dica "fecha em"]
 const CELL = {
   aberta: {
     nunca: { dono: [0, 0, 1, null, 0, 0, 1 - 1], membro: [0, 0, 0, null, 0, 0, 1] },
-    ok: { dono: [0, 0, 0, "✓ Conferida com a fatura do banco em 26/11", 0, 0, 1], membro: [0, 0, 0, "✓ Conferida com a fatura do banco em 26/11", 0, 0, 1] },
-    diferenca: { dono: [0, 0, 0, "⚠ Diferença de R$ 42,50 com a fatura do banco · conferida em 26/11", 1, 0, 1], membro: [0, 0, 0, "⚠ Diferença de R$ 42,50 com a fatura do banco · conferida em 26/11", 0, 0, 1] },
+    ok: { dono: [0, 0, 0, "✓ Conciliada com a fatura do banco em 26/11", 0, 0, 1], membro: [0, 0, 0, "✓ Conciliada com a fatura do banco em 26/11", 0, 0, 1] },
+    diferenca: { dono: [0, 0, 0, "⚠ Diferença de R$ 42,50 com a fatura do banco · conciliada em 26/11", 1, 0, 1], membro: [0, 0, 0, "⚠ Diferença de R$ 42,50 com a fatura do banco · conciliada em 26/11", 0, 0, 1] },
   },
   fechada: {
     nunca: { dono: [1, 1, 0, null, 0, 1, 0], membro: [0, 0, 0, null, 0, 1, 0] },
-    ok: { dono: [0, 0, 0, "✓ Conferida com a fatura do banco em 26/11", 0, 1, 0], membro: [0, 0, 0, "✓ Conferida com a fatura do banco em 26/11", 0, 1, 0] },
-    diferenca: { dono: [0, 0, 0, "⚠ Diferença de R$ 42,50 com a fatura do banco · conferida em 26/11", 1, 1, 0], membro: [0, 0, 0, "⚠ Diferença de R$ 42,50 com a fatura do banco · conferida em 26/11", 0, 1, 0] },
+    ok: { dono: [0, 0, 0, "✓ Conciliada com a fatura do banco em 26/11", 0, 1, 0], membro: [0, 0, 0, "✓ Conciliada com a fatura do banco em 26/11", 0, 1, 0] },
+    diferenca: { dono: [0, 0, 0, "⚠ Diferença de R$ 42,50 com a fatura do banco · conciliada em 26/11", 1, 1, 0], membro: [0, 0, 0, "⚠ Diferença de R$ 42,50 com a fatura do banco · conciliada em 26/11", 0, 1, 0] },
   },
   vencida: {
     nunca: { dono: [1, 1, 0, null, 0, 1, 0], membro: [0, 0, 0, null, 0, 1, 0] },
-    ok: { dono: [0, 0, 0, "✓ Conferida com a fatura do banco em 26/11", 0, 1, 0], membro: [0, 0, 0, "✓ Conferida com a fatura do banco em 26/11", 0, 1, 0] },
-    diferenca: { dono: [0, 0, 0, "⚠ Diferença de R$ 42,50 com a fatura do banco · conferida em 26/11", 1, 1, 0], membro: [0, 0, 0, "⚠ Diferença de R$ 42,50 com a fatura do banco · conferida em 26/11", 0, 1, 0] },
+    ok: { dono: [0, 0, 0, "✓ Conciliada com a fatura do banco em 26/11", 0, 1, 0], membro: [0, 0, 0, "✓ Conciliada com a fatura do banco em 26/11", 0, 1, 0] },
+    diferenca: { dono: [0, 0, 0, "⚠ Diferença de R$ 42,50 com a fatura do banco · conciliada em 26/11", 1, 1, 0], membro: [0, 0, 0, "⚠ Diferença de R$ 42,50 com a fatura do banco · conciliada em 26/11", 0, 1, 0] },
   },
   paga: {
     nunca: { dono: [0, 0, 0, null, 0, 0, 0], membro: [0, 0, 0, null, 0, 0, 0] },
-    ok: { dono: [0, 0, 0, "✓ Conferida com a fatura do banco em 26/11", 0, 0, 0], membro: [0, 0, 0, "✓ Conferida com a fatura do banco em 26/11", 0, 0, 0] },
-    diferenca: { dono: [0, 0, 0, "⚠ Diferença de R$ 42,50 com a fatura do banco · conferida em 26/11", 1, 0, 0], membro: [0, 0, 0, "⚠ Diferença de R$ 42,50 com a fatura do banco · conferida em 26/11", 0, 0, 0] },
+    ok: { dono: [0, 0, 0, "✓ Conciliada com a fatura do banco em 26/11", 0, 0, 0], membro: [0, 0, 0, "✓ Conciliada com a fatura do banco em 26/11", 0, 0, 0] },
+    diferenca: { dono: [0, 0, 0, "⚠ Diferença de R$ 42,50 com a fatura do banco · conciliada em 26/11", 1, 0, 0], membro: [0, 0, 0, "⚠ Diferença de R$ 42,50 com a fatura do banco · conciliada em 26/11", 0, 0, 0] },
   },
 };
 CELL.aberta.nunca.dono[6] = 0; // dono com aberta/nunca vê o link, não a dica
@@ -69,15 +69,14 @@ describe("Ações da fatura na tela: 4 situações × 3 estados da conferência 
           await waitFor(() => expect(p.dataset.status).toBeTruthy());
           const [notice, button, link, seal, seeDiff, markPaid, hint] = expectation;
           expect(Boolean(within(p).queryByTestId("reconcile-notice"))).toBe(Boolean(notice));
-          if (notice) expect(text(within(p).getByTestId("reconcile-notice"))).toBe("A fatura fechou. Confira com a fatura do banco antes de pagar.");
-          expect(Boolean(within(p).queryByRole("button", { name: "Conferir com a fatura do banco" }))).toBe(Boolean(button));
-          expect(Boolean(within(p).queryByRole("button", { name: "Conferir com a fatura do banco ›" }))).toBe(Boolean(link));
-          if (seal) expect(text(p)).toContain(seal); else expect(text(p)).not.toMatch(/Conferida com a fatura do banco em|Diferença de/);
+          if (notice) expect(text(within(p).getByTestId("reconcile-notice"))).toBe("A fatura fechou. Concilie com a fatura do banco antes de pagar.");
+          expect(Boolean(within(p).queryByRole("button", { name: "Conciliar com a fatura do banco" }))).toBe(Boolean(button));
+          expect(Boolean(within(p).queryByRole("button", { name: "Conciliar com a fatura do banco ›" }))).toBe(Boolean(link));
+          if (seal) expect(text(p)).toContain(seal); else expect(text(p)).not.toMatch(/Conciliada com a fatura do banco em|Diferença de/);
           expect(Boolean(within(p).queryByRole("button", { name: "Ver diferença" }))).toBe(Boolean(seeDiff));
           expect(Boolean(within(p).queryByRole("button", { name: "Marcar como paga" }))).toBe(Boolean(markPaid));
           expect(Boolean(within(p).queryByText("fecha em 3 dias"))).toBe(Boolean(hint));
           if (!ROLES[role]) expect(onReconcileInvoice).toBeNull();
-          expect(text(document.body)).not.toMatch(/Conciliar/i);
         });
       }
     }
@@ -92,7 +91,7 @@ describe("Ações da fatura na tela: 4 situações × 3 estados da conferência 
     http = installHttp(routesFor({ invoice: invoiceWire({ ...SITUATIONS.fechada, last_reconciliation: RECS.ok }) }));
     render(<CardDetailFrame cardPublicId={PUB} tab="invoices" year={2026} month={11} navigate={vi.fn()} organizationId={ORG} onReconcileInvoice={vi.fn()} />);
     const p = await screen.findByTestId("invoice-panel");
-    expect(text(p)).toContain("✓ Conferida com a fatura do banco em 26/11");
+    expect(text(p)).toContain("✓ Conciliada com a fatura do banco em 26/11");
     expect(text(p)).not.toContain("Diferença de");
     void rerender;
   });
@@ -104,16 +103,16 @@ describe("Ações da fatura na tela: 4 situações × 3 estados da conferência 
     render(<CardDetailFrame cardPublicId={PUB} tab="invoices" year={2026} month={11} navigate={vi.fn()} organizationId={ORG} onReconcileInvoice={vi.fn()} />);
     const p = await screen.findByTestId("invoice-panel");
     expect(within(p).queryByTestId("reconcile-notice")).toBeNull();
-    expect(text(p)).not.toMatch(/Conferida com a fatura do banco em|Diferença de/);
-    expect(within(p).getByRole("button", { name: "Conferir com a fatura do banco ›" })).toBeTruthy();
+    expect(text(p)).not.toMatch(/Conciliada com a fatura do banco em|Diferença de/);
+    expect(within(p).getByRole("button", { name: "Conciliar com a fatura do banco ›" })).toBeTruthy();
   });
 
-  it("Conferir chama a conferência do cartão; 'Ver diferença' abre a conferência mais recente", async () => {
+  it("Conciliar chama a conciliação do cartão; 'Ver diferença' abre a conferência mais recente", async () => {
     const { onReconcileInvoice, navigate } = mount({ situation: "fechada", rec: "diferenca", role: "dono" });
     const p = await screen.findByTestId("invoice-panel");
     fireEvent.click(await within(p).findByRole("button", { name: "Ver diferença" }));
     expect(navigate).toHaveBeenCalledWith({ to: `/cards/${PUB}/reconcile/imp-2` });
-    fireEvent.click(within(p).getByRole("button", { name: "Conferir novamente a fatura de novembro" }));
+    fireEvent.click(within(p).getByRole("button", { name: "Conciliar novamente a fatura de novembro" }));
     expect(onReconcileInvoice).toHaveBeenCalledWith(PUB);
   });
 });

@@ -107,7 +107,7 @@ describe("Carregando e valores ausentes", () => {
     mount(routesFor({ cards: [cardWire({ archived_at: "2026-11-01T00:00:00" })], invoice: invoiceWire({ closing_date: "2026-11-25", due_date: "2026-12-02" }) }));
     const p = await screen.findByTestId("invoice-panel");
     expect(screen.getByText("Arquivado")).toBeTruthy();
-    expect(within(p).queryByRole("button", { name: /Marcar como paga|Conferir/ })).toBeNull();
+    expect(within(p).queryByRole("button", { name: /Marcar como paga|Concilia/ })).toBeNull();
   });
 });
 

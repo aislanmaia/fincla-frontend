@@ -12,12 +12,12 @@ const reset = { border: "none", background: "transparent", padding: 0, cursor: "
 
 /**
  * Aviso "A fatura fechou" (FA.06a, FC.05a, TI.48a), selo "✓ Conferida…" (FA.06b, FC.05b, TI.48c) e alerta de diferença
- * (FA.06c, FC.05c, TI.48d), mais o link "Conferir com a fatura do banco ›" da fatura aberta (FA.05). Quem decide o quê é
+ * (FA.06c, FC.05c, TI.48d), mais o link "Conciliar com a fatura do banco ›" da fatura aberta (FA.05). Quem decide o quê é
  * `invoiceActions` (N20/N21/N65/N66). `invoice` é a fatura normalizada com `today` local (`toInvoice(raw, moeda, { today })`);
  * `canReconcile` já junta o papel e o plano (`canConferir`): sem ele não há botão, link nem aviso, e o selo vira texto.
  * `lastReconciliation` ausente (`undefined`) = desconhecido (§5): sem aviso nem selo, só o link. `pairedAction` é a ação vizinha
  * ("Marcar como paga", nó da tela): celular em grade `1fr 1fr` gap 8 (sozinha, largura toda); computador em linha à direita
- * (FA.06 / TI.48b). "Conferir" é `Btn` de 44 no celular e na tela inicial, de 40 dentro do cartão no computador (FA.06).
+ * (FA.06 / TI.48b). "Conciliar fatura" é `Btn` de 44 no celular e na tela inicial, de 40 dentro do cartão no computador (FA.06).
  * Não desenha a dica "fecha em N dias": é das telas.
  */
 export function ReconcileStatus({ invoice, lastReconciliation, pairedAction = null, canReconcile = false, isMobile = false, archived = false, surface = "inside", today = null, onReconcile, onSeeDifference }) {
@@ -36,7 +36,7 @@ export function ReconcileStatus({ invoice, lastReconciliation, pairedAction = nu
       {notice ? (
         <div data-testid="reconcile-notice" style={{ ...TYPE.support, display: "flex", alignItems: isMobile ? "flex-start" : "center", gap: SPACE[10], padding: `${SPACE[10]}px ${SPACE[12]}px`, borderRadius: RADIUS.chip, background: T.blueLight, color: T.blueDeep }}>
           <ArrowLeftRight size={isMobile ? 16 : 13} aria-hidden="true" style={{ flexShrink: 0 }} />
-          <span><span style={{ ...TYPE.chipValue }}>A fatura fechou.</span> Confira com a fatura do banco antes de pagar.</span>
+          <span><span style={{ ...TYPE.chipValue }}>A fatura fechou.</span> Concilie com a fatura do banco antes de pagar.</span>
         </div>
       ) : null}
       {conferir?.kind === "link" ? (
@@ -45,7 +45,7 @@ export function ReconcileStatus({ invoice, lastReconciliation, pairedAction = nu
       {seal ? (
         <div style={{ display: "flex", flexWrap: "wrap", alignItems: "baseline", gap: `${SPACE[2]}px ${SPACE[8]}px` }}>
           {seal.clickable ? (
-            <button type="button" aria-label={`Conferir novamente a fatura de ${month}`} onClick={onReconcile} data-seal={seal.kind}
+            <button type="button" aria-label={`Conciliar novamente a fatura de ${month}`} onClick={onReconcile} data-seal={seal.kind}
               style={{ ...reset, ...TYPE.chipValue, color: TONE_COLOR[seal.tone], minHeight: 28, boxSizing: "content-box", ...touch }}>
               {seal.text}
             </button>

@@ -176,19 +176,19 @@ describe("ações da tela inicial", () => {
     expect(screen.getByTestId("card-home-page")).toBeTruthy();
   });
 
-  it("'Conferir…' só para quem pode (onReconcileInvoice) e leva ao cartão pelo id público", async () => {
+  it("'Conciliar…' só para quem pode (onReconcileInvoice) e leva ao cartão pelo id público", async () => {
     http = installHttp(massRoutes());
     const onReconcileInvoice = vi.fn();
     mount({ urlCard: "p3", onReconcileInvoice });
     const focused = await focusedOf();
-    fireEvent.click(await within(focused).findByRole("button", { name: /^Conferir com a fatura do banco/ }));
+    fireEvent.click(await within(focused).findByRole("button", { name: /^Conciliar com a fatura do banco/ }));
     expect(onReconcileInvoice).toHaveBeenCalledWith("p3");
     cleanup(); http.uninstall(); clearRequestMemory();
     http = installHttp(massRoutes());
     mount({ urlCard: "p3" });
     const member = await focusedOf();
     await waitFor(() => expect(member.textContent).toContain("R$ 1.165,18"));
-    expect(within(member).queryByRole("button", { name: /Conferir/ })).toBeNull();
+    expect(within(member).queryByRole("button", { name: /Concilia/ })).toBeNull();
   });
 
   it("'Ver diferença' abre a conferência certa pelo id da importação", async () => {

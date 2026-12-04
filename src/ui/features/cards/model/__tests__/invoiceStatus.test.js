@@ -154,10 +154,10 @@ describe("N65 situação da conferência", () => {
   const at = "2026-11-26T15:00:00Z";
   it("nunca / ok / diferenca / sem-valor", () => {
     expect(reconciliationState(null).kind).toBe("nunca");
-    expect(reconciliationState({ concluded_at: at, final_difference: { amount: "0.00", currency: "BRL" } })).toMatchObject({ kind: "ok", text: "✓ Conferida com a fatura do banco em 26/11" });
-    expect(reconciliationState({ concluded_at: at, final_difference: null })).toMatchObject({ kind: "sem-valor", text: "Conferida com a fatura do banco em 26/11" });
+    expect(reconciliationState({ concluded_at: at, final_difference: { amount: "0.00", currency: "BRL" } })).toMatchObject({ kind: "ok", text: "✓ Conciliada com a fatura do banco em 26/11" });
+    expect(reconciliationState({ concluded_at: at, final_difference: null })).toMatchObject({ kind: "sem-valor", text: "Conciliada com a fatura do banco em 26/11" });
     expect(reconciliationState({ concluded_at: at, final_difference: { amount: "-12.30", currency: "BRL" } }, "BRL")).toMatchObject({
-      kind: "diferenca", differenceCents: 1230, text: "⚠ Diferença de R$ 12,30 com a fatura do banco · conferida em 26/11", actionLabel: "Ver diferença",
+      kind: "diferenca", differenceCents: 1230, text: "⚠ Diferença de R$ 12,30 com a fatura do banco · conciliada em 26/11", actionLabel: "Ver diferença",
     });
   });
   it("one cent of difference is a difference; 0.00 is ok", () => {
@@ -207,8 +207,8 @@ const REC = {
   diferenca: { import_id: 2, concluded_at: "2026-11-26T15:00:00Z", final_difference: { amount: "12.30", currency: "BRL" } },
 };
 const SEAL = {
-  ok: "✓ Conferida com a fatura do banco em 26/11",
-  diferenca: "⚠ Diferença de R$ 12,30 com a fatura do banco · conferida em 26/11",
+  ok: "✓ Conciliada com a fatura do banco em 26/11",
+  diferenca: "⚠ Diferença de R$ 12,30 com a fatura do banco · conciliada em 26/11",
 };
 const INV = { aberta: principalNov, fechada: travelNov, vencida: lojaNov, paga: principalOut };
 const run = (sit, rec, role, extra = {}) => invoiceActions({ invoice: INV[sit], today: TODAY, role, lastReconciliation: REC[rec], ...extra });
@@ -218,8 +218,8 @@ const view = (a) => ({
 });
 
 describe("N20 ações da fatura (dentro, computador)", () => {
-  const link = { kind: "link", label: "Conferir com a fatura do banco ›" };
-  const btn = { kind: "button", label: "Conferir com a fatura do banco" };
+  const link = { kind: "link", label: "Conciliar com a fatura do banco ›" };
+  const btn = { kind: "button", label: "Conciliar com a fatura do banco" };
   const sealOk = [SEAL.ok, true, null];
   const sealDif = [SEAL.diferenca, true, "Ver diferença"];
   const expected = {
@@ -242,7 +242,7 @@ describe("N20 ações da fatura (dentro, computador)", () => {
     it(`consultor · ${key} = dono`, () => expect(view(run(sit, rec, "consultant"))).toEqual(want));
   }
 
-  // Membro: sem aviso, sem Conferir; o selo aparece como texto (sem ação, sem "Ver diferença"); só "Marcar como paga" nas fechadas.
+  // Membro: sem aviso, sem Conciliar; o selo aparece como texto (sem ação, sem "Ver diferença"); só "Marcar como paga" nas fechadas.
   const memberExpected = {
     "aberta/nunca": { notice: false, conferir: null, seal: null, markPaid: false, hint: "fecha em 3 dias" },
     "aberta/ok": { notice: false, conferir: null, seal: [SEAL.ok, false, null], markPaid: false, hint: "fecha em 3 dias" },
@@ -265,8 +265,8 @@ describe("N20 ações da fatura (dentro, computador)", () => {
     });
   }
 
-  it("celular: the notice button is just 'Conferir'; the open link keeps its text", () => {
-    expect(run("vencida", "nunca", "owner", { isMobile: true }).conferir).toEqual({ kind: "button", label: "Conferir" });
+  it("celular: the notice button is just 'Conciliar fatura'; the open link keeps its text", () => {
+    expect(run("vencida", "nunca", "owner", { isMobile: true }).conferir).toEqual({ kind: "button", label: "Conciliar fatura" });
     expect(run("aberta", "nunca", "owner", { isMobile: true }).conferir).toEqual(link);
   });
   it("without the plan feature nothing offers Conferir (and 'Ver diferença' goes away)", () => {
@@ -281,11 +281,11 @@ describe("N20 ações da fatura (dentro, computador)", () => {
     expect(run("fechada", "diferenca", "owner").seal.kind).toBe("diferenca");
     expect(run("fechada", "ok", "owner").seal.kind).toBe("ok");
   });
-  it("⋯: 'Conferir…' in any situation (who may), 'Conferir novamente' after the first; undo payment only when paid", () => {
+  it("⋯: 'Conciliar…' in any situation (who may), 'Conciliar novamente' after the first; undo payment only when paid", () => {
     for (const sit of ["aberta", "fechada", "vencida", "paga"]) {
-      expect(run(sit, "nunca", "owner").menu.conferirLabel).toBe("Conferir com a fatura do banco");
-      expect(run(sit, "ok", "consultant").menu.conferirLabel).toBe("Conferir novamente");
-      expect(run(sit, "diferenca", "owner").menu.conferirLabel).toBe("Conferir novamente");
+      expect(run(sit, "nunca", "owner").menu.conferirLabel).toBe("Conciliar com a fatura do banco");
+      expect(run(sit, "ok", "consultant").menu.conferirLabel).toBe("Conciliar novamente");
+      expect(run(sit, "diferenca", "owner").menu.conferirLabel).toBe("Conciliar novamente");
       expect(run(sit, "nunca", "member").menu.conferirLabel).toBeNull();
       expect(run(sit, "nunca", "owner").menu.undoPayment).toBe(sit === "paga");
     }
@@ -308,10 +308,10 @@ describe("N21 ações do card da fatura (tela inicial)", () => {
   it("computador: Ver extrato e + Lançar compra sempre, nessa ordem", () => {
     for (const sit of ["aberta", "fechada", "vencida", "paga"]) expect(home(sit, "nunca", "owner").links).toEqual(["Ver extrato", "+ Lançar compra"]);
   });
-  it("Principal: link Conferir; Loja: aviso, Conferir, Marcar como paga", () => {
-    expect(home("aberta", "nunca", "owner").conferir).toEqual({ kind: "link", label: "Conferir com a fatura do banco ›" });
+  it("Principal: link Conciliar; Loja: aviso, Conciliar, Marcar como paga", () => {
+    expect(home("aberta", "nunca", "owner").conferir).toEqual({ kind: "link", label: "Conciliar com a fatura do banco ›" });
     const loja = home("vencida", "nunca", "owner");
-    expect(loja).toMatchObject({ notice: true, markPaid: true, conferir: { kind: "button", label: "Conferir com a fatura do banco" } });
+    expect(loja).toMatchObject({ notice: true, markPaid: true, conferir: { kind: "button", label: "Conciliar com a fatura do banco" } });
     expect(home("aberta", "nunca", "member").conferir).toBeNull();
   });
   it("conferida: selo + Marcar como paga, sem aviso", () => {
@@ -322,7 +322,7 @@ describe("N21 ações do card da fatura (tela inicial)", () => {
     expect(home("aberta", "nunca", "owner", true)).toMatchObject({ links: ["Ver fatura"], conferir: null });
     expect(home("paga", "nunca", "owner", true).links).toEqual(["Ver fatura"]);
     const v = home("vencida", "nunca", "owner", true);
-    expect(v).toMatchObject({ notice: true, conferir: { kind: "button", label: "Conferir" }, markPaid: true, links: [] });
+    expect(v).toMatchObject({ notice: true, conferir: { kind: "button", label: "Conciliar fatura" }, markPaid: true, links: [] });
     expect(home("fechada", "ok", "owner", true)).toMatchObject({ notice: false, conferir: null, markPaid: true, links: [], seal: { kind: "ok" } });
   });
   it("celular, outro papel: só Marcar como paga", () => {
@@ -332,18 +332,18 @@ describe("N21 ações do card da fatura (tela inicial)", () => {
 
 describe("invoiceActions: last_reconciliation ausente (undefined) = desconhecido (§5), diferente de null = nunca", () => {
   const absent = (sit, role = "owner", extra = {}) => invoiceActions({ invoice: INV[sit], today: TODAY, role, ...extra });
-  it.each(["fechada", "vencida"])("%s: sem aviso e sem selo, só o link 'Conferir…' (nunca afirma 'não conferida')", (sit) => {
+  it.each(["fechada", "vencida"])("%s: sem aviso e sem selo, só o link 'Conciliar…' (nunca afirma 'não conciliada')", (sit) => {
     const a = absent(sit);
     expect(a.notice).toBe(false);
     expect(a.seal).toBeNull();
-    expect(a.conferir).toEqual({ kind: "link", label: "Conferir com a fatura do banco ›" });
+    expect(a.conferir).toEqual({ kind: "link", label: "Conciliar com a fatura do banco ›" });
     expect(a.markPaid).toBe(true);
   });
   it("aberta: o link continua", () => {
-    expect(absent("aberta").conferir).toEqual({ kind: "link", label: "Conferir com a fatura do banco ›" });
+    expect(absent("aberta").conferir).toEqual({ kind: "link", label: "Conciliar com a fatura do banco ›" });
   });
-  it("o ⋯ mantém 'Conferir com a fatura do banco' para quem pode e nada para quem não pode", () => {
-    expect(absent("fechada").menu.conferirLabel).toBe("Conferir com a fatura do banco");
+  it("o ⋯ mantém 'Conciliar com a fatura do banco' para quem pode e nada para quem não pode", () => {
+    expect(absent("fechada").menu.conferirLabel).toBe("Conciliar com a fatura do banco");
     expect(absent("fechada", "member").menu.conferirLabel).toBeNull();
     expect(absent("fechada", "member").conferir).toBeNull();
   });
