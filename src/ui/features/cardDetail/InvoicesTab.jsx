@@ -75,10 +75,13 @@ export function budgetRows({ budgets, breakdown, currency }) {
 
 /** Dentro das folhas do celular os blocos do computador vêm sem a caixa do card (a folha já é a caixa). */
 const BareContext = createContext(false);
+/** Dentro de uma `GrowBox` o card enche a altura da linha, como os irmãos (Owner 04/12: "Saídas por semana" mais baixo que os vizinhos). */
+const FillContext = createContext(false);
 function Block({ children, style, testId }) {
   const bare = useContext(BareContext);
+  const fill = useContext(FillContext);
   if (bare) return <section data-testid={testId} style={{ display: "flex", flexDirection: "column", gap: SPACE[10], minWidth: 0 }}>{children}</section>;
-  return <section data-testid={testId} style={{ ...cardStyle, ...style }}>{children}</section>;
+  return <section data-testid={testId} style={{ ...cardStyle, ...(fill ? { flex: 1, minHeight: 0 } : null), ...style }}>{children}</section>;
 }
 const sectionH2 = (bare) => (bare ? { ...TYPE.kpiLabelMobile, color: T.inkLight, margin: 0 } : { ...TYPE.cardTitle, color: T.ink, margin: 0 });
 
@@ -94,7 +97,8 @@ function ChangesTabs({ render }) {
 }
 function GrowBox({ basis, children }) {
   const bare = useContext(BareContext);
-  return <div style={bare ? { minWidth: 0 } : grow(basis, 1)}>{children}</div>;
+  if (bare) return <div style={{ minWidth: 0 }}>{children}</div>;
+  return <div style={{ ...grow(basis, 1), display: "flex", flexDirection: "column" }}><FillContext.Provider value={true}>{children}</FillContext.Provider></div>;
 }
 
 function BlockSkeleton({ height = 200 }) {
@@ -119,7 +123,7 @@ function WeeksBlock({ resource, model, color, onPick, installmentsText }) {
         <h2 style={sectionH2(bare)}>Saídas por semana</h2><span style={{ ...TYPE.note, color: T.inkLight }}>compras do ciclo</span>
       </div>
       {model.empty ? <p style={{ ...TYPE.support, color: T.inkMid, margin: 0 }}>{model.emptyText}</p> : <BarChartCard area={170} bars={bars} onPick={onPick} onHot={setHot} />}
-      {installmentsText ? <span style={{ ...TYPE.note, color: T.inkLight }}>{installmentsText}</span> : null}
+      {installmentsText ? <span style={{ ...TYPE.note, color: T.inkLight, marginTop: "auto" }}>{installmentsText}</span> : null}
     </Block>
   );
 }

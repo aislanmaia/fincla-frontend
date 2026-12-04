@@ -169,7 +169,7 @@ describe("escalas numéricas", () => {
       purchaseDrawer: 480,
       dialog: 500,
       dialogWide: 560,
-      parcelChart: { h: 210, hMobile: 120, barPct: 72, barMax: 160, top: 30 },
+      parcelChart: { h: 210, hMobile: 120, barPct: 72, barMax: 160, barWMax: 112, top: 30 },
       miniChart: { w: 54, h: 22, bar: 6 },
     });
   });

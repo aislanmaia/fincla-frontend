@@ -107,7 +107,7 @@ describe("RADIUS, BAR_H, SIZE, CONTROL_H e afins", () => {
     expect(SIZE).toMatchObject({
       categoryPillMax: 160, swatch: 8, swatchMd: 10, swatchLg: 12, alertTagCol: 72, donut: 132, donutRing: 22,
       drawerW: 460, purchaseDrawer: 480, dialog: 500, dialogWide: 560,
-      parcelChart: { h: 210, hMobile: 120, barPct: 72, barMax: 160, top: 30 },
+      parcelChart: { h: 210, hMobile: 120, barPct: 72, barMax: 160, barWMax: 112, top: 30 },
       miniChart: { w: 54, h: 22, bar: 6 },
     });
   });

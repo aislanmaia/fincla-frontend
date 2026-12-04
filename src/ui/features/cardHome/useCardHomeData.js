@@ -66,7 +66,8 @@ export function useCardHomeData({ organizationId, today, urlCard = null }) {
   const summary = cardsRes.summary;
   const active = cardsRes.active;
   const walletRes = useWalletEntries({ organizationId, cards: active, today });
-  const alertsRes = useCardAlerts({ organizationId, cards: active, today });
+  // Só pede os avisos com a lista de cartões pronta: antes disso, "nenhum cartão" viraria "Nada pedindo sua atenção" (Owner 04/12).
+  const alertsRes = useCardAlerts({ organizationId, cards: cardsRes.status === "ready" ? active : null, today });
 
   const ordered = React.useMemo(() => (walletRes.status === "ready" ? walletOrder(walletRes.entries.map((e) => ({ ...e })), { urlCard }) : []), [walletRes.status, walletRes.entries, urlCard]);
   // Ordem estável (a da lista de cartões) para a pilha e a vitrine: a N40 só decide quem nasce na frente.

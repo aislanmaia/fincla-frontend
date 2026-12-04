@@ -115,10 +115,11 @@ export function FocusedInvoiceCard({
   state, card, view, today, isMobile = false, canReconcile = false,
   onMarkPaid, onReconcile, onSeeDifference, onSeeStatement, onLaunch, onViewInvoice, onSettings, onEditLimit, onAnalysis, onRetry,
 }) {
-  const color = card.color ?? T.categoryNeutral;
-  const name = cardTitle(card);
+  // Sem cartão ainda (a lista está carregando): só o esqueleto, com borda neutra (Owner 04/12).
+  const color = card?.color ?? (card ? T.categoryNeutral : T.border);
+  const name = card ? cardTitle(card) : "Principal ••4821";
   const shell = { borderTop: `4px solid ${color}`, gap: isMobile ? SPACE[8] : SPACE[16], ...(isMobile ? { padding: `${SPACE[4]}px ${SPACE[16]}px ${SPACE[14]}px` } : null) }; // prancha 04/12: pad 4 16 14 no celular
-  const settingsButton = (
+  const settingsButton = !card ? null : (
     <Btn variant="secondary" aria-label={`Ajustes do cartão ${card.description ?? name}`} aria-haspopup="menu" onClick={(e) => onSettings?.(card, e.currentTarget)} style={{ width: isMobile ? TOUCH_TARGET : CONTROL_H.md, height: isMobile ? TOUCH_TARGET : CONTROL_H.md, padding: 0, borderRadius: RADIUS.control }}>
       <MoreHorizontal size={18} aria-hidden="true" />
     </Btn>
