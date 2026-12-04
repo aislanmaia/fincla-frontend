@@ -21,4 +21,14 @@ describe("refundOfPurchase: a compra ligada ao estorno", () => {
     expect(refundOfPurchase({ card: CARD, transaction: tx }).preConfig.refundLinkedTx.dateLabel).toBe("06/11/2026");
   });
 
+  it("valor inicial parcelada: o original_total que a API manda, sem parcela × N (o arredondamento da última parcela)", () => {
+    const tx = { ...PARCELADA, original_total: money(4899.07) };
+    const { preConfig } = refundOfPurchase({ card: CARD, transaction: tx });
+    expect(preConfig.valorInicial).toBe(4899.07);
+    expect(preConfig.refundLinkedTx.val).toBe(4899.07);
+  });
+
+  it("parcelada sem original_total: parcela × N (não há campo confiável)", () => {
+    expect(refundOfPurchase({ card: CARD, transaction: PARCELADA }).preConfig.valorInicial).toBe(4899);
+  });
 });

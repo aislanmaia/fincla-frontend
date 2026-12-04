@@ -12,7 +12,9 @@ export function refundOfPurchase({ card, transaction } = {}) {
   const part = transaction.installment_info?.[0] ?? null;
   const total = Number(part?.total_installments) || 0;
   const eachCents = toCents(part?.amount);
-  const cents = total > 1 && eachCents != null ? Math.abs(eachCents) * total : (() => { const c = toCents(transaction.value); return c == null ? null : Math.abs(c); })();
+  // Total da compra: o `original_total` que a API manda (como a série o guarda). Sem ele, parcela × N (não há campo confiável; fica o arredondamento).
+  const originalCents = toCents(transaction.original_total);
+  const cents = originalCents != null ? Math.abs(originalCents) : total > 1 && eachCents != null ? Math.abs(eachCents) * total : (() => { const c = toCents(transaction.value); return c == null ? null : Math.abs(c); })();
   const amount = cents == null ? null : cents / 100;
   const tag = pickCategoryTagFromApiTransaction(transaction);
   const category = tag?.custom_name || tag?.label || tag?.name || undefined;
