@@ -84,6 +84,27 @@ describe("Merece atenção (CP.19–CP.34, N55)", () => {
     expect(text(alertCard("Hulu"))).toContain("Última cobrança de R$ 29,90 na fatura de agosto. Não apareceu nas faturas de setembro e outubro. Se você cancelou, está tudo certo.");
   });
 
+  it("assinatura nova com várias compras por mês: os meses são os das faturas (out, nov e dez), não o das 3 últimas compras", async () => {
+    // Real shape (iFood): 4 purchases a month (days 27, 21, 15, 9), newest first; the API sends the 3 invoices.
+    const days = [27, 21, 15, 9];
+    const history = [12, 11, 10].flatMap((m) => days.map((d, i) => ({ invoice: { year: 2026, month: m }, date: `2026-${m}-${d}`, amount: money(44.85), transaction_id: 5000 + m * 10 + i })));
+    const ifood = { ...ITEMS.spotify, key: "ifood", name: "iFood", current_amount: money(179.4), history };
+    const alerts = [{ id: "new:ifood:x", type: "new", item_key: "ifood", name: "iFood", amount: money(179.4), previous_amount: null, yearly_impact: null, due_in_days: null, invoices: [10, 11, 12].map((month) => ({ year: 2026, month })), item: ifood }];
+    mount({ routes: routesFor({ recurring: () => ok(recurringWire({ items: [ifood], alerts })) }) });
+    await attention();
+    expect(text(alertCard("iFood"))).toContain("R$ 179,40 em out, nov e dez, sempre perto do dia 27.");
+  });
+
+  it("assinatura nova sem `invoices` no aviso: usa os meses distintos do histórico, nunca o mesmo mês repetido", async () => {
+    const days = [27, 21, 15, 9];
+    const history = [12, 11, 10, 9].flatMap((m) => days.map((d, i) => ({ invoice: { year: 2026, month: m }, date: `2026-${m}-${String(d).padStart(2, "0")}`, amount: money(44.85), transaction_id: 6000 + m * 10 + i })));
+    const ifood = { ...ITEMS.spotify, key: "ifood", name: "iFood", current_amount: money(179.4), history };
+    const alerts = [{ id: "new:ifood:x", type: "new", item_key: "ifood", name: "iFood", amount: money(179.4), previous_amount: null, yearly_impact: null, due_in_days: null, invoices: [], item: ifood }];
+    mount({ routes: routesFor({ recurring: () => ok(recurringWire({ items: [ifood], alerts })) }) });
+    await attention();
+    expect(text(alertCard("iFood"))).toContain("R$ 179,40 em out, nov e dez, sempre perto do dia 27.");
+  });
+
   it("botões por tipo (CP.33): stopped só 'Entendi'; renova só 'Entendi'; nova 'Entendi' e 'Não é assinatura'", async () => {
     mount();
     await attention();
