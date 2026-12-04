@@ -205,7 +205,7 @@ export function FocusedInvoiceCard({
 
   const comparisonLine = cmp ? <span style={{ ...TYPE.chipValue, color: COMPARISON_TONE[cmp.tone] ?? T.inkMid }}>{cmp.text}</span> : null;
   const limitLine = (
-    <span style={{ ...TYPE.rowMeta, color: T.inkLight, ...(isMobile ? { overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" } : null) }}>
+    <span style={{ ...TYPE.rowMeta, color: T.inkLight }}>
       <span style={{ ...TYPE.support, color: T.inkMid }}>Limite:</span>{" "}
       <b style={{ ...TYPE.chipValue, color: HIGHLIGHT[lp.tone] }}>{lp.highlight}</b>
       {lp.rest ? ` ${lp.rest}` : ""}
