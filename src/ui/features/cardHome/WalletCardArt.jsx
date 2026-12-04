@@ -85,10 +85,11 @@ function WalletNameRow({ v }) {
     return () => { alive = false; fonts.removeEventListener?.("loadingdone", redo); };
   }, []);
   const gap = SPACE[8];
-  const nameW = measureText(v.name, fontOf(WALLET_TYPE.name)) + SAFETY_PX;
   const lastFont = fontOf(WALLET_TYPE.last);
+  // Só mede quando há largura (sem ela, tudo inteiro): nada de canvas à toa no primeiro quadro.
   const form = avail == null || !v.last ? "full" : pickLastForm({
-    avail, nameW, fullW: measureText(v.last, lastFont) + SAFETY_PX, shortW: measureText(v.lastShort, lastFont) + SAFETY_PX, sealW: v.conferir ? sealWidth() : 0, gap,
+    avail, nameW: measureText(v.name, fontOf(WALLET_TYPE.name)) + SAFETY_PX, fullW: measureText(v.last, lastFont) + SAFETY_PX,
+    shortW: measureText(v.lastShort, lastFont) + SAFETY_PX, sealW: v.conferir ? sealWidth() : 0, gap,
   });
   const last = form === "full" ? v.last : form === "short" || form === "short-ellipsis" ? v.lastShort : "";
   return (
