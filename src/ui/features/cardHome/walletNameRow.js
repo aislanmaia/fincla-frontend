@@ -11,15 +11,18 @@ export function lastForms(last4) {
 }
 
 /**
- * Qual forma do final entra na linha de `avail` px: "full" se o nome cabe INTEIRO com o final inteiro (e o selo, se houver);
- * senão "short" (o nome passa a ceder com reticências); "none" só se nem a forma curta cabe ao lado do selo.
+ * Qual forma da linha cabe em `avail` px: a PRIMEIRA desta ordem de preferência (sem caso especial por tamanho de nome):
+ * 1. "full": nome inteiro + "••7710";  2. "short": nome inteiro + "••10";  3. "none": nome inteiro, sem final;
+ * 4. "short-ellipsis": nome com reticências + "••10";  5. "bare": nome com reticências, sem final (última segurança).
  * `gap` = espaço fixo entre as peças. Larguras em px; `sealW` 0 = sem selo.
  */
 export function pickLastForm({ avail, nameW, fullW, shortW, sealW = 0, gap }) {
   const seal = sealW > 0 ? gap + sealW : 0;
   if (nameW + gap + fullW + seal <= avail) return "full";
-  if (gap + shortW + seal <= avail) return "short";
-  return "none";
+  if (nameW + gap + shortW + seal <= avail) return "short";
+  if (nameW + seal <= avail) return "none";
+  if (gap + shortW + seal <= avail) return "short-ellipsis";
+  return "bare";
 }
 
 /** Largura em px de `text` na fonte `font` (canvas); sem canvas (jsdom), estimativa conservadora por caractere. */

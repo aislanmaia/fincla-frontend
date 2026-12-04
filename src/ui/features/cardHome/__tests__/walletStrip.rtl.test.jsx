@@ -81,6 +81,13 @@ describe("faixa superior da carteira (TI.27, TI.26)", () => {
       expect(c.textContent).toContain("Conferir");
     });
 
+    it("nome curto que só cabe inteiro sem o final: fica inteiro e sem final (forma 3), o selo continua", () => {
+      const { c, name, last } = row(OVER, 160);
+      expect(name.textContent).toBe("Loja");
+      expect(last).toBeNull();
+      expect(c.textContent).toContain("Conferir");
+    });
+
     it("sem selo, o final inteiro cabe mais cedo", () => {
       const { last } = row({ ...loja, description: "Bradesco" }, 150);
       expect(last.textContent).toBe("••7710");

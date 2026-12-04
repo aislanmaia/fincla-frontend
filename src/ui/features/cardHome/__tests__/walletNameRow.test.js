@@ -21,29 +21,31 @@ describe("lastForms: sempre os ÚLTIMOS dígitos", () => {
   });
 });
 
-describe("pickLastForm: inteiro se o nome cabe inteiro com ele; senão curto; nada só se nem o curto cabe ao lado do selo", () => {
+describe("pickLastForm: a PRIMEIRA forma que cabe (nome inteiro + ••7710; nome inteiro + ••10; nome inteiro; nome com reticências + ••10; nome com reticências)", () => {
   it.each([
     // [nome, largura da linha, selo, esperado]
     ["Loja", 132, false, "full"],
-    ["Loja", 152, false, "full"],
     ["Loja", 176, true, "full"], // 33+8+40+8+75 = 164
-    ["Loja", 152, true, "short"], // 164 > 152; 8+25+8+75 = 116 cabe
+    ["Loja", 152, true, "short"], // 164 > 152; 33+8+25+8+75 = 149
+    ["Loja", 128, true, "none"], // 149 > 128; 33+8+75 = 116: Loja inteira e sem final (360 px)
     ["Bradesco", 132, false, "full"], // 66+8+40 = 114
-    ["Bradesco", 132, true, "short"], // 197 > 132; 116 cabe: nome pode ganhar reticências
-    ["Bradesco", 176, true, "short"],
+    ["Bradesco", 128, true, "short-ellipsis"], // inteiro + selo = 149 > 128; 8+25+8+75 = 116 cabe
+    ["Bradesco", 176, true, "none"], // 182 > 176; Bradesco inteiro + selo = 149 cabe, sem final
     ["Bradesco", 200, true, "full"],
-    ["Cartão Empresa Loja", 176, false, "short"],
-    ["Cartão Empresa Loja", 176, true, "short"],
+    ["Cartão Empresa Loja", 176, false, "none"], // 165 cabe inteiro, sem final
+    ["Cartão Empresa Loja", 176, true, "short-ellipsis"], // inteiro + selo = 248 > 176; reticências + ••10 = 116
     ["Cartão Empresa Loja", 240, false, "full"],
-    ["Loja", 100, true, "none"], // 116 > 100
+    ["Loja", 100, true, "bare"], // nem o curto com o selo (116)
   ])("%s, linha de %i px, selo=%s -> %s", (name, avail, seal, expected) => {
     expect(pick(name, avail, seal)).toBe(expected);
   });
-  it("a soma das peças escolhidas (menos o nome) nunca passa da linha", () => {
-    for (const avail of [80, 100, 116, 132, 152, 176, 240, 400]) for (const seal of [false, true]) for (const name of Object.keys(W)) {
+  it("a soma das peças escolhidas nunca passa da linha (exceto o nome, que cede com reticências nas formas 4 e 5)", () => {
+    for (const avail of [80, 100, 116, 128, 132, 152, 176, 240, 400]) for (const seal of [false, true]) for (const name of Object.keys(W)) {
       const form = pick(name, avail, seal);
-      const used = (form === "full" ? GAP + FULL : form === "short" ? GAP + SHORT : 0) + (seal ? GAP + SEAL : 0);
-      if (form !== "none") expect(used).toBeLessThanOrEqual(avail);
+      const sealUsed = seal ? GAP + SEAL : 0;
+      const last = form === "full" ? GAP + FULL : form === "short" || form === "short-ellipsis" ? GAP + SHORT : 0;
+      const nameUsed = form === "short-ellipsis" || form === "bare" ? 0 : W[name];
+      if (form !== "bare") expect(nameUsed + last + sealUsed).toBeLessThanOrEqual(avail);
     }
   });
 });

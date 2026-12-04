@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 
 import { Badge } from "../../components/primitives.jsx";
 import { StatusPill } from "../../components/StatusPill.jsx";
@@ -69,17 +69,28 @@ export function ConferirSeal() {
 /**
  * Nome, final e selo (TI.23–TI.25) numa linha só, por regra: o nome é a única peça elástica (reticências); o final e o selo nunca encolhem e
  * ficam a 8 px um do outro. O final mostra sempre os ÚLTIMOS dígitos, inteiro ("••7710") se o nome cabe inteiro com ele, senão "••10"
- * (e só some se nem ele cabe ao lado do selo). A escolha vem da largura medida da linha; ainda não medida, mostra tudo inteiro.
+ * (e só some se o nome inteiro não cabe com ele; ordem de preferência em `pickLastForm`). A escolha vem da largura medida da linha; ainda não medida, mostra tudo inteiro.
  */
 function WalletNameRow({ v }) {
   const [ref, avail] = useElementWidth();
+  // As medidas dependem da fonte: quando ela carrega (ou `fonts.ready` resolve), a escolha é refeita.
+  const [, setFontsTick] = useState(0);
+  useEffect(() => {
+    const fonts = typeof document !== "undefined" ? document.fonts : null;
+    if (!fonts) return undefined;
+    let alive = true;
+    const redo = () => { if (alive) setFontsTick((n) => n + 1); };
+    fonts.ready?.then(redo);
+    fonts.addEventListener?.("loadingdone", redo);
+    return () => { alive = false; fonts.removeEventListener?.("loadingdone", redo); };
+  }, []);
   const gap = SPACE[8];
   const nameW = measureText(v.name, fontOf(WALLET_TYPE.name)) + SAFETY_PX;
   const lastFont = fontOf(WALLET_TYPE.last);
   const form = avail == null || !v.last ? "full" : pickLastForm({
     avail, nameW, fullW: measureText(v.last, lastFont) + SAFETY_PX, shortW: measureText(v.lastShort, lastFont) + SAFETY_PX, sealW: v.conferir ? sealWidth() : 0, gap,
   });
-  const last = form === "full" ? v.last : form === "short" ? v.lastShort : "";
+  const last = form === "full" ? v.last : form === "short" || form === "short-ellipsis" ? v.lastShort : "";
   return (
     <span ref={ref} style={{ display: "flex", alignItems: "baseline", gap, minWidth: 0 }}>
       <b style={{ ...WALLET_TYPE.name, flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.name}</b>
