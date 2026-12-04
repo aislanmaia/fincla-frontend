@@ -396,13 +396,15 @@ export default function App() {
   // O pedido morre com o modal, por QUALQUER caminho de fechar (botão, Esc, voltar do navegador pela URL).
   useEffect(() => { if (!txModalOpen) cardRefundRequested.current = false; }, [txModalOpen]);
 
-  const onNewCardItem = (cartaoId) => {
+  const onNewCardItem = (cartaoId, opts = {}) => {
     const id = String(cartaoId);
     setModalPreConfig((p) => ({
       ...(p || {}),
       tipo: "despesa",
       method: "credito",
       cartaoId: id,
+      // "Lançar compra parcelada" (Compromissos > Parcelas · 0): o lançamento já abre em modo parcelado.
+      ...(opts?.parcelado ? { modalidade: "parcelado" } : {}),
     }));
     openTxModal(isUuidString(id) ? { [FC.CARD]: id } : {});
   };

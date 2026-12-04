@@ -156,6 +156,7 @@ export const finclaRootSearchSchema = z.object({
   [FC.LEDGER_KIND]: z.preprocess((value) => ["one_off", "installment", "recurring", "refund"].includes(value) ? value : undefined, z.enum(["one_off", "installment", "recurring", "refund"]).optional()),
   [FC.PANEL]: fcStrictEnum(Object.values(PANEL)),
   [FC.PANEL_CARD]: optionalUuidParam(),
+  [FC.SHOW]: fcStrictEnum(["installments", "subscriptions"]),
   [FC.INVOICE_MODALITY]: z.preprocess((value) => value === "installment" || value === "refund" ? value : undefined, z.enum(["installment", "refund"]).optional()),
 });
 
