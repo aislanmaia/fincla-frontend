@@ -13,6 +13,10 @@ import { FC } from "../../routing/searchContract.js";
 import { useDeleteTransactions } from "../cards/model/hooks/useDeleteTransactions.js";
 import { CardActionsHost } from "../cardDetail/actions/CardActionsHost.jsx";
 import { useCardActions } from "../cardDetail/actions/useCardActions.js";
+import { NotesDialog } from "../cardHub/NotesDialog.jsx";
+import { CardContextMenu } from "../cards/ui/CardContextMenu.jsx";
+import { CardSettingsSheet } from "../cards/ui/CardSettingsSheet.jsx";
+import { HomeCardExport, HomeTopMenuButton, homeMenuSections } from "./HomeTopMenu.jsx";
 import { CreateCardDialog } from "../cardHub/CreateCardDialog.jsx";
 import { EditCardDialog } from "../cardHub/EditCardDialog.jsx";
 import { useToday } from "../cardHub/useToday.js";
@@ -80,8 +84,6 @@ function useHomeNavigation(navigateProp) {
   return { go, urlCard, setCardParam };
 }
 
-const LINK_BTN = { ...TYPE.link, minHeight: TOUCH_TARGET, padding: 0, border: "none", background: "transparent", color: T.blue, cursor: "pointer" };
-
 function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, navigate, reloadRef, alertsReloadRef, urlCardProp, onNewItem }) {
   const canReconcile = Boolean(onReconcileInvoice);
   const actions = useCardActions();
@@ -98,7 +100,9 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
   const [showcase, setShowcase] = React.useState(false);
   const [alertsOpen, setAlertsOpen] = React.useState(false);
   const [sheetOpen, setSheetOpen] = React.useState(false);
-  const [cardDialog, setCardDialog] = React.useState(null); // { kind: "create" } | { kind: "edit", card, focusField }
+  const [cardDialog, setCardDialog] = React.useState(null); // { kind: "create" } | { kind: "edit", card, focusField } | { kind: "notes" | "export", card }
+  const [settingsSheet, setSettingsSheet] = React.useState(false); // celular: a folha "Ajustes do cartão" (AJ.01) do cartão em foco
+  const [settingsMenu, setSettingsMenu] = React.useState(null); // computador: { card, anchorRef } (2ª página do menu, sem "‹")
 
   // A carteira nasce com o cartão da N40 na frente; se o cartão da frente sai (outra organização, arquivado), recomeça.
   const orderKey = ordered.map((e) => e.card.id).join(",");
@@ -145,16 +149,42 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
           }}
         />
       ) : null}
+      {cardDialog?.kind === "notes" ? (
+        <NotesDialog initialNotes={cardDialog.card.notes ?? ""} isMobile={isMobile} onClose={() => setCardDialog(null)}
+          onSave={async (notes) => { await updateCreditCard(cardDialog.card.id, { organization_id: organizationId, notes }); reloadAll(); return notes; }} />
+      ) : null}
+      {cardDialog?.kind === "export" ? <HomeCardExport card={cardDialog.card} organizationId={organizationId} onClose={() => setCardDialog(null)} /> : null}
     </>
   );
+  const settingsHandlers = (c) => ({
+    archived: false,
+    onEdit: () => openEdit(c), onLimit: () => openEdit(c, "limit"),
+    onNotes: () => setCardDialog({ kind: "notes", card: c }), onExport: () => setCardDialog({ kind: "export", card: c }),
+    onArchive: () => actions.openArchiveCard({ card: c }), onUnarchive: () => actions.cardArchive.unarchive(c),
+  });
 
   const colorOf = React.useCallback((cardId) => active.find((c) => c.id === cardId)?.color ?? null, [active]);
   const publicId = (c) => c.public_id ?? c.id;
+  const openInvoice = (c, inv) => nav.go(invoiceDashboardPath(publicId(c), inv.year, inv.month));
 
   // --- Estados da tela inteira (§5) ---
   const rootStyle = { display: "flex", flexDirection: "column", gap: band === "mobile" ? SPACE[8] : SPACE[20], boxSizing: "border-box", minWidth: 0 };
+  const homeMenu = homeMenuSections({ card, focus, activeCount: active.length, archivedCount: summary?.archived?.length ?? 0 });
+  const onHomeMenu = (id) => {
+    if (id === "view-invoice") {
+      if (focus) openInvoice(card, focus);
+      else nav.go(invoiceDashboardPath(publicId(card), Number(today.slice(0, 4)), Number(today.slice(5, 7))));
+    } else if (id === "add-card") openCreate();
+    else if (id === "see-all") setShowcase(true);
+    else if (id === "archived") actions.openArchivedCards();
+  };
   const title = band === "mobile"
-    ? <h1 style={{ ...TYPE.largeTitle, margin: 0, color: T.ink }}>Cartões</h1>
+    ? (
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[8], minWidth: 0 }}>
+        <h1 style={{ ...TYPE.largeTitle, margin: 0, color: T.ink }}>Cartões</h1>
+        <HomeTopMenuButton sections={cardsRes.status === "ready" ? homeMenu : null} card={card} onSelect={onHomeMenu} onOpenSettings={() => setSettingsSheet(true)} />
+      </div>
+    )
     : (
       <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: SPACE[16] }}>
         <h1 style={{ margin: 0, fontSize: 30, fontWeight: 800, letterSpacing: "-0.02em", color: T.ink }}>Cartões</h1> {/* tokens-ok: PageTitle só sans 30/800 (TI.01) */}
@@ -181,7 +211,6 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
 
   const openStatement = (c) => nav.go(cardAllTransactionsPath(publicId(c)));
   const openCommitments = (c) => nav.go(cardCommitmentsPath(publicId(c)));
-  const openInvoice = (c, inv) => nav.go(invoiceDashboardPath(publicId(c), inv.year, inv.month));
 
   const mobile = band === "mobile";
   const payableCard = mobile ? <PayableSummaryLine state={payState} payable={payable} failedNames={failedNames} onOpen={() => setSheetOpen(true)} /> : <PayableSummaryCard state={payState} payable={payable} bars={bars} later={later} failedNames={failedNames} onPickCard={pickCard} onRetry={walletRes.retry} />;
@@ -199,7 +228,7 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
     <FocusedInvoiceCard
       state={focusedState} card={card} view={focus ? focusedView : { invoice: null, raw: null, lastReconciliation: undefined }} today={today} isMobile={band === "mobile"} canReconcile={canReconcile}
       onMarkPaid={(c, inv) => actions.openMarkPaid({ card: c, invoice: inv })} onReconcile={(c) => onReconcileInvoice?.(publicId(c))} onSeeDifference={(c, importId) => nav.go(cardInvoiceReconciliationPath(publicId(c), importId))}
-      onSeeStatement={openStatement} onLaunch={(c) => onNewItem?.(publicId(c))} onViewInvoice={openInvoice} onSettings={(c) => openEdit(c)} onEditLimit={(c) => openEdit(c, "limit")} onAnalysis={openInvoice}
+      onSeeStatement={openStatement} onLaunch={(c) => onNewItem?.(publicId(c))} onViewInvoice={openInvoice} onSettings={(c, el) => setSettingsMenu({ card: c, anchorRef: { current: el } })} onEditLimit={(c) => openEdit(c, "limit")} onAnalysis={openInvoice}
       onRetry={invoiceRes.retry}
     />
   ) : null;
@@ -227,26 +256,13 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
       {loadingAll || stable.length === 0 ? <WalletSkeleton isMobile={band === "mobile"} /> : (
         <WalletStack entries={stable} frontId={frontId} today={today} isMobile={band === "mobile"} onPick={pickCard} onSettled={(id) => setDetailId(id)} onPhase={(p) => setMoving(p === "moving")} onOpenShowcase={() => setShowcase(true)} />
       )}
-      {mobile ? (
-        <>
-          {summary?.addAnotherLabel ? <div style={{ display: "flex", justifyContent: "flex-end" }}><button type="button" onClick={() => openCreate()} style={LINK_BTN}>{summary.addAnotherLabel}</button></div> : null}
-          {summary?.seeAllLabel ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: 0 }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
-                <button type="button" onClick={() => openCreate()} style={LINK_BTN}>+ Adicionar cartão</button>
-                <button type="button" onClick={() => setShowcase(true)} style={LINK_BTN}>{`${summary.seeAllLabel} →`}</button>
-              </div>
-              <span style={{ ...TYPE.rowMeta, color: T.inkGhost, textAlign: "right" }}>ou segure / arraste a carteira para baixo</span>
-            </div>
-          ) : null}
-        </>
-      ) : (
+      {mobile ? null : (
         <>
           {summary?.seeAllLabel ? <Btn variant="secondary" size="lg" onClick={() => setShowcase(true)}>{summary.seeAllLabel}</Btn> : null}
           {summary?.addAnotherLabel ? <Btn variant="secondary" size="lg" onClick={() => openCreate()} style={{ borderColor: T.borderHov }}>{summary.addAnotherLabel}</Btn> : null}
         </>
       )}
-      {summary?.archivedLabel ? <button type="button" onClick={() => actions.openArchivedCards()} style={{ ...TYPE.rowText, minHeight: TOUCH_TARGET, textAlign: "left", padding: 0, border: "none", background: "transparent", color: T.inkLight, cursor: "pointer" }}>{summary.archivedLabel}</button> : null}
+      {!mobile && summary?.archivedLabel ? <button type="button" onClick={() => actions.openArchivedCards()} style={{ ...TYPE.rowText, minHeight: TOUCH_TARGET, textAlign: "left", padding: 0, border: "none", background: "transparent", color: T.inkLight, cursor: "pointer" }}>{summary.archivedLabel}</button> : null}
     </div>
   );
 
@@ -284,6 +300,12 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
       {body}
       {showcase ? <CardShowcase entries={stable} today={today} onClose={() => setShowcase(false)} onChoose={(id) => window.setTimeout(() => pickCard(id), 170)} /> : null}
       {cardDialogs}
+      {mobile && settingsSheet && card ? (
+        <CardSettingsSheet card={card} isMobile onClose={() => setSettingsSheet(false)} {...settingsHandlers(card)} />
+      ) : null}
+      {!mobile && settingsMenu ? (
+        <CardContextMenu sections={[]} tabLabel="Cartões" anchorRef={settingsMenu.anchorRef} page={2} from="home" card={settingsMenu.card} settings={settingsHandlers(settingsMenu.card)} onClose={() => setSettingsMenu(null)} />
+      ) : null}
       {sheetOpen && mobile && payState !== "loading" ? <PayableSummarySheet state={payState} payable={payable} bars={bars} later={later} failedNames={failedNames} onRetry={walletRes.retry} tiles={tilesFor(true)} onPickCard={(id) => { setSheetOpen(false); pickCard(id); }} onClose={() => setSheetOpen(false)} /> : null}
       {alertsOpen ? <AlertsPanel alerts={withFacts(alertsRes.alerts, ordered, today)} month={Number(today.slice(5, 7))} isMobile={band === "mobile"} colorOf={colorOf} onAction={alertAction} onClose={() => setAlertsOpen(false)} /> : null}
     </div>
