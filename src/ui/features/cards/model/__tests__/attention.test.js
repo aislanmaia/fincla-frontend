@@ -45,7 +45,10 @@ describe("N43/N43a avisos", () => {
     expect(list[2].facts).toEqual([
       { label: "Limite cadastrado", value: "R$ 1.000,00" },
       { label: "Lançamentos que ocupam o limite", value: "R$ 1.078,47" },
-      { label: "Composição", value: "R$ 315,76 vencida + R$ 529,41 aberta + R$ 233,30 de parcelas" },
+      // A composição vem em linhas "rótulo · valor", uma por parte, nunca numa frase só.
+      { label: "Fatura vencida", value: "R$ 315,76", group: "De onde vem o uso" },
+      { label: "Fatura aberta", value: "R$ 529,41", group: "De onde vem o uso" },
+      { label: "Parcelas das próximas faturas", value: "R$ 233,30", group: "De onde vem o uso" },
     ]);
   });
   it("without the composition inputs the composition fact is not invented", () => {

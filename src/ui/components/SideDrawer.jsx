@@ -4,8 +4,8 @@ import { createPortal } from "react-dom";
 import { ChevronLeft, X } from "lucide-react";
 
 import { useFocusTrap } from "./useFocusTrap.js";
-import { T } from "../tokens";
-import { G } from "../typography";
+import { SPACE, T } from "../tokens";
+import { G, TYPE } from "../typography";
 import { SAFE_LEFT, SAFE_RIGHT, SAFE_TOP } from "../layouts/safeArea.js";
 
 /**
@@ -164,8 +164,8 @@ export function SideDrawer({
                 <ChevronLeft size={18} />
               </button>
             ) : null}
-            <div style={{ flex: 1, minWidth: 0, ...(eyebrow || subtitle ? { padding: "8px 0" } : null) }}>
-              {eyebrow ? <span style={{ ...G, display: "block", fontSize: 12, lineHeight: "15px", color: T.inkLight }}>{eyebrow}</span> : null}
+            <div style={{ flex: 1, minWidth: 0, ...(eyebrow || subtitle ? { paddingTop: SPACE[8], paddingBottom: SPACE[8] } : null) }}>
+              {eyebrow ? <span style={{ ...G, ...TYPE.note, display: "block", color: T.inkLight }}>{eyebrow}</span> : null}
               <h2 style={{ ...G, margin: 0, fontSize: 16, fontWeight: 800, color: T.ink }}>{title}</h2>
               {subtitle ? <span style={{ ...G, display: "block", fontSize: 12, lineHeight: "15px", color: T.inkLight }}>{subtitle}</span> : null}
             </div>

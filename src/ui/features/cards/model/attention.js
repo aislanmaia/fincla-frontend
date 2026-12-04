@@ -58,7 +58,7 @@ export function buildAttention(cards, today) {
         facts: [
           { label: "Limite cadastrado", value: fmtCents(limit.limitCents, limit.currency) },
           { label: "Lançamentos que ocupam o limite", value: fmtCents(limit.usedCents, limit.currency) },
-          ...(composition ? [{ label: "Composição", value: composition.text }] : []),
+          ...(composition ? composition.rows.map((r) => ({ ...r, group: "De onde vem o uso" })) : []),
         ],
         actions: ["Editar limite"],
       });
