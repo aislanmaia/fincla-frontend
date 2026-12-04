@@ -18,6 +18,11 @@ const SHORT_STATUS = { paid: "Paga", overdue: "Vencida", closed: "Fechada", open
  */
 const NAME_PRIORITY_CHARS = 8;
 const NAME_CHAR_EM = 0.55; // tokens-ok: largura média de um caractere do nome (16/700), só para o piso de 8 caracteres
+const LAST_FLOOR_EM = 1.9; // tokens-ok: "••" + 2 dígitos (13/400 tabular) = piso visível do final com nome longo
+/** Final (••NNNN): nome curto tem prioridade e o final pode sumir (faixa estreita); com nome longo ele guarda o piso "••" + 2 dígitos (cortado limpo, sem reticências no meio dos pontos). */
+const lastFlex = (name) => (Array.from(name).length <= NAME_PRIORITY_CHARS
+  ? { flex: "0 1 auto", minWidth: 0, textOverflow: "ellipsis" }
+  : { flex: "0 1 auto", minWidth: `${LAST_FLOOR_EM}em`, textOverflow: "clip" });
 const nameFlex = (name) => (Array.from(name).length <= NAME_PRIORITY_CHARS
   ? { flex: "0 0 auto" }
   : { flex: "0 0.05 auto", minWidth: `${NAME_PRIORITY_CHARS * NAME_CHAR_EM}em` });
@@ -84,7 +89,7 @@ export function WalletCardArt({ entry, today, isMobile = false }) {
         <span style={{ display: "flex", flexDirection: "column", flex: "1 1 0", minWidth: 0 }}>
           <span style={{ display: "flex", alignItems: "baseline", gap: SPACE[8], minWidth: 0 }}>
             <b style={{ ...WALLET_TYPE.name, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...nameFlex(v.name) }}>{v.name}</b>
-            <span style={{ ...WALLET_TYPE.last, ...muted, flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.last}</span>
+            <span style={{ ...WALLET_TYPE.last, ...muted, overflow: "hidden", whiteSpace: "nowrap", ...lastFlex(v.name) }}>{v.last}</span>
             {v.conferir ? <ConferirSeal /> : null}
           </span>
           {v.meta ? <span style={{ ...WALLET_TYPE.meta, ...muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{v.meta}</span> : null}

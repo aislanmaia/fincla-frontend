@@ -56,6 +56,10 @@ describe("faixa superior da carteira (TI.27, TI.26)", () => {
     expect(long.querySelector("b").textContent).toBe("Cartão da empresa");
     expect(long.querySelector("b").style.flex).toBe("0 0.05 auto"); // cede depois do final
     expect(long.querySelector("b").style.minWidth).toBe("4.4em"); // piso de ~8 caracteres antes das reticências
+    const longLast = long.querySelector("b").nextElementSibling; // nome longo: o final guarda "••" + 2 dígitos, cortado limpo
+    expect(longLast.textContent).toBe("••7710");
+    expect(longLast.style.minWidth).toBe("1.9em");
+    expect(longLast.style.textOverflow).toBe("clip");
     expect(c.textContent).toContain("Conferir");
   });
 
