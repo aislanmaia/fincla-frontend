@@ -246,6 +246,15 @@ describe("PurchasePanel: compra à vista (BUG-12)", () => {
     for (const handler of [onMove, onRefund, onDelete]) expect(handler).toHaveBeenCalledWith(expect.objectContaining({ id: 21 }));
   });
 
+  it("à vista sem series_id: não oferece Mover (a API devolveria 404); estorno e excluir ficam", async () => {
+    http = installHttp(routes());
+    render(<PurchasePanel card={CARD} transaction={{ ...CASH(null), series_id: null }} organizationId="o1" today="2026-11-27" notices={{ notify() {}, leave() {} }} reload={[]} onMove={vi.fn()} onRefund={vi.fn()} onDelete={vi.fn()} onSeeInstallments={vi.fn()} onClose={vi.fn()} />);
+    await screen.findByRole("dialog", { name: "Compra para mover" });
+    expect(screen.queryByRole("button", { name: /Mover para outra fatura/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Lançar estorno/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Excluir a compra/ })).toBeInTheDocument();
+  });
+
   it("compra parcelada continua falando de parcelas (não regride)", async () => {
     await open();
     expect(screen.getByText("Compra parcelada · Principal")).toBeInTheDocument();

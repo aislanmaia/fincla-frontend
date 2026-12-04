@@ -362,6 +362,13 @@ describe("MoveInstallmentDialog: compra à vista (BUG-12)", () => {
     expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível mover a compra.");
   });
 
+  it("à vista sem series_id: não move (a API devolveria 404), só a frase", async () => {
+    http = installHttp([]);
+    render(<MoveInstallmentDialog card={CARD} rows={[{ ...CASH(null), series_id: null }]} organizationId="o1" today={TODAY} onClose={() => {}} />);
+    expect(screen.getByText(/Só parcelas de compras parceladas podem mudar de fatura/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mover compra" })).toBeNull();
+  });
+
   it("em lote (várias linhas) a à vista continua ignorada, como na produção", async () => {
     await open({ rows: [ROW, CASH(null)] });
     expect(screen.getByRole("dialog", { name: "Mover Notebook Dell para outra fatura" })).toBeInTheDocument();

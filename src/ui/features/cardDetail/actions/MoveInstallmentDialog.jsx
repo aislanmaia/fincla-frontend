@@ -97,7 +97,7 @@ export function mergePreviews(previews) {
 export function MoveInstallmentDialog({ card, rows = [], organizationId, isMobile = false, today, move, scope: initialScope = "single", onClose }) {
   // Uma compra à vista escolhida SOZINHA (painel da compra) também muda de fatura: a janela é a mesma, sem texto de parcela nem escopo
   // (`cash`); a API trata como uma parcela única. Em lote a à vista continua ignorada (T7).
-  const cash = rows.length === 1 && !installmentOf(rows[0]) && rows[0]?.id != null && rows[0]?.value != null;
+  const cash = rows.length === 1 && !installmentOf(rows[0]) && rows[0]?.id != null && rows[0]?.value != null && rows[0]?.series_id != null; // sem série a API recusa (404): não oferece
   const movable = cash ? [asSingleInstallment(rows[0])] : rows.filter((row) => installmentOf(row));
   // A parcela da linha: a real, ou (à vista) a "1/1" montada acima.
   const partOf = (row) => (cash ? row.installment_info[0] : installmentOf(row));

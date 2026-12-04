@@ -143,7 +143,7 @@ export function PurchasePanel({ card, transaction, organizationId, isMobile = fa
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: SPACE[10], paddingTop: SPACE[16], borderTop: `1px solid ${T.border}` }}>
         <span style={{ ...TYPE.chipLabel, color: T.inkMid }}>A compra está na fatura errada ou foi devolvida?</span>
-        <Option isMobile={isMobile} title="Mover para outra fatura" support="Mostra antes como ficam as duas faturas" onClick={() => onMove(transaction)} />
+        {cash && transaction.series_id == null ? null : <Option isMobile={isMobile} title="Mover para outra fatura" support="Mostra antes como ficam as duas faturas" onClick={() => onMove(transaction)} />}
         <Option isMobile={isMobile} title="Lançar estorno" support="Devolução total ou de parte; a fatura mostra o crédito" onClick={() => onRefund(transaction)} />
         <Option isMobile={isMobile} tone="danger" title="Excluir a compra" support={cash ? "Apaga a compra; dá para desfazer logo depois" : `Apaga as ${count} parcelas; dá para desfazer logo depois`} onClick={() => onDelete(transaction)} />
       </div>
