@@ -1,4 +1,3 @@
-import { useRef, useState } from "react";
 import { Pencil } from "lucide-react";
 
 import { Btn } from "../../components/primitives.jsx";
@@ -8,7 +7,6 @@ import { BAR_H, CARD_PAD, RADIUS, SPACE, T, TOUCH_TARGET, colorTone } from "../.
 import { MONEY_SIZES, TYPE } from "../../typography.js";
 import { FigureRow } from "./FigureRow.jsx";
 import { SectionError } from "../dashboard/SectionError.jsx";
-import { CardContextMenu } from "../cards/ui/CardContextMenu.jsx";
 import { ReconcileStatus } from "../cards/ui/ReconcileStatus.jsx";
 import { addMonths, ddmm, fmtCents, monthName, toCents } from "../cards/model/format.js";
 import { invoiceDates } from "../cards/model/cardLabels.js";
@@ -170,16 +168,13 @@ function LimitSheetBody({ limit, color, onMenuItem, linkBtn }) {
 
 export function InvoicePanel({
   card: cd, invoice, raw, kind = "real", forecastEntry = null, year, month, lastReconciliation, today, canReconcile, archived = false, isMobile = false,
-  limit, note, menuSections, onMenuItem, onReconcile, onSeeDifference, onMarkPaid, onOpenNote, pending = null,
+  limit, note, onMenuItem, onReconcile, onSeeDifference, onMarkPaid, onOpenNote, pending = null,
 }) {
-  const menuAnchor = useRef(null);
-  const [menuOpen, setMenuOpen] = useState(false);
   if (kind === "forecast") return <ForecastPanel card={cd} entry={forecastEntry} year={year} month={month} />;
   const facts = panelFacts({ card: cd, invoice, raw, today });
   const actions = invoiceActions({ invoice, today, role: canReconcile ? "owner" : "member", hasBulkImport: true, archived, lastReconciliation, surface: "inside", isMobile });
   const topLink = actions.conferir?.kind === "link";
   const paid = invoice.status === "paid";
-  const month1 = menuSections?.[0] ? [menuSections[0]] : null;
   const reconcile = (
     <ReconcileStatus invoice={invoice} lastReconciliation={lastReconciliation} canReconcile={canReconcile} archived={archived} isMobile={false} today={today}
       onReconcile={onReconcile} onSeeDifference={onSeeDifference}
@@ -206,8 +201,7 @@ export function InvoicePanel({
           {paid ? <StatusPill status="paid" label="Paga" /> : null}
           {!paid && actions.hint ? <span style={{ ...TYPE.support, color: T.inkMid }}>{actions.hint}</span> : null}
           {topLink ? reconcile : null}
-          <Btn ref={menuAnchor} variant="secondary" size="md" aria-label={`Mais ações da fatura de ${monthName(month)}`} aria-haspopup="menu" aria-expanded={menuOpen} disabled={!month1} onClick={() => setMenuOpen(true)}><span aria-hidden="true">⋯</span></Btn>
-          {menuOpen && month1 ? <CardContextMenu sections={month1} tabLabel="Faturas" anchorRef={menuAnchor} card={cd} onSelect={onMenuItem} onClose={() => setMenuOpen(false)} /> : null}
+          {/* Sem "⋯" aqui (Owner 04/12): o "⋯" do topo da tela já traz os itens desta fatura; dois menus iguais confundiam. */}
         </div>
       </div>
       {topLink ? null : reconcile}

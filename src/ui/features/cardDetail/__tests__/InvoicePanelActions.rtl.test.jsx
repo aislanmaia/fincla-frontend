@@ -143,7 +143,7 @@ describe("Marcar como paga e Desfazer pagamento na tela real", () => {
     expect(http.calls.filter((c) => /unmark-paid$/.test(c.path))).toHaveLength(1);
   });
 
-  it("'Desfazer pagamento' do ⋯ da fatura paga volta ao estado anterior, sem confirmação", async () => {
+  it("'Desfazer pagamento' do ⋯ do topo (o único da aba) volta ao estado anterior, sem confirmação", async () => {
     let paid = true;
     http = installHttp(routesFor({ invoice: invoiceWire(), extra: [
       { method: "PATCH", match: /\/unmark-paid$/, reply: () => { paid = false; return ok({ card_id: 1, year: 2026, month: 11, status: "open", paid_date: null }); } },
@@ -151,7 +151,8 @@ describe("Marcar como paga e Desfazer pagamento na tela real", () => {
     ] }));
     render(<CardDetailFrame cardPublicId={PUB} tab="invoices" year={2026} month={11} navigate={vi.fn()} organizationId={ORG} onReconcileInvoice={vi.fn()} />);
     const p = await screen.findByTestId("invoice-panel");
-    fireEvent.click(within(p).getByRole("button", { name: "Mais ações da fatura de novembro" }));
+    expect(within(p).queryByRole("button", { name: /Mais ações/ })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Mais ações: Faturas" }));
     fireEvent.click(await screen.findByRole("menuitem", { name: "Desfazer pagamento" }));
     await waitFor(() => expect(screen.getByTestId("invoice-panel").dataset.status).toBe("closed"));
     expect(http.calls.some((c) => c.method === "PATCH" && /unmark-paid$/.test(c.path))).toBe(true);
