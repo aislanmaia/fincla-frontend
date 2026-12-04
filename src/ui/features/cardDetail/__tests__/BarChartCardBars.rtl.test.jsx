@@ -55,3 +55,45 @@ describe("<BarChartCard>: 56/34 é largura máxima; a altura é proporcional à 
     }
   });
 });
+
+describe("<BarChartCard>: rótulos do eixo sem sobreposição (BUG-05)", () => {
+  let restore;
+  const measure = (width) => {
+    const before = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class { constructor(cb) { this.cb = cb; } observe() { this.cb([{ contentRect: { width } }]); } disconnect() {} };
+    restore = () => { globalThis.ResizeObserver = before; };
+  };
+  afterEach(() => restore?.());
+  const labelsOf = () => screen.getAllByTestId("chart-bar").map((b) => b.lastElementChild.textContent);
+  const evo = ["jun", "jul", "ago", "set", "out · paga", "nov · aberta", "dez · prevista"].map((label, i) => ({ key: String(i), label, valueText: "R$ 1,00", heightPct: 50, color: "#7C3AED", selected: i === 5, ariaLabel: label }));
+  const weeks = [["06–08/11", "06/11"], ["09–15/11", "09/11"], ["16–22/11", "16/11"], ["23–29/11", "23/11"], ["30/11–05/12 em curso", "em curso"]].map(([label, shortLabel], i) => ({ key: String(i), label, shortLabel, valueText: "R$ 1,00", heightPct: 50, color: "#7C3AED", selected: false, inProgress: i === 4, ariaLabel: label }));
+
+  it("sem medida (jsdom): rótulos inteiros, como antes", () => {
+    render(<BarChartCard bars={evo} area={190} onPick={() => {}} />);
+    expect(labelsOf()).toEqual(["jun", "jul", "ago", "set", "out · paga", "nov · aberta", "dez · prevista"]);
+  });
+  it("Evolução a 1024 (gráfico de ~330px): a coluna de 38px não comporta 'dez · prevista', vira o mês", () => {
+    measure(330);
+    render(<BarChartCard bars={evo} area={190} onPick={() => {}} />);
+    expect(labelsOf()).toEqual(["jun", "jul", "ago", "set", "out", "nov", "dez"]);
+  });
+  it("Semanas com folga para o curto (~330px): datas 'dd/mm' e a semana em curso diz 'em curso'", () => {
+    measure(330);
+    render(<BarChartCard bars={weeks} area={170} onPick={() => {}} />);
+    expect(labelsOf()).toEqual(["06/11", "09/11", "16/11", "23/11", "em curso"]);
+  });
+  it("coluna de ~50px (gráfico de ~290px): rareia as datas, mas 'em curso' NUNCA some", () => {
+    measure(290);
+    render(<BarChartCard bars={weeks} area={170} onPick={() => {}} />);
+    const out = labelsOf();
+    expect(out[4]).toBe("em curso");
+    expect(out[3]).toBe(""); // o vizinho cede o lugar
+  });
+  it("sem espaço nem para 'dd/mm': rareia e a semana em curso fica", () => {
+    measure(150);
+    render(<BarChartCard bars={weeks} area={170} onPick={() => {}} />);
+    const out = labelsOf();
+    expect(out[4]).toBe("em curso");
+    expect(out.filter(Boolean).length).toBeLessThan(5);
+  });
+});

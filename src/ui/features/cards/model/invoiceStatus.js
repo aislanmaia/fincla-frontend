@@ -1,5 +1,5 @@
 import { canReconcile } from "../../clientView/viewedAccount.js";
-import { toCents, currencyOf, fmtCents, ddmm, localDdmm, daysBetween, plural, ABSENT } from "./format.js";
+import { toCents, currencyOf, fmtCents, ddmm, localDdmm, daysBetween, addDays, plural, ABSENT } from "./format.js";
 
 /**
  * Fatura normalizada (a forma que toda regra de Cartões lê). Aceita a fatura do fio (`InvoiceResponse`, item de `history`),
@@ -23,13 +23,16 @@ export function toInvoice(raw, fallbackCurrency = null, { today = null } = {}) {
   const totalCents = toCents(total);
   const closingDate = raw?.closing_date ?? null;
   let status = raw?.status === "paid" ? "paid" : "open";
-  if (status !== "paid" && (isOverdue || raw?.status === "closed" || (today && closingDate && closingDate < today))) status = "closed";
+  if (status !== "paid" && (isOverdue || raw?.status === "closed" || (today && closingDate && closingDate <= today))) status = "closed";
+  // `days_overdue` só vem de /overdue-invoices; a fatura avulsa e o histórico não trazem: conta do vencimento até o "hoje" local.
+  const sinceDue = status !== "paid" && isOverdue && today && raw?.due_date ? daysBetween(raw.due_date, today) : null;
+  const daysOverdue = Number.isFinite(raw?.days_overdue) ? raw.days_overdue : sinceDue != null && sinceDue > 0 ? sinceDue : null;
   return {
     year: year == null ? null : Number(year),
     month: month == null ? null : Number(month),
     status,
     isOverdue: status === "paid" ? false : isOverdue,
-    daysOverdue: Number.isFinite(raw?.days_overdue) ? raw.days_overdue : null,
+    daysOverdue,
     closingDate,
     dueDate: raw?.due_date ?? null,
     paidDate: raw?.paid_date ?? null,
@@ -55,11 +58,11 @@ export function invoiceSituation(inv, today) {
   }
   if (inv.isEmpty) return { kind: "empty", label: "Sem compras neste ciclo" };
   const toClose = daysBetween(today, inv.closingDate);
-  if (toClose == null || toClose < 0) return { kind: "open", label: "Aberta" };
-  return { kind: "open", label: toClose === 0 ? "Aberta · fecha hoje" : `Aberta · fecha em ${plural(toClose, "dia", "dias")}` };
+  if (toClose == null || toClose <= 0) return { kind: "open", label: "Aberta" }; // no dia do fechamento a fatura já está fechada
+  return { kind: "open", label: `Aberta · fecha em ${plural(toClose, "dia", "dias")}` };
 }
 
-const paidLineOf = (inv) => `Paga em ${ddmm(inv.paidDate)} · ${fmtCents(inv.totalCents, inv.currency)}`;
+const paidLineOf = (inv) => `${inv.paidDate ? `Paga em ${ddmm(inv.paidDate)}` : "Paga"} · ${fmtCents(inv.totalCents, inv.currency)}`;
 
 /**
  * N17: barra do ciclo. `pace` = { cycleStart, cycleEnd } (`spending_pace`), ou null (sem métrica: sem barra).
@@ -75,7 +78,7 @@ export function cycleBar(inv, pace, today) {
   if (duration == null || elapsed == null) return { percent: null, labels: null };
   const total = duration + 1;
   const day = Math.min(total, Math.max(1, elapsed + 1));
-  return { percent: Math.round((day / total) * 100), labels: [`abriu ${ddmm(pace.cycleStart)}`, `hoje · dia ${day} de ${total}`, `fecha ${ddmm(pace.cycleEnd)}`] };
+  return { percent: Math.round((day / total) * 100), labels: [`abriu ${ddmm(pace.cycleStart)}`, `hoje · dia ${day} de ${total}`, `fecha ${ddmm(inv.closingDate ?? addDays(pace.cycleEnd, 1))}`] }; // "fecha" é sempre o closing_date (o ciclo termina um dia antes)
 }
 
 /** N17 (dentro do cartão): 3 marcos; sem `spending_pace` some o "Ciclo"; paga mostra só a linha "Paga em…". */
@@ -94,10 +97,10 @@ export const cycleText = (start, end) => (start && end ? `${ddmm(start)} a ${ddm
 export function markPaidAvailability(inv, { archived = false, today = null } = {}) {
   const available = !archived && inv.status === "closed" && !noValue(inv);
   let hint = null;
-  if (inv.status === "paid") hint = `Paga em ${ddmm(inv.paidDate)}`;
+  if (inv.status === "paid") hint = inv.paidDate ? `Paga em ${ddmm(inv.paidDate)}` : "Paga";
   else if (inv.status === "open") {
     const left = daysBetween(today, inv.closingDate);
-    hint = left == null || left < 0 ? null : left === 0 ? "fecha hoje" : `fecha em ${plural(left, "dia", "dias")}`;
+    hint = left == null || left <= 0 ? null : `fecha em ${plural(left, "dia", "dias")}`;
   }
   return { available, hint };
 }

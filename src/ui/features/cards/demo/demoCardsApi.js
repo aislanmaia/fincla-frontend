@@ -99,7 +99,7 @@ const cardIndexOf = (card) => CARDS.findIndex((c) => c.id === card.id);
 /** Fatura = mês do fechamento: até o dia de fechamento é a do mês, depois é a do seguinte. */
 function openRef(card, today) {
   const { y, m, d } = parseYmd(today);
-  return d > card.closing_day ? addMonths({ year: y, month: m }, 1) : { year: y, month: m };
+  return d >= card.closing_day ? addMonths({ year: y, month: m }, 1) : { year: y, month: m };
 }
 const at = (base, k) => addMonths(base, k);
 const closingDate = (card, ref) => ymd(ref.year, ref.month, Math.min(card.closing_day, daysInMonth(ref.year, ref.month)));
@@ -107,7 +107,7 @@ const dueDate = (card, ref) => {
   const due = card.due_day > card.closing_day ? ref : addMonths(ref, 1);
   return ymd(due.year, due.month, Math.min(card.due_day, daysInMonth(due.year, due.month)));
 };
-const cycleStart = (card, ref) => addDays(closingDate(card, addMonths(ref, -1)), 1);
+const cycleStart = (card, ref) => closingDate(card, addMonths(ref, -1)); // a compra do dia do fechamento já é da fatura seguinte
 const invoiceIdOf = (card, ref) => card.id * 100000 + ref.year * 12 + ref.month;
 const refOfInvoiceId = (id) => {
   const n = Number(id) % 100000;
@@ -229,8 +229,8 @@ function invoiceWire(card, ref, today, { metrics = false, changes = false } = {}
     const chrono = [...rows].sort((a, b) => (a.date < b.date ? -1 : 1));
     const prevChrono = [...prevRows].sort((a, b) => (a.date < b.date ? -1 : 1));
     wire.spending_pace = {
-      cycle_start: start, cycle_end: closingDate(card, ref), current: points(chrono, start),
-      previous: prevRows.length ? { cycle_start: cycleStart(card, prevRef), cycle_end: closingDate(card, prevRef), points: points(prevChrono, cycleStart(card, prevRef)) } : null,
+      cycle_start: start, cycle_end: addDays(closingDate(card, ref), -1), current: points(chrono, start),
+      previous: prevRows.length ? { cycle_start: cycleStart(card, prevRef), cycle_end: addDays(closingDate(card, prevRef), -1), points: points(prevChrono, cycleStart(card, prevRef)) } : null,
     };
     const installments = rows.filter((r) => r.total > 1);
     const recurring = rows.filter((r) => r.recurringKey);

@@ -333,3 +333,69 @@ describe("MoveInstallmentDialog: lote, prévia somada (N36a) e sem linhas vazias
   });
 });
 
+
+describe("MoveInstallmentDialog: compra à vista (BUG-12)", () => {
+  // A compra à vista nasce com 1 "parcela" (1/1) ou sem `installment_info`: nenhuma das duas é parcelada.
+  const CASH = (info) => ({ id: 99, description: "Compra para mover", series_id: "ser-cash", value: money(250), invoice: { year: 2026, month: 11 }, installment_info: info });
+  const ONE = [{ installment_number: 1, total_installments: 1, due_date: "2026-12-07", amount: money(250), purchase_date: "2026-11-12" }];
+
+  it.each([["com 1/1", ONE], ["sem installment_info", null]])("%s: abre a janela de mover, sem 'parcela' nem escopo, e move para dezembro", async (_name, info) => {
+    await open({ rows: [CASH(info)] });
+    expect(screen.queryByText(/Só parcelas de compras parceladas/)).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Mover Compra para mover para outra fatura" })).toBeInTheDocument();
+    expect(screen.getByText("R$ 250,00 · hoje na fatura de novembro")).toBeInTheDocument();
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.queryByText(/parcela/i)).toBeNull();
+    await pick("2026-12");
+    expect(screen.getAllByTestId("move-preview-row").map((r) => r.textContent)).toEqual(["Novembro · R$ 1.638,25 → R$ 1.388,25", "Dezembro · R$ 1.201,17 → R$ 1.451,17"]);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Mover compra" }));
+    await waitFor(() => expect(srv.state.moves).toEqual([{ target_year: 2026, target_month: 12, scope: "single" }]));
+    expect(await screen.findByText("Compra para mover movida para dezembro")).toBeInTheDocument();
+  });
+
+  it("falha do servidor: 'Não foi possível mover a compra.'", async () => {
+    srv = server();
+    const routes = [{ method: "PATCH", match: /move-invoice$/, reply: () => fail(500) }, ...srv.routes];
+    await open({ rows: [CASH(null)], srv: { ...srv, routes } });
+    await pick("2026-12");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Mover compra" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível mover a compra.");
+  });
+
+  it("à vista sem series_id: não move (a API devolveria 404), só a frase", async () => {
+    http = installHttp([]);
+    render(<MoveInstallmentDialog card={CARD} rows={[{ ...CASH(null), series_id: null }]} organizationId="o1" today={TODAY} onClose={() => {}} />);
+    expect(screen.getByText(/Só parcelas de compras parceladas podem mudar de fatura/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Mover compra" })).toBeNull();
+  });
+
+  it("em lote (várias linhas) a à vista continua ignorada, como na produção", async () => {
+    await open({ rows: [ROW, CASH(null)] });
+    expect(screen.getByRole("dialog", { name: "Mover Notebook Dell para outra fatura" })).toBeInTheDocument();
+  });
+});
+
+describe("MoveInstallmentDialog: data de pagamento vinda do histórico (BUG-07)", () => {
+  // O histórico traz `paid_date` (ISO ou null); nenhuma fatura avulsa é lida para isso.
+  const noDates = (srv) => { const inner = srv.routes.find((r) => /history/.test(String(r.match))); return { ...srv, routes: [{ match: /\/invoices\/history$/, reply: async (call) => { const out = await inner.reply(call); return ok({ ...out.data, monthly_data: out.data.monthly_data.map((r) => ({ ...r, paid_date: null })) }); } }, ...srv.routes] }; };
+  const singleInvoiceGets = () => http.calls.filter((c) => c.method === "GET" && /\/invoices\/\d+\/\d+$/.test(c.path));
+
+  it("o destino pago mostra 'paga em dd/mm' e o efeito no saldo 'desde dd/mm'; nenhum GET de fatura avulsa", async () => {
+    const row = { ...ROW, invoice: { year: 2026, month: 10 }, installment_info: [{ ...ROW.installment_info[0], installment_number: 2 }] };
+    await open({ rows: [row] });
+    expect(within(screen.getByRole("combobox", { name: "Para a fatura" })).getByRole("option", { name: "Outubro · paga em 07/11" })).toBeInTheDocument();
+    await pick("2026-11");
+    expect(await screen.findByText(/O saldo da conta .*muda \+R\$ 489,90 desde 07\/11\./)).toBeInTheDocument();
+    expect(singleInvoiceGets()).toEqual([]);
+  });
+
+  it("paid_date null: 'paga' sem data, sem '—' e sem 'desde'", async () => {
+    const row = { ...ROW, invoice: { year: 2026, month: 10 }, installment_info: [{ ...ROW.installment_info[0], installment_number: 2 }] };
+    await open({ srv: noDates(server()), rows: [row] });
+    expect(screen.getByRole("option", { name: "Outubro · paga" })).toBeInTheDocument();
+    await pick("2026-11");
+    expect(await screen.findByText(/O saldo da conta .*muda \+R\$ 489,90\./)).toBeInTheDocument();
+    expect(screen.queryByText(/desde|—/)).toBeNull();
+    expect(singleInvoiceGets()).toEqual([]);
+  });
+});

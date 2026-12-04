@@ -22,7 +22,7 @@ const plain = (cents, currency) => fmtCents(cents, currency).replace(/^[^\d-]*/,
 export function purchaseOf(item, invoice) {
   return {
     id: item.transaction_id, series_id: item.series_id ?? null, description: item.description, type: "expense", date: item.purchase_date ?? null, invoice,
-    value: item.original_total ?? item.amount,
+    value: item.original_total ?? item.amount, original_total: item.original_total ?? null,
     installment_info: [{ installment_number: item.installment_number, total_installments: item.total_installments, amount: item.amount, due_date: item.due_date ?? null, purchase_date: item.purchase_date ?? null }],
     tags: item.category_id ? { categoria: [{ id: item.category_id, name: item.category_name, label: item.category_name, color: item.category_color ?? null }] } : {},
   };

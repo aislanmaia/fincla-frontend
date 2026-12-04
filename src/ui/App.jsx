@@ -1,4 +1,5 @@
 import { SponsoredAccessPage } from "./pages/SponsoredAccessPage.jsx";
+import { refundOfPurchase } from "./features/cardDetail/actions/refundOfPurchase.js";
 import { buildTxModalPreConfig } from "./features/novaTransacao/buildTxModalPreConfig.js";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -382,6 +383,19 @@ export default function App() {
     openTxModal();
   }, [txAccountScope, openTxModal, setModalPreConfig]);
 
+  /* O aviso "Estorno lançado" é da tela do cartão que está montada (ela tem o aviso com Desfazer): ela se registra aqui. Sem tela de cartão, ninguém escuta. */
+  const refundListener = useRef(null);
+  const registerRefundListener = useCallback((fn) => { refundListener.current = fn; return () => { if (refundListener.current === fn) refundListener.current = null; }; }, []);
+  // Só vale o estorno pedido PELAS TELAS DE CARTÃO e ainda não fechado: o "+ Nova transação" do topo e o estorno de conta não avisam.
+  const cardRefundRequested = useRef(false);
+  const onRefundCreated = useCallback((created) => {
+    if (!cardRefundRequested.current || created?.credit_card_id == null) return undefined;
+    cardRefundRequested.current = false;
+    return refundListener.current?.(created);
+  }, []);
+  // O pedido morre com o modal, por QUALQUER caminho de fechar (botão, Esc, voltar do navegador pela URL).
+  useEffect(() => { if (!txModalOpen) cardRefundRequested.current = false; }, [txModalOpen]);
+
   const onNewCardItem = (cartaoId) => {
     const id = String(cartaoId);
     setModalPreConfig((p) => ({
@@ -395,6 +409,7 @@ export default function App() {
 
   /** "Lançar estorno" do menu do cartão (MN.01): o painel oficial de Nova transação já como estorno neste cartão, sem compra ligada (D103). */
   const onNewCardRefund = (cartaoId) => {
+    cardRefundRequested.current = true;
     const id = String(cartaoId);
     // Do zero: a pré-configuração anterior (ex.: o estorno de uma compra deixado aberto) não pode vazar para cá.
     setModalPreConfig({
@@ -406,37 +421,19 @@ export default function App() {
     openTxModal({ [FC.MODAL]: FC_MODAL.NEW_REFUND, ...(isUuidString(id) ? { [FC.CARD]: id } : {}) });
   };
 
-  /** "Lançar estorno" das telas do cartão: o painel oficial de Nova transação, já como estorno ligado à compra. */
-  const onRefundCardItem = ({ transactionId, cardId, description, amount, dateLabel, category }) => {
-    if (transactionId == null) return;
-    const id = Number(transactionId);
-    setModalPreConfig({
-      tipo: "despesa",
-      isEstorno: true,
-      method: "credito",
-      ...(cardId != null ? { cartaoId: String(cardId) } : {}),
-      ...(category ? { cat: category } : {}),
-      categoryTagId: null,
-      refundOfTransactionId: id,
-      refundLinkedTx: {
-        id,
-        desc: description,
-        dateLabel,
-        val: Math.abs(Number(amount) || 0),
-        cat: category,
-        categoryTagId: null,
-        paymentMethodKey: "credito",
-        cardId: cardId != null && Number.isFinite(Number(cardId)) ? Number(cardId) : null,
-      },
-      valorInicial: Math.abs(Number(amount) || 0),
-    });
-    openTxModal({ [FC.MODAL]: FC_MODAL.NEW_REFUND, [FC.TX]: String(id) });
+  /** "Lançar estorno" das telas do cartão: o painel oficial de Nova transação, já como estorno ligado à compra. Recebe o que o `CardActionsHost` entrega: `{ card, transaction }`. */
+  const onRefundCardItem = (args) => {
+    const refund = refundOfPurchase(args);
+    if (!refund) return;
+    cardRefundRequested.current = true;
+    setModalPreConfig(refund.preConfig);
+    openTxModal({ [FC.MODAL]: FC_MODAL.NEW_REFUND, [FC.TX]: String(refund.id) });
   };
 
   /** O que toda tela de cartão recebe do `App`: a conta, o aviso de lista velha e os atalhos que abrem a Nova transação. */
   const cardScreenProps = {
     isMobile, dataMode, organizationId: account.organizationId, transactionsRefreshToken: transactionsListVersion,
-    onNewItem: onNewCardItem, onNewCardRefund, onRefund: onRefundCardItem, onTransactionsInvalidate: bumpTransactionsList,
+    onNewItem: onNewCardItem, onNewCardRefund, onRefund: onRefundCardItem, registerRefundListener, onTransactionsInvalidate: bumpTransactionsList,
     // Conciliar fatura reescreve os livros da organização: só o dono e o consultor dela operam (a API recusa os demais).
     onReconcileInvoice: canReconcile(account.role) ? (cardPublicId) => navigate({ to: cardInvoiceReconciliationPath(cardPublicId) }) : null,
   };
@@ -766,7 +763,7 @@ export default function App() {
           />
         ) : null}
       </div>
-      <NovaTransacaoModal key={scopeKey} open={txModalOpen} onClose={closeTxModal} onTransactionSaved={bumpTransactionsList} novaRecorrencia={novaRecorrenciaModal} preConfig={modalPreConfig} isMobile={isMobile} organizationId={account.organizationId} dataMode={dataMode} />
+      <NovaTransacaoModal key={scopeKey} open={txModalOpen} onClose={closeTxModal} onTransactionSaved={bumpTransactionsList} onRefundCreated={onRefundCreated} novaRecorrencia={novaRecorrenciaModal} preConfig={modalPreConfig} isMobile={isMobile} organizationId={account.organizationId} dataMode={dataMode} />
     </div>
     </div>
     </MobileChromeContext.Provider>

@@ -210,3 +210,54 @@ describe("PurchasePanel: ações da compra (JN.13–JN.16)", () => {
     expect(screen.getByRole("button", { name: "Salvar" })).toHaveStyle({ height: "48px" });
   });
 });
+
+describe("PurchasePanel: compra à vista (BUG-12)", () => {
+  const CASH = (info) => ({ id: 21, description: "Compra para mover", value: money(250), series_id: "ser-cash", date: "2026-11-12T12:00:00", tags: { categoria: [{ id: "cat-food", label: "Alimentação", name: "Alimentação" }] }, installment_info: info });
+  const ONE = [{ installment_number: 1, total_installments: 1, due_date: "2026-12-07", amount: money(250), purchase_date: "2026-11-12" }];
+  async function openCash(info, { isMobile = false } = {}) {
+    http = installHttp(routes());
+    const handlers = { onMove: vi.fn(), onRefund: vi.fn(), onDelete: vi.fn(), onSeeInstallments: vi.fn(), onClose: vi.fn() };
+    function CashHarness() {
+      const notices = useUndoNotice();
+      return <PurchasePanel card={CARD} transaction={CASH(info)} organizationId="o1" isMobile={isMobile} today="2026-11-27" notices={notices} reload={[]} {...handlers} />;
+    }
+    render(<CashHarness />);
+    await screen.findByRole("dialog", { name: "Compra para mover" });
+    return handlers;
+  }
+
+  it.each([["com 1/1", ONE], ["sem installment_info", null]])("%s: chama de compra à vista e não fala de parcelas", async (_name, info) => {
+    await openCash(info);
+    expect(screen.getByText("Compra à vista · Principal")).toBeInTheDocument();
+    expect(screen.getByText("R$ 250,00")).toBeInTheDocument();
+    expect(screen.queryByTestId("purchase-summary")).toBeNull();
+    expect(screen.queryByText("Parcelas")).toBeNull();
+    expect(screen.queryByText(/parcela/i)).toBeNull();
+    expect(screen.queryByRole("button", { name: /Ver as/ })).toBeNull();
+    expect(screen.getByText("Apaga a compra; dá para desfazer logo depois")).toBeInTheDocument();
+  });
+
+  it("Mover, Lançar estorno e Excluir seguem no painel e entregam a compra", async () => {
+    const { onMove, onRefund, onDelete } = await openCash(null);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: /Mover para outra fatura/ }));
+    await user.click(screen.getByRole("button", { name: /Lançar estorno/ }));
+    await user.click(screen.getByRole("button", { name: /Excluir a compra/ }));
+    for (const handler of [onMove, onRefund, onDelete]) expect(handler).toHaveBeenCalledWith(expect.objectContaining({ id: 21 }));
+  });
+
+  it("à vista sem series_id: não oferece Mover (a API devolveria 404); estorno e excluir ficam", async () => {
+    http = installHttp(routes());
+    render(<PurchasePanel card={CARD} transaction={{ ...CASH(null), series_id: null }} organizationId="o1" today="2026-11-27" notices={{ notify() {}, leave() {} }} reload={[]} onMove={vi.fn()} onRefund={vi.fn()} onDelete={vi.fn()} onSeeInstallments={vi.fn()} onClose={vi.fn()} />);
+    await screen.findByRole("dialog", { name: "Compra para mover" });
+    expect(screen.queryByRole("button", { name: /Mover para outra fatura/ })).toBeNull();
+    expect(screen.getByRole("button", { name: /Lançar estorno/ })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Excluir a compra/ })).toBeInTheDocument();
+  });
+
+  it("compra parcelada continua falando de parcelas (não regride)", async () => {
+    await open();
+    expect(screen.getByText("Compra parcelada · Principal")).toBeInTheDocument();
+    expect(screen.getByText("Apaga as 10 parcelas; dá para desfazer logo depois")).toBeInTheDocument();
+  });
+});

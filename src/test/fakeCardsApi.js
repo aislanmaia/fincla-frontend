@@ -135,6 +135,7 @@ export function installFakeCardsApi({ cards, invoices = {}, breakdownTotals = {}
             status: historyStatus[key(year, month)] ?? inv.status,
             items_count: inv.items_count,
             top_category: null,
+            paid_date: inv.paid_date ?? null,
           };
         });
       return done(200, {

@@ -73,7 +73,8 @@ export function UndoToast({ toast, onUndo, onVer, onDismiss, ttlMs = DEFAULT_TTL
               // Acima da barra inferior do mobile, e longe do polegar em repouso.
               bottom: "max(20px, env(safe-area-inset-bottom, 0px) + 20px)",
             }),
-        zIndex: 60,
+        // Cartões: o aviso com Desfazer fica ACIMA do véu das gavetas e folhas (z 60), senão o clique não chega a ele.
+        zIndex: cards ? 70 : 60,
         ...(cards ? { animation: "none" } : null),
         display: "flex",
         alignItems: "center",

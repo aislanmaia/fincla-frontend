@@ -34,7 +34,8 @@ describe("situação derivada (o backend grava status 'open' até pagar)", () =>
     expect(real({ status: "paid", paid_date: "2026-11-07" }).status).toBe("paid");
     expect(real({ status: "open", is_overdue: true, closing_date: "2026-11-10", due_date: "2026-11-17" })).toMatchObject({ status: "closed", isOverdue: true });
     expect(real({ status: "open", closing_date: "2026-11-10" })).toMatchObject({ status: "closed", isOverdue: false });
-    expect(real({ status: "open", closing_date: "2026-11-27" }).status).toBe("open");
+    expect(real({ status: "open", closing_date: "2026-11-27" }).status).toBe("closed"); // hoje = dia do fechamento: já fechou (backend: closing_date <= hoje)
+    expect(real({ status: "open", closing_date: "2026-11-28" }).status).toBe("open");
     expect(real({ status: "open", closing_date: "2026-11-30" }).status).toBe("open");
   });
   it("closing date after today stays open; without today the wire status is kept", () => {
@@ -74,7 +75,8 @@ describe("N16 situação", () => {
     expect(invoiceSituation(toInvoice(raw({ status: "open", closing_date: "2026-11-10", due_date: "2026-11-28" }), "BRL"), TODAY).label).toBe("Fechada · vence em 1 dia");
     expect(invoiceSituation(toInvoice(raw({ status: "open", closing_date: "2026-11-10", due_date: "2026-11-27" }), "BRL"), TODAY).label).toBe("Fechada · vence hoje");
     expect(invoiceSituation(toInvoice(raw({ closing_date: "2026-11-28" }), "BRL"), TODAY).label).toBe("Aberta · fecha em 1 dia");
-    expect(invoiceSituation(toInvoice(raw({ closing_date: "2026-11-27" }), "BRL"), TODAY).label).toBe("Aberta · fecha hoje");
+    // hoje = dia do fechamento: já fechou (a compra de hoje vai para a seguinte), como no backend
+    expect(invoiceSituation(toInvoice(raw({ closing_date: "2026-11-27" }), "BRL"), TODAY).label).toBe("Fechada · vence em 10 dias");
   });
   it("overdue days come from the BE, not from the dates", () => {
     expect(invoiceSituation(toInvoice(raw({ status: "open", closing_date: "2026-11-10", is_overdue: true, days_overdue: 4, due_date: "2026-11-17" }), "BRL"), TODAY).label).toBe("Vencida há 4 dias");
@@ -101,6 +103,8 @@ describe("N17/N18 barra e ciclo", () => {
   });
   it("day is clamped to the cycle", () => {
     expect(cycleBar(principalNov, pace, "2026-10-30").percent).toBe(3);
+    // o ciclo da API termina um dia ANTES do fechamento: a barra diz "fecha {closing_date}", como os marcos do cartão
+    expect(cycleBar(principalNov, { cycleStart: "2026-10-30", cycleEnd: "2026-11-29" }, TODAY).labels[2]).toBe("fecha 30/11");
     expect(cycleBar(principalNov, pace, "2026-12-05").percent).toBe(100);
   });
   it("closed/overdue: ciclo encerrado, vence/venceu", () => {
@@ -121,6 +125,14 @@ describe("N17/N18 barra e ciclo", () => {
   it("N18 text", () => {
     expect(cycleText("2026-10-31", "2026-11-30")).toBe("31/10 a 30/11");
     expect(cycleText(null, "2026-11-30")).toBeNull();
+  });
+});
+
+describe("paga sem a data de pagamento: nunca 'Paga em —'", () => {
+  const paidNoDate = toInvoice(raw({ month: 10, status: "paid", closing_date: "2026-10-30", due_date: "2026-11-07", paid_date: null, total_amount: "1164.30" }), "BRL");
+  it("a linha do ciclo e a dica do 'Marcar como paga' dizem só 'Paga'", () => {
+    expect(cycleBar(paidNoDate, null, TODAY)).toEqual({ paidLine: "Paga · R$ 1.164,30" });
+    expect(markPaidAvailability(paidNoDate, {})).toEqual({ available: false, hint: "Paga" });
   });
 });
 
@@ -339,5 +351,19 @@ describe("invoiceActions: last_reconciliation ausente (undefined) = desconhecido
     const a = absent("fechada", "owner", { lastReconciliation: null });
     expect(a.notice).toBe(true);
     expect(a.conferir.kind).toBe("button");
+  });
+});
+
+describe("vencida sem days_overdue (fatura avulsa e histórico não trazem)", () => {
+  const noDays = (o) => { const r = raw({ status: "open", is_overdue: true, closing_date: "2026-11-10", due_date: "2026-11-17" }); delete r.days_overdue; return { ...r, ...o }; };
+  it("conta do vencimento até o hoje local; o valor do BE, quando vem, manda", () => {
+    expect(toInvoice(noDays({}), "BRL").daysOverdue).toBe(10);
+    expect(invoiceSituation(toInvoice(noDays({}), "BRL"), TODAY).label).toBe("Vencida há 10 dias");
+    expect(toInvoice(noDays({ days_overdue: 7 }), "BRL").daysOverdue).toBe(7);
+  });
+  it("sem 'hoje' ou sem vencimento não inventa número; paga nunca fica vencida", () => {
+    expect(realToInvoice(noDays({}), "BRL").daysOverdue).toBeNull();
+    expect(toInvoice(noDays({ due_date: null }), "BRL").daysOverdue).toBeNull();
+    expect(toInvoice(noDays({ status: "paid" }), "BRL").daysOverdue).toBeNull();
   });
 });

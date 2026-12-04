@@ -9,11 +9,11 @@ import { toInvoice } from "../cards/model/invoiceStatus.js";
 import { committedInstallments, focusInvoice, laterInvoices, nextDueParts, payBar, payableUntil } from "../cards/model/payable.js";
 import { walletOrder } from "../cards/model/wallet.js";
 
-/** Fatura aberta de hoje (fatura = mês do fechamento): até o dia de fechamento é a do mês, depois é a do seguinte. Sem dia de fechamento, a do mês. */
+/** Fatura aberta de hoje (fatura = mês do fechamento): antes do dia de fechamento é a do mês; NO dia e depois é a do seguinte (a compra do dia do fechamento já vai para a seguinte). Sem dia de fechamento, a do mês. */
 function openInvoiceRef(card, today) {
   const [year, month, day] = today.split("-").map(Number);
   const closing = Number(card.closing_day);
-  return Number.isFinite(closing) && closing > 0 && day > closing ? addMonths({ year, month }, 1) : { year, month };
+  return Number.isFinite(closing) && closing > 0 && day >= closing ? addMonths({ year, month }, 1) : { year, month };
 }
 
 const same = (a, b) => a.year === b.year && a.month === b.month;

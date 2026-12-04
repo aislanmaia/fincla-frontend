@@ -1,21 +1,52 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { SpendingPace, paceSummary } from "../SpendingPace.jsx";
+import { SpendingPace, paceSummary, alignPace } from "../SpendingPace.jsx";
 
 const m = (v) => ({ amount: v.toFixed(2), currency: "BRL" });
 const pt = (day, date, v) => ({ day, date, cumulative: v });
 const pace = (over = {}) => ({
   cycle_start: "2026-10-31", cycle_end: "2026-11-30",
-  current: [pt(1, "2026-10-31", 764.07), pt(10, "2026-11-09", 995.16), pt(28, "2026-11-27", 1638.25)],
-  previous: { cycle_start: "2026-10-01", cycle_end: "2026-10-30", points: [pt(1, "2026-10-01", 764.07), pt(28, "2026-10-28", 1164.3)] },
+  // As the API sends an OPEN invoice: installments are dated at the payment day (after today), so the series leaves them out (874,18 + 764,07 = 1.638,25).
+  current: [pt(1, "2026-10-31", 0), pt(10, "2026-11-09", 231.09), pt(28, "2026-11-27", 874.18)],
+  previous: { cycle_start: "2026-10-01", cycle_end: "2026-10-30", points: [pt(1, "2026-10-01", 0), pt(28, "2026-10-28", 400.23), pt(30, "2026-10-30", 1164.3)] },
   ...over,
 });
 const text = (el) => el.textContent.replace(/ /g, " ");
 
+describe("alignPace (FA.19, BUG-04): as duas linhas na mesma base", () => {
+  const sums = (list) => list.map((x) => Number(x.cumulative));
+  const opts = { installmentsCents: 76407, previousInstallmentsCents: 76407, closed: false };
+  it("aberta: a atual soma as parcelas em todos os pontos; a anterior em todos menos o último (que já as tem)", () => {
+    const { pace: p, shifted } = alignPace(pace(), opts);
+    expect(shifted).toBe(true);
+    expect(sums(p.current)).toEqual([764.07, 995.16, 1638.25]);
+    expect(sums(p.previous.points)).toEqual([764.07, 1164.3, 1164.3]);
+  });
+  it("o número sai das séries alinhadas e dá +R$ 473,95 (nos dados do QA: atual 874,18 + 764,07; anterior 400,23 no dia 28 e 1.164,30 no fim)", () => {
+    expect(paceSummary({ pace: alignPace(pace(), opts).pace, today: "2026-11-27", closed: false })).toEqual({ day: 28, nowCents: 163825, prevCents: 116430, deltaCents: 47395 });
+  });
+  it("parcelas da anterior desconhecidas: NENHUMA das duas desloca (cru e coerente), e a diferença é a crua", () => {
+    const { pace: p, shifted } = alignPace(pace(), { ...opts, previousInstallmentsCents: null });
+    expect(shifted).toBe(false);
+    expect(sums(p.current)).toEqual([0, 231.09, 874.18]);
+    expect(sums(p.previous.points)).toEqual([0, 400.23, 1164.3]);
+    expect(paceSummary({ pace: p, today: "2026-11-27", closed: false }).deltaCents).toBe(87418 - 40023);
+  });
+  it("fechada, sem parcelas ou ciclo inteiro: cru", () => {
+    expect(alignPace(pace(), { ...opts, closed: true }).shifted).toBe(false);
+    expect(alignPace(pace(), { ...opts, installmentsCents: null }).shifted).toBe(false);
+    expect(alignPace(pace({ current: [pt(1, "2026-10-31", 0), pt(31, "2026-11-30", 1638.25)] }), opts).shifted).toBe(false);
+  });
+  it("sem ciclo anterior: só a atual desloca", () => {
+    const { pace: p } = alignPace(pace({ previous: null }), opts);
+    expect(sums(p.current)).toEqual([764.07, 995.16, 1638.25]);
+  });
+});
+
 describe("paceSummary (FA.20): o mesmo ponto do ciclo anterior", () => {
   it("aberta: usa o dia de hoje no ciclo (28) e a diferença em centavos (+R$ 473,95)", () => {
-    expect(paceSummary({ pace: pace(), today: "2026-11-27", closed: false })).toEqual({ day: 28, nowCents: 163825, prevCents: 116430, deltaCents: 47395 });
+    expect(paceSummary({ pace: pace(), today: "2026-11-27", closed: false })).toEqual({ day: 28, nowCents: 87418, prevCents: 40023, deltaCents: 47395 });
   });
   it("fechada: usa o último dia do ciclo, não o de hoje", () => {
     expect(paceSummary({ pace: pace(), today: "2026-12-20", closed: true }).day).toBe(28);
@@ -30,7 +61,7 @@ describe("paceSummary (FA.20): o mesmo ponto do ciclo anterior", () => {
 
 describe("SpendingPace (FA.19–FA.25)", () => {
   afterEach(cleanup);
-  const props = { pace: pace(), today: "2026-11-27", year: 2026, month: 11, currency: "BRL", color: "#7C3AED", installmentsCents: 76407, averageCents: 132585 };
+  const props = { pace: pace(), today: "2026-11-27", year: 2026, month: 11, currency: "BRL", color: "#7C3AED", installmentsCents: 76407, previousInstallmentsCents: 76407, averageCents: 132585 };
 
   it("escreve a frase, o apoio, a legenda e o rodapé do gabarito", () => {
     render(<SpendingPace {...props} />);
@@ -70,5 +101,53 @@ describe("SpendingPace (FA.19–FA.25)", () => {
   it("ciclo ainda sem pontos diz 'O ciclo ainda não começou.'", () => {
     render(<SpendingPace {...props} pace={pace({ current: [], previous: null })} />);
     expect(screen.getByText("O ciclo ainda não começou.")).toBeTruthy();
+  });
+});
+
+describe("SpendingPace: o desenho não contradiz o número", () => {
+  afterEach(cleanup);
+  const num = (str) => str.match(/-?\d+(\.\d+)?/g).map(Number);
+  it("a distância vertical entre as linhas hoje (dia 28) corresponde ao '+R$ 473,95' escrito", () => {
+    const { container } = render(<SpendingPace pace={pace()} today="2026-11-27" year={2026} month={11} currency="BRL" color="#7C3AED" installmentsCents={76407} previousInstallmentsCents={76407} />);
+    const paths = [...container.querySelectorAll("path")];
+    const prevD = paths.find((p) => p.getAttribute("stroke") === "#CBD5E1" || p.getAttribute("stroke-width") === "2").getAttribute("d");
+    const cy = Number(container.querySelector("circle").getAttribute("cy"));
+    const vs = [...prevD.matchAll(/V(-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
+    const prevY = vs[0]; // dia 28 (2º ponto da anterior; o 1º é o "M")
+    const scale = (240 - 16 - 28) / 1638.25; // viewBox px por real; o máximo é a atual alinhada
+    expect(text(container)).toContain("R$ 473,95 a mais");
+    expect((prevY - cy) / scale).toBeCloseTo(473.95, 1);
+  });
+});
+
+describe("SpendingPace: eixo X sem sobreposição (BUG-05)", () => {
+  afterEach(cleanup);
+  // Ciclo real do Principal: 06/11–05/12, 30 dias; hoje 03/12 = dia 28.
+  const cycle = { cycle_start: "2026-11-06", cycle_end: "2026-12-05", current: [pt(1, "2026-11-06", 0), pt(28, "2026-12-03", 874.18)],
+    previous: { cycle_start: "2026-10-06", cycle_end: "2026-11-05", points: [pt(1, "2026-10-06", 0), pt(30, "2026-11-04", 1164.3)] } };
+  const base = { pace: cycle, year: 2026, month: 12, currency: "BRL", color: "#7C3AED", installmentsCents: null, averageCents: null };
+  const axis = () => ({ today: screen.getByTestId("pace-today"), end: screen.queryByTestId("pace-end") });
+
+  it("hoje a 2 dias do fim: 'hoje · 03/12' acaba no ponto (text-anchor end) e a data do fim continua lá", () => {
+    render(<SpendingPace {...base} today="2026-12-03" />);
+    const { today, end } = axis();
+    expect(today.textContent).toBe("hoje · 03/12");
+    expect(today.getAttribute("text-anchor")).toBe("end");
+    expect(end?.textContent).toBe("05/12");
+  });
+  it("hoje no meio do ciclo: centrado, como no gabarito", () => {
+    render(<SpendingPace {...base} pace={{ ...cycle, current: [pt(1, "2026-11-06", 0), pt(15, "2026-11-20", 400)] }} today="2026-11-20" />);
+    expect(axis().today.getAttribute("text-anchor")).toBe("middle");
+  });
+  it("hoje no último dia do ciclo: a data do fim sai (é a mesma de hoje) e nada se sobrepõe", () => {
+    render(<SpendingPace {...base} pace={{ ...cycle, current: [pt(1, "2026-11-06", 0), pt(30, "2026-12-05", 900)] }} today="2026-12-05" />);
+    const { today, end } = axis();
+    expect(today.textContent).toContain("hoje");
+    expect(end).toBeNull();
+  });
+  it("fatura fechada: sem 'hoje', com início e fim", () => {
+    render(<SpendingPace {...base} closed today="2026-12-20" />);
+    expect(screen.queryByTestId("pace-today")).toBeNull();
+    expect(screen.getByTestId("pace-end").textContent).toBe("05/12");
   });
 });

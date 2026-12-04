@@ -161,7 +161,7 @@ function CardExport({ card, params, onClose }) {
  * (`navigate({ to, search? })`). Carrega cartões (com os arquivados) e o histórico de faturas UMA vez para as três abas, monta o
  * `CardActionsHost` e o registro do "⋯" (`CardTabMenuContext`). Troca de aba só troca o filho: a moldura continua montada.
  */
-export function CardDetailFrame({ organizationId, transactionsRefreshToken, onTransactionsInvalidate, onReconcileInvoice, onNewCardRefund, onRefund, ...props }) {
+export function CardDetailFrame({ organizationId, transactionsRefreshToken, onTransactionsInvalidate, onReconcileInvoice, onNewCardRefund, onRefund, registerRefundListener, ...props }) {
   const { navigate, cardPublicId } = props;
   // "Ver as N parcelas" (N34): o Extrato com a busca pela descrição da compra, em todas as faturas.
   const openInstallments = useCallback(({ transaction }) => navigate({ to: cardTabPath(cardPublicId, "ledger"), search: { fc_q: transaction.description } }), [navigate, cardPublicId]);
@@ -178,7 +178,7 @@ export function CardDetailFrame({ organizationId, transactionsRefreshToken, onTr
   // Excluir/restaurar com a lixeira (BE-13): o hook real, montado uma vez para a moldura (painel da compra e lote do Extrato).
   const trash = useDeleteTransactions({ organizationId, reload });
   return (
-    <CardActionsHost organizationId={organizationId} isMobile={props.isMobile} canReconcile={Boolean(onReconcileInvoice)} reload={reload} onNewRefund={onRefund} onOpenInstallments={openInstallments}
+    <CardActionsHost organizationId={organizationId} isMobile={props.isMobile} canReconcile={Boolean(onReconcileInvoice)} reload={reload} onNewRefund={onRefund} registerRefundListener={registerRefundListener} onOpenInstallments={openInstallments}
       deleteTransactions={trash.deleteTransactions} restore={trash.restore} today={today}
       routeKey={`${cardPublicId}|${props.tab}|${props.year ?? ""}|${props.month ?? ""}`}>
       <FrameBody {...props} organizationId={organizationId} today={today} cards={cards} history={history} registerReload={registerReload} onTabReload={onTabReload}

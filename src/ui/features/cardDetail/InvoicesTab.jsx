@@ -22,9 +22,10 @@ import { useExportSummary } from "../export/useExportSummary.js";
 import { requestKey, useKeyedResource } from "../cards/model/hooks/requestKey.js";
 import { useCardInvoice } from "../cards/model/hooks/useCardInvoice.js";
 import { useFutureCommitments } from "../cards/model/hooks/useFutureCommitments.js";
+import { useInvoiceHistory } from "../cards/model/hooks/useInvoiceHistory.js";
 import { useInvoicePayment } from "../cards/model/hooks/useInvoicePayment.js";
 import { invoiceDates } from "../cards/model/cardLabels.js";
-import { addDays, addMonths, compareInvoice, fmtCents, monthName, plural, toCents } from "../cards/model/format.js";
+import { addDays, addMonths, compareInvoice, ddmm, fmtCents, monthName, plural, toCents } from "../cards/model/format.js";
 import { toInvoice } from "../cards/model/invoiceStatus.js";
 import { categoryList } from "../cards/model/invoiceMetrics.js";
 import { futureInstallmentsCents } from "../cards/model/limit.js";
@@ -43,14 +44,18 @@ import { TrendRow, trendRows } from "./TrendRow.jsx";
 const cardStyle = { background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.card, padding: CARD_PAD.desktop, display: "flex", flexDirection: "column", gap: SPACE[10], boxSizing: "border-box", minWidth: 0 };
 const row = (flex) => ({ display: "flex", flexWrap: "wrap", gap: SPACE[16], alignItems: "stretch", ...(flex ? null : null) });
 const grow = (basis, factor = 1) => ({ flex: `${factor} 1 ${basis}px`, minWidth: 0 });
+const NO_ROWS = [];
 const linkBtn = { ...TYPE.link, color: T.blue, background: "none", border: "none", padding: 0, cursor: "pointer", textAlign: "left" };
 
-/** O ciclo da fatura quando o servidor não mandou `spending_pace`: do dia seguinte ao fechamento anterior até o fechamento. */
+/**
+ * O ciclo da fatura quando o servidor não mandou `spending_pace`: do dia do fechamento anterior até o dia ANTES deste fechamento
+ * (a compra feita no dia do fechamento vai para a fatura seguinte; é o ciclo que a API desenha).
+ */
 export function cycleOf(card, { year, month }) {
   const { closingDate } = invoiceDates(card, { year, month });
   const prev = addMonths({ year, month }, -1);
   const { closingDate: prevClosing } = invoiceDates(card, prev);
-  return closingDate && prevClosing ? { start: addDays(prevClosing, 1), end: closingDate } : null;
+  return closingDate && prevClosing ? { start: prevClosing, end: addDays(closingDate, -1) } : null;
 }
 
 /** FA.40: orçamentos só das categorias DESTA fatura que têm orçamento mensal ativo. */
@@ -104,7 +109,7 @@ function WeeksBlock({ resource, model, color, onPick, installmentsText }) {
   const defaultKey = model.weeks.find((w) => w.cents === max && max > 0)?.weekStart ?? null;
   const bars = model.weeks.map((w) => ({
     key: w.weekStart, label: w.inProgress ? `${w.rangeLabel} em curso` : w.rangeLabel, valueText: w.valueText, heightPct: w.heightPct, color: w.inProgress ? colorTone(color, "light") : color ?? T.categoryNeutral,
-    selected: (hot ?? defaultKey) === w.weekStart, inProgress: w.inProgress, ariaLabel: `Semana ${w.rangeLabel}: ${w.valueText}`, week: { from: w.start, to: w.end }, rangeLabel: w.rangeLabel,
+    shortLabel: w.inProgress ? "em curso" : ddmm(w.start), selected: (hot ?? defaultKey) === w.weekStart, inProgress: w.inProgress, ariaLabel: `Semana ${w.rangeLabel}${w.inProgress ? ", em curso" : ""}: ${w.valueText}`, week: { from: w.start, to: w.end }, rangeLabel: w.rangeLabel,
   }));
   return (
     <Block testId="weeks-block">
@@ -131,6 +136,10 @@ export function InvoicesTab({
   const detail = useCardInvoice({ organizationId, card, year, month, includeMetrics: true, includeChanges: true, today, enabled: kind === "real" && history.status === "ready" && (Boolean(real) || futureSettled) });
   const invoice = kind === "real" ? detail.invoice : null;
   const raw = detail.raw;
+  // As parcelas da fatura ANTERIOR (alinham a "Velocidade de gasto") vêm de um pedido À PARTE e mínimo (2 meses, só quando a fatura está aberta):
+  // se ele falhar ou não vier, as séries ficam cruas e a aba aparece igual. Nunca derruba a aba.
+  const paceHistory = useInvoiceHistory({ organizationId, card, months: 2, includeCommitments: true, withCurrent: false, today, enabled: kind === "real" && invoice?.status === "open" });
+  const paceRows = paceHistory.status === "ready" ? paceHistory.rows : NO_ROWS;
   const invoiceId = raw?.invoice_id ?? real?.invoiceId ?? null;
   const currency = card.currency;
 
@@ -149,13 +158,13 @@ export function InvoicesTab({
   const [evoHot, setEvoHot] = useState(null);
   const payment = useInvoicePayment({ organizationId, card, notices: actions.notices, reload: actions.reload });
 
-  useEffect(() => registerReload(() => { detail.reload(); future.reload(); week.reload(); budgets.reload(); }), [registerReload, detail.reload, future.reload, week.reload, budgets.reload]);
+  useEffect(() => registerReload(() => { detail.reload(); future.reload(); week.reload(); budgets.reload(); paceHistory.reload(); }), [registerReload, detail.reload, future.reload, week.reload, budgets.reload, paceHistory.reload]);
 
   const goInvoice = useCallback((target) => navigate({ to: invoiceDashboardPath(cardPublicId, target.year, target.month) }), [navigate, cardPublicId]);
   const ledger = useCallback((extra = {}) => navigate(cardLedgerLink(cardPublicId, { invoice: selected, ...extra })), [navigate, cardPublicId, selected]);
 
   // ---- Linha das faturas
-  const strip = useMemo(() => stripTiles({ invoices: history.invoices, byInvoice: future.status === "ready" ? future.byInvoice : null, today, selected }), [history.invoices, future.status, future.byInvoice, today, selected]);
+  const strip = useMemo(() => stripTiles({ invoices: history.invoices, byInvoice: future.status === "ready" ? future.byInvoice : null, today, selected, card }), [history.invoices, future.status, future.byInvoice, today, selected, card]);
   const open = history.invoices.find((i) => i.status === "open") ?? null;
   const overdue = history.invoices.filter((i) => i.status === "closed" && i.isOverdue).map((i) => i.totalCents);
   const oldestClosed = [...history.invoices].filter((i) => i.status === "closed").sort(compareInvoice)[0] ?? null;
@@ -207,6 +216,8 @@ export function InvoicesTab({
   }));
   const budgetList = budgets.status === "ready" ? budgetRows({ budgets: budgets.data?.budgets, breakdown: raw?.category_breakdown, currency }) : null;
   const cs = raw?.commitments_summary ?? null;
+  const prevRow = paceRows.find((r) => r.year === prevMonth.year && r.month === prevMonth.month);
+  const prevInstallments = prevRow ? toCents(prevRow.installments_amount) : null; // BE: parcelas que caem na fatura anterior (include_commitments)
   const exportParams = sheet === "export" && invoiceId != null ? { organization_id: organizationId, credit_card_id: card.id, invoice_id: [invoiceId] } : null;
   const exportSummary = useExportSummary(exportParams);
 
@@ -229,7 +240,7 @@ export function InvoicesTab({
   const evoNote = isMobile ? "Toque numa barra para abrir aquela fatura." : "Atual em tom escuro, prevista em tom claro, sem listras. Clicar numa barra abre aquela fatura aqui na aba Faturas.";
   const paceEl = (<Block testId="pace-block" style={grow(480, 2)}>
               <SpendingPace compact={isMobile} pace={pace} today={today} closed={invoice?.status !== "open"} year={year} month={month} currency={currency} color={card.color}
-                installmentsCents={cs ? toCents(cs.installments_total) : null} averageCents={toCents(raw?.six_month_average)} />
+                installmentsCents={cs ? toCents(cs.installments_total) : null} previousInstallmentsCents={prevInstallments} averageCents={toCents(raw?.six_month_average)} />
             </Block>);
   const catEl = (<Block style={grow(320)}>
               <CategoryBreakdown compact={isMobile} breakdown={raw?.category_breakdown} currency={currency} onOpen={(c) => ledger({ categoryId: c.id })} />
@@ -299,8 +310,8 @@ export function InvoicesTab({
           </Block>);
 
   const themes = useMemo(() => (isMobile && showBlocks ? summaryThemes({
-    raw, invoices: history.invoices, selected, prevName, limit, budgetCount: budgetList == null ? null : budgetList.length, today, closed: invoice.status !== "open", currency, color: card.color,
-  }) : []), [isMobile, showBlocks, raw, history.invoices, selected, prevName, limit, budgetList, today, invoice, currency, card.color]);
+    raw, history: paceRows, invoices: history.invoices, selected, prevName, limit, budgetCount: budgetList == null ? null : budgetList.length, today, closed: invoice.status !== "open", currency, color: card.color,
+  }) : []), [isMobile, showBlocks, raw, paceRows, history.invoices, selected, prevName, limit, budgetList, today, invoice, currency, card.color]);
   const themeSubtitle = invoice ? `Fatura de ${thisName} · ${fmtCents(invoice.totalCents, currency)}` : "";
   const panelFacts0 = showBlocks ? panelFacts({ card, invoice, raw, today }) : null;
   // Uma camada de foco só: o diálogo aberto a partir da folha (Editar limite, Marcar como paga) fecha a folha antes.

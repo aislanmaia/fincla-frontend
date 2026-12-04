@@ -16,7 +16,9 @@ export function useRecurringCharges({ organizationId, card, locale = "pt-BR", en
     if (resource.status !== "ready") return null;
     const d = resource.data;
     const items = d?.items ?? [];
-    const alerts = d?.alerts ?? [];
+    // The API sends `item: null` on every alert but "stopped" (the item left `items`): the item is `items[item_key]`.
+    const byKey = new Map(items.map((i) => [i.key, i]));
+    const alerts = (d?.alerts ?? []).map((a) => (a.item ? a : { ...a, item: byKey.get(a.item_key) ?? null }));
     return { items, alerts, totals: d ? { monthly: d.monthly_total, yearly: d.yearly_total, lowUsageYearly: d.low_usage_yearly } : null, otherAccountsCount: d?.other_accounts_count ?? 0, isEmpty: items.length === 0 && alerts.length === 0 };
   }, [resource.status, resource.data]);
   return { ...resource, ...(view ?? { items: [], alerts: [], totals: null, otherAccountsCount: 0, isEmpty: false }) };
