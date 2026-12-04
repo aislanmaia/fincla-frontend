@@ -375,38 +375,27 @@ describe("MoveInstallmentDialog: compra à vista (BUG-12)", () => {
   });
 });
 
-describe("MoveInstallmentDialog: data de pagamento na forma real da API (BUG-07)", () => {
-  // O histórico real NÃO traz `paid_date`; só a fatura avulsa (`invoices/{ano}/{mês}`) traz.
-  const PAID = { 10: "2026-11-07", 9: "2026-10-07", 8: "2026-09-07" };
-  function realShape(over = {}) {
-    const s = server();
-    const inner = s.routes.find((r) => /history/.test(String(r.match)));
-    const history = { match: /\/invoices\/history$/, reply: async (call) => { const out = await inner.reply(call); return ok({ ...out.data, monthly_data: out.data.monthly_data.map(({ paid_date, ...rest }) => rest) }); } };
-    const detail = { method: "GET", match: /\/invoices\/2026\/(\d+)$/, reply: (call) => { const month = Number(call.path.split("/").pop()); return over[month] ?? ok({ month: `2026-${month}`, status: "paid", paid_date: PAID[month] ?? null, total_amount: money(1) }); } };
-    return { ...s, routes: [history, detail, ...s.routes] };
-  }
+describe("MoveInstallmentDialog: data de pagamento vinda do histórico (BUG-07)", () => {
+  // O histórico traz `paid_date` (ISO ou null); nenhuma fatura avulsa é lida para isso.
+  const noDates = (srv) => { const inner = srv.routes.find((r) => /history/.test(String(r.match))); return { ...srv, routes: [{ match: /\/invoices\/history$/, reply: async (call) => { const out = await inner.reply(call); return ok({ ...out.data, monthly_data: out.data.monthly_data.map((r) => ({ ...r, paid_date: null })) }); } }, ...srv.routes] }; };
+  const singleInvoiceGets = () => http.calls.filter((c) => c.method === "GET" && /\/invoices\/\d+\/\d+$/.test(c.path));
 
-  it("o destino pago mostra 'paga em dd/mm' (lida da fatura avulsa), nunca 'paga em —'", async () => {
-    await open({ srv: realShape() });
-    const select = screen.getByRole("combobox", { name: "Para a fatura" });
-    await waitFor(() => expect(within(select).getByRole("option", { name: "Outubro · paga em 07/11" })).toBeInTheDocument());
-    expect([...select.querySelectorAll("option")].map((o) => o.textContent).filter((t) => /paga/.test(t))).toEqual(["Outubro · paga em 07/11"]);
-    expect(screen.queryByText(/paga em —/)).toBeNull();
-  });
-
-  it("o efeito no saldo diz 'desde 07/11' quando se sabe a data", async () => {
+  it("o destino pago mostra 'paga em dd/mm' e o efeito no saldo 'desde dd/mm'; nenhum GET de fatura avulsa", async () => {
     const row = { ...ROW, invoice: { year: 2026, month: 10 }, installment_info: [{ ...ROW.installment_info[0], installment_number: 2 }] };
-    await open({ srv: realShape(), rows: [row] });
+    await open({ rows: [row] });
+    expect(within(screen.getByRole("combobox", { name: "Para a fatura" })).getByRole("option", { name: "Outubro · paga em 07/11" })).toBeInTheDocument();
     await pick("2026-11");
     expect(await screen.findByText(/O saldo da conta .*muda \+R\$ 489,90 desde 07\/11\./)).toBeInTheDocument();
+    expect(singleInvoiceGets()).toEqual([]);
   });
 
-  it("fatura avulsa que falha: sem data, sem '—' e sem 'desde'; o resto da janela segue", async () => {
+  it("paid_date null: 'paga' sem data, sem '—' e sem 'desde'", async () => {
     const row = { ...ROW, invoice: { year: 2026, month: 10 }, installment_info: [{ ...ROW.installment_info[0], installment_number: 2 }] };
-    await open({ srv: realShape({ 10: fail(500) }), rows: [row] });
+    await open({ srv: noDates(server()), rows: [row] });
+    expect(screen.getByRole("option", { name: "Outubro · paga" })).toBeInTheDocument();
     await pick("2026-11");
     expect(await screen.findByText(/O saldo da conta .*muda \+R\$ 489,90\./)).toBeInTheDocument();
-    expect(screen.queryByText(/desde/)).toBeNull();
-    expect(screen.getByRole("option", { name: "Outubro · paga" })).toBeInTheDocument();
+    expect(screen.queryByText(/desde|—/)).toBeNull();
+    expect(singleInvoiceGets()).toEqual([]);
   });
 });
