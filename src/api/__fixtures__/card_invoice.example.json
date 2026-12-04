@@ -229,6 +229,7 @@
       }
     },
     "reconciled": true,
-    "paid_account_id": null
+    "paid_account_id": null,
+    "paid_date": null
   }
 }
