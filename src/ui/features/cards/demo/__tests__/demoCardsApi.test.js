@@ -9,6 +9,7 @@ import cardFixture from "../../../../../api/__fixtures__/credit_card.example.jso
 import invoiceFixture from "../../../../../api/__fixtures__/card_invoice.example.json";
 import futureFixture from "../../../../../api/__fixtures__/card_future_commitments.example.json";
 import recurringFixture from "../../../../../api/__fixtures__/recurring_charges.example.json";
+import { installmentLabel } from "../../model/installments.js";
 import { DEMO_ORGANIZATION_ID, installDemoCardsApi, resetDemoCardsApi } from "../demoCardsApi.js";
 
 const NOW = new Date(2026, 11, 3, 12, 0, 0); // 03/12/2026, data LOCAL
@@ -147,5 +148,29 @@ describe("demoCardsApi: respostas de exemplo no formato da API", () => {
     demo = installDemoCardsApi({ scenario: "empty" });
     expect(await wire("/credit-cards")).toEqual([]);
     await expect(apiClient.post("/credit-cards", { organization_id: DEMO_ORGANIZATION_ID })).rejects.toMatchObject({ response: { status: 403 } });
+  });
+});
+
+describe("demoCardsApi: purchases_only (D1) como no contrato do BE", () => {
+  it("08/12: o Curso de inglês é a compra mais recente do Viagens e aparece UMA vez, como 1/6, não como 6/6, 5/6…", async () => {
+    vi.setSystemTime(new Date(2026, 11, 8, 12, 0, 0));
+    resetDemoCardsApi();
+    demo.uninstall();
+    demo = installDemoCardsApi({ scenario: "demo" });
+    const cards = await wire("/credit-cards");
+    const viagens = cards.find((c) => c.description === "Viagens");
+    const all = await wire("/transactions", { credit_card_id: viagens.id, limit: 100, sort_by: "date", sort_order: "desc" });
+    const mine = await wire("/transactions", { credit_card_id: viagens.id, limit: 4, sort_by: "date", sort_order: "desc", purchases_only: true });
+    const curso = mine.data.filter((r) => r.description === "Curso de inglês");
+    expect(curso).toHaveLength(1);
+    expect(mine.data[0].description).toBe("Curso de inglês");
+    expect(curso[0].installment_info[0]).toMatchObject({ installment_number: 1, total_installments: 6 });
+    expect(installmentLabel(1, 6)).toBe("1/6 · faltam 5");
+    // ordem pela data da compra e total em compras (não em parcelas)
+    const days = mine.data.map((r) => r.installment_info?.[0]?.purchase_date ?? r.date.slice(0, 10));
+    expect(days).toEqual([...days].sort().reverse());
+    expect(all.pagination.total).toBeGreaterThan(mine.pagination.total);
+    const everything = await wire("/transactions", { credit_card_id: viagens.id, limit: 100, purchases_only: true });
+    expect(everything.pagination.total).toBe(all.data.filter((r) => !r.installment_info || r.installment_info[0].installment_number === 1).length);
   });
 });

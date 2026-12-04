@@ -464,7 +464,10 @@ function scopedRows(params, today) {
 }
 
 function listWire(params, today) {
-  const rows = scopedRows(params, today).sort((a, b) => (a.r.date < b.r.date ? 1 : a.r.date > b.r.date ? -1 : b.r.id - a.r.id));
+  // `purchases_only` (contrato do BE): uma linha por COMPRA (a parcelada só como a 1ª parcela), pela data da compra; `total` conta compras.
+  const purchasesOnly = params.purchases_only === true || params.purchases_only === "true";
+  const rows = scopedRows(params, today).filter(({ r }) => !purchasesOnly || r.total <= 1 || r.number === 1)
+    .sort((a, b) => { const x = purchasesOnly ? a.r.purchase : a.r.date; const y = purchasesOnly ? b.r.purchase : b.r.date; return x < y ? 1 : x > y ? -1 : b.r.id - a.r.id; });
   const limit = Number(params.limit) || 20;
   const page = Number(params.page) || 1;
   const pages = Math.max(1, Math.ceil(rows.length / limit));

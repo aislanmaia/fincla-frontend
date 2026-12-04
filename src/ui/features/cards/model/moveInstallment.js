@@ -58,7 +58,7 @@ export function movePreview({ n, scope, origin, target, seriesInstallments, befo
 }
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-/** "Janeiro/25": o mês com o ano de dois dígitos, no formato de mês com ano da épica ("ago/27"). */
+/** "Janeiro/25": o mês com o ano de dois dígitos, no formato de mês com ano da épica ("ago/27"), com o mês por extenso. */
 const monthWithYear = ({ year, month }) => `${cap(monthName(month))}/${String(year).slice(-2)}`;
 const optionLabel = (c, withYear) => {
   const m = withYear ? monthWithYear(c) : cap(monthName(c.month));
