@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
-import { SpendingPace, paceSummary, withGuaranteedInstallments } from "../SpendingPace.jsx";
+import { SpendingPace, paceSummary, alignPace } from "../SpendingPace.jsx";
 
 const m = (v) => ({ amount: v.toFixed(2), currency: "BRL" });
 const pt = (day, date, v) => ({ day, date, cumulative: v });
@@ -14,21 +14,33 @@ const pace = (over = {}) => ({
 });
 const text = (el) => el.textContent.replace(/ /g, " ");
 
-describe("withGuaranteedInstallments (FA.19, BUG-04)", () => {
-  const sums = (p) => p.current.map((x) => Number(x.cumulative));
-  it("fatura aberta com a série cortada em hoje: toda a série começa nas parcelas garantidas", () => {
-    expect(sums(withGuaranteedInstallments(pace(), 76407, false))).toEqual([764.07, 995.16, 1638.25]);
+describe("alignPace (FA.19, BUG-04): as duas linhas na mesma base", () => {
+  const sums = (list) => list.map((x) => Number(x.cumulative));
+  const opts = { installmentsCents: 76407, previousInstallmentsCents: 76407, closed: false };
+  it("aberta: a atual soma as parcelas em todos os pontos; a anterior em todos menos o último (que já as tem)", () => {
+    const { pace: p, shifted } = alignPace(pace(), opts);
+    expect(shifted).toBe(true);
+    expect(sums(p.current)).toEqual([764.07, 995.16, 1638.25]);
+    expect(sums(p.previous.points)).toEqual([764.07, 1164.3, 1164.3]);
   });
-  it("fechada, sem parcelas ou ciclo inteiro: a série fica como veio (parcela já está no último ponto)", () => {
-    expect(sums(withGuaranteedInstallments(pace(), 76407, true))).toEqual([0, 231.09, 874.18]);
-    expect(sums(withGuaranteedInstallments(pace(), null, false))).toEqual([0, 231.09, 874.18]);
-    const full = pace({ current: [pt(1, "2026-10-31", 0), pt(31, "2026-11-30", 1638.25)] });
-    expect(sums(withGuaranteedInstallments(full, 76407, false))).toEqual([0, 1638.25]);
+  it("o número sai das séries alinhadas e dá +R$ 473,95 (nos dados do QA: atual 874,18 + 764,07; anterior 400,23 no dia 28 e 1.164,30 no fim)", () => {
+    expect(paceSummary({ pace: alignPace(pace(), opts).pace, today: "2026-11-27", closed: false })).toEqual({ day: 28, nowCents: 163825, prevCents: 116430, deltaCents: 47395 });
   });
-  it("a diferença sai da série CRUA: 874,18 − 400,23 = +R$ 473,95 (deslocar só a atual daria +R$ 1.238,02)", () => {
-    expect(paceSummary({ pace: pace(), today: "2026-11-27", closed: false })).toEqual({ day: 28, nowCents: 87418, prevCents: 40023, deltaCents: 47395 });
-    const shifted = withGuaranteedInstallments(pace(), 76407, false);
-    expect(paceSummary({ pace: shifted, today: "2026-11-27", closed: false }).deltaCents).toBe(163825 - 40023);
+  it("parcelas da anterior desconhecidas: NENHUMA das duas desloca (cru e coerente), e a diferença é a crua", () => {
+    const { pace: p, shifted } = alignPace(pace(), { ...opts, previousInstallmentsCents: null });
+    expect(shifted).toBe(false);
+    expect(sums(p.current)).toEqual([0, 231.09, 874.18]);
+    expect(sums(p.previous.points)).toEqual([0, 400.23, 1164.3]);
+    expect(paceSummary({ pace: p, today: "2026-11-27", closed: false }).deltaCents).toBe(87418 - 40023);
+  });
+  it("fechada, sem parcelas ou ciclo inteiro: cru", () => {
+    expect(alignPace(pace(), { ...opts, closed: true }).shifted).toBe(false);
+    expect(alignPace(pace(), { ...opts, installmentsCents: null }).shifted).toBe(false);
+    expect(alignPace(pace({ current: [pt(1, "2026-10-31", 0), pt(31, "2026-11-30", 1638.25)] }), opts).shifted).toBe(false);
+  });
+  it("sem ciclo anterior: só a atual desloca", () => {
+    const { pace: p } = alignPace(pace({ previous: null }), opts);
+    expect(sums(p.current)).toEqual([764.07, 995.16, 1638.25]);
   });
 });
 
@@ -49,7 +61,7 @@ describe("paceSummary (FA.20): o mesmo ponto do ciclo anterior", () => {
 
 describe("SpendingPace (FA.19–FA.25)", () => {
   afterEach(cleanup);
-  const props = { pace: pace(), today: "2026-11-27", year: 2026, month: 11, currency: "BRL", color: "#7C3AED", installmentsCents: 76407, averageCents: 132585 };
+  const props = { pace: pace(), today: "2026-11-27", year: 2026, month: 11, currency: "BRL", color: "#7C3AED", installmentsCents: 76407, previousInstallmentsCents: 76407, averageCents: 132585 };
 
   it("escreve a frase, o apoio, a legenda e o rodapé do gabarito", () => {
     render(<SpendingPace {...props} />);
@@ -68,7 +80,7 @@ describe("SpendingPace (FA.19–FA.25)", () => {
     const { rerender } = render(<SpendingPace {...props} />);
     expect(screen.getByText("R$ 473,95 a mais").style.color).toBe("rgb(185, 28, 28)");
     rerender(<SpendingPace {...props} pace={pace({ previous: { cycle_start: "x", cycle_end: "y", points: [pt(28, "2026-10-28", 2000)] } })} />);
-    expect(screen.getByText("R$ 1.125,82 a menos").style.color).toBe("rgb(4, 120, 87)");
+    expect(screen.getByText("R$ 361,75 a menos").style.color).toBe("rgb(4, 120, 87)");
   });
 
   it("sem parcelas garantidas e sem média, omite as duas frases (ausência não vira R$ 0,00)", () => {
@@ -89,6 +101,22 @@ describe("SpendingPace (FA.19–FA.25)", () => {
   it("ciclo ainda sem pontos diz 'O ciclo ainda não começou.'", () => {
     render(<SpendingPace {...props} pace={pace({ current: [], previous: null })} />);
     expect(screen.getByText("O ciclo ainda não começou.")).toBeTruthy();
+  });
+});
+
+describe("SpendingPace: o desenho não contradiz o número", () => {
+  afterEach(cleanup);
+  const num = (str) => str.match(/-?\d+(\.\d+)?/g).map(Number);
+  it("a distância vertical entre as linhas hoje (dia 28) corresponde ao '+R$ 473,95' escrito", () => {
+    const { container } = render(<SpendingPace pace={pace()} today="2026-11-27" year={2026} month={11} currency="BRL" color="#7C3AED" installmentsCents={76407} previousInstallmentsCents={76407} />);
+    const paths = [...container.querySelectorAll("path")];
+    const prevD = paths.find((p) => p.getAttribute("stroke") === "#CBD5E1" || p.getAttribute("stroke-width") === "2").getAttribute("d");
+    const cy = Number(container.querySelector("circle").getAttribute("cy"));
+    const vs = [...prevD.matchAll(/V(-?\d+(?:\.\d+)?)/g)].map((m) => Number(m[1]));
+    const prevY = vs[0]; // dia 28 (2º ponto da anterior; o 1º é o "M")
+    const scale = (240 - 16 - 28) / 1638.25; // viewBox px por real; o máximo é a atual alinhada
+    expect(text(container)).toContain("R$ 473,95 a mais");
+    expect((prevY - cy) / scale).toBeCloseTo(473.95, 1);
   });
 });
 

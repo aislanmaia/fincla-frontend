@@ -210,6 +210,8 @@ export function InvoicesTab({
   }));
   const budgetList = budgets.status === "ready" ? budgetRows({ budgets: budgets.data?.budgets, breakdown: raw?.category_breakdown, currency }) : null;
   const cs = raw?.commitments_summary ?? null;
+  const prevRow = (history.rows ?? []).find((r) => r.year === prevMonth.year && r.month === prevMonth.month);
+  const prevInstallments = prevRow ? toCents(prevRow.installments_amount) : null; // BE: parcelas que caem na fatura anterior (include_commitments)
   const exportParams = sheet === "export" && invoiceId != null ? { organization_id: organizationId, credit_card_id: card.id, invoice_id: [invoiceId] } : null;
   const exportSummary = useExportSummary(exportParams);
 
@@ -232,7 +234,7 @@ export function InvoicesTab({
   const evoNote = isMobile ? "Toque numa barra para abrir aquela fatura." : "Atual em tom escuro, prevista em tom claro, sem listras. Clicar numa barra abre aquela fatura aqui na aba Faturas.";
   const paceEl = (<Block testId="pace-block" style={grow(480, 2)}>
               <SpendingPace compact={isMobile} pace={pace} today={today} closed={invoice?.status !== "open"} year={year} month={month} currency={currency} color={card.color}
-                installmentsCents={cs ? toCents(cs.installments_total) : null} averageCents={toCents(raw?.six_month_average)} />
+                installmentsCents={cs ? toCents(cs.installments_total) : null} previousInstallmentsCents={prevInstallments} averageCents={toCents(raw?.six_month_average)} />
             </Block>);
   const catEl = (<Block style={grow(320)}>
               <CategoryBreakdown compact={isMobile} breakdown={raw?.category_breakdown} currency={currency} onOpen={(c) => ledger({ categoryId: c.id })} />
@@ -302,8 +304,8 @@ export function InvoicesTab({
           </Block>);
 
   const themes = useMemo(() => (isMobile && showBlocks ? summaryThemes({
-    raw, invoices: history.invoices, selected, prevName, limit, budgetCount: budgetList == null ? null : budgetList.length, today, closed: invoice.status !== "open", currency, color: card.color,
-  }) : []), [isMobile, showBlocks, raw, history.invoices, selected, prevName, limit, budgetList, today, invoice, currency, card.color]);
+    raw, history: history.rows, invoices: history.invoices, selected, prevName, limit, budgetCount: budgetList == null ? null : budgetList.length, today, closed: invoice.status !== "open", currency, color: card.color,
+  }) : []), [isMobile, showBlocks, raw, history.rows, history.invoices, selected, prevName, limit, budgetList, today, invoice, currency, card.color]);
   const themeSubtitle = invoice ? `Fatura de ${thisName} · ${fmtCents(invoice.totalCents, currency)}` : "";
   const panelFacts0 = showBlocks ? panelFacts({ card, invoice, raw, today }) : null;
   // Uma camada de foco só: o diálogo aberto a partir da folha (Editar limite, Marcar como paga) fecha a folha antes.

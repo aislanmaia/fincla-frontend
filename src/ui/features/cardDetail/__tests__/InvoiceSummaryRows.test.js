@@ -83,6 +83,13 @@ describe("summaryThemes (N64): os 6 temas e as fontes dos números", () => {
     expect(t[0].mini.bars[2].heightPct).toBe(100);
   });
 
+  it("Ritmo: com as parcelas da fatura anterior (histórico) as duas séries ficam na mesma base e continua +R$ 473,95", () => {
+    const history = [{ year: 2026, month: 10, installments_amount: money(764.07) }];
+    const t = build(wire(), { history });
+    expect(text(t[2].value)).toBe("+R$ 473,95");
+    expect(text(build(wire(), { history: [{ year: 2026, month: 10, installments_amount: null }] })[2].value)).toBe("+R$ 473,95"); // desconhecidas: cru
+  });
+
   it("Ritmo vem do spending_pace, não de (total − anterior): valor e meta a mais/a menos", () => {
     const pt = (day, date, c) => ({ day, date, cumulative: money(c) });
     const noInst = { ...invoiceWire().commitments_summary, installments_total: money(0) }; // these series are complete: nothing to add
