@@ -17,6 +17,8 @@ const reducedMotion = () => typeof window !== "undefined" && typeof window.match
 const LEAVE_MS = MOTION.duration.d140;
 const ENTER_MS = MOTION.duration.d220;
 const WHEEL_LOCK_MS = MOTION.wheelMs;
+const SLIDE_IN_MS = MOTION.duration.d320;
+const SLIDE_OUT_MS = MOTION.duration.d220;
 // Véu .86 sobre o fundo opaco da página (aprovado pelo Owner, 04/12): nada da página aparece por trás nem colide com as legendas.
 const VEIL = `linear-gradient(rgba(15,15,13,0.86), rgba(15,15,13,0.86)), ${T.bg}`; // tokens-ok: véu .86 da vitrine (TI.72 revisto)
 const RELEASE_GUARD_MS = 350; // o clique sintético chega logo depois de soltar o dedo; folga curta, longa demais seria um toque perdido
@@ -274,22 +276,42 @@ function MobileShowcase({ entries, today, frontId, onChoose, onClose, topOffset 
   const armed = useReleaseGuard(guardRelease);
   useFocusTrap(dialogRef, true);
   React.useEffect(() => { dialogRef.current?.focus(); }, []);
+  // Desce de baixo da barra do topo ao abrir e sobe de volta ao fechar (Owner 04/12); sem movimento com "reduzir movimento".
+  const still = reducedMotion();
+  const [stage, setStage] = React.useState(still ? "in" : "enter");
+  const leaveTimer = React.useRef(null);
+  React.useEffect(() => {
+    if (still) return undefined;
+    const t = window.setTimeout(() => setStage("in"), 20);
+    return () => window.clearTimeout(t);
+  }, [still]);
+  React.useEffect(() => () => window.clearTimeout(leaveTimer.current), []);
+  const leave = (then) => {
+    if (stage === "out") return;
+    if (still) { then(); return; }
+    setStage("out");
+    leaveTimer.current = window.setTimeout(then, SLIDE_OUT_MS);
+  };
+  const close = () => leave(onClose);
   const ordered = mobileShowcaseOrder(entries, frontId);
-  const onKeyDown = (e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
+  const onKeyDown = (e) => { if (e.key === "Escape") { e.stopPropagation(); close(); } };
+  const shown = stage === "in";
+  const panelMotion = still ? "none" : shown ? `transform ${SLIDE_IN_MS}ms ${MOTION.ease.sheet}` : `transform ${SLIDE_OUT_MS}ms ${MOTION.ease.exit}`;
+  const veilMotion = still ? "none" : `opacity ${shown ? SLIDE_IN_MS : SLIDE_OUT_MS}ms linear`;
   return createPortal(
-    <div data-testid="card-showcase" data-mobile="true" style={{ position: "fixed", top: topOffset, left: 0, right: 0, bottom: `calc(${BOTTOM_BAR_HEIGHT}px + env(safe-area-inset-bottom, 0px))`, zIndex: 60 }}> {/* tokens-ok: termina acima da barra de baixo */}
-      <div aria-hidden="true" onClick={() => { if (armed) onClose(); }} style={{ position: "absolute", inset: 0, background: VEIL }} />
-      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Seus ${entries.length} cartões`} tabIndex={-1} onKeyDown={onKeyDown} onClick={backdropClose(armed, onClose)}
-        style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", outline: "none" }}>
+    <div data-testid="card-showcase" data-mobile="true" data-stage={stage} style={{ position: "fixed", top: topOffset, left: 0, right: 0, bottom: `calc(${BOTTOM_BAR_HEIGHT}px + env(safe-area-inset-bottom, 0px))`, zIndex: 60, overflow: "hidden" }}> {/* tokens-ok: termina acima da barra de baixo */}
+      <div aria-hidden="true" onClick={() => { if (armed) close(); }} style={{ position: "absolute", inset: 0, background: VEIL, opacity: shown ? 1 : 0, transition: veilMotion }} />
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Seus ${entries.length} cartões`} tabIndex={-1} onKeyDown={onKeyDown} onClick={backdropClose(armed, close)}
+        style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", outline: "none", transform: shown ? "translateY(0)" : "translateY(-100%)", transition: panelMotion, pointerEvents: stage === "out" ? "none" : "auto" }}>
         <div style={{ background: T.ink, color: T.surface, padding: "14px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12] }}> {/* tokens-ok: faixa do título, pad 14 16 (prancha 04/12) */}
           <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
             <b style={{ ...TYPE.drawerTitle }}>Seus {entries.length} cartões</b>
             <span style={{ ...TYPE.support, color: ON_DARK.muted }}>Toque num cartão para pôr na frente</span>
           </span>
-          <Btn variant="secondary" size="lg" onClick={onClose} style={{ flex: "none", borderColor: T.surface, borderRadius: RADIUS.pill }}><X size={16} aria-hidden="true" />Fechar</Btn>
+          <Btn variant="secondary" size="lg" onClick={close} style={{ flex: "none", borderColor: T.surface, borderRadius: RADIUS.pill }}><X size={16} aria-hidden="true" />Fechar</Btn>
         </div>
         <div data-testid="showcase-scroll" className="fincla-scroll" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "20px 24px", display: "flex", flexDirection: "column", gap: SPACE[20] }}> {/* tokens-ok: pad 20 24 (prancha 04/12) */}
-          {ordered.map((entry) => <MobileCard key={entry.card.id} entry={entry} today={today} isFront={entry.card.id === frontId} onChoose={(id) => { if (!armed) return; onChoose(id); onClose(); }} />)}
+          {ordered.map((entry) => <MobileCard key={entry.card.id} entry={entry} today={today} isFront={entry.card.id === frontId} onChoose={(id) => { if (!armed) return; leave(() => { onChoose(id); onClose(); }); }} />)}
         </div>
       </div>
     </div>,
