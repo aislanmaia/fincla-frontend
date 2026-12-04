@@ -31,7 +31,8 @@ export function refundOfPurchase({ card, transaction } = {}) {
       refundLinkedTx: {
         id,
         desc: transaction.description,
-        dateLabel: formatYmdToBrDisplay(String(transaction.date ?? "").slice(0, 10)) || undefined,
+        // A data da COMPRA: a da primeira parcela da compra parcelada (`purchase_date`); à vista (ou sem ela), a da transação.
+        dateLabel: formatYmdToBrDisplay(String(part?.purchase_date ?? transaction.date ?? "").slice(0, 10)) || undefined,
         val: amount,
         cat: category,
         categoryTagId: null,
