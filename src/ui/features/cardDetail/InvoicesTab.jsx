@@ -323,18 +323,17 @@ export function InvoicesTab({
     raw, history: paceRows, invoices: history.invoices, selected, prevName, limit, budgetCount: budgetList == null ? null : budgetList.length, today, closed: invoice.status !== "open", currency, color: card.color,
   }) : []), [isMobile, showBlocks, raw, paceRows, history.invoices, selected, prevName, limit, budgetList, today, invoice, currency, card.color]);
   // Trocar de fatura (ou de cartão/organização) fecha a folha: ela era desta fatura.
-  const invoiceKey = `${organizationId}:${card?.id}:${year}-${month}`;
+  const invoiceKey = year != null && month != null ? `${organizationId}:${card?.id}:${year}-${month}` : null; // null: a casca ainda sem a fatura (troca de aba), não conta como trocar de fatura
   const lastInvoiceKey = useRef(invoiceKey);
   useEffect(() => {
-    if (lastInvoiceKey.current === invoiceKey) return;
+    if (invoiceKey == null || lastInvoiceKey.current === invoiceKey) return;
+    const had = lastInvoiceKey.current;
     lastInvoiceKey.current = invoiceKey;
-    urlPanel.clear();
+    if (had != null) urlPanel.clear();
   }, [invoiceKey, urlPanel.clear]);
-  // Folha de tema sem conteúdo (endereço colado no computador, fatura sem dados, tema que esta fatura não tem): abre a tela normal e limpa o endereço.
-  const themeReady = history.status === "ready" && (detail.status === "ready" || detail.status === "error");
-  useEffect(() => {
-    if (theme && (!isMobile || (themeReady && !themes.some((t) => t.id === theme)))) urlPanel.clear();
-  }, [theme, isMobile, themeReady, themes, urlPanel.clear]);
+  // Folha de tema sem conteúdo (endereço colado no computador, fatura sem dados ou com erro): abre a tela normal e limpa o endereço.
+  const themeGone = Boolean(theme) && ((showBlocks && !isMobile) || detail.status === "error");
+  useEffect(() => { if (themeGone) urlPanel.clear(); }, [themeGone, urlPanel.clear]);
   const themeSubtitle = invoice ? `Fatura de ${thisName} · ${fmtCents(invoice.totalCents, currency)}` : "";
   const panelFacts0 = showBlocks ? panelFacts({ card, invoice, raw, today }) : null;
   // Uma camada de foco só: o diálogo aberto a partir da folha (Editar limite, Marcar como paga) fecha a folha antes.

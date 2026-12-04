@@ -11,7 +11,7 @@ import { installHttp, ok } from "../../cards/model/hooks/__tests__/httpDouble.js
 import { CardDetailFrame } from "../CardDetailPage.jsx";
 import { ORG, PUB, TODAY_DATE, cardWire, invoiceWire, money, routesFor } from "./cardDetailFixture.js";
 
-let http; let router; let history; let ctx;
+let http; let router; let history; let ctx; let setYm;
 beforeEach(() => { clearRequestMemory(); vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(TODAY_DATE); window.innerWidth = 390; });
 afterEach(() => { cleanup(); http?.uninstall(); vi.useRealTimers(); });
 
@@ -22,11 +22,16 @@ async function mount(initial = "/cards", { card = cardWire({ credit_limit: null 
   http = installHttp(routesFor({ cards: [card], extra: [{ method: "GET", match: /\/invoices\/2026\/11$/, reply: () => ok(withChanges()) }] }));
   ctx = { setTop: vi.fn(), setMenu: vi.fn(), setSelection: vi.fn(), setScroller: vi.fn() };
   const root = createRootRoute({ validateSearch: (raw) => finclaRootSearchSchema.parse(raw ?? {}) });
-  const page = createRoute({ getParentRoute: () => root, path: "/cards", component: () => (
+  const Page = () => {
+    const [ym, setYmState] = React.useState({ year: 2026, month: 11 });
+    setYm = setYmState;
+    return (
     <MobileChromeContext.Provider value={ctx}>
-      <CardDetailFrame cardPublicId={PUB} tab="invoices" year={2026} month={11} navigate={() => router.navigate({ to: "/other" })} organizationId={ORG} onReconcileInvoice={vi.fn()} isMobile />
+      <CardDetailFrame cardPublicId={PUB} tab="invoices" year={ym.year} month={ym.month} navigate={() => router.navigate({ to: "/other" })} organizationId={ORG} onReconcileInvoice={vi.fn()} isMobile />
     </MobileChromeContext.Provider>
-  ) });
+    );
+  };
+  const page = createRoute({ getParentRoute: () => root, path: "/cards", component: Page });
   const other = createRoute({ getParentRoute: () => root, path: "/other", component: () => <div data-testid="other">outra tela</div> });
   history = createMemoryHistory({ initialEntries: [initial] });
   router = createRouter({ routeTree: root.addChildren([page, other]), history });
@@ -93,6 +98,15 @@ describe("janelas do detalhe do cartão no endereço (OWNER-0412D)", () => {
     await back();
     expect(await screen.findByText("Ajustes do cartão")).toBeTruthy();
     expect(panel()).toBe("settings");
+  });
+
+  it("a casca sem fatura por um instante (troca de aba: ano/mês nulos) NÃO fecha a folha do endereço", async () => {
+    await mount("/cards?panel=changes");
+    await screen.findByRole("dialog");
+    act(() => { setYm({ year: null, month: null }); });
+    act(() => { setYm({ year: 2026, month: 11 }); });
+    expect(panel()).toBe("changes");
+    expect(screen.queryByRole("dialog")).not.toBeNull();
   });
 
   it("valor desconhecido na URL: abre a tela normal, sem janela", async () => {
