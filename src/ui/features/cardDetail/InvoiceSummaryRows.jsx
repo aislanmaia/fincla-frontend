@@ -88,8 +88,9 @@ export function summaryThemes({ raw, invoices, selected, prevName, limit, budget
   if (raw?.items_count === 0) return themes;
 
   // 3 · Ritmo do gasto
+  // Diferença pela série crua (as parcelas só entram no último ponto da anterior); a deslocada só desenha o mini gráfico.
   const pace = withGuaranteedInstallments(raw?.spending_pace, toCents(raw?.commitments_summary?.installments_total), closed);
-  const summary = paceSummary({ pace, today, closed });
+  const summary = paceSummary({ pace: raw?.spending_pace, today, closed });
   const delta = summary?.deltaCents ?? null;
   themes.push({
     id: "pace", name: THEME_NAMES.pace, strong: false,

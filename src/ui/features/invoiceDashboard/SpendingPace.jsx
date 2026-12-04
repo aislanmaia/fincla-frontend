@@ -54,8 +54,10 @@ export function paceSummary({ pace, today, closed }) {
  * `installmentsCents` = parcelas já garantidas (o acumulado começa nelas); `averageCents` = média de 6 meses (rodapé, ausente = some).
  */
 export function SpendingPace({ pace: wirePace, today, closed = false, year, month, currency, color, installmentsCents = null, averageCents = null, compact = false }) {
+  // A diferença sai da série CRUA (as duas sem parcelas no ponto comparado; a anterior as traz só no último dia, e a fonte das parcelas
+  // dela não está carregada). A série deslocada serve só para desenhar a linha atual (FA.19).
   const pace = withGuaranteedInstallments(wirePace, installmentsCents, closed);
-  const summary = paceSummary({ pace, today, closed });
+  const summary = paceSummary({ pace: wirePace, today, closed });
   const current = pace?.current ?? [];
   const previous = pace?.previous?.points ?? [];
   const monthLabel = capitalize(monthName(month));
