@@ -93,6 +93,16 @@ describe("Últimas compras (TI.67–TI.71)", () => {
     expect(document.querySelectorAll("[data-purchase]").length).toBe(5);
   });
 
+  it("compra parcelada: a linha é a 1ª parcela, 'parcela 1/2 · falta 1' (M=2) e 'parcela 1/10 · faltam 9' (M=10), com a data da compra", () => {
+    const parcela = (id, total) => ({ id, description: `Compra ${total}x`, date: "2026-12-14", type: "expense", value: 100, value_currency: "BRL", installment_info: [{ installment_number: 1, total_installments: total, due_date: "2026-12-14", purchase_date: "2026-11-19" }] });
+    render(<RecentPurchasesCard state="ready" rows={[parcela("p2", 2), parcela("p10", 10)]} limit={4} cardCurrency="BRL" />);
+    const line = (id) => document.querySelector(`[data-purchase="${id}"]`).textContent;
+    expect(line("p2")).toContain("parcela 1/2 · falta 1");
+    expect(line("p10")).toContain("parcela 1/10 · faltam 9");
+    expect(line("p2")).toContain("19/11");
+    expect(line("p2")).not.toContain("14/12");
+  });
+
   it("vazio, erro e carregando são três coisas diferentes", () => {
     const onRetry = vi.fn();
     const a = render(<RecentPurchasesCard state="ready" rows={[]} limit={4} cardCurrency="BRL" />);
