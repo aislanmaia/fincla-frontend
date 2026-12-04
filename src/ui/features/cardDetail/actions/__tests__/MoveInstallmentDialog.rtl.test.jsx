@@ -97,7 +97,7 @@ describe("MoveInstallmentDialog: textos e destinos (JN.19, D-7)", () => {
     const select = screen.getByRole("combobox", { name: "Para a fatura" });
     const groups = [...select.querySelectorAll("optgroup")].map((g) => [g.label, [...g.querySelectorAll("option")].map((o) => o.textContent)]);
     expect(groups).toEqual([
-      ["", ["Novembro · vence 07/12", "Dezembro · vence 07/01", "Janeiro · vence 07/02", "Fevereiro · vence 07/03"]],
+      ["", ["Novembro · vence 07/12", "Dezembro · vence 07/01", "Janeiro/27 · vence 07/02", "Fevereiro/27 · vence 07/03"]],
       ["Faturas anteriores (pagas)", ["Outubro · paga em 07/11"]],
     ]);
   });
@@ -397,5 +397,32 @@ describe("MoveInstallmentDialog: data de pagamento vinda do histórico (BUG-07)"
     expect(await screen.findByText(/O saldo da conta .*muda \+R\$ 489,90\./)).toBeInTheDocument();
     expect(screen.queryByText(/desde|—/)).toBeNull();
     expect(singleInvoiceGets()).toEqual([]);
+  });
+});
+
+describe("MoveInstallmentDialog: sinal do saldo da conta (N36a, D5)", () => {
+  it("parcela da fatura ABERTA entrando na PAGA: o saldo cai (−) e a fatura paga soma a parcela", async () => {
+    await open({ rows: [ROW] }); // 3/10 na fatura aberta de novembro; outubro (paga em 07/11) é o destino
+    await pick("2026-10");
+    expect(await screen.findByText("A fatura de outubro (paga) passa a somar R$ 1.654,20.")).toBeInTheDocument();
+    expect(screen.getByText(/O saldo da conta .*muda −R\$ 489,90 desde 07\/11\./)).toBeInTheDocument();
+    expect(screen.queryByText(/muda \+R\$/)).toBeNull();
+  });
+
+  it("dezembro (aberta) → novembro (paga em 07/12): novembro soma 2.128,15 e o saldo muda −R$ 489,90", async () => {
+    const srv = server(); srv.state.midPaid = true; srv.state.parcelaEm = "dez";
+    const row = { ...ROW, invoice: { year: 2026, month: 12 } };
+    await open({ srv, rows: [row] });
+    await pick("2026-11");
+    expect(await screen.findByText("A fatura de novembro (paga) passa a somar R$ 2.128,15.")).toBeInTheDocument();
+    expect(screen.getByText(/O saldo da conta .*muda −R\$ 489,90 desde 07\/12\./)).toBeInTheDocument();
+  });
+
+  it("parcela da fatura PAGA saindo para a aberta: o saldo sobe (+) e a fatura paga perde a parcela", async () => {
+    const row = { ...ROW, invoice: { year: 2026, month: 10 }, installment_info: [{ ...ROW.installment_info[0], installment_number: 2 }] };
+    await open({ rows: [row] });
+    await pick("2026-11");
+    expect(await screen.findByText("A fatura de outubro (paga) passa a somar R$ 674,40.")).toBeInTheDocument();
+    expect(screen.getByText(/O saldo da conta .*muda \+R\$ 489,90 desde 07\/11\./)).toBeInTheDocument();
   });
 });

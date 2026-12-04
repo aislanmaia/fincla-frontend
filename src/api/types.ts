@@ -713,6 +713,8 @@ export interface ListTransactionsQuery {
   limit?: number;
   sort_by?: SortByField;
   sort_order?: SortOrder;
+  /** Uma linha por COMPRA (a parcelada só como 1ª parcela), `sort_by=date` pela data da compra; `total` conta compras. */
+  purchases_only?: boolean;
 }
 
 /** Um nome de facet aceito por `GET /v1/transactions/facets`. */
@@ -762,7 +764,7 @@ export interface FacetBinary {
 }
 
 export interface TransactionsFacetsQuery
-  extends Omit<ListTransactionsQuery, 'page' | 'limit' | 'sort_by' | 'sort_order'> {
+  extends Omit<ListTransactionsQuery, 'page' | 'limit' | 'sort_by' | 'sort_order' | 'purchases_only'> {
   /** Facets a calcular. Omita para receber todas. */
   facets?: TransactionFacetName[];
   localize_labels?: boolean;

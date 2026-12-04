@@ -54,7 +54,7 @@ describe("paceAxisLabels (BUG-05): 'hoje' vs a data do fim do ciclo", () => {
   // 30 dias: 548/29 ≈ 18,9 por dia
   const at = (day) => 8 + ((day - 1) / 29) * 548;
   it("hoje no meio do ciclo: frase inteira, centrada, e a data do fim aparece", () => {
-    expect(paceAxisLabels({ ...base, todayX: at(15), todayText: "hoje · 20/11" })).toEqual({ today: { text: "hoje · 20/11", anchor: "middle" }, end: true });
+    expect(paceAxisLabels({ ...base, todayX: at(15), todayText: "hoje · 20/11" })).toEqual({ today: { text: "hoje · 20/11", anchor: "middle" }, start: true, end: true });
   });
   it("hoje a 2 dias do fim (03/12): a frase acaba no ponto e não toca a data do fim", () => {
     const r = paceAxisLabels({ ...base, todayX: at(28), todayText: "hoje · 03/12" });
@@ -66,9 +66,59 @@ describe("paceAxisLabels (BUG-05): 'hoje' vs a data do fim do ciclo", () => {
   it("hoje colado no fim: a data do fim sai e fica o 'hoje' (mesma data)", () => {
     const r = paceAxisLabels({ ...base, todayX: 556, todayText: "hoje · 05/12" });
     expect(r.end).toBe(false);
+    expect(r.start).toBe(true);
     expect(r.today.text).toContain("hoje");
   });
   it("fatura fechada (sem hoje): só início e fim", () => {
-    expect(paceAxisLabels({ ...base, todayX: null, todayText: null })).toEqual({ today: null, end: true });
+    expect(paceAxisLabels({ ...base, todayX: null, todayText: null })).toEqual({ today: null, start: true, end: true });
+  });
+});
+
+describe("paceAxisLabels (D3): 'hoje' tem prioridade nos dois extremos, em qualquer escala", () => {
+  // Caixa de `box` px para o viewBox de 706: o corpo na TELA é 12 px, em unidades do viewBox 12 / escala (cresce quando a escala < 1).
+  const VB = 706;
+  const geometry = (box, day, days = 31) => {
+    const scale = box / VB;
+    const todayX = 8 + ((day - 1) / (days - 1)) * (VB - 8 - 150);
+    return { startX: 8, endX: VB - 150, todayX, startText: "02/12", endText: "01/01", todayText: `hoje · ${String(day + 1).padStart(2, "0")}/12`, fontSize: 12 / scale, gap: 4 / scale, minX: 0, scale };
+  };
+  const boxes = (g, r) => {
+    const out = [];
+    if (r.start) out.push({ name: "start", from: g.startX, to: g.startX + textWidth(g.startText, g.fontSize) });
+    if (r.end) out.push({ name: "end", from: g.endX - textWidth(g.endText, g.fontSize), to: g.endX });
+    const w = textWidth(r.today.text, g.fontSize);
+    out.push({ name: "today", ...(r.today.anchor === "middle" ? { from: g.todayX - w / 2, to: g.todayX + w / 2 } : r.today.anchor === "start" ? { from: g.todayX, to: g.todayX + w } : { from: g.todayX - w, to: g.todayX }) });
+    return out;
+  };
+  const noOverlap = (g, r) => {
+    const b = boxes(g, r);
+    for (let i = 0; i < b.length; i += 1) for (let j = i + 1; j < b.length; j += 1) expect(b[i].from < b[j].to && b[j].from < b[i].to, `${b[i].name} x ${b[j].name}`).toBe(false);
+  };
+  for (const box of [706, 1000, 1300]) {
+    it(`dia 3 de 31, caixa de ${box}px: 'hoje' fica, o fim continua, nada se sobrepõe e o início só sai se colidir`, () => {
+      const g = geometry(box, 3);
+      const r = paceAxisLabels(g);
+      expect(r.today.text).toContain("hoje");
+      expect(r.end).toBe(true);
+      noOverlap(g, r);
+      if (box === 706) expect(r.start).toBe(false);
+    });
+  }
+  it("dia 29 de 31 (perto do fim): 'hoje' fica, o início continua, a data do fim sai só se colidir e nada se sobrepõe", () => {
+    for (const box of [706, 1000, 1300]) {
+      const g = geometry(box, 29);
+      const r = paceAxisLabels(g);
+      expect(r.today.text).toContain("hoje");
+      expect(r.start).toBe(true);
+      noOverlap(g, r);
+    }
+    expect(paceAxisLabels(geometry(706, 29)).end).toBe(false);
+  });
+  it("'hoje' nunca sai do começo do desenho (minX)", () => {
+    const g = geometry(706, 1);
+    const r = paceAxisLabels(g);
+    const w = textWidth(r.today.text, g.fontSize);
+    const from = r.today.anchor === "middle" ? g.todayX - w / 2 : r.today.anchor === "start" ? g.todayX : g.todayX - w;
+    expect(from).toBeGreaterThanOrEqual(0);
   });
 });

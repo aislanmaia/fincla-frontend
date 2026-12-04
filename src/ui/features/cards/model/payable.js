@@ -92,6 +92,8 @@ export function payBar(payable, { base = null } = {}) {
       totalCents: total,
       segments: list.map((e) => ({
         cardId: e.cardId,
+        year: e.invoice.year,
+        month: e.invoice.month,
         name: e.cardName,
         color: e.color,
         cents: e.invoice.totalCents,

@@ -32,7 +32,9 @@ function Line({ row, cardCurrency, layout, onOpen }) {
   const [hover, setHover] = React.useState(false);
   const tag = pickCategoryTagFromApiTransaction(row);
   const category = tag?.custom_name || tag?.label || tag?.name || null;
-  const date = ddmm(String(row.date ?? "").slice(0, 10));
+  // Parcela mostra a data da COMPRA (a `date` da parcela é o vencimento); à vista, a da própria compra.
+  const info = Array.isArray(row.installment_info) && row.installment_info.length === 1 ? row.installment_info[0] : null;
+  const date = ddmm(String(info?.purchase_date ?? row.date ?? "").slice(0, 10));
   const parcelText = parcel(row);
   const amount = <span style={{ ...MONEY_SIZES.row, color: row.type === "refund" ? T.greenDeep : T.ink, whiteSpace: "nowrap", textAlign: "right" }}>{purchaseAmountText(row, cardCurrency)}</span>;
   const name = <span style={{ ...TYPE.rowName, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{row.description}</span>;

@@ -6,6 +6,9 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import futuros from "../../../../api/__fixtures__/card_future_commitments.example.json";
 import { upcomingBars } from "../../cards/model/upcomingChart.js";
 import { CardsEmptyState, EMPTY_TEXT, EMPTY_TITLE } from "../CardsEmptyState.jsx";
+import { toInvoice } from "../../cards/model/invoiceStatus.js";
+import { payBar, payableUntil } from "../../cards/model/payable.js";
+import { PayableSummaryCard } from "../PayableSummaryCard.jsx";
 import { RECENT_EMPTY, RECENT_FAILED, RecentPurchasesCard, purchaseAmountText } from "../RecentPurchasesCard.jsx";
 import { UPCOMING_FAILED, UpcomingInstallmentsChart, upcomingNote } from "../UpcomingInstallmentsChart.jsx";
 
@@ -90,6 +93,16 @@ describe("Últimas compras (TI.67–TI.71)", () => {
     expect(document.querySelectorAll("[data-purchase]").length).toBe(5);
   });
 
+  it("compra parcelada: a linha é a 1ª parcela, 'parcela 1/2 · falta 1' (M=2) e 'parcela 1/10 · faltam 9' (M=10), com a data da compra", () => {
+    const parcela = (id, total) => ({ id, description: `Compra ${total}x`, date: "2026-12-14", type: "expense", value: 100, value_currency: "BRL", installment_info: [{ installment_number: 1, total_installments: total, due_date: "2026-12-14", purchase_date: "2026-11-19" }] });
+    render(<RecentPurchasesCard state="ready" rows={[parcela("p2", 2), parcela("p10", 10)]} limit={4} cardCurrency="BRL" />);
+    const line = (id) => document.querySelector(`[data-purchase="${id}"]`).textContent;
+    expect(line("p2")).toContain("parcela 1/2 · falta 1");
+    expect(line("p10")).toContain("parcela 1/10 · faltam 9");
+    expect(line("p2")).toContain("19/11");
+    expect(line("p2")).not.toContain("14/12");
+  });
+
   it("vazio, erro e carregando são três coisas diferentes", () => {
     const onRetry = vi.fn();
     const a = render(<RecentPurchasesCard state="ready" rows={[]} limit={4} cardCurrency="BRL" />);
@@ -147,5 +160,21 @@ describe("Sem nenhum cartão (TI.94–TI.100)", () => {
   it("celular: sem 'O QUE APARECE AQUI DEPOIS' e CTA de largura inteira", () => {
     render(<CardsEmptyState isMobile onAdd={() => {}} />);
     expect(screen.queryByText("O QUE APARECE AQUI DEPOIS")).toBeNull();
+  });
+});
+
+describe("A pagar: uma chave por fatura (D4)", () => {
+  it("cartão com outubro e novembro vencidas: nenhuma chave repetida (React avisaria no console) e as duas faturas aparecem", () => {
+    const wire = (month, total, due) => ({ month, status: "closed", is_overdue: true, due_date: due, total_amount: { amount: total, currency: "BRL" } });
+    const card = { id: 1056, description: "Atrasado", last4: "3030", color: "#D97706", currency: "BRL", status: "active" };
+    const overdue = [toInvoice(wire("2026-10", "842.30", "2026-11-01"), "BRL"), toInvoice(wire("2026-11", "1016.45", "2026-12-01"), "BRL")];
+    const payable = payableUntil([{ card, focus: overdue[1], overdue }], { base: "BRL" });
+    const onPickCard = vi.fn();
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<PayableSummaryCard state="ready" payable={payable} bars={payBar(payable, { base: "BRL" })} later={{ lines: [], extra: null }} onPickCard={onPickCard} />);
+    const duplicated = errors.mock.calls.filter((call) => /same key/.test(String(call[0])));
+    errors.mockRestore();
+    expect(duplicated).toEqual([]);
+    expect(screen.getAllByText("vencida")).toHaveLength(2);
   });
 });

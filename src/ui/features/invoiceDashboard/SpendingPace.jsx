@@ -138,7 +138,7 @@ export function SpendingPace({ pace: wirePace, today, closed = false, year, mont
   const showToday = !closed && Boolean(summary);
   const axis = current.length === 0 ? null : paceAxisLabels({
     startX: PAD.left, endX: W - PAD.right, todayX: showToday ? x(summary.day) : null, startText: ddmm(pace?.cycle_start), endText: ddmm(pace?.cycle_end),
-    todayText: showToday ? `hoje · ${ddmm(today)}` : null, fontSize: Math.max(axisUnits, todayUnits),
+    todayText: showToday ? `hoje · ${ddmm(today)}` : null, fontSize: Math.max(axisUnits, todayUnits), minX: 0,
   });
   return (
     <section data-testid="spending-pace" aria-label="Velocidade de gasto" style={{ display: "flex", flexDirection: "column", gap: SPACE[10], minWidth: 0 }}>
@@ -167,7 +167,7 @@ export function SpendingPace({ pace: wirePace, today, closed = false, year, mont
             <text data-testid="pace-label-current" x={curPlace.x} y={curRight ? y(curCents) + 4 / scale : curAbove ? y(curCents) - 9 / scale : Math.min(y(curCents) + valueUnits + 6 / scale, H - padBottom - 4 / scale)} textAnchor={curPlace.anchor} style={{ ...TYPE.chipValue, fontSize: `${valueUnits}px`, fill: T.ink }}>{curText}</text>
           </>) : null}
           {lastPrev ? <text data-testid="pace-label-previous" x={prevPlace.x} y={prevRight ? y(prevCents) + 4 / scale : curAbove ? Math.min(y(prevCents) + prevUnits + 6 / scale, H - padBottom - 4 / scale) : y(prevCents) - 9 / scale} textAnchor={prevPlace.anchor} style={{ ...TYPE.note, fontSize: `${prevUnits}px`, fill: T.inkLight }}>{prevText}</text> : null}
-          <text data-testid="pace-start" x={PAD.left} y={baseline} style={{ ...axisType, fontSize: `${axisUnits}px`, fill: T.inkGhost }}>{ddmm(pace.cycle_start)}</text>
+          {axis?.start === false ? null : <text data-testid="pace-start" x={PAD.left} y={baseline} style={{ ...axisType, fontSize: `${axisUnits}px`, fill: T.inkGhost }}>{ddmm(pace.cycle_start)}</text>}
           {axis?.today ? <text data-testid="pace-today" x={x(summary.day)} y={baseline} textAnchor={axis.today.anchor} style={{ ...todayType, fontSize: `${todayUnits}px`, fill: T.ink }}>{axis.today.text}</text> : null}
           {axis?.end ? <text data-testid="pace-end" x={W - PAD.right} y={baseline} textAnchor="end" style={{ ...axisType, fontSize: `${axisUnits}px`, fill: T.inkGhost }}>{ddmm(pace.cycle_end)}</text> : null}
         </svg>

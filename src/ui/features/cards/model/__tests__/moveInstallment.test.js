@@ -114,10 +114,10 @@ describe("destinos do mover (D-7)", () => {
   const unpaid = [c(2026, 10, "overdue"), c(2026, 11, "closed"), c(2026, 12, "open"), c(2027, 1, "forecast"), c(2027, 2, "forecast"), c(2027, 3, "forecast"), c(2027, 4, "forecast")];
   const paid = [c(2026, 8, "paid", { paidDate: "2026-09-07" }), c(2026, 9, "paid", { paidDate: "2026-10-07" })];
   it("group 1: oldest unpaid up to the open one + 3 next; group 2: paid, most recent first", () => {
-    const d = moveDestinations({ candidates: [...paid, ...unpaid] });
+    const d = moveDestinations({ candidates: [...paid, ...unpaid], today: "2026-11-27" });
     expect(d.groups[0].title).toBeNull();
     expect(d.groups[0].options.map((o) => o.label)).toEqual([
-      "Outubro · vencida", "Novembro · fechada", "Dezembro · vence 17/12", "Janeiro · vence 17/01", "Fevereiro · vence 17/02", "Março · vence 17/03",
+      "Outubro · vencida", "Novembro · fechada", "Dezembro · vence 17/12", "Janeiro/27 · vence 17/01", "Fevereiro/27 · vence 17/02", "Março/27 · vence 17/03",
     ]);
     expect(d.groups[1].title).toBe("Faturas anteriores (pagas)");
     expect(d.groups[1].options.map((o) => o.label)).toEqual(["Setembro · paga em 07/10", "Agosto · paga em 07/09"]);
@@ -130,7 +130,42 @@ describe("destinos do mover (D-7)", () => {
   it("no open invoice: from the first unpaid on", () => {
     expect(moveDestinations({ candidates: [c(2026, 12, "forecast"), c(2027, 1, "forecast")] }).groups[0].options).toHaveLength(2);
   });
+  it("D2: ano no rótulo quando não é o ano corrente ou quando o mês se repete; ordem cronológica", () => {
+    const candidates = [
+      c(2026, 12, "open"), c(2027, 1, "forecast"), c(2027, 2, "forecast"), c(2027, 3, "forecast"),
+      c(2026, 3, "paid", { paidDate: "2026-03-14" }), c(2026, 1, "paid", { paidDate: "2026-01-14" }), c(2025, 1, "paid", { paidDate: "2025-01-14" }),
+      c(2026, 11, "paid", { paidDate: "2026-11-14" }),
+    ];
+    const d = moveDestinations({ candidates, today: "2026-12-04" });
+    expect(d.groups[0].options.map((o) => o.label)).toEqual(["Dezembro · vence 17/12", "Janeiro/27 · vence 17/01", "Fevereiro/27 · vence 17/02", "Março/27 · vence 17/03"]);
+    expect(d.groups[1].options.map((o) => o.label)).toEqual(["Novembro · paga em 14/11", "Março/26 · paga em 14/03", "Janeiro/26 · paga em 14/01", "Janeiro/25 · paga em 14/01"]);
+    const all = d.groups.flatMap((g) => g.options.map((o) => o.label));
+    expect(new Set(all).size).toBe(all.length);
+    expect(d.groups[0].options.map((o) => o.key)).toEqual(["2026-12", "2027-01", "2027-02", "2027-03"]);
+    expect(d.groups[1].options.map((o) => o.key)).toEqual(["2026-11", "2026-03", "2026-01", "2025-01"]);
+  });
   it("'following' description names the new last invoice", () => {
     expect(followingDescription({ lastInvoice: { year: 2027, month: 6 }, origin: nov, target: dez })).toBe("Esta e as seguintes andam juntas; a última passa para a de jul/27.");
+  });
+});
+
+describe("N36a sinal do saldo: o que entra na fatura paga derruba o saldo, o que sai sobe", () => {
+  const PAID_NOV = { "2026-11": { cents: 134753, status: "paid", paidDate: "2026-11-14", paidAccountId: "c1" }, "2026-12": { cents: 182148, status: "open" } };
+  const names = { c1: "Conta corrente" };
+  it("Notebook 3/10 da aberta de dezembro para a paga de novembro: soma 1.837,43 e o saldo muda −R$ 489,90 desde 14/11", () => {
+    const p = movePreview({ n: 3, scope: "single", origin: dez, target: nov, seriesInstallments: [notebook(3, dez)], before: PAID_NOV, accountNames: names, currency: "BRL" });
+    expect(p.effects).toEqual([{ key: "2026-11", lines: ["A fatura de novembro (paga) passa a somar R$ 1.837,43.", "O saldo da conta Conta corrente muda −R$ 489,90 desde 14/11."] }]);
+  });
+  it("a mesma parcela voltando da paga de novembro para a aberta de dezembro: soma 857,63 e o saldo muda +R$ 489,90", () => {
+    const p = movePreview({ n: 3, scope: "single", origin: nov, target: dez, seriesInstallments: [notebook(3, nov)], before: PAID_NOV, accountNames: names, currency: "BRL" });
+    expect(p.effects).toEqual([{ key: "2026-11", lines: ["A fatura de novembro (paga) passa a somar R$ 857,63.", "O saldo da conta Conta corrente muda +R$ 489,90 desde 14/11."] }]);
+  });
+  it("entre duas pagas: uma linha de saldo por fatura, − na que recebe e + na que perde", () => {
+    const before = { "2026-10": { cents: 100000, status: "paid", paidDate: "2026-10-14", paidAccountId: "c1" }, "2026-11": PAID_NOV["2026-11"] };
+    const p = movePreview({ n: 3, scope: "single", origin: { year: 2026, month: 10 }, target: nov, seriesInstallments: [notebook(3, { year: 2026, month: 10 })], before, accountNames: names, currency: "BRL" });
+    expect(p.effects.map((e) => [e.key, e.lines[1]])).toEqual([
+      ["2026-10", "O saldo da conta Conta corrente muda +R$ 489,90 desde 14/10."],
+      ["2026-11", "O saldo da conta Conta corrente muda −R$ 489,90 desde 14/11."],
+    ]);
   });
 });

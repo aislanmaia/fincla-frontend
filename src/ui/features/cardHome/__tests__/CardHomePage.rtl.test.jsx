@@ -71,4 +71,32 @@ describe("CardHomePage (FE-T03)", () => {
     const block = await screen.findByLabelText("Últimas compras");
     await waitFor(() => expect(within(block).getByText("Nenhuma compra neste cartão ainda.")).toBeTruthy());
   });
+
+  // D1: o servidor guarda cada parcela como uma transação datada pelo VENCIMENTO. Sem `purchases_only`, `date desc` põe as
+  // parcelas futuras do Notebook (fev–jul/27) no topo; com ele, a lista é de compras, uma vez cada, pela data da compra.
+  const parcel = (n, due) => ({ id: `nb${n}`, description: "Notebook Dell", date: due, type: "expense", value: 489.9, value_currency: "BRL", installment_info: [{ installment_number: n, total_installments: 10, due_date: due, amount: money(489.9), purchase_date: "2026-11-02" }] });
+  const cash = (id, description, day) => ({ id, description, date: `${day}T12:00:00`, type: "expense", value: 50, value_currency: "BRL", installment_info: null });
+  const serverTx = (call) => {
+    const futureParcels = ["2027-07-14", "2027-06-14", "2027-05-14", "2027-04-14", "2027-03-14", "2027-02-14"].map((due, i) => parcel(10 - i, due));
+    if (call.params.purchases_only !== true) return ok({ data: futureParcels, pagination: { total: 14 } });
+    return ok({ data: [cash("c2", "Padaria", "2026-11-25"), cash("c1", "Mercado", "2026-11-20"), parcel(1, "2026-12-14")], pagination: { total: 3 } });
+  };
+
+  it("Últimas compras: compras reais pela data da compra, a parcelada UMA vez com a data da compra e nunca como parcela futura", async () => {
+    http = installHttp(routes({ cards: ok([principal]) }).map((r) => (String(r.match) === String(/\/transactions$/) ? { ...r, reply: serverTx } : r)));
+    mount();
+    const block = await screen.findByLabelText("Últimas compras");
+    await waitFor(() => expect(block.querySelectorAll("[data-purchase]").length).toBe(3));
+    const lines = [...block.querySelectorAll("[data-purchase]")].map((l) => l.textContent);
+    expect(lines[0]).toContain("Padaria");
+    expect(lines[0]).toContain("25/11");
+    expect(lines[1]).toContain("Mercado");
+    expect(lines[1]).toContain("20/11");
+    expect(lines[2]).toContain("Notebook Dell");
+    expect(lines[2]).toContain("02/11");
+    expect(lines[2]).toContain("parcela 1/10");
+    expect(lines[2]).not.toContain("14/12");
+    const asked = http.calls.find((c) => /\/transactions$/.test(c.path) && c.params.credit_card_id === 1);
+    expect(asked.params).toMatchObject({ purchases_only: true, sort_by: "date", sort_order: "desc" });
+  });
 });
