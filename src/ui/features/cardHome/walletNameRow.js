@@ -35,6 +35,15 @@ export function pickMetaPlacement({ colW, metaW }) {
   return metaW <= colW ? "beside" : "below";
 }
 
+/**
+ * Cabeçalho da fatura em foco no celular (04/12): o título "Fatura de {mês}" nunca é cortado. A etiqueta fica ao lado dele na mesma linha se
+ * título + espaço + etiqueta cabem em `rowW`; senão desce para a própria linha abaixo do título. Sem medida (`rowW` null) = ao lado.
+ */
+export function pickPillPlacement({ rowW, titleW, pillW, gap }) {
+  if (rowW == null || !(pillW > 0)) return "beside";
+  return titleW + gap + pillW <= rowW ? "beside" : "below";
+}
+
 /** Largura em px de `text` na fonte `font` (canvas); sem canvas (jsdom), estimativa conservadora por caractere. */
 let canvas = null;
 export function measureText(text, font) {

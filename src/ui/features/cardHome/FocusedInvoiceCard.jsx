@@ -11,6 +11,8 @@ import { ABSENT, ddmm, fmtCents, monthName, toCents } from "../cards/model/forma
 import { comparison, categoryList } from "../cards/model/invoiceMetrics.js";
 import { cycleBar, invoiceActions, invoiceSituation } from "../cards/model/invoiceStatus.js";
 import { limitState } from "../cards/model/limit.js";
+import { useElementWidth } from "../cards/model/hooks/useElementWidth.js";
+import { measureText, pickPillPlacement } from "./walletNameRow.js";
 import { CompositionDonut } from "./CompositionDonut.jsx";
 import { CycleBar } from "./CycleBar.jsx";
 import { Panel, SectionError } from "./HubTile.jsx";
@@ -49,6 +51,35 @@ const COMPARISON_TONE = { up: T.amberDeep, down: T.greenDeep, neutral: T.inkMid 
 
 function ActionRow({ children }) {
   return <div style={{ display: "flex", gap: SPACE[8], flexWrap: "wrap", justifyContent: "flex-end" }}>{children}</div>;
+}
+
+const fontOf = (t) => `${t.fontWeight} ${t.fontSize}px ${t.fontFamily}`;
+const PILL_PAD_X = 20; // tokens-ok: 10 + 10 do PILL_PAD da etiqueta
+const MEASURE_SAFETY = 3; // folga: a fonte pode ainda não ter carregado quando o canvas mede
+
+/**
+ * Texto do cabeçalho do celular: "{cartão}" pequeno, "Fatura de {mês}" inteiro (nunca reticências) e a etiqueta de situação, ao lado do título
+ * se couber na linha, senão na própria linha logo abaixo, alinhada à esquerda (`pickPillPlacement`).
+ */
+function InvoiceHeadText({ cardName, title, situation }) {
+  const [ref, rowW] = useElementWidth();
+  const gap = SPACE[10];
+  const pill = situation ? <StatusPill status={situation.kind} label={situation.label} /> : null;
+  const place = rowW == null || !situation?.label ? "beside" : pickPillPlacement({
+    rowW, gap,
+    titleW: measureText(title, fontOf(TYPE.sheetTitle)) + MEASURE_SAFETY,
+    pillW: measureText(situation.label, fontOf(TYPE.stateTag)) + PILL_PAD_X + MEASURE_SAFETY,
+  });
+  return (
+    <span ref={ref} data-pill-place={pill ? place : undefined} style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", flex: 1, minWidth: 0, gap: SPACE[2] }}>
+      {cardName ? <span style={{ ...TYPE.rowMeta, color: T.inkLight, whiteSpace: "nowrap", maxWidth: "100%", overflow: "hidden", textOverflow: "ellipsis" }}>{cardName}</span> : null}
+      <span style={{ display: "flex", alignItems: "center", width: "100%", gap }}>
+        <h2 style={{ ...TYPE.sheetTitle, margin: 0, color: T.ink, whiteSpace: "nowrap", flex: "none" }}>{title}</h2>
+        {place === "beside" ? <span style={{ marginLeft: "auto", flex: "none" }}>{pill}</span> : null}
+      </span>
+      {place === "below" ? pill : null}
+    </span>
+  );
 }
 
 /**
@@ -117,11 +148,7 @@ export function FocusedInvoiceCard({
   const situationNow = invoice ? invoiceSituation(invoice, today) : null;
   const header = isMobile ? (
     <InvoiceEntry label={`Abrir a fatura de ${invoice ? monthName(invoice.month) : name}`} disabled={!invoice} onPress={() => invoice && onViewInvoice?.(card, invoice)}>
-      <span style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
-        {invoice ? <span style={{ ...TYPE.rowMeta, color: T.inkLight, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{name}</span> : null}
-        <h2 style={{ ...TYPE.sheetTitle, margin: 0, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{invoice ? `Fatura de ${monthName(invoice.month)}` : name}</h2>
-      </span>
-      {situationNow ? <StatusPill status={situationNow.kind} label={situationNow.label} /> : null}
+      <InvoiceHeadText cardName={invoice ? name : null} title={invoice ? `Fatura de ${monthName(invoice.month)}` : name} situation={situationNow} />
     </InvoiceEntry>
   ) : (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], minWidth: 0 }}>

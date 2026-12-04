@@ -165,3 +165,30 @@ describe("barra compacta do topo (ao rolar): o MESMO menu do título grande", ()
     expect(await screen.findByRole("dialog", { name: "Ajustes do cartão Principal ••4821" })).toBeTruthy();
   });
 });
+
+describe("cabeçalho da fatura no celular: título inteiro, etiqueta ao lado ou na linha de baixo", () => {
+  let rowWidth;
+  beforeEach(() => { globalThis.ResizeObserver = class { constructor(cb) { this.cb = cb; } observe() { this.cb([{ contentRect: { width: rowWidth } }]); } disconnect() {} }; });
+  afterEach(() => { delete globalThis.ResizeObserver; });
+  const head = async (width) => {
+    rowWidth = width;
+    http = installHttp(massRoutes());
+    render(<CardHomePage organizationId="org-1" isMobile navigate={() => {}} urlCard="p1" />);
+    const focused = await screen.findByLabelText("Fatura do cartão em foco");
+    return (await within(focused).findByRole("button", { name: "Abrir a fatura de novembro" })).querySelector("[data-pill-place]");
+  };
+  it("linha larga: etiqueta ao lado do título", async () => {
+    const h = await head(900);
+    expect(h.dataset.pillPlace).toBe("beside");
+  });
+  it("linha estreita: etiqueta na linha de baixo, título inteiro e sem reticências", async () => {
+    const h = await head(90);
+    expect(h.dataset.pillPlace).toBe("below");
+    const title = h.querySelector("h2");
+    expect(title.textContent).toBe("Fatura de novembro");
+    expect(title.style.textOverflow).toBe("");
+    expect(title.style.overflow).toBe("");
+    expect(h.lastElementChild.dataset.status).toBeTruthy(); // a etiqueta é o último filho, abaixo do título
+    expect(h.style.alignItems).toBe("flex-start");
+  });
+});
