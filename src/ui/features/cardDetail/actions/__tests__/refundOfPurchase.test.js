@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 
+import { purchaseOf } from "../../../cardCommitments/InstallmentLadder.jsx";
 import { refundOfPurchase } from "../refundOfPurchase.js";
 
 const money = (a) => ({ amount: Number(a).toFixed(2), currency: "BRL" });
@@ -30,5 +31,16 @@ describe("refundOfPurchase: a compra ligada ao estorno", () => {
 
   it("parcelada sem original_total: parcela × N (não há campo confiável)", () => {
     expect(refundOfPurchase({ card: CARD, transaction: PARCELADA }).preConfig.valorInicial).toBe(4899);
+  });
+
+  it("pelo caminho real da tela de Compromissos (purchaseOf): o total que a API manda, 4.899,07 e não 4.899", () => {
+    const item = { transaction_id: 909, series_id: "s1", description: "Notebook", purchase_date: "2026-09-05", due_date: "2026-12-07", installment_number: 3, total_installments: 10, amount: money(489.9), original_total: money(4899.07) };
+    const transaction = purchaseOf(item, { year: 2026, month: 12 });
+    expect(refundOfPurchase({ card: CARD, transaction }).preConfig.valorInicial).toBe(4899.07);
+  });
+
+  it("sem original_total mas com installment_info, o `value` da linha é o total (o painel o trata assim)", () => {
+    const tx = { ...PARCELADA, value: money(4899.07), original_total: undefined };
+    expect(refundOfPurchase({ card: CARD, transaction: tx }).preConfig.valorInicial).toBe(4899.07);
   });
 });

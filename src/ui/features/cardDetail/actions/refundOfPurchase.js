@@ -12,9 +12,15 @@ export function refundOfPurchase({ card, transaction } = {}) {
   const part = transaction.installment_info?.[0] ?? null;
   const total = Number(part?.total_installments) || 0;
   const eachCents = toCents(part?.amount);
-  // Total da compra: o `original_total` que a API manda (como a série o guarda). Sem ele, parcela × N (não há campo confiável; fica o arredondamento).
-  const originalCents = toCents(transaction.original_total);
-  const cents = originalCents != null ? Math.abs(originalCents) : total > 1 && eachCents != null ? Math.abs(eachCents) * total : (() => { const c = toCents(transaction.value); return c == null ? null : Math.abs(c); })();
+  // Total da compra, nesta ordem: `original_total` (como a série o guarda); `value` da linha parcelada (o painel o trata como o total),
+  // salvo se for igual a UMA parcela (é o `amount` de reserva, não o total); por fim parcela × N (sem campo confiável, fica o arredondamento).
+  const abs = (c) => (c == null ? null : Math.abs(c));
+  const valueCents = abs(toCents(transaction.value));
+  const installmentCents = eachCents == null ? null : Math.abs(eachCents) * total;
+  const cents = abs(toCents(transaction.original_total))
+    ?? (total > 1 && valueCents != null && valueCents !== abs(eachCents) ? valueCents : null)
+    ?? (total > 1 ? installmentCents : null)
+    ?? valueCents;
   const amount = cents == null ? null : cents / 100;
   const tag = pickCategoryTagFromApiTransaction(transaction);
   const category = tag?.custom_name || tag?.label || tag?.name || undefined;
