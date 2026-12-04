@@ -90,7 +90,7 @@ describe("Estorno lançado: aviso com Desfazer (T161, BUG-09)", () => {
     const { panel } = await openPanelOf("Mercado");
     fireEvent.click(within(panel).getByRole("button", { name: /Lançar estorno/ }));
     await waitFor(() => expect(seen.modal?.open).toBe(true));
-    await act(async () => { await seen.modal.onRefundCreated({ id: 4321 }); });
+    await act(async () => { await seen.modal.onRefundCreated({ id: 4321, credit_card_id: 1 }); });
     expect(await screen.findByText("Estorno lançado")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
     await waitFor(() => expect(deletes()).toEqual(["/transactions/4321"]));
@@ -104,9 +104,33 @@ describe("Estorno lançado: aviso com Desfazer (T161, BUG-09)", () => {
     fireEvent.click(more);
     fireEvent.click(await screen.findByRole("menuitem", { name: "Lançar estorno" }));
     await waitFor(() => expect(seen.modal?.open).toBe(true));
-    await act(async () => { await seen.modal.onRefundCreated({ id: 55 }); });
+    await act(async () => { await seen.modal.onRefundCreated({ id: 55, credit_card_id: 1 }); });
     expect(await screen.findByText("Estorno lançado")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Desfazer" })).toBeTruthy();
+  });
+
+  it("estorno lançado de fora das telas de cartão (+ Nova transação do topo) não avisa a tela de cartão", async () => {
+    await openPanelOf("Mercado");
+    // O painel da compra está aberto, mas ninguém pediu estorno por ele: a Nova transação nasce do topo.
+    await act(async () => { await seen.modal.onRefundCreated({ id: 77, credit_card_id: 1 }); });
+    expect(screen.queryByText("Estorno lançado")).toBeNull();
+  });
+
+  it("estorno de CONTA (sem cartão), mesmo lançado pela tela de cartões, não avisa", async () => {
+    const { panel } = await openPanelOf("Mercado");
+    fireEvent.click(within(panel).getByRole("button", { name: /Lançar estorno/ }));
+    await waitFor(() => expect(seen.modal?.open).toBe(true));
+    await act(async () => { await seen.modal.onRefundCreated({ id: 78, credit_card_id: null }); });
+    expect(screen.queryByText("Estorno lançado")).toBeNull();
+  });
+
+  it("o pedido de estorno vale para UM lançamento: fechou o painel e lançou outro por fora, não avisa", async () => {
+    const { panel } = await openPanelOf("Mercado");
+    fireEvent.click(within(panel).getByRole("button", { name: /Lançar estorno/ }));
+    await waitFor(() => expect(seen.modal?.open).toBe(true));
+    await act(async () => { seen.modal.onClose(); });
+    await act(async () => { await seen.modal.onRefundCreated({ id: 79, credit_card_id: 1 }); });
+    expect(screen.queryByText("Estorno lançado")).toBeNull();
   });
 
   it("sem id no que o servidor devolveu, não há o que desfazer: sem aviso inventado", async () => {
