@@ -17,6 +17,8 @@ const reducedMotion = () => typeof window !== "undefined" && typeof window.match
 const LEAVE_MS = MOTION.duration.d140;
 const ENTER_MS = MOTION.duration.d220;
 const WHEEL_LOCK_MS = MOTION.wheelMs;
+// Véu .86 sobre o fundo opaco da página (aprovado pelo Owner, 04/12): nada da página aparece por trás nem colide com as legendas.
+const VEIL = `linear-gradient(rgba(15,15,13,0.86), rgba(15,15,13,0.86)), ${T.bg}`; // tokens-ok: véu .86 da vitrine (TI.72 revisto)
 const RELEASE_GUARD_MS = 350; // o clique sintético chega logo depois de soltar o dedo; folga curta, longa demais seria um toque perdido
 const CAPTION_NAME = { ...TYPE.rowName, fontWeight: 700 }; // tokens-ok: nome em negrito na legenda (TI.77)
 const PAD = { top: 28, right: 72, bottom: 28, left: 28 }; // tokens-ok: pad da grade da vitrine (TI.75)
@@ -168,7 +170,7 @@ function GridShowcase({ entries, today, onChoose, onClose, topOffset = 64, guard
 
   return createPortal(
     <div data-testid="card-showcase" style={{ position: "fixed", top: topOffset, left, right: 0, bottom: 0, zIndex: 60 }}>
-      <div aria-hidden="true" onClick={() => { if (armed) onClose(); }} style={{ position: "absolute", inset: 0, background: T.scrimDeep, opacity: opened ? 1 : 0, transition: reducedMotion() ? "none" : `opacity ${MOTION.duration.d220}ms linear` }} />
+      <div aria-hidden="true" data-testid="showcase-veil" onClick={() => { if (armed) onClose(); }} style={{ position: "absolute", inset: 0, background: VEIL, opacity: opened ? 1 : 0, transition: reducedMotion() ? "none" : `opacity ${MOTION.duration.d220}ms linear` }} />
       <div
         ref={dialogRef}
         role="dialog"
@@ -194,7 +196,7 @@ function GridShowcase({ entries, today, onChoose, onClose, topOffset = 64, guard
         <div
           ref={gridRef}
           data-testid="showcase-grid"
-          style={{ position: "absolute", left: 48, right: 48, top: 88, bottom: 24, boxSizing: "border-box", padding: `${PAD.top}px ${PAD.right}px ${PAD.bottom}px ${PAD.left}px`, display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0, 380px))`, justifyContent: "center", alignContent: "center", columnGap: SPACE[24], rowGap: SPACE[20] }}
+          style={{ position: "absolute", left: 48, right: 48, top: 88, bottom: 24, boxSizing: "border-box", padding: `${PAD.top}px ${PAD.right}px ${PAD.bottom}px ${PAD.left}px`, display: "grid", gridTemplateColumns: `repeat(${Math.max(1, Math.min(cols, visible.length))}, minmax(0, 380px))`, justifyContent: "center", alignContent: "center", columnGap: SPACE[24], rowGap: SPACE[20] }}
         >
           {visible.map((entry, i) => <GridCard key={entry.card.id} entry={entry} today={today} onChoose={(id) => { if (!armed) return; onChoose(id); onClose(); }} style={itemStyle(i)} />)}
         </div>
@@ -276,7 +278,7 @@ function MobileShowcase({ entries, today, frontId, onChoose, onClose, topOffset 
   const onKeyDown = (e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
   return createPortal(
     <div data-testid="card-showcase" data-mobile="true" style={{ position: "fixed", top: topOffset, left: 0, right: 0, bottom: `calc(${BOTTOM_BAR_HEIGHT}px + env(safe-area-inset-bottom, 0px))`, zIndex: 60 }}> {/* tokens-ok: termina acima da barra de baixo */}
-      <div aria-hidden="true" onClick={() => { if (armed) onClose(); }} style={{ position: "absolute", inset: 0, background: `linear-gradient(rgba(15,15,13,0.86), rgba(15,15,13,0.86)), ${T.bg}` }} /> {/* tokens-ok: véu .86 da prancha VitrineCelular0412 sobre o fundo opaco da página: a carteira não aparece por trás */}
+      <div aria-hidden="true" onClick={() => { if (armed) onClose(); }} style={{ position: "absolute", inset: 0, background: VEIL }} />
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Seus ${entries.length} cartões`} tabIndex={-1} onKeyDown={onKeyDown} onClick={backdropClose(armed, onClose)}
         style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", outline: "none" }}>
         <div style={{ background: T.ink, color: T.surface, padding: "14px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12] }}> {/* tokens-ok: faixa do título, pad 14 16 (prancha 04/12) */}

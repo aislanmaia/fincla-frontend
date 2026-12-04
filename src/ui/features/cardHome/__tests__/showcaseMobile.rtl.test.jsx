@@ -114,3 +114,14 @@ describe("vitrine em grade (computador): legenda dentro do botão", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("vitrine em grade: véu e centralização", () => {
+  it("o véu é opaco o bastante (.86 sobre o fundo) e a grade tem só as colunas que usa (3 cartões → 3 colunas, centralizadas)", () => {
+    window.innerWidth = 1440; window.innerHeight = 900;
+    render(<CardShowcase entries={three} today="2026-11-27" onClose={() => {}} onChoose={() => {}} />);
+    expect(screen.getByTestId("showcase-veil").style.background).toContain("0.86");
+    const cols = screen.getByTestId("showcase-grid").style.gridTemplateColumns;
+    expect(cols).toMatch(/^repeat\(3,/);
+    expect(screen.getByTestId("showcase-grid").style.justifyContent).toBe("center");
+  });
+});
