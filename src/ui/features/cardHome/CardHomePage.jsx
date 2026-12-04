@@ -304,7 +304,7 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
     <div ref={rootRef} data-testid="card-home-page" data-band={band} data-front={frontId ?? ""} style={rootStyle}>
       {title}
       {body}
-      {showcase ? <CardShowcase entries={stable} today={today} guardRelease={showcaseHeld} onClose={() => setShowcase(false)} onChoose={(id) => window.setTimeout(() => pickCard(id), 170)} /> : null}
+      {showcase ? <CardShowcase isMobile={mobile} frontId={frontId} entries={stable} today={today} guardRelease={showcaseHeld} onClose={() => setShowcase(false)} onChoose={(id) => window.setTimeout(() => pickCard(id), 170)} /> : null}
       {cardDialogs}
       {mobile && settingsSheet && card ? (
         <CardSettingsSheet card={card} isMobile onClose={() => setSettingsSheet(false)} {...settingsHandlers(card)} />

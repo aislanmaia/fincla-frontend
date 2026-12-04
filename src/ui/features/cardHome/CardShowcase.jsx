@@ -8,7 +8,9 @@ import { MOTION, ON_DARK, RADIUS, SPACE, T, cardArtGradient } from "../../tokens
 import { TYPE, WALLET_TYPE } from "../../typography";
 import { showcasePage } from "../cards/model/wallet.js";
 import { cardTitle } from "../cards/model/cardLabels.js";
-import { ArtCircles, ConferirSeal, walletCardView } from "./WalletCardArt.jsx";
+import { StatusPill } from "../../components/StatusPill.jsx";
+import { ArtCircles, ConferirSeal, WalletNameRow, walletCardView } from "./WalletCardArt.jsx";
+import { BOTTOM_BAR_HEIGHT } from "../../layouts/BottomTabBar.jsx";
 import { showcaseAreaFromViewport, showcaseGrid } from "./layout.js";
 
 const reducedMotion = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -39,34 +41,60 @@ function useGridArea(ref) {
   return area;
 }
 
+/**
+ * Aberta com o dedo ainda embaixo (segurar/arrastar a carteira): o toque que SOLTA o dedo vira um clique sobre o que a vitrine pôs sob ele
+ * e escolheria (ou fecharia) sem a pessoa ter tocado em nada. Até soltar (e um instante depois, o clique sintético) a vitrine não escolhe nem fecha por toque.
+ */
+function useReleaseGuard(guardRelease) {
+  const [armed, setArmed] = React.useState(!guardRelease);
+  React.useEffect(() => {
+    if (armed) return undefined;
+    let timer = null;
+    const release = () => { window.clearTimeout(timer); timer = window.setTimeout(() => setArmed(true), RELEASE_GUARD_MS); };
+    const events = ["pointerup", "pointercancel", "touchend", "touchcancel", "mouseup"];
+    events.forEach((n) => window.addEventListener(n, release, { once: true, capture: true }));
+    return () => { events.forEach((n) => window.removeEventListener(n, release, { capture: true })); window.clearTimeout(timer); };
+  }, [armed]);
+  return armed;
+}
+
+/** Só o fundo de verdade fecha (o vão entre itens, a margem da lista, o véu): nunca um item, nem a legenda dele (que é parte do botão). */
+function backdropClose(armed, onClose) {
+  return (e) => {
+    const t = e.target;
+    if (armed && (t === e.currentTarget || t.dataset?.testid === "showcase-grid" || t.dataset?.testid === "showcase-scroll")) onClose();
+  };
+}
+
 /** Cartão da grade (TI.76) e a legenda sob ele (TI.77). */
 function GridCard({ entry, today, onChoose, style }) {
   const v = walletCardView(entry, today);
   const white = { color: T.surface };
   const muted = { color: ON_DARK.muted };
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: SPACE[8], minWidth: 0, ...style }}>
-      <button
-        type="button"
-        onClick={() => onChoose(entry.card.id)}
-        aria-label={cardTitle(entry.card)}
-        style={{ position: "relative", display: "block", width: "100%", maxWidth: 380, aspectRatio: "380 / 220", padding: 0, border: "none", borderRadius: RADIUS.card, overflow: "hidden", cursor: "pointer", background: cardArtGradient(v.color), boxShadow: T.dark, ...white }}
+    <button type="button" data-showcase-card={entry.card.id} onClick={() => onChoose(entry.card.id)} aria-label={cardTitle(entry.card)}
+      style={{ display: "flex", flexDirection: "column", gap: SPACE[8], minWidth: 0, padding: 0, border: "none", background: "transparent", textAlign: "left", cursor: "pointer", font: "inherit", ...style }}>
+      <span data-testid="showcase-art"
+        style={{ position: "relative", display: "block", width: "100%", maxWidth: 380, aspectRatio: "380 / 220", padding: 0, border: "none", borderRadius: RADIUS.card, overflow: "hidden", background: cardArtGradient(v.color), boxShadow: T.dark, ...white }}
       >
         <ArtCircles />
-        <span style={{ position: "absolute", left: 14, right: 14, top: 12, display: "flex", alignItems: "baseline", gap: SPACE[6], minWidth: 0 }}>
-          <b style={{ ...WALLET_TYPE.gName, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.name}</b>
-          <span style={{ ...TYPE.rowMeta, ...muted }}>{v.last}</span>
-          {v.conferir ? <ConferirSeal /> : null}
+        {/* Em fluxo (nome · valor · bandeira): entre a base do valor e o topo da bandeira sobram sempre ≥ 12, em qualquer largura de cartão (Owner 04/12). */}
+        <span style={{ position: "absolute", inset: 0, padding: "12px 14px", boxSizing: "border-box", display: "flex", flexDirection: "column", alignItems: "stretch", gap: SPACE[12], textAlign: "left" }}> {/* tokens-ok: pad 12 14 da arte da grade (TI.76) */}
+          <span style={{ display: "flex", alignItems: "baseline", gap: SPACE[6], minWidth: 0 }}>
+            <b style={{ ...WALLET_TYPE.gName, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.name}</b>
+            <span style={{ ...TYPE.rowMeta, ...muted }}>{v.last}</span>
+            {v.conferir ? <ConferirSeal /> : null}
+          </span>
+          <b data-testid="grid-amount" style={{ ...WALLET_TYPE.gAmount, marginTop: "auto", whiteSpace: "nowrap" }}>{v.amount}</b>
+          <b data-testid="grid-brand" style={{ ...WALLET_TYPE.gBrand, ...muted, alignSelf: "flex-end" }}>{v.brand ?? ""}</b>
         </span>
-        <b style={{ position: "absolute", left: 14, top: 56, ...WALLET_TYPE.gAmount }}>{v.amount}</b>
-        <b style={{ position: "absolute", right: 14, bottom: 12, ...WALLET_TYPE.gBrand, ...muted }}>{v.brand ?? ""}</b>
-      </button>
+      </span>
       <span style={{ display: "flex", flexDirection: "column", gap: SPACE[2], minHeight: 44, ...white }}> {/* tokens-ok: legenda de 44 (TI.77) */}
         <b style={CAPTION_NAME}>{v.name} {v.last}</b>
         <span style={{ ...TYPE.support, ...muted }}>{v.statusLabel.toLowerCase()}{v.amount === "—" ? "" : ` · ${v.amount}`}</span>
         {v.conferir ? <span style={{ ...TYPE.support, color: T.amberBorder }}>● Conferir limite</span> : null}
       </span>
-    </div>
+    </button>
   );
 }
 
@@ -77,7 +105,7 @@ function GridCard({ entry, today, onChoose, style }) {
  * 220 ms; as duas fases terminam por TIMER (nunca por `animationend`) e reduzir movimento troca sem saída. Esc, "Fechar" e o véu fecham;
  * o foco fica preso e volta a quem abriu. Escolher um cartão chama `onChoose(id)` e fecha.
  */
-export function CardShowcase({ entries, today, onChoose, onClose, topOffset = 64, guardRelease = false }) {
+function GridShowcase({ entries, today, onChoose, onClose, topOffset = 64, guardRelease = false }) {
   const gridRef = React.useRef(null);
   const dialogRef = React.useRef(null);
   const area = useGridArea(gridRef);
@@ -92,17 +120,7 @@ export function CardShowcase({ entries, today, onChoose, onClose, topOffset = 64
   const info = showcasePage({ total: entries.length, perPage, page });
   const visible = entries.slice(info.start, info.end);
   const [opened, setOpened] = React.useState(reducedMotion());
-  // Aberta com o dedo ainda embaixo (segurar/arrastar a carteira): o toque que SOLTA o dedo vira um clique sobre o que a vitrine pôs sob ele
-  // e escolheria (ou fecharia) sem a pessoa ter tocado em nada. Até soltar (e um instante depois, o clique sintético) a vitrine não escolhe nem fecha por toque.
-  const [armed, setArmed] = React.useState(!guardRelease);
-  React.useEffect(() => {
-    if (armed) return undefined;
-    let timer = null;
-    const release = () => { window.clearTimeout(timer); timer = window.setTimeout(() => setArmed(true), RELEASE_GUARD_MS); };
-    const events = ["pointerup", "pointercancel", "touchend", "touchcancel", "mouseup"];
-    events.forEach((n) => window.addEventListener(n, release, { once: true, capture: true }));
-    return () => { events.forEach((n) => window.removeEventListener(n, release, { capture: true })); window.clearTimeout(timer); };
-  }, [armed]);
+  const armed = useReleaseGuard(guardRelease);
 
   useFocusTrap(dialogRef, true);
   React.useEffect(() => { dialogRef.current?.focus(); }, []);
@@ -158,6 +176,7 @@ export function CardShowcase({ entries, today, onChoose, onClose, topOffset = 64
         aria-label={`Seus ${entries.length} cartões`}
         tabIndex={-1}
         onKeyDown={onKeyDown}
+        onClick={backdropClose(armed, onClose)}
         onWheel={(e) => { if (Math.abs(e.deltaY) > 4) go(e.deltaY > 0 ? 1 : -1); }}
         onTouchStart={(e) => { touchStart.current = e.touches[0].clientY; }}
         onTouchEnd={(e) => { const dy = touchStart.current == null ? 0 : touchStart.current - e.changedTouches[0].clientY; touchStart.current = null; if (Math.abs(dy) > MOTION.swipePx) go(dy > 0 ? 1 : -1); }}
@@ -201,4 +220,82 @@ export function CardShowcase({ entries, today, onChoose, onClose, topOffset = 64
     </div>,
     document.body,
   );
+}
+
+/** Legenda do cartão no celular: a parte da situação depois do "·" ("Aberta · fecha em 3 dias" → "fecha em 3 dias"), em minúscula. */
+export function mobileLegend(statusLabel) {
+  const text = String(statusLabel ?? "").split(" · ").pop().trim();
+  return text ? text.charAt(0).toLowerCase() + text.slice(1) : "";
+}
+
+/** Ordem da vitrine no celular: o da frente primeiro, depois a ordem da carteira. */
+export function mobileShowcaseOrder(entries, frontId) {
+  const front = entries.find((e) => e.card.id === frontId);
+  return front ? [front, ...entries.filter((e) => e !== front)] : entries;
+}
+
+/** Cartão grande da coluna do celular (opção A): nome ••final e etiqueta em cima; "Fatura de {mês}" e valor; limite e bandeira na última linha. */
+function MobileCard({ entry, today, isFront, onChoose }) {
+  const v = walletCardView(entry, today);
+  const muted = { color: ON_DARK.muted };
+  const legend = mobileLegend(v.statusLabel);
+  const limit = v.conferir ? "● Conferir limite" : v.limitShort;
+  return (
+    <button type="button" data-showcase-card={entry.card.id} data-front={isFront ? "true" : "false"} aria-label={cardTitle(entry.card)} onClick={() => onChoose(entry.card.id)}
+      style={{ display: "flex", flexDirection: "column", gap: SPACE[8], padding: 0, border: "none", background: "transparent", textAlign: "left", cursor: "pointer", color: T.surface, flex: "none", touchAction: "manipulation" }}>
+      <span data-testid="showcase-art" style={{ position: "relative", display: "flex", flexDirection: "column", boxSizing: "border-box", height: 196, padding: "14px 16px", overflow: "hidden", borderRadius: RADIUS.walletCard, background: cardArtGradient(v.color), boxShadow: isFront ? `0 0 0 3px ${T.surface}, ${T.dark}` : T.dark }}> {/* tokens-ok: arte de 196 e pad 14 16 (prancha VitrineCelular0412, opção A) */}
+        <ArtCircles />
+        <span style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[8] }}>
+          <span style={{ flex: 1, minWidth: 0 }}><WalletNameRow v={{ ...v, conferir: false }} /></span>
+          <span style={{ flex: "none" }}><StatusPill status={v.status} label={v.statusShort} onArt /></span>
+        </span>
+        {v.invoiceLabel ? <span style={{ position: "relative", marginTop: "auto", ...WALLET_TYPE.label, ...muted }}>{v.invoiceLabel}</span> : <span style={{ marginTop: "auto" }} />}
+        <b data-testid="showcase-amount" style={{ position: "relative", ...WALLET_TYPE.amount, whiteSpace: "nowrap" }}>{v.amount}</b>
+        <span style={{ position: "relative", display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], marginTop: SPACE[10] }}>
+          <span style={{ ...WALLET_TYPE.foot, ...muted, minWidth: 0 }}>{limit}</span>
+          <b style={{ ...WALLET_TYPE.brand, ...muted, flex: "none" }}>{v.brand ?? ""}</b>
+        </span>
+      </span>
+      <span style={{ ...TYPE.support, ...(isFront ? { color: T.surface } : muted) }}>
+        {isFront ? <><b style={{ fontWeight: 600 }}>Na frente agora</b>{legend ? ` · ${legend}` : ""}</> : legend}{/* tokens-ok: destaque 600 da legenda (prancha 04/12) */}
+      </span>
+    </button>
+  );
+}
+
+/**
+ * Vitrine no celular (opção A, 04/12): o véu cobre só o meio (abaixo do topo, acima da barra de baixo); faixa do título em `T.ink`; os cartões em coluna,
+ * grandes, rolando (sem páginas); o da frente primeiro, com contorno branco de 3 e "Na frente agora" na legenda.
+ */
+function MobileShowcase({ entries, today, frontId, onChoose, onClose, topOffset = 64, guardRelease = false }) {
+  const dialogRef = React.useRef(null);
+  const armed = useReleaseGuard(guardRelease);
+  useFocusTrap(dialogRef, true);
+  React.useEffect(() => { dialogRef.current?.focus(); }, []);
+  const ordered = mobileShowcaseOrder(entries, frontId);
+  const onKeyDown = (e) => { if (e.key === "Escape") { e.stopPropagation(); onClose(); } };
+  return createPortal(
+    <div data-testid="card-showcase" data-mobile="true" style={{ position: "fixed", top: topOffset, left: 0, right: 0, bottom: `calc(${BOTTOM_BAR_HEIGHT}px + env(safe-area-inset-bottom, 0px))`, zIndex: 60 }}> {/* tokens-ok: termina acima da barra de baixo */}
+      <div aria-hidden="true" onClick={() => { if (armed) onClose(); }} style={{ position: "absolute", inset: 0, background: `linear-gradient(rgba(15,15,13,0.86), rgba(15,15,13,0.86)), ${T.bg}` }} /> {/* tokens-ok: véu .86 da prancha VitrineCelular0412 sobre o fundo opaco da página: a carteira não aparece por trás */}
+      <div ref={dialogRef} role="dialog" aria-modal="true" aria-label={`Seus ${entries.length} cartões`} tabIndex={-1} onKeyDown={onKeyDown} onClick={backdropClose(armed, onClose)}
+        style={{ position: "absolute", inset: 0, display: "flex", flexDirection: "column", outline: "none" }}>
+        <div style={{ background: T.ink, color: T.surface, padding: "14px 16px", display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12] }}> {/* tokens-ok: faixa do título, pad 14 16 (prancha 04/12) */}
+          <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+            <b style={{ ...TYPE.drawerTitle }}>Seus {entries.length} cartões</b>
+            <span style={{ ...TYPE.support, color: ON_DARK.muted }}>Toque num cartão para pôr na frente</span>
+          </span>
+          <Btn variant="secondary" size="lg" onClick={onClose} style={{ flex: "none", borderColor: T.surface, borderRadius: RADIUS.pill }}><X size={16} aria-hidden="true" />Fechar</Btn>
+        </div>
+        <div data-testid="showcase-scroll" className="fincla-scroll" style={{ flex: 1, minHeight: 0, overflowY: "auto", padding: "20px 24px", display: "flex", flexDirection: "column", gap: SPACE[20] }}> {/* tokens-ok: pad 20 24 (prancha 04/12) */}
+          {ordered.map((entry) => <MobileCard key={entry.card.id} entry={entry} today={today} isFront={entry.card.id === frontId} onChoose={(id) => { if (!armed) return; onChoose(id); onClose(); }} />)}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
+
+/** Vitrine "Ver todos os cartões": coluna rolando no celular (`isMobile`); grade paginada no computador. */
+export function CardShowcase({ isMobile = false, ...props }) {
+  return isMobile ? <MobileShowcase {...props} /> : <GridShowcase {...props} />;
 }
