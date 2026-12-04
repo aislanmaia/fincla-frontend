@@ -33,7 +33,12 @@ export function upcomingBars(byInvoice, { currency, lastInvoice = null } = {}) {
     valueText: fmtCents(cents, currency),
   }));
   const last = byInvoice[byInvoice.length - 1]?.invoice;
+  const currentCents = current ? toCents(current.installments_amount) : null;
   return {
+    // Celular (prancha 04/12): "Nesta fatura ({mês})" e "Até a última parcela" (soma das barras do gráfico). Valor desconhecido → null (nunca zero).
+    current: current && currentCents != null ? { month: current.invoice.month, year: current.invoice.year, cents: currentCents, text: fmtCents(currentCents, currency) } : null,
+    totalCents: hasUnknown || rows.length === 0 ? null : rows.reduce((sum, r) => sum + r.cents, 0),
+    totalText: hasUnknown || rows.length === 0 ? null : fmtCents(rows.reduce((sum, r) => sum + r.cents, 0), currency),
     bars,
     empty: bars.length === 0 && !hasUnknown,
     emptyText: bars.length === 0 && !hasUnknown ? EMPTY_TEXT : null,

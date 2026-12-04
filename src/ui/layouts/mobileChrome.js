@@ -60,6 +60,24 @@ export function useMobileMenu(actions) {
   }, [setMenu, key]);
 }
 
+/**
+ * Registra o "⋯" com o menu de seções do cartão (o mesmo `CardContextMenu` do "⋯" da tela). `spec` = `{ sections, card, menuLabel, tabLabel,
+ * onSelect(id), onOpenSettings }` ou `null`; os callbacks são lidos sempre do último render.
+ */
+export function useMobileMenuSpec(spec) {
+  const setMenu = useContext(MobileChromeContext)?.setMenu;
+  const latest = useRef(spec);
+  latest.current = spec;
+  const key = spec ? `${spec.menuLabel}|${spec.card?.id ?? ""}|${JSON.stringify(spec.sections)}` : "";
+  useEffect(() => {
+    if (!setMenu) return undefined;
+    if (!key) { setMenu(null); return undefined; }
+    const s = latest.current;
+    setMenu({ sections: s.sections, card: s.card, menuLabel: s.menuLabel, tabLabel: s.tabLabel, onSelect: (id) => latest.current?.onSelect?.(id), onOpenSettings: () => latest.current?.onOpenSettings?.() });
+    return () => setMenu(null);
+  }, [setMenu, key]);
+}
+
 /** `true` quando o shell do celular (App) está desenhando a seleção; sem ele (testes de tela isolada) a tela mantém a dela. */
 export function useHasMobileChrome() {
   return Boolean(useContext(MobileChromeContext));

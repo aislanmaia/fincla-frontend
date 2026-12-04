@@ -10,13 +10,14 @@ import { TYPE } from "../../typography";
 import { cardInvoiceReconciliationPath } from "../../routing/cardInvoiceImportRoute.js";
 import { cardAllTransactionsPath, cardCommitmentsPath, invoiceDashboardPath } from "../../routing/invoiceRoute.js";
 import { FC } from "../../routing/searchContract.js";
+import { useMobileMenuSpec } from "../../layouts/mobileChrome.js";
 import { useDeleteTransactions } from "../cards/model/hooks/useDeleteTransactions.js";
 import { CardActionsHost } from "../cardDetail/actions/CardActionsHost.jsx";
 import { useCardActions } from "../cardDetail/actions/useCardActions.js";
 import { NotesDialog } from "../cardHub/NotesDialog.jsx";
 import { CardContextMenu } from "../cards/ui/CardContextMenu.jsx";
 import { CardSettingsSheet } from "../cards/ui/CardSettingsSheet.jsx";
-import { HomeCardExport, HomeTopMenuButton, homeMenuSections } from "./HomeTopMenu.jsx";
+import { HOME_MENU_LABEL, HomeCardExport, HomeTopMenuButton, homeMenuSections } from "./HomeTopMenu.jsx";
 import { CreateCardDialog } from "../cardHub/CreateCardDialog.jsx";
 import { EditCardDialog } from "../cardHub/EditCardDialog.jsx";
 import { useToday } from "../cardHub/useToday.js";
@@ -37,7 +38,7 @@ import { PayableSummaryLine } from "./PayableSummaryLine.jsx";
 import { PayableSummarySheet } from "./PayableSummarySheet.jsx";
 import { PayableSummaryCard } from "./PayableSummaryCard.jsx";
 import { RecentPurchasesCard } from "./RecentPurchasesCard.jsx";
-import { UpcomingInstallmentsChart, upcomingNote } from "./UpcomingInstallmentsChart.jsx";
+import { UpcomingInstallmentsChart, upcomingNote, upcomingNoteParts } from "./UpcomingInstallmentsChart.jsx";
 import { WalletSkeleton } from "./WalletSkeleton.jsx";
 import { WalletStack } from "./WalletStack.jsx";
 import { homeArrangement, homeBandOf } from "./layout.js";
@@ -179,6 +180,10 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
     else if (id === "see-all") setShowcase(true);
     else if (id === "archived") actions.openArchivedCards();
   };
+  // O mesmo menu na barra compacta que aparece ao rolar (o "⋯" da linha do título sai da tela com ela).
+  useMobileMenuSpec(band === "mobile" && cardsRes.status === "ready" && homeMenu
+    ? { sections: homeMenu, card, menuLabel: HOME_MENU_LABEL, tabLabel: "Cartões", onSelect: onHomeMenu, onOpenSettings: () => setSettingsSheet(true) }
+    : null);
   const title = band === "mobile"
     ? (
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[8], minWidth: 0 }}>
@@ -240,7 +245,7 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
     <UpcomingInstallmentsChart
       state={futureRes.status === "error" ? "error" : futureRes.status === "ready" ? "ready" : "loading"} chart={chart} color={card.color}
       note={chart && !chart.empty ? upcomingNote(futureRes.byInvoice, lastBar ? { year: lastBar.year, month: lastBar.month } : null) : null}
-      isMobile={band === "mobile"} onSeeInstallments={() => openCommitments(card)} onSeeMore={() => openCommitments(card)} onRetry={futureRes.retry}
+      isMobile={band === "mobile"} noteParts={chart && !chart.empty ? upcomingNoteParts(futureRes.byInvoice, lastBar ? { year: lastBar.year, month: lastBar.month } : null) : null} onSeeInstallments={() => openCommitments(card)} onSeeMore={() => openCommitments(card)} onRetry={futureRes.retry}
     />
   ) : null;
 

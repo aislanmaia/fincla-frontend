@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { lastForms, pickLastForm, pickMetaPlacement } from "../walletNameRow.js";
+import { lastForms, pickLastForm, pickMetaPlacement, pickPillPlacement } from "../walletNameRow.js";
 
 // Larguras medidas no navegador (Geist, px): nomes 16/700, final 13/400, selo "Conferir" 11/700 com ponto e padding.
 const W = { Loja: 33, Bradesco: 66, "Cartão Empresa Loja": 165 };
@@ -60,5 +60,20 @@ describe("pickMetaPlacement: a frase 'compra hoje → fatura de …' nunca é co
     [100, 0, "beside"], // sem frase
   ])("coluna %s, frase %s -> %s", (colW, metaW, expected) => {
     expect(pickMetaPlacement({ colW, metaW })).toBe(expected);
+  });
+});
+
+describe("pickPillPlacement: o título 'Fatura de {mês}' nunca corta; a etiqueta desce se não cabe ao lado (Owner 04/12)", () => {
+  it.each([
+    [300, 150, 100, "beside"], // 150 + 10 + 100 = 260
+    [260, 150, 100, "beside"], // cabe justo
+    [259, 150, 100, "below"],
+    [120, 150, 100, "below"], // nem o título sozinho cabe: a etiqueta desce, o título fica inteiro
+    [null, 150, 100, "beside"], // sem medida
+  ])("linha %s, título %s, etiqueta %s -> %s", (rowW, titleW, pillW, expected) => {
+    expect(pickPillPlacement({ rowW, titleW, pillW, gap: 10 })).toBe(expected);
+  });
+  it("sem etiqueta: ao lado (nada a descer)", () => {
+    expect(pickPillPlacement({ rowW: 50, titleW: 150, pillW: 0, gap: 10 })).toBe("beside");
   });
 });
