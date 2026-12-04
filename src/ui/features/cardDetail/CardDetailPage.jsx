@@ -168,7 +168,7 @@ export function CardDetailFrame({ organizationId, transactionsRefreshToken, onTr
   const today = localToday();
   const cards = useCards({ organizationId, includeArchived: true });
   const found = (cards.cards ?? []).find((c) => c.public_id === props.cardPublicId) ?? null;
-  const history = useInvoiceHistory({ organizationId, card: found, months: 12, includeCategorySeries: true, includeCommitments: true, today });
+  const history = useInvoiceHistory({ organizationId, card: found, months: 12, includeCategorySeries: true, today });
   const tabReloads = useRef(new Set());
   const registerReload = useCallback((fn) => { tabReloads.current.add(fn); return () => tabReloads.current.delete(fn); }, []);
   const onTabReload = useCallback(() => { for (const fn of [...tabReloads.current]) fn(); }, []);

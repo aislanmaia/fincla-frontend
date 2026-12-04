@@ -22,6 +22,7 @@ import { useExportSummary } from "../export/useExportSummary.js";
 import { requestKey, useKeyedResource } from "../cards/model/hooks/requestKey.js";
 import { useCardInvoice } from "../cards/model/hooks/useCardInvoice.js";
 import { useFutureCommitments } from "../cards/model/hooks/useFutureCommitments.js";
+import { useInvoiceHistory } from "../cards/model/hooks/useInvoiceHistory.js";
 import { useInvoicePayment } from "../cards/model/hooks/useInvoicePayment.js";
 import { invoiceDates } from "../cards/model/cardLabels.js";
 import { addDays, addMonths, compareInvoice, ddmm, fmtCents, monthName, plural, toCents } from "../cards/model/format.js";
@@ -43,6 +44,7 @@ import { TrendRow, trendRows } from "./TrendRow.jsx";
 const cardStyle = { background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.card, padding: CARD_PAD.desktop, display: "flex", flexDirection: "column", gap: SPACE[10], boxSizing: "border-box", minWidth: 0 };
 const row = (flex) => ({ display: "flex", flexWrap: "wrap", gap: SPACE[16], alignItems: "stretch", ...(flex ? null : null) });
 const grow = (basis, factor = 1) => ({ flex: `${factor} 1 ${basis}px`, minWidth: 0 });
+const NO_ROWS = [];
 const linkBtn = { ...TYPE.link, color: T.blue, background: "none", border: "none", padding: 0, cursor: "pointer", textAlign: "left" };
 
 /**
@@ -134,6 +136,10 @@ export function InvoicesTab({
   const detail = useCardInvoice({ organizationId, card, year, month, includeMetrics: true, includeChanges: true, today, enabled: kind === "real" && history.status === "ready" && (Boolean(real) || futureSettled) });
   const invoice = kind === "real" ? detail.invoice : null;
   const raw = detail.raw;
+  // As parcelas da fatura ANTERIOR (alinham a "Velocidade de gasto") vêm de um pedido À PARTE e mínimo (2 meses, só quando a fatura está aberta):
+  // se ele falhar ou não vier, as séries ficam cruas e a aba aparece igual. Nunca derruba a aba.
+  const paceHistory = useInvoiceHistory({ organizationId, card, months: 2, includeCommitments: true, withCurrent: false, today, enabled: kind === "real" && invoice?.status === "open" });
+  const paceRows = paceHistory.status === "ready" ? paceHistory.rows : NO_ROWS;
   const invoiceId = raw?.invoice_id ?? real?.invoiceId ?? null;
   const currency = card.currency;
 
@@ -210,7 +216,7 @@ export function InvoicesTab({
   }));
   const budgetList = budgets.status === "ready" ? budgetRows({ budgets: budgets.data?.budgets, breakdown: raw?.category_breakdown, currency }) : null;
   const cs = raw?.commitments_summary ?? null;
-  const prevRow = (history.rows ?? []).find((r) => r.year === prevMonth.year && r.month === prevMonth.month);
+  const prevRow = paceRows.find((r) => r.year === prevMonth.year && r.month === prevMonth.month);
   const prevInstallments = prevRow ? toCents(prevRow.installments_amount) : null; // BE: parcelas que caem na fatura anterior (include_commitments)
   const exportParams = sheet === "export" && invoiceId != null ? { organization_id: organizationId, credit_card_id: card.id, invoice_id: [invoiceId] } : null;
   const exportSummary = useExportSummary(exportParams);
@@ -304,8 +310,8 @@ export function InvoicesTab({
           </Block>);
 
   const themes = useMemo(() => (isMobile && showBlocks ? summaryThemes({
-    raw, history: history.rows, invoices: history.invoices, selected, prevName, limit, budgetCount: budgetList == null ? null : budgetList.length, today, closed: invoice.status !== "open", currency, color: card.color,
-  }) : []), [isMobile, showBlocks, raw, history.rows, history.invoices, selected, prevName, limit, budgetList, today, invoice, currency, card.color]);
+    raw, history: paceRows, invoices: history.invoices, selected, prevName, limit, budgetCount: budgetList == null ? null : budgetList.length, today, closed: invoice.status !== "open", currency, color: card.color,
+  }) : []), [isMobile, showBlocks, raw, paceRows, history.invoices, selected, prevName, limit, budgetList, today, invoice, currency, card.color]);
   const themeSubtitle = invoice ? `Fatura de ${thisName} · ${fmtCents(invoice.totalCents, currency)}` : "";
   const panelFacts0 = showBlocks ? panelFacts({ card, invoice, raw, today }) : null;
   // Uma camada de foco só: o diálogo aberto a partir da folha (Editar limite, Marcar como paga) fecha a folha antes.

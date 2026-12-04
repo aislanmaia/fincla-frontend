@@ -5,7 +5,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { installHttp } from "../../cards/model/hooks/__tests__/httpDouble.js";
 import { CardDetailFrame } from "../CardDetailPage.jsx";
-import { ORG, PUB, TODAY_DATE, historyWire, money, ok, routesFor } from "./cardDetailFixture.js";
+import { ORG, PUB, TODAY_DATE, fail, historyWire, money, ok, routesFor } from "./cardDetailFixture.js";
 
 // BUG-04 (seam): the previous invoice's installments reach the "Velocidade de gasto" through the invoices history
 // request (include_commitments=true), exactly as the App mounts the screen. The double answers `installments_amount`
@@ -18,12 +18,11 @@ const history = (octInstallments) => {
   const wire = historyWire();
   return { ...wire, monthly_data: wire.monthly_data.map((r) => (r.month === 10 ? { ...r, installments_amount: octInstallments } : r)) };
 };
-function mount(octInstallments) {
-  const hist = history(octInstallments);
-  const withCommitments = { ...hist, monthly_data: hist.monthly_data };
-  const withoutCommitments = { ...hist, monthly_data: hist.monthly_data.map(({ installments_amount, ...rest }) => rest) };
+/** `pace` = what the SEPARATE include_commitments request answers (a wire, or `"fail"`); the main history never carries commitments. */
+function mount(pace) {
+  const plain = { ...historyWire() };
   const routes = [
-    { method: "GET", match: /\/invoices\/history$/, reply: (call) => ok(call.params.include_commitments ? withCommitments : withoutCommitments) },
+    { method: "GET", match: /\/invoices\/history$/, reply: (call) => (call.params.include_commitments ? (pace === "fail" ? fail(500) : ok(history(pace))) : ok(plain)) },
     ...routesFor(),
   ];
   http = installHttp(routes);
@@ -48,23 +47,34 @@ function drawnGap(block) {
   return { raw: prevY - currentY };
 }
 
-describe("Faturas: Velocidade de gasto lê as parcelas da fatura anterior do histórico", () => {
-  it("o pedido do histórico sai com include_commitments=true, e a tela diz +R$ 473,95 com o desenho no mesmo valor", async () => {
+const historyCalls = () => http.calls.filter((c) => /\/invoices\/history$/.test(c.path));
+
+describe("Faturas: Velocidade de gasto lê as parcelas da fatura anterior num pedido à parte", () => {
+  it("o histórico principal sai SEM include_commitments; o do ritmo sai com ele e 2 meses; a tela diz +R$ 473,95 e o desenho bate", async () => {
     mount(money(764.07));
     const block = await paceBlock();
-    const call = http.calls.find((c) => /\/invoices\/history$/.test(c.path));
-    expect(call.params.include_commitments).toBe(true);
+    expect(historyCalls().filter((c) => c.params.include_commitments)).toHaveLength(1);
+    expect(historyCalls().find((c) => c.params.include_commitments).params.months).toBe(2);
+    expect(historyCalls().filter((c) => !c.params.include_commitments).length).toBeGreaterThan(0);
     expect(text(block)).toContain("Até hoje, R$ 473,95 a mais que outubro no mesmo ponto do ciclo.");
     expect(text(block)).toContain("começa nos R$ 764,07 de parcelas já garantidas");
-    // gap on screen = gap in the text: 473,95 of a 1.638,25 plot
     expect(drawnGap(block).raw / SCALE).toBeCloseTo(473.95 / 1638.25, 3);
   });
 
-  it("o valor das parcelas da anterior vem mesmo do histórico: com R$ 500,00 no lugar, texto e desenho mudam juntos (+R$ 738,02)", async () => {
+  it("o valor das parcelas da anterior vem mesmo desse pedido: com R$ 500,00, texto e desenho mudam juntos (+R$ 738,02)", async () => {
     mount(money(500));
     const block = await paceBlock();
     await vi.waitFor(() => expect(text(block)).toContain("R$ 738,02 a mais que outubro"));
-    // previous shifted by 500 (400,23 + 500 = 900,23) against 1.638,25 → 738,02; the plot max stays 1.638,25
     expect(drawnGap(block).raw / SCALE).toBeCloseTo(738.02 / 1638.25, 3);
+  });
+
+  it("o pedido do ritmo FALHA: a aba aparece, as duas séries ficam cruas e o apoio 'começa nos' some", async () => {
+    mount("fail");
+    const block = await paceBlock();
+    expect(http.calls.filter((c) => /\/invoices\/history$/.test(c.path) && c.params.include_commitments).length).toBeGreaterThan(0);
+    expect(screen.getByTestId("invoice-panel")).toBeTruthy();
+    expect(text(block)).not.toContain("começa nos");
+    expect(text(block)).toContain("R$ 473,95 a mais que outubro"); // diferença crua: 874,18 − 400,23
+    expect(drawnGap(block).raw / SCALE).toBeCloseTo(473.95 / 1164.3, 3); // máximo do gráfico cru = 1.164,30
   });
 });
