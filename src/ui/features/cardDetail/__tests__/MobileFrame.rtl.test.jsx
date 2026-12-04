@@ -100,14 +100,14 @@ describe("Faturas no celular: chips, card e resumo de 6 temas", () => {
     }
   });
 
-  it("'Ver esses lançamentos no Extrato ›' fecha a folha e navega para o Extrato da fatura", async () => {
+  it("'Ver esses lançamentos no Extrato ›' navega para o Extrato da fatura e a folha fica no endereço (o voltar a reabre)", async () => {
     const { navigate } = mount(routes());
     const rows = await screen.findByTestId("invoice-summary");
     fireEvent.click(within(rows).getAllByRole("button").find((b) => b.textContent.startsWith("O que mudou")));
     const dialog = await screen.findByRole("dialog");
     fireEvent.click(within(dialog).getByRole("button", { name: "Ver esses lançamentos no Extrato ›" }));
     expect(navigate).toHaveBeenCalled();
-    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(screen.queryByRole("dialog")).not.toBeNull();
   });
 
   it("trocar de fatura fecha a folha aberta", async () => {

@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 
 import { getTransactionsSummary } from "../../../api/transactions";
 import { listBudgets } from "../../../api/budgets";
@@ -37,6 +37,8 @@ import { useCardTabMenu } from "./CardTabMenuContext.jsx";
 import { InvoiceMetric, InvoicePanel, PanelEmpty, PanelError, PanelSkeleton, panelFacts } from "./InvoicePanel.jsx";
 import { InvoiceSummaryRows, summaryThemes } from "./InvoiceSummaryRows.jsx";
 import { InvoiceThemeSheet, SheetLink } from "./InvoiceThemeSheet.jsx";
+import { PANEL } from "../../routing/searchContract.js";
+import { useUrlPanel } from "../../routing/useUrlPanel.js";
 import { InvoiceStrip, stripTiles } from "./InvoiceStrip.jsx";
 import { limitMetric } from "./LimitBar.jsx";
 import { TrendRow, trendRows } from "./TrendRow.jsx";
@@ -122,6 +124,9 @@ function WeeksBlock({ resource, model, color, onPick, installmentsText }) {
   );
 }
 
+const SHEET_KEEPS_PANEL = new Set(["limit", "reconcile", "new-purchase", "new-refund", "export-invoice", "all-invoices"]);
+const THEME_PANELS = new Set([PANEL.COMPARISON, PANEL.LIMIT, PANEL.PACE, PANEL.CHANGES, PANEL.CATEGORIES, PANEL.INSTALLMENTS]);
+
 export function InvoicesTab({
   card, organizationId, history, today, year, month, navigate, cardPublicId, isMobile, archived, canReconcile, onReconcileInvoice, onNewItem, onNewCardRefund,
   registerReload, settings, onOpenCommitments,
@@ -152,9 +157,12 @@ export function InvoicesTab({
     load: () => listBudgets(organizationId, "monthly", true, today),
   });
   const note = useInvoiceNote({ card, organizationId, year, month });
-  const [sheet, setSheet] = useState(null);
-  const [theme, setTheme] = useState(null);
-  useEffect(() => { setTheme(null); }, [year, month, card?.id, organizationId]);
+  // A janela aberta mora no endereço (`?panel=`): o voltar do aparelho a fecha e, depois de ir a outra tela, a reabre.
+  const urlPanel = useUrlPanel();
+  const theme = THEME_PANELS.has(urlPanel.value) ? urlPanel.value : null;
+  const sheet = urlPanel.value === PANEL.ALL_INVOICES ? "all" : urlPanel.value === PANEL.EXPORT_INVOICE ? "export" : null;
+  const setTheme = useCallback((id) => { if (id) urlPanel.open(id); else urlPanel.close(); }, [urlPanel.open, urlPanel.close]);
+  const setSheet = useCallback((id) => { if (id === "all") urlPanel.open(PANEL.ALL_INVOICES); else if (id === "export") urlPanel.open(PANEL.EXPORT_INVOICE); else urlPanel.close(); }, [urlPanel.open, urlPanel.close]);
   const [evoHot, setEvoHot] = useState(null);
   const payment = useInvoicePayment({ organizationId, card, notices: actions.notices, reload: actions.reload });
 
@@ -314,18 +322,32 @@ export function InvoicesTab({
   const themes = useMemo(() => (isMobile && showBlocks ? summaryThemes({
     raw, history: paceRows, invoices: history.invoices, selected, prevName, limit, budgetCount: budgetList == null ? null : budgetList.length, today, closed: invoice.status !== "open", currency, color: card.color,
   }) : []), [isMobile, showBlocks, raw, paceRows, history.invoices, selected, prevName, limit, budgetList, today, invoice, currency, card.color]);
+  // Trocar de fatura (ou de cartão/organização) fecha a folha: ela era desta fatura.
+  const invoiceKey = `${organizationId}:${card?.id}:${year}-${month}`;
+  const lastInvoiceKey = useRef(invoiceKey);
+  useEffect(() => {
+    if (lastInvoiceKey.current === invoiceKey) return;
+    lastInvoiceKey.current = invoiceKey;
+    urlPanel.clear();
+  }, [invoiceKey, urlPanel.clear]);
+  // Folha de tema sem conteúdo (endereço colado no computador, fatura sem dados, tema que esta fatura não tem): abre a tela normal e limpa o endereço.
+  const themeReady = history.status === "ready" && (detail.status === "ready" || detail.status === "error");
+  useEffect(() => {
+    if (theme && (!isMobile || (themeReady && !themes.some((t) => t.id === theme)))) urlPanel.clear();
+  }, [theme, isMobile, themeReady, themes, urlPanel.clear]);
   const themeSubtitle = invoice ? `Fatura de ${thisName} · ${fmtCents(invoice.totalCents, currency)}` : "";
   const panelFacts0 = showBlocks ? panelFacts({ card, invoice, raw, today }) : null;
   // Uma camada de foco só: o diálogo aberto a partir da folha (Editar limite, Marcar como paga) fecha a folha antes.
-  const sheetMenuItem = (item) => { setTheme(null); onMenuItem(item); };
+  // Itens que levam a outra tela ou abrem outra janela do endereço seguem como PASSO NOVO (o voltar reabre a folha); os diálogos de estado local trocam a folha (clear).
+  const sheetMenuItem = (item) => { if (!SHEET_KEEPS_PANEL.has(item.id)) urlPanel.clear(); onMenuItem(item); };
   const themeBody = (id) => {
     switch (id) {
       case "comparison": return (<><InvoiceMetric kind="previous" facts={panelFacts0} limit={limit} card={card} onMenuItem={sheetMenuItem} mobile /><InvoiceMetric kind="average" facts={panelFacts0} limit={limit} card={card} onMenuItem={sheetMenuItem} mobile />{evoEl}</>);
       case "limit": return <InvoiceMetric kind="limit" facts={panelFacts0} limit={limit} card={card} onMenuItem={sheetMenuItem} mobile />;
       case "pace": return (<>{paceEl}{weeksEl}</>);
-      case "changes": return (<><ChangesTabs render={renderChanges} /><SheetLink onClick={() => { setTheme(null); ledger({}); }}>Ver esses lançamentos no Extrato ›</SheetLink></>);
+      case "changes": return (<><ChangesTabs render={renderChanges} /><SheetLink onClick={() => ledger({})}>Ver esses lançamentos no Extrato ›</SheetLink></>);
       case "categories": return (<>{catEl}{trendEl}<Block testId="budgets-block">{budgetsInner}</Block></>);
-      case "installments": return (<>{summaryInner}<SheetLink onClick={() => { setTheme(null); onOpenCommitments?.(); }}>Ver em Compromissos ›</SheetLink></>);
+      case "installments": return (<>{summaryInner}<SheetLink onClick={() => onOpenCommitments?.()}>Ver em Compromissos ›</SheetLink></>);
       default: return null;
     }
   };
@@ -357,7 +379,7 @@ export function InvoicesTab({
           {recentEl}
         </>
       ) : null}
-      {sheet === "all" ? <AllInvoicesSheet organizationId={organizationId} card={card} byInvoice={future.byInvoice} today={today} isMobile={isMobile} onSelect={(target) => { setSheet(null); goInvoice(target); }} onClose={() => setSheet(null)} /> : null}
+      {sheet === "all" ? <AllInvoicesSheet organizationId={organizationId} card={card} byInvoice={future.byInvoice} today={today} isMobile={isMobile} onSelect={(target) => goInvoice(target)} onClose={() => setSheet(null)} /> : null}
       {sheet === "export" && exportParams ? (() => {
         const names = invoiceExportNames(card, year, month);
         return <ExportPanel title={names.title} filePrefix={names.filePrefix} filtersText={[names.invoiceLine]} filterParams={exportParams} count={raw?.items_count} summary={exportSummary.data} summaryError={exportSummary.error} onClose={() => setSheet(null)} />;
