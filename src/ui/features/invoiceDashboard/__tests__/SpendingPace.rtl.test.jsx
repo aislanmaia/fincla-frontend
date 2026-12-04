@@ -183,4 +183,26 @@ describe("SpendingPace: rótulos do eixo no tamanho do token em qualquer largura
       expect(from).toBeLessThan(to);
     }
   });
+
+  it.each([[706, 13, 12], [353, 13, 12]])("rótulos de valor: caixa de %i px, 13 px (mês) e 12 px (anterior) na tela, dentro do desenho e sem se tocar", (boxPx, cur, prev) => {
+    withWidth(boxPx);
+    const ui = render(<SpendingPace {...props} compact={boxPx < 500} />);
+    const current = ui.container.querySelector('[data-testid="pace-label-current"]');
+    const previous = ui.container.querySelector('[data-testid="pace-label-previous"]');
+    expect(current.textContent).toBe("Novembro · R$ 1.638,25");
+    expect(previous.textContent).toBe("Outubro · R$ 1.164,30");
+    expect(onScreen("pace-label-current", ui, boxPx)).toBeCloseTo(cur, 1);
+    expect(onScreen("pace-label-previous", ui, boxPx)).toBeCloseTo(prev, 1);
+    const box = (el) => {
+      const w = el.textContent.length * 0.6 * Number(el.style.fontSize.replace("px", "")); // the component's own conservative estimate
+      const x = Number(el.getAttribute("x"));
+      return el.getAttribute("text-anchor") === "end" ? { l: x - w, r: x, y: Number(el.getAttribute("y")) } : { l: x, r: x + w, y: Number(el.getAttribute("y")) };
+    };
+    const a = box(current), b = box(previous);
+    for (const t of [a, b]) { expect(t.l).toBeGreaterThanOrEqual(0); expect(t.r).toBeLessThanOrEqual(706); }
+    const hOf = (el) => Number(el.style.fontSize.replace("px", ""));
+    const overlapX = a.l < b.r && b.l < a.r;
+    const overlapY = Math.abs(a.y - b.y) < Math.max(hOf(current), hOf(previous));
+    expect(overlapX && overlapY).toBe(false);
+  });
 });

@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState } from "react";
 
 import { RADIUS, SPACE, T } from "../../tokens.js";
 import { TYPE } from "../../typography.js";
-import { paceAxisLabels } from "../cards/model/axisLabels.js";
+import { paceAxisLabels, textWidth } from "../cards/model/axisLabels.js";
 import { addMonths, ddmm, daysBetween, fmtCents, monthName, toCents, capitalize } from "../cards/model/format.js";
 
 const W = 706;
@@ -99,18 +99,33 @@ export function SpendingPace({ pace: wirePace, today, closed = false, year, mont
   const todayUnits = todayType.fontSize / scale;
   const padBottom = Math.max(PAD.bottom, Math.ceil(todayUnits + 10 / scale));
   const baseline = H - 4 / scale;
+  const last = current.filter((p) => toCents(p.cumulative) != null).at(-1);
+  const lastPrev = previous.filter((p) => toCents(p.cumulative) != null).at(-1);
   const days = Math.max(1, ...[...current, ...previous].map((p) => p.day));
+  const x = (day) => PAD.left + ((day - 1) / Math.max(1, days - 1)) * (W - PAD.left - PAD.right);
+  // Rótulos de valor no corpo do token na TELA (como o eixo). Sem medida (sem layout) ficam à direita do ponto, como no desenho original;
+  // medido, o que não cabe à direita vai para cima (o maior valor) ou para baixo (o menor) do ponto, acabando nele: o dinheiro nunca é cortado.
+  const measured = boxWidth != null;
+  const valueUnits = TYPE.chipValue.fontSize / scale;
+  const prevUnits = TYPE.note.fontSize / scale;
+  const curText = last ? `${monthLabel} · ${fmtCents(toCents(last.cumulative), currency)}` : "";
+  const prevText = lastPrev ? `${prevLabel} · ${fmtCents(toCents(lastPrev.cumulative), currency)}` : "";
+  const lastX = last ? x(last.day) : 0;
+  const prevX = lastPrev ? x(lastPrev.day) : 0;
+  const curRight = !measured || lastX + 9 + textWidth(curText, valueUnits) <= W - 2;
+  const prevRight = !measured || prevX + 9 + textWidth(prevText, prevUnits) <= W - 2;
+  const curCents = last ? toCents(last.cumulative) : 0;
+  const prevCents = lastPrev ? toCents(lastPrev.cumulative) : 0;
+  const curAbove = !lastPrev || curCents >= prevCents;
+  const padTop = Math.max(PAD.top, (!curRight && curAbove) || (!prevRight && !curAbove) ? Math.ceil((curAbove ? valueUnits : prevUnits) + 12 / scale) : 0);
   const cents = [...current, ...previous].map((p) => toCents(p.cumulative)).filter((c) => c != null);
   const max = Math.max(1, ...cents);
-  const x = (day) => PAD.left + ((day - 1) / Math.max(1, days - 1)) * (W - PAD.left - PAD.right);
-  const y = (c) => H - padBottom - (c / max) * (H - PAD.top - padBottom);
+  const y = (c) => H - padBottom - (c / max) * (H - padTop - padBottom);
   const steps = (series) => series.filter((p) => toCents(p.cumulative) != null).map((p, i, list) => {
     const px = x(p.day);
     const py = y(toCents(p.cumulative));
     return i === 0 ? `M${px},${py}` : `H${px}V${py}`;
   }).join(" ");
-  const last = current.filter((p) => toCents(p.cumulative) != null).at(-1);
-  const lastPrev = previous.filter((p) => toCents(p.cumulative) != null).at(-1);
   const more = summary?.deltaCents;
   // BUG-05: "hoje · dd/mm" encosta no "dd/mm" do fim nos últimos dias do ciclo; o eixo decide a forma que não se sobrepõe.
   const showToday = !closed && Boolean(summary);
@@ -142,9 +157,9 @@ export function SpendingPace({ pace: wirePace, today, closed = false, year, mont
           <path d={steps(current)} fill="none" stroke={color ?? T.ink} strokeWidth="3" />
           {last ? (<>
             <circle cx={x(last.day)} cy={y(toCents(last.cumulative))} r="5" fill={color ?? T.ink} stroke={T.surface} strokeWidth="2" />
-            <text x={x(last.day) + 9} y={y(toCents(last.cumulative)) + 4} style={{ ...TYPE.chipValue, fill: T.ink }}>{`${monthLabel} · ${fmtCents(toCents(last.cumulative), currency)}`}</text>
+            <text data-testid="pace-label-current" x={curRight ? x(last.day) + 9 : x(last.day) + 4} y={curRight ? y(curCents) + 4 / scale : curAbove ? y(curCents) - 9 / scale : Math.min(y(curCents) + valueUnits + 6 / scale, H - padBottom - 4 / scale)} textAnchor={curRight ? "start" : "end"} style={{ ...TYPE.chipValue, fontSize: `${valueUnits}px`, fill: T.ink }}>{curText}</text>
           </>) : null}
-          {lastPrev ? <text x={x(lastPrev.day) + 9} y={y(toCents(lastPrev.cumulative)) + 4} style={{ ...TYPE.note, fill: T.inkLight }}>{`${prevLabel} · ${fmtCents(toCents(lastPrev.cumulative), currency)}`}</text> : null}
+          {lastPrev ? <text data-testid="pace-label-previous" x={prevRight ? x(lastPrev.day) + 9 : x(lastPrev.day) + 4} y={prevRight ? y(prevCents) + 4 / scale : curAbove ? Math.min(y(prevCents) + prevUnits + 6 / scale, H - padBottom - 4 / scale) : y(prevCents) - 9 / scale} textAnchor={prevRight ? "start" : "end"} style={{ ...TYPE.note, fontSize: `${prevUnits}px`, fill: T.inkLight }}>{prevText}</text> : null}
           <text data-testid="pace-start" x={PAD.left} y={baseline} style={{ ...axisType, fontSize: `${axisUnits}px`, fill: T.inkGhost }}>{ddmm(pace.cycle_start)}</text>
           {axis?.today ? <text data-testid="pace-today" x={x(summary.day)} y={baseline} textAnchor={axis.today.anchor} style={{ ...todayType, fontSize: `${todayUnits}px`, fill: T.ink }}>{axis.today.text}</text> : null}
           {axis?.end ? <text data-testid="pace-end" x={W - PAD.right} y={baseline} textAnchor="end" style={{ ...axisType, fontSize: `${axisUnits}px`, fill: T.inkGhost }}>{ddmm(pace.cycle_end)}</text> : null}
