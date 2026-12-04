@@ -59,7 +59,7 @@ export function invoiceSituation(inv, today) {
   return { kind: "open", label: toClose === 0 ? "Aberta · fecha hoje" : `Aberta · fecha em ${plural(toClose, "dia", "dias")}` };
 }
 
-const paidLineOf = (inv) => `Paga em ${ddmm(inv.paidDate)} · ${fmtCents(inv.totalCents, inv.currency)}`;
+const paidLineOf = (inv) => `${inv.paidDate ? `Paga em ${ddmm(inv.paidDate)}` : "Paga"} · ${fmtCents(inv.totalCents, inv.currency)}`;
 
 /**
  * N17: barra do ciclo. `pace` = { cycleStart, cycleEnd } (`spending_pace`), ou null (sem métrica: sem barra).
@@ -94,7 +94,7 @@ export const cycleText = (start, end) => (start && end ? `${ddmm(start)} a ${ddm
 export function markPaidAvailability(inv, { archived = false, today = null } = {}) {
   const available = !archived && inv.status === "closed" && !noValue(inv);
   let hint = null;
-  if (inv.status === "paid") hint = `Paga em ${ddmm(inv.paidDate)}`;
+  if (inv.status === "paid") hint = inv.paidDate ? `Paga em ${ddmm(inv.paidDate)}` : "Paga";
   else if (inv.status === "open") {
     const left = daysBetween(today, inv.closingDate);
     hint = left == null || left < 0 ? null : left === 0 ? "fecha hoje" : `fecha em ${plural(left, "dia", "dias")}`;
