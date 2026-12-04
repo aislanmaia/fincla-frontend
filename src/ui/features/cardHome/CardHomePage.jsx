@@ -98,6 +98,7 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
   const [detailId, setDetailId] = React.useState(null);
   const [moving, setMoving] = React.useState(false);
   const [showcase, setShowcase] = React.useState(false);
+  const [showcaseHeld, setShowcaseHeld] = React.useState(false); // a vitrine abriu com o dedo ainda embaixo (segurar/arrastar a carteira)
   const [alertsOpen, setAlertsOpen] = React.useState(false);
   const [sheetOpen, setSheetOpen] = React.useState(false);
   const [cardDialog, setCardDialog] = React.useState(null); // { kind: "create" } | { kind: "edit", card, focusField } | { kind: "notes" | "export", card }
@@ -254,7 +255,7 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
   const walletNode = (
     <div data-block="wallet" style={{ display: "flex", flexDirection: "column", gap: SPACE[16], minWidth: 0 }}>
       {loadingAll || stable.length === 0 ? <WalletSkeleton isMobile={band === "mobile"} /> : (
-        <WalletStack entries={stable} frontId={frontId} today={today} isMobile={band === "mobile"} onPick={pickCard} onSettled={(id) => setDetailId(id)} onPhase={(p) => setMoving(p === "moving")} onOpenShowcase={() => setShowcase(true)} />
+        <WalletStack entries={stable} frontId={frontId} today={today} isMobile={band === "mobile"} onPick={pickCard} onSettled={(id) => setDetailId(id)} onPhase={(p) => setMoving(p === "moving")} onOpenShowcase={(opts) => { setShowcaseHeld(Boolean(opts?.held)); setShowcase(true); }} />
       )}
       {mobile ? null : (
         <>
@@ -298,7 +299,7 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
     <div ref={rootRef} data-testid="card-home-page" data-band={band} data-front={frontId ?? ""} style={rootStyle}>
       {title}
       {body}
-      {showcase ? <CardShowcase entries={stable} today={today} onClose={() => setShowcase(false)} onChoose={(id) => window.setTimeout(() => pickCard(id), 170)} /> : null}
+      {showcase ? <CardShowcase entries={stable} today={today} guardRelease={showcaseHeld} onClose={() => setShowcase(false)} onChoose={(id) => window.setTimeout(() => pickCard(id), 170)} /> : null}
       {cardDialogs}
       {mobile && settingsSheet && card ? (
         <CardSettingsSheet card={card} isMobile onClose={() => setSettingsSheet(false)} {...settingsHandlers(card)} />
