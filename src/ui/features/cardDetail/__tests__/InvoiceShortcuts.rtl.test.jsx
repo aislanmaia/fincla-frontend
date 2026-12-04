@@ -80,7 +80,7 @@ describe("Atalhos: cada linha e cada barra leva ao destino com o chip ou a busca
     const call = http.calls.find((c) => c.path === "/transactions/summary");
     expect(call.params).toMatchObject({ credit_card_id: 1, invoice_id: 111, commitment_kind: "one_off", include_breakdown: true });
     expect(text(weeks)).toContain("Parcelas (R$ 764,07) ficam fora das semanas · barras sólidas");
-    expect(text(within(weeks).getByRole("button", { name: "Semana 23–29/11: R$ 71,82" }))).toContain("em curso");
+    expect(text(within(weeks).getByRole("button", { name: "Semana 23–29/11, em curso: R$ 71,82" }))).toContain("em curso");
   });
 
   it("valor só na barra escolhida: a de maior valor por padrão, e a barra sob o mouse", async () => {

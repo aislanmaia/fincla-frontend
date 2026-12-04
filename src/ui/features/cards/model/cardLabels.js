@@ -48,7 +48,7 @@ export function invoiceForDate(card, date) {
   const same = { year: p.y, month: p.m };
   const { closingDate } = invoiceDates(card, same);
   if (!closingDate) return null;
-  return date <= closingDate ? same : addMonths(same, 1);
+  return date < closingDate ? same : addMonths(same, 1);
 }
 
 const money = (v, card) => fmtCents(toCents(v), card?.currency || currencyOf(v));
@@ -82,12 +82,12 @@ export function purchaseTodayLong(card, { invoice = null, closingDate = null, du
   return `Fatura de ${monthName(inv.month)} (fecha ${ddmm(closingDate ?? computed.closingDate)}, vence ${ddmm(dueDate ?? computed.dueDate)}).`;
 }
 
-/** N29: "compras a partir de DD/MM entram na fatura de {mês}" — DD/MM = fechamento da aberta + 1; mês = a fatura seguinte. */
+/** N29: "compras a partir de DD/MM entram na fatura de {mês}" — DD/MM = o dia do fechamento da aberta (a compra feita NESSE dia já vai para a seguinte, como no backend); mês = a fatura seguinte. */
 export function purchaseNextText(card, { invoice = null, closingDate = null, today }) {
   const inv = invoice ?? invoiceForDate(card, today);
   if (!inv) return null;
   const closing = closingDate ?? invoiceDates(card, inv).closingDate;
   if (!closing) return null;
   const next = addMonths(inv, 1);
-  return `compras a partir de ${ddmm(addDays(closing, 1))} entram na fatura de ${monthName(next.month)}`;
+  return `compras a partir de ${ddmm(closing)} entram na fatura de ${monthName(next.month)}`;
 }

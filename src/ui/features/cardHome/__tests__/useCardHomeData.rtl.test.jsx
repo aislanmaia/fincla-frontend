@@ -97,4 +97,17 @@ describe("useCardHomeData (agregador da tela inicial)", () => {
     expect(result.current.payable.label).toBe("A pagar até 02/12 · 1 fatura");
     expect(result.current.ordered[0].focus).toMatchObject({ year: 2026, month: 11 });
   });
+
+  it("hoje = dia do fechamento e a atual vem null: a fatura que fechou hoje (mês do fechamento) continua em 'A pagar'", async () => {
+    vi.setSystemTime(new Date(2026, 10, 25, 10, 0, 0)); // Travel fecha dia 25
+    http = installHttp(massRoutes({
+      cards: ok([travel]), overdue: ok({ count: 0, total_amount: null, by_currency: [], oldest_due_date: null, items: [] }),
+      cur3: ok(null),
+      inv3: ok(invoiceWire({ month: "2026-11", status: "closed", closing_date: "2026-11-25", due_date: "2026-12-02", total_amount: money(1165.18) })),
+    }));
+    const { result } = run({ today: "2026-11-25" });
+    await waitFor(() => expect(result.current.payState).toBe("ready"));
+    expect(http.calls.some((c) => /\/credit-cards\/3\/invoices\/2026\/11$/.test(c.path))).toBe(true); // buscou novembro, não outubro
+    expect(result.current.payable.totalText).toBe("R$ 1.165,18");
+  });
 });

@@ -2,8 +2,8 @@ import { RADIUS, SIZE, SPACE, T, colorTone } from "../../tokens.js";
 import { TYPE } from "../../typography.js";
 import { ListRow, RowGroup } from "../../components/RowGroup.jsx";
 import { SkelBlock } from "../../components/Skeleton.jsx";
-import { ABSENT, compareInvoice, fmtCents, fmtPercent1, fmtSignedCents, plural, toCents } from "../cards/model/format.js";
-import { paceSummary } from "../invoiceDashboard/SpendingPace.jsx";
+import { ABSENT, addMonths, compareInvoice, fmtCents, fmtPercent1, fmtSignedCents, plural, toCents } from "../cards/model/format.js";
+import { alignPace, paceSummary } from "../invoiceDashboard/SpendingPace.jsx";
 import { changeRows } from "../invoiceDashboard/InvoiceChanges.jsx";
 
 /** Os 6 temas do resumo no celular, na ordem fixa da N64 (híbrido A). `id` é também o da folha que o tema abre. */
@@ -57,7 +57,7 @@ function changesCounts(changes) {
  * (nunca 0). Fatura sem lançamento: só Comparação e Limite.
  * `limit` = `limitMetric(...)`; `budgetCount` = quantas categorias desta fatura têm orçamento (`null` = não sei).
  */
-export function summaryThemes({ raw, invoices, selected, prevName, limit, budgetCount, today, closed, currency, color }) {
+export function summaryThemes({ raw, history = null, invoices, selected, prevName, limit, budgetCount, today, closed, currency, color }) {
   const total = toCents(raw?.total_amount);
   const themes = [];
 
@@ -88,13 +88,20 @@ export function summaryThemes({ raw, invoices, selected, prevName, limit, budget
   if (raw?.items_count === 0) return themes;
 
   // 3 · Ritmo do gasto
-  const summary = paceSummary({ pace: raw?.spending_pace, today, closed });
+  // Mesma base e mesmo número do gráfico (alignPace): o mini e a diferença saem das mesmas séries.
+  const prev = addMonths(selected, -1);
+  const prevRow = (history ?? []).find((r) => r.year === prev.year && r.month === prev.month);
+  const { pace } = alignPace(raw?.spending_pace, {
+    installmentsCents: raw?.commitments_summary ? toCents(raw.commitments_summary.installments_total) : null,
+    previousInstallmentsCents: prevRow ? toCents(prevRow.installments_amount) : null, closed,
+  });
+  const summary = paceSummary({ pace, today, closed });
   const delta = summary?.deltaCents ?? null;
   themes.push({
     id: "pace", name: THEME_NAMES.pace, strong: false,
     meta: delta == null ? `sem ${prevName} para comparar` : `${fmtCents(Math.abs(delta), currency)} a ${delta >= 0 ? "mais" : "menos"} que ${prevName}`,
     value: delta == null ? ABSENT : fmtSignedCents(delta, currency), tone: "plain",
-    mini: delta == null ? null : { ...paceMini({ pace: raw.spending_pace, summary }), lastTone: delta >= 0 ? "up" : "down" },
+    mini: delta == null ? null : { ...paceMini({ pace, summary }), lastTone: delta >= 0 ? "up" : "down" },
   });
   if (themes[2].mini && !themes[2].mini.bars) themes[2].mini = null;
 

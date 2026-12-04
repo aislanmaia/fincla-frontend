@@ -39,8 +39,9 @@ export const invoiceWire = (o = {}) => ({
   ],
   spending_pace: {
     cycle_start: "2026-10-31", cycle_end: "2026-11-30",
-    current: [pt(1, "2026-10-31", 764.07), pt(10, "2026-11-09", 995.16), pt(20, "2026-11-19", 1566.43), pt(28, "2026-11-27", 1638.25)],
-    previous: { cycle_start: "2026-10-01", cycle_end: "2026-10-30", points: [pt(1, "2026-10-01", 764.07), pt(10, "2026-10-10", 900), pt(28, "2026-10-28", 1164.3)] },
+    // Open invoice as the API sends it (the previous cycle is complete: its installments sit on its LAST point, 764,07 on 30/10): the series stops today and leaves the installments (764,07, dated at the payment day) out.
+    current: [pt(1, "2026-10-31", 0), pt(10, "2026-11-09", 231.09), pt(20, "2026-11-19", 802.36), pt(28, "2026-11-27", 874.18)],
+    previous: { cycle_start: "2026-10-01", cycle_end: "2026-10-30", points: [pt(1, "2026-10-01", 0), pt(10, "2026-10-10", 150), pt(28, "2026-10-28", 400.23), pt(30, "2026-10-30", 1164.3)] },
   },
   commitments_summary: { recurring_count: 0, recurring_total: money(0), installments_count: 2, installments_total: money(764.07), ending_count: 0, ending_released: money(0), refunds_count: 0, refunds_total: money(0) },
   changes: {

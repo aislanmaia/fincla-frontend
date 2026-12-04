@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { clearRequestMemory } from "../../cards/model/hooks/requestKey.js";
 import { installHttp } from "../../cards/model/hooks/__tests__/httpDouble.js";
 import { CardDetailFrame } from "../../cardDetail/CardDetailPage.jsx";
+import contrato from "../../../../api/__fixtures__/recurring_charges.example.json";
 import { ALERTS, ITEMS, ORG, PUB, TODAY_DATE, fail, money, ok, recurringWire, routesFor } from "./commitmentsFixture.js";
 
 let http;
@@ -61,6 +62,16 @@ describe("Merece atenção (CP.19–CP.34, N55)", () => {
     expect(text(within(section).getByRole("heading", { level: 2 }))).toBe("Merece atenção · 5");
     const names = within(section).getAllByTestId("alert-card").map((c) => text(within(c).getByTestId("alert-head")));
     expect(names).toEqual(["Subiu +R$ 15,00Netflix", "Nova assinaturaSpotify", "Renova em 15 diasDuolingo", "Uso poucoAcademia", "Parou de cobrar?Hulu"]);
+  });
+
+  it("formato real do backend: aviso com item null (só o 'parou' traz o item) usa items[item_key] e aparece", async () => {
+    const wire = structuredClone(contrato);
+    expect(wire.alerts.filter((a) => a.item === null).length).toBeGreaterThan(0);
+    mount({ routes: routesFor({ recurring: () => ok(wire) }) });
+    const section = await attention();
+    expect(text(within(section).getByRole("heading", { level: 2 }))).toBe("Merece atenção · 4");
+    const heads = within(section).getAllByTestId("alert-card").map((c) => text(within(c).getByTestId("alert-head")));
+    expect(heads).toEqual(["Subiu +R$ 15,00Netflix", "Renova em 15 diasDuolingo", "Uso poucoAcademia", "Parou de cobrar?Hulu"]);
   });
 
   it("os textos de cada tipo, com valores e datas do dado", async () => {

@@ -2,10 +2,13 @@ import { RADIUS, SPACE, T, colorTone } from "../../tokens.js";
 import { TYPE } from "../../typography.js";
 import { compareInvoice, fmtCents, monthShort, toCents } from "../cards/model/format.js";
 import { cycleWeeks } from "../cards/model/ledger.js";
+import { fitAxisLabels } from "../cards/model/axisLabels.js";
+import { useElementWidth } from "../cards/model/hooks/useElementWidth.js";
 
 const AXIS_LABEL_H = 18; // tokens-ok: linha do rótulo do eixo com altura fixa (a escolhida em negrito não cresce)
 const BAR_MAX_W = 56; // tokens-ok: largura máxima da barra (FA.35, prancha `.bar i`)
 const BAR_MAX_W_SHEET = 34; // tokens-ok: largura máxima da barra na folha Comparação (FC.14a)
+const AXIS_FONT = 12; // tokens-ok: maior corpo do rótulo do eixo (chipLabel 12/600), para a conta de largura ser conservadora
 const SHEET_AREA = 120; // tokens-ok: área do gráfico da folha Comparação (FC.14a)
 
 /**
@@ -52,8 +55,16 @@ const focusVisible = (el) => { try { return el.matches(":focus-visible"); } catc
 export function BarChartCard({ bars, onPick, onHot, area, compact = false }) {
   // A altura é proporcional à área: a maior barra enche o espaço entre o valor e o rótulo; 34/56 é a LARGURA máxima.
   const maxWidth = compact ? BAR_MAX_W_SHEET : BAR_MAX_W;
+  // BUG-05: rótulo que não cabe na coluna vira a forma curta e, se ainda não cabe, é rareado (a escolhida/em curso ficam). O valor segue no aria-label.
+  const [ref, width] = useElementWidth();
+  const gap = compact ? SPACE[6] : SPACE[10];
+  const slot = width == null ? null : (width - gap * (bars.length - 1)) / Math.max(1, bars.length);
+  const labels = fitAxisLabels(bars.map((b) => {
+    const full = compact ? b.label.split(" · ")[0] : b.label;
+    return { full, short: b.shortLabel ?? b.label.split(" · ")[0], keep: Boolean(b.selected || b.inProgress), top: Boolean(b.inProgress) };
+  }), slot, AXIS_FONT);
   return (
-    <div role="group" style={{ display: "flex", alignItems: "flex-end", gap: compact ? SPACE[6] : SPACE[10], height: compact ? SHEET_AREA : area, minWidth: 0 }}>
+    <div ref={ref} role="group" style={{ display: "flex", alignItems: "flex-end", gap, height: compact ? SHEET_AREA : area, minWidth: 0 }}>
       {bars.map((b, index) => (
         <button key={b.key} type="button" aria-label={b.ariaLabel} aria-pressed={b.selected} data-testid="chart-bar" data-key={b.key} onClick={() => onPick(b)} onMouseEnter={() => onHot?.(b.key)} onFocus={(e) => { if (compact && !focusVisible(e.currentTarget)) return; onHot?.(b.key); }} onMouseLeave={() => onHot?.(null)} onBlur={() => onHot?.(null)}
           style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", gap: SPACE[8], height: "100%", padding: 0, background: "none", border: "none", cursor: "pointer" }}>
@@ -61,7 +72,7 @@ export function BarChartCard({ bars, onPick, onHot, area, compact = false }) {
           <span aria-hidden="true" style={{ flex: 1, minHeight: 0, width: "100%", display: "flex", alignItems: "flex-end", justifyContent: "center" }}>
             <span data-testid="chart-bar-fill" style={{ width: "100%", maxWidth, height: `${b.heightPct}%`, minHeight: b.heightPct > 0 ? 4 : 0, background: b.color, borderRadius: RADIUS.barTop }} />{/* tokens-ok: altura mínima de 4 para barra não vazia */}
           </span>
-          <span style={{ ...(b.inProgress || b.selected ? TYPE.chipLabel : compact ? TYPE.chartAxis : TYPE.caption), color: b.selected ? T.ink : T.inkLight, whiteSpace: "nowrap", height: AXIS_LABEL_H, lineHeight: `${AXIS_LABEL_H}px`, flexShrink: 0 }}>{compact ? b.label.split(" · ")[0] : b.label}</span>
+          <span style={{ ...(b.inProgress || b.selected ? TYPE.chipLabel : compact ? TYPE.chartAxis : TYPE.caption), color: b.selected ? T.ink : T.inkLight, whiteSpace: "nowrap", height: AXIS_LABEL_H, lineHeight: `${AXIS_LABEL_H}px`, flexShrink: 0 }}>{labels[index] ?? ""}</span>
         </button>
       ))}
     </div>

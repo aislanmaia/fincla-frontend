@@ -34,7 +34,8 @@ describe("situação derivada (o backend grava status 'open' até pagar)", () =>
     expect(real({ status: "paid", paid_date: "2026-11-07" }).status).toBe("paid");
     expect(real({ status: "open", is_overdue: true, closing_date: "2026-11-10", due_date: "2026-11-17" })).toMatchObject({ status: "closed", isOverdue: true });
     expect(real({ status: "open", closing_date: "2026-11-10" })).toMatchObject({ status: "closed", isOverdue: false });
-    expect(real({ status: "open", closing_date: "2026-11-27" }).status).toBe("open");
+    expect(real({ status: "open", closing_date: "2026-11-27" }).status).toBe("closed"); // hoje = dia do fechamento: já fechou (backend: closing_date <= hoje)
+    expect(real({ status: "open", closing_date: "2026-11-28" }).status).toBe("open");
     expect(real({ status: "open", closing_date: "2026-11-30" }).status).toBe("open");
   });
   it("closing date after today stays open; without today the wire status is kept", () => {
@@ -74,7 +75,8 @@ describe("N16 situação", () => {
     expect(invoiceSituation(toInvoice(raw({ status: "open", closing_date: "2026-11-10", due_date: "2026-11-28" }), "BRL"), TODAY).label).toBe("Fechada · vence em 1 dia");
     expect(invoiceSituation(toInvoice(raw({ status: "open", closing_date: "2026-11-10", due_date: "2026-11-27" }), "BRL"), TODAY).label).toBe("Fechada · vence hoje");
     expect(invoiceSituation(toInvoice(raw({ closing_date: "2026-11-28" }), "BRL"), TODAY).label).toBe("Aberta · fecha em 1 dia");
-    expect(invoiceSituation(toInvoice(raw({ closing_date: "2026-11-27" }), "BRL"), TODAY).label).toBe("Aberta · fecha hoje");
+    // hoje = dia do fechamento: já fechou (a compra de hoje vai para a seguinte), como no backend
+    expect(invoiceSituation(toInvoice(raw({ closing_date: "2026-11-27" }), "BRL"), TODAY).label).toBe("Fechada · vence em 10 dias");
   });
   it("overdue days come from the BE, not from the dates", () => {
     expect(invoiceSituation(toInvoice(raw({ status: "open", closing_date: "2026-11-10", is_overdue: true, days_overdue: 4, due_date: "2026-11-17" }), "BRL"), TODAY).label).toBe("Vencida há 4 dias");
@@ -101,6 +103,8 @@ describe("N17/N18 barra e ciclo", () => {
   });
   it("day is clamped to the cycle", () => {
     expect(cycleBar(principalNov, pace, "2026-10-30").percent).toBe(3);
+    // o ciclo da API termina um dia ANTES do fechamento: a barra diz "fecha {closing_date}", como os marcos do cartão
+    expect(cycleBar(principalNov, { cycleStart: "2026-10-30", cycleEnd: "2026-11-29" }, TODAY).labels[2]).toBe("fecha 30/11");
     expect(cycleBar(principalNov, pace, "2026-12-05").percent).toBe(100);
   });
   it("closed/overdue: ciclo encerrado, vence/venceu", () => {
