@@ -71,7 +71,7 @@ export function ConferirSeal() {
  * ficam a 8 px um do outro. O final mostra sempre os ÚLTIMOS dígitos, inteiro ("••7710") se o nome cabe inteiro com ele, senão "••10"
  * (e só some se o nome inteiro não cabe com ele; ordem de preferência em `pickLastForm`). A escolha vem da largura medida da linha; ainda não medida, mostra tudo inteiro.
  */
-function WalletNameRow({ v }) {
+export function WalletNameRow({ v }) {
   const [ref, avail] = useElementWidth();
   // As medidas dependem da fonte: quando ela carrega (ou `fonts.ready` resolve), a escolha é refeita.
   const [, setFontsTick] = useState(0);

@@ -139,7 +139,7 @@ describe("vitrine 'Ver todos os cartões' (TI.72–TI.79, N41)", () => {
     advance(MOTION.duration.d220 + MOTION.stagger.small * 6);
     expect(cardsOnPage().length).toBe(8);
     expect(screen.getByLabelText("Página 2 de 2").textContent).toBe("2 / 2");
-    expect(cardsOnPage()[0].parentElement.style.opacity).toBe("1");
+    expect(cardsOnPage()[0].style.opacity).toBe("1");
   });
 
   it("rodar a roda duas vezes seguidas conta uma página só (trava de 550 ms)", () => {
