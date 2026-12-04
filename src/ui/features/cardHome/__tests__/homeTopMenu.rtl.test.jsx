@@ -117,20 +117,51 @@ describe("entrar na fatura pelo cabeçalho do card (celular e computador)", () =
   });
 });
 
-describe("barra compacta do topo (ao rolar) com o mesmo menu", () => {
-  it("'⋯' na barra compacta abre o menu com as mesmas seções e itens, na mesma ordem", async () => {
-    http = installHttp(massRoutes({ cards: ok([principal, loja, { ...travel, archived_at: "2026-10-01T00:00:00" }]) }));
+describe("barra compacta do topo (ao rolar): o MESMO menu do título grande", () => {
+  // Estrutura do menu aberto: véu (fundo da camada de toque), cabeçalhos de seção, itens (altura mínima e borda de cima) e separador.
+  const structure = (menu) => {
+    return {
+      veil: (screen.getByTestId("anchored-menu-backdrop").getAttribute("style") ?? "").includes("rgba(15, 15, 13, 0.35)"),
+      width: menu.parentElement.style.width || menu.style.width,
+      sections: [...menu.querySelectorAll('[role="group"] > div:first-child')].map((e) => e.textContent),
+      items: [...menu.querySelectorAll('[role="menuitem"]')].map((e) => [e.textContent.replace("›", ""), e.style.minHeight, e.style.borderTop]),
+      separators: menu.querySelectorAll('[role="separator"]').length,
+    };
+  };
+  const cards = [principal, loja, { ...travel, archived_at: "2026-10-01T00:00:00" }];
+
+  it("os dois '⋯' abrem a mesma estrutura (seções, itens, altura, bordas, separador) e ambos têm véu", async () => {
+    http = installHttp(massRoutes({ cards: ok(cards) }));
+    render(<NativeTopShell config={{ kind: "main", title: "Cartões" }} goTo={() => {}}><CardHomePage organizationId="org-1" isMobile navigate={() => {}} urlCard="p1" /></NativeTopShell>);
+    await screen.findByLabelText("Carteira com 2 cartões");
+    const bar = screen.getByTestId("mobile-top-bar");
+    await waitFor(() => expect(within(bar).getByLabelText("Mais ações de Cartões")).toBeTruthy());
+    const titleBtn = screen.getAllByLabelText("Mais ações de Cartões").find((b) => !bar.contains(b));
+
+    fireEvent.click(titleBtn);
+    const fromTitle = structure(await screen.findByRole("menu"));
+    fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("menu")).toBeNull());
+
+    fireEvent.click(within(bar).getByLabelText("Mais ações de Cartões"));
+    const fromBar = structure(await screen.findByRole("menu"));
+
+    expect(fromBar).toEqual(fromTitle);
+    expect(fromBar.veil).toBe(true);
+    expect(fromBar.sections).toEqual(["Principal ••4821", "Cartões"]);
+    expect(fromBar.items.map((i) => i[0])).toEqual(["Ver fatura de novembro", "Ajustes do cartão", "Adicionar cartão", "Ver todos os cartões (2)", "Cartões arquivados (1)"]);
+    expect(fromBar.items.every(([, h, b]) => h === "45px" && b.includes("1px"))).toBe(true);
+    expect(fromBar.separators).toBe(1);
+  });
+
+  it("'Ajustes do cartão ›' da barra compacta abre a folha AJ.01", async () => {
+    http = installHttp(massRoutes({ cards: ok(cards) }));
     render(<NativeTopShell config={{ kind: "main", title: "Cartões" }} goTo={() => {}}><CardHomePage organizationId="org-1" isMobile navigate={() => {}} urlCard="p1" /></NativeTopShell>);
     await screen.findByLabelText("Carteira com 2 cartões");
     const bar = screen.getByTestId("mobile-top-bar");
     await waitFor(() => expect(within(bar).getByLabelText("Mais ações de Cartões")).toBeTruthy());
     fireEvent.click(within(bar).getByLabelText("Mais ações de Cartões"));
-    const menu = await screen.findByRole("menu");
-    expect([...menu.querySelectorAll('[role="group"] > div:first-child')].map((e) => e.textContent)).toEqual(["Principal ••4821", "Cartões"]);
-    expect([...menu.querySelectorAll('[role="menuitem"]')].map((e) => e.textContent.replace("›", ""))).toEqual([
-      "Ver fatura de novembro", "Ajustes do cartão", "Adicionar cartão", "Ver todos os cartões (2)", "Cartões arquivados (1)",
-    ]);
-    fireEvent.click(within(menu).getByRole("menuitem", { name: /Ajustes do cartão/ }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: /Ajustes do cartão/ }));
     expect(await screen.findByRole("dialog", { name: "Ajustes do cartão Principal ••4821" })).toBeTruthy();
   });
 });

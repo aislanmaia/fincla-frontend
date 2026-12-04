@@ -10,7 +10,7 @@ import { TYPE } from "../../typography";
 import { cardInvoiceReconciliationPath } from "../../routing/cardInvoiceImportRoute.js";
 import { cardAllTransactionsPath, cardCommitmentsPath, invoiceDashboardPath } from "../../routing/invoiceRoute.js";
 import { FC } from "../../routing/searchContract.js";
-import { useMobileMenu } from "../../layouts/mobileChrome.js";
+import { useMobileMenuSpec } from "../../layouts/mobileChrome.js";
 import { useDeleteTransactions } from "../cards/model/hooks/useDeleteTransactions.js";
 import { CardActionsHost } from "../cardDetail/actions/CardActionsHost.jsx";
 import { useCardActions } from "../cardDetail/actions/useCardActions.js";
@@ -181,9 +181,9 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
     else if (id === "archived") actions.openArchivedCards();
   };
   // O mesmo menu na barra compacta que aparece ao rolar (o "⋯" da linha do título sai da tela com ela).
-  useMobileMenu(band === "mobile" && cardsRes.status === "ready" && homeMenu
-    ? homeMenu.flatMap((section) => section.items.map((it) => ({ key: it.id, section: section.title, label: it.label, next: Boolean(it.next), menuLabel: HOME_MENU_LABEL, onRun: () => (it.id === "settings" ? setSettingsSheet(true) : onHomeMenu(it.id)) })))
-    : []);
+  useMobileMenuSpec(band === "mobile" && cardsRes.status === "ready" && homeMenu
+    ? { sections: homeMenu, card, menuLabel: HOME_MENU_LABEL, tabLabel: "Cartões", onSelect: onHomeMenu, onOpenSettings: () => setSettingsSheet(true) }
+    : null);
   const title = band === "mobile"
     ? (
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[8], minWidth: 0 }}>
