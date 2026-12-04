@@ -6,6 +6,7 @@ import { SkelBlock, SkelText } from "../../components/Skeleton.jsx";
 import { StatusPill } from "../../components/StatusPill.jsx";
 import { BAR_H, CARD_PAD, RADIUS, SPACE, T, TOUCH_TARGET, colorTone } from "../../tokens.js";
 import { MONEY_SIZES, TYPE } from "../../typography.js";
+import { FigureRow } from "./FigureRow.jsx";
 import { SectionError } from "../dashboard/SectionError.jsx";
 import { CardContextMenu } from "../cards/ui/CardContextMenu.jsx";
 import { ReconcileStatus } from "../cards/ui/ReconcileStatus.jsx";
@@ -127,17 +128,6 @@ export function InvoiceMetric({ kind, facts, limit, card: cd, onMenuItem, mobile
             </span>
           ) : null}
         </MetricTile>
-  );
-}
-
-/** Linha "rótulo ······ valor" da folha do limite. */
-function FigureRow({ row, strong = false }) {
-  const amber = row.tone === "amber";
-  return (
-    <div data-figure={row.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: SPACE[12], minHeight: 32, borderTop: `1px solid ${T.grayLight}` }}>{/* tokens-ok: linha de 32 da tabela do limite (Owner 04/12) */}
-      <span style={{ ...TYPE.support, color: amber ? T.amberInk : T.inkMid }}>{row.label}</span>
-      <span style={{ ...(strong ? TYPE.rowName : TYPE.support), color: amber ? T.amberInk : T.ink, fontWeight: 600, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{row.value}</span>
-    </div>
   );
 }
 

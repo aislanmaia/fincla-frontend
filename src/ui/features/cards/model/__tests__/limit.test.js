@@ -128,10 +128,16 @@ describe("N8 composição do uso", () => {
   it("esta fatura + parcelas das próximas, only when the parts add up to used_limit", () => {
     const c = usageComposition({ usedCents: 726087, overdueCents: [], openCents: 163825, futureCents: 562262, currency: "BRL" });
     expect(c.text).toBe("Esta fatura (R$ 1.638,25) + parcelas das próximas (R$ 5.622,62).");
+    expect(c.rows.map((r) => r.label)).toEqual(["Fatura aberta", "Parcelas das próximas faturas"]);
   });
   it("with overdue invoices", () => {
     const c = usageComposition({ usedCents: 100000, overdueCents: [31576], openCents: 52941, futureCents: 15483, currency: "BRL" });
     expect(c.text).toBe("R$ 315,76 vencida + R$ 529,41 aberta + R$ 154,83 de parcelas");
+    expect(c.rows).toEqual([
+      { label: "Fatura vencida", value: "R$ 315,76" },
+      { label: "Fatura aberta", value: "R$ 529,41" },
+      { label: "Parcelas das próximas faturas", value: "R$ 154,83" },
+    ]);
   });
   it("does not add up (by 1 cent) or any part unknown: no composition", () => {
     expect(usageComposition({ usedCents: 726088, overdueCents: [], openCents: 163825, futureCents: 562262, currency: "BRL" })).toBeNull();

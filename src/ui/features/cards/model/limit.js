@@ -85,8 +85,14 @@ export function usageComposition({ usedCents, overdueCents, openCents, futureCen
   if (usedCents == null || openCents == null || futureCents == null || !Array.isArray(overdueCents) || overdueCents.some((c) => c == null)) return null;
   const overdue = overdueCents.reduce((a, c) => a + c, 0);
   if (overdue + openCents + futureCents !== usedCents) return null;
+  // `rows`: a mesma composição em linhas "rótulo · valor" (só as partes > 0), para a gaveta de avisos e a folha do limite.
+  const rows = [
+    ...(overdue > 0 ? [{ label: overdueCents.length > 1 ? "Faturas vencidas" : "Fatura vencida", value: fmtCents(overdue, currency) }] : []),
+    ...(openCents > 0 ? [{ label: "Fatura aberta", value: fmtCents(openCents, currency) }] : []),
+    ...(futureCents > 0 ? [{ label: "Parcelas das próximas faturas", value: fmtCents(futureCents, currency) }] : []),
+  ];
   if (overdueCents.length === 0) {
-    return { text: `Esta fatura (${fmtCents(openCents, currency)}) + parcelas das próximas (${fmtCents(futureCents, currency)}).` };
+    return { rows, text: `Esta fatura (${fmtCents(openCents, currency)}) + parcelas das próximas (${fmtCents(futureCents, currency)}).` };
   }
-  return { text: `${fmtCents(overdue, currency)} vencida + ${fmtCents(openCents, currency)} aberta + ${fmtCents(futureCents, currency)} de parcelas` };
+  return { rows, text: `${fmtCents(overdue, currency)} vencida + ${fmtCents(openCents, currency)} aberta + ${fmtCents(futureCents, currency)} de parcelas` };
 }

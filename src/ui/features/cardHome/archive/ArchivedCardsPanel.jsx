@@ -103,7 +103,7 @@ export function ArchivedCardsPanel({ organizationId, cards, status = "ready", on
     );
   }
   return (
-    <SideDrawer title={title} ariaLabel={title} subtitle={subtitle} appearance="card" width={SIZE.drawerW} closeSize={TOUCH_TARGET} writes="change" onClose={onClose}>
+    <SideDrawer title={title} ariaLabel={title} subtitle={subtitle} appearance="panel" width={SIZE.drawerW} closeSize={TOUCH_TARGET} writes="change" onClose={onClose}>
       {list}
     </SideDrawer>
   );

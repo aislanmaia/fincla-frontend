@@ -1,11 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { ClientAccountStrip } from "../features/clientView/ClientAccountStrip.jsx";
 import { createPortal } from "react-dom";
-import { X } from "lucide-react";
+import { ChevronLeft, X } from "lucide-react";
 
 import { useFocusTrap } from "./useFocusTrap.js";
-import { T } from "../tokens";
-import { G } from "../typography";
+import { SPACE, T } from "../tokens";
+import { G, TYPE } from "../typography";
 import { SAFE_LEFT, SAFE_RIGHT, SAFE_TOP } from "../layouts/safeArea.js";
 
 /**
@@ -32,13 +32,12 @@ import { SAFE_LEFT, SAFE_RIGHT, SAFE_TOP } from "../layouts/safeArea.js";
  *
  * `exitAnimation={false}` fecha na hora: para quando o `onClose` não desmonta o painel (ex.: "voltar" de uma prévia).
  *
- * `appearance="card"` é a gaveta de cartão da prancha de avisos: borda, cantos de 16 px à esquerda, sombra, título
- * de 20 px com `subtitle` logo abaixo e o ✕ num quadrado de 40 px com borda. `hideHeader` tira o topo (o detalhe
- * traz o próprio "‹ Avisos"); o diálogo segue com nome pelo `ariaLabel`.
- *
  * `appearance="panel"` é o casco do painel de Nova transação (só a APARÊNCIA; o movimento é o do `SideDrawer`, rápido):
  * altura toda, sem cantos arredondados, só a borda esquerda, sombra `T.dark`, fundo escurecido azulado (0.18), topo de
- * 50 px com a linha embaixo, título de 16 px/800 com `subtitle` logo abaixo e o ✕ de 16 px sem caixa.
+ * 50 px com a linha embaixo, título de 16 px/800 com `subtitle` logo abaixo e o ✕ de 16 px sem caixa. É o padrão de TODAS as gavetas laterais
+ * que têm cabeçalho (Nova transação, avisos da Visão Geral, "Para onde foi" e as de Cartões). `eyebrow` é a linha pequena ACIMA do título
+ * (ex.: "Compra à vista · Loja"); `subtitle` aceita texto ou nó; `onBack` põe um "‹" antes do título (detalhe dentro da mesma gaveta,
+ * ex.: "‹" de um aviso para a lista), com `backLabel` como nome acessível.
  */
 const EXIT_MS = 200;
 const PANEL_SCRIM = "rgba(15,23,35,0.18)";
@@ -56,6 +55,9 @@ export function SideDrawer({
   view = null,
   appearance = "plain",
   subtitle = null,
+  eyebrow = null,
+  onBack = null,
+  backLabel = "Voltar",
   hideHeader = false,
   exitAnimation = true,
   /** Alvo mínimo do ✕ em px (cartões: 44, T93). Sem a prop o ✕ é o de sempre (40 na gaveta de cartão). */
@@ -105,7 +107,6 @@ export function SideDrawer({
     if (bodyRef.current) bodyRef.current.scrollTop = 0;
   }, [view]);
 
-  const card = appearance === "card";
   const panel = appearance === "panel";
 
   return createPortal(
@@ -143,9 +144,8 @@ export function SideDrawer({
           // Aparelho deitado: o painel encosta na borda direita (e a tela cheia, nas duas); o fundo sangra, o conteúdo recua.
           paddingRight: SAFE_RIGHT,
           ...(fullScreen ? { paddingLeft: SAFE_LEFT } : {}),
-          boxShadow: fullScreen ? "none" : panel ? T.dark : card ? "0 16px 48px rgba(0,0,0,0.10)" : T.lg,
+          boxShadow: fullScreen ? "none" : panel ? T.dark : T.lg,
           ...(panel ? { borderLeft: `1px solid ${T.border}` } : {}),
-          ...(card ? { border: `1px solid ${T.border}`, borderRadius: "16px 0 0 16px", overflow: "hidden" } : {}),
           display: "flex",
           flexDirection: "column",
           minHeight: 0,
@@ -159,7 +159,13 @@ export function SideDrawer({
             data-testid={`${testId}-header`}
             style={{ display: "flex", alignItems: "center", gap: 12, minHeight: 50, padding: "0 0 0 20px", borderBottom: `1px solid ${T.border}`, flex: "none", boxSizing: "border-box" }}
           >
-            <div style={{ flex: 1, minWidth: 0 }}>
+            {onBack ? (
+              <button type="button" aria-label={backLabel} onClick={onBack} style={{ flex: "none", alignSelf: "center", border: 0, background: "none", cursor: "pointer", color: T.inkMid, display: "flex", alignItems: "center", justifyContent: "center", minWidth: 32, minHeight: closeSize ?? 32, marginLeft: -12, padding: 0 }}> {/* tokens-ok: alvo do "‹" de 32 (44 em Cartões) */}
+                <ChevronLeft size={18} />
+              </button>
+            ) : null}
+            <div style={{ flex: 1, minWidth: 0, ...(eyebrow || subtitle ? { paddingTop: SPACE[8], paddingBottom: SPACE[8] } : null) }}>
+              {eyebrow ? <span style={{ ...G, ...TYPE.note, display: "block", color: T.inkLight }}>{eyebrow}</span> : null}
               <h2 style={{ ...G, margin: 0, fontSize: 16, fontWeight: 800, color: T.ink }}>{title}</h2>
               {subtitle ? <span style={{ ...G, display: "block", fontSize: 12, lineHeight: "15px", color: T.inkLight }}>{subtitle}</span> : null}
             </div>
@@ -170,24 +176,6 @@ export function SideDrawer({
               style={{ alignSelf: "stretch", flex: "none", border: 0, background: "none", cursor: "pointer", color: T.inkLight, display: "flex", alignItems: "flex-start", padding: "14px 16px 0", ...(closeSize ? { minWidth: closeSize, minHeight: closeSize } : null) }}
             >
               <CloseIcon size={16} />
-            </button>
-          </div>
-        ) : card ? (
-          <div
-            data-testid={`${testId}-header`}
-            style={{ display: "flex", alignItems: "flex-start", gap: 12, padding: "24px 28px 0", flex: "none" }}
-          >
-            <div style={{ flex: 1, minWidth: 0 }}>
-              <h2 style={{ ...G, margin: 0, fontSize: 20, fontWeight: 700, color: T.ink }}>{title}</h2>
-              {subtitle ? <span style={{ ...G, display: "block", fontSize: 13, lineHeight: "17px", color: T.inkLight }}>{subtitle}</span> : null}
-            </div>
-            <button
-              type="button"
-              aria-label={closeLabel}
-              onClick={requestClose}
-              style={{ width: closeSize ?? 40, height: closeSize ?? 40, flex: "none", border: `1px solid ${T.border}`, borderRadius: 10, background: T.surface, cursor: "pointer", color: T.inkMid, display: "flex", alignItems: "center", justifyContent: "center", padding: 0 }}
-            >
-              <CloseIcon size={18} />
             </button>
           </div>
         ) : (
@@ -220,7 +208,7 @@ export function SideDrawer({
           ref={bodyRef}
           data-testid={`${testId}-body`}
           className="fincla-scroll"
-          style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", padding: panel ? (hideHeader ? 20 : "18px 20px") : card ? (hideHeader ? "24px 28px" : "18px 28px 24px") : 20 }}
+          style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehavior: "contain", padding: panel ? (hideHeader ? 20 : "18px 20px") : 20 }}
         >
           {children}
         </div>
