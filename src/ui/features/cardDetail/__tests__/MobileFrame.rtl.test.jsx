@@ -256,7 +256,7 @@ describe("Folhas do celular: segmentado, categorias, limite, foco, moeda, previs
     mount(routes());
     for (const name of ["Limite usado agora", "Comparação", "Ritmo do gasto"]) {
       const { dialog } = await openTheme(name);
-      await waitFor(() => expect(text(dialog)).toContain(name === "Comparação" ? "Evolução das faturas" : name === "Ritmo do gasto" ? "Saídas por semana" : "livre"));
+      await waitFor(() => expect(text(dialog)).toContain(name === "Comparação" ? "Evolução das faturas" : name === "Ritmo do gasto" ? "Saídas por semana" : "Limite cadastrado"));
       const small = within(dialog).getAllByRole("button").filter((b) => !/Fechar/.test(b.getAttribute("aria-label") ?? b.textContent) && Number.parseInt(b.style.minHeight || "0", 10) < 44 && b.dataset.testid !== "chart-bar");
       expect(small.map((b) => b.textContent.slice(0, 30)), name).toEqual([]);
       fireEvent.click(within(dialog).getByRole("button", { name: /Fechar/ }));

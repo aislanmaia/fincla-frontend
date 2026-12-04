@@ -112,6 +112,7 @@ export function InvoiceMetric({ kind, facts, limit, card: cd, onMenuItem, mobile
         <MetricTile testId="metric-average" label="Comparado à média de 6 meses" value={facts.vsAverage?.value ?? "—"} tone={facts.vsAverage ? (facts.vsAverage.direction === "above" ? "up" : facts.vsAverage.direction === "below" ? "down" : "neutral") : "neutral"} support={facts.vsAverage?.meta ?? null} />
     );
   }
+  if (mobile && limit.figures) return <LimitSheetBody limit={limit} color={cd.color} onMenuItem={onMenuItem} linkBtn={linkBtn} />;
   return (
         <MetricTile testId="metric-limit" label={limit.label} compactValue={limit.state !== "ok"} dot={limit.dot} badge={limit.attention ? "Atenção" : null}
           value={limit.state === "ok" ? limit.percentText
@@ -126,6 +127,49 @@ export function InvoiceMetric({ kind, facts, limit, card: cd, onMenuItem, mobile
             </span>
           ) : null}
         </MetricTile>
+  );
+}
+
+/** Linha "rótulo ······ valor" da folha do limite. */
+function FigureRow({ row, strong = false }) {
+  const amber = row.tone === "amber";
+  return (
+    <div data-figure={row.id} style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: SPACE[12], minHeight: 32, borderTop: `1px solid ${T.grayLight}` }}>{/* tokens-ok: linha de 32 da tabela do limite (Owner 04/12) */}
+      <span style={{ ...TYPE.support, color: amber ? T.amberInk : T.inkMid }}>{row.label}</span>
+      <span style={{ ...(strong ? TYPE.rowName : TYPE.support), color: amber ? T.amberInk : T.ink, fontWeight: 600, whiteSpace: "nowrap", fontVariantNumeric: "tabular-nums" }}>{row.value}</span>
+    </div>
+  );
+}
+
+/**
+ * Folha "Limite usado agora" no celular (Owner 04/12): os números à vista — limite cadastrado, em uso, livre ou acima do limite — e,
+ * quando a soma fecha, de onde vem o uso (faturas e parcelas). Estourado: a barra mostra a parte dentro do limite e o excesso em âmbar.
+ */
+function LimitSheetBody({ limit, color, onMenuItem, linkBtn }) {
+  const over = limit.state === "conferir";
+  return (
+    <div data-testid="metric-limit" style={{ display: "flex", flexDirection: "column", gap: SPACE[8] }}>
+      <span style={{ display: "flex", alignItems: "center", gap: SPACE[8] }}>
+        {over ? <span aria-hidden="true" style={{ width: 8, height: 8, borderRadius: 999, background: T.amber, flexShrink: 0 }} /> : null}{/* tokens-ok: ponto âmbar do "Limite: conferir" (TI.47) */}
+        <span style={{ ...(over ? TYPE.rowName : MONEY_SIZES.metric), color: over ? T.amberInk : T.ink }}>{over ? limit.headline : `${limit.percentText} do limite em uso`}</span>
+        {limit.attention ? <span style={{ ...TYPE.verdict, background: T.amberLight, color: T.amberInk, padding: "3px 10px", borderRadius: 999 }}>Atenção</span> : null}{/* tokens-ok: selo "Atenção" (FA.13) */}
+      </span>
+      <LimitBar segments={over ? limit.overSegments : limit.segments} color={color} tone={over ? "over" : limit.barTone} />
+      <div style={{ display: "flex", flexDirection: "column", marginTop: SPACE[8] }}>
+        {limit.figures.map((row) => <FigureRow key={row.id} row={row} strong={row.id === "excess" || row.id === "free"} />)}
+      </div>
+      {limit.parts ? (
+        <div data-testid="limit-parts" style={{ display: "flex", flexDirection: "column", marginTop: SPACE[8] }}>
+          <span style={{ ...TYPE.rowMeta, color: T.inkLight, marginBottom: SPACE[4] }}>De onde vem o uso</span>
+          {limit.parts.map((row) => <FigureRow key={row.id} row={row} />)}
+        </div>
+      ) : null}
+      {over ? <span style={{ ...TYPE.support, color: T.inkMid, marginTop: SPACE[4] }}>{limit.hint}</span> : null}
+      <span style={{ display: "flex", flexDirection: "column", alignItems: "flex-start" }}>
+        {over && limit.detail?.markPaidLabel ? <button type="button" onClick={() => onMenuItem({ id: "mark-paid-oldest" })} style={linkBtn}>{limit.detail.markPaidLabel}</button> : null}
+        <button type="button" onClick={() => onMenuItem({ id: "limit" })} style={linkBtn}>Editar limite</button>
+      </span>
+    </div>
   );
 }
 
