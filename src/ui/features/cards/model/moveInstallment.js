@@ -58,8 +58,10 @@ export function movePreview({ n, scope, origin, target, seriesInstallments, befo
 }
 
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
-const optionLabel = (c) => {
-  const m = cap(monthName(c.month));
+/** "Janeiro/25": o mês com o ano de dois dígitos, no formato de mês com ano da épica ("ago/27"). */
+const monthWithYear = ({ year, month }) => `${cap(monthName(month))}/${String(year).slice(-2)}`;
+const optionLabel = (c, withYear) => {
+  const m = withYear ? monthWithYear(c) : cap(monthName(c.month));
   if (c.status === "paid") return c.paidDate ? `${m} · paga em ${ddmm(c.paidDate)}` : `${m} · paga`;
   if (c.status === "overdue" || (c.status === "closed" && c.isOverdue)) return `${m} · vencida`;
   if (c.status === "closed") return `${m} · fechada`;
@@ -69,15 +71,21 @@ const optionLabel = (c) => {
 /**
  * D-7: destinos. 1º grupo: todas as não pagas da mais antiga (fechada/vencida inclusive) até a aberta + as 3 seguintes;
  * 2º grupo "Faturas anteriores (pagas)": a mais recente primeiro, até 24.
+ * O rótulo leva o ano ("Janeiro/25") quando a fatura não é do ano corrente (`today`, "YYYY-MM-DD" local) ou quando outro destino
+ * tem o mesmo mês (senão "Janeiro · paga em 14/01" apareceria duas vezes, e mover para uma paga mexe no saldo desde a data do pagamento).
  */
-export function moveDestinations({ candidates }) {
+export function moveDestinations({ candidates, today = null }) {
   const list = candidates ?? [];
+  const currentYear = Number(String(today ?? "").slice(0, 4)) || new Date().getFullYear();
+  const monthCount = new Map();
+  for (const c of list) monthCount.set(c.month, (monthCount.get(c.month) ?? 0) + 1);
+  const withYear = (c) => c.year !== currentYear || monthCount.get(c.month) > 1;
   const unpaid = list.filter((c) => c.status !== "paid").sort(compareInvoice);
   const openIdx = unpaid.findIndex((c) => c.status === "open");
   const first = (openIdx >= 0 ? unpaid.slice(0, openIdx + 4) : unpaid.slice(0, 4));
   const paid = list.filter((c) => c.status === "paid").sort((a, b) => compareInvoice(b, a)).slice(0, 24);
   const groups = [];
-  const toOption = (c) => ({ year: c.year, month: c.month, key: invoiceKey(c), label: optionLabel(c) });
+  const toOption = (c) => ({ year: c.year, month: c.month, key: invoiceKey(c), label: optionLabel(c, withYear(c)) });
   if (first.length) groups.push({ title: null, options: first.map(toOption) });
   if (paid.length) groups.push({ title: "Faturas anteriores (pagas)", options: paid.map(toOption) });
   return { groups };

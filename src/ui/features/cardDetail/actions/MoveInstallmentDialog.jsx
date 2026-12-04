@@ -122,7 +122,7 @@ export function MoveInstallmentDialog({ card, rows = [], organizationId, isMobil
   }, [movable, scope]);
 
   const currency = card?.currency ?? null;
-  const groups = useMemo(() => moveDestinations({ candidates: moveCandidates({ card, history: history.invoices, byInvoice: commitments.byInvoice }) }).groups, [card, history.invoices, commitments.byInvoice]);
+  const groups = useMemo(() => moveDestinations({ candidates: moveCandidates({ card, history: history.invoices, byInvoice: commitments.byInvoice }), today }).groups, [card, history.invoices, commitments.byInvoice, today]);
   const before = useMemo(() => moveBefore({ history: history.invoices, byInvoice: commitments.byInvoice }), [history.invoices, commitments.byInvoice]);
   const accountNames = useMemo(() => Object.fromEntries((accounts.options ?? []).filter((a) => a.name).map((a) => [a.id, a.name])), [accounts.options]);
   const targetInvoice = target ? fromKey(target) : null;

@@ -97,7 +97,7 @@ describe("MoveInstallmentDialog: textos e destinos (JN.19, D-7)", () => {
     const select = screen.getByRole("combobox", { name: "Para a fatura" });
     const groups = [...select.querySelectorAll("optgroup")].map((g) => [g.label, [...g.querySelectorAll("option")].map((o) => o.textContent)]);
     expect(groups).toEqual([
-      ["", ["Novembro · vence 07/12", "Dezembro · vence 07/01", "Janeiro · vence 07/02", "Fevereiro · vence 07/03"]],
+      ["", ["Novembro · vence 07/12", "Dezembro · vence 07/01", "Janeiro/27 · vence 07/02", "Fevereiro/27 · vence 07/03"]],
       ["Faturas anteriores (pagas)", ["Outubro · paga em 07/11"]],
     ]);
   });
