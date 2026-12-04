@@ -103,6 +103,8 @@ describe("N17/N18 barra e ciclo", () => {
   });
   it("day is clamped to the cycle", () => {
     expect(cycleBar(principalNov, pace, "2026-10-30").percent).toBe(3);
+    // o ciclo da API termina um dia ANTES do fechamento: a barra diz "fecha {closing_date}", como os marcos do cartão
+    expect(cycleBar(principalNov, { cycleStart: "2026-10-30", cycleEnd: "2026-11-29" }, TODAY).labels[2]).toBe("fecha 30/11");
     expect(cycleBar(principalNov, pace, "2026-12-05").percent).toBe(100);
   });
   it("closed/overdue: ciclo encerrado, vence/venceu", () => {

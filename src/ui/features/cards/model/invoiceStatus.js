@@ -1,5 +1,5 @@
 import { canReconcile } from "../../clientView/viewedAccount.js";
-import { toCents, currencyOf, fmtCents, ddmm, localDdmm, daysBetween, plural, ABSENT } from "./format.js";
+import { toCents, currencyOf, fmtCents, ddmm, localDdmm, daysBetween, addDays, plural, ABSENT } from "./format.js";
 
 /**
  * Fatura normalizada (a forma que toda regra de Cartões lê). Aceita a fatura do fio (`InvoiceResponse`, item de `history`),
@@ -75,7 +75,7 @@ export function cycleBar(inv, pace, today) {
   if (duration == null || elapsed == null) return { percent: null, labels: null };
   const total = duration + 1;
   const day = Math.min(total, Math.max(1, elapsed + 1));
-  return { percent: Math.round((day / total) * 100), labels: [`abriu ${ddmm(pace.cycleStart)}`, `hoje · dia ${day} de ${total}`, `fecha ${ddmm(pace.cycleEnd)}`] };
+  return { percent: Math.round((day / total) * 100), labels: [`abriu ${ddmm(pace.cycleStart)}`, `hoje · dia ${day} de ${total}`, `fecha ${ddmm(inv.closingDate ?? addDays(pace.cycleEnd, 1))}`] }; // "fecha" é sempre o closing_date (o ciclo termina um dia antes)
 }
 
 /** N17 (dentro do cartão): 3 marcos; sem `spending_pace` some o "Ciclo"; paga mostra só a linha "Paga em…". */
