@@ -11,6 +11,7 @@ import { useCardArchive } from "../../cards/model/hooks/useCardArchive.js";
 import { useAccountsForPayment } from "../../cards/model/hooks/useAccountsForPayment.js";
 import { useInvoiceHistory } from "../../cards/model/hooks/useInvoiceHistory.js";
 import { useInvoicePayment } from "../../cards/model/hooks/useInvoicePayment.js";
+import { useDeleteTransactions } from "../../cards/model/hooks/useDeleteTransactions.js";
 import { useMoveInstallment } from "../../cards/model/hooks/useMoveInstallment.js";
 import { SAVE_FAILED_NOTICE, afterWrite, useUndoNotice } from "../../cards/model/hooks/useUndoNotice.js";
 import { invoiceKey, paidInvoiceEffects } from "../../cards/model/moveInstallment.js";
@@ -167,6 +168,7 @@ function Surface({ active }) {
  * - `reload`: funções que recarregam os blocos afetados por uma escrita (fatura, histórico, "A pagar até"…).
  * - `reloadAccounts`: recarrega o bloco de saldo/contas; mover e Desfazer o chamam quando há fatura paga em qualquer ponta (BE-7).
  * - `onNewRefund({ card, transaction })`: abre o formulário de estorno pré-configurado (de FE-F07/App).
+ * - `registerRefundListener(fn) → desfaz`: o `App` avisa quando a Nova transação criou um estorno (`fn({ id })`); aqui vira o aviso "Estorno lançado" com Desfazer (T161), que apaga o estorno.
  * - `onOpenInstallments({ card, transaction })`: "Ver as N parcelas" (Extrato com a busca pela descrição, N34).
  * - `onReconcileFile({ card, invoice, file })`: entrega o arquivo de "Conferir fatura" ao fluxo de conciliação existente.
  * - `deleteTransactions({ ids }) → { trashIds }` e `restore({ trashIds })`: exclusão com lixeira (BE-13) e o Desfazer dela. Quem monta o host
@@ -178,7 +180,7 @@ function Surface({ active }) {
  * - `routeKey`: identifica a rota da tela (cartão, aba, fatura; NÃO os filtros da URL, que são a própria ação que avisa). Quando muda, o aviso com Desfazer sai (N38).
  * - `today`: data local `YYYY-MM-DD` (nunca `toISOString()`).
  */
-export function CardActionsHost({ organizationId, isMobile = false, canReconcile = false, reload = [], reloadAlerts = [], reloadAccounts = [], onNewRefund, onOpenArchivedCard, onOpenInstallments, onReconcileFile, deleteTransactions, restore, today, routeKey = null, children }) {
+export function CardActionsHost({ organizationId, isMobile = false, canReconcile = false, reload = [], reloadAlerts = [], reloadAccounts = [], onNewRefund, registerRefundListener, onOpenArchivedCard, onOpenInstallments, onReconcileFile, deleteTransactions, restore, today, routeKey = null, children }) {
   const notices = useUndoNotice();
   const [active, setActive] = useState(null);
   const { leave } = notices;
@@ -191,6 +193,21 @@ export function CardActionsHost({ organizationId, isMobile = false, canReconcile
   }, [routeKey, leave]);
   const archivedReload = useRef(null);
   const reloadArchived = useCallback(() => archivedReload.current?.(), []);
+  // T161: o estorno saiu do painel oficial (fora desta tela); o aviso é daqui. Desfazer = apagar o estorno criado (vai para a lixeira).
+  const refundTrash = useDeleteTransactions({ organizationId, reload });
+  const refundTrashRef = useRef(refundTrash);
+  refundTrashRef.current = refundTrash;
+  const reloadRef = useRef(reload);
+  reloadRef.current = reload;
+  const { notify } = notices;
+  useEffect(() => {
+    if (!registerRefundListener) return undefined;
+    return registerRefundListener((created) => {
+      const id = created?.id;
+      if (id == null) return;
+      notify({ id: `refund:${id}`, text: "Estorno lançado", undo: { run: async () => { await refundTrashRef.current.deleteTransactions({ ids: [id] }); afterWrite(organizationId, reloadRef.current); } } });
+    });
+  }, [registerRefundListener, notify, organizationId]);
   const cardArchive = useCardArchive({ organizationId, notices, reload: useMemo(() => [...reload, reloadArchived], [reload, reloadArchived]), reloadAlerts });
 
   const open = useCallback((kind, args, required) => {

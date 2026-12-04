@@ -38,8 +38,7 @@ export function moveBefore({ history, byInvoice }) {
 }
 
 /** A série da parcela nas faturas (do inventário de `by_invoice`), mais a própria parcela quando ela não está lá (fatura paga). */
-export function moveSeries({ row, byInvoice }) {
-  const part = installmentOf(row);
+export function moveSeries({ row, byInvoice, part = installmentOf(row) }) {
   const out = [];
   for (const entry of byInvoice ?? []) {
     for (const i of entry.installments ?? []) {
@@ -51,6 +50,11 @@ export function moveSeries({ row, byInvoice }) {
 }
 
 const field = (isMobile) => ({ ...TYPE.input, boxSizing: "border-box", width: "100%", height: isMobile ? CONTROL_H.xl : TOUCH_TARGET, padding: `0 ${isMobile ? SPACE[14] : SPACE[12]}px`, borderRadius: isMobile ? RADIUS.chip : RADIUS.control, border: `1px solid ${T.borderHov}`, background: T.surface, color: T.ink });
+
+/** A compra à vista como "parcela 1/1" só para o cálculo da prévia; o valor é o da compra (nunca zero inventado). */
+function asSingleInstallment(row) {
+  return { ...row, installment_info: [{ installment_number: 1, total_installments: 1, amount: row.value ?? null, due_date: null, purchase_date: null }] };
+}
 
 function ScopeOption({ checked, title, support, onSelect }) {
   return (
@@ -90,13 +94,19 @@ export function mergePreviews(previews) {
  * `move` = `useMoveInstallment(...)` do host: o aviso com Desfazer e a recarga vêm dele. Fecha ao dar certo; no erro fica aberta.
  */
 export function MoveInstallmentDialog({ card, rows = [], organizationId, isMobile = false, today, move, scope: initialScope = "single", onClose }) {
-  const movable = rows.filter((row) => installmentOf(row));
+  // Uma compra à vista escolhida SOZINHA (painel da compra) também muda de fatura: a janela é a mesma, sem texto de parcela nem escopo
+  // (`cash`); a API trata como uma parcela única. Em lote a à vista continua ignorada (T7).
+  const cash = rows.length === 1 && !installmentOf(rows[0]) && rows[0]?.id != null && rows[0]?.value != null && rows[0]?.series_id != null; // sem série a API recusa (404): não oferece
+  const movable = cash ? [asSingleInstallment(rows[0])] : rows.filter((row) => installmentOf(row));
+  // A parcela da linha: a real, ou (à vista) a "1/1" montada acima.
+  const partOf = (row) => (cash ? row.installment_info[0] : installmentOf(row));
   const enabled = movable.length > 0 && Boolean(card) && Boolean(organizationId);
   const history = useInvoiceHistory({ organizationId, card, months: 24, today, enabled });
   const commitments = useFutureCommitments({ organizationId, card, enabled });
   const accounts = useAccountsForPayment({ organizationId, card, paidDate: null, enabled });
   const [target, setTarget] = useState("");
-  const [scope, setScope] = useState(initialScope);
+  const [pickedScope, setScope] = useState(initialScope);
+  const scope = cash ? "single" : pickedScope;
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState(null);
   // "Esta e as próximas" com duas parcelas da mesma compra: só a menor vai, a outra já anda junto (senão andaria duas vezes).
@@ -105,10 +115,10 @@ export function MoveInstallmentDialog({ card, rows = [], organizationId, isMobil
     const lowest = new Map();
     for (const row of movable) {
       if (row.series_id == null) continue;
-      const n = installmentOf(row).installment_number;
+      const n = partOf(row).installment_number;
       if (!lowest.has(String(row.series_id)) || n < lowest.get(String(row.series_id))) lowest.set(String(row.series_id), n);
     }
-    return movable.filter((row) => row.series_id == null || installmentOf(row).installment_number === lowest.get(String(row.series_id)));
+    return movable.filter((row) => row.series_id == null || partOf(row).installment_number === lowest.get(String(row.series_id)));
   }, [movable, scope]);
 
   const currency = card?.currency ?? null;
@@ -122,17 +132,17 @@ export function MoveInstallmentDialog({ card, rows = [], organizationId, isMobil
     // Quem já está no destino não anda (o `moveMany` também o ignora); só se TODOS estão no destino a prévia fica desabilitada.
     const moving = sending.filter((row) => !(row.invoice && row.invoice.year === targetInvoice.year && row.invoice.month === targetInvoice.month));
     if (moving.length === 0) return { disabled: true, rows: [], effects: [] };
-    const previews = moving.map((row) => movePreview({ n: installmentOf(row).installment_number, scope, origin: row.invoice, target: targetInvoice, seriesInstallments: moveSeries({ row, byInvoice: commitments.byInvoice }), before, accountNames, cardAccountId: card?.account_id ?? null, currency }));
+    const previews = moving.map((row) => movePreview({ n: partOf(row).installment_number, scope, origin: row.invoice, target: targetInvoice, seriesInstallments: moveSeries({ row, byInvoice: commitments.byInvoice, part: partOf(row) }), before, accountNames, cardAccountId: card?.account_id ?? null, currency }));
     const { rows, deltas } = mergePreviews(previews);
     // N36a do lote: as variações de TODAS as parcelas por fatura paga, somadas, e só depois o texto.
     return { disabled: previews.some((p) => p.disabled), rows, effects: paidInvoiceEffects({ deltas, before, accountNames, cardAccountId: card?.account_id ?? null, currency }) };
   }, [targetInvoice, movable.length, sending, scope, commitments.byInvoice, before, accountNames, card?.account_id, currency]);
 
   const first = movable[0] ?? null;
-  const part = first ? installmentOf(first) : null;
+  const part = first ? partOf(first) : null;
   const title = movable.length > 1 ? `Mover ${movable.length} parcelas para outra fatura` : `Mover ${first?.description ?? "a parcela"} para outra fatura`;
   const lastInvoice = useMemo(() => {
-    const series = first ? moveSeries({ row: first, byInvoice: commitments.byInvoice }) : [];
+    const series = first ? moveSeries({ row: first, byInvoice: commitments.byInvoice, part: partOf(first) }) : [];
     return series.map((i) => i.invoice).sort((a, b) => (a.year - b.year) || (a.month - b.month)).pop() ?? null;
   }, [first, commitments.byInvoice]);
   const followingText = targetInvoice && lastInvoice && first?.invoice ? followingDescription({ lastInvoice, origin: first.invoice, target: targetInvoice }) : "Esta e as seguintes andam juntas.";
@@ -145,7 +155,7 @@ export function MoveInstallmentDialog({ card, rows = [], organizationId, isMobil
 
   const submit = async () => {
     setBusy(true); setProblem(null);
-    const items = sending.map((row) => ({ transactionId: row.id, n: installmentOf(row).installment_number, purchase: row.description, origin: row.invoice }));
+    const items = sending.map((row) => ({ transactionId: row.id, n: cash ? null : partOf(row).installment_number, purchase: row.description, origin: row.invoice }));
     const result = items.length === 1
       ? await move.move({ ...items[0], target: targetInvoice, scope, count: 1, originPaid, targetPaid })
       : await move.moveMany({ items, target: targetInvoice, scope, originPaid, targetPaid });
@@ -167,12 +177,14 @@ export function MoveInstallmentDialog({ card, rows = [], organizationId, isMobil
           <div style={{ ...TYPE.rowText, color: T.inkMid }}>
             {movable.length > 1
               ? `${movable.length} parcelas${movable.length < rows.length ? ` (${rows.length - movable.length} à vista ignorada${rows.length - movable.length === 1 ? "" : "s"})` : ""}`
-              : `Parcela ${part.installment_number}/${part.total_installments} · ${fmtCents(toCents(part.amount), currency)} · hoje na fatura de ${first.invoice ? monthName(first.invoice.month) : ABSENT}`}
+              : `${cash ? "" : `Parcela ${part.installment_number}/${part.total_installments} · `}${fmtCents(toCents(part.amount), currency)} · hoje na fatura de ${first.invoice ? monthName(first.invoice.month) : ABSENT}`}
           </div>
-          <div role="radiogroup" aria-label="Quais parcelas" style={{ display: "flex", flexDirection: "column", gap: SPACE[10] }}>
-            <ScopeOption checked={scope === "single"} title="Só esta parcela" support="As outras ficam onde estão." onSelect={() => setScope("single")} />
-            <ScopeOption checked={scope === "following"} title="Esta e as próximas" support={followingText} onSelect={() => setScope("following")} />
-          </div>
+          {cash ? null : (
+            <div role="radiogroup" aria-label="Quais parcelas" style={{ display: "flex", flexDirection: "column", gap: SPACE[10] }}>
+              <ScopeOption checked={scope === "single"} title="Só esta parcela" support="As outras ficam onde estão." onSelect={() => setScope("single")} />
+              <ScopeOption checked={scope === "following"} title="Esta e as próximas" support={followingText} onSelect={() => setScope("following")} />
+            </div>
+          )}
           <label style={{ display: "flex", flexDirection: "column", gap: SPACE[6], ...TYPE.chipLabel, color: T.inkMid }}>Para a fatura
             <Select aria-label="Para a fatura" value={target} style={field(isMobile)} onChange={(event) => setTarget(event.target.value)}>
               <option value="">Escolha a fatura…</option>
@@ -203,7 +215,7 @@ export function MoveInstallmentDialog({ card, rows = [], organizationId, isMobil
           {error ? <div role="alert" style={{ ...TYPE.note, color: T.redDeep }}>{error}</div> : null}
           <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", justifyContent: "flex-end", gap: SPACE[8] }}>
             {isMobile ? null : <Btn variant="secondary" size="lg" onClick={onClose} disabled={busy}>Cancelar</Btn>}
-            <Btn variant="dark" size={isMobile ? "xl" : "lg"} full={isMobile} disabled={!targetInvoice || !preview || preview.disabled || busy} onClick={submit}>{busy ? "Movendo…" : "Mover parcela"}</Btn>
+            <Btn variant="dark" size={isMobile ? "xl" : "lg"} full={isMobile} disabled={!targetInvoice || !preview || preview.disabled || busy} onClick={submit}>{busy ? "Movendo…" : cash ? "Mover compra" : "Mover parcela"}</Btn>
           </div>
         </>
       )}

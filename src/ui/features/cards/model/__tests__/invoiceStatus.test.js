@@ -124,6 +124,14 @@ describe("N17/N18 barra e ciclo", () => {
   });
 });
 
+describe("paga sem a data de pagamento: nunca 'Paga em —'", () => {
+  const paidNoDate = toInvoice(raw({ month: 10, status: "paid", closing_date: "2026-10-30", due_date: "2026-11-07", paid_date: null, total_amount: "1164.30" }), "BRL");
+  it("a linha do ciclo e a dica do 'Marcar como paga' dizem só 'Paga'", () => {
+    expect(cycleBar(paidNoDate, null, TODAY)).toEqual({ paidLine: "Paga · R$ 1.164,30" });
+    expect(markPaidAvailability(paidNoDate, {})).toEqual({ available: false, hint: "Paga" });
+  });
+});
+
 describe("N19 marcar como paga", () => {
   it("only closed or overdue, unpaid, with value", () => {
     expect(markPaidAvailability(lojaNov).available).toBe(true);

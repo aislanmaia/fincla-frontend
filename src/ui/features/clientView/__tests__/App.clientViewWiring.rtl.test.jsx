@@ -117,7 +117,7 @@ describe("Lançar estorno (menu): nada da pré-configuração anterior vaza", ()
     const app = await openApp("/cards");
     await waitFor(() => expect(seen.props.cardHome?.organizationId).toBeTruthy());
     await act(async () => {
-      seen.props.cardHome.onRefund({ transactionId: 77, cardId: CARD_ID, description: "TV", amount: 300, dateLabel: "01/11", category: "Casa" });
+      seen.props.cardHome.onRefund({ card: { id: 1, public_id: CARD_ID }, transaction: { id: 77, description: "TV", value: { amount: "300.00", currency: "BRL" }, date: "2026-11-01T12:00:00", tags: {} } });
     });
     await waitFor(() => expect(seen.props.modal.preConfig?.refundOfTransactionId).toBe(77));
     expect(seen.props.modal.preConfig.refundLinkedTx).toBeTruthy();

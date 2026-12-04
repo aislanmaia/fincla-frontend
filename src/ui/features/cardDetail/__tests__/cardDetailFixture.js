@@ -58,7 +58,7 @@ export const invoiceWire = (o = {}) => ({
 
 const hist = (month, total, status, extra = {}) => ({
   year: 2026, month, month_name: "x", total_amount: money(total), status, invoice_id: 100 + month, items_count: 5, top_category: "Alimentação",
-  due_date: `2026-${String(month + 1).padStart(2, "0")}-07`, is_overdue: false,
+  due_date: `2026-${String(month + 1).padStart(2, "0")}-07`, is_overdue: false, paid_date: status === "paid" ? `2026-${String(month + 1).padStart(2, "0")}-07` : null,
   category_breakdown: { "Alimentação": money(month === 11 ? 509.15 : 400), "Compras pessoais": money(month === 11 ? 489.9 : 0) }, ...extra,
 });
 export const historyWire = (rows) => ({

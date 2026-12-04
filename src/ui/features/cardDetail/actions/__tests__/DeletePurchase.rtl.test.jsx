@@ -218,3 +218,27 @@ describe("Excluir: a fatura REAL da parcela, não o calendário (revisão r2)", 
   });
 });
 
+
+describe("Excluir a compra: data de pagamento vinda do histórico (BUG-07)", () => {
+  const singleInvoiceGets = () => http.calls.filter((c) => c.method === "GET" && /\/invoices\/\d+\/\d+$/.test(c.path));
+
+  it("as linhas do saldo trazem 'desde dd/mm' do histórico; nenhum GET de fatura avulsa", async () => {
+    mount();
+    await userEvent.setup().click(screen.getByRole("button", { name: "excluir" }));
+    await screen.findByRole("dialog", { name: "Excluir Notebook Dell?" });
+    const lines = screen.getAllByTestId("paid-effect-line").map((el) => el.textContent);
+    expect(lines).toContain("O saldo da conta Itaú corrente muda +R$ 489,90 desde 07/11.");
+    expect(lines).toContain("O saldo da conta Itaú corrente muda +R$ 489,90 desde 07/10.");
+    expect(singleInvoiceGets()).toEqual([]);
+  });
+
+  it("paid_date null: a linha do saldo fica sem 'desde' e sem '—'", async () => {
+    mount({ r: routes({ history: [hist(9, "paid", 900, { paid_date: null, paid_account_id: "acc-1" }), hist(10, "paid", 1164.3, { paid_date: null, paid_account_id: "acc-1", reconciled: true }), hist(11, "open", 1638.25)] }) });
+    await userEvent.setup().click(screen.getByRole("button", { name: "excluir" }));
+    await screen.findByRole("dialog", { name: "Excluir Notebook Dell?" });
+    const lines = screen.getAllByTestId("paid-effect-line").map((el) => el.textContent);
+    expect(lines).toContain("O saldo da conta Itaú corrente muda +R$ 489,90.");
+    expect(lines.join("|")).not.toMatch(/desde|—/);
+    expect(singleInvoiceGets()).toEqual([]);
+  });
+});
