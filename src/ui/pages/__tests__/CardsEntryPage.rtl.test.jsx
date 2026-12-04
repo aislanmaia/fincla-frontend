@@ -68,6 +68,19 @@ describe("CardsEntryPage (N44): demonstração e vazio", () => {
     expect(screen.queryByText("Principal")).toBeNull();
   });
 
+  it("trocar o cenário com a tela aberta recarrega: do vazio para 'Com dados' mostra a demonstração sem sair da tela", async () => {
+    const view = home({ dataMode: "empty", organizationId: null });
+    expect(await screen.findByText("Você ainda não tem cartões")).toBeInTheDocument();
+    view.rerender(<CardsEntryPage dataMode="mock" organizationId={null}>{(scope) => <CardHomePage {...scope} navigate={() => {}} />}</CardsEntryPage>);
+    await screen.findAllByText("Viagens", {}, { timeout: 6000 });
+    expect(screen.getByText(/A pagar até 18\/12/)).toBeInTheDocument();
+    expect(screen.queryByText("Você ainda não tem cartões")).toBeNull();
+    // E de volta ao vazio: nada da demonstração fica na tela.
+    view.rerender(<CardsEntryPage dataMode="empty" organizationId={null}>{(scope) => <CardHomePage {...scope} navigate={() => {}} />}</CardsEntryPage>);
+    expect(await screen.findByText("Você ainda não tem cartões")).toBeInTheDocument();
+    expect(screen.queryByText("Viagens")).toBeNull();
+  });
+
   it("a janela de novo cartão abre na demonstração", async () => {
     home({ dataMode: "mock", organizationId: null });
     await screen.findAllByText("Viagens", {}, { timeout: 6000 });

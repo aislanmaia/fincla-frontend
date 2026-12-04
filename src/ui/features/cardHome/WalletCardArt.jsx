@@ -12,6 +12,22 @@ import { limitLine, limitState } from "../cards/model/limit.js";
 /** TI.27: a etiqueta da faixa é a situação CURTA (a frase "Vencida há 10 dias" não cabe ao lado do nome e do valor). */
 const SHORT_STATUS = { paid: "Paga", overdue: "Vencida", closed: "Fechada", open: "Aberta", empty: "Sem compras" };
 
+/**
+ * BUG-13: nome curto (até 8 caracteres) aparece inteiro: não encolhe; se a faixa estreita não comporta tudo, quem cede é o final (••1234), nunca o nome nem o selo.
+ * Nome mais longo só cede (reticências) depois que o final chegou ao piso; sem espaço nem para o piso, é ele que cede.
+ */
+const NAME_PRIORITY_CHARS = 8;
+// O final encolhe muito mais depressa que o nome: o espaço que falta sai dele (até o piso) antes de tocar o nome. (Soma de fatores < 1 faria o flex encolher só uma fração do que falta.)
+const LAST_SHRINK = 1000;
+const LAST_FLOOR_EM = 1.9; // tokens-ok: "••" + 2 dígitos (13/400 tabular) = piso visível do final com nome longo
+/** Final (••NNNN): nome curto tem prioridade e o final pode sumir (faixa estreita); com nome longo ele guarda o piso "••" + 2 dígitos (cortado limpo, sem reticências no meio dos pontos). */
+const lastFlex = (name) => (Array.from(name).length <= NAME_PRIORITY_CHARS
+  ? { flex: `0 ${LAST_SHRINK} auto`, minWidth: 0, textOverflow: "ellipsis" }
+  : { flex: `0 ${LAST_SHRINK} auto`, minWidth: `${LAST_FLOOR_EM}em`, textOverflow: "clip" });
+const nameFlex = (name) => (Array.from(name).length <= NAME_PRIORITY_CHARS
+  ? { flex: "0 0 auto" }
+  : { flex: "0 1 auto", minWidth: 0 });
+
 /** Tudo o que a arte de um cartão diz (TI.23–TI.32), já como texto: o mesmo para a carteira (TI.22) e para a grade da vitrine (TI.76). */
 export function walletCardView(entry, today) {
   const { card, focus, open } = entry;
@@ -73,8 +89,8 @@ export function WalletCardArt({ entry, today, isMobile = false }) {
       <span style={{ position: "absolute", left: 20, right: 20, top: 0, height: isMobile ? WALLET.peekMobile : WALLET.peek, display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12] }}> {/* tokens-ok: faixa superior com lados 20 (TI.23) */}
         <span style={{ display: "flex", flexDirection: "column", flex: "1 1 0", minWidth: 0 }}>
           <span style={{ display: "flex", alignItems: "baseline", gap: SPACE[8], minWidth: 0 }}>
-            <b style={{ ...WALLET_TYPE.name, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{v.name}</b>
-            <span style={{ ...WALLET_TYPE.last, ...muted, flex: "none", whiteSpace: "nowrap" }}>{v.last}</span>
+            <b style={{ ...WALLET_TYPE.name, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...nameFlex(v.name) }}>{v.name}</b>
+            <span style={{ ...WALLET_TYPE.last, ...muted, overflow: "hidden", whiteSpace: "nowrap", ...lastFlex(v.name) }}>{v.last}</span>
             {v.conferir ? <ConferirSeal /> : null}
           </span>
           {v.meta ? <span style={{ ...WALLET_TYPE.meta, ...muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{v.meta}</span> : null}

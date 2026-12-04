@@ -77,6 +77,17 @@ describe("demoCardsApi: respostas de exemplo no formato da API", () => {
     expect(status["2026-10"]).toBe("paid");
   });
 
+  it("o histórico traz paid_date: a data de vencimento nas pagas, null nas que não estão pagas", async () => {
+    const [card] = await wire("/credit-cards");
+    const history = await wire(`/credit-cards/${card.id}/invoices/history`, { months: 6 });
+    const paid = history.monthly_data.filter((r) => r.status === "paid");
+    const notPaid = history.monthly_data.filter((r) => r.status !== "paid");
+    expect(paid.length).toBeGreaterThan(0);
+    expect(notPaid.length).toBeGreaterThan(0);
+    for (const r of paid) expect(r.paid_date).toBe(r.due_date);
+    for (const r of notPaid) expect(r.paid_date).toBeNull();
+  });
+
   it("as parcelas futuras seguem a mesma série da fatura: a 4ª de 10 hoje é a 5ª no mês seguinte", async () => {
     const [card] = await wire("/credit-cards");
     const future = await getFutureCommitments(card.id, DEMO_ORGANIZATION_ID, 6, true, false);

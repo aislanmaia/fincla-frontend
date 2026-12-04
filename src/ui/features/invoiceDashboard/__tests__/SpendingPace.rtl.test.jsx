@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { SpendingPace, paceSummary, alignPace } from "../SpendingPace.jsx";
 
 const m = (v) => ({ amount: v.toFixed(2), currency: "BRL" });
@@ -149,5 +149,83 @@ describe("SpendingPace: eixo X sem sobreposição (BUG-05)", () => {
     render(<SpendingPace {...base} closed today="2026-12-20" />);
     expect(screen.queryByTestId("pace-today")).toBeNull();
     expect(screen.getByTestId("pace-end").textContent).toBe("05/12");
+  });
+});
+
+describe("SpendingPace: rótulos do eixo no tamanho do token em qualquer largura (OBS-04)", () => {
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+  const props = { pace: pace(), today: "2026-11-27", year: 2026, month: 11, currency: "BRL", color: "#7C3AED", installmentsCents: 76407, previousInstallmentsCents: 76407 };
+  // The SVG scales with the box (viewBox 706 wide): the label size in viewBox units must undo that, so it is the token size on screen.
+  const withWidth = (px) => vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => ({ width: px, height: 120, top: 0, left: 0, right: px, bottom: 120, x: 0, y: 0, toJSON() {} }));
+  const size = (id, ui) => Number(ui.container.querySelector(`[data-testid="${id}"]`).style.fontSize.replace("px", ""));
+  const onScreen = (id, ui, boxPx) => size(id, ui) * (boxPx / 706);
+
+  it.each([[706, false, 12, 12], [353, false, 12, 12], [358, true, 10, 10], [706, true, 10, 10]])("caixa de %i px (celular=%s): início/fim %i px e hoje %i px na tela", (boxPx, compact, dates, today) => {
+    withWidth(boxPx);
+    const ui = render(<SpendingPace {...props} compact={compact} />);
+    expect(onScreen("pace-start", ui, boxPx)).toBeCloseTo(dates, 1);
+    expect(onScreen("pace-today", ui, boxPx)).toBeCloseTo(today, 1);
+    expect(ui.container.querySelector('[data-testid="pace-today"]').textContent).toContain("hoje · 27/11");
+  });
+
+  it("o 'hoje' e o fim não se sobrepõem na caixa estreita (os dois, ou o 'hoje' encurtado)", () => {
+    withWidth(353);
+    const ui = render(<SpendingPace {...props} compact today="2026-11-30" pace={pace({ current: [pt(1, "2026-10-31", 0), pt(30, "2026-11-29", 874.18)] })} />);
+    const today = ui.container.querySelector('[data-testid="pace-today"]');
+    expect(today).toBeTruthy();
+    const end = ui.container.querySelector('[data-testid="pace-end"]');
+    if (end) {
+      const w = (el) => el.textContent.length * 0.6 * Number(el.style.fontSize.replace("px", ""));
+      const x = (el) => Number(el.getAttribute("x"));
+      const from = today.getAttribute("text-anchor") === "end" ? x(today) - w(today) : x(today) - w(today) / 2;
+      const to = today.getAttribute("text-anchor") === "end" ? x(today) : x(today) + w(today) / 2;
+      expect(to).toBeLessThanOrEqual(x(end) - w(end));
+      expect(from).toBeLessThan(to);
+    }
+  });
+
+  it.each([[706, 13, 12], [353, 13, 12]])("rótulos de valor: caixa de %i px, 13 px (mês) e 12 px (anterior) na tela, dentro do desenho e sem se tocar", (boxPx, cur, prev) => {
+    withWidth(boxPx);
+    const ui = render(<SpendingPace {...props} compact={boxPx < 500} />);
+    const current = ui.container.querySelector('[data-testid="pace-label-current"]');
+    const previous = ui.container.querySelector('[data-testid="pace-label-previous"]');
+    expect(current.textContent).toBe("Novembro · R$ 1.638,25");
+    expect(previous.textContent).toBe("Outubro · R$ 1.164,30");
+    expect(onScreen("pace-label-current", ui, boxPx)).toBeCloseTo(cur, 1);
+    expect(onScreen("pace-label-previous", ui, boxPx)).toBeCloseTo(prev, 1);
+    const box = (el) => {
+      const w = el.textContent.length * 0.6 * Number(el.style.fontSize.replace("px", "")); // the component's own conservative estimate
+      const x = Number(el.getAttribute("x"));
+      return el.getAttribute("text-anchor") === "end" ? { l: x - w, r: x, y: Number(el.getAttribute("y")) } : { l: x, r: x + w, y: Number(el.getAttribute("y")) };
+    };
+    const a = box(current), b = box(previous);
+    for (const t of [a, b]) { expect(t.l).toBeGreaterThanOrEqual(0); expect(t.r).toBeLessThanOrEqual(706); }
+    const hOf = (el) => Number(el.style.fontSize.replace("px", ""));
+    const overlapX = a.l < b.r && b.l < a.r;
+    const overlapY = Math.abs(a.y - b.y) < Math.max(hOf(current), hOf(previous));
+    expect(overlapX && overlapY).toBe(false);
+  });
+
+  it.each([[318], [288]])("rótulos de valor com o ponto no meio do ciclo (dia 20 de 30), caixa de %i px: inteiros dentro do desenho, sem tocar um no outro nem no 'hoje'", (boxPx) => {
+    withWidth(boxPx);
+    const mid = pace({ current: [pt(1, "2026-10-31", 0), pt(10, "2026-11-09", 231.09), pt(20, "2026-11-19", 874.18)] });
+    const ui = render(<SpendingPace {...props} compact today="2026-11-19" pace={mid} />);
+    const current = ui.container.querySelector('[data-testid="pace-label-current"]');
+    const previous = ui.container.querySelector('[data-testid="pace-label-previous"]');
+    const hoje = ui.container.querySelector('[data-testid="pace-today"]');
+    const size = (el) => Number(el.style.fontSize.replace("px", ""));
+    const box = (el) => {
+      const w = el.textContent.length * 0.6 * size(el); // the component's own conservative estimate
+      const x = Number(el.getAttribute("x"));
+      const a = el.getAttribute("text-anchor");
+      const l = a === "end" ? x - w : a === "middle" ? x - w / 2 : x;
+      return { l, r: l + w, top: Number(el.getAttribute("y")) - size(el), bottom: Number(el.getAttribute("y")) };
+    };
+    const [a, b, h] = [current, previous, hoje].map(box);
+    for (const t of [a, b]) { expect(t.l).toBeGreaterThanOrEqual(2 - 0.01); expect(t.r).toBeLessThanOrEqual(706); }
+    const hit = (p, q) => p.l < q.r && q.l < p.r && p.top < q.bottom && q.top < p.bottom;
+    expect(hit(a, b)).toBe(false);
+    expect(hit(a, h)).toBe(false);
+    expect(hit(b, h)).toBe(false);
   });
 });

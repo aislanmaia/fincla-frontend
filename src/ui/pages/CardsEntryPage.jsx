@@ -1,6 +1,7 @@
-import { useLayoutEffect, useState } from "react";
+import { Fragment, useLayoutEffect, useState } from "react";
 
 import { shouldUseRealData } from "../dataMode.js";
+import { forgetOrganization } from "../features/cards/model/hooks/requestKey.js";
 import { DEMO_ORGANIZATION_ID, installDemoCardsApi } from "../features/cards/demo/demoCardsApi.js";
 
 /**
@@ -12,15 +13,19 @@ export function cardsDataSource(organizationId, dataMode = "live") {
   return dataMode === "mock" ? "demo" : "empty";
 }
 
-/** A demonstração e o vazio rodam as MESMAS telas: só trocam o cliente de API, enquanto a tela está montada (nunca antes de montar). */
+/**
+ * A demonstração e o vazio rodam as MESMAS telas: só trocam o cliente de API, enquanto a tela está montada (nunca antes de montar).
+ * Trocar o cenário com a tela aberta (painel de estados) esquece a memória da organização de demonstração e remonta a tela, que relê tudo.
+ */
 function DemoScope({ scenario, scope, children }) {
   const [ready, setReady] = useState(false);
   useLayoutEffect(() => {
+    forgetOrganization(DEMO_ORGANIZATION_ID);
     const demo = installDemoCardsApi({ scenario });
     setReady(true);
     return () => { demo.uninstall(); setReady(false); };
   }, [scenario]);
-  return ready ? children(scope) : null;
+  return ready ? <Fragment key={scenario}>{children(scope)}</Fragment> : null;
 }
 
 /**

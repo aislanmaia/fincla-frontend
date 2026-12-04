@@ -282,7 +282,7 @@ function historyWire(card, months, today, { series = false, commitments = false 
     const row = {
       year: ref.year, month: ref.month, month_name: `${ref.month}/${ref.year}`, total_amount: money(invoiceTotal(rows)), status, due_date: due, is_overdue: status !== "paid" && due < today,
       items_count: rows.length, top_category: breakdown[0]?.category_name ?? null, invoice_id: invoiceIdOf(card, ref), reconciled: Boolean(reconciliationOf(card, ref)),
-      last_reconciliation: reconciliationOf(card, ref), paid_account_id: paid?.account_id ?? null,
+      last_reconciliation: reconciliationOf(card, ref), paid_account_id: paid?.account_id ?? null, paid_date: paid?.paid_date ?? null,
       category_breakdown: series ? Object.fromEntries(breakdown.map((b) => [b.category_name, b.total])) : null,
     };
     if (commitments) {

@@ -18,6 +18,15 @@ export const sortAlerts = (alerts) => [...(alerts ?? [])].sort((a, b) => (ORDER[
 const joinNames = (names) => (names.length <= 1 ? names.join("") : `${names.slice(0, -1).join(", ")} e ${names.at(-1)}`);
 const B = Strong;
 
+const monthIndex = (i) => i.year * 12 + i.month;
+/** Months of the (up to) 3 invoices a new subscription showed up in, oldest first. The API's `invoices` wins; else the distinct invoices of the history (one invoice can hold several charges). */
+function newInvoiceMonths(alert) {
+  const given = (alert.invoices ?? []).filter((i) => i?.month);
+  const source = given.length > 0 ? given : (alert.item?.history ?? []).map((h) => h.invoice).filter((i) => i?.month);
+  const distinct = [...new Map(source.map((i) => [monthIndex(i), i])).values()].sort((a, b) => monthIndex(b) - monthIndex(a)).slice(0, 3);
+  return distinct.reverse().map((i) => monthShort(i.month));
+}
+
 /** Pure: the head chip and the sentence of one alert (CP.23–CP.32). `null` = not enough data (the card does not draw). */
 export function alertView(alert, currency) {
   const money = (v) => fmtCents(toCents(v), currency);
@@ -36,12 +45,12 @@ export function alertView(alert, currency) {
     };
   }
   if (alert.type === "new") {
-    const hist = (item?.history ?? []).slice(0, 3);
-    const day = hist[0]?.date ? Number(hist[0].date.slice(8, 10)) : null;
-    if (cur == null || hist.length === 0 || day == null) return null;
+    const months = newInvoiceMonths(alert);
+    const day = item?.history?.[0]?.date ? Number(item.history[0].date.slice(8, 10)) : null;
+    if (cur == null || months.length === 0 || day == null) return null;
     return {
       tone: "blue", pill: "Nova assinatura",
-      body: <><B>{fmtCents(cur, currency)}</B> em {joinNames([...hist].reverse().map((h) => monthShort(h.invoice.month)))}, sempre perto do dia {day}. Já somada nos totais acima.</>,
+      body: <><B>{fmtCents(cur, currency)}</B> em {joinNames(months)}, sempre perto do dia {day}. Já somada nos totais acima.</>,
       buttons: ["ack:Entendi", "dismiss:Não é assinatura"],
     };
   }
@@ -85,7 +94,7 @@ export function alertDetail(alert, currency) {
     const at = item?.changed_in_invoice ?? alert.invoices?.[0];
     return `${money(prev)} → ${money(alert.amount)} em ${monthShort(at.month)}`;
   }
-  if (alert.type === "new") return `${money(alert.amount)} em ${joinNames([...(item.history ?? []).slice(0, 3)].reverse().map((h) => monthShort(h.invoice.month)))}`;
+  if (alert.type === "new") return `${money(alert.amount)} em ${joinNames(newInvoiceMonths(alert))}`;
   if (alert.type === "renews_soon") return `${money(alert.amount)} em ${ddmm(item.next_charge.date)}`;
   if (alert.type === "low_usage") return `${money(alert.amount)}/mês · libera ${fmtCents(toCents(alert.yearly_impact) ?? toCents(item?.yearly_amount), currency)}/ano`;
   return `última ${money(alert.amount)} em ${monthShort(item.history[0].invoice.month)} · faltou em ${joinNames(alert.invoices.map((i) => monthShort(i.month)))}`;
