@@ -91,6 +91,7 @@ export function ArchivedCardsPanel({ organizationId, cards, status = "ready", on
   ) : (
     <div style={{ display: "flex", flexDirection: "column" }}>
       {error ? <div role="alert" style={{ ...TYPE.note, color: T.redDeep, paddingBottom: SPACE[8] }}>{error}</div> : null}
+      {cards.length === 0 ? <span style={{ ...TYPE.rowText, color: T.inkLight, padding: `${SPACE[8]}px 0` }}>Nenhum cartão arquivado.</span> : null}
       {cards.map((card) => <Row key={card.id} organizationId={organizationId} card={card} today={today} busy={busy} onOpenCard={onOpenCard} onUnarchive={unarchive} />)}
     </div>
   );

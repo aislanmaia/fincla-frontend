@@ -229,6 +229,27 @@ describe("openArchivedCards (TI.104, §5)", () => {
     await waitFor(() => expect(p.bodies[1]).toMatchObject({ archived: true }));
   });
 
+  it("desarquivou o último: a gaveta vazia diz o que houve e o aviso com Desfazer fica ACIMA do véu dela (BUG-10)", async () => {
+    let cards = [OTHER];
+    const p = patch(); const base = p.route.reply;
+    p.route.reply = (call) => { cards = call.data.archived ? [OTHER] : []; return base(call); };
+    mount([{ method: "GET", match: /^\/credit-cards$/, reply: () => ok(cards) }, hist6, p.route]);
+    const user = userEvent.setup();
+    await user.click(screen.getByRole("button", { name: "abrir-arquivados" }));
+    await user.click(await screen.findByRole("button", { name: "Desarquivar" }));
+    await waitFor(() => expect(screen.queryByTestId("archived-row")).toBeNull());
+    expect(screen.getByRole("dialog", { name: "Cartões arquivados · 0" })).toBeInTheDocument();
+    expect(screen.getByText("Nenhum cartão arquivado.")).toBeInTheDocument();
+    // O véu da gaveta e o aviso são `position: fixed`: quem tem o maior z-index recebe o clique.
+    const veil = screen.getByTestId("side-drawer-backdrop");
+    const toast = screen.getAllByText("Loja de volta à carteira").map((el) => el.closest("[role=status]")).find(Boolean);
+    expect(toast).not.toBeNull();
+    expect(Number(toast.style.zIndex)).toBeGreaterThan(Number(veil.style.zIndex));
+    await user.click(within(toast).getByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(p.bodies[1]).toMatchObject({ archived: true }));
+    expect(await screen.findByTestId("archived-row")).toBeInTheDocument();
+  });
+
   it("falha ao desarquivar: o cartão continua na lista e não há aviso", async () => {
     mount([list([OTHER]), hist6, patch([fail(500)]).route]);
     const user = userEvent.setup();
