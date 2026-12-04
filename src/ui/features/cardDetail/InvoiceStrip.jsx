@@ -46,7 +46,7 @@ function emptyOpenFrom(entry, card, today) {
 export function stripTiles({ invoices, byInvoice, today, selected = null, card = null }) {
   const list = [...(invoices ?? [])].filter((i) => i.year != null && i.month != null).sort(compareInvoice);
   const openEntry = (byInvoice ?? []).find((e) => e.status === "open" && e.invoice?.year != null && e.invoice?.month != null);
-  if (openEntry && !list.some((i) => i.status === "open")) list.push(emptyOpenFrom(openEntry, card, today));
+  if (openEntry && !list.some((i) => i.status === "open") && !list.some((i) => i.year === openEntry.invoice.year && i.month === openEntry.invoice.month)) list.push(emptyOpenFrom(openEntry, card, today));
   list.sort(compareInvoice);
   const open = list.filter((i) => i.status === "open");
   const past = list.filter((i) => i.status !== "open");
@@ -85,7 +85,7 @@ function Tile({ tile, selected, currency, onSelect, rove }) {
     <button type="button" role="tab" aria-selected={selected} data-testid="strip-tile" data-kind={tile.kind} data-selected={selected ? "true" : "false"}
       {...rove} onClick={() => onSelect(tile)} style={tileBox(selected)}>
       <span style={{ ...(selected && !forecast ? TYPE.chipLabel : TYPE.rowMeta), color: selected && !forecast ? T.ink : T.inkLight }}>{label}</span>
-      <span style={{ ...MONEY_SIZES.kpiMobile, color: tile.totalCents == null ? T.inkLight : T.ink }}>{fmtCents(tile.totalCents, currency)}</span>
+      {tile.situation?.kind === "empty" ? null : <span style={{ ...MONEY_SIZES.kpiMobile, color: tile.totalCents == null ? T.inkLight : T.ink }}>{fmtCents(tile.totalCents, currency)}</span>}
       {forecast
         ? (tile.postedCents != null ? <span style={{ ...TYPE.note, color: T.inkLight }}>{fmtCents(tile.postedCents, currency)} já lançados</span> : null)
         : <TilePill status={tile.situation.kind === "no-value" ? "empty" : tile.situation.kind} label={tile.situation.label} />}
@@ -115,7 +115,7 @@ function useRovingTabs(tiles, selectedKey) {
   return { tabProps, onKeyDown };
 }
 
-const CHIP_WORD = { paid: "paga", open: "aberta", closed: "fechada", overdue: "vencida" };
+const CHIP_WORD = { paid: "paga", open: "aberta", empty: "aberta", closed: "fechada", overdue: "vencida" };
 
 /** LF.13: chip de mês do celular ("out · paga" + valor; a prevista sem a linha menor). Mínimo 48, rola de lado, escolhido borda 2. */
 function Chip({ tile, selected, currency, onSelect, chipRef, rove }) {
@@ -129,7 +129,7 @@ function Chip({ tile, selected, currency, onSelect, chipRef, rove }) {
         background: selected ? T.bg : T.surface, border: `${selected ? 2 : 1}px solid ${selected ? T.ink : T.border}`, // tokens-ok: borda 2 do chip escolhido (LF.13)
       }}>
       <span style={{ ...(selected ? TYPE.captionStrong : TYPE.caption), color: selected ? T.ink : T.inkLight }}>{`${monthShort(tile.month)}${word ? ` · ${word}` : ""}`}</span>
-      <span style={{ ...MONEY_SIZES.row, color: tile.totalCents == null ? T.inkLight : T.ink }}>{fmtCents(tile.totalCents, currency)}</span>
+      {tile.situation?.kind === "empty" ? null : <span style={{ ...MONEY_SIZES.row, color: tile.totalCents == null ? T.inkLight : T.ink }}>{fmtCents(tile.totalCents, currency)}</span>}
     </button>
   );
 }

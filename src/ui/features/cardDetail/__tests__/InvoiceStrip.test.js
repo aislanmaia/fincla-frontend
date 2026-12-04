@@ -87,4 +87,9 @@ describe("stripTiles (LF.02–LF.12): pagas → aberta → previstas → link", 
     const { tiles } = stripTiles({ invoices: [], byInvoice: [entry(2027, 2, { projected_total: null, posted_amount: money(0) })], today: TODAY });
     expect(keys(tiles)).toEqual(["forecast:2027-2"]);
   });
+
+  it("by_invoice 'open' de um mês que já tem fatura na lista (paga/fechada) não cria tile aberta", () => {
+    const { tiles } = stripTiles({ invoices: [inv(2026, 10, { status: "paid", paid_date: "2026-11-07" })], byInvoice: [{ invoice: { year: 2026, month: 10 }, status: "open", posted_amount: money(0), projected_total: money(0) }], today: TODAY });
+    expect(keys(tiles)).toEqual(["past:2026-10"]);
+  });
 });
