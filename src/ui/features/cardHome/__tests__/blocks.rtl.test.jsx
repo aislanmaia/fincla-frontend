@@ -6,6 +6,9 @@ import { cleanup, fireEvent, render, screen, within } from "@testing-library/rea
 import futuros from "../../../../api/__fixtures__/card_future_commitments.example.json";
 import { upcomingBars } from "../../cards/model/upcomingChart.js";
 import { CardsEmptyState, EMPTY_TEXT, EMPTY_TITLE } from "../CardsEmptyState.jsx";
+import { toInvoice } from "../../cards/model/invoiceStatus.js";
+import { payBar, payableUntil } from "../../cards/model/payable.js";
+import { PayableSummaryCard } from "../PayableSummaryCard.jsx";
 import { RECENT_EMPTY, RECENT_FAILED, RecentPurchasesCard, purchaseAmountText } from "../RecentPurchasesCard.jsx";
 import { UPCOMING_FAILED, UpcomingInstallmentsChart, upcomingNote } from "../UpcomingInstallmentsChart.jsx";
 
@@ -147,5 +150,21 @@ describe("Sem nenhum cartão (TI.94–TI.100)", () => {
   it("celular: sem 'O QUE APARECE AQUI DEPOIS' e CTA de largura inteira", () => {
     render(<CardsEmptyState isMobile onAdd={() => {}} />);
     expect(screen.queryByText("O QUE APARECE AQUI DEPOIS")).toBeNull();
+  });
+});
+
+describe("A pagar: uma chave por fatura (D4)", () => {
+  it("cartão com outubro e novembro vencidas: nenhuma chave repetida (React avisaria no console) e as duas faturas aparecem", () => {
+    const wire = (month, total, due) => ({ month, status: "closed", is_overdue: true, due_date: due, total_amount: { amount: total, currency: "BRL" } });
+    const card = { id: 1056, description: "Atrasado", last4: "3030", color: "#D97706", currency: "BRL", status: "active" };
+    const overdue = [toInvoice(wire("2026-10", "842.30", "2026-11-01"), "BRL"), toInvoice(wire("2026-11", "1016.45", "2026-12-01"), "BRL")];
+    const payable = payableUntil([{ card, focus: overdue[1], overdue }], { base: "BRL" });
+    const onPickCard = vi.fn();
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    render(<PayableSummaryCard state="ready" payable={payable} bars={payBar(payable, { base: "BRL" })} later={{ lines: [], extra: null }} onPickCard={onPickCard} />);
+    const duplicated = errors.mock.calls.filter((call) => /same key/.test(String(call[0])));
+    errors.mockRestore();
+    expect(duplicated).toEqual([]);
+    expect(screen.getAllByText("vencida")).toHaveLength(2);
   });
 });

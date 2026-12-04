@@ -14,7 +14,7 @@ export const payableFailed = (names) => `Não foi possível somar as faturas de 
 export function payableParts(bars) {
   return (bars ?? []).flatMap((bar) =>
     bar.segments.map((s) => ({
-      key: `${bar.currency}:${s.cardId}:${s.caption}`,
+      key: `${bar.currency}:${s.cardId}:${s.year}-${s.month}`, // uma chave por FATURA (duas vencidas do mesmo cartão têm a mesma legenda); o cartão fica no 2º trecho
       cardId: s.cardId,
       label: s.name,
       amount: (s.cents / 100).toFixed(2),
