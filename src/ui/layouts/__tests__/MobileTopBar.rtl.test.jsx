@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { smallTouchTargets } from "../../../test/touchTargets.js";
-import { INNER_COLUMNS, MobileTopBar, TOP_SAFE_AREA } from "../MobileTopBar.jsx";
+import { MobileTopBar, TOP_SAFE_AREA } from "../MobileTopBar.jsx";
 
 afterEach(cleanup);
 
@@ -14,6 +14,7 @@ function scroller(top = 0) {
   return el;
 }
 const scrollTo = (el, top) => act(() => { el.scrollTop = top; el.dispatchEvent(new Event("scroll")); });
+const INNER_COLUMNS = "minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr)"; // sides = their content at least, the rest split equally: the title is centred when it fits
 const bar = () => screen.getByTestId("mobile-top-bar");
 
 describe("<MobileTopBar> main screen", () => {
