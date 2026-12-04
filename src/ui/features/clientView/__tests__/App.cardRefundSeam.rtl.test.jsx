@@ -117,3 +117,18 @@ describe("Estorno lançado: aviso com Desfazer (T161, BUG-09)", () => {
     expect(screen.queryByText("Estorno lançado")).toBeNull();
   });
 });
+
+describe("Tela inicial → painel da compra → Excluir a compra, pelo App", () => {
+  it("exclui (DELETE), avisa com Desfazer e o Desfazer restaura da lixeira (POST restore)", async () => {
+    await openApp(`/cards?card=${PUB}`);
+    const recent = await waitFor(() => { const block = document.querySelector('[data-block="recent"]'); expect(block?.querySelector("[data-purchase='906']")).toBeTruthy(); return block; }, { timeout: 4000 });
+    fireEvent.click(recent.querySelector("[data-purchase='906']"));
+    const panel = await screen.findByRole("dialog", { name: "Mercado" });
+    fireEvent.click(within(panel).getByRole("button", { name: /Excluir a compra/ }));
+    await waitFor(() => expect(server.requests.filter((r) => r.method === "DELETE").map((r) => r.url)).toEqual(["/transactions/906"]));
+    expect(await screen.findByText("Lançamento excluído")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(server.requests.filter((r) => r.method === "POST" && /restore$/.test(r.url)).map((r) => r.url)).toEqual(["/transactions/trash/trash-906/restore"]));
+    await waitFor(() => expect(screen.queryByText("Lançamento excluído")).toBeNull());
+  });
+});

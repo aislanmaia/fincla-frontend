@@ -10,6 +10,7 @@ import { TYPE } from "../../typography";
 import { cardInvoiceReconciliationPath } from "../../routing/cardInvoiceImportRoute.js";
 import { cardAllTransactionsPath, cardCommitmentsPath, invoiceDashboardPath } from "../../routing/invoiceRoute.js";
 import { FC } from "../../routing/searchContract.js";
+import { useDeleteTransactions } from "../cards/model/hooks/useDeleteTransactions.js";
 import { CardActionsHost } from "../cardDetail/actions/CardActionsHost.jsx";
 import { useCardActions } from "../cardDetail/actions/useCardActions.js";
 import { CreateCardDialog } from "../cardHub/CreateCardDialog.jsx";
@@ -303,8 +304,10 @@ export function CardHomePage({ organizationId, isMobile = false, onReconcileInvo
   const localReload = React.useMemo(() => [() => reloadRef.current.forEach((fn) => fn())], []);
   // Salvou no painel oficial de Nova transação: esquece a memória e recarrega. Mutação daqui: avisa Transações e Visão Geral.
   const reload = useTransactionsSync({ organizationId, token: transactionsRefreshToken, reload: localReload, reloadOnToken: reloadAlerts, onInvalidate: onTransactionsInvalidate });
+  // Excluir/restaurar com a lixeira (BE-13), como na moldura do cartão: o painel da compra oferece "Excluir a compra" também aqui.
+  const trash = useDeleteTransactions({ organizationId, reload });
   return (
-    <CardActionsHost organizationId={organizationId} isMobile={isMobile} canReconcile={Boolean(onReconcileInvoice)} reload={reload} reloadAlerts={reloadAlerts} onNewRefund={onRefund} registerRefundListener={registerRefundListener} today={today} routeKey={urlCard ?? routerCard ?? ""}>
+    <CardActionsHost organizationId={organizationId} isMobile={isMobile} canReconcile={Boolean(onReconcileInvoice)} reload={reload} reloadAlerts={reloadAlerts} deleteTransactions={trash.deleteTransactions} restore={trash.restore} onNewRefund={onRefund} registerRefundListener={registerRefundListener} today={today} routeKey={urlCard ?? routerCard ?? ""}>
       <CardHomeScreen organizationId={organizationId} isMobile={isMobile} onReconcileInvoice={onReconcileInvoice} today={today} navigate={navigate} reloadRef={reloadRef} alertsReloadRef={alertsReloadRef} urlCardProp={urlCard} onNewItem={onNewItem} />
     </CardActionsHost>
   );
