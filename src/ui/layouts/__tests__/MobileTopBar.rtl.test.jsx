@@ -3,7 +3,7 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { smallTouchTargets } from "../../../test/touchTargets.js";
-import { MobileTopBar, TOP_SAFE_AREA } from "../MobileTopBar.jsx";
+import { INNER_COLUMNS, MobileTopBar, TOP_SAFE_AREA } from "../MobileTopBar.jsx";
 
 afterEach(cleanup);
 
@@ -162,7 +162,7 @@ describe("<MobileTopBar> registered pieces", () => {
     render(<MobileTopBar config={{ kind: "inner", title: "Principal ••4821", titleLast4: "4821", swatch: "#7C3AED", back: { label: "Cartões", run: vi.fn() } }} scrollEl={scroller(100)} />);
     const row = screen.getByTestId("mobile-top-bar-row");
     expect(row.style.columnGap).toBe("8px");
-    expect(row.style.gridTemplateColumns).toBe("auto minmax(0, 1fr) auto"); // the title gets ALL the room between "Cartões" and "⋯"
+    expect(row.style.gridTemplateColumns).toBe(INNER_COLUMNS); // centred on the screen when it fits; the middle only shrinks when the room ends
     const name = screen.getByText("Principal");
     const tail = screen.getByText("••4821");
     expect(name.style.flex).toBe("0 1 auto");
@@ -171,6 +171,27 @@ describe("<MobileTopBar> registered pieces", () => {
     expect(tail.style.flex).toBe("0 0 auto");
     expect(tail.style.textOverflow).toBe("");
     expect(screen.getByTestId("top-bar-swatch").style.flex).toBe("0 0 auto");
+  });
+
+  it("card screen with a short title: same centred grid, name and final in separate pieces", () => {
+    render(<MobileTopBar config={{ kind: "inner", title: "Loja ••7710", titleLast4: "7710", swatch: "#D97706", back: { label: "Cartões", run: vi.fn() } }} scrollEl={scroller(100)} />);
+    expect(screen.getByTestId("mobile-top-bar-row").style.gridTemplateColumns).toBe(INNER_COLUMNS);
+    expect(screen.getByText("Loja").style.flex).toBe("0 1 auto");
+    expect(screen.getByText("••7710").style.flex).toBe("0 0 auto");
+  });
+
+  it("account reconcile screen (/accounts/:id/reconcile): the same centred grid, a single elastic title", () => {
+    render(<MobileTopBar config={{ kind: "inner", title: "Conciliar extrato", back: { label: "Contas", run: vi.fn() } }} scrollEl={scroller(100)} />);
+    expect(screen.getByTestId("mobile-top-bar-row").style.gridTemplateColumns).toBe(INNER_COLUMNS);
+    expect(screen.getByText("Conciliar extrato").style.textOverflow).toBe("ellipsis");
+  });
+
+  it("a long card name is the piece that gives way: ellipsis on the name, the final whole", () => {
+    render(<MobileTopBar config={{ kind: "inner", title: "Cartão Empresa Loja ••4821", titleLast4: "4821", swatch: "#7C3AED", back: { label: "Cartões", run: vi.fn() } }} scrollEl={scroller(100)} />);
+    const name = screen.getByText("Cartão Empresa Loja");
+    expect(name.style.textOverflow).toBe("ellipsis");
+    expect(name.style.overflow).toBe("hidden");
+    expect(screen.getByText("••4821").style.flex).toBe("0 0 auto");
   });
 
   it("a title without a final stays one elastic piece", () => {

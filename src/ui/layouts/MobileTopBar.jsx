@@ -55,6 +55,11 @@ function MenuButton({ actions, width = 220 }) {
  * - seleção: "Cancelar · N selecionados · Concluir".
  * Nunca tem "+" nem avatar (estão na barra de baixo).
  */
+/**
+ * Telas de dentro: "‹ voltar · título no centro · ⋯". As pontas têm no mínimo o conteúdo e dividem o resto por igual, então o título fica
+ * CENTRADO na tela quando cabe; só quando o espaço acaba é que o miolo encolhe (e o nome do título é cortado, nunca o final).
+ */
+export const INNER_COLUMNS = "minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr)";
 const TITLE_STYLE = { ...G, fontSize: 17, fontWeight: 600, color: T.ink, whiteSpace: "nowrap" };
 
 /**
@@ -131,7 +136,7 @@ export function MobileTopBar({ config, scrollEl, menuActions = null, selection =
       }}>
       <div data-testid="mobile-top-bar-safe" style={{ height: TOP_SAFE_AREA }} />
       <div data-testid="mobile-top-bar-row" onClick={scrollToTop}
-        style={{ height: TOP_BAR_ROW, display: "grid", gridTemplateColumns: config.kind === "inner" && !selection ? "auto minmax(0, 1fr) auto" : "1fr auto 1fr", columnGap: SPACE[8], alignItems: "center", padding: `0 ${SAFE_RIGHT_PAD} 0 ${SAFE_LEFT_PAD}`, cursor: "default" }}>
+        style={{ height: TOP_BAR_ROW, display: "grid", gridTemplateColumns: config.kind === "inner" && !selection ? INNER_COLUMNS : "1fr auto 1fr", columnGap: SPACE[8], alignItems: "center", padding: `0 ${SAFE_RIGHT_PAD} 0 ${SAFE_LEFT_PAD}`, cursor: "default" }}>
         {row}
       </div>
     </div>
