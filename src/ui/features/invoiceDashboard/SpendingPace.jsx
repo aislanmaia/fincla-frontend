@@ -1,3 +1,5 @@
+import { useLayoutEffect, useRef, useState } from "react";
+
 import { RADIUS, SPACE, T } from "../../tokens.js";
 import { TYPE } from "../../typography.js";
 import { paceAxisLabels } from "../cards/model/axisLabels.js";
@@ -5,8 +7,23 @@ import { addMonths, ddmm, daysBetween, fmtCents, monthName, toCents, capitalize 
 
 const W = 706;
 const H = 240;
-const AXIS_FONT = 12; // tokens-ok: corpo do rótulo do eixo (rowMeta/chipLabel 12), para a estimativa de largura
 const PAD = { left: 8, right: 150, top: 16, bottom: 28 };
+
+/** Largura em px do elemento na tela (`null` = não medida, ex.: sem layout): quem usa trata como escala 1. */
+function useBoxWidth(ref) {
+  const [width, setWidth] = useState(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const measure = () => { const w = el.getBoundingClientRect().width; setWidth(w > 0 ? w : null); };
+    measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
+}
 
 const cumulativeAt = (points, day) => {
   let found = null;
@@ -72,11 +89,21 @@ export function SpendingPace({ pace: wirePace, today, closed = false, year, mont
   const monthLabel = capitalize(monthName(month));
   const prevMonth = addMonths({ year, month }, -1).month;
   const prevLabel = capitalize(monthName(prevMonth));
+  // O SVG encolhe junto com a caixa (viewBox de W unidades): o corpo dos rótulos do eixo é o do token na TELA, então vira px / escala em unidades do viewBox.
+  const svgRef = useRef(null);
+  const boxWidth = useBoxWidth(svgRef);
+  const scale = boxWidth ? boxWidth / W : 1;
+  const axisType = compact ? TYPE.chartAxis : TYPE.rowMeta;
+  const todayType = compact ? TYPE.chartAxisActive : TYPE.chipLabel;
+  const axisUnits = axisType.fontSize / scale;
+  const todayUnits = todayType.fontSize / scale;
+  const padBottom = Math.max(PAD.bottom, Math.ceil(todayUnits + 10 / scale));
+  const baseline = H - 4 / scale;
   const days = Math.max(1, ...[...current, ...previous].map((p) => p.day));
   const cents = [...current, ...previous].map((p) => toCents(p.cumulative)).filter((c) => c != null);
   const max = Math.max(1, ...cents);
   const x = (day) => PAD.left + ((day - 1) / Math.max(1, days - 1)) * (W - PAD.left - PAD.right);
-  const y = (c) => H - PAD.bottom - (c / max) * (H - PAD.top - PAD.bottom);
+  const y = (c) => H - padBottom - (c / max) * (H - PAD.top - padBottom);
   const steps = (series) => series.filter((p) => toCents(p.cumulative) != null).map((p, i, list) => {
     const px = x(p.day);
     const py = y(toCents(p.cumulative));
@@ -89,7 +116,7 @@ export function SpendingPace({ pace: wirePace, today, closed = false, year, mont
   const showToday = !closed && Boolean(summary);
   const axis = current.length === 0 ? null : paceAxisLabels({
     startX: PAD.left, endX: W - PAD.right, todayX: showToday ? x(summary.day) : null, startText: ddmm(pace?.cycle_start), endText: ddmm(pace?.cycle_end),
-    todayText: showToday ? `hoje · ${ddmm(today)}` : null, fontSize: AXIS_FONT,
+    todayText: showToday ? `hoje · ${ddmm(today)}` : null, fontSize: Math.max(axisUnits, todayUnits),
   });
   return (
     <section data-testid="spending-pace" aria-label="Velocidade de gasto" style={{ display: "flex", flexDirection: "column", gap: SPACE[10], minWidth: 0 }}>
@@ -109,8 +136,8 @@ export function SpendingPace({ pace: wirePace, today, closed = false, year, mont
         {previous.length ? <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[6] }}><i aria-hidden="true" style={{ width: 14, height: 2, background: T.borderHov, display: "inline-block" }} />{prevLabel}</span> : null}{/* tokens-ok: traço da legenda do gráfico */}
       </div>
       {current.length === 0 ? <p style={{ ...TYPE.support, color: T.inkMid, margin: 0 }}>O ciclo ainda não começou.</p> : (
-        <svg role="img" aria-label="Gráfico de gasto acumulado por dia do ciclo" viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block" }}>
-          <line x1={PAD.left} y1={H - PAD.bottom} x2={W - PAD.right} y2={H - PAD.bottom} stroke={T.borderHov} />
+        <svg ref={svgRef} role="img" aria-label="Gráfico de gasto acumulado por dia do ciclo" viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block" }}>
+          <line x1={PAD.left} y1={H - padBottom} x2={W - PAD.right} y2={H - padBottom} stroke={T.borderHov} />
           {previous.length > 1 ? <path d={steps(previous)} fill="none" stroke={T.borderHov} strokeWidth="2" /> : null}
           <path d={steps(current)} fill="none" stroke={color ?? T.ink} strokeWidth="3" />
           {last ? (<>
@@ -118,9 +145,9 @@ export function SpendingPace({ pace: wirePace, today, closed = false, year, mont
             <text x={x(last.day) + 9} y={y(toCents(last.cumulative)) + 4} style={{ ...TYPE.chipValue, fill: T.ink }}>{`${monthLabel} · ${fmtCents(toCents(last.cumulative), currency)}`}</text>
           </>) : null}
           {lastPrev ? <text x={x(lastPrev.day) + 9} y={y(toCents(lastPrev.cumulative)) + 4} style={{ ...TYPE.note, fill: T.inkLight }}>{`${prevLabel} · ${fmtCents(toCents(lastPrev.cumulative), currency)}`}</text> : null}
-          <text x={PAD.left} y={H - 8} style={{ ...TYPE.rowMeta, fill: T.inkGhost }}>{ddmm(pace.cycle_start)}</text>
-          {axis?.today ? <text data-testid="pace-today" x={x(summary.day)} y={H - 8} textAnchor={axis.today.anchor} style={{ ...TYPE.chipLabel, fill: T.ink }}>{axis.today.text}</text> : null}
-          {axis?.end ? <text data-testid="pace-end" x={W - PAD.right} y={H - 8} textAnchor="end" style={{ ...TYPE.rowMeta, fill: T.inkGhost }}>{ddmm(pace.cycle_end)}</text> : null}
+          <text data-testid="pace-start" x={PAD.left} y={baseline} style={{ ...axisType, fontSize: `${axisUnits}px`, fill: T.inkGhost }}>{ddmm(pace.cycle_start)}</text>
+          {axis?.today ? <text data-testid="pace-today" x={x(summary.day)} y={baseline} textAnchor={axis.today.anchor} style={{ ...todayType, fontSize: `${todayUnits}px`, fill: T.ink }}>{axis.today.text}</text> : null}
+          {axis?.end ? <text data-testid="pace-end" x={W - PAD.right} y={baseline} textAnchor="end" style={{ ...axisType, fontSize: `${axisUnits}px`, fill: T.inkGhost }}>{ddmm(pace.cycle_end)}</text> : null}
         </svg>
       )}
       {averageCents == null ? null : <span style={{ ...TYPE.note, color: T.inkLight }}>{`Média de 6 meses: ${fmtCents(averageCents, currency)}`}</span>}

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { SpendingPace, paceSummary, alignPace } from "../SpendingPace.jsx";
 
 const m = (v) => ({ amount: v.toFixed(2), currency: "BRL" });
@@ -149,5 +149,38 @@ describe("SpendingPace: eixo X sem sobreposição (BUG-05)", () => {
     render(<SpendingPace {...base} closed today="2026-12-20" />);
     expect(screen.queryByTestId("pace-today")).toBeNull();
     expect(screen.getByTestId("pace-end").textContent).toBe("05/12");
+  });
+});
+
+describe("SpendingPace: rótulos do eixo no tamanho do token em qualquer largura (OBS-04)", () => {
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+  const props = { pace: pace(), today: "2026-11-27", year: 2026, month: 11, currency: "BRL", color: "#7C3AED", installmentsCents: 76407, previousInstallmentsCents: 76407 };
+  // The SVG scales with the box (viewBox 706 wide): the label size in viewBox units must undo that, so it is the token size on screen.
+  const withWidth = (px) => vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => ({ width: px, height: 120, top: 0, left: 0, right: px, bottom: 120, x: 0, y: 0, toJSON() {} }));
+  const size = (id, ui) => Number(ui.container.querySelector(`[data-testid="${id}"]`).style.fontSize.replace("px", ""));
+  const onScreen = (id, ui, boxPx) => size(id, ui) * (boxPx / 706);
+
+  it.each([[706, false, 12, 12], [353, false, 12, 12], [358, true, 10, 10], [706, true, 10, 10]])("caixa de %i px (celular=%s): início/fim %i px e hoje %i px na tela", (boxPx, compact, dates, today) => {
+    withWidth(boxPx);
+    const ui = render(<SpendingPace {...props} compact={compact} />);
+    expect(onScreen("pace-start", ui, boxPx)).toBeCloseTo(dates, 1);
+    expect(onScreen("pace-today", ui, boxPx)).toBeCloseTo(today, 1);
+    expect(ui.container.querySelector('[data-testid="pace-today"]').textContent).toContain("hoje · 27/11");
+  });
+
+  it("o 'hoje' e o fim não se sobrepõem na caixa estreita (os dois, ou o 'hoje' encurtado)", () => {
+    withWidth(353);
+    const ui = render(<SpendingPace {...props} compact today="2026-11-30" pace={pace({ current: [pt(1, "2026-10-31", 0), pt(30, "2026-11-29", 874.18)] })} />);
+    const today = ui.container.querySelector('[data-testid="pace-today"]');
+    expect(today).toBeTruthy();
+    const end = ui.container.querySelector('[data-testid="pace-end"]');
+    if (end) {
+      const w = (el) => el.textContent.length * 0.6 * Number(el.style.fontSize.replace("px", ""));
+      const x = (el) => Number(el.getAttribute("x"));
+      const from = today.getAttribute("text-anchor") === "end" ? x(today) - w(today) : x(today) - w(today) / 2;
+      const to = today.getAttribute("text-anchor") === "end" ? x(today) : x(today) + w(today) / 2;
+      expect(to).toBeLessThanOrEqual(x(end) - w(end));
+      expect(from).toBeLessThan(to);
+    }
   });
 });
