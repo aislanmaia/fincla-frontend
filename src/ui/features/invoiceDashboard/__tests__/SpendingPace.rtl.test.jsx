@@ -229,3 +229,52 @@ describe("SpendingPace: rótulos do eixo no tamanho do token em qualquer largura
     expect(hit(b, h)).toBe(false);
   });
 });
+
+describe("SpendingPace: começo e fim do ciclo (D3): 'hoje' tem prioridade e o outro extremo continua", () => {
+  afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+  const withWidth = (px) => vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(() => ({ width: px, height: 120, top: 0, left: 0, right: px, bottom: 120, x: 0, y: 0, toJSON() {} }));
+  // Ciclo 02/12–01/01 (31 dias); a série anterior vai até o dia 31 e dá o comprimento do eixo.
+  const cycle = (day) => ({ cycle_start: "2026-12-02", cycle_end: "2027-01-01",
+    current: [pt(1, "2026-12-02", 0), pt(day, `2026-12-${String(day + 1).padStart(2, "0")}`, 120)],
+    previous: { cycle_start: "2026-11-02", cycle_end: "2026-12-01", points: [pt(1, "2026-11-02", 0), pt(31, "2026-12-01", 900)] } });
+  const props = { year: 2027, month: 1, currency: "BRL", color: "#7C3AED", installmentsCents: null, averageCents: null };
+  const sizeOf = (el) => Number(el.style.fontSize.replace("px", ""));
+  const range = (el) => {
+    const w = el.textContent.length * 0.6 * sizeOf(el);
+    const x = Number(el.getAttribute("x"));
+    const a = el.getAttribute("text-anchor");
+    const from = a === "end" ? x - w : a === "middle" ? x - w / 2 : x;
+    return { from, to: from + w };
+  };
+
+  it.each([[706], [1000], [1300]])("dia 3 de 31, caixa de %i px: 'hoje' e a data do fim aparecem, nada se sobrepõe", (boxPx) => {
+    withWidth(boxPx);
+    const ui = render(<SpendingPace {...props} pace={cycle(3)} today="2026-12-04" />);
+    const q = (id) => ui.container.querySelector(`[data-testid="${id}"]`);
+    expect(q("pace-today").textContent).toContain("hoje");
+    expect(q("pace-end").textContent).toBe("01/01");
+    const shown = ["pace-start", "pace-today", "pace-end"].map(q).filter(Boolean).map(range);
+    for (let i = 0; i < shown.length; i += 1) for (let j = i + 1; j < shown.length; j += 1) expect(shown[i].from < shown[j].to && shown[j].from < shown[i].to).toBe(false);
+  });
+
+  it("dia 3 de 31 na caixa de 706 px: o início sai (colide com 'hoje') e o fim fica", () => {
+    withWidth(706);
+    const ui = render(<SpendingPace {...props} pace={cycle(3)} today="2026-12-04" />);
+    expect(ui.container.querySelector('[data-testid="pace-start"]')).toBeNull();
+    expect(ui.container.querySelector('[data-testid="pace-end"]')).not.toBeNull();
+  });
+
+  it("dia 29 de 31 na caixa de 706 px: 'hoje' e o início ficam e nada se sobrepõe; dia 30: só o fim sai (colide)", () => {
+    withWidth(706);
+    const a = render(<SpendingPace {...props} pace={cycle(29)} today="2026-12-30" />);
+    const q = (ui, id) => ui.container.querySelector(`[data-testid="${id}"]`);
+    expect(q(a, "pace-today").textContent).toContain("hoje");
+    expect(q(a, "pace-start").textContent).toBe("02/12");
+    const shown = ["pace-start", "pace-today", "pace-end"].map((id) => q(a, id)).filter(Boolean).map(range);
+    for (let i = 0; i < shown.length; i += 1) for (let j = i + 1; j < shown.length; j += 1) expect(shown[i].from < shown[j].to && shown[j].from < shown[i].to).toBe(false);
+    cleanup();
+    const b = render(<SpendingPace {...props} pace={cycle(30)} today="2026-12-31" />);
+    expect(q(b, "pace-start").textContent).toBe("02/12");
+    expect(q(b, "pace-end")).toBeNull();
+  });
+});
