@@ -133,6 +133,17 @@ describe("Estorno lançado: aviso com Desfazer (T161, BUG-09)", () => {
     expect(screen.queryByText("Estorno lançado")).toBeNull();
   });
 
+  it("fechou o estorno pelo voltar do navegador (pela URL) e lançou um de cartão pelo topo: não avisa", async () => {
+    const { app, panel } = await openPanelOf("Mercado");
+    fireEvent.click(within(panel).getByRole("button", { name: /Lançar estorno/ }));
+    await waitFor(() => expect(seen.modal?.open).toBe(true));
+    // A URL perde o `fc_modal` (o que o voltar do navegador faz): o modal fecha sem passar pelo `onClose`.
+    await app.go(`/cards/${PUB}/transactions`);
+    await waitFor(() => expect(seen.modal?.open).toBe(false));
+    await act(async () => { await seen.modal.onRefundCreated({ id: 80, credit_card_id: 1 }); });
+    expect(screen.queryByText("Estorno lançado")).toBeNull();
+  });
+
   it("sem id no que o servidor devolveu, não há o que desfazer: sem aviso inventado", async () => {
     const { panel } = await openPanelOf("Mercado");
     fireEvent.click(within(panel).getByRole("button", { name: /Lançar estorno/ }));

@@ -393,7 +393,8 @@ export default function App() {
     cardRefundRequested.current = false;
     return refundListener.current?.(created);
   }, []);
-  const closeTxModalAndForgetRefund = useCallback(() => { cardRefundRequested.current = false; closeTxModal(); }, [closeTxModal]);
+  // O pedido morre com o modal, por QUALQUER caminho de fechar (botão, Esc, voltar do navegador pela URL).
+  useEffect(() => { if (!txModalOpen) cardRefundRequested.current = false; }, [txModalOpen]);
 
   const onNewCardItem = (cartaoId) => {
     const id = String(cartaoId);
@@ -762,7 +763,7 @@ export default function App() {
           />
         ) : null}
       </div>
-      <NovaTransacaoModal key={scopeKey} open={txModalOpen} onClose={closeTxModalAndForgetRefund} onTransactionSaved={bumpTransactionsList} onRefundCreated={onRefundCreated} novaRecorrencia={novaRecorrenciaModal} preConfig={modalPreConfig} isMobile={isMobile} organizationId={account.organizationId} dataMode={dataMode} />
+      <NovaTransacaoModal key={scopeKey} open={txModalOpen} onClose={closeTxModal} onTransactionSaved={bumpTransactionsList} onRefundCreated={onRefundCreated} novaRecorrencia={novaRecorrenciaModal} preConfig={modalPreConfig} isMobile={isMobile} organizationId={account.organizationId} dataMode={dataMode} />
     </div>
     </div>
     </MobileChromeContext.Provider>
