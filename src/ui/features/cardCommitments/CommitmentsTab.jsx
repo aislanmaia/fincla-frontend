@@ -210,9 +210,9 @@ export function CommitmentsTab({ card, organizationId, today = localToday(), nav
           onMenu={(id, s) => { const transaction = purchaseOf(s.item, s.invoice); if (id === "move") actions.openMoveInstallment({ card, rows: [transaction] }); else if (id === "refund") actions.openRefund({ card, transaction }); else actions.openDeletePurchase({ card, transaction }); }} />
       ) : null}
       {showRelief || showAverage ? (
-        <section data-testid="relief-section" aria-labelledby="relief-title" style={{ display: "flex", flexDirection: "column", gap: SPACE[12], minWidth: 0 }}>
-          <h2 id="relief-title" style={{ ...TYPE.sheetTitle, color: T.ink, margin: 0 }}>Quando alivia</h2>
-          <div style={{ display: "grid", gridTemplateColumns: showRelief && showAverage ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)", gap: SPACE[16], alignItems: "start" }}>
+        <section data-testid="relief-section" aria-label="Quando alivia" style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+          {/* Owner 04/12: título dentro do card, nunca solto acima (como nos outros blocos); os dois cards com a mesma altura. */}
+          <div style={{ display: "grid", gridTemplateColumns: showRelief && showAverage ? "repeat(2, minmax(0, 1fr))" : "minmax(0, 1fr)", gap: SPACE[16], alignItems: "stretch" }}>
             {showRelief ? <ReliefCard rows={reliefRows} footer={reliefFooter} /> : null}
             {showAverage ? <AverageCard currency={currency} average={average} periodLabel={paidLabel} loading={paid.status !== "ready" && paid.status !== "error"} error={paid.status === "error"} onRetry={paid.retry} /> : null}
           </div>
