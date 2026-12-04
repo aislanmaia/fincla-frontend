@@ -37,3 +37,16 @@ describe("CardOutflowsChart: rótulos das semanas", () => {
     expect(screen.getAllByTestId("week-bar")[1].getAttribute("aria-label")).toBe("Semana 09–15/11: R$ 100,00");
   });
 });
+
+describe("CardOutflowsChart: semana em curso", () => {
+  afterEach(cleanup);
+  it("o texto 'em curso' e o aria-label dizem que a semana está em curso, em qualquer largura", () => {
+    const before = globalThis.ResizeObserver;
+    globalThis.ResizeObserver = class { constructor(cb) { this.cb = cb; } observe() { this.cb([{ contentRect: { width: 306 } }]); } disconnect() {} }; // coluna ≈ 50px
+    mount();
+    const last = screen.getAllByTestId("week-bar")[4];
+    expect(last.textContent).toContain("em curso");
+    expect(last.getAttribute("aria-label")).toBe("Semana 30/11–05/12, em curso: R$ 100,00");
+    globalThis.ResizeObserver = before;
+  });
+});

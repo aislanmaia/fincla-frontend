@@ -107,7 +107,7 @@ function WeeksBlock({ resource, model, color, onPick, installmentsText }) {
   const defaultKey = model.weeks.find((w) => w.cents === max && max > 0)?.weekStart ?? null;
   const bars = model.weeks.map((w) => ({
     key: w.weekStart, label: w.inProgress ? `${w.rangeLabel} em curso` : w.rangeLabel, valueText: w.valueText, heightPct: w.heightPct, color: w.inProgress ? colorTone(color, "light") : color ?? T.categoryNeutral,
-    shortLabel: ddmm(w.start), selected: (hot ?? defaultKey) === w.weekStart, inProgress: w.inProgress, ariaLabel: `Semana ${w.rangeLabel}: ${w.valueText}`, week: { from: w.start, to: w.end }, rangeLabel: w.rangeLabel,
+    shortLabel: w.inProgress ? "em curso" : ddmm(w.start), selected: (hot ?? defaultKey) === w.weekStart, inProgress: w.inProgress, ariaLabel: `Semana ${w.rangeLabel}${w.inProgress ? ", em curso" : ""}: ${w.valueText}`, week: { from: w.start, to: w.end }, rangeLabel: w.rangeLabel,
   }));
   return (
     <Block testId="weeks-block">

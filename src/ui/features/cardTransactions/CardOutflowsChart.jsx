@@ -6,7 +6,7 @@ import { TYPE } from "../../typography.js";
 import { SectionError } from "../dashboard/SectionError.jsx";
 import { outflowsFootnote } from "./outflowsModel.js";
 import { ddmm } from "../cards/model/format.js";
-import { fitAxisLabels, textWidth } from "../cards/model/axisLabels.js";
+import { fitAxisLabels } from "../cards/model/axisLabels.js";
 import { useElementWidth } from "../cards/model/hooks/useElementWidth.js";
 
 const BAR_MAX = 64; // tokens-ok: EX.13 barra máx. 64
@@ -17,11 +17,11 @@ const IN_PROGRESS_H = 6; // tokens-ok: EX.17 semana em curso, 6 de altura
 const AXIS_FONT = 12; // tokens-ok: maior corpo do rótulo (chipLabel 12/600), para a conta de largura ser conservadora
 const COLUMN_GAP = SPACE[14];
 
-function Bar({ bar, color, withCategory, shown, axis, roomForInProgress, onPick, onHot }) {
+function Bar({ bar, color, withCategory, shown, axis, onPick, onHot }) {
   const total = Math.max(bar.totalCents ? (bar.heightPct / 100) * BAR_MAX : 0, 0);
   const part = withCategory && bar.partCents != null ? (bar.partPct / 100) * BAR_MAX : 0;
   const base = bar.inProgress ? T.purpleBorder : color;
-  const label = `Semana ${bar.rangeLabel}: ${bar.valueText}`;
+  const label = `Semana ${bar.rangeLabel}${bar.inProgress ? ", em curso" : ""}: ${bar.valueText}`;
   return (
     <button type="button" data-testid="week-bar" data-week={bar.key} aria-pressed={bar.chosen} aria-label={label} onClick={() => onPick(bar)} onMouseEnter={() => onHot(bar.key)} onMouseLeave={() => onHot(null)} onFocus={() => onHot(bar.key)} onBlur={() => onHot(null)}
       style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", justifyContent: "flex-end", alignItems: "center", gap: SPACE[4], height: "100%", padding: 0, background: "none", border: "none", cursor: "pointer", opacity: 1 }}>
@@ -35,7 +35,7 @@ function Bar({ bar, color, withCategory, shown, axis, roomForInProgress, onPick,
       </span>
       <span style={{ ...(bar.chosen ? TYPE.captionStrong : TYPE.caption), color: bar.chosen ? T.ink : T.inkLight, whiteSpace: "nowrap" }}>
         {axis ?? "\u00a0"}
-        {bar.inProgress ? <span style={{ ...TYPE.chipLabel, display: "block", color: T.inkGhost, visibility: roomForInProgress ? "visible" : "hidden" }}>em curso</span> : null}
+        {bar.inProgress ? <span style={{ ...TYPE.chipLabel, display: "block", color: T.inkGhost}}>em curso</span> : null}
       </span>
     </button>
   );
@@ -56,7 +56,6 @@ export function CardOutflowsChart({ status, retry, model, color, categoryColor, 
   const bars = model?.bars ?? [];
   const slot = width == null || bars.length === 0 ? null : (width - COLUMN_GAP * (bars.length - 1)) / bars.length;
   const axis = fitAxisLabels(bars.map((bar) => ({ full: bar.rangeLabel, short: ddmm(bar.start), keep: Boolean(bar.chosen || bar.inProgress) })), slot, AXIS_FONT);
-  const roomForInProgress = slot == null || textWidth("em curso", AXIS_FONT) <= slot;
   let body;
   if (status === "error") body = <SectionError text="Não foi possível carregar o resumo." onRetry={retry} />;
   else if (status !== "ready" || !model) body = <SkelBlock height={area} />;
@@ -65,7 +64,7 @@ export function CardOutflowsChart({ status, retry, model, color, categoryColor, 
     const chosen = model.bars.find((bar) => bar.chosen)?.key ?? null;
     body = (
       <div ref={groupRef} role="group" aria-label="Saídas por semana da fatura" style={{ display: "flex", alignItems: "flex-end", gap: SPACE[14], height: area, minWidth: 0 }}>
-        {model.bars.map((bar, index) => <Bar key={bar.key} bar={bar} axis={axis[index]} roomForInProgress={roomForInProgress} color={color_} withCategory={withCategory} shown={chosen ? bar.chosen || hot === bar.key : hot === bar.key || (hot == null && bar.heightPct === 100)} onPick={onPickWeek} onHot={setHot} />)}
+        {model.bars.map((bar, index) => <Bar key={bar.key} bar={bar} axis={axis[index]} color={color_} withCategory={withCategory} shown={chosen ? bar.chosen || hot === bar.key : hot === bar.key || (hot == null && bar.heightPct === 100)} onPick={onPickWeek} onHot={setHot} />)}
       </div>
     );
   }

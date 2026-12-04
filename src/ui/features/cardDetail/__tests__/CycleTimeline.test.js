@@ -32,10 +32,10 @@ describe("cycleTimeline (FA.10, N17): 3 marcos, sem 'Paga'", () => {
     expect(m.due).toMatchObject({ sub: "venceu há 10 dias", fill: 100 });
   });
 
-  it("no dia do fechamento ainda é aberta e diz 'hoje'", () => {
+  it("no dia do fechamento a fatura já está fechada (a compra de hoje vai para a seguinte) e diz 'fechou'", () => {
     const today = "2026-11-30";
     const m = byId(cycleTimeline({ invoice: make({ closing_date: "2026-11-30", due_date: "2026-12-07" }, today), pace: PACE, today }));
-    expect(m.close.sub).toBe("hoje");
+    expect(m.close.sub).toBe("fechou");
   });
 
   it("sem spending_pace some só o marco 'Ciclo' (marcos por closing_date/due_date, D33)", () => {
