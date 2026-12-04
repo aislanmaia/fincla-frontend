@@ -61,7 +61,7 @@ export function BarChartCard({ bars, onPick, onHot, area, compact = false }) {
   const slot = width == null ? null : (width - gap * (bars.length - 1)) / Math.max(1, bars.length);
   const labels = fitAxisLabels(bars.map((b) => {
     const full = compact ? b.label.split(" · ")[0] : b.label;
-    return { full, short: b.shortLabel ?? b.label.split(" · ")[0], keep: Boolean(b.selected || b.inProgress) };
+    return { full, short: b.shortLabel ?? b.label.split(" · ")[0], keep: Boolean(b.selected || b.inProgress), top: Boolean(b.inProgress) };
   }), slot, AXIS_FONT);
   return (
     <div ref={ref} role="group" style={{ display: "flex", alignItems: "flex-end", gap, height: compact ? SHEET_AREA : area, minWidth: 0 }}>

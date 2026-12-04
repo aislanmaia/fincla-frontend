@@ -55,7 +55,7 @@ export function CardOutflowsChart({ status, retry, model, color, categoryColor, 
   const [groupRef, width] = useElementWidth();
   const bars = model?.bars ?? [];
   const slot = width == null || bars.length === 0 ? null : (width - COLUMN_GAP * (bars.length - 1)) / bars.length;
-  const axis = fitAxisLabels(bars.map((bar) => ({ full: bar.rangeLabel, short: ddmm(bar.start), keep: Boolean(bar.chosen || bar.inProgress) })), slot, AXIS_FONT);
+  const axis = fitAxisLabels(bars.map((bar) => ({ full: bar.rangeLabel, short: ddmm(bar.start), keep: Boolean(bar.chosen || bar.inProgress), top: Boolean(bar.inProgress) })), slot, AXIS_FONT);
   let body;
   if (status === "error") body = <SectionError text="Não foi possível carregar o resumo." onRetry={retry} />;
   else if (status !== "ready" || !model) body = <SkelBlock height={area} />;

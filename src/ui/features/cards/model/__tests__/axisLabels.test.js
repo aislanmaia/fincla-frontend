@@ -35,6 +35,20 @@ describe("fitAxisLabels (BUG-05): rótulo de eixo nunca passa da própria coluna
   });
 });
 
+describe("fitAxisLabels: a semana em curso tem prioridade absoluta", () => {
+  const week = (full, short, extra = {}) => ({ full, short, ...extra });
+  const probe = [week("26/10–01/11", "31/10"), week("02–08/11", "02/11"), week("09–15/11", "09/11"), week("16–22/11", "21/11", { keep: true }), week("23–29/11 em curso", "em curso", { keep: true, top: true })];
+  it.each([40, 50])("coluna de %i px, 4ª escolhida e 5ª em curso: 'em curso' fica; a escolhida cede", (slot) => {
+    const out = fitAxisLabels(probe, slot, 12);
+    expect(out[4]).toBe("em curso");
+    expect(out[3]).toBeNull();
+  });
+  it("sem a em curso, a escolhida continua tendo prioridade sobre o resto", () => {
+    const out = fitAxisLabels(probe.map((p) => ({ ...p, top: false, keep: p.keep && p.short === "21/11" })), 40, 12);
+    expect(out[3]).toBe("21/11");
+  });
+});
+
 describe("paceAxisLabels (BUG-05): 'hoje' vs a data do fim do ciclo", () => {
   const base = { startX: 8, endX: 556, startText: "06/11", endText: "05/12", fontSize: F };
   // 30 dias: 548/29 ≈ 18,9 por dia

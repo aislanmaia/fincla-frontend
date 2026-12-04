@@ -7,7 +7,7 @@ export const CHAR_EM = 0.6;
 export const textWidth = (text, fontSize) => String(text ?? "").length * fontSize * CHAR_EM;
 
 /**
- * `items` = [{ full, short?, keep? }] (uma por coluna); `slot` = largura de cada coluna em px (`null` = não medido: tudo inteiro).
+ * `items` = [{ full, short?, keep?, top? }] (uma por coluna); `slot` = largura de cada coluna em px (`null` = não medido: tudo inteiro).
  * 1) todos cabem inteiros → inteiros; 2) todos cabem abreviados (`short`) → abreviados; 3) senão rareia: mostra de k em k colunas
  * (k = colunas que o maior rótulo ocupa), sempre mantendo as `keep` (escolhida, em curso) e tirando quem as encosta.
  * Devolve um texto ou `null` (rótulo omitido) por coluna.
@@ -21,7 +21,9 @@ export function fitAxisLabels(items, slot, fontSize) {
   const widest = Math.max(...short.map((t) => textWidth(t, fontSize)));
   const k = Math.max(2, Math.ceil(widest / slot));
   const shown = [];
-  items.forEach((item, index) => { if (item.keep && shown.every((s) => Math.abs(s - index) >= k)) shown.push(index); });
+  // Prioridade: `top` (a semana em curso: NUNCA cortada) > `keep` (a escolhida: perde o rótulo se não couber com a em curso) > o resto.
+  items.forEach((item, index) => { if (item.top) shown.push(index); });
+  items.forEach((item, index) => { if (item.keep && !item.top && shown.every((s) => Math.abs(s - index) >= k)) shown.push(index); });
   items.forEach((item, index) => { if (!item.keep && shown.every((s) => Math.abs(s - index) >= k) && index % k === 0) shown.push(index); });
   return short.map((t, index) => (shown.includes(index) ? t : null));
 }
