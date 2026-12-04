@@ -45,19 +45,23 @@ describe("vitrine no celular (opção A)", () => {
   it("escolher traz para a frente e fecha; Fechar, o véu e o Esc fecham", () => {
     const a = mount();
     fireEvent.click(cards()[1]);
+    act(() => { vi.advanceTimersByTime(300); });
     expect(a.onChoose).toHaveBeenCalledWith(principal.id);
     expect(a.onClose).toHaveBeenCalled();
     cleanup();
     const b = mount();
     fireEvent.click(screen.getByRole("button", { name: /Fechar/ }));
+    act(() => { vi.advanceTimersByTime(300); });
     expect(b.onClose).toHaveBeenCalledTimes(1);
     cleanup();
     const c = mount();
     fireEvent.click(document.querySelector("[data-testid=card-showcase] > div[aria-hidden]"));
+    act(() => { vi.advanceTimersByTime(300); });
     expect(c.onClose).toHaveBeenCalledTimes(1);
     cleanup();
     const d = mount();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
+    act(() => { vi.advanceTimersByTime(300); });
     expect(d.onClose).toHaveBeenCalledTimes(1);
   });
 
@@ -79,6 +83,7 @@ describe("vitrine no celular (opção A)", () => {
     act(() => { window.dispatchEvent(new Event("pointerup")); });
     act(() => { vi.advanceTimersByTime(400); });
     fireEvent.click(cards()[1]);
+    act(() => { vi.advanceTimersByTime(300); });
     expect(onChoose).toHaveBeenCalledWith(principal.id);
   });
 
@@ -87,11 +92,31 @@ describe("vitrine no celular (opção A)", () => {
     const legend = cards()[1].querySelector("span:last-child");
     expect(legend.closest("button")).toBe(cards()[1]);
     fireEvent.click(legend);
+    act(() => { vi.advanceTimersByTime(300); });
     expect(onChoose).toHaveBeenCalledTimes(1);
     expect(onChoose).toHaveBeenCalledWith(principal.id);
-    onChoose.mockClear(); onClose.mockClear();
+    cleanup();
+    const again = mount();
     fireEvent.click(screen.getByTestId("showcase-scroll"));
+    act(() => { vi.advanceTimersByTime(300); });
+    expect(again.onChoose).not.toHaveBeenCalled();
+    expect(again.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("desce de cima ao abrir e sobe ao fechar; a escolha só vale depois que a vitrine sobe", () => {
+    const { onClose, onChoose } = mount();
+    const panel = () => screen.getByRole("dialog");
+    expect(panel().style.transform).toBe("translateY(-100%)");
+    act(() => { vi.advanceTimersByTime(30); });
+    expect(panel().style.transform).toBe("translateY(0)");
+    expect(panel().style.transition).toContain("320ms");
+    fireEvent.click(cards()[1]);
+    expect(panel().style.transform).toBe("translateY(-100%)");
     expect(onChoose).not.toHaveBeenCalled();
+    fireEvent.click(cards()[2]);
+    act(() => { vi.advanceTimersByTime(300); });
+    expect(onChoose).toHaveBeenCalledTimes(1);
+    expect(onChoose).toHaveBeenCalledWith(principal.id);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
