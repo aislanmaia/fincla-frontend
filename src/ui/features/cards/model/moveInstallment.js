@@ -20,7 +20,7 @@ export function paidInvoiceEffects({ deltas, before, accountName = null, account
     // Cada fatura paga tem a sua conta (`paid_account_id`); null → conta do cartão. A linha do saldo nunca some.
     const name = accountNames?.[info.paidAccountId ?? cardAccountId] ?? accountName;
     lines.push(`O saldo da conta ${name ? `${name} ` : ""}muda ${fmtSignedCents(-delta, currency)}${info.paidDate ? ` desde ${ddmm(info.paidDate)}` : ""}.`);
-    if (info.reconciled) lines.push(`A fatura de ${monthName(month)} foi conferida com a do banco e deixa de bater.`);
+    if (info.reconciled) lines.push(`A fatura de ${monthName(month)} foi conciliada com a do banco e deixa de bater.`);
     out.push({ key, lines });
   }
   return out;

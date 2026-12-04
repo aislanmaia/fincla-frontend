@@ -171,7 +171,7 @@ describe("MoveInstallmentDialog: fatura paga (N36a)", () => {
     await pick("2026-11");
     expect(screen.getByText("A fatura de outubro (paga) passa a somar R$ 674,40.")).toBeInTheDocument();
     expect(screen.getByText(/O saldo da conta .*muda \+R\$ 489,90 desde 07\/11\./)).toBeInTheDocument();
-    expect(screen.getByText("A fatura de outubro foi conferida com a do banco e deixa de bater.")).toBeInTheDocument();
+    expect(screen.getByText("A fatura de outubro foi conciliada com a do banco e deixa de bater.")).toBeInTheDocument();
   });
 });
 

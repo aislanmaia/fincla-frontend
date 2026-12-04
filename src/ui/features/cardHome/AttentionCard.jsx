@@ -98,7 +98,7 @@ export function AttentionCard({ status, alerts, partial = false, isMobile = fals
       >
         <span style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", width: "100%", paddingBottom: isMobile ? SPACE[8] : 0, minHeight: isMobile ? TOUCH_TARGET - 14 : undefined }}>
           {title}
-          {view.seeAllLabel ? <span style={{ ...TYPE.link, color: hover ? T.blueDeep : T.blue, textDecoration: "none" }}>{view.seeAllLabel}</span> : null}
+          {view.seeAllLabel ? <span style={{ ...TYPE.link, color: hover ? T.blueDeep : T.blue, textDecoration: "none", whiteSpace: "nowrap", flex: "none" }}>{view.seeAllLabel}</span> : null}
         </span>
         {empty ? <span style={{ ...TYPE.rowText, color: T.inkLight }}>{ATTENTION_EMPTY}</span> : null}
         {view.shown.map((a, i) => <AlertLine key={a.id} alert={a} color={colorOf(a.cardId)} isMobile={isMobile} first={i === 0} />)}
