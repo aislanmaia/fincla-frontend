@@ -25,6 +25,16 @@ export function pickLastForm({ avail, nameW, fullW, shortW, sealW = 0, gap }) {
   return "bare";
 }
 
+/**
+ * Onde fica a linha "compra hoje → fatura de …" do cartão da FRENTE (Owner 04/12: nunca com reticências): "beside" = sob o nome, na coluna
+ * da esquerda (ao lado da etiqueta e do valor), se a frase INTEIRA cabe em `colW`; senão "below" = na sua própria linha abaixo da faixa,
+ * com a largura toda da arte. `colW` ainda não medida (`null`) = "beside" (a frase inteira, sem corte, como antes de medir).
+ */
+export function pickMetaPlacement({ colW, metaW }) {
+  if (colW == null || !(metaW > 0)) return "beside";
+  return metaW <= colW ? "beside" : "below";
+}
+
 /** Largura em px de `text` na fonte `font` (canvas); sem canvas (jsdom), estimativa conservadora por caractere. */
 let canvas = null;
 export function measureText(text, font) {

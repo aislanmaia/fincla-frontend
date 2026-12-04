@@ -137,7 +137,7 @@ export function WalletStack({ entries, frontId, today, isMobile = false, onPick,
               pointerEvents: slot.visible ? "auto" : "none", transition, outline: glow ? `3px solid ${entry.card.color ?? T.categoryNeutral}` : "none", outlineOffset: 3, boxShadow: glow ? ringGlow(entry.card.color) : "none",
             }}
           >
-            <WalletCardArt entry={entry} today={today} isMobile={isMobile} />
+            <WalletCardArt entry={entry} today={today} isMobile={isMobile} front={front} />
           </button>
         );
       })}
