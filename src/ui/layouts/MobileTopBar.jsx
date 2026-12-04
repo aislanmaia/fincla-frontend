@@ -55,8 +55,24 @@ function MenuButton({ actions, width = 220 }) {
  * - seleção: "Cancelar · N selecionados · Concluir".
  * Nunca tem "+" nem avatar (estão na barra de baixo).
  */
-/** Título com o quadradinho de cor: a 360 o "‹ Cartões" (~100 px de cada lado) não pode encostar nele, então o título cede com reticências. */
-const TITLE_WITH_SWATCH_MAX = "min(200px, calc(100vw - 248px))";
+const TITLE_STYLE = { ...G, fontSize: 17, fontWeight: 600, color: T.ink, whiteSpace: "nowrap" };
+
+/**
+ * Título do cartão no topo: o nome é a peça elástica (reticências) e o final ("••4821") nunca encolhe, então se algo corta é o nome e
+ * os ÚLTIMOS dígitos ficam. A mesma regra da carteira. `last4` ausente = título comum.
+ */
+function CardTopTitle({ title, last4, swatch }) {
+  const suffix = last4 ? ` ••${last4}` : null;
+  const name = suffix && title.endsWith(suffix) ? title.slice(0, -suffix.length) : title;
+  const tail = suffix && title.endsWith(suffix) ? suffix.trim() : null;
+  return (
+    <span style={{ display: "inline-flex", alignItems: "baseline", justifySelf: "center", minWidth: 0, maxWidth: "100%", gap: SPACE[4] }}>
+      {swatch ? <span data-testid="top-bar-swatch" aria-hidden="true" style={{ alignSelf: "center", width: SIZE.swatchMd, height: SIZE.swatchMd, marginRight: SPACE[4], borderRadius: SPACE[2], background: swatch, flex: "none" }} /> : null}
+      <b style={{ ...TITLE_STYLE, flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{name}</b>
+      {tail ? <b style={{ ...TITLE_STYLE, flex: "none" }}>{tail}</b> : null}
+    </span>
+  );
+}
 
 export function MobileTopBar({ config, scrollEl, menuActions = null, selection = null }) {
   const [scrolled, setScrolled] = useState(false);
@@ -73,7 +89,6 @@ export function MobileTopBar({ config, scrollEl, menuActions = null, selection =
   const stop = (fn) => (e) => { e.stopPropagation(); fn(); };
   const hasMenu = menuActions?.length > 0;
 
-  const innerTitle = <b style={{ ...G, fontSize: 17, fontWeight: 600, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: T.ink }}>{config.title}</b>;
   let row;
   if (selection) {
     row = (
@@ -91,12 +106,7 @@ export function MobileTopBar({ config, scrollEl, menuActions = null, selection =
           <ChevronLeft size={22} aria-hidden="true" />
           {config.back.label}
         </button>
-        {config.swatch ? (
-          <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[8], maxWidth: TITLE_WITH_SWATCH_MAX, minWidth: 0 }}>
-            <span data-testid="top-bar-swatch" aria-hidden="true" style={{ width: SIZE.swatchMd, height: SIZE.swatchMd, borderRadius: SPACE[2], background: config.swatch, flexShrink: 0 }} />
-            {innerTitle}
-          </span>
-        ) : innerTitle}
+        <CardTopTitle title={config.title} last4={config.titleLast4} swatch={config.swatch} />
         {hasMenu ? <MenuButton actions={menuActions} width={config.menuWidth ?? undefined} /> : <span />}
       </>
     );
@@ -121,7 +131,7 @@ export function MobileTopBar({ config, scrollEl, menuActions = null, selection =
       }}>
       <div data-testid="mobile-top-bar-safe" style={{ height: TOP_SAFE_AREA }} />
       <div data-testid="mobile-top-bar-row" onClick={scrollToTop}
-        style={{ height: TOP_BAR_ROW, display: "grid", gridTemplateColumns: "1fr auto 1fr", columnGap: SPACE[8], alignItems: "center", padding: `0 ${SAFE_RIGHT_PAD} 0 ${SAFE_LEFT_PAD}`, cursor: "default" }}>
+        style={{ height: TOP_BAR_ROW, display: "grid", gridTemplateColumns: config.kind === "inner" && !selection ? "auto minmax(0, 1fr) auto" : "1fr auto 1fr", columnGap: SPACE[8], alignItems: "center", padding: `0 ${SAFE_RIGHT_PAD} 0 ${SAFE_LEFT_PAD}`, cursor: "default" }}>
         {row}
       </div>
     </div>

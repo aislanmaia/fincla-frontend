@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { toInvoice } from "../../cards/model/invoiceStatus.js";
 import { WalletCardArt } from "../WalletCardArt.jsx";
@@ -56,6 +56,15 @@ describe("faixa superior da carteira (TI.27, TI.26)", () => {
       const c = strip({ card, focus: focusOf({ status: "open", is_overdue: true, days_overdue: 10, closing_date: "2026-11-16", due_date: "2026-11-23" }), open: null });
       return { c, name: c.querySelector("b"), last: c.querySelector('[data-testid="wallet-last"]') };
     };
+
+    it("sem largura medida não mede texto (nada de canvas no primeiro quadro) e mostra tudo inteiro", () => {
+      delete globalThis.ResizeObserver;
+      const spy = vi.spyOn(HTMLCanvasElement.prototype, "getContext");
+      const { last } = row(OVER, 100);
+      expect(last.textContent).toBe("••7710");
+      expect(spy).not.toHaveBeenCalled();
+      spy.mockRestore();
+    });
 
     it("nome e final inteiros quando há espaço; o selo fica", () => {
       const { c, name, last } = row(OVER, 400);

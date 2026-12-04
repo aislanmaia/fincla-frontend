@@ -158,9 +158,23 @@ describe("<MobileTopBar> registered pieces", () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
-  it("keeps a token gap (8 px) between the columns; the title with the colour square yields instead of touching \"‹ Cartões\" (measured in the browser: jsdom drops min()/calc())", () => {
-    render(<MobileTopBar config={{ kind: "inner", title: "Principal ••4821", swatch: "#7C3AED", back: { label: "Cartões", run: vi.fn() } }} scrollEl={scroller(100)} />);
-    expect(screen.getByTestId("mobile-top-bar-row").style.columnGap).toBe("8px");
-    expect(screen.getByTestId("top-bar-swatch")).toBeInTheDocument();
+  it("card title: the name is the elastic piece (ellipsis) and the final stays whole, so only the name is ever cut (BUG-18); token gap of 8 px between the columns", () => {
+    render(<MobileTopBar config={{ kind: "inner", title: "Principal ••4821", titleLast4: "4821", swatch: "#7C3AED", back: { label: "Cartões", run: vi.fn() } }} scrollEl={scroller(100)} />);
+    const row = screen.getByTestId("mobile-top-bar-row");
+    expect(row.style.columnGap).toBe("8px");
+    expect(row.style.gridTemplateColumns).toBe("auto minmax(0, 1fr) auto"); // the title gets ALL the room between "Cartões" and "⋯"
+    const name = screen.getByText("Principal");
+    const tail = screen.getByText("••4821");
+    expect(name.style.flex).toBe("0 1 auto");
+    expect(name.style.minWidth).toBe("0px");
+    expect(name.style.textOverflow).toBe("ellipsis");
+    expect(tail.style.flex).toBe("0 0 auto");
+    expect(tail.style.textOverflow).toBe("");
+    expect(screen.getByTestId("top-bar-swatch").style.flex).toBe("0 0 auto");
+  });
+
+  it("a title without a final stays one elastic piece", () => {
+    render(<MobileTopBar config={{ kind: "inner", title: "Fatura", back: { label: "Cartões", run: vi.fn() } }} scrollEl={scroller(100)} />);
+    expect(screen.getByText("Fatura").style.textOverflow).toBe("ellipsis");
   });
 });
