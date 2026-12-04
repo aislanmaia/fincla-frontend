@@ -9,6 +9,7 @@ import { ABSENT, fmtCents, monthName, toCents } from "../../cards/model/format.j
 import { useAccountsForPayment } from "../../cards/model/hooks/useAccountsForPayment.js";
 import { useFutureCommitments } from "../../cards/model/hooks/useFutureCommitments.js";
 import { useInvoiceHistory } from "../../cards/model/hooks/useInvoiceHistory.js";
+import { usePaidDates } from "../../cards/model/hooks/usePaidDates.js";
 import { followingDescription, invoiceKey, moveDestinations, movePreview, paidInvoiceEffects } from "../../cards/model/moveInstallment.js";
 import { ActionDialogShell } from "./PaidEffectDialog.jsx";
 
@@ -102,6 +103,7 @@ export function MoveInstallmentDialog({ card, rows = [], organizationId, isMobil
   // "Esta e as próximas" com duas parcelas da mesma compra: só a menor vai, a outra já anda junto (senão andaria duas vezes).
   const sending = useMemo(() => {
     if (scope !== "following") return movable;
+  const paidDates = usePaidDates({ organizationId, card, invoices: history.invoices, enabled });
     const lowest = new Map();
     for (const row of movable) {
       if (row.series_id == null) continue;
@@ -112,8 +114,8 @@ export function MoveInstallmentDialog({ card, rows = [], organizationId, isMobil
   }, [movable, scope]);
 
   const currency = card?.currency ?? null;
-  const groups = useMemo(() => moveDestinations({ candidates: moveCandidates({ card, history: history.invoices, byInvoice: commitments.byInvoice }) }).groups, [card, history.invoices, commitments.byInvoice]);
-  const before = useMemo(() => moveBefore({ history: history.invoices, byInvoice: commitments.byInvoice }), [history.invoices, commitments.byInvoice]);
+  const groups = useMemo(() => moveDestinations({ candidates: moveCandidates({ card, history: paidDates.invoices, byInvoice: commitments.byInvoice }) }).groups, [card, paidDates.invoices, commitments.byInvoice]);
+  const before = useMemo(() => moveBefore({ history: paidDates.invoices, byInvoice: commitments.byInvoice }), [paidDates.invoices, commitments.byInvoice]);
   const accountNames = useMemo(() => Object.fromEntries((accounts.options ?? []).filter((a) => a.name).map((a) => [a.id, a.name])), [accounts.options]);
   const targetInvoice = target ? fromKey(target) : null;
 

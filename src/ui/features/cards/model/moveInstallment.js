@@ -60,7 +60,7 @@ export function movePreview({ n, scope, origin, target, seriesInstallments, befo
 const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 const optionLabel = (c) => {
   const m = cap(monthName(c.month));
-  if (c.status === "paid") return `${m} · paga em ${ddmm(c.paidDate)}`;
+  if (c.status === "paid") return c.paidDate ? `${m} · paga em ${ddmm(c.paidDate)}` : `${m} · paga`;
   if (c.status === "overdue" || (c.status === "closed" && c.isOverdue)) return `${m} · vencida`;
   if (c.status === "closed") return `${m} · fechada`;
   return `${m} · vence ${ddmm(c.dueDate)}`;

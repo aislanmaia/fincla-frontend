@@ -10,6 +10,7 @@ import { requestKey, useKeyedResource } from "../../cards/model/hooks/requestKey
 import { useCardArchive } from "../../cards/model/hooks/useCardArchive.js";
 import { useAccountsForPayment } from "../../cards/model/hooks/useAccountsForPayment.js";
 import { useInvoiceHistory } from "../../cards/model/hooks/useInvoiceHistory.js";
+import { usePaidDates } from "../../cards/model/hooks/usePaidDates.js";
 import { useInvoicePayment } from "../../cards/model/hooks/useInvoicePayment.js";
 import { useDeleteTransactions } from "../../cards/model/hooks/useDeleteTransactions.js";
 import { useMoveInstallment } from "../../cards/model/hooks/useMoveInstallment.js";
@@ -70,6 +71,9 @@ function DeleteSurface({ card, transaction }) {
   const history = useInvoiceHistory({ organizationId, card, months: 24, today });
   const accounts = useAccountsForPayment({ organizationId, card, paidDate: null });
   const inventory = useSeriesInventory({ organizationId, card, transaction, enabled: true });
+  // Só as faturas que esta compra toca precisam da data de pagamento (o histórico não a traz).
+  const touched = useMemo(() => (inventory.status === "ready" ? (installmentOf(transaction) ? inventory.rows : [transaction]) : null)?.map((row) => row.invoice).filter((inv) => inv?.year != null && inv?.month != null).map(invoiceKey) ?? [], [inventory.status, inventory.rows, transaction]);
+  const paidDates = usePaidDates({ organizationId, card, invoices: history.invoices, only: touched });
   const [busy, setBusy] = useState(false);
   const started = useRef(false);
   const settled = (status) => status === "ready" || status === "error";
@@ -78,8 +82,8 @@ function DeleteSurface({ card, transaction }) {
   const effects = useMemo(() => {
     if (!ready || history.status !== "ready" || inventory.status !== "ready") return null;
     const keys = (history.rows ?? []).filter((r) => r.year != null && r.month != null).map((r) => invoiceKey(r)).sort();
-    return deleteEffects({ transaction, inventory: inventory.rows, history: history.invoices, window: keys[0] ?? null, accountNames, cardAccountId: card.account_id ?? null, currency: card.currency });
-  }, [ready, history.status, history.rows, history.invoices, inventory.status, inventory.rows, transaction, accountNames, card.account_id, card.currency]);
+    return deleteEffects({ transaction, inventory: inventory.rows, history: paidDates.invoices, window: keys[0] ?? null, accountNames, cardAccountId: card.account_id ?? null, currency: card.currency });
+  }, [ready, history.status, history.rows, paidDates.invoices, inventory.status, inventory.rows, transaction, accountNames, card.account_id, card.currency]);
 
   const run = useCallback(async () => {
     if (started.current) return;
