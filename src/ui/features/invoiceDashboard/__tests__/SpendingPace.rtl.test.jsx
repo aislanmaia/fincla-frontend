@@ -205,4 +205,27 @@ describe("SpendingPace: rótulos do eixo no tamanho do token em qualquer largura
     const overlapY = Math.abs(a.y - b.y) < Math.max(hOf(current), hOf(previous));
     expect(overlapX && overlapY).toBe(false);
   });
+
+  it.each([[318], [288]])("rótulos de valor com o ponto no meio do ciclo (dia 20 de 30), caixa de %i px: inteiros dentro do desenho, sem tocar um no outro nem no 'hoje'", (boxPx) => {
+    withWidth(boxPx);
+    const mid = pace({ current: [pt(1, "2026-10-31", 0), pt(10, "2026-11-09", 231.09), pt(20, "2026-11-19", 874.18)] });
+    const ui = render(<SpendingPace {...props} compact today="2026-11-19" pace={mid} />);
+    const current = ui.container.querySelector('[data-testid="pace-label-current"]');
+    const previous = ui.container.querySelector('[data-testid="pace-label-previous"]');
+    const hoje = ui.container.querySelector('[data-testid="pace-today"]');
+    const size = (el) => Number(el.style.fontSize.replace("px", ""));
+    const box = (el) => {
+      const w = el.textContent.length * 0.6 * size(el); // the component's own conservative estimate
+      const x = Number(el.getAttribute("x"));
+      const a = el.getAttribute("text-anchor");
+      const l = a === "end" ? x - w : a === "middle" ? x - w / 2 : x;
+      return { l, r: l + w, top: Number(el.getAttribute("y")) - size(el), bottom: Number(el.getAttribute("y")) };
+    };
+    const [a, b, h] = [current, previous, hoje].map(box);
+    for (const t of [a, b]) { expect(t.l).toBeGreaterThanOrEqual(2 - 0.01); expect(t.r).toBeLessThanOrEqual(706); }
+    const hit = (p, q) => p.l < q.r && q.l < p.r && p.top < q.bottom && q.top < p.bottom;
+    expect(hit(a, b)).toBe(false);
+    expect(hit(a, h)).toBe(false);
+    expect(hit(b, h)).toBe(false);
+  });
 });

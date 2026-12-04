@@ -114,6 +114,13 @@ export function SpendingPace({ pace: wirePace, today, closed = false, year, mont
   const prevX = lastPrev ? x(lastPrev.day) : 0;
   const curRight = !measured || lastX + 9 + textWidth(curText, valueUnits) <= W - 2;
   const prevRight = !measured || prevX + 9 + textWidth(prevText, prevUnits) <= W - 2;
+  // Fora da direita: acaba no ponto; se não cabe à esquerda, começa em 2 (nunca sai do desenho).
+  const placeAt = (px, text, units, right) => {
+    if (right) return { x: px + 9, anchor: "start" };
+    return px + 4 - textWidth(text, units) >= 2 ? { x: px + 4, anchor: "end" } : { x: 2, anchor: "start" };
+  };
+  const curPlace = placeAt(lastX, curText, valueUnits, curRight);
+  const prevPlace = placeAt(prevX, prevText, prevUnits, prevRight);
   const curCents = last ? toCents(last.cumulative) : 0;
   const prevCents = lastPrev ? toCents(lastPrev.cumulative) : 0;
   const curAbove = !lastPrev || curCents >= prevCents;
@@ -157,9 +164,9 @@ export function SpendingPace({ pace: wirePace, today, closed = false, year, mont
           <path d={steps(current)} fill="none" stroke={color ?? T.ink} strokeWidth="3" />
           {last ? (<>
             <circle cx={x(last.day)} cy={y(toCents(last.cumulative))} r="5" fill={color ?? T.ink} stroke={T.surface} strokeWidth="2" />
-            <text data-testid="pace-label-current" x={curRight ? x(last.day) + 9 : x(last.day) + 4} y={curRight ? y(curCents) + 4 / scale : curAbove ? y(curCents) - 9 / scale : Math.min(y(curCents) + valueUnits + 6 / scale, H - padBottom - 4 / scale)} textAnchor={curRight ? "start" : "end"} style={{ ...TYPE.chipValue, fontSize: `${valueUnits}px`, fill: T.ink }}>{curText}</text>
+            <text data-testid="pace-label-current" x={curPlace.x} y={curRight ? y(curCents) + 4 / scale : curAbove ? y(curCents) - 9 / scale : Math.min(y(curCents) + valueUnits + 6 / scale, H - padBottom - 4 / scale)} textAnchor={curPlace.anchor} style={{ ...TYPE.chipValue, fontSize: `${valueUnits}px`, fill: T.ink }}>{curText}</text>
           </>) : null}
-          {lastPrev ? <text data-testid="pace-label-previous" x={prevRight ? x(lastPrev.day) + 9 : x(lastPrev.day) + 4} y={prevRight ? y(prevCents) + 4 / scale : curAbove ? Math.min(y(prevCents) + prevUnits + 6 / scale, H - padBottom - 4 / scale) : y(prevCents) - 9 / scale} textAnchor={prevRight ? "start" : "end"} style={{ ...TYPE.note, fontSize: `${prevUnits}px`, fill: T.inkLight }}>{prevText}</text> : null}
+          {lastPrev ? <text data-testid="pace-label-previous" x={prevPlace.x} y={prevRight ? y(prevCents) + 4 / scale : curAbove ? Math.min(y(prevCents) + prevUnits + 6 / scale, H - padBottom - 4 / scale) : y(prevCents) - 9 / scale} textAnchor={prevPlace.anchor} style={{ ...TYPE.note, fontSize: `${prevUnits}px`, fill: T.inkLight }}>{prevText}</text> : null}
           <text data-testid="pace-start" x={PAD.left} y={baseline} style={{ ...axisType, fontSize: `${axisUnits}px`, fill: T.inkGhost }}>{ddmm(pace.cycle_start)}</text>
           {axis?.today ? <text data-testid="pace-today" x={x(summary.day)} y={baseline} textAnchor={axis.today.anchor} style={{ ...todayType, fontSize: `${todayUnits}px`, fill: T.ink }}>{axis.today.text}</text> : null}
           {axis?.end ? <text data-testid="pace-end" x={W - PAD.right} y={baseline} textAnchor="end" style={{ ...axisType, fontSize: `${axisUnits}px`, fill: T.inkGhost }}>{ddmm(pace.cycle_end)}</text> : null}
