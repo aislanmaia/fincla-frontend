@@ -134,3 +134,24 @@ describe("destinos do mover (D-7)", () => {
     expect(followingDescription({ lastInvoice: { year: 2027, month: 6 }, origin: nov, target: dez })).toBe("Esta e as seguintes andam juntas; a última passa para a de jul/27.");
   });
 });
+
+describe("N36a sinal do saldo: o que entra na fatura paga derruba o saldo, o que sai sobe", () => {
+  const PAID_NOV = { "2026-11": { cents: 134753, status: "paid", paidDate: "2026-11-14", paidAccountId: "c1" }, "2026-12": { cents: 182148, status: "open" } };
+  const names = { c1: "Conta corrente" };
+  it("Notebook 3/10 da aberta de dezembro para a paga de novembro: soma 1.837,43 e o saldo muda −R$ 489,90 desde 14/11", () => {
+    const p = movePreview({ n: 3, scope: "single", origin: dez, target: nov, seriesInstallments: [notebook(3, dez)], before: PAID_NOV, accountNames: names, currency: "BRL" });
+    expect(p.effects).toEqual([{ key: "2026-11", lines: ["A fatura de novembro (paga) passa a somar R$ 1.837,43.", "O saldo da conta Conta corrente muda −R$ 489,90 desde 14/11."] }]);
+  });
+  it("a mesma parcela voltando da paga de novembro para a aberta de dezembro: soma 857,63 e o saldo muda +R$ 489,90", () => {
+    const p = movePreview({ n: 3, scope: "single", origin: nov, target: dez, seriesInstallments: [notebook(3, nov)], before: PAID_NOV, accountNames: names, currency: "BRL" });
+    expect(p.effects).toEqual([{ key: "2026-11", lines: ["A fatura de novembro (paga) passa a somar R$ 857,63.", "O saldo da conta Conta corrente muda +R$ 489,90 desde 14/11."] }]);
+  });
+  it("entre duas pagas: uma linha de saldo por fatura, − na que recebe e + na que perde", () => {
+    const before = { "2026-10": { cents: 100000, status: "paid", paidDate: "2026-10-14", paidAccountId: "c1" }, "2026-11": PAID_NOV["2026-11"] };
+    const p = movePreview({ n: 3, scope: "single", origin: { year: 2026, month: 10 }, target: nov, seriesInstallments: [notebook(3, { year: 2026, month: 10 })], before, accountNames: names, currency: "BRL" });
+    expect(p.effects.map((e) => [e.key, e.lines[1]])).toEqual([
+      ["2026-10", "O saldo da conta Conta corrente muda +R$ 489,90 desde 14/10."],
+      ["2026-11", "O saldo da conta Conta corrente muda −R$ 489,90 desde 14/11."],
+    ]);
+  });
+});
