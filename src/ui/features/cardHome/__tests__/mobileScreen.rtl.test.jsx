@@ -196,7 +196,7 @@ describe("alvos de toque, nome longo e vitrine no celular", () => {
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), { timeout: 2000 });
   });
 
-  it("tocar num tile da folha fecha a folha e segue (Comprometido abre as parcelas do cartão)", async () => {
+  it("tocar num tile da folha segue para a tela (Comprometido abre as parcelas) e a folha fica no endereço, no passo anterior: o voltar a reabre", async () => {
     const seen = [];
     http = installHttp(massRoutes());
     mount({ navigate: (n) => seen.push(n.to) });
@@ -204,6 +204,6 @@ describe("alvos de toque, nome longo e vitrine no celular", () => {
     const sheet = await screen.findByRole("dialog");
     fireEvent.click(within(sheet).getByRole("button", { name: /Comprometido em parcelas/ }));
     await waitFor(() => expect(seen.length).toBe(1));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: "A pagar" })).toBeNull(), { timeout: 2000 });
+    expect(screen.queryByRole("dialog")).not.toBeNull();
   });
 });

@@ -265,7 +265,7 @@ describe("gaveta de avisos", () => {
     expect(within(drawer).getByRole("button", { name: /Loja · Fatura de novembro vencida/ })).toBeTruthy();
   });
 
-  it("aviso 'Ver fatura' navega para a fatura do cartão do aviso e fecha a gaveta", async () => {
+  it("aviso 'Ver fatura' navega para a fatura do cartão do aviso e a gaveta fica no endereço (o voltar a reabre)", async () => {
     http = installHttp(massRoutes());
     const navigate = vi.fn();
     mount({ urlCard: "p1", navigate });
@@ -274,7 +274,7 @@ describe("gaveta de avisos", () => {
     fireEvent.click(within(drawer).getByRole("button", { name: /Loja · Fatura de novembro vencida/ }));
     fireEvent.click(within(drawer).getByRole("button", { name: "Ver fatura" }));
     expect(navigate).toHaveBeenLastCalledWith(expect.objectContaining({ to: invoiceDashboardPath("p2", 2026, 11) }));
-    await waitFor(() => expect(screen.queryByRole("dialog", { name: /O que precisa da sua atenção/ })).toBeNull());
+    expect(screen.queryByRole("dialog", { name: /O que precisa da sua atenção/ })).not.toBeNull();
   });
 
   it("'Ver fatura' de um aviso abre a fatura DO AVISO (a de novembro), não a mais antiga do cartão", async () => {

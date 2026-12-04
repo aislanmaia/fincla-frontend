@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FC, FC_MODAL, NEW_VALUE, isRealYmd } from "./searchContract.js";
+import { FC, FC_MODAL, NEW_VALUE, PANEL, isRealYmd } from "./searchContract.js";
 
 /**
  * Converte string vazia / só espaços em `undefined` para não poluir o estado tipado.
@@ -154,6 +154,8 @@ export const finclaRootSearchSchema = z.object({
   [FC.LEDGER_WEEK]: fcWeekRangeSchema,
   [FC.LEDGER_ROW]: optionalTxIdParam(),
   [FC.LEDGER_KIND]: z.preprocess((value) => ["one_off", "installment", "recurring", "refund"].includes(value) ? value : undefined, z.enum(["one_off", "installment", "recurring", "refund"]).optional()),
+  [FC.PANEL]: fcStrictEnum(Object.values(PANEL)),
+  [FC.PANEL_CARD]: optionalUuidParam(),
   [FC.INVOICE_MODALITY]: z.preprocess((value) => value === "installment" || value === "refund" ? value : undefined, z.enum(["installment", "refund"]).optional()),
 });
 

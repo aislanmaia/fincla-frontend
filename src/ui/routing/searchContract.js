@@ -32,6 +32,9 @@ export const FC = {
   // `/cards?new=card`: abre o diálogo de novo cartão (convite do card de faturas da Visão Geral). Sem prefixo, como `view`.
   NEW_CARD: "new",
   INVOICE_MODALITY: "fc_invoice_modality",
+  // Janela aberta nas telas de Cartões (`?panel=limit`): o voltar do aparelho a restaura/fecha. Ver `useUrlPanel`.
+  PANEL: "panel",
+  PANEL_CARD: "panel_card", // `public_id` do cartão da janela quando não é o da frente (Editar limite aberto por um aviso)
   // Deep link para os Lançamentos do cartão (`/cards/:id/transactions`): fatura, categoria, busca e tipo.
   LEDGER_INVOICE: "fc_inv", // "YYYY-MM" — a fatura
   LEDGER_CATEGORY: "fc_lcat", // id da categoria no catálogo
@@ -43,6 +46,17 @@ export const FC = {
 
 /** Valores de `new` (sem prefixo `fc_`): o que o diálogo controlado pela URL deve abrir. `budget` leva `fc_category` (a categoria). */
 export const NEW_VALUE = { CARD: "card", BUDGET: "budget" };
+
+/**
+ * Valores de `panel` (inglês, curtos, estáveis). Tela inicial: create, edit, edit-limit, notes, export, settings, showcase, alerts (O que precisa da sua atenção), payable (folha "A pagar até…", celular).
+ * Detalhe do cartão: settings, edit, edit-limit, notes, export. Faturas: comparison, limit, pace, changes, categories, installments (folhas de tema),
+ * all-invoices, export-invoice. Qualquer outro valor é descartado pelo schema.
+ */
+export const PANEL = Object.freeze({
+  CREATE: "create", EDIT: "edit", EDIT_LIMIT: "edit-limit", NOTES: "notes", EXPORT: "export", SETTINGS: "settings", SHOWCASE: "showcase", ALERTS: "alerts", PAYABLE: "payable",
+  COMPARISON: "comparison", LIMIT: "limit", PACE: "pace", CHANGES: "changes", CATEGORIES: "categories", INSTALLMENTS: "installments",
+  ALL_INVOICES: "all-invoices", EXPORT_INVOICE: "export-invoice",
+});
 
 /** `true` só para `YYYY-MM-DD` que existe no calendário (rejeita 2026-02-31, 2026-13-01). */
 export function isRealYmd(value) {
@@ -121,6 +135,8 @@ export function mergeNavSearch(previous, _targetSegment, opts = {}) {
   delete next[FC.LEDGER_KIND];
   delete next[FC.LEDGER_WEEK];
   delete next[FC.LEDGER_ROW];
+  delete next[FC.PANEL];
+  delete next[FC.PANEL_CARD];
 
   // Uma categoria, ou várias (lista): vão juntas, separadas por vírgula.
   const cats = (Array.isArray(opts.filterCat) ? opts.filterCat : [opts.filterCat])

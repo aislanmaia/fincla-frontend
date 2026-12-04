@@ -28,6 +28,8 @@ import { useCardTransactions } from "../cards/model/hooks/useCardTransactions.js
 import { useFutureCommitments } from "../cards/model/hooks/useFutureCommitments.js";
 import { upcomingBars } from "../cards/model/upcomingChart.js";
 import { alertInvoice, withFacts } from "./alertFacts.js";
+import { PANEL } from "../../routing/searchContract.js";
+import { useUrlPanel } from "../../routing/useUrlPanel.js";
 import { AlertsPanel } from "./AlertsPanel.jsx";
 import { AttentionCard } from "./AttentionCard.jsx";
 import { CardShowcase } from "./CardShowcase.jsx";
@@ -98,12 +100,18 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
   const [frontId, setFrontId] = React.useState(null);
   const [detailId, setDetailId] = React.useState(null);
   const [moving, setMoving] = React.useState(false);
-  const [showcase, setShowcase] = React.useState(false);
   const [showcaseHeld, setShowcaseHeld] = React.useState(false); // a vitrine abriu com o dedo ainda embaixo (segurar/arrastar a carteira)
-  const [alertsOpen, setAlertsOpen] = React.useState(false);
-  const [sheetOpen, setSheetOpen] = React.useState(false);
-  const [cardDialog, setCardDialog] = React.useState(null); // { kind: "create" } | { kind: "edit", card, focusField } | { kind: "notes" | "export", card }
-  const [settingsSheet, setSettingsSheet] = React.useState(false); // celular: a folha "Ajustes do cartão" (AJ.01) do cartão em foco
+  // As janelas moram no endereço (`?panel=`): o voltar do aparelho fecha, e depois de ir a outra tela reabre (menus "⋯" e balões continuam em estado local).
+  const urlPanel = useUrlPanel();
+  const pv = urlPanel.value;
+  const showcase = pv === PANEL.SHOWCASE;
+  const alertsOpen = pv === PANEL.ALERTS;
+  const sheetOpen = pv === PANEL.PAYABLE;
+  const settingsSheet = pv === PANEL.SETTINGS;
+  const setShowcase = (on) => (on ? urlPanel.open(PANEL.SHOWCASE) : urlPanel.close());
+  const setAlertsOpen = (on) => (on ? urlPanel.open(PANEL.ALERTS) : urlPanel.close());
+  const setSheetOpen = (on) => (on ? urlPanel.open(PANEL.PAYABLE) : urlPanel.close());
+  const setSettingsSheet = (on) => (on ? urlPanel.open(PANEL.SETTINGS) : urlPanel.close());
   const [settingsMenu, setSettingsMenu] = React.useState(null); // computador: { card, anchorRef } (2ª página do menu, sem "‹")
 
   // A carteira nasce com o cartão da N40 na frente; se o cartão da frente sai (outra organização, arquivado), recomeça.
@@ -116,6 +124,19 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
 
   const entry = ordered.find((e) => e.card.id === detailId) ?? null;
   const card = entry?.card ?? null;
+  // O cartão da janela quando não é o da frente (Editar limite aberto por um aviso) vem no endereço (`?panel_card=`); sem ele, o da frente.
+  const panelCard = urlPanel.card ? ordered.find((e) => e.card.public_id === urlPanel.card)?.card ?? null : null;
+  const dialogTarget = urlPanel.card ? panelCard : card;
+  const cardDialog = pv === PANEL.CREATE ? { kind: "create" }
+    : (pv === PANEL.EDIT || pv === PANEL.EDIT_LIMIT) && dialogTarget ? { kind: "edit", card: dialogTarget, focusField: pv === PANEL.EDIT_LIMIT ? "limit" : null }
+    : pv === PANEL.NOTES && dialogTarget ? { kind: "notes", card: dialogTarget }
+    : pv === PANEL.EXPORT && dialogTarget ? { kind: "export", card: dialogTarget }
+    : null;
+  const setCardDialog = (next) => {
+    if (!next) { urlPanel.close(); return; }
+    const kind = next.kind === "create" ? PANEL.CREATE : next.kind === "edit" ? (next.focusField === "limit" ? PANEL.EDIT_LIMIT : PANEL.EDIT) : next.kind === "notes" ? PANEL.NOTES : PANEL.EXPORT;
+    urlPanel.open(kind, { card: next.card && next.card.id !== card?.id ? (next.card.public_id ?? undefined) : undefined });
+  };
 
   const focus = entry?.focus ?? null;
   const invoiceRes = useCardInvoice({ organizationId, card, year: focus?.year ?? null, month: focus?.month ?? null, includeMetrics: true, today, enabled: Boolean(card && focus) });
@@ -198,6 +219,23 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
       </div>
     );
 
+  // Escolher a partir de uma janela (vitrine, folha "A pagar"): fecha a janela do endereço e SÓ DEPOIS põe o cartão na frente (`?card=`), para o voltar não reabri-la nem trocar o cartão.
+  const pendingPick = React.useRef(null);
+  React.useEffect(() => {
+    if (pv == null && pendingPick.current != null) { const id = pendingPick.current; pendingPick.current = null; pickCard(id); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pv]);
+  const pickAndClose = (id) => {
+    if (pv == null) { pickCard(id); return; }
+    pendingPick.current = id;
+    urlPanel.close();
+  };
+  // Janela do endereço sem dado (nenhum cartão, Ajustes/folha "A pagar" no computador): abre a tela normal e limpa o endereço.
+  const panelGone = pv != null && cardsRes.status === "ready" && !loadingAll && (
+    (ordered.length === 0 && pv !== PANEL.CREATE && pv !== PANEL.ALERTS)
+    || (Boolean(urlPanel.card) && !ordered.some((e) => e.card.public_id === urlPanel.card))
+    || (band !== "mobile" && (pv === PANEL.SETTINGS || pv === PANEL.PAYABLE)));
+  React.useEffect(() => { if (panelGone) urlPanel.clear(); }, [panelGone]); // eslint-disable-line react-hooks/exhaustive-deps
   if (cardsRes.status === "error") {
     return <div ref={rootRef} data-testid="card-home-page" data-band={band} style={rootStyle}>{title}<SectionError message={CARDS_FAILED} onRetry={cardsRes.retry} /></div>;
   }
@@ -222,8 +260,8 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
   const payableCard = mobile ? <PayableSummaryLine state={payState} payable={payable} failedNames={failedNames} onOpen={() => setSheetOpen(true)} /> : <PayableSummaryCard state={payState} payable={payable} bars={bars} later={later} failedNames={failedNames} onPickCard={pickCard} onRetry={walletRes.retry} />;
   const tilesFor = (compact) => (
     <div style={compact ? { display: "grid", gridTemplateColumns: "1fr 1fr", gap: SPACE[10], minWidth: 0 } : { display: "grid", gridTemplateRows: "1fr 1fr", gap: SPACE[14], minWidth: 0 }}>
-      <HubTile compact={compact} label="Próximo vencimento" state={loadingAll ? "loading" : anyFailed ? "error" : next?.status === "none" ? "empty" : "ready"} emptyText={NEXT_DUE_EMPTY} errorMessage="—" value={next?.status === "ok" ? `${next.date} · ${next.cardName}` : null} sub={next?.status === "ok" ? [fmtCents(next.amountCents, next.amount.currency), next.others > 0 ? `+${next.others === 1 ? "1 cartão" : `${next.others} cartões`} no mesmo dia` : null].filter(Boolean).join(" · ") : null} onPress={() => { if (next?.status === "ok") { setSheetOpen(false); pickCard(next.cardId); } }} onRetry={walletRes.retry} />
-      <HubTile compact={compact} label="Comprometido em parcelas" state={loadingAll ? "loading" : committed ? "ready" : "empty"} emptyText={COMMITTED_EMPTY} value={committed?.totalText} sub={committed?.until ? `até ${shortMonthYear(committed.until)} · ver parcelas` : "ver parcelas"} onPress={() => { if (card) { setSheetOpen(false); openCommitments(card); } }} />
+      <HubTile compact={compact} label="Próximo vencimento" state={loadingAll ? "loading" : anyFailed ? "error" : next?.status === "none" ? "empty" : "ready"} emptyText={NEXT_DUE_EMPTY} errorMessage="—" value={next?.status === "ok" ? `${next.date} · ${next.cardName}` : null} sub={next?.status === "ok" ? [fmtCents(next.amountCents, next.amount.currency), next.others > 0 ? `+${next.others === 1 ? "1 cartão" : `${next.others} cartões`} no mesmo dia` : null].filter(Boolean).join(" · ") : null} onPress={() => { if (next?.status === "ok") pickAndClose(next.cardId); }} onRetry={walletRes.retry} />
+      <HubTile compact={compact} label="Comprometido em parcelas" state={loadingAll ? "loading" : committed ? "ready" : "empty"} emptyText={COMMITTED_EMPTY} value={committed?.totalText} sub={committed?.until ? `até ${shortMonthYear(committed.until)} · ver parcelas` : "ver parcelas"} onPress={() => { if (card) openCommitments(card); }} />
     </div>
   );
   const attentionNode = <AttentionCard status={alertsRes.status === "ready" ? "ready" : alertsRes.status === "error" ? "error" : "loading"} alerts={alertsRes.alerts} partial={alertsRes.partial} isMobile={band === "mobile"} colorOf={colorOf} onOpen={() => setAlertsOpen(true)} onRetry={alertsRes.retry} />;
@@ -293,27 +331,27 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
     const c = active.find((x) => x.id === alert.cardId);
     const e = ordered.find((x) => x.card.id === alert.cardId);
     if (!c || !e) return;
-    if (label === "Editar limite" || label === "Informar limite") { setAlertsOpen(false); openEdit(c, "limit"); return; }
+    if (label === "Editar limite" || label === "Informar limite") { openEdit(c, "limit"); return; }
     const inv = alertInvoice(alert, e);
     if (!inv) return;
-    if (label === "Marcar como paga") { setAlertsOpen(false); actions.openMarkPaid({ card: c, invoice: inv }); }
-    else if (label === "Ver fatura") { setAlertsOpen(false); openInvoice(c, inv); }
+    if (label === "Marcar como paga") { urlPanel.clear(); actions.openMarkPaid({ card: c, invoice: inv }); }
+    else if (label === "Ver fatura") openInvoice(c, inv);
   };
 
   return (
     <div ref={rootRef} data-testid="card-home-page" data-band={band} data-front={frontId ?? ""} style={rootStyle}>
       {title}
       {body}
-      {showcase ? <CardShowcase isMobile={mobile} frontId={frontId} entries={stable} today={today} guardRelease={showcaseHeld} onClose={() => setShowcase(false)} onChoose={(id) => window.setTimeout(() => pickCard(id), 170)} /> : null}
+      {showcase ? <CardShowcase isMobile={mobile} frontId={frontId} entries={stable} today={today} guardRelease={showcaseHeld} onClose={() => urlPanel.close()} onChoose={(id) => { pendingPick.current = id; }} /> : null}
       {cardDialogs}
       {mobile && settingsSheet && card ? (
-        <CardSettingsSheet card={card} isMobile onClose={() => setSettingsSheet(false)} {...settingsHandlers(card)} />
+        <CardSettingsSheet card={card} isMobile onClose={() => urlPanel.close()} {...settingsHandlers(card)} />
       ) : null}
       {!mobile && settingsMenu ? (
         <CardContextMenu sections={[]} tabLabel="Cartões" anchorRef={settingsMenu.anchorRef} page={2} from="home" card={settingsMenu.card} settings={settingsHandlers(settingsMenu.card)} onClose={() => setSettingsMenu(null)} />
       ) : null}
-      {sheetOpen && mobile && payState !== "loading" ? <PayableSummarySheet state={payState} payable={payable} bars={bars} later={later} failedNames={failedNames} onRetry={walletRes.retry} tiles={tilesFor(true)} onPickCard={(id) => { setSheetOpen(false); pickCard(id); }} onClose={() => setSheetOpen(false)} /> : null}
-      {alertsOpen ? <AlertsPanel alerts={withFacts(alertsRes.alerts, ordered, today)} month={Number(today.slice(5, 7))} isMobile={band === "mobile"} colorOf={colorOf} onAction={alertAction} onClose={() => setAlertsOpen(false)} /> : null}
+      {sheetOpen && mobile && payState !== "loading" ? <PayableSummarySheet state={payState} payable={payable} bars={bars} later={later} failedNames={failedNames} onRetry={walletRes.retry} tiles={tilesFor(true)} onPickCard={pickAndClose} onClose={() => urlPanel.close()} /> : null}
+      {alertsOpen ? <AlertsPanel alerts={withFacts(alertsRes.alerts, ordered, today)} month={Number(today.slice(5, 7))} isMobile={band === "mobile"} colorOf={colorOf} onAction={alertAction} onClose={() => urlPanel.close()} /> : null}
     </div>
   );
 }

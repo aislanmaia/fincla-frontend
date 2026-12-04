@@ -169,3 +169,14 @@ describe("finclaRootSearchSchema: atalhos do Extrato do cartão (FE-F07)", () =>
     for (const bad of ["abc", "1; drop", "-3", ""]) expect(parseFinclaRootSearch({ fc_row: bad }).fc_row, bad).toBeUndefined();
   });
 });
+
+describe("panel (janela aberta nas telas de Cartões)", () => {
+  it.each(["showcase", "limit", "edit-limit", "settings", "all-invoices", "export-invoice", "alerts", "payable"])("aceita %s", (value) => {
+    expect(parseFinclaRootSearch({ panel: value }).panel).toBe(value);
+  });
+  it("valor desconhecido, caixa diferente ou vazio vira undefined sem derrubar o resto", () => {
+    expect(parseFinclaRootSearch({ panel: "banana", card: undefined }).panel).toBeUndefined();
+    expect(parseFinclaRootSearch({ panel: "Limit" }).panel).toBeUndefined();
+    expect(parseFinclaRootSearch({ panel: "" }).panel).toBeUndefined();
+  });
+});

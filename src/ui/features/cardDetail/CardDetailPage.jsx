@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 
 import { cancelScheduledCycleChange, updateCreditCard } from "../../../api/creditCards";
@@ -30,6 +30,7 @@ import { isNoScheduledCycleChange } from "../../data/creditCardsAdapter.js";
 import { InvoicesTab } from "./InvoicesTab.jsx";
 import { CardBreadcrumb } from "./CardBreadcrumb.jsx";
 import { CardDetailHeader } from "./CardDetailHeader.jsx";
+import { useUrlPanel } from "../../routing/useUrlPanel.js";
 import { CardTabs } from "./CardTabs.jsx";
 import { CardSettingsSheet, MENU_WIDTH } from "../cards/ui/CardSettingsSheet.jsx";
 import { useMobileMenu, useMobileTop } from "../../layouts/mobileChrome.js";
@@ -59,12 +60,24 @@ function MobileCardChrome({ card, tab, menu, onBack, onOpenSettings }) {
   return null;
 }
 
+const DIALOG_BY_PANEL = { settings: "settings", edit: "edit", "edit-limit": "limit", notes: "notes", export: "export" };
+const PANEL_BY_DIALOG = { settings: "settings", edit: "edit", limit: "edit-limit", notes: "notes", export: "export" };
+const SHEET_PANELS = new Set(["comparison", "limit", "pace", "changes", "categories", "installments"]);
+
 function FrameBody(props) {
   const { cardPublicId, tab, year, month, navigate, search, isMobile = false, organizationId, onNewItem, onNewCardRefund, onReconcileInvoice, today, cards, history, registerReload, onTabReload } = props;
   const actions = useCardActions();
   const cardArchive = actions.cardArchive;
   const menuHost = useCardTabMenuHost();
-  const [dialog, setDialog] = useState(null);
+  // A janela aberta mora no endereço (`?panel=`): o voltar fecha, e depois de ir a outra tela reabre.
+  const urlPanel = useUrlPanel();
+  const dialog = DIALOG_BY_PANEL[urlPanel.value] ?? null;
+  const fromSheet = SHEET_PANELS.has(urlPanel.value); // a folha de tema da Faturas aberta: o diálogo vem por cima (voltar reabre a folha)
+  const setDialog = useCallback((id) => {
+    if (id == null) { urlPanel.close(); return; }
+    // Troca de página dentro do fluxo (Ajustes → Editar) usa replace; de uma folha de tema para um diálogo, passo novo.
+    urlPanel.open(PANEL_BY_DIALOG[id], fromSheet ? { replace: false } : undefined);
+  }, [urlPanel.open, urlPanel.close, fromSheet]);
   const [tabSelecting, setTabSelecting] = useState(false); // EC.17: a aba em modo seleção esconde o segmentado
   const card = (cards.cards ?? []).find((c) => c.public_id === cardPublicId) ?? null;
   const archived = Boolean(card?.archived_at);
@@ -89,7 +102,11 @@ function FrameBody(props) {
     onExport: () => setDialog("export"),
     onArchive: () => actions.openArchiveCard({ card }),
     onUnarchive: () => cardArchive.unarchive(card),
-  }), [archived, actions, card, cardArchive]);
+  }), [archived, actions, card, cardArchive, setDialog]);
+
+  // Janela do endereço sem dado (cartão que não existe mais) ou sem lugar nesta tela (Ajustes no computador): abre a tela normal e limpa o endereço.
+  const dialogGone = dialog != null && ((cards.status === "ready" && !card) || (dialog === "settings" && !isMobile));
+  useEffect(() => { if (dialogGone) urlPanel.clear(); }, [dialogGone, urlPanel.clear]);
 
   if (cards.status === "idle" || cards.status === "loading") {
     return (
