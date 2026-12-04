@@ -166,11 +166,13 @@ export function InvoicesTab({
   // ---- Linha das faturas
   const strip = useMemo(() => stripTiles({ invoices: history.invoices, byInvoice: future.status === "ready" ? future.byInvoice : null, today, selected, card }), [history.invoices, future.status, future.byInvoice, today, selected, card]);
   const open = history.invoices.find((i) => i.status === "open") ?? null;
-  const overdue = history.invoices.filter((i) => i.status === "closed" && i.isOverdue).map((i) => i.totalCents);
+  const overdueInvoices = history.invoices.filter((i) => i.status === "closed" && i.isOverdue);
+  const overdue = overdueInvoices.map((i) => i.totalCents);
+  const overdueMonths = overdueInvoices.map((i) => i.month);
   const oldestClosed = [...history.invoices].filter((i) => i.status === "closed").sort(compareInvoice)[0] ?? null;
   const futureCents = future.status === "ready" ? futureInstallmentsCents({ remainingBalance: future.remainingBalance, byInvoice: future.byInvoice }) : null;
   const openIsSelected = Boolean(open) && open.year === year && open.month === month;
-  const limit = useMemo(() => limitMetric({ card, openCents: open?.totalCents ?? null, overdueCents: overdue, futureCents, openIsSelected, oldestClosed: oldestClosed ? { year: oldestClosed.year, month: oldestClosed.month } : null }), [card, open, overdue.join(","), futureCents, openIsSelected, oldestClosed]);
+  const limit = useMemo(() => limitMetric({ card, openCents: open?.totalCents ?? null, overdueCents: overdue, futureCents, openIsSelected, oldestClosed: oldestClosed ? { year: oldestClosed.year, month: oldestClosed.month } : null, openMonth: open?.month ?? null, overdueMonths }), [card, open, overdue.join(","), overdueMonths.join(","), futureCents, openIsSelected, oldestClosed]);
 
   // ---- "⋯" (MN.01): o menu da aba é o desta fatura
   const menuInvoice = invoice ?? (real ? toInvoice({ year, month, status: real.status }, currency, { today }) : toInvoice({ year, month, status: "open" }, currency, { today }));
