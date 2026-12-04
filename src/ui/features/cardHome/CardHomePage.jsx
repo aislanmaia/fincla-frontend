@@ -104,7 +104,6 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
   // As janelas moram no endereço (`?panel=`): o voltar do aparelho fecha, e depois de ir a outra tela reabre (menus "⋯" e balões continuam em estado local).
   const urlPanel = useUrlPanel();
   const pv = urlPanel.value;
-  const [dialogCard, setDialogCard] = React.useState(null); // o cartão de Editar/Anotações/Exportar quando não é o da frente (vindo de um aviso); sem ele, o da frente
   const showcase = pv === PANEL.SHOWCASE;
   const alertsOpen = pv === PANEL.ALERTS;
   const sheetOpen = pv === PANEL.PAYABLE;
@@ -125,7 +124,9 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
 
   const entry = ordered.find((e) => e.card.id === detailId) ?? null;
   const card = entry?.card ?? null;
-  const dialogTarget = dialogCard ?? card;
+  // O cartão da janela quando não é o da frente (Editar limite aberto por um aviso) vem no endereço (`?panel_card=`); sem ele, o da frente.
+  const panelCard = urlPanel.card ? ordered.find((e) => e.card.public_id === urlPanel.card)?.card ?? null : null;
+  const dialogTarget = urlPanel.card ? panelCard : card;
   const cardDialog = pv === PANEL.CREATE ? { kind: "create" }
     : (pv === PANEL.EDIT || pv === PANEL.EDIT_LIMIT) && dialogTarget ? { kind: "edit", card: dialogTarget, focusField: pv === PANEL.EDIT_LIMIT ? "limit" : null }
     : pv === PANEL.NOTES && dialogTarget ? { kind: "notes", card: dialogTarget }
@@ -133,8 +134,8 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
     : null;
   const setCardDialog = (next) => {
     if (!next) { urlPanel.close(); return; }
-    setDialogCard(next.card ?? null);
-    urlPanel.open(next.kind === "create" ? PANEL.CREATE : next.kind === "edit" ? (next.focusField === "limit" ? PANEL.EDIT_LIMIT : PANEL.EDIT) : next.kind === "notes" ? PANEL.NOTES : PANEL.EXPORT);
+    const kind = next.kind === "create" ? PANEL.CREATE : next.kind === "edit" ? (next.focusField === "limit" ? PANEL.EDIT_LIMIT : PANEL.EDIT) : next.kind === "notes" ? PANEL.NOTES : PANEL.EXPORT;
+    urlPanel.open(kind, { card: next.card && next.card.id !== card?.id ? (next.card.public_id ?? undefined) : undefined });
   };
 
   const focus = entry?.focus ?? null;
@@ -232,6 +233,7 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
   // Janela do endereço sem dado (nenhum cartão, Ajustes/folha "A pagar" no computador): abre a tela normal e limpa o endereço.
   const panelGone = pv != null && cardsRes.status === "ready" && !loadingAll && (
     (ordered.length === 0 && pv !== PANEL.CREATE && pv !== PANEL.ALERTS)
+    || (Boolean(urlPanel.card) && !ordered.some((e) => e.card.public_id === urlPanel.card))
     || (band !== "mobile" && (pv === PANEL.SETTINGS || pv === PANEL.PAYABLE)));
   React.useEffect(() => { if (panelGone) urlPanel.clear(); }, [panelGone]); // eslint-disable-line react-hooks/exhaustive-deps
   if (cardsRes.status === "error") {

@@ -34,6 +34,7 @@ export const FC = {
   INVOICE_MODALITY: "fc_invoice_modality",
   // Janela aberta nas telas de Cartões (`?panel=limit`): o voltar do aparelho a restaura/fecha. Ver `useUrlPanel`.
   PANEL: "panel",
+  PANEL_CARD: "panel_card", // `public_id` do cartão da janela quando não é o da frente (Editar limite aberto por um aviso)
   // Deep link para os Lançamentos do cartão (`/cards/:id/transactions`): fatura, categoria, busca e tipo.
   LEDGER_INVOICE: "fc_inv", // "YYYY-MM" — a fatura
   LEDGER_CATEGORY: "fc_lcat", // id da categoria no catálogo
@@ -135,6 +136,7 @@ export function mergeNavSearch(previous, _targetSegment, opts = {}) {
   delete next[FC.LEDGER_WEEK];
   delete next[FC.LEDGER_ROW];
   delete next[FC.PANEL];
+  delete next[FC.PANEL_CARD];
 
   // Uma categoria, ou várias (lista): vão juntas, separadas por vírgula.
   const cats = (Array.isArray(opts.filterCat) ? opts.filterCat : [opts.filterCat])
