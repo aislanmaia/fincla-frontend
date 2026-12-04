@@ -1,0 +1,41 @@
+/**
+ * Linha do nome da carteira (TI.23–TI.25), por REGRA: o nome é a única peça elástica; o final (••NNNN) e o selo nunca encolhem.
+ * O final tem duas formas, sempre com os ÚLTIMOS dígitos ("••7710" e "••10"); a escolha vem de medidas, nunca de corte por overflow.
+ */
+
+/** As duas formas do final: inteira e curta (últimos 2 dígitos). `last4` vazio = sem final. */
+export function lastForms(last4) {
+  const digits = String(last4 ?? "").replace(/\D/g, "");
+  if (!digits) return { full: "", short: "" };
+  return { full: `••${digits}`, short: `••${digits.slice(-2)}` };
+}
+
+/**
+ * Qual forma da linha cabe em `avail` px: a PRIMEIRA desta ordem de preferência (sem caso especial por tamanho de nome):
+ * 1. "full": nome inteiro + "••7710";  2. "short": nome inteiro + "••10";  3. "none": nome inteiro, sem final;
+ * 4. "short-ellipsis": nome com reticências + "••10";  5. "bare": nome com reticências, sem final (última segurança).
+ * `gap` = espaço fixo entre as peças. Larguras em px; `sealW` 0 = sem selo.
+ */
+export function pickLastForm({ avail, nameW, fullW, shortW, sealW = 0, gap }) {
+  const seal = sealW > 0 ? gap + sealW : 0;
+  if (nameW + gap + fullW + seal <= avail) return "full";
+  if (nameW + gap + shortW + seal <= avail) return "short";
+  if (nameW + seal <= avail) return "none";
+  if (gap + shortW + seal <= avail) return "short-ellipsis";
+  return "bare";
+}
+
+/** Largura em px de `text` na fonte `font` (canvas); sem canvas (jsdom), estimativa conservadora por caractere. */
+let canvas = null;
+export function measureText(text, font) {
+  const t = String(text ?? "");
+  try {
+    if (typeof document !== "undefined") {
+      canvas = canvas ?? document.createElement("canvas");
+      const ctx = canvas.getContext?.("2d");
+      if (ctx) { ctx.font = font; const w = ctx.measureText(t).width; if (w > 0) return Math.ceil(w); }
+    }
+  } catch { /* cai na estimativa */ }
+  const size = Number(/(\d+(?:\.\d+)?)px/.exec(font)?.[1] ?? 14);
+  return Math.ceil(t.length * size * 0.62);
+}

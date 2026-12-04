@@ -55,6 +55,9 @@ function MenuButton({ actions, width = 220 }) {
  * - seleção: "Cancelar · N selecionados · Concluir".
  * Nunca tem "+" nem avatar (estão na barra de baixo).
  */
+/** Título com o quadradinho de cor: a 360 o "‹ Cartões" (~100 px de cada lado) não pode encostar nele, então o título cede com reticências. */
+const TITLE_WITH_SWATCH_MAX = "min(200px, calc(100vw - 248px))";
+
 export function MobileTopBar({ config, scrollEl, menuActions = null, selection = null }) {
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -89,7 +92,7 @@ export function MobileTopBar({ config, scrollEl, menuActions = null, selection =
           {config.back.label}
         </button>
         {config.swatch ? (
-          <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[8], maxWidth: 200 }}>
+          <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[8], maxWidth: TITLE_WITH_SWATCH_MAX, minWidth: 0 }}>
             <span data-testid="top-bar-swatch" aria-hidden="true" style={{ width: SIZE.swatchMd, height: SIZE.swatchMd, borderRadius: SPACE[2], background: config.swatch, flexShrink: 0 }} />
             {innerTitle}
           </span>
@@ -118,7 +121,7 @@ export function MobileTopBar({ config, scrollEl, menuActions = null, selection =
       }}>
       <div data-testid="mobile-top-bar-safe" style={{ height: TOP_SAFE_AREA }} />
       <div data-testid="mobile-top-bar-row" onClick={scrollToTop}
-        style={{ height: TOP_BAR_ROW, display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", padding: `0 ${SAFE_RIGHT_PAD} 0 ${SAFE_LEFT_PAD}`, cursor: "default" }}>
+        style={{ height: TOP_BAR_ROW, display: "grid", gridTemplateColumns: "1fr auto 1fr", columnGap: SPACE[8], alignItems: "center", padding: `0 ${SAFE_RIGHT_PAD} 0 ${SAFE_LEFT_PAD}`, cursor: "default" }}>
         {row}
       </div>
     </div>

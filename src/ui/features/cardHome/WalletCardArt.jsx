@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useState } from "react";
 
 import { Badge } from "../../components/primitives.jsx";
 import { StatusPill } from "../../components/StatusPill.jsx";
@@ -8,25 +8,16 @@ import { brandName, purchaseTodayShort } from "../cards/model/cardLabels.js";
 import { ABSENT, fmtCents, monthName } from "../cards/model/format.js";
 import { invoiceSituation } from "../cards/model/invoiceStatus.js";
 import { limitLine, limitState } from "../cards/model/limit.js";
+import { useElementWidth } from "../cards/model/hooks/useElementWidth.js";
+import { lastForms, measureText, pickLastForm } from "./walletNameRow.js";
 
 /** TI.27: a etiqueta da faixa é a situação CURTA (a frase "Vencida há 10 dias" não cabe ao lado do nome e do valor). */
 const SHORT_STATUS = { paid: "Paga", overdue: "Vencida", closed: "Fechada", open: "Aberta", empty: "Sem compras" };
 
-/**
- * BUG-13: nome curto (até 8 caracteres) aparece inteiro: não encolhe; se a faixa estreita não comporta tudo, quem cede é o final (••1234), nunca o nome nem o selo.
- * Nome mais longo só cede (reticências) depois que o final chegou ao piso; sem espaço nem para o piso, é ele que cede.
- */
-const NAME_PRIORITY_CHARS = 8;
-// O final encolhe muito mais depressa que o nome: o espaço que falta sai dele (até o piso) antes de tocar o nome. (Soma de fatores < 1 faria o flex encolher só uma fração do que falta.)
-const LAST_SHRINK = 1000;
-const LAST_FLOOR_EM = 1.9; // tokens-ok: "••" + 2 dígitos (13/400 tabular) = piso visível do final com nome longo
-/** Final (••NNNN): nome curto tem prioridade e o final pode sumir (faixa estreita); com nome longo ele guarda o piso "••" + 2 dígitos (cortado limpo, sem reticências no meio dos pontos). */
-const lastFlex = (name) => (Array.from(name).length <= NAME_PRIORITY_CHARS
-  ? { flex: `0 ${LAST_SHRINK} auto`, minWidth: 0, textOverflow: "ellipsis" }
-  : { flex: `0 ${LAST_SHRINK} auto`, minWidth: `${LAST_FLOOR_EM}em`, textOverflow: "clip" });
-const nameFlex = (name) => (Array.from(name).length <= NAME_PRIORITY_CHARS
-  ? { flex: "0 0 auto" }
-  : { flex: "0 1 auto", minWidth: 0 });
+const fontOf = (t) => `${t.fontWeight} ${t.fontSize}px ${t.fontFamily}`;
+const SAFETY_PX = 3; // folga por medida: a fonte pode ainda não ter carregado quando o canvas mede
+/** Largura do selo "Conferir" (TI.25): texto 11/700 + ponto 6 + 4 + pad 8 dos dois lados. */
+const sealWidth = () => measureText("Conferir", fontOf(TYPE.verdict)) + 6 + SPACE[4] + 2 * SPACE[8] + SAFETY_PX;
 
 /** Tudo o que a arte de um cartão diz (TI.23–TI.32), já como texto: o mesmo para a carteira (TI.22) e para a grade da vitrine (TI.76). */
 export function walletCardView(entry, today) {
@@ -41,7 +32,8 @@ export function walletCardView(entry, today) {
   return {
     color: card.color ?? null,
     name: card.description || brandName(card.brand) || "Cartão",
-    last: card.last4 ? `••${card.last4}` : "",
+    last: lastForms(card.last4).full,
+    lastShort: lastForms(card.last4).short,
     conferir: limit.state === "conferir",
     meta: purchaseTodayShort(card, { invoice: open ? { year: open.year, month: open.month } : null, today }),
     status: situation.kind,
@@ -75,6 +67,40 @@ export function ConferirSeal() {
 }
 
 /**
+ * Nome, final e selo (TI.23–TI.25) numa linha só, por regra: o nome é a única peça elástica (reticências); o final e o selo nunca encolhem e
+ * ficam a 8 px um do outro. O final mostra sempre os ÚLTIMOS dígitos, inteiro ("••7710") se o nome cabe inteiro com ele, senão "••10"
+ * (e só some se o nome inteiro não cabe com ele; ordem de preferência em `pickLastForm`). A escolha vem da largura medida da linha; ainda não medida, mostra tudo inteiro.
+ */
+function WalletNameRow({ v }) {
+  const [ref, avail] = useElementWidth();
+  // As medidas dependem da fonte: quando ela carrega (ou `fonts.ready` resolve), a escolha é refeita.
+  const [, setFontsTick] = useState(0);
+  useEffect(() => {
+    const fonts = typeof document !== "undefined" ? document.fonts : null;
+    if (!fonts) return undefined;
+    let alive = true;
+    const redo = () => { if (alive) setFontsTick((n) => n + 1); };
+    fonts.ready?.then(redo);
+    fonts.addEventListener?.("loadingdone", redo);
+    return () => { alive = false; fonts.removeEventListener?.("loadingdone", redo); };
+  }, []);
+  const gap = SPACE[8];
+  const nameW = measureText(v.name, fontOf(WALLET_TYPE.name)) + SAFETY_PX;
+  const lastFont = fontOf(WALLET_TYPE.last);
+  const form = avail == null || !v.last ? "full" : pickLastForm({
+    avail, nameW, fullW: measureText(v.last, lastFont) + SAFETY_PX, shortW: measureText(v.lastShort, lastFont) + SAFETY_PX, sealW: v.conferir ? sealWidth() : 0, gap,
+  });
+  const last = form === "full" ? v.last : form === "short" || form === "short-ellipsis" ? v.lastShort : "";
+  return (
+    <span ref={ref} style={{ display: "flex", alignItems: "baseline", gap, minWidth: 0 }}>
+      <b style={{ ...WALLET_TYPE.name, flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.name}</b>
+      {last ? <span data-testid="wallet-last" style={{ ...WALLET_TYPE.last, color: ON_DARK.muted, flex: "none", whiteSpace: "nowrap" }}>{last}</span> : null}
+      {v.conferir ? <span style={{ flex: "none", display: "inline-flex" }}><ConferirSeal /></span> : null}
+    </span>
+  );
+}
+
+/**
  * Arte do cartão da carteira (TI.22–TI.32): 380×220 (celular 358×176), degradê 135° da cor do cartão, raio `RADIUS.walletCard`.
  * Faixa superior (52): nome, final, selo Conferir, meta; à direita a etiqueta de situação e o valor. Corpo: "Fatura de {mês}" e o
  * valor grande. Base: limite curto e bandeira. Quando o cartão está atrás, só a faixa superior aparece (o resto fica coberto pelo da frente).
@@ -87,12 +113,8 @@ export function WalletCardArt({ entry, today, isMobile = false }) {
     <span style={{ position: "absolute", inset: 0, overflow: "hidden", borderRadius: RADIUS.walletCard, background: cardArtGradient(v.color), boxShadow: T.pop, display: "block", ...white }}>
       <ArtCircles />
       <span style={{ position: "absolute", left: 20, right: 20, top: 0, height: isMobile ? WALLET.peekMobile : WALLET.peek, display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12] }}> {/* tokens-ok: faixa superior com lados 20 (TI.23) */}
-        <span style={{ display: "flex", flexDirection: "column", flex: "1 1 0", minWidth: 0 }}>
-          <span style={{ display: "flex", alignItems: "baseline", gap: SPACE[8], minWidth: 0 }}>
-            <b style={{ ...WALLET_TYPE.name, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", ...nameFlex(v.name) }}>{v.name}</b>
-            <span style={{ ...WALLET_TYPE.last, ...muted, overflow: "hidden", whiteSpace: "nowrap", ...lastFlex(v.name) }}>{v.last}</span>
-            {v.conferir ? <ConferirSeal /> : null}
-          </span>
+        <span style={{ display: "flex", flexDirection: "column", flex: "1 1 0", minWidth: 0, overflow: "hidden" }}>
+          <WalletNameRow v={v} />
           {v.meta ? <span style={{ ...WALLET_TYPE.meta, ...muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{v.meta}</span> : null}
         </span>
         <span style={{ display: "flex", alignItems: "center", gap: SPACE[8], flex: "none" }}>

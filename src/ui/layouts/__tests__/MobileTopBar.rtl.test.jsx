@@ -157,4 +157,10 @@ describe("<MobileTopBar> registered pieces", () => {
     fireEvent.click(screen.getByRole("button", { name: /Cartões/ }));
     expect(run).toHaveBeenCalledTimes(1);
   });
+
+  it("keeps a token gap (8 px) between the columns; the title with the colour square yields instead of touching \"‹ Cartões\" (measured in the browser: jsdom drops min()/calc())", () => {
+    render(<MobileTopBar config={{ kind: "inner", title: "Principal ••4821", swatch: "#7C3AED", back: { label: "Cartões", run: vi.fn() } }} scrollEl={scroller(100)} />);
+    expect(screen.getByTestId("mobile-top-bar-row").style.columnGap).toBe("8px");
+    expect(screen.getByTestId("top-bar-swatch")).toBeInTheDocument();
+  });
 });

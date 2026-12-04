@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { cleanup, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import { toInvoice } from "../../cards/model/invoiceStatus.js";
 import { WalletCardArt } from "../WalletCardArt.jsx";
@@ -43,24 +43,55 @@ describe("faixa superior da carteira (TI.27, TI.26)", () => {
     expect(name.style.textOverflow).toBe("ellipsis");
   });
 
-  it("BUG-13: nome curto (até 8 letras) não encolhe; nome longo cede com reticências depois do final; o selo fica", () => {
-    const c = strip({ card: { ...loja, used_limit: { amount: "1200.00", currency: "BRL" } }, focus: focusOf({ status: "open", is_overdue: true, days_overdue: 10, closing_date: "2026-11-16", due_date: "2026-11-23" }), open: null });
-    const name = c.querySelector("b");
-    expect(name.textContent).toBe("Loja");
-    expect(name.style.flex).toBe("0 0 auto"); // não encolhe: nome curto aparece inteiro
-    const last = name.nextElementSibling; // o final cede antes do nome (faixa estreita), com reticências; o selo não encolhe
-    expect(last.textContent).toBe("••7710");
-    expect(last.style.flex).toBe("0 1000 auto");
-    expect(last.style.textOverflow).toBe("ellipsis");
-    const long = strip({ card: { ...loja, description: "Cartão da empresa" }, focus: focusOf({ status: "open", closing_date: "2026-12-20", due_date: "2027-01-05" }), open: null });
-    expect(long.querySelector("b").textContent).toBe("Cartão da empresa");
-    expect(long.querySelector("b").style.flex).toBe("0 1 auto"); // cede depois do final (o final encolhe 1000 vezes mais depressa)
-    expect(long.querySelector("b").style.minWidth).toBe("0px"); // cede com reticências só depois do final no piso
-    const longLast = long.querySelector("b").nextElementSibling; // nome longo: o final guarda "••" + 2 dígitos, cortado limpo
-    expect(longLast.textContent).toBe("••7710");
-    expect(longLast.style.minWidth).toBe("1.9em");
-    expect(longLast.style.textOverflow).toBe("clip");
-    expect(c.textContent).toContain("Conferir");
+  describe("BUG-13/16/17: nome, final e selo por regra", () => {
+    let widthOfRow;
+    beforeEach(() => {
+      // jsdom has no ResizeObserver: a stub that reports the row width (the measure the component chooses the final by).
+      globalThis.ResizeObserver = class { constructor(cb) { this.cb = cb; } observe() { this.cb([{ contentRect: { width: widthOfRow } }]); } disconnect() {} };
+    });
+    afterEach(() => { delete globalThis.ResizeObserver; });
+    const OVER = { ...loja, used_limit: { amount: "1200.00", currency: "BRL" } };
+    const row = (card, width) => {
+      widthOfRow = width;
+      const c = strip({ card, focus: focusOf({ status: "open", is_overdue: true, days_overdue: 10, closing_date: "2026-11-16", due_date: "2026-11-23" }), open: null });
+      return { c, name: c.querySelector("b"), last: c.querySelector('[data-testid="wallet-last"]') };
+    };
+
+    it("nome e final inteiros quando há espaço; o selo fica", () => {
+      const { c, name, last } = row(OVER, 400);
+      expect(name.textContent).toBe("Loja");
+      expect(last.textContent).toBe("••7710");
+      expect(c.textContent).toContain("Conferir");
+    });
+
+    it("falta espaço: o final vira os ÚLTIMOS dígitos (••10, nunca ••77) e o nome é o único que encolhe", () => {
+      const { c, name, last } = row({ ...OVER, description: "Bradesco" }, 150);
+      expect(last.textContent).toBe("••10");
+      expect(name.style.flex).toBe("0 1 auto");
+      expect(name.style.minWidth).toBe("0px");
+      expect(name.style.textOverflow).toBe("ellipsis");
+      expect(last.style.flex).toBe("0 0 auto"); // o final nunca encolhe por flex
+      expect(last.nextElementSibling.style.flex).toBe("0 0 auto"); // nem o selo
+      expect(c.textContent).toContain("Conferir");
+    });
+
+    it("nem a forma curta cabe ao lado do selo: sem final, o selo continua", () => {
+      const { c, last } = row(OVER, 100);
+      expect(last).toBeNull();
+      expect(c.textContent).toContain("Conferir");
+    });
+
+    it("nome curto que só cabe inteiro sem o final: fica inteiro e sem final (forma 3), o selo continua", () => {
+      const { c, name, last } = row(OVER, 160);
+      expect(name.textContent).toBe("Loja");
+      expect(last).toBeNull();
+      expect(c.textContent).toContain("Conferir");
+    });
+
+    it("sem selo, o final inteiro cabe mais cedo", () => {
+      const { last } = row({ ...loja, description: "Bradesco" }, 150);
+      expect(last.textContent).toBe("••7710");
+    });
   });
 
   it("o valor da faixa nunca é cortado: não encolhe e não quebra", () => {
