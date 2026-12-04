@@ -150,11 +150,3 @@ describe("Entrar no cartão (N10)", () => {
   });
 });
 
-describe("Nenhum texto 'Conciliar'", () => {
-  it("a tela inteira usa 'Conferir'", async () => {
-    mount();
-    await panel();
-    await screen.findByTestId("evolution-block");
-    expect(document.body.textContent).not.toMatch(/Conciliar/i);
-  });
-});

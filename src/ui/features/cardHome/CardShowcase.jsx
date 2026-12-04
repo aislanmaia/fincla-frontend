@@ -15,6 +15,7 @@ const reducedMotion = () => typeof window !== "undefined" && typeof window.match
 const LEAVE_MS = MOTION.duration.d140;
 const ENTER_MS = MOTION.duration.d220;
 const WHEEL_LOCK_MS = MOTION.wheelMs;
+const RELEASE_GUARD_MS = 350; // o clique sintético chega logo depois de soltar o dedo; folga curta, longa demais seria um toque perdido
 const CAPTION_NAME = { ...TYPE.rowName, fontWeight: 700 }; // tokens-ok: nome em negrito na legenda (TI.77)
 const PAD = { top: 28, right: 72, bottom: 28, left: 28 }; // tokens-ok: pad da grade da vitrine (TI.75)
 
@@ -76,7 +77,7 @@ function GridCard({ entry, today, onChoose, style }) {
  * 220 ms; as duas fases terminam por TIMER (nunca por `animationend`) e reduzir movimento troca sem saída. Esc, "Fechar" e o véu fecham;
  * o foco fica preso e volta a quem abriu. Escolher um cartão chama `onChoose(id)` e fecha.
  */
-export function CardShowcase({ entries, today, onChoose, onClose, topOffset = 64 }) {
+export function CardShowcase({ entries, today, onChoose, onClose, topOffset = 64, guardRelease = false }) {
   const gridRef = React.useRef(null);
   const dialogRef = React.useRef(null);
   const area = useGridArea(gridRef);
@@ -91,6 +92,17 @@ export function CardShowcase({ entries, today, onChoose, onClose, topOffset = 64
   const info = showcasePage({ total: entries.length, perPage, page });
   const visible = entries.slice(info.start, info.end);
   const [opened, setOpened] = React.useState(reducedMotion());
+  // Aberta com o dedo ainda embaixo (segurar/arrastar a carteira): o toque que SOLTA o dedo vira um clique sobre o que a vitrine pôs sob ele
+  // e escolheria (ou fecharia) sem a pessoa ter tocado em nada. Até soltar (e um instante depois, o clique sintético) a vitrine não escolhe nem fecha por toque.
+  const [armed, setArmed] = React.useState(!guardRelease);
+  React.useEffect(() => {
+    if (armed) return undefined;
+    let timer = null;
+    const release = () => { window.clearTimeout(timer); timer = window.setTimeout(() => setArmed(true), RELEASE_GUARD_MS); };
+    const events = ["pointerup", "pointercancel", "touchend", "touchcancel", "mouseup"];
+    events.forEach((n) => window.addEventListener(n, release, { once: true, capture: true }));
+    return () => { events.forEach((n) => window.removeEventListener(n, release, { capture: true })); window.clearTimeout(timer); };
+  }, [armed]);
 
   useFocusTrap(dialogRef, true);
   React.useEffect(() => { dialogRef.current?.focus(); }, []);
@@ -138,7 +150,7 @@ export function CardShowcase({ entries, today, onChoose, onClose, topOffset = 64
 
   return createPortal(
     <div data-testid="card-showcase" style={{ position: "fixed", top: topOffset, left, right: 0, bottom: 0, zIndex: 60 }}>
-      <div aria-hidden="true" onClick={onClose} style={{ position: "absolute", inset: 0, background: T.scrimDeep, opacity: opened ? 1 : 0, transition: reducedMotion() ? "none" : `opacity ${MOTION.duration.d220}ms linear` }} />
+      <div aria-hidden="true" onClick={() => { if (armed) onClose(); }} style={{ position: "absolute", inset: 0, background: T.scrimDeep, opacity: opened ? 1 : 0, transition: reducedMotion() ? "none" : `opacity ${MOTION.duration.d220}ms linear` }} />
       <div
         ref={dialogRef}
         role="dialog"
@@ -165,7 +177,7 @@ export function CardShowcase({ entries, today, onChoose, onClose, topOffset = 64
           data-testid="showcase-grid"
           style={{ position: "absolute", left: 48, right: 48, top: 88, bottom: 24, boxSizing: "border-box", padding: `${PAD.top}px ${PAD.right}px ${PAD.bottom}px ${PAD.left}px`, display: "grid", gridTemplateColumns: `repeat(${cols}, minmax(0, 380px))`, justifyContent: "center", alignContent: "center", columnGap: SPACE[24], rowGap: SPACE[20] }}
         >
-          {visible.map((entry, i) => <GridCard key={entry.card.id} entry={entry} today={today} onChoose={(id) => { onChoose(id); onClose(); }} style={itemStyle(i)} />)}
+          {visible.map((entry, i) => <GridCard key={entry.card.id} entry={entry} today={today} onChoose={(id) => { if (!armed) return; onChoose(id); onClose(); }} style={itemStyle(i)} />)}
         </div>
         {info.page > 1 ? (
           <Btn variant="secondary" size="lg" onClick={() => go(-1)} style={{ position: "absolute", top: 92, left: "50%", transform: "translateX(-50%)", background: ON_DARK.btn, color: T.surface, borderColor: "transparent", borderRadius: RADIUS.pill }}>

@@ -32,15 +32,46 @@ describe("faixa superior da carteira (TI.27, TI.26)", () => {
     expect(pillOf(c).textContent).toBe(label);
   });
 
-  it("a meta 'compra hoje → fatura de …' não quebra linha e usa reticências; o nome também", () => {
-    const c = strip({ card: travel, focus: focusOf({ status: "open", closing_date: "2026-12-20", due_date: "2027-01-05" }), open: null });
+  it("a meta 'compra hoje → fatura de …' aparece só no cartão da frente, sem reticências e sem corte (Owner 04/12)", () => {
+    const entry = { card: travel, focus: focusOf({ status: "open", closing_date: "2026-12-20", due_date: "2027-01-05" }), open: null };
+    const { container } = render(<div><WalletCardArt entry={entry} today={TODAY} front /></div>);
     const meta = screen.getByText(/^compra hoje → fatura de /);
-    expect(meta.style.whiteSpace).toBe("nowrap");
-    expect(meta.style.overflow).toBe("hidden");
-    expect(meta.style.textOverflow).toBe("ellipsis");
-    const name = c.querySelector("b");
+    expect(meta.style.textOverflow).toBe("");
+    expect(meta.style.overflow).toBe("");
+    const name = container.querySelector("b");
     expect(name.style.whiteSpace).toBe("nowrap");
     expect(name.style.textOverflow).toBe("ellipsis");
+  });
+
+  it("nos cartões de trás da pilha a linha da meta não existe", () => {
+    const entry = { card: travel, focus: focusOf({ status: "open", closing_date: "2026-12-20", due_date: "2027-01-05" }), open: null };
+    render(<div><WalletCardArt entry={entry} today={TODAY} front={false} /></div>);
+    expect(screen.queryByText(/compra hoje/)).toBeNull();
+    expect(screen.queryByTestId("wallet-meta")).toBeNull();
+  });
+
+  describe("meta do cartão da frente: ao lado do nome se cabe inteira; senão na própria linha, nunca cortada", () => {
+    let colWidth;
+    beforeEach(() => { globalThis.ResizeObserver = class { constructor(cb) { this.cb = cb; } observe() { this.cb([{ contentRect: { width: colWidth } }]); } disconnect() {} }; });
+    afterEach(() => { delete globalThis.ResizeObserver; });
+    const place = (width) => {
+      colWidth = width;
+      const entry = { card: travel, focus: focusOf({ status: "open", closing_date: "2026-12-20", due_date: "2027-01-05" }), open: null };
+      render(<div><WalletCardArt entry={entry} today={TODAY} front /></div>);
+      return screen.getByTestId("wallet-meta");
+    };
+    it("coluna larga: 'beside', uma linha só", () => {
+      const m = place(400);
+      expect(m.dataset.place).toBe("beside");
+      expect(m.style.whiteSpace).toBe("nowrap");
+    });
+    it("coluna estreita: 'below', na própria linha abaixo da faixa, com o texto inteiro", () => {
+      const m = place(60);
+      expect(m.dataset.place).toBe("below");
+      expect(m.style.position).toBe("absolute");
+      expect(m.textContent).toMatch(/^compra hoje → fatura de /);
+      expect(m.style.textOverflow).toBe("");
+    });
   });
 
   describe("BUG-13/16/17: nome, final e selo por regra", () => {

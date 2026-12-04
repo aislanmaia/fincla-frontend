@@ -176,3 +176,45 @@ describe("vitrine 'Ver todos os cartões' (TI.72–TI.79, N41)", () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });
+
+describe("toque que atravessa a vitrine (Owner 04/12: escolheu 'Principal' e ficou no 'Loja')", () => {
+  const mountShowcase = (guardRelease) => {
+    const onClose = vi.fn(); const onChoose = vi.fn();
+    render(<CardShowcase entries={three} today="2026-11-27" guardRelease={guardRelease} onClose={onClose} onChoose={onChoose} />);
+    return { onClose, onChoose };
+  };
+  const tile = (name) => screen.getByRole("button", { name: new RegExp(`^${name}`) });
+
+  it("aberta por segurar/arrastar (dedo ainda embaixo): o clique que sai ao soltar não escolhe nem fecha", () => {
+    const { onClose, onChoose } = mountShowcase(true);
+    fireEvent.click(tile("Loja")); // o clique sintético do soltar, sobre o cartão que ficou sob o dedo
+    fireEvent.click(document.querySelector("[data-testid=card-showcase] > div[aria-hidden]"));
+    expect(onChoose).not.toHaveBeenCalled();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it("depois de soltar o dedo (e a folga do clique sintético) a vitrine volta a escolher normalmente", () => {
+    const { onClose, onChoose } = mountShowcase(true);
+    fireEvent.pointerUp(document.body);
+    fireEvent.click(tile("Principal")); // dentro da folga: ainda ignorado
+    expect(onChoose).not.toHaveBeenCalled();
+    advance(400);
+    fireEvent.click(tile("Principal"));
+    expect(onChoose).toHaveBeenCalledWith(principal.id);
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it("aberta por toque comum (menu, link): escolhe no primeiro toque, sem espera", () => {
+    const { onChoose } = mountShowcase(false);
+    fireEvent.click(tile("Travel"));
+    expect(onChoose).toHaveBeenCalledWith(travel.id);
+  });
+
+  it("carteira: segurar 450 ms avisa que o dedo ainda está embaixo ({ held: true })", () => {
+    const onOpenShowcase = vi.fn();
+    render(<Harness onOpenShowcase={onOpenShowcase} />);
+    fireEvent.pointerDown(screen.getByRole("group"), { clientY: 100 });
+    advance(MOTION.holdMs + 10);
+    expect(onOpenShowcase).toHaveBeenCalledWith({ held: true });
+  });
+});

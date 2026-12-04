@@ -52,7 +52,7 @@ describe("CardActionsHost: desenha a superfície aberta (FE-T01)", () => {
     ["abrir-painel", "Notebook Dell"],
     ["abrir-paga", "Marcar fatura de novembro como paga"],
     ["abrir-mover", "Mover Notebook Dell para outra fatura"],
-    ["abrir-conferir", "Conferir fatura"],
+    ["abrir-conferir", "Conciliar fatura"],
   ])("%s abre a janela '%s' e Esc fecha", async (button, name) => {
     mount();
     const user = userEvent.setup();

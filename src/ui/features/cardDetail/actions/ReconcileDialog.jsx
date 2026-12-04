@@ -10,7 +10,7 @@ const UPLOAD_LABEL = "Enviar o PDF ou a planilha da fatura do banco";
 const GROUPS = ["Só no banco", "Só no Fincla", "Valor diferente"];
 
 /**
- * Janela "Conferir fatura" (JN.21): o título não leva o mês (a rota só leva o cartão; quem diz a fatura é o PDF), o contexto é o
+ * Janela "Conciliar fatura" (JN.21): o título não leva o mês (a rota só leva o cartão; quem diz a fatura é o PDF), o contexto é o
  * cartão e o envio aceita escolher ou soltar UM arquivo (mais de um de uma vez não entrega nenhum). `onFile(file)` entrega o
  * arquivo ao fluxo de conciliação existente (`CardInvoiceReconciliationPage`), que lê, mostra os 3 grupos e escreve com Desfazer.
  * A janela em si não escreve.
@@ -20,7 +20,7 @@ export function ReconcileDialog({ card, isMobile = false, onFile, onClose }) {
   const [dragging, setDragging] = useState(false);
   const take = (files) => { if (files?.length === 1) onFile(files[0]); };
   return (
-    <ActionDialogShell title="Conferir fatura" isMobile={isMobile} onClose={onClose}>
+    <ActionDialogShell title="Conciliar fatura" isMobile={isMobile} onClose={onClose}>
       <div style={{ ...TYPE.rowText, color: T.inkMid }}>{cardTitle(card)}</div>
       <div data-testid="reconcile-dropzone" onClick={() => input.current?.click()}
         onDragOver={(event) => { event.preventDefault(); setDragging(true); }} onDragLeave={() => setDragging(false)}

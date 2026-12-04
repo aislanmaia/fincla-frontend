@@ -22,7 +22,7 @@ describe("last_reconciliation na fatura", () => {
     expect(inv.last_reconciliation).toMatchObject({ import_id: "0b6f3c1e-8a42-4d57-9e10-6a7b8c9d0e1f", concluded_at: "2026-11-26T14:03:11Z" });
     const state = reconciliationState(inv.last_reconciliation, "BRL");
     expect(state).toMatchObject({ kind: "diferenca", differenceCents: 1234, date: "26/11" });
-    expect(state.text).toBe("⚠ Diferença de R$ 12,34 com a fatura do banco · conferida em 26/11");
+    expect(state.text).toBe("⚠ Diferença de R$ 12,34 com a fatura do banco · conciliada em 26/11");
   });
   it("a fatura atual traz o mesmo campo", async () => {
     apiClient.get.mockResolvedValueOnce({ data: exemplo.invoice });
@@ -110,7 +110,7 @@ describe("reconciled e paid_account_id (BE-7)", () => {
     apiClient.get.mockResolvedValueOnce({ data: { monthly_data: [exemplo.history_item] } });
     expect((await getInvoiceHistory(7, "org-1", 6)).monthly_data[0]).toMatchObject({ reconciled: true, paid_account_id: null });
   });
-  it("sem os campos (resposta antiga): continuam undefined, nunca 'não conferida' nem 'sem conta'", async () => {
+  it("sem os campos (resposta antiga): continuam undefined, nunca 'não conciliada' nem 'sem conta'", async () => {
     const { reconciled, paid_account_id, ...old } = exemplo.invoice;
     apiClient.get.mockResolvedValueOnce({ data: old });
     const inv = await getCreditCardInvoice(7, 2026, 11, "org-1");

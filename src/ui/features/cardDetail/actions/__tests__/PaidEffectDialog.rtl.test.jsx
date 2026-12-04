@@ -30,7 +30,7 @@ describe("PaidEffectDialog: confirmar exclusão com fatura paga (JN.24, N36a)", 
     expect(lines).toEqual([
       "A fatura de outubro (paga) passa a somar R$ 674,40.",
       "O saldo da conta Itaú corrente muda +R$ 489,90 desde 07/11.",
-      "A fatura de outubro foi conferida com a do banco e deixa de bater.",
+      "A fatura de outubro foi conciliada com a do banco e deixa de bater.",
     ]);
     expect(screen.getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Excluir a compra" })).toHaveStyle({ background: T.redDeep, color: "#fff" });

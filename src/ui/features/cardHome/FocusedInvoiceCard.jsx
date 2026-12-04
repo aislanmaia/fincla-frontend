@@ -52,6 +52,26 @@ function ActionRow({ children }) {
 }
 
 /**
+ * Linha tocável da entrada na fatura (sem sublinhado; fundo leve no hover/pressionado como `ListRow`; "›" à direita; alvo de 44).
+ * `compact` (computador): só o nome, com "›" discreto. `disabled` (sem fatura em foco): a linha não é botão.
+ */
+function InvoiceEntry({ children, label, onPress, disabled = false, compact = false }) {
+  const [hover, setHover] = React.useState(false);
+  const base = { display: "flex", alignItems: "center", gap: SPACE[10], minWidth: 0, flex: 1, minHeight: TOUCH_TARGET, boxSizing: "border-box", border: "none", textAlign: "left", color: T.ink, textDecoration: "none", ...(compact ? { padding: 0, background: "transparent" } : { padding: `0 ${SPACE[4]}px`, margin: `0 -${SPACE[4]}px`, borderRadius: RADIUS.control }) };
+  if (disabled) return <div style={base}>{children}</div>;
+  return (
+    <button type="button" aria-label={label} onClick={onPress}
+      onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
+      onPointerDown={(e) => { e.currentTarget.style.opacity = "0.82"; }} onPointerUp={(e) => { e.currentTarget.style.opacity = "1"; }}
+      onPointerCancel={(e) => { e.currentTarget.style.opacity = "1"; }} onPointerLeave={(e) => { e.currentTarget.style.opacity = "1"; }}
+      style={{ ...base, background: hover && !compact ? T.surfaceHov : "transparent", cursor: "pointer", touchAction: "manipulation" }}>
+      {children}
+      <span aria-hidden="true" style={{ marginLeft: "auto", flex: "none", color: compact ? T.inkGhost : T.inkFaint, fontSize: compact ? 14 : 18, lineHeight: 1 }}>›</span>{/* tokens-ok: "›" da linha tocável (como o do AJ.01) */}
+    </button>
+  );
+}
+
+/**
  * Fatura do cartão em foco (TI.39–TI.55; TI.56/TI.57 no celular). `view` = `{ invoice, raw, lastReconciliation }` (de `useCardInvoice`
  * com métricas); `state`: `loading` (esqueleto de mesma altura, limite e ações escondidos), `error` ("Não foi possível carregar a fatura
  * deste cartão." + "Tentar de novo", T144), `ready`. `canReconcile` é o papel que pode conferir (D23). As chamadas de ação vêm do pai:
@@ -65,7 +85,7 @@ export function FocusedInvoiceCard({
   const name = cardTitle(card);
   const shell = { borderTop: `4px solid ${color}`, gap: isMobile ? SPACE[8] : SPACE[16], ...(isMobile ? { padding: "14px 16px" } : null) }; // tokens-ok: pad do celular `CARD_PAD.mobile` (TI.56)
   const settingsButton = (
-    <Btn variant="secondary" aria-label={`Ajustes do cartão ${card.description ?? name}`} aria-haspopup="menu" onClick={() => onSettings?.(card)} style={{ width: isMobile ? TOUCH_TARGET : CONTROL_H.md, height: isMobile ? TOUCH_TARGET : CONTROL_H.md, padding: 0, borderRadius: RADIUS.control }}>
+    <Btn variant="secondary" aria-label={`Ajustes do cartão ${card.description ?? name}`} aria-haspopup="menu" onClick={(e) => onSettings?.(card, e.currentTarget)} style={{ width: isMobile ? TOUCH_TARGET : CONTROL_H.md, height: isMobile ? TOUCH_TARGET : CONTROL_H.md, padding: 0, borderRadius: RADIUS.control }}>
       <MoreHorizontal size={18} aria-hidden="true" />
     </Btn>
   );
@@ -89,12 +109,19 @@ export function FocusedInvoiceCard({
   }
 
   const { invoice, raw, lastReconciliation } = view;
-  const header = (
+  const swatch = <span aria-hidden="true" style={{ width: SIZE.swatchLg, height: SIZE.swatchLg, borderRadius: RADIUS.swatch, background: color, flex: "none" }} />;
+  const headTitle = (txt) => <h2 style={{ ...(isMobile ? TYPE.cardTitleMobile : TYPE.drawerTitle), margin: 0, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{txt}</h2>;
+  // Celular: o cabeçalho inteiro é uma linha tocável (44) com "›" que abre a fatura em foco; o "⋯" mora no topo da tela.
+  // Computador: o nome do cartão abre a fatura (com "›" discreto) e o "⋯" abre "Ajustes do cartão".
+  const header = isMobile ? (
+    <InvoiceEntry label={`Abrir a fatura de ${invoice ? monthName(invoice.month) : name}`} disabled={!invoice} onPress={() => invoice && onViewInvoice?.(card, invoice)}>
+      {swatch}{headTitle(invoice ? `Fatura de ${monthName(invoice.month)}` : name)}
+    </InvoiceEntry>
+  ) : (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], minWidth: 0 }}>
-      <div style={{ display: "flex", alignItems: "center", gap: SPACE[10], minWidth: 0, flex: 1 }}>
-        <span aria-hidden="true" style={{ width: SIZE.swatchLg, height: SIZE.swatchLg, borderRadius: RADIUS.swatch, background: color, flex: "none" }} />
-        <h2 style={{ ...(isMobile ? TYPE.cardTitleMobile : TYPE.drawerTitle), margin: 0, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{isMobile ? (invoice ? `Fatura de ${monthName(invoice.month)}` : name) : name}</h2>
-      </div>
+      <InvoiceEntry label={`Abrir a fatura de ${name}`} disabled={!invoice} onPress={() => invoice && onViewInvoice?.(card, invoice)} compact>
+        {swatch}{headTitle(name)}
+      </InvoiceEntry>
       {settingsButton}
     </div>
   );
@@ -134,7 +161,7 @@ export function FocusedInvoiceCard({
   const notice = actions.notice ? (
     <div style={{ ...TYPE.support, display: "flex", alignItems: "flex-start", gap: SPACE[10], padding: `${SPACE[10]}px ${SPACE[12]}px`, background: T.blueLight, color: T.blueDeep, borderRadius: RADIUS.chip, lineHeight: 1.45 }}> {/* tokens-ok: aviso "A fatura fechou" lh 1.45 (TI.48a) */}
       <ArrowLeftRight size={isMobile ? 16 : 13} aria-hidden="true" style={NOTICE_ICON} />
-      <span><b style={NOTICE_LEAD}>A fatura fechou.</b> Confira com a fatura do banco antes de pagar.</span>
+      <span><b style={NOTICE_LEAD}>A fatura fechou.</b> Concilie com a fatura do banco antes de pagar.</span>
     </div>
   ) : null;
   const conferirButton = actions.conferir?.kind === "button" ? <Btn variant="secondary" size="lg" onClick={() => onReconcile?.(card, invoice)}>{actions.conferir.label}</Btn> : null;

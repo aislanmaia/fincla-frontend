@@ -16,11 +16,11 @@ const labels = (sections) => sections.flatMap((s) => s.items.map((i) => i.label)
 const menu = (sit, o = {}) => invoiceMenuItems({ invoice: INV[sit], today: TODAY, role: "owner", ...o });
 
 describe("MN.01 ⋯ da aba Faturas", () => {
-  it("fechada (prancha): Marcar como paga, Conferir…, Exportar fatura, Anotação; Faturas; Ajustes", () => {
+  it("fechada (prancha): Marcar como paga, Conciliar…, Exportar fatura, Anotação; Faturas; Ajustes", () => {
     const m = menu("fechada");
     expect(m.map((s) => s.title)).toEqual(["Fatura de novembro · fechada", "Faturas", null]);
     expect(labels(m)).toEqual([
-      "Marcar como paga", "Conferir com a fatura do banco", "Exportar fatura", "Anotação da fatura",
+      "Marcar como paga", "Conciliar com a fatura do banco", "Exportar fatura", "Anotação da fatura",
       "Lançar compra", "Lançar estorno", "Ver todas as faturas",
       "Ajustes do cartão",
     ]);
@@ -38,20 +38,20 @@ describe("MN.01 ⋯ da aba Faturas", () => {
     expect(menu("paga")[0].title).toBe("Fatura de novembro · paga");
     expect(ids(menu("paga"))[0]).toEqual(["undo-payment", "reconcile", "export-invoice", "invoice-note"]);
   });
-  it("'Conferir novamente' after the first reconciliation, in any situation", () => {
+  it("'Conciliar novamente' after the first reconciliation, in any situation", () => {
     const rec = { import_id: 1, concluded_at: "2026-11-26T15:00:00Z", final_difference: { amount: "0.00", currency: "BRL" } };
     for (const sit of ["aberta", "fechada", "vencida", "paga"]) {
-      expect(labels(menu(sit, { lastReconciliation: rec }))).toContain("Conferir novamente");
-      expect(labels(menu(sit, { lastReconciliation: rec }))).not.toContain("Conferir com a fatura do banco");
+      expect(labels(menu(sit, { lastReconciliation: rec }))).toContain("Conciliar novamente");
+      expect(labels(menu(sit, { lastReconciliation: rec }))).not.toContain("Conciliar com a fatura do banco");
     }
   });
-  it("a member (no permission) or a plan without the feature has no 'Conferir…'", () => {
+  it("a member (no permission) or a plan without the feature has no 'Conciliar…'", () => {
     for (const sit of ["aberta", "fechada", "vencida", "paga"]) {
-      expect(labels(menu(sit, { role: "member" })).some((l) => l.startsWith("Conferir"))).toBe(false);
-      expect(labels(menu(sit, { hasBulkImport: false })).some((l) => l.startsWith("Conferir"))).toBe(false);
+      expect(labels(menu(sit, { role: "member" })).some((l) => l.startsWith("Concilia"))).toBe(false);
+      expect(labels(menu(sit, { hasBulkImport: false })).some((l) => l.startsWith("Concilia"))).toBe(false);
     }
     expect(ids(menu("fechada", { role: "member" }))[0]).toEqual(["mark-paid", "export-invoice", "invoice-note"]);
-    expect(labels(menu("fechada", { role: "consultant" }))).toContain("Conferir com a fatura do banco");
+    expect(labels(menu("fechada", { role: "consultant" }))).toContain("Conciliar com a fatura do banco");
   });
   it("closed with total <= 0 has no Marcar como paga", () => {
     const zero = toInvoice(raw({ status: "open", closing_date: "2026-11-10", total_amount: "0.00" }), "BRL");

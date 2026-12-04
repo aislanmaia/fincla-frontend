@@ -40,13 +40,13 @@ function setupAbsent({ invoice, can, isMobile, ...rest }) {
   const view = render(<ReconcileStatus invoice={INVOICES[invoice]} canReconcile={can} isMobile={isMobile} today={TODAY} onReconcile={onReconcile} {...rest} />);
   return { onReconcile, ...view };
 }
-const BUTTON = "Conferir com a fatura do banco";
+const BUTTON = "Conciliar com a fatura do banco";
 const PAID = <button type="button">Marcar como paga</button>;
 
 afterEach(cleanup);
 
 describe("ReconcileStatus: nunca conferida", () => {
-  it("aberta, dono ou consultor: só o link 'Conferir com a fatura do banco ›' (FA.05), sem aviso", async () => {
+  it("aberta, dono ou consultor: só o link 'Conciliar com a fatura do banco ›' (FA.05), sem aviso", async () => {
     const { onReconcile } = setup({ invoice: "open" });
     expect(screen.queryByText(/A fatura fechou/)).toBeNull();
     await userEvent.setup().click(screen.getByRole("button", { name: `${BUTTON} ›` }));
@@ -55,14 +55,14 @@ describe("ReconcileStatus: nunca conferida", () => {
 
   it.each(["closed", "overdue"])("%s, N66: aviso 'A fatura fechou.' + botão do texto cheio no computador", async (invoice) => {
     const { onReconcile, container } = setup({ invoice });
-    expect(flat(container)).toContain("A fatura fechou. Confira com a fatura do banco antes de pagar.");
+    expect(flat(container)).toContain("A fatura fechou. Concilie com a fatura do banco antes de pagar.");
     await userEvent.setup().click(screen.getByRole("button", { name: BUTTON }));
     expect(onReconcile).toHaveBeenCalledTimes(1);
   });
 
-  it("no celular o botão do aviso se chama 'Conferir' (FC.05)", () => {
+  it("no celular o botão do aviso se chama 'Conciliar fatura' (FC.05)", () => {
     setup({ invoice: "overdue", isMobile: true });
-    expect(screen.getByRole("button", { name: "Conferir" })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Conciliar fatura" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: BUTTON })).toBeNull();
   });
 
@@ -93,8 +93,8 @@ describe("ReconcileStatus: nunca conferida", () => {
 describe("ReconcileStatus: conferida (N65)", () => {
   it.each(["open", "closed", "overdue", "paid"])("ok em fatura %s: selo verde '✓ Conferida…' que é botão e abre nova conferência", async (invoice) => {
     const { onReconcile } = setup({ invoice, rec: "ok" });
-    const seal = screen.getByRole("button", { name: /^Conferir novamente a fatura de (outubro|novembro)$/ });
-    expect(flat(seal)).toBe("✓ Conferida com a fatura do banco em 26/11");
+    const seal = screen.getByRole("button", { name: /^Conciliar novamente a fatura de (outubro|novembro)$/ });
+    expect(flat(seal)).toBe("✓ Conciliada com a fatura do banco em 26/11");
     expect(seal).toHaveStyle({ color: T.greenDeep });
     expect(screen.queryByText(/A fatura fechou/)).toBeNull();
     expect(screen.queryByRole("button", { name: BUTTON })).toBeNull();
@@ -104,14 +104,14 @@ describe("ReconcileStatus: conferida (N65)", () => {
 
   it("sem-valor: mesma linha SEM o ✓, em T.inkMid, também botão", () => {
     setup({ invoice: "closed", rec: "semValor" });
-    const seal = screen.getByRole("button", { name: "Conferir novamente a fatura de novembro" });
-    expect(flat(seal)).toBe("Conferida com a fatura do banco em 26/11");
+    const seal = screen.getByRole("button", { name: "Conciliar novamente a fatura de novembro" });
+    expect(flat(seal)).toBe("Conciliada com a fatura do banco em 26/11");
     expect(seal).toHaveStyle({ color: T.inkMid });
   });
 
   it("diferença: '⚠ Diferença de R$ 12,34 …' em âmbar (valor absoluto) e o link 'Ver diferença'", async () => {
     const { onSeeDifference, onReconcile, container } = setup({ invoice: "closed", rec: "diferenca" });
-    expect(flat(container).replace(/\s/g, " ")).toContain("⚠ Diferença de R$ 12,34 com a fatura do banco · conferida em 26/11");
+    expect(flat(container).replace(/\s/g, " ")).toContain("⚠ Diferença de R$ 12,34 com a fatura do banco · conciliada em 26/11");
     expect(screen.getByText(/Diferença de/).closest("button")).toHaveStyle({ color: T.amberDeep });
     const link = screen.getByRole("button", { name: "Ver diferença" });
     expect(link).toHaveStyle({ color: T.blue });
@@ -122,7 +122,7 @@ describe("ReconcileStatus: conferida (N65)", () => {
 
   it.each(["ok", "semValor", "diferenca"])("outro papel (%s): o selo aparece como TEXTO, sem botão e sem 'Ver diferença'", (rec) => {
     const { container } = setup({ invoice: "closed", rec, can: false });
-    expect(flat(container)).toMatch(/Conferida com a fatura do banco em 26\/11|Diferença de R\$ 12,34/);
+    expect(flat(container)).toMatch(/Conciliada com a fatura do banco em 26\/11|Diferença de R\$ 12,34/);
     expect(screen.queryAllByRole("button")).toHaveLength(0);
     expect(screen.queryByText("Ver diferença")).toBeNull();
   });
@@ -138,18 +138,18 @@ describe("ReconcileStatus: conferida (N65)", () => {
 
   it("no celular o selo mede 28 visíveis e tem alvo de 44 (8 de área de toque em cima e embaixo, sem mexer no layout)", () => {
     setup({ invoice: "closed", rec: "ok", isMobile: true });
-    const seal = screen.getByRole("button", { name: /Conferir novamente/ });
+    const seal = screen.getByRole("button", { name: /Conciliar novamente/ });
     expect(seal).toHaveStyle({ minHeight: "28px", paddingTop: "8px", paddingBottom: "8px", marginTop: "-8px", marginBottom: "-8px" });
   });
 
   it("no computador o selo mede 28 e não ganha área extra", () => {
     setup({ invoice: "closed", rec: "ok" });
-    expect(screen.getByRole("button", { name: /Conferir novamente/ })).toHaveStyle({ minHeight: "28px", paddingTop: "0px", marginTop: "0px" });
+    expect(screen.getByRole("button", { name: /Conciliar novamente/ })).toHaveStyle({ minHeight: "28px", paddingTop: "0px", marginTop: "0px" });
   });
 });
 
 describe("ReconcileStatus: last_reconciliation ausente (§5)", () => {
-  it("fechada sem o campo: sem aviso, sem selo, só o link 'Conferir…›'", () => {
+  it("fechada sem o campo: sem aviso, sem selo, só o link 'Conciliar…›'", () => {
     const { container } = setup({ invoice: "closed", recAbsent: true });
     expect(flat(container)).not.toMatch(/A fatura fechou|Conferida|Diferença/);
     expect(screen.getByRole("button", { name: `${BUTTON} ›` })).toBeInTheDocument();
@@ -157,12 +157,12 @@ describe("ReconcileStatus: last_reconciliation ausente (§5)", () => {
 });
 
 describe("ReconcileStatus: pairedAction ('Marcar como paga' ao lado, FC.05 / TI.57 / FA.06 / TI.48b)", () => {
-  it("celular: grade 1fr 1fr gap 8 com 'Conferir' e a ação vizinha, botões de 44", () => {
+  it("celular: grade 1fr 1fr gap 8 com 'Conciliar fatura' e a ação vizinha, botões de 44", () => {
     setup({ invoice: "closed", isMobile: true, pairedAction: PAID });
     const row = screen.getByTestId("reconcile-actions");
     expect(row).toHaveStyle({ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" });
-    expect([...row.children].map((c) => c.textContent)).toEqual(["Conferir", "Marcar como paga"]);
-    expect(screen.getByRole("button", { name: "Conferir" })).toHaveStyle({ height: "44px", width: "100%" });
+    expect([...row.children].map((c) => c.textContent)).toEqual(["Conciliar fatura", "Marcar como paga"]);
+    expect(screen.getByRole("button", { name: "Conciliar fatura" })).toHaveStyle({ height: "44px", width: "100%" });
   });
   it("celular, já conferida: a ação vizinha sozinha, largura toda", () => {
     setup({ invoice: "closed", rec: "ok", isMobile: true, pairedAction: PAID });
@@ -170,14 +170,14 @@ describe("ReconcileStatus: pairedAction ('Marcar como paga' ao lado, FC.05 / TI.
     expect(row).toHaveStyle({ gridTemplateColumns: "1fr" });
     expect([...row.children].map((c) => c.textContent)).toEqual(["Marcar como paga"]);
   });
-  it("computador dentro do cartão (FA.06): linha à direita, 'Conferir' é Btn de 40", () => {
+  it("computador dentro do cartão (FA.06): linha à direita, 'Conciliar fatura' é Btn de 40", () => {
     setup({ invoice: "closed", pairedAction: PAID });
     const row = screen.getByTestId("reconcile-actions");
     expect(row).toHaveStyle({ display: "flex", justifyContent: "flex-end", gap: "8px" });
     expect([...row.children].map((c) => c.textContent)).toEqual([BUTTON, "Marcar como paga"]);
     expect(screen.getByRole("button", { name: BUTTON })).toHaveStyle({ height: "40px" });
   });
-  it("computador na tela inicial (TI.48b, surface home): 'Conferir' de 44", () => {
+  it("computador na tela inicial (TI.48b, surface home): 'Conciliar fatura' de 44", () => {
     setup({ invoice: "closed", surface: "home", pairedAction: PAID });
     expect(screen.getByRole("button", { name: BUTTON })).toHaveStyle({ height: "44px" });
   });
@@ -204,7 +204,7 @@ describe("ReconcileStatus: ícone do aviso (FC.05a / TI.57 / FA.06a)", () => {
 describe("ReconcileStatus: ordem na fatura conferida (TI.48, FC.05, FA.06; ConferirEscolhido quadro 3)", () => {
   it.each([["celular", true], ["computador", false]])("%s: selo em cima, a ação vizinha embaixo", (_n, isMobile) => {
     setup({ invoice: "closed", rec: "ok", isMobile, pairedAction: PAID });
-    const seal = screen.getByRole("button", { name: /Conferir novamente/ });
+    const seal = screen.getByRole("button", { name: /Conciliar novamente/ });
     const actions = screen.getByTestId("reconcile-actions");
     expect(seal.compareDocumentPosition(actions) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });

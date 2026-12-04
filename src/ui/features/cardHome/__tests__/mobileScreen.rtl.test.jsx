@@ -132,24 +132,23 @@ describe("folha do total (TI.12)", () => {
 });
 
 describe("carteira no celular (TI.35, TI.35a, TI.37)", () => {
-  it("links 'Adicionar cartão' e 'Ver todos os cartões (3) →' com alvo de 44 e a dica do gesto", async () => {
+  it("sem os links sob a carteira: nada de '+ Adicionar cartão', 'Ver todos os cartões (3) →', dica do gesto nem 'arquivados' (vão para o '⋯' do topo)", async () => {
     http = installHttp(massRoutes());
     mount();
     await line();
-    const add = screen.getByRole("button", { name: "+ Adicionar cartão" });
-    const all = screen.getByRole("button", { name: "Ver todos os cartões (3) →" });
-    expect(add.style.minHeight).toBe("44px");
-    expect(all.style.minHeight).toBe("44px");
-    expect(screen.getByText("ou segure / arraste a carteira para baixo")).toBeTruthy();
+    const wallet = document.querySelector('[data-block="wallet"]');
+    expect(within(wallet).queryByText("+ Adicionar cartão")).toBeNull();
+    expect(within(wallet).queryByText(/Ver todos os cartões/)).toBeNull();
+    expect(within(wallet).queryByText("ou segure / arraste a carteira para baixo")).toBeNull();
+    expect(within(wallet).queryByText(/Cartões arquivados/)).toBeNull();
   });
 
-  it("com 1 cartão: 'Adicionar outro cartão', sem 'Ver todos' e sem a dica do gesto", async () => {
+  it("com 1 cartão: sem '+ Adicionar outro cartão' sob a carteira", async () => {
     http = installHttp(massRoutes({ cards: ok([principal]) }));
     mount();
     await line();
-    expect(screen.getByRole("button", { name: "+ Adicionar outro cartão" }).style.minHeight).toBe("44px");
+    expect(screen.queryByText("+ Adicionar outro cartão")).toBeNull();
     expect(screen.queryByText(/Ver todos os cartões/)).toBeNull();
-    expect(screen.queryByText("ou segure / arraste a carteira para baixo")).toBeNull();
   });
 });
 
@@ -176,11 +175,12 @@ describe("alvos de toque, nome longo e vitrine no celular", () => {
     expect(document.body.textContent).toContain(longName);
   });
 
-  it("vitrine: 'Ver todos os cartões (3) →' abre e Esc fecha, no celular", async () => {
+  it("vitrine: 'Ver todos os cartões (3)' do '⋯' do topo abre e Esc fecha, no celular", async () => {
     http = installHttp(massRoutes());
     mount();
     await line();
-    fireEvent.click(screen.getByRole("button", { name: "Ver todos os cartões (3) →" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Mais ações de Cartões" }));
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Ver todos os cartões (3)" }));
     const dlg = await screen.findByRole("dialog", { name: "Seus 3 cartões" });
     fireEvent.keyDown(dlg, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog", { name: "Seus 3 cartões" })).toBeNull(), { timeout: 2000 });

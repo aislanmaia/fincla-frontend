@@ -24,7 +24,10 @@ function stateful() {
   return { state, routes };
 }
 const mount = (props = {}) => render(<CardHomePage organizationId="org-1" navigate={() => {}} {...props} />);
-const openSettings = async (name) => fireEvent.click(await screen.findByLabelText(`Ajustes do cartão ${name}`));
+const openSettings = async (name) => {
+  fireEvent.click(await screen.findByLabelText(`Ajustes do cartão ${name}`));
+  fireEvent.click(await screen.findByRole("menuitem", { name: /Editar cartão/ }));
+};
 
 describe("excluir e arquivar pela tela inicial (TI.101–TI.106, D93, D95)", () => {
   it("Ajustes → Excluir cartão → confirma: DELETE do cartão certo e ele some da carteira e dos totais", async () => {

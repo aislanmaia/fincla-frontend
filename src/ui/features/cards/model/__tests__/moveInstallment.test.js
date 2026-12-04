@@ -73,7 +73,7 @@ describe("N36a mexer em fatura paga", () => {
     expect(e[0].lines).toEqual([
       "A fatura de outubro (paga) passa a somar R$ 1.654,20.",
       "O saldo da conta Itaú muda −R$ 489,90 desde 07/11.",
-      "A fatura de outubro foi conferida com a do banco e deixa de bater.",
+      "A fatura de outubro foi conciliada com a do banco e deixa de bater.",
     ]);
   });
   it("only paid invoices have effects; no net change, no effect; delete uses the same effects", () => {

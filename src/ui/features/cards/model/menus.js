@@ -26,7 +26,7 @@ export function invoiceMenuItems({ invoice, today = null, role, hasBulkImport = 
   const invoiceItems = [];
   if (markPaidAvailability(invoice).available) invoiceItems.push(item("mark-paid", "Marcar como paga"));
   if (invoice.status === "paid") invoiceItems.push(item("undo-payment", "Desfazer pagamento"));
-  if (canConferir({ role, hasBulkImport })) invoiceItems.push(item("reconcile", rec.kind === "nunca" ? "Conferir com a fatura do banco" : "Conferir novamente"));
+  if (canConferir({ role, hasBulkImport })) invoiceItems.push(item("reconcile", rec.kind === "nunca" ? "Conciliar com a fatura do banco" : "Conciliar novamente"));
   invoiceItems.push(item("export-invoice", "Exportar fatura"), item("invoice-note", "Anotação da fatura"));
   return [
     { title, items: invoiceItems },

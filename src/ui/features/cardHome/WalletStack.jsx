@@ -23,7 +23,8 @@ const FADE_MS = MOTION.duration.d120;
  * (320 ms, mola); os outros ficam parados. Tocar outro no meio cancela os timers e redireciona. Termina por TIMER (nunca por
  * `animationend`): `onSettled(id)` chega 460 ms depois do toque (120 ms com reduzir movimento, onde a carteira só esmaece, troca
  * e reaparece). `onPhase("moving" | "idle")` diz ao pai quando esmaecer o que depende do cartão (fatura, limite, compras, parcelas).
- * Segurar 450 ms ou arrastar ↓ mais de 36 px abre a vitrine (`onOpenShowcase`).
+ * Segurar 450 ms ou arrastar ↓ mais de 36 px abre a vitrine (`onOpenShowcase({ held: true })`: o dedo ainda está embaixo, então o toque
+ * que o solta não pode escolher o cartão que a vitrine pôs sob ele).
  */
 export function WalletStack({ entries, frontId, today, isMobile = false, onPick, onSettled, onPhase, onOpenShowcase }) {
   const ids = entries.map((e) => e.card.id);
@@ -81,12 +82,12 @@ export function WalletStack({ entries, frontId, today, isMobile = false, onPick,
   const cardH = isMobile ? WALLET.hMobile : WALLET.h;
 
   const onPointerDown = (e) => {
-    gesture.current = { timer: window.setTimeout(() => { gesture.current.fired = true; onOpenShowcase?.(); }, MOTION.holdMs), startY: e.clientY, fired: false };
+    gesture.current = { timer: window.setTimeout(() => { gesture.current.fired = true; onOpenShowcase?.({ held: true }); }, MOTION.holdMs), startY: e.clientY, fired: false };
   };
   const onPointerMove = (e) => {
     const g = gesture.current;
     if (g.startY == null || g.fired) return;
-    if (e.clientY - g.startY > MOTION.dragPx) { window.clearTimeout(g.timer); g.fired = true; onOpenShowcase?.(); }
+    if (e.clientY - g.startY > MOTION.dragPx) { window.clearTimeout(g.timer); g.fired = true; onOpenShowcase?.({ held: true }); }
   };
   const endGesture = () => { window.clearTimeout(gesture.current.timer); gesture.current.startY = null; };
 
@@ -137,7 +138,7 @@ export function WalletStack({ entries, frontId, today, isMobile = false, onPick,
               pointerEvents: slot.visible ? "auto" : "none", transition, outline: glow ? `3px solid ${entry.card.color ?? T.categoryNeutral}` : "none", outlineOffset: 3, boxShadow: glow ? ringGlow(entry.card.color) : "none",
             }}
           >
-            <WalletCardArt entry={entry} today={today} isMobile={isMobile} />
+            <WalletCardArt entry={entry} today={today} isMobile={isMobile} front={front} />
           </button>
         );
       })}

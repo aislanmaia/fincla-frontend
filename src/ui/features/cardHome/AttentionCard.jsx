@@ -59,7 +59,7 @@ function AlertLine({ alert, color, isMobile, first }) {
 export function AttentionCard({ status, alerts, partial = false, isMobile = false, colorOf = () => null, onOpen, onRetry }) {
   const view = attentionView(alerts, { isMobile });
   const [hover, setHover] = React.useState(false);
-  const title = <b style={{ ...TYPE.cardTitle, color: T.ink, textDecoration: hover ? "underline" : "none" }}>{ATTENTION_TITLE}</b>;
+  const title = <b style={{ ...TYPE.cardTitle, color: T.ink, textDecoration: "none" }}>{ATTENTION_TITLE}</b>;
   const padding = isMobile ? `${SPACE[14]}px ${SPACE[16]}px ${SPACE[6]}px` : undefined;
   const shell = { gap: isMobile ? 0 : SPACE[8], ...(isMobile ? { padding } : null) };
 
@@ -85,16 +85,20 @@ export function AttentionCard({ status, alerts, partial = false, isMobile = fals
       <button
         type="button"
         onClick={onOpen}
-        onMouseEnter={() => setHover(true)}
-        onMouseLeave={() => setHover(false)}
+        // Hover só de mouse: no toque o "mouseenter" emulado deixaria o fundo preso depois do toque. Pressionado: .82, como `ListRow`.
+        onPointerEnter={(e) => { if (e.pointerType === "mouse") setHover(true); }}
+        onPointerLeave={(e) => { setHover(false); e.currentTarget.style.opacity = "1"; }}
+        onPointerDown={(e) => { if (!empty) e.currentTarget.style.opacity = "0.82"; }}
+        onPointerUp={(e) => { e.currentTarget.style.opacity = "1"; }}
+        onPointerCancel={(e) => { e.currentTarget.style.opacity = "1"; }}
         aria-haspopup="dialog"
         aria-label={empty ? ATTENTION_TITLE : `${ATTENTION_TITLE}: ${counts(alerts)}. Abrir lista`}
         disabled={empty}
-        style={{ display: "flex", flexDirection: "column", gap: isMobile ? 0 : SPACE[8], padding: 0, border: "none", background: "transparent", font: "inherit", color: T.ink, textAlign: "left", cursor: empty ? "default" : "pointer", width: "100%", minHeight: TOUCH_TARGET }}
+        style={{ display: "flex", flexDirection: "column", gap: isMobile ? 0 : SPACE[8], padding: 0, border: "none", background: hover && !empty ? T.surfaceHov : "transparent", borderRadius: RADIUS.card, textDecoration: "none", font: "inherit", color: T.ink, textAlign: "left", cursor: empty ? "default" : "pointer", width: "100%", minHeight: TOUCH_TARGET }}
       >
         <span style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", width: "100%", paddingBottom: isMobile ? SPACE[8] : 0, minHeight: isMobile ? TOUCH_TARGET - 14 : undefined }}>
           {title}
-          {view.seeAllLabel ? <span style={{ ...TYPE.link, color: hover ? T.blueDeep : T.blue, textDecoration: hover ? "underline" : "none" }}>{view.seeAllLabel}</span> : null}
+          {view.seeAllLabel ? <span style={{ ...TYPE.link, color: hover ? T.blueDeep : T.blue, textDecoration: "none", whiteSpace: "nowrap", flex: "none" }}>{view.seeAllLabel}</span> : null}
         </span>
         {empty ? <span style={{ ...TYPE.rowText, color: T.inkLight }}>{ATTENTION_EMPTY}</span> : null}
         {view.shown.map((a, i) => <AlertLine key={a.id} alert={a} color={colorOf(a.cardId)} isMobile={isMobile} first={i === 0} />)}

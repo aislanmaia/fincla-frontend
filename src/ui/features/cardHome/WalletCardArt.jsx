@@ -9,7 +9,7 @@ import { ABSENT, fmtCents, monthName } from "../cards/model/format.js";
 import { invoiceSituation } from "../cards/model/invoiceStatus.js";
 import { limitLine, limitState } from "../cards/model/limit.js";
 import { useElementWidth } from "../cards/model/hooks/useElementWidth.js";
-import { lastForms, measureText, pickLastForm } from "./walletNameRow.js";
+import { lastForms, measureText, pickLastForm, pickMetaPlacement } from "./walletNameRow.js";
 
 /** TI.27: a etiqueta da faixa é a situação CURTA (a frase "Vencida há 10 dias" não cabe ao lado do nome e do valor). */
 const SHORT_STATUS = { paid: "Paga", overdue: "Vencida", closed: "Fechada", open: "Aberta", empty: "Sem compras" };
@@ -106,23 +106,30 @@ function WalletNameRow({ v }) {
  * Faixa superior (52): nome, final, selo Conferir, meta; à direita a etiqueta de situação e o valor. Corpo: "Fatura de {mês}" e o
  * valor grande. Base: limite curto e bandeira. Quando o cartão está atrás, só a faixa superior aparece (o resto fica coberto pelo da frente).
  */
-export function WalletCardArt({ entry, today, isMobile = false }) {
+export function WalletCardArt({ entry, today, isMobile = false, front = true }) {
   const v = walletCardView(entry, today);
+  const [colRef, colW] = useElementWidth();
+  // "compra hoje → fatura de …": só no cartão da frente (nos de trás só a faixa de cima aparece) e sempre inteira, nunca com reticências:
+  // ao lado do nome se cabe na coluna, senão na própria linha abaixo da faixa.
+  const metaW = v.meta && front && colW != null ? measureText(v.meta, fontOf(WALLET_TYPE.meta)) + SAFETY_PX : 0;
+  const metaPlace = front && v.meta ? pickMetaPlacement({ colW, metaW }) : null;
+  const metaStyle = { ...WALLET_TYPE.meta, color: ON_DARK.muted, whiteSpace: "nowrap", textAlign: "left" };
   const white = { color: T.surface };
   const muted = { color: ON_DARK.muted };
   return (
     <span style={{ position: "absolute", inset: 0, overflow: "hidden", borderRadius: RADIUS.walletCard, background: cardArtGradient(v.color), boxShadow: T.pop, display: "block", ...white }}>
       <ArtCircles />
       <span style={{ position: "absolute", left: 20, right: 20, top: 0, height: isMobile ? WALLET.peekMobile : WALLET.peek, display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12] }}> {/* tokens-ok: faixa superior com lados 20 (TI.23) */}
-        <span style={{ display: "flex", flexDirection: "column", flex: "1 1 0", minWidth: 0, overflow: "hidden" }}>
+        <span ref={colRef} style={{ display: "flex", flexDirection: "column", flex: "1 1 0", minWidth: 0, overflow: "hidden" }}>
           <WalletNameRow v={v} />
-          {v.meta ? <span style={{ ...WALLET_TYPE.meta, ...muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{v.meta}</span> : null}
+          {metaPlace === "beside" ? <span data-testid="wallet-meta" data-place="beside" style={metaStyle}>{v.meta}</span> : null}
         </span>
         <span style={{ display: "flex", alignItems: "center", gap: SPACE[8], flex: "none" }}>
           <StatusPill status={v.status} label={v.statusShort} onArt />
           <b style={{ ...WALLET_TYPE.strip, whiteSpace: "nowrap" }}>{v.amount}</b>
         </span>
       </span>
+      {metaPlace === "below" ? <span data-testid="wallet-meta" data-place="below" style={{ ...metaStyle, whiteSpace: "normal", position: "absolute", left: 20, right: 20, top: isMobile ? WALLET.peekMobile : WALLET.peek }}>{v.meta}</span> : null}
       <span style={{ position: "absolute", left: 20, top: isMobile ? 62 : 78, display: "flex", flexDirection: "column", gap: SPACE[2] }}> {/* tokens-ok: corpo da arte, topo 78 (TI.29) */}
         {v.invoiceLabel ? <span style={{ ...WALLET_TYPE.label, ...muted }}>{v.invoiceLabel}</span> : null}
         <b style={{ ...WALLET_TYPE.amount }}>{v.amount}</b>

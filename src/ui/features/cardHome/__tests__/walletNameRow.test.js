@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { lastForms, pickLastForm } from "../walletNameRow.js";
+import { lastForms, pickLastForm, pickMetaPlacement } from "../walletNameRow.js";
 
 // Larguras medidas no navegador (Geist, px): nomes 16/700, final 13/400, selo "Conferir" 11/700 com ponto e padding.
 const W = { Loja: 33, Bradesco: 66, "Cartão Empresa Loja": 165 };
@@ -47,5 +47,18 @@ describe("pickLastForm: a PRIMEIRA forma que cabe (nome inteiro + ••7710; no
       const nameUsed = form === "short-ellipsis" || form === "bare" ? 0 : W[name];
       if (form !== "bare") expect(nameUsed + last + sealUsed).toBeLessThanOrEqual(avail);
     }
+  });
+});
+
+describe("pickMetaPlacement: a frase 'compra hoje → fatura de …' nunca é cortada (Owner 04/12)", () => {
+  it.each([
+    [200, 150, "beside"],
+    [150, 150, "beside"], // cabe justo
+    [149, 150, "below"],
+    [60, 150, "below"],
+    [null, 150, "beside"], // ainda não medida: inteira, como antes de medir
+    [100, 0, "beside"], // sem frase
+  ])("coluna %s, frase %s -> %s", (colW, metaW, expected) => {
+    expect(pickMetaPlacement({ colW, metaW })).toBe(expected);
   });
 });

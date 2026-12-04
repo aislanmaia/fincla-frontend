@@ -43,6 +43,10 @@ describe("tela inicial: janelas e atalhos dos cartões (decisões do orquestrado
     render(<CardHomePage organizationId="org-1" navigate={() => {}} urlCard="p1" />);
     // ByLabelText em vez de ByRole+name: o nome acessível é recalculado na página inteira a cada mutação e custava 6 s, perto do orçamento de 5 s do findBy.
     fireEvent.click(await screen.findByLabelText("Ajustes do cartão Principal"));
+    // Computador: o "⋯" abre a 2ª página do menu (Ajustes do cartão, sem "‹"); o dialog só abre ao escolher "Editar cartão".
+    const menu = await screen.findByRole("menu", { name: "Ajustes do cartão Principal ••4821" });
+    expect(within(menu).queryByText(/‹/)).toBeNull();
+    fireEvent.click(within(menu).getByRole("menuitem", { name: /Editar cartão/ }));
     const dialog = await screen.findByLabelText("Editar cartão");
     expect(within(dialog).getByDisplayValue("Principal")).toBeTruthy();
     expect(within(dialog).getByDisplayValue("4821")).toBeTruthy();

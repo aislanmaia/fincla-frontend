@@ -37,37 +37,37 @@ describe("fatura em foco: ações por situação × conferência × papel (N20, 
   it("aberta sem 'Marcar como paga', com 'fecha em N dias'; dono que nunca conferiu vê o link de conferir", () => {
     const { block } = mount({ situation: "open", rec: "nunca" });
     expect(q(block, /Marcar como paga/)).toBeNull();
-    expect(q(block, /Conferir com a fatura do banco/)).toBeTruthy();
+    expect(q(block, /Conciliar com a fatura do banco/)).toBeTruthy();
     expect(block.textContent).not.toContain("A fatura fechou.");
   });
 
-  it("fechada ou vencida, não conferida, dono: aviso + 'Conferir…' + 'Marcar como paga'", () => {
+  it("fechada ou vencida, não conciliada, dono: aviso + 'Conciliar…' + 'Marcar como paga'", () => {
     for (const situation of ["closed", "overdue"]) {
       const { block } = mount({ situation, rec: "nunca" });
-      expect(block.textContent).toContain("A fatura fechou. Confira com a fatura do banco antes de pagar.");
-      expect(q(block, /^Conferir com a fatura do banco$/)).toBeTruthy();
+      expect(block.textContent).toContain("A fatura fechou. Concilie com a fatura do banco antes de pagar.");
+      expect(q(block, /^Conciliar com a fatura do banco$/)).toBeTruthy();
       expect(q(block, /Marcar como paga/)).toBeTruthy();
       cleanup();
     }
   });
 
-  it("conferência desconhecida (BE-15 ausente): sem aviso e sem 'não conferida', só o link", () => {
+  it("conferência desconhecida (BE-15 ausente): sem aviso e sem 'não conciliada', só o link", () => {
     const { block } = mount({ situation: "closed", rec: "unknown" });
     expect(block.textContent).not.toContain("A fatura fechou.");
-    expect(block.textContent).not.toMatch(/não conferida/i);
-    expect(q(block, /Conferir com a fatura do banco/)).toBeTruthy();
+    expect(block.textContent).not.toMatch(/não conciliada/i);
+    expect(q(block, /Conciliar com a fatura do banco/)).toBeTruthy();
   });
 
   it("conferida sem diferença: selo '✓ Conferida…' que abre nova conferência; sem aviso", () => {
     const { block, props } = mount({ situation: "closed", rec: "ok" });
     expect(block.textContent).not.toContain("A fatura fechou.");
-    fireEvent.click(within(block).getByText(/✓ Conferida com a fatura do banco em 26\/11/));
+    fireEvent.click(within(block).getByText(/✓ Conciliada com a fatura do banco em 26\/11/));
     expect(props.onReconcile).toHaveBeenCalledTimes(1);
   });
 
   it("conferida com diferença: alerta com o valor e 'Ver diferença', que abre a conferência certa", () => {
     const { block, props } = mount({ situation: "closed", rec: "diferenca" });
-    expect(block.textContent).toMatch(/⚠ Diferença de R\$ 12,00 com a fatura do banco · conferida em 26\/11/);
+    expect(block.textContent).toMatch(/⚠ Diferença de R\$ 12,00 com a fatura do banco · conciliada em 26\/11/);
     fireEvent.click(within(block).getByRole("button", { name: "Ver diferença" }));
     expect(props.onSeeDifference).toHaveBeenCalledWith(expect.objectContaining({ id: principal.id }), "imp-2");
   });
@@ -78,9 +78,9 @@ describe("fatura em foco: ações por situação × conferência × papel (N20, 
     expect(block.textContent).toContain("paga em 07/11");
   });
 
-  it.each([["open"], ["closed"], ["overdue"], ["paid"]])("sem papel de conferir (membro) na %s: nenhum 'Conferir', sem aviso, selo sem clique", (situation) => {
+  it.each([["open"], ["closed"], ["overdue"], ["paid"]])("sem papel de conferir (membro) na %s: nenhum 'Conciliar', sem aviso, selo sem clique", (situation) => {
     const { block, props } = mount({ situation, rec: "diferenca", can: false });
-    expect(q(block, /Conferir/)).toBeNull();
+    expect(q(block, /Concilia/)).toBeNull();
     expect(q(block, /Ver diferença/)).toBeNull();
     expect(block.textContent).not.toContain("A fatura fechou.");
     fireEvent.click(within(block).getByText(/Diferença de R\$ 12,00/));
@@ -140,7 +140,7 @@ describe("fatura em foco: valores, limite e estados (§5)", () => {
   it("carregando: esqueleto sem limite nem ações; erro: mensagem + 'Tentar de novo' que refaz só a fatura", () => {
     mount({ state: "loading" });
     const loading = screen.getByLabelText("Fatura do cartão em foco");
-    expect(loading.textContent).not.toMatch(/Limite|Marcar|Conferir/);
+    expect(loading.textContent).not.toMatch(/Limite|Marcar|Concilia/);
     cleanup();
     const { block, props } = mount({ state: "error" });
     expect(block.textContent).toContain(INVOICE_FAILED);

@@ -59,7 +59,7 @@ describe("⋯ da aba Faturas na moldura (MN.01)", () => {
     await screen.findByTestId("invoice-panel");
     const open = async () => { const b = await screen.findByRole("button", { name: "Mais ações: Faturas" }); await vi.waitFor(() => expect(b.disabled).toBe(false)); fireEvent.click(b); return screen.getByRole("menu"); };
     let menu = await open();
-    expect(within(menu).getAllByRole("menuitem").map(text)).toEqual(["Conferir com a fatura do banco", "Exportar fatura", "Anotação da fatura", "Lançar compra", "Lançar estorno", "Ver todas as faturas", "Ajustes do cartão›"]);
+    expect(within(menu).getAllByRole("menuitem").map(text)).toEqual(["Conciliar com a fatura do banco", "Exportar fatura", "Anotação da fatura", "Lançar compra", "Lançar estorno", "Ver todas as faturas", "Ajustes do cartão›"]);
     fireEvent.click(within(menu).getByRole("menuitem", { name: "Lançar compra" }));
     expect(props.onNewItem).toHaveBeenCalledWith(PUB);
     menu = await open();
