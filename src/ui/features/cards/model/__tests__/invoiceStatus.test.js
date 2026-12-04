@@ -349,3 +349,17 @@ describe("invoiceActions: last_reconciliation ausente (undefined) = desconhecido
     expect(a.conferir.kind).toBe("button");
   });
 });
+
+describe("vencida sem days_overdue (fatura avulsa e histórico não trazem)", () => {
+  const noDays = (o) => { const r = raw({ status: "open", is_overdue: true, closing_date: "2026-11-10", due_date: "2026-11-17" }); delete r.days_overdue; return { ...r, ...o }; };
+  it("conta do vencimento até o hoje local; o valor do BE, quando vem, manda", () => {
+    expect(toInvoice(noDays({}), "BRL").daysOverdue).toBe(10);
+    expect(invoiceSituation(toInvoice(noDays({}), "BRL"), TODAY).label).toBe("Vencida há 10 dias");
+    expect(toInvoice(noDays({ days_overdue: 7 }), "BRL").daysOverdue).toBe(7);
+  });
+  it("sem 'hoje' ou sem vencimento não inventa número; paga nunca fica vencida", () => {
+    expect(realToInvoice(noDays({}), "BRL").daysOverdue).toBeNull();
+    expect(toInvoice(noDays({ due_date: null }), "BRL").daysOverdue).toBeNull();
+    expect(toInvoice(noDays({ status: "paid" }), "BRL").daysOverdue).toBeNull();
+  });
+});

@@ -24,12 +24,15 @@ export function toInvoice(raw, fallbackCurrency = null, { today = null } = {}) {
   const closingDate = raw?.closing_date ?? null;
   let status = raw?.status === "paid" ? "paid" : "open";
   if (status !== "paid" && (isOverdue || raw?.status === "closed" || (today && closingDate && closingDate < today))) status = "closed";
+  // `days_overdue` só vem de /overdue-invoices; a fatura avulsa e o histórico não trazem: conta do vencimento até o "hoje" local.
+  const sinceDue = status !== "paid" && isOverdue && today && raw?.due_date ? daysBetween(raw.due_date, today) : null;
+  const daysOverdue = Number.isFinite(raw?.days_overdue) ? raw.days_overdue : sinceDue != null && sinceDue > 0 ? sinceDue : null;
   return {
     year: year == null ? null : Number(year),
     month: month == null ? null : Number(month),
     status,
     isOverdue: status === "paid" ? false : isOverdue,
-    daysOverdue: Number.isFinite(raw?.days_overdue) ? raw.days_overdue : null,
+    daysOverdue,
     closingDate,
     dueDate: raw?.due_date ?? null,
     paidDate: raw?.paid_date ?? null,

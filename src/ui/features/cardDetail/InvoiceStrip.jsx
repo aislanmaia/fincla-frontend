@@ -4,7 +4,8 @@ import { PILL_PAD, RADIUS, SIZE, SPACE, T } from "../../tokens.js";
 import { MONEY_SIZES, TYPE } from "../../typography.js";
 import { SkelBlock } from "../../components/Skeleton.jsx";
 import { compareInvoice, ddmm, fmtCents, monthName, monthShort, shortMonthYear, toCents } from "../cards/model/format.js";
-import { invoiceSituation } from "../cards/model/invoiceStatus.js";
+import { invoiceDates } from "../cards/model/cardLabels.js";
+import { invoiceSituation, toInvoice } from "../cards/model/invoiceStatus.js";
 
 const PILL_TONES = {
   overdue: { bg: T.redLight, fg: T.redDeep }, open: { bg: T.blueLight, fg: T.blueDeep }, closed: { bg: T.amberLight, fg: T.amberInk },
@@ -28,17 +29,31 @@ const sameMonth = (a, b) => Boolean(a && b) && a.year === b.year && a.month === 
 /**
  * LF.02–LF.12: as tiles da linha das faturas. Pagas (as 3 mais recentes + qualquer não paga mais antiga), a aberta e as 2
  * primeiras previstas de `by_invoice`; a fatura escolhida que ficou de fora entra na ordem. Mês sem fatura nunca vira tile
- * (nem R$ 0,00). `byInvoice: null` (a leitura falhou) = sem previstas e sem link. A tile "prevista" vale `projected_total` (D29) e
+ * (nem R$ 0,00): previsto 0 e nada lançado = "mês sem nada", fica de fora. A aberta que ainda não tem lançamento (`invoices/current` null,
+ * como no cartão que fecha no dia 1) não está em `invoices`: vem da entrada "open" de `by_invoice` e a tile diz "Sem compras neste
+ * ciclo" com valor "—". `byInvoice: null` (a leitura falhou) = sem previstas e sem link. A tile "prevista" vale `projected_total` (D29) e
  * a linha menor `posted_amount` (D30). O link "até {mmm/aa} →" vai até a última entrada com parcelas (D31).
  */
-export function stripTiles({ invoices, byInvoice, today, selected = null }) {
+const isNothing = (e) => toCents(e.projected_total) === 0 && (toCents(e.posted_amount) ?? 0) === 0;
+
+/** Aberta sem lançamento: a fatura "vazia" que o backend ainda não materializou (`by_invoice[].status === "open"`). */
+function emptyOpenFrom(entry, card, today) {
+  const { year, month } = entry.invoice;
+  const dates = card ? invoiceDates(card, { year, month }) : {};
+  return toInvoice({ year, month, status: "open", closing_date: dates.closingDate ?? null, due_date: dates.dueDate ?? null, total_amount: entry.posted_amount ?? null, items_count: toCents(entry.posted_amount) === 0 ? 0 : null }, card?.currency ?? null, { today });
+}
+
+export function stripTiles({ invoices, byInvoice, today, selected = null, card = null }) {
   const list = [...(invoices ?? [])].filter((i) => i.year != null && i.month != null).sort(compareInvoice);
+  const openEntry = (byInvoice ?? []).find((e) => e.status === "open" && e.invoice?.year != null && e.invoice?.month != null);
+  if (openEntry && !list.some((i) => i.status === "open") && !list.some((i) => i.year === openEntry.invoice.year && i.month === openEntry.invoice.month)) list.push(emptyOpenFrom(openEntry, card, today));
+  list.sort(compareInvoice);
   const open = list.filter((i) => i.status === "open");
   const past = list.filter((i) => i.status !== "open");
   const recent = new Set(past.slice(-PAST_TILES).map(keyOf));
   const pastTiles = past.filter((i) => recent.has(keyOf(i)) || i.status !== "paid");
-  const forecasts = (byInvoice ?? []).filter((e) => e.status === "forecast" && e.invoice).sort((a, b) => compareInvoice(a.invoice, b.invoice));
-  const tileOf = (invoice, kind) => ({ kind, key: keyOf(invoice), year: invoice.year, month: invoice.month, invoice, totalCents: invoice.totalCents, postedCents: null, situation: invoiceSituation(invoice, today) });
+  const forecasts = (byInvoice ?? []).filter((e) => e.status === "forecast" && e.invoice && !isNothing(e)).sort((a, b) => compareInvoice(a.invoice, b.invoice));
+  const tileOf = (invoice, kind) => ({ kind, key: keyOf(invoice), year: invoice.year, month: invoice.month, invoice, totalCents: invoiceSituation(invoice, today).kind === "empty" ? null : invoice.totalCents, postedCents: null, situation: invoiceSituation(invoice, today) });
   const forecastTile = (e) => ({ kind: "forecast", key: keyOf(e.invoice), year: e.invoice.year, month: e.invoice.month, invoice: null, totalCents: toCents(e.projected_total), postedCents: toCents(e.posted_amount), situation: null });
   const tiles = [
     ...pastTiles.map((i) => tileOf(i, "past")),
@@ -70,7 +85,7 @@ function Tile({ tile, selected, currency, onSelect, rove }) {
     <button type="button" role="tab" aria-selected={selected} data-testid="strip-tile" data-kind={tile.kind} data-selected={selected ? "true" : "false"}
       {...rove} onClick={() => onSelect(tile)} style={tileBox(selected)}>
       <span style={{ ...(selected && !forecast ? TYPE.chipLabel : TYPE.rowMeta), color: selected && !forecast ? T.ink : T.inkLight }}>{label}</span>
-      <span style={{ ...MONEY_SIZES.kpiMobile, color: tile.totalCents == null ? T.inkLight : T.ink }}>{fmtCents(tile.totalCents, currency)}</span>
+      {tile.situation?.kind === "empty" ? null : <span style={{ ...MONEY_SIZES.kpiMobile, color: tile.totalCents == null ? T.inkLight : T.ink }}>{fmtCents(tile.totalCents, currency)}</span>}
       {forecast
         ? (tile.postedCents != null ? <span style={{ ...TYPE.note, color: T.inkLight }}>{fmtCents(tile.postedCents, currency)} já lançados</span> : null)
         : <TilePill status={tile.situation.kind === "no-value" ? "empty" : tile.situation.kind} label={tile.situation.label} />}
@@ -100,7 +115,7 @@ function useRovingTabs(tiles, selectedKey) {
   return { tabProps, onKeyDown };
 }
 
-const CHIP_WORD = { paid: "paga", open: "aberta", closed: "fechada", overdue: "vencida" };
+const CHIP_WORD = { paid: "paga", open: "aberta", empty: "aberta", closed: "fechada", overdue: "vencida" };
 
 /** LF.13: chip de mês do celular ("out · paga" + valor; a prevista sem a linha menor). Mínimo 48, rola de lado, escolhido borda 2. */
 function Chip({ tile, selected, currency, onSelect, chipRef, rove }) {
@@ -114,7 +129,7 @@ function Chip({ tile, selected, currency, onSelect, chipRef, rove }) {
         background: selected ? T.bg : T.surface, border: `${selected ? 2 : 1}px solid ${selected ? T.ink : T.border}`, // tokens-ok: borda 2 do chip escolhido (LF.13)
       }}>
       <span style={{ ...(selected ? TYPE.captionStrong : TYPE.caption), color: selected ? T.ink : T.inkLight }}>{`${monthShort(tile.month)}${word ? ` · ${word}` : ""}`}</span>
-      <span style={{ ...MONEY_SIZES.row, color: tile.totalCents == null ? T.inkLight : T.ink }}>{fmtCents(tile.totalCents, currency)}</span>
+      {tile.situation?.kind === "empty" ? null : <span style={{ ...MONEY_SIZES.row, color: tile.totalCents == null ? T.inkLight : T.ink }}>{fmtCents(tile.totalCents, currency)}</span>}
     </button>
   );
 }

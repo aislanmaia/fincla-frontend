@@ -9,6 +9,9 @@ import { ABSENT, fmtCents, monthName } from "../cards/model/format.js";
 import { invoiceSituation } from "../cards/model/invoiceStatus.js";
 import { limitLine, limitState } from "../cards/model/limit.js";
 
+/** TI.27: a etiqueta da faixa é a situação CURTA (a frase "Vencida há 10 dias" não cabe ao lado do nome e do valor). */
+const SHORT_STATUS = { paid: "Paga", overdue: "Vencida", closed: "Fechada", open: "Aberta", empty: "Sem compras" };
+
 /** Tudo o que a arte de um cartão diz (TI.23–TI.32), já como texto: o mesmo para a carteira (TI.22) e para a grade da vitrine (TI.76). */
 export function walletCardView(entry, today) {
   const { card, focus, open } = entry;
@@ -27,6 +30,7 @@ export function walletCardView(entry, today) {
     meta: purchaseTodayShort(card, { invoice: open ? { year: open.year, month: open.month } : null, today }),
     status: situation.kind,
     statusLabel: situation.label,
+    statusShort: SHORT_STATUS[situation.kind] ?? situation.label,
     amount,
     invoiceLabel,
     limitShort: line.short,
@@ -67,17 +71,17 @@ export function WalletCardArt({ entry, today, isMobile = false }) {
     <span style={{ position: "absolute", inset: 0, overflow: "hidden", borderRadius: RADIUS.walletCard, background: cardArtGradient(v.color), boxShadow: T.pop, display: "block", ...white }}>
       <ArtCircles />
       <span style={{ position: "absolute", left: 20, right: 20, top: 0, height: isMobile ? WALLET.peekMobile : WALLET.peek, display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12] }}> {/* tokens-ok: faixa superior com lados 20 (TI.23) */}
-        <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+        <span style={{ display: "flex", flexDirection: "column", flex: "1 1 0", minWidth: 0 }}>
           <span style={{ display: "flex", alignItems: "baseline", gap: SPACE[8], minWidth: 0 }}>
-            <b style={{ ...WALLET_TYPE.name, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{v.name}</b>
-            <span style={{ ...WALLET_TYPE.last, ...muted }}>{v.last}</span>
+            <b style={{ ...WALLET_TYPE.name, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", minWidth: 0 }}>{v.name}</b>
+            <span style={{ ...WALLET_TYPE.last, ...muted, flex: "none", whiteSpace: "nowrap" }}>{v.last}</span>
             {v.conferir ? <ConferirSeal /> : null}
           </span>
-          {v.meta ? <span style={{ ...WALLET_TYPE.meta, ...muted }}>{v.meta}</span> : null}
+          {v.meta ? <span style={{ ...WALLET_TYPE.meta, ...muted, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{v.meta}</span> : null}
         </span>
         <span style={{ display: "flex", alignItems: "center", gap: SPACE[8], flex: "none" }}>
-          <StatusPill status={v.status} label={v.statusLabel} onArt />
-          <b style={{ ...WALLET_TYPE.strip }}>{v.amount}</b>
+          <StatusPill status={v.status} label={v.statusShort} onArt />
+          <b style={{ ...WALLET_TYPE.strip, whiteSpace: "nowrap" }}>{v.amount}</b>
         </span>
       </span>
       <span style={{ position: "absolute", left: 20, top: isMobile ? 62 : 78, display: "flex", flexDirection: "column", gap: SPACE[2] }}> {/* tokens-ok: corpo da arte, topo 78 (TI.29) */}
