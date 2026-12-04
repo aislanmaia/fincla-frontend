@@ -4,6 +4,7 @@ import { moveNoticeText } from "../undo.js";
 import { afterWrite, useAction } from "./useUndoNotice.js";
 
 export const MOVE_FAILED = "Não foi possível mover a parcela.";
+export const MOVE_PURCHASE_FAILED = "Não foi possível mover a compra.";
 
 /**
  * Mover parcela (JN.19): `scope` "single" (só esta) ou "following" (esta e as próximas, BE-6). Destino = origem não faz pedido.
@@ -11,16 +12,17 @@ export const MOVE_FAILED = "Não foi possível mover a parcela.";
  * para a fatura de origem, com o MESMO `scope`; memória esquecida e só os blocos de `reload` recarregados.
  * Fatura paga na origem ou no destino (`originPaid`/`targetPaid`, BE-7: a parcela assume a situação do destino e o saldo da conta que pagou muda):
  * a recarga inclui `reloadAccounts` (saldo das contas), no mover e no Desfazer. Não há mais 409 de fatura paga: toda falha é a mensagem abaixo.
+ * À vista (`n` nulo): aviso "{compra} movida para {mês}" e erro "Não foi possível mover a compra.".
  * Erro: "Não foi possível mover a parcela." e a tela não muda.
  */
 export function useMoveInstallment({ organizationId, card, notices, reload = [], reloadAccounts = [] }) {
   const action = useAction();
 
-  const move = useCallback(async ({ transactionId, n, purchase, origin, target, scope = "single", count = 1, originPaid = false, targetPaid = false }) => {
+  const move = useCallback(async ({ transactionId, n = null, purchase, origin, target, scope = "single", count = 1, originPaid = false, targetPaid = false }) => {
     if (origin.year === target.year && origin.month === target.month) return { ok: false, skipped: true };
     notices.leave("mutation-started");
     const body = (to) => ({ target_year: to.year, target_month: to.month, scope });
-    const result = await action.run(() => moveInstallmentToInvoice(card.id, transactionId, organizationId, body(target)), () => MOVE_FAILED);
+    const result = await action.run(() => moveInstallmentToInvoice(card.id, transactionId, organizationId, body(target)), () => (n == null ? MOVE_PURCHASE_FAILED : MOVE_FAILED));
     if (!result.ok) return result;
     const reloads = originPaid || targetPaid ? [...reload, ...reloadAccounts] : reload;
     afterWrite(organizationId, reloads);

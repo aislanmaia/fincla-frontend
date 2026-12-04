@@ -334,6 +334,40 @@ describe("MoveInstallmentDialog: lote, prévia somada (N36a) e sem linhas vazias
 });
 
 
+describe("MoveInstallmentDialog: compra à vista (BUG-12)", () => {
+  // A compra à vista nasce com 1 "parcela" (1/1) ou sem `installment_info`: nenhuma das duas é parcelada.
+  const CASH = (info) => ({ id: 99, description: "Compra para mover", series_id: "ser-cash", value: money(250), invoice: { year: 2026, month: 11 }, installment_info: info });
+  const ONE = [{ installment_number: 1, total_installments: 1, due_date: "2026-12-07", amount: money(250), purchase_date: "2026-11-12" }];
+
+  it.each([["com 1/1", ONE], ["sem installment_info", null]])("%s: abre a janela de mover, sem 'parcela' nem escopo, e move para dezembro", async (_name, info) => {
+    await open({ rows: [CASH(info)] });
+    expect(screen.queryByText(/Só parcelas de compras parceladas/)).toBeNull();
+    expect(screen.getByRole("dialog", { name: "Mover Compra para mover para outra fatura" })).toBeInTheDocument();
+    expect(screen.getByText("R$ 250,00 · hoje na fatura de novembro")).toBeInTheDocument();
+    expect(screen.queryByRole("radio")).toBeNull();
+    expect(screen.queryByText(/parcela/i)).toBeNull();
+    await pick("2026-12");
+    expect(screen.getAllByTestId("move-preview-row").map((r) => r.textContent)).toEqual(["Novembro · R$ 1.638,25 → R$ 1.388,25", "Dezembro · R$ 1.201,17 → R$ 1.451,17"]);
+    await userEvent.setup().click(screen.getByRole("button", { name: "Mover compra" }));
+    await waitFor(() => expect(srv.state.moves).toEqual([{ target_year: 2026, target_month: 12, scope: "single" }]));
+    expect(await screen.findByText("Compra para mover movida para dezembro")).toBeInTheDocument();
+  });
+
+  it("falha do servidor: 'Não foi possível mover a compra.'", async () => {
+    srv = server();
+    const routes = [{ method: "PATCH", match: /move-invoice$/, reply: () => fail(500) }, ...srv.routes];
+    await open({ rows: [CASH(null)], srv: { ...srv, routes } });
+    await pick("2026-12");
+    await userEvent.setup().click(screen.getByRole("button", { name: "Mover compra" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível mover a compra.");
+  });
+
+  it("em lote (várias linhas) a à vista continua ignorada, como na produção", async () => {
+    await open({ rows: [ROW, CASH(null)] });
+    expect(screen.getByRole("dialog", { name: "Mover Notebook Dell para outra fatura" })).toBeInTheDocument();
+  });
+});
+
 describe("MoveInstallmentDialog: data de pagamento na forma real da API (BUG-07)", () => {
   // O histórico real NÃO traz `paid_date`; só a fatura avulsa (`invoices/{ano}/{mês}`) traz.
   const PAID = { 10: "2026-11-07", 9: "2026-10-07", 8: "2026-09-07" };

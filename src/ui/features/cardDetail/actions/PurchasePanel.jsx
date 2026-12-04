@@ -80,11 +80,15 @@ export function PurchasePanel({ card, transaction, organizationId, isMobile = fa
 
   const view = useMemo(() => purchaseSeriesView({ transaction, byInvoice: commitments.byInvoice, remainingBalance: commitments.remainingBalance }), [transaction, commitments.byInvoice, commitments.remainingBalance]);
   const part = transaction.installment_info?.[0] ?? null;
+  // À vista = 1 parcela só (ou nenhuma `installment_info`): sem faixa de parcelas, sem "Ver as N parcelas", sem texto de parcela.
+  const cash = !(Number(part?.total_installments) > 1);
   const currency = card.currency ?? transaction.value?.currency ?? null;
   const totalCents = toCents(transaction.value);
   const eachCents = toCents(part?.amount);
   const count = view.total ?? 0;
-  const subtitle = `${totalCents == null ? "" : `${fmtCents(totalCents, currency)} em `}${count}× de ${fmtCents(eachCents, currency)}`;
+  const subtitle = cash
+    ? (totalCents ?? eachCents) == null ? "" : fmtCents(totalCents ?? eachCents, currency)
+    : `${totalCents == null ? "" : `${fmtCents(totalCents, currency)} em `}${count}× de ${fmtCents(eachCents, currency)}`;
   const paidCount = view.paidNumbers ? view.paidNumbers.length : null;
   const loadingSeries = commitments.status === "loading" || commitments.status === "idle";
   const failedSeries = commitments.status === "error";
@@ -97,7 +101,7 @@ export function PurchasePanel({ card, transaction, organizationId, isMobile = fa
     !loadingSeries && view.lastDue ? `última vence ${view.lastDue}` : null,
   ].filter(Boolean);
   const summary = summaryParts.flatMap((part, index) => (index === 0 ? [part] : [" · ", part]));
-  const overline = `Compra parcelada · ${cardShortName(card)}`;
+  const overline = `${cash ? "Compra à vista" : "Compra parcelada"} · ${cardShortName(card)}`;
 
   const save = async () => {
     setProblem(null);
@@ -108,24 +112,26 @@ export function PurchasePanel({ card, transaction, organizationId, isMobile = fa
 
   const body = (
     <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? SPACE[12] : SPACE[20] }}>
-      <div style={{ display: "flex", flexDirection: "column", gap: SPACE[8] }}>
-        <span style={{ ...TYPE.chipLabel, color: T.inkMid }}>Parcelas</span>
-        <InstallmentTicks total={view.total} paidNumbers={view.paidNumbers} current={view.n} />
-        <div data-testid="purchase-summary" style={{ ...TYPE.support, color: T.inkMid }}>{summary}</div>
-        {failedSeries ? (
-          <div role="alert" style={{ display: "flex", alignItems: "center", gap: SPACE[8], flexWrap: "wrap", ...TYPE.note, color: T.redDeep }}>
-            <span>Não foi possível abrir o lançamento original.</span>
-            <Btn variant="secondary" size="sm" onClick={commitments.retry}>Tentar de novo</Btn>
-          </div>
-        ) : null}
-      </div>
+      {cash ? null : (
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE[8] }}>
+          <span style={{ ...TYPE.chipLabel, color: T.inkMid }}>Parcelas</span>
+          <InstallmentTicks total={view.total} paidNumbers={view.paidNumbers} current={view.n} />
+          <div data-testid="purchase-summary" style={{ ...TYPE.support, color: T.inkMid }}>{summary}</div>
+          {failedSeries ? (
+            <div role="alert" style={{ display: "flex", alignItems: "center", gap: SPACE[8], flexWrap: "wrap", ...TYPE.note, color: T.redDeep }}>
+              <span>Não foi possível abrir o lançamento original.</span>
+              <Btn variant="secondary" size="sm" onClick={commitments.retry}>Tentar de novo</Btn>
+            </div>
+          ) : null}
+        </div>
+      )}
       <div style={{ display: "flex", flexDirection: "column", gap: SPACE[6] }}>
         <Label text="Categoria">
           <Select aria-label="Categoria" value={categoryId} style={fieldStyle(isMobile)} onChange={(event) => setCategoryId(event.target.value)}>
             {(catalog.data?.categories ?? []).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
           </Select>
         </Label>
-        <span style={{ ...TYPE.note, color: T.inkLight }}>{`Muda as ${count} parcelas de uma vez.`}</span>
+        {cash ? null : <span style={{ ...TYPE.note, color: T.inkLight }}>{`Muda as ${count} parcelas de uma vez.`}</span>}
       </div>
       <Label text="Descrição">
         <input aria-label="Descrição" value={description} onChange={(event) => setDescription(event.target.value)} style={fieldStyle(isMobile)} />
@@ -133,13 +139,13 @@ export function PurchasePanel({ card, transaction, organizationId, isMobile = fa
       {problem || update.error ? <div role="alert" style={{ ...TYPE.note, color: T.redDeep }}>{problem ?? update.error}</div> : null}
       <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", gap: SPACE[8] }}>
         <Btn variant="dark" size={isMobile ? "xl" : "lg"} full={isMobile} disabled={update.pending} style={isMobile ? undefined : { flex: 1 }} onClick={save}>{update.pending ? "Salvando…" : "Salvar"}</Btn>
-        <Btn variant="secondary" size={isMobile ? "xl" : "lg"} full={isMobile} onClick={() => onSeeInstallments(transaction)}>{`Ver as ${count} parcelas`}</Btn>
+        {cash ? null : <Btn variant="secondary" size={isMobile ? "xl" : "lg"} full={isMobile} onClick={() => onSeeInstallments(transaction)}>{`Ver as ${count} parcelas`}</Btn>}
       </div>
       <div style={{ display: "flex", flexDirection: "column", gap: SPACE[10], paddingTop: SPACE[16], borderTop: `1px solid ${T.border}` }}>
         <span style={{ ...TYPE.chipLabel, color: T.inkMid }}>A compra está na fatura errada ou foi devolvida?</span>
         <Option isMobile={isMobile} title="Mover para outra fatura" support="Mostra antes como ficam as duas faturas" onClick={() => onMove(transaction)} />
         <Option isMobile={isMobile} title="Lançar estorno" support="Devolução total ou de parte; a fatura mostra o crédito" onClick={() => onRefund(transaction)} />
-        <Option isMobile={isMobile} tone="danger" title="Excluir a compra" support={`Apaga as ${count} parcelas; dá para desfazer logo depois`} onClick={() => onDelete(transaction)} />
+        <Option isMobile={isMobile} tone="danger" title="Excluir a compra" support={cash ? "Apaga a compra; dá para desfazer logo depois" : `Apaga as ${count} parcelas; dá para desfazer logo depois`} onClick={() => onDelete(transaction)} />
       </div>
     </div>
   );

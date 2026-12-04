@@ -17,8 +17,9 @@ export function undoReducer(state, event) {
   return state;
 }
 
-/** TO.01: "Parcela 3 do Notebook movida para dezembro" · "4 parcelas movidas para dezembro". */
+/** TO.01: "Parcela 3 do Notebook movida para dezembro" · "4 parcelas movidas para dezembro" · à vista (`n` nulo): "Café movida para dezembro". */
 export function moveNoticeText({ count, n, purchase, month }) {
+  if (count === 1 && n == null) return `${purchase} movida para ${monthName(month)}`;
   return count === 1 ? `Parcela ${n} do ${purchase} movida para ${monthName(month)}` : `${count} parcelas movidas para ${monthName(month)}`;
 }
 export const paidNoticeText = ({ month, cardName }) => `Fatura de ${monthName(month)} do ${cardName} marcada como paga`;
