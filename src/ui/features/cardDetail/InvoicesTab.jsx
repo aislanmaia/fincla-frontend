@@ -158,7 +158,7 @@ export function InvoicesTab({
   const [evoHot, setEvoHot] = useState(null);
   const payment = useInvoicePayment({ organizationId, card, notices: actions.notices, reload: actions.reload });
 
-  useEffect(() => registerReload(() => { detail.reload(); future.reload(); week.reload(); budgets.reload(); }), [registerReload, detail.reload, future.reload, week.reload, budgets.reload]);
+  useEffect(() => registerReload(() => { detail.reload(); future.reload(); week.reload(); budgets.reload(); paceHistory.reload(); }), [registerReload, detail.reload, future.reload, week.reload, budgets.reload, paceHistory.reload]);
 
   const goInvoice = useCallback((target) => navigate({ to: invoiceDashboardPath(cardPublicId, target.year, target.month) }), [navigate, cardPublicId]);
   const ledger = useCallback((extra = {}) => navigate(cardLedgerLink(cardPublicId, { invoice: selected, ...extra })), [navigate, cardPublicId, selected]);

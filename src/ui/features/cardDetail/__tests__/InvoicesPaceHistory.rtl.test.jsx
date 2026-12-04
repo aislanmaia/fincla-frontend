@@ -19,15 +19,20 @@ const history = (octInstallments) => {
   return { ...wire, monthly_data: wire.monthly_data.map((r) => (r.month === 10 ? { ...r, installments_amount: octInstallments } : r)) };
 };
 /** `pace` = what the SEPARATE include_commitments request answers (a wire, or `"fail"`); the main history never carries commitments. */
+let paceAnswer;
+const frame = (token = 0) => (
+  <CardDetailFrame cardPublicId={PUB} tab="invoices" year={2026} month={11} navigate={vi.fn()} isMobile={false} organizationId={ORG}
+    transactionsRefreshToken={token} onReconcileInvoice={vi.fn()} onNewItem={vi.fn()} onNewCardRefund={vi.fn()} />
+);
 function mount(pace) {
+  paceAnswer = pace;
   const plain = { ...historyWire() };
   const routes = [
-    { method: "GET", match: /\/invoices\/history$/, reply: (call) => (call.params.include_commitments ? (pace === "fail" ? fail(500) : ok(history(pace))) : ok(plain)) },
+    { method: "GET", match: /\/invoices\/history$/, reply: (call) => (call.params.include_commitments ? (paceAnswer === "fail" ? fail(500) : ok(history(paceAnswer))) : ok(plain)) },
     ...routesFor(),
   ];
   http = installHttp(routes);
-  render(<CardDetailFrame cardPublicId={PUB} tab="invoices" year={2026} month={11} navigate={vi.fn()} isMobile={false} organizationId={ORG}
-    onReconcileInvoice={vi.fn()} onNewItem={vi.fn()} onNewCardRefund={vi.fn()} />);
+  return render(frame());
 }
 const text = (el) => el.textContent.replace(/ /g, " ");
 const SCALE = (240 - 16 - 28); // viewBox px between the baseline and the top of the plot
@@ -76,5 +81,17 @@ describe("Faturas: Velocidade de gasto lê as parcelas da fatura anterior num pe
     expect(text(block)).not.toContain("começa nos");
     expect(text(block)).toContain("R$ 473,95 a mais que outubro"); // diferença crua: 874,18 − 400,23
     expect(drawnGap(block).raw / SCALE).toBeCloseTo(473.95 / 1164.3, 3); // máximo do gráfico cru = 1.164,30
+  });
+
+  it("excluir/mover uma parcelada (o token sobe): o pedido do ritmo é refeito e a frase muda para +R$ 738,02", async () => {
+    const view = mount(money(764.07));
+    const block = await paceBlock();
+    expect(text(block)).toContain("R$ 473,95 a mais que outubro");
+    const before = historyCalls().filter((c) => c.params.include_commitments).length;
+    paceAnswer = money(500); // a parcela mudou no servidor
+    view.rerender(frame(1));
+    await vi.waitFor(() => expect(text(screen.getByTestId("pace-block"))).toContain("R$ 738,02 a mais que outubro"));
+    expect(historyCalls().filter((c) => c.params.include_commitments).length).toBe(before + 1);
+    expect(drawnGap(screen.getByTestId("pace-block")).raw / SCALE).toBeCloseTo(738.02 / 1638.25, 3);
   });
 });
