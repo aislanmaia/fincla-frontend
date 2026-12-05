@@ -14,6 +14,8 @@ describe("trendDelta (Owner 05/12): variação contra a fatura anterior, nunca p
     [[0, 0, 48990, 48990, 48990, 48990], "igual a nov"],
     // apareceu agora
     [[0, 0, 0, 0, 0, 12000], "nova"],
+    // já teve gasto antes, só faltou na fatura anterior: não é "nova" (achado em produção, 05/12)
+    [[0, 0, 0, 9000, 0, 13250], "não teve em nov"],
   ])("%j → %s", (values, delta) => {
     expect(trendDelta(values, 11)).toBe(delta);
   });
@@ -43,7 +45,7 @@ describe("trendRows: categorias da fatura × category_breakdown do histórico", 
 
     const withMoney = trendRows({ history, categories: cats, selected: { year: 2026, month: 11 }, currency: "BRL" });
     expect(plain(withMoney[0].amount)).toBe("R$ 1.000,00");
-    expect(withMoney[1].delta).toBe("nova");
+    expect(withMoney[1].delta).toBe("não teve em out"); // Moradia teve em agosto: não é "nova"
   });
 
   it("sem histórico o bloco some (lista vazia)", () => {
