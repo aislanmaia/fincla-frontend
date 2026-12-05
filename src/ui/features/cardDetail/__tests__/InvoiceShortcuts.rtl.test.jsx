@@ -139,6 +139,9 @@ describe("Atalhos: cada linha e cada barra leva ao destino com o chip ou a busca
     const navigate = mount();
     const rows = await within(await block("trend-block")).findAllByTestId("trend-row");
     expect(rows.map((r) => text(r.children[1]))).toEqual(["Alimentação", "Compras pessoais", "Transporte"]);
+    // Owner 05/12: toda linha mostra o valor desta fatura (nada em branco); o nome não é cortado numa linha só.
+    for (const r of rows) expect(within(r).getByTestId("trend-amount").textContent).toMatch(/^R\$/);
+    expect(within(rows[0]).getByTestId("trend-name").style.whiteSpace).not.toBe("nowrap");
     fireEvent.click(rows[0]);
     expect(navigate).toHaveBeenLastCalledWith({ to: LEDGER, search: { fc_inv: "2026-11", fc_lcat: "cat-food" } });
   });

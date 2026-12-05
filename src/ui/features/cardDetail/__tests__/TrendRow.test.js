@@ -1,20 +1,25 @@
 import { describe, expect, it } from "vitest";
 
-import { trendLabel, trendRows } from "../TrendRow.jsx";
+import { trendDelta, trendRows } from "../TrendRow.jsx";
 
-describe("trendLabel (FA.47): sobe · parcela fixa · volta · estável", () => {
+const plain = (t) => t?.replace(/\s/g, " ");
+
+describe("trendDelta (Owner 05/12): variação contra a fatura anterior, nunca palavra solta", () => {
   it.each([
-    [[4500, 5200, 4800, 4000, 1500, 10000], "sobe"],
-    [[0, 0, 48990, 48990, 48990, 48990], "parcela fixa"],
-    [[6000, 5500, 7000, 5000, 400, 7500], "volta"],
-    [[3000, 2500, 3500, 3000, 2800, 3200], "estável"],
-    [[3000, 2500, 3500, 3000, 3200, 1000], null],
-  ])("%j → %s", (values, label) => {
-    expect(trendLabel(values)).toBe(label);
+    // caiu em relação ao mês passado: antes dizia "sobe" (média dos 4 mais antigos), agora diz que caiu
+    [[0, 0, 0, 0, 90000, 60000], "↓ 33% vs nov"],
+    [[4500, 5200, 4800, 4000, 1500, 10000], "↑ 567% vs nov"],
+    // queda sem palavra antes (linha em branco): agora sempre diz
+    [[3000, 2500, 3500, 3000, 3200, 1000], "↓ 69% vs nov"],
+    [[0, 0, 48990, 48990, 48990, 48990], "igual a nov"],
+    // apareceu agora
+    [[0, 0, 0, 0, 0, 12000], "nova"],
+  ])("%j → %s", (values, delta) => {
+    expect(trendDelta(values, 11)).toBe(delta);
   });
 
-  it("sem os 6 valores (algum null) não afirma nada", () => {
-    expect(trendLabel([1, 2, null, 4, 5, 6])).toBeNull();
+  it("fatura anterior desconhecida (null): não compara", () => {
+    expect(trendDelta([1, 2, 3, 4, null, 6], 11)).toBeNull();
   });
 });
 
@@ -33,7 +38,12 @@ describe("trendRows: categorias da fatura × category_breakdown do histórico", 
     const rows = trendRows({ history, categories: cats, selected: { year: 2026, month: 11 } });
     expect(rows[0].values).toEqual([45000, 52000, 48000, 40000, 15000, 100000]);
     expect(rows[1].values).toEqual([0, 0, 27417, 0, 0, 27417]);
-    expect(rows[0].label).toBe("sobe");
+    expect(rows[0].delta).toBe("↑ 567% vs out");
+    expect(rows[0].amount).toBeNull(); // sem moeda não formata
+
+    const withMoney = trendRows({ history, categories: cats, selected: { year: 2026, month: 11 }, currency: "BRL" });
+    expect(plain(withMoney[0].amount)).toBe("R$ 1.000,00");
+    expect(withMoney[1].delta).toBe("nova");
   });
 
   it("sem histórico o bloco some (lista vazia)", () => {
