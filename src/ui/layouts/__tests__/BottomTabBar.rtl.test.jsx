@@ -89,6 +89,24 @@ describe("<BottomTabBar>", () => {
     expect(run).toHaveBeenCalledTimes(1);
   });
 
+  it("a grade 2x2 só liga quando alguma ação traz size 'xl' (sem xl a barra segue em fila); a grade respeita disabled", () => {
+    const run = vi.fn();
+    const { rerender } = render(<BottomTabBar page="transactions" onNav={vi.fn()} onNew={vi.fn()} selectionActions={[{ key: "a", label: "Um", onRun: run }, { key: "b", label: "Dois", onRun: vi.fn() }]} />);
+    let bar = screen.getByTestId("selection-actions");
+    expect(bar.getAttribute("data-layout")).toBeNull();
+    expect(bar.style.display).toBe("flex");
+    rerender(<BottomTabBar page="transactions" onNav={vi.fn()} onNew={vi.fn()} selectionActions={[{ key: "a", size: "xl", label: "Um", onRun: run }, { key: "b", size: "xl", label: "Dois", disabled: true, onRun: vi.fn() }]} />);
+    bar = screen.getByTestId("selection-actions");
+    expect(bar.getAttribute("data-layout")).toBe("grid");
+    expect(bar.style.display).toBe("grid");
+    const two = within(bar).getByRole("button", { name: "Dois" });
+    expect(two.disabled).toBe(true);
+    expect(two.style.opacity).toBe("0.48");
+    fireEvent.click(two);
+    fireEvent.click(within(bar).getByRole("button", { name: "Um" }));
+    expect(run).toHaveBeenCalledTimes(1);
+  });
+
   // #384: a área "Minha conta" só entra no seletor do "Mais" quando a pessoa tem conta pessoal.
   describe("seletor de área no Mais", () => {
     const consultant = { is_consultant: true, subscription: { status: "active", features: ["multi_org_dashboard"] } };

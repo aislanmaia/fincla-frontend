@@ -22,16 +22,64 @@ import type {
   OverdueMoney,
 } from './types';
 
+/** Conferência mais recente concluída da fatura (BE-15). `final_difference` = banco − Fincla (desembrulhado; a moeda é a do cartão). */
+export interface LastReconciliation {
+  import_id: string;
+  concluded_at: string;
+  final_difference: number | null;
+}
+
+/** `InvoiceResponse` + `last_reconciliation`: `null` = nunca conferida; ausente = resposta antiga (desconhecido). */
+export type CardInvoiceResponse = InvoiceResponse & {
+  last_reconciliation?: LastReconciliation | null;
+  /** BE-7: a fatura foi conferida com o extrato. Ausente = resposta antiga (desconhecido, nunca `false`). */
+  reconciled?: boolean;
+  /** BE-7: a conta que pagou a fatura; `null` = não paga (ou paga sem conta). Ausente = resposta antiga. */
+  paid_account_id?: string | null;
+};
+
+export interface ByInvoiceInstallment {
+  transaction_id: number;
+  series_id: string | null;
+  description: string;
+  amount: number | null;
+  installment_number: number;
+  total_installments: number;
+  due_date: string;
+  purchase_date: string | null;
+  category_id: string | null;
+  category_name: string | null;
+  category_color: string | null;
+}
+
+/** Uma fatura (mês do fechamento) de `future-commitments.by_invoice` (BE-3). Dinheiro desembrulhado, na moeda do cartão. */
+export interface ByInvoiceEntry {
+  invoice: { year: number; month: number };
+  status: 'open' | 'closed' | 'overdue' | 'forecast';
+  installments_amount: number | null;
+  recurring_posted_amount: number | null;
+  posted_amount: number | null;
+  expected_monthly_amount: number | null;
+  expected_annual_amount: number | null;
+  expected_recurring_amount: number | null;
+  projected_total: number | null;
+  installments?: ByInvoiceInstallment[];
+}
+
+export type FutureCommitmentsWithByInvoice = FutureCommitmentsResponse & { by_invoice?: ByInvoiceEntry[] };
+
 /**
  * Lista todos os cartões de crédito de uma organização
  */
 export const listCreditCards = async (
-  organizationId: string
+  organizationId: string,
+  { includeArchived = false }: { includeArchived?: boolean } = {}
 ): Promise<CreditCard[]> => {
   const response = await apiClient.get<CreditCard[]>(
     '/credit-cards',
     {
-      params: { organization_id: organizationId },
+      // BE-12: o padrão do servidor é só ativos; o parâmetro só vai quando pedido (a chamada antiga não muda).
+      params: { organization_id: organizationId, ...(includeArchived ? { include_archived: true } : {}) },
     }
   );
   return unwrapMoney(response.data);
@@ -102,6 +150,22 @@ export const cancelScheduledCycleChange = async (
   return unwrapMoney(response.data);
 };
 
+/** BE-12: as contagens das confirmações de arquivar e excluir (também de cartão arquivado). Nunca `null`: sem nada, `0` e `0`. */
+export interface CardCounts {
+  invoices_count: number;
+  purchases_count: number;
+}
+
+export const getCardCounts = async (
+  cardId: number,
+  organizationId: string
+): Promise<CardCounts> => {
+  const response = await apiClient.get<CardCounts>(`/credit-cards/${cardId}/counts`, {
+    params: { organization_id: organizationId },
+  });
+  return response.data;
+};
+
 /**
  * Deleta um cartão de crédito
  */
@@ -123,8 +187,8 @@ export const getCreditCardInvoice = async (
   month: number,
   organizationId: string,
   { includeMetrics = false, includeChanges = false, emptyAsNull = false }: { includeMetrics?: boolean; includeChanges?: boolean; emptyAsNull?: boolean } = {}
-): Promise<InvoiceResponse | null> => {
-  const response = await apiClient.get<InvoiceResponse | null>(
+): Promise<CardInvoiceResponse | null> => {
+  const response = await apiClient.get<CardInvoiceResponse | null>(
     `/credit-cards/${cardId}/invoices/${year}/${month}`,
     {
       params: { organization_id: organizationId, ...(includeMetrics ? { include_metrics: true } : {}), ...(includeChanges ? { include_changes: true } : {}), ...(emptyAsNull ? { empty_as_null: true } : {}) },
@@ -143,8 +207,8 @@ export const getCurrentCreditCardInvoice = async (
   cardId: number,
   organizationId: string,
   { emptyAsNull = false }: { emptyAsNull?: boolean } = {}
-): Promise<InvoiceResponse | null> => {
-  const response = await apiClient.get<InvoiceResponse | null>(
+): Promise<CardInvoiceResponse | null> => {
+  const response = await apiClient.get<CardInvoiceResponse | null>(
     `/credit-cards/${cardId}/invoices/current`,
     {
       params: { organization_id: organizationId, ...(emptyAsNull ? { empty_as_null: true } : {}) },
@@ -177,10 +241,12 @@ export const getInvoiceHistory = async (
       ...(includeCommitments ? {
         installments_amount_currency: toCurrency(row.installments_amount),
         recurrences_amount_currency: toCurrency(row.recurrences_amount),
+        recurring_charges_amount_currency: toCurrency(row.recurring_charges_amount),
         commitments_category_breakdown: row.commitments_category_breakdown?.map((category) => ({
           ...category,
           installments_amount_currency: toCurrency(category.installments_amount),
           recurrences_amount_currency: toCurrency(category.recurrences_amount),
+          recurring_charges_amount_currency: toCurrency(category.recurring_charges_amount),
         })),
       } : {}),
     })),
@@ -188,18 +254,29 @@ export const getInvoiceHistory = async (
   return unwrapMoney(data);
 };
 
+/** Resposta de mark-paid/unmark-paid com a conta que pagou (BE-8): `null` quando a fatura não está paga. */
+export type InvoicePaymentResponse = InvoiceMarkPaidResponse & { paid_account_id?: string | null };
+
+/** Corpo de mark-paid (BE-8): data e conta, ambas opcionais. */
+export type MarkInvoicePaidBody = MarkInvoicePaidRequest & { account_id?: string };
+
+/** Alvo de mover parcela (BE-6): sem `scope` o servidor move a compra inteira (chamada antiga). */
+export type MoveInstallmentTarget = MoveInstallmentRequest & { scope?: 'single' | 'following' };
+
 /**
- * Marca uma fatura como paga
+ * Marca uma fatura como paga. `accountId` = conta de onde o valor sai (na moeda do cartão; 422 INVOICE_PAYMENT_ACCOUNT_INVALID
+ * se não for). Sem data e sem conta, o corpo vai vazio (comportamento de antes).
  */
 export const markInvoicePaid = async (
   cardId: number,
   year: number,
   month: number,
   organizationId: string,
-  paidDate?: string
-): Promise<InvoiceMarkPaidResponse> => {
-  const body: MarkInvoicePaidRequest = paidDate ? { paid_date: paidDate } : {};
-  const response = await apiClient.patch<InvoiceMarkPaidResponse>(
+  paidDate?: string,
+  accountId?: string
+): Promise<InvoicePaymentResponse> => {
+  const body: MarkInvoicePaidBody = { ...(paidDate ? { paid_date: paidDate } : {}), ...(accountId ? { account_id: accountId } : {}) };
+  const response = await apiClient.patch<InvoicePaymentResponse>(
     `/credit-cards/${cardId}/invoices/${year}/${month}/mark-paid`,
     body,
     { params: { organization_id: organizationId } }
@@ -215,8 +292,8 @@ export const unmarkInvoicePaid = async (
   year: number,
   month: number,
   organizationId: string
-): Promise<InvoiceMarkPaidResponse> => {
-  const response = await apiClient.patch<InvoiceMarkPaidResponse>(
+): Promise<InvoicePaymentResponse> => {
+  const response = await apiClient.patch<InvoicePaymentResponse>(
     `/credit-cards/${cardId}/invoices/${year}/${month}/unmark-paid`,
     {},
     { params: { organization_id: organizationId } }
@@ -233,7 +310,7 @@ export const moveInstallmentToInvoice = async (
   cardId: number,
   transactionId: number,
   organizationId: string,
-  target: MoveInstallmentRequest
+  target: MoveInstallmentTarget
 ): Promise<MoveInstallmentResponse> => {
   const response = await apiClient.patch<MoveInstallmentResponse>(
     `/credit-cards/${cardId}/installments/${transactionId}/move-invoice`,
@@ -255,8 +332,8 @@ export const getFutureCommitments = async (
   months: number = 6,
   includeInventory: boolean = false,
   includeRemaining: boolean = false
-): Promise<FutureCommitmentsResponse> => {
-  const response = await apiClient.get<FutureCommitmentsResponse>(
+): Promise<FutureCommitmentsWithByInvoice> => {
+  const response = await apiClient.get<FutureCommitmentsWithByInvoice>(
     `/credit-cards/${cardId}/future-commitments`,
     {
       params: { organization_id: organizationId, months, ...(includeInventory ? { include_inventory: true } : {}), ...(includeRemaining ? { include_remaining: true } : {}) },

@@ -13,16 +13,22 @@ import { writeReach } from "./writeReach.js";
 import { ClientViewContext } from "../clientViewContext.js";
 import { ConfirmActionInline, ConfirmActionModal } from "../../transactions/ConfirmAction.jsx";
 import { BulkMoveDialog } from "../../transactions/bulkMove/BulkMoveDialog.jsx";
-import { CategorizeDialog, MoveInstallmentDialog } from "../../cardTransactions/LedgerDialogs.jsx";
+import { CategorizeDialog } from "../../cardTransactions/LedgerDialogs.jsx";
+import { MoveInstallmentDialog } from "../../cardDetail/actions/MoveInstallmentDialog.jsx";
 import { AssistantDrawer } from "../../cardTransactions/LedgerPanels.jsx";
 import { ContributionModal } from "../../goals/ContributionModal.jsx";
 import { AdjustBudgetDialog } from "../../dashboard/AdjustBudgetDialog.jsx";
 import { NotesDialog } from "../../cardHub/NotesDialog.jsx";
 import { EditCardDialog } from "../../cardHub/EditCardDialog.jsx";
-import { HubInvoices } from "../../cardHub/HubInvoices.jsx";
+import { CreateCardDialog } from "../../cardHub/CreateCardDialog.jsx";
 import { PayControls } from "../../invoiceDashboard/PayControls.jsx";
-import { DeleteInvoiceItemModal, ReallocateInstallmentModal } from "../../creditCards/CartoesModals.jsx";
 import { viewedClientStore } from "../viewedClientStore.js";
+import { WRITERS as CARD_ACTIONS_WRITERS } from "./writeSurfaces/cardActions.js";
+import { WRITERS as CARD_ARCHIVE_WRITERS } from "./writeSurfaces/cardArchive.js";
+import { WRITERS as CARD_COMMITMENTS_WRITERS } from "./writeSurfaces/cardCommitments.js";
+import { WRITERS as CARD_DETAIL_WRITERS } from "./writeSurfaces/cardDetail.js";
+import { WRITERS as CARD_HOME_WRITERS } from "./writeSurfaces/cardHome.js";
+import { WRITERS as CARD_TRANSACTIONS_WRITERS } from "./writeSurfaces/cardTransactions.js";
 
 /**
  * R11 acceptance: every place where a consultant SAVES inside a client's panel shows whose account it changes
@@ -224,11 +230,6 @@ const SURFACES = [
     open: async (user) => { await user.click(await screen.findByRole("button", { name: "Nova recorrência" })); await idle(); },
   },
   {
-    id: "card-add", text: CHANGE, files: ["features/creditCards/CardFormSheet.jsx"], width: 1280,
-    path: "/cards",
-    open: async (user) => { await user.click(await screen.findByRole("button", { name: /Novo cartão/ })); await idle(); },
-  },
-  {
     id: "category-new", text: CHANGE, files: ["features/settings/CategoriesTagsSettingsPanel.jsx"], width: 1280,
     path: "/planning/categories", prepare: withCatalog,
     open: async (user) => { await user.click(await screen.findByRole("button", { name: /Nova categoria/ })); await idle(); },
@@ -303,7 +304,6 @@ const ALERT = { category: { name: "Lazer" }, budget: { limit: { amount: "500", c
 const BUDGET = { id: "bud-1", baseAmount: 500, monthLimit: null };
 const GOAL = { id: "goal-1", nome: "Viagem", atual: 100, meta: 1000, moeda: "BRL" };
 const CARD = { id: "card-1", public_id: CARD_ID, brand: "Visa", description: "Cartão", last4: "1234", credit_limit: null, due_day: 10, closing_day: 3, currency: "BRL" };
-const INVOICE = { key: "2026-12", year: 2026, month: 12, status: "open", total: 100, itemsCount: 1, isEmpty: false, dueDate: "2026-12-10", overdue: false };
 const MUTATION = { pending: false, error: null };
 
 /**
@@ -317,7 +317,7 @@ const COMPONENTS = [
   { id: "bulk-move-desktop", text: CHANGE, files: ["features/transactions/bulkMove/BulkMoveDialog.jsx", "features/accounts/ModalShell.jsx"], node: () => <BulkMoveDialog isMobile={false} organizationId={CAMILA} accounts={[]} transactions={[]} onClose={noop} onMoved={noop} /> },
   { id: "bulk-move-mobile", text: CHANGE, files: ["features/transactions/bulkMove/BulkMoveDialog.jsx", "components/BottomSheet.jsx"], node: () => <BulkMoveDialog isMobile organizationId={CAMILA} accounts={[]} transactions={[]} onClose={noop} onMoved={noop} /> },
   { id: "ledger-categorize", text: CHANGE, files: ["features/cardTransactions/LedgerDialogs.jsx"], node: () => <CategorizeDialog rows={[{ id: 1, type: "expense" }]} categories={[]} onSubmit={noop} onClose={noop} /> },
-  { id: "ledger-move-installment", text: CHANGE, files: ["features/cardTransactions/LedgerDialogs.jsx"], node: () => <MoveInstallmentDialog rows={[]} invoiceOptions={[]} onSubmit={noop} onClose={noop} /> },
+  { id: "ledger-move-installment", text: CHANGE, files: ["features/cardDetail/actions/MoveInstallmentDialog.jsx", "features/cardTransactions/LedgerDialogs.jsx"], node: () => <MoveInstallmentDialog rows={[]} invoiceOptions={[]} onSubmit={noop} onClose={noop} /> },
   { id: "ledger-assistant", text: CHANGE, files: ["features/cardTransactions/LedgerPanels.jsx", "features/cardTransactions/LedgerDialogs.jsx"], node: () => <AssistantDrawer insights={{ items: [], scanned: 0 }} onClose={noop} onSelect={noop} onCategorize={noop} onApply={noop} /> },
   { id: "goal-contribution", text: CHANGE, files: ["features/goals/ContributionModal.jsx"], node: () => <ContributionModal goal={GOAL} organizationId={CAMILA} live={false} onClose={noop} onSubmit={noop} /> },
   {
@@ -328,12 +328,11 @@ const COMPONENTS = [
   },
   { id: "adjust-budget-mobile", text: CHANGE, files: ["features/dashboard/AdjustBudgetDialog.jsx", "components/BottomSheet.jsx"], mobile: true, node: () => <AdjustBudgetDialog alert={ALERT} budget={BUDGET} organizationId={CAMILA} asOfDate="2026-12-01" isMobile onClose={noop} /> },
   { id: "card-notes", text: CHANGE, files: ["features/cardHub/NotesDialog.jsx", "features/cardHub/HubDialog.jsx"], node: () => <NotesDialog initialNotes="" isMobile={false} onSave={noop} onClose={noop} /> },
+  // Drawn directly: the screens that open it (the card home) are empty shells until their tickets land.
+  { id: "card-add", text: CHANGE, files: ["features/creditCards/CardFormSheet.jsx"], node: () => <CreateCardDialog organizationId={CAMILA} isMobile={false} onCreate={noop} onClose={noop} /> },
   { id: "card-edit", text: CHANGE, files: ["features/cardHub/EditCardDialog.jsx", "features/cardHub/HubDialog.jsx"], node: () => <EditCardDialog card={CARD} organizationId={CAMILA} isMobile={false} onSave={noop} onCancelScheduled={noop} onClose={noop} /> },
   { id: "invoice-pay-controls", text: CHANGE, files: ["features/invoiceDashboard/PayControls.jsx"], node: () => <PayControls status="open" paidDate={null} mutation={MUTATION} onMarkPaid={noop} onUnmarkPaid={noop} now={new Date("2026-12-01T12:00:00")} /> },
   { id: "invoice-unmark-paid", text: CHANGE, files: ["features/invoiceDashboard/PayControls.jsx"], node: () => <PayControls status="paid" paidDate="2026-12-01" mutation={MUTATION} onMarkPaid={noop} onUnmarkPaid={noop} now={new Date("2026-12-01T12:00:00")} /> },
-  { id: "card-hub-pay-invoice", text: CHANGE, files: ["features/cardHub/HubInvoices.jsx"], node: () => <HubInvoices invoices={[INVOICE]} currentKey="2026-12" cardId={CARD_ID} currency="BRL" isMobile={false} now={new Date("2026-12-01T12:00:00")} onNavigate={noop} onMarkPaid={noop} /> },
-  { id: "invoice-move-installment", text: CHANGE, files: ["features/creditCards/CartoesModals.jsx"], node: () => <ReallocateInstallmentModal installmentModal={{ desc: "TV", vParcela: 100 }} installmentTarget={null} setInstallmentTarget={noop} installmentSaved={false} card={{}} formatBRL={(v) => String(v)} isMobile={false} onClose={noop} onConfirm={noop} /> },
-  { id: "invoice-delete-item", text: CHANGE, files: ["features/creditCards/CartoesModals.jsx"], node: () => <DeleteInvoiceItemModal open item={{ description: "TV", amount: 100, affectedInvoices: [] }} formatBRL={(v) => String(v)} isDeleting={false} isMobile={false} onClose={noop} onConfirm={noop} /> },
 ];
 
 describe("R11 — each write surface shows whose account it changes, and saves into it", () => {
@@ -401,7 +400,7 @@ const UI = path.join(SRC, "ui");
 const HIDDEN = "Perfil: the client view hides it (SPEC section 3), nobody reaches it with a client chosen";
 const ONE_CLICK = "one click, covered by the top band";
 /** Surfaces proven by another test file (it must contain the id). */
-const PROVEN_ELSEWHERE = { "card-commitments-move": "commitmentsMoveStrip.rtl.test.jsx" };
+const PROVEN_ELSEWHERE = {};
 
 /** Writes in ONE click, with no window or question: nowhere to put a strip (decision of R11, SPEC). */
 const ONE_CLICK_ACTIONS = [
@@ -409,7 +408,6 @@ const ONE_CLICK_ACTIONS = [
   { file: "pages/TransacoesPage.jsx", action: "undo of the settle notice" },
   { file: "features/dashboard/useOverviewAction.js", action: "Marcar como paga from the overview alert" },
   { file: "features/dashboard/InvoicesCard.jsx", action: "Marcar como paga in the invoices card" },
-  { file: "pages/CardCommitmentsPage.jsx", action: "low-usage toggle of a commitment" },
   { file: "features/settings/CategoriesTagsSettingsPanel.jsx", action: "delete category / delete tag / add tag in the list" },
 ];
 
@@ -421,14 +419,9 @@ const WRITERS = {
   "features/statementImport/ImportedStatements.jsx": { strip: ["statement-reconciliation-page"] },
   "features/transactions/bulkMove/BulkMoveDialog.jsx": { strip: ["bulk-move-desktop", "bulk-move-mobile"] },
   "pages/AccountsPage.jsx": { strip: ["account-form", "account-deactivate-confirm", "account-transfer", "account-adjust-balance"] },
-  "pages/CardAllTransactionsPage.jsx": { strip: ["confirm-action-modal", "ledger-categorize", "ledger-move-installment", "ledger-assistant"] },
-  "pages/CardCommitmentsPage.jsx": { strip: ["card-commitments-move"] },
-  "pages/CardHubPage.jsx": { strip: ["card-notes", "card-edit", "card-add", "card-hub-pay-invoice"] },
   "pages/CardInvoiceReconciliationPage.jsx": { strip: ["card-invoice-reconciliation-page"] },
   "pages/CardInvoiceUndoPage.jsx": { strip: ["card-invoice-undo-page"] },
-  "pages/CartoesPage.jsx": { strip: ["card-add", "invoice-move-installment", "invoice-delete-item"] },
   "pages/DashboardPage.jsx": { strip: ["adjust-budget-desktop"] },
-  "pages/InvoiceDashboardPage.jsx": { strip: ["invoice-pay-controls", "invoice-unmark-paid", "card-notes"] },
   "pages/LifeProjectsPage.jsx": { strip: ["goal-new", "goal-contribution"] },
   "pages/OrcamentosPage.jsx": { strip: ["budget-new", "budget-edit"] },
   "pages/PlannedVsActualPage.jsx": { strip: ["monthly-plan-edit"] },
@@ -436,6 +429,13 @@ const WRITERS = {
   "pages/StatementImportUndoPage.jsx": { strip: ["statement-undo-page"] },
   "pages/StatementReconciliationPage.jsx": { strip: ["statement-reconciliation-page"] },
   "pages/TransacoesPage.jsx": { strip: ["confirm-action-modal", "confirm-action-inline", "bulk-move-desktop"] },
+  // The card areas keep their own rows, one file per area, so parallel tickets never edit the same lines.
+  ...CARD_HOME_WRITERS,
+  ...CARD_DETAIL_WRITERS,
+  ...CARD_ACTIONS_WRITERS,
+  ...CARD_TRANSACTIONS_WRITERS,
+  ...CARD_COMMITMENTS_WRITERS,
+  ...CARD_ARCHIVE_WRITERS,
 };
 
 /** `.jsx` source without comments. */
@@ -507,6 +507,5 @@ describe("R11 — the list of surfaces is complete", () => {
       const own = [...SURFACES, ...COMPONENTS].filter((surface) => row.strip.includes(surface.id) && surface.files.includes(file));
       for (const surface of own) expect(drawsStrip(file), `${file} (${surface.id})`).toBe(true);
     }
-    expect(drawsStrip("pages/CardCommitmentsPage.jsx")).toBe(true);
   });
 });

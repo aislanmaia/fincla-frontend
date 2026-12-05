@@ -14,6 +14,7 @@ function scroller(top = 0) {
   return el;
 }
 const scrollTo = (el, top) => act(() => { el.scrollTop = top; el.dispatchEvent(new Event("scroll")); });
+const INNER_COLUMNS = "minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr)"; // sides = their content at least, the rest split equally: the title is centred when it fits
 const bar = () => screen.getByTestId("mobile-top-bar");
 
 describe("<MobileTopBar> main screen", () => {
@@ -156,5 +157,46 @@ describe("<MobileTopBar> registered pieces", () => {
     expect(screen.getByText("Principal ••4821")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: /Cartões/ }));
     expect(run).toHaveBeenCalledTimes(1);
+  });
+
+  it("card title: the name is the elastic piece (ellipsis) and the final stays whole, so only the name is ever cut (BUG-18); token gap of 8 px between the columns", () => {
+    render(<MobileTopBar config={{ kind: "inner", title: "Principal ••4821", titleLast4: "4821", swatch: "#7C3AED", back: { label: "Cartões", run: vi.fn() } }} scrollEl={scroller(100)} />);
+    const row = screen.getByTestId("mobile-top-bar-row");
+    expect(row.style.columnGap).toBe("8px");
+    expect(row.style.gridTemplateColumns).toBe(INNER_COLUMNS); // centred on the screen when it fits; the middle only shrinks when the room ends
+    const name = screen.getByText("Principal");
+    const tail = screen.getByText("••4821");
+    expect(name.style.flex).toBe("0 1 auto");
+    expect(name.style.minWidth).toBe("0px");
+    expect(name.style.textOverflow).toBe("ellipsis");
+    expect(tail.style.flex).toBe("0 0 auto");
+    expect(tail.style.textOverflow).toBe("");
+    expect(screen.getByTestId("top-bar-swatch").style.flex).toBe("0 0 auto");
+  });
+
+  it("card screen with a short title: same centred grid, name and final in separate pieces", () => {
+    render(<MobileTopBar config={{ kind: "inner", title: "Loja ••7710", titleLast4: "7710", swatch: "#D97706", back: { label: "Cartões", run: vi.fn() } }} scrollEl={scroller(100)} />);
+    expect(screen.getByTestId("mobile-top-bar-row").style.gridTemplateColumns).toBe(INNER_COLUMNS);
+    expect(screen.getByText("Loja").style.flex).toBe("0 1 auto");
+    expect(screen.getByText("••7710").style.flex).toBe("0 0 auto");
+  });
+
+  it("account reconcile screen (/accounts/:id/reconcile): the same centred grid, a single elastic title", () => {
+    render(<MobileTopBar config={{ kind: "inner", title: "Conciliar extrato", back: { label: "Contas", run: vi.fn() } }} scrollEl={scroller(100)} />);
+    expect(screen.getByTestId("mobile-top-bar-row").style.gridTemplateColumns).toBe(INNER_COLUMNS);
+    expect(screen.getByText("Conciliar extrato").style.textOverflow).toBe("ellipsis");
+  });
+
+  it("a long card name is the piece that gives way: ellipsis on the name, the final whole", () => {
+    render(<MobileTopBar config={{ kind: "inner", title: "Cartão Empresa Loja ••4821", titleLast4: "4821", swatch: "#7C3AED", back: { label: "Cartões", run: vi.fn() } }} scrollEl={scroller(100)} />);
+    const name = screen.getByText("Cartão Empresa Loja");
+    expect(name.style.textOverflow).toBe("ellipsis");
+    expect(name.style.overflow).toBe("hidden");
+    expect(screen.getByText("••4821").style.flex).toBe("0 0 auto");
+  });
+
+  it("a title without a final stays one elastic piece", () => {
+    render(<MobileTopBar config={{ kind: "inner", title: "Fatura", back: { label: "Cartões", run: vi.fn() } }} scrollEl={scroller(100)} />);
+    expect(screen.getByText("Fatura").style.textOverflow).toBe("ellipsis");
   });
 });

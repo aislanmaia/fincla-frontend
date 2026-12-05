@@ -1,4 +1,5 @@
 import { SponsoredAccessPage } from "./pages/SponsoredAccessPage.jsx";
+import { refundOfPurchase } from "./features/cardDetail/actions/refundOfPurchase.js";
 import { buildTxModalPreConfig } from "./features/novaTransacao/buildTxModalPreConfig.js";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
@@ -42,7 +43,6 @@ import { OnboardingFlow } from "./features/onboarding/OnboardingFlow.jsx";
 import { useFirstStepsLiveStatus } from "./features/onboarding/useFirstStepsLiveStatus.js";
 import { submitOnboarding } from "./features/onboarding/onboardingApi.js";
 import {
-  buildImmediateCreditCardPreview,
   buildImmediateRecurringPreview,
 } from "./features/onboarding/onboardingValueUtils.js";
 
@@ -54,19 +54,15 @@ import { ConfiguracoesPage } from "./pages/ConfiguracoesPage.jsx";
 import { OrcamentosPage } from "./pages/OrcamentosPage.jsx";
 import { RelatoriosPage } from "./pages/RelatoriosPage.jsx";
 import { SimulacaoPage as SimulacaoPageView } from "./pages/SimulacaoPage.jsx";
-import { CartoesPage } from "./pages/CartoesPage.jsx";
 import { CardsEntryPage } from "./pages/CardsEntryPage.jsx";
-import { CardHubPage } from "./pages/CardHubPage.jsx";
-import { CardCommitmentsPage } from "./pages/CardCommitmentsPage.jsx";
 import { StatementReconciliationPage } from "./pages/StatementReconciliationPage.jsx";
 import { fillsAvailableHeight } from "./routing/statementImportRoute.js";
 import { mainScrollStyle } from "./layouts/mainScroll.js";
 import { StatementImportUndoPage } from "./pages/StatementImportUndoPage.jsx";
 import { CardInvoiceReconciliationPage } from "./pages/CardInvoiceReconciliationPage.jsx";
 import { CardInvoiceUndoPage } from "./pages/CardInvoiceUndoPage.jsx";
-import { InvoiceDashboardPage } from "./pages/InvoiceDashboardPage.jsx";
-import { CardTransactionsPage } from "./pages/CardTransactionsPage.jsx";
-import { CardAllTransactionsPage } from "./pages/CardAllTransactionsPage.jsx";
+import { CardHomePage } from "./features/cardHome/CardHomePage.jsx";
+import { CardDetailPage } from "./features/cardDetail/CardDetailPage.jsx";
 import { AccountsPage } from "./pages/AccountsPage.jsx";
 import { PlanningHub } from "./features/planning/PlanningHub.jsx";
 
@@ -95,6 +91,7 @@ import { FinclaPageContext } from "./routing/finclaPageContext.jsx";
 import { useNavTo } from "./routing/useNavTo.js";
 import { useAuthRedirects } from "./routing/useAuthRedirects.js";
 import { statementReconciliationPath } from "./routing/statementImportRoute.js";
+import { cardTabFromPathname } from "./routing/cardNav.js";
 import { cardInvoiceReconciliationPath } from "./routing/cardInvoiceImportRoute.js";
 
 import { resolveDataMode } from "./dataMode.js";
@@ -173,7 +170,6 @@ export default function App() {
   const [onboardingSubmitting, setOnboardingSubmitting] = useState(false);
   const [onboardingError, setOnboardingError] = useState("");
   const [extraRecs,         setExtraRecs]          = useState([]); // recorrências semeadas pelo onboarding
-  const [extraCards,        setExtraCards]         = useState([]); // cartões semeados pelo onboarding
   const shownExtraRecs = isClientView ? NO_SEEDS : extraRecs;
   // Synthetic transactions derived from seeded recorrências (shown in Transações when empty)
   const extraTx = shownExtraRecs.map((r, i) => ({
@@ -203,8 +199,7 @@ export default function App() {
   /* A tela é dona do próprio scroll? Só Transações no mobile, por enquanto.
      O `padding-bottom` de 40 também sai: ele existe para dar respiro ao fim de
      uma página que rola, e numa tela autocontida vira uma faixa morta. */
-  const ledgerScreen = isMobile && /^\/cards\/[^/]+\/transactions\/?$/.test(pathname);
-  const selfScrollingScreen = isMobile && (activeSegment === "transactions" || ledgerScreen);
+  const selfScrollingScreen = isMobile && activeSegment === "transactions";
   // A tela inicial do Conciliar extrato no computador ocupa a altura que sobra (área de soltar grande).
   const fillsHeight = !selfScrollingScreen && fillsAvailableHeight(pathname, isMobile);
 
@@ -359,7 +354,6 @@ export default function App() {
       setShowOnboarding(false);
       setOnboardingData(null);
       setExtraRecs([]);
-      setExtraCards([]);
       setRequestedDataMode("live");
     }, []),
   });
@@ -389,42 +383,61 @@ export default function App() {
     openTxModal();
   }, [txAccountScope, openTxModal, setModalPreConfig]);
 
-  const onNewCardItem = (cartaoId) => {
+  /* O aviso "Estorno lançado" é da tela do cartão que está montada (ela tem o aviso com Desfazer): ela se registra aqui. Sem tela de cartão, ninguém escuta. */
+  const refundListener = useRef(null);
+  const registerRefundListener = useCallback((fn) => { refundListener.current = fn; return () => { if (refundListener.current === fn) refundListener.current = null; }; }, []);
+  // Só vale o estorno pedido PELAS TELAS DE CARTÃO e ainda não fechado: o "+ Nova transação" do topo e o estorno de conta não avisam.
+  const cardRefundRequested = useRef(false);
+  const onRefundCreated = useCallback((created) => {
+    if (!cardRefundRequested.current || created?.credit_card_id == null) return undefined;
+    cardRefundRequested.current = false;
+    return refundListener.current?.(created);
+  }, []);
+  // O pedido morre com o modal, por QUALQUER caminho de fechar (botão, Esc, voltar do navegador pela URL).
+  useEffect(() => { if (!txModalOpen) cardRefundRequested.current = false; }, [txModalOpen]);
+
+  const onNewCardItem = (cartaoId, opts = {}) => {
     const id = String(cartaoId);
     setModalPreConfig((p) => ({
       ...(p || {}),
       tipo: "despesa",
       method: "credito",
       cartaoId: id,
+      // "Lançar compra parcelada" (Compromissos > Parcelas · 0): o lançamento já abre em modo parcelado.
+      ...(opts?.parcelado ? { modalidade: "parcelado" } : {}),
     }));
     openTxModal(isUuidString(id) ? { [FC.CARD]: id } : {});
   };
 
-  /** "Lançar estorno" das telas do cartão: o painel oficial de Nova transação, já como estorno ligado à compra. */
-  const onRefundCardItem = ({ transactionId, cardId, description, amount, dateLabel, category }) => {
-    if (transactionId == null) return;
-    const id = Number(transactionId);
+  /** "Lançar estorno" do menu do cartão (MN.01): o painel oficial de Nova transação já como estorno neste cartão, sem compra ligada (D103). */
+  const onNewCardRefund = (cartaoId) => {
+    cardRefundRequested.current = true;
+    const id = String(cartaoId);
+    // Do zero: a pré-configuração anterior (ex.: o estorno de uma compra deixado aberto) não pode vazar para cá.
     setModalPreConfig({
       tipo: "despesa",
       isEstorno: true,
       method: "credito",
-      ...(cardId != null ? { cartaoId: String(cardId) } : {}),
-      ...(category ? { cat: category } : {}),
-      categoryTagId: null,
-      refundOfTransactionId: id,
-      refundLinkedTx: {
-        id,
-        desc: description,
-        dateLabel,
-        val: Math.abs(Number(amount) || 0),
-        cat: category,
-        categoryTagId: null,
-        paymentMethodKey: "credito",
-        cardId: cardId != null && Number.isFinite(Number(cardId)) ? Number(cardId) : null,
-      },
-      valorInicial: Math.abs(Number(amount) || 0),
+      cartaoId: id,
     });
-    openTxModal({ [FC.MODAL]: FC_MODAL.NEW_REFUND, [FC.TX]: String(id) });
+    openTxModal({ [FC.MODAL]: FC_MODAL.NEW_REFUND, ...(isUuidString(id) ? { [FC.CARD]: id } : {}) });
+  };
+
+  /** "Lançar estorno" das telas do cartão: o painel oficial de Nova transação, já como estorno ligado à compra. Recebe o que o `CardActionsHost` entrega: `{ card, transaction }`. */
+  const onRefundCardItem = (args) => {
+    const refund = refundOfPurchase(args);
+    if (!refund) return;
+    cardRefundRequested.current = true;
+    setModalPreConfig(refund.preConfig);
+    openTxModal({ [FC.MODAL]: FC_MODAL.NEW_REFUND, [FC.TX]: String(refund.id) });
+  };
+
+  /** O que toda tela de cartão recebe do `App`: a conta, o aviso de lista velha e os atalhos que abrem a Nova transação. */
+  const cardScreenProps = {
+    isMobile, dataMode, organizationId: account.organizationId, transactionsRefreshToken: transactionsListVersion,
+    onNewItem: onNewCardItem, onNewCardRefund, onRefund: onRefundCardItem, registerRefundListener, onTransactionsInvalidate: bumpTransactionsList,
+    // Conciliar fatura reescreve os livros da organização: só o dono e o consultor dela operam (a API recusa os demais).
+    onReconcileInvoice: canReconcile(account.role) ? (cardPublicId) => navigate({ to: cardInvoiceReconciliationPath(cardPublicId) }) : null,
   };
 
   const pages = {
@@ -499,45 +512,11 @@ export default function App() {
               setModalPreConfig(buildEditRecurringPreConfig(rec));
               openTxModal();
             }} />,
-    invoiceDashboard: <InvoiceDashboardPage isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion}
-      // Conciliar fatura reescreve os livros da organização: só o dono e o consultor dela operam (a API recusa os demais).
-      onReconcileInvoice={canReconcile(account.role) ? (cardPublicId) => navigate({ to: cardInvoiceReconciliationPath(cardPublicId) }) : null} />,
-    cardTransactions: <CardTransactionsPage isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} />,
-    cardAllTransactions: <CardAllTransactionsPage isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} onRefund={onRefundCardItem} onTransactionsInvalidate={bumpTransactionsList} />,
-    cardCommitments: <CardCommitmentsPage isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} onRefund={onRefundCardItem} />,
-    cards:      <CardsEntryPage dataMode={dataMode} organizationId={account.organizationId}
-      hub={<CardHubPage isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} onNewItem={onNewCardItem} />}
-      classic={<CartoesPage    onNav={navTo} isMobile={isMobile} cards={dataMode==="empty" ? (isClientView ? NO_SEEDS : extraCards) : undefined} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} onTransactionsInvalidate={bumpTransactionsList} onOpenTransaction={(transactionId) => { navigate({ search: (prev) => ({ ...prev, [FC.TX]: String(transactionId), [FC.MODAL]: FC_MODAL.EDIT_TRANSACTION }) }); }} onNewItem={onNewCardItem} onLaunchRefund={(item, fromCard) => {
-      // Abre o drawer já configurado pra estorno linkado à compra original (transaction_id pai).
-      if (!item || item.transactionId == null) return;
-      const cardIdNum = fromCard?.cardId != null && Number.isFinite(Number(fromCard.cardId))
-        ? Number(fromCard.cardId)
-        : null;
-      const totalCompraOriginal = item.parcela?.total != null
-        ? Number(item.parcela.total)
-        : Number(item.val);
-      setModalPreConfig({
-        tipo: "despesa",
-        isEstorno: true,
-        method: "credito",
-        cartaoId: cardIdNum != null ? String(cardIdNum) : undefined,
-        cat: item.cat,
-        categoryTagId: null,
-        refundOfTransactionId: Number(item.transactionId),
-        refundLinkedTx: {
-          id: Number(item.transactionId),
-          desc: item.desc,
-          dateLabel: item.data,
-          val: Math.abs(totalCompraOriginal),
-          cat: item.cat,
-          categoryTagId: null,
-          paymentMethodKey: "credito",
-          cardId: cardIdNum,
-        },
-        valorInicial: Math.abs(totalCompraOriginal),
-      });
-      openTxModal({ [FC.MODAL]: FC_MODAL.NEW_REFUND, [FC.TX]: String(item.transactionId) });
-    }} />} />,
+    // Dentro do cartão: UMA moldura para as três abas (rota-pai `cards/$cardId`); a aba aberta vem do caminho,
+    // então trocar de aba não remonta a moldura.
+    cardDetail: <CardsEntryPage dataMode={dataMode} organizationId={account.organizationId}>{(scope) => <CardDetailPage tab={cardTabFromPathname(pathname)} {...cardScreenProps} {...scope} />}</CardsEntryPage>,
+    // Sem organização o `CardsEntryPage` troca o cliente de API: `mock` = cartões de exemplo, `empty`/`live` = vazio (N44).
+    cards:      <CardsEntryPage dataMode={dataMode} organizationId={account.organizationId}>{(scope) => <CardHomePage {...cardScreenProps} {...scope} />}</CardsEntryPage>,
     budgets:   <OrcamentosPage onNav={navTo} isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} />,
     accounts:     <AccountsPage isMobile={isMobile} dataMode={dataMode} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} onOpenAccountTransactions={(accountId) => navTo("transactions", { accountId })}
       // Conciliar extrato reescreve os livros da organização: só o dono e o consultor dela operam (a API recusa os demais).
@@ -614,10 +593,8 @@ export default function App() {
           setCenarios([]);
           setCenarioId(null);
           const recurringPreview = buildImmediateRecurringPreview(data);
-          const creditCardPreview = buildImmediateCreditCardPreview(data);
 
           setExtraRecs(recurringPreview ? [recurringPreview] : []);
-          setExtraCards(creditCardPreview ? [creditCardPreview] : []);
 
           navigate({ to: "/dashboard", replace: true });
         } catch (error) {
@@ -740,7 +717,7 @@ export default function App() {
           data-fincla-main-scroll
           ref={setMainEl}
           className={selfScrollingScreen ? undefined : "fincla-scroll"}
-          style={mainScrollStyle({ selfScrolling: selfScrollingScreen, ledger: ledgerScreen, fillsHeight, isMobile, mobileTop })}>
+          style={mainScrollStyle({ selfScrolling: selfScrollingScreen, fillsHeight, isMobile, mobileTop })}>
           {/* O aviso é da assinatura do consultor: dentro do painel do cliente só confunde. */}
           {isClientView ? null : <AccessNotice user={session.user} />}
           {!isClientView && activeSegment === "dashboard" && onboardingWarnings.length > 0 && (
@@ -788,7 +765,7 @@ export default function App() {
           />
         ) : null}
       </div>
-      <NovaTransacaoModal key={scopeKey} open={txModalOpen} onClose={closeTxModal} onTransactionSaved={bumpTransactionsList} novaRecorrencia={novaRecorrenciaModal} preConfig={modalPreConfig} isMobile={isMobile} organizationId={account.organizationId} dataMode={dataMode} />
+      <NovaTransacaoModal key={scopeKey} open={txModalOpen} onClose={closeTxModal} onTransactionSaved={bumpTransactionsList} onRefundCreated={onRefundCreated} novaRecorrencia={novaRecorrenciaModal} preConfig={modalPreConfig} isMobile={isMobile} organizationId={account.organizationId} dataMode={dataMode} />
     </div>
     </div>
     </MobileChromeContext.Provider>

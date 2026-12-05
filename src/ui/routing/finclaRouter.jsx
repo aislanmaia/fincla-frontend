@@ -9,6 +9,7 @@ import {
 } from "@tanstack/react-router";
 import { zodValidator } from "@tanstack/zod-adapter";
 import App from "../App.jsx";
+import { cardTabFromPathname } from "./cardNav.js";
 import { AuthenticatedPageOutlet } from "./AuthenticatedPageOutlet.jsx";
 import { BillingReturnPage } from "../pages/BillingReturnPage.jsx";
 import { FinclaNotFoundPage } from "./FinclaNotFoundPage.jsx";
@@ -27,7 +28,7 @@ import { finclaRootSearchSchema } from "./finclaRootSearchSchema.js";
 import { requireSessionTokenBeforeLoad } from "./requireSessionTokenBeforeLoad.js";
 import { isProfileSettingsTabSlug } from "./profileSettingsTabs.js";
 import { isTransactionEditPathId } from "./transactionPathId.js";
-import { CARD_ALL_TRANSACTIONS_ROUTE_PATTERN, CARD_TRANSACTIONS_ROUTE_PATTERN, INVOICE_ROUTE_PATTERN, isValidInvoiceParams, isValidPublicCardId } from "./invoiceRoute.js";
+import { CARD_COMMITMENTS_TAB_PATTERN, CARD_INVOICES_TAB_PATTERN, CARD_LEDGER_TAB_PATTERN, isValidInvoiceParams, isValidPublicCardId } from "./invoiceRoute.js";
 import { STATEMENT_IMPORT_UNDO_ROUTE_PATTERN } from "./statementImportRoute.js";
 import { CARD_INVOICE_RECONCILIATION_ROUTE_PATTERN, CARD_INVOICE_UNDO_ROUTE_PATTERN } from "./cardInvoiceImportRoute.js";
 
@@ -106,55 +107,52 @@ const transactionsRoute = createRoute({
   },
 });
 
-/** Detalhe de uma fatura do cartão (`/cards/:cardId/invoices/:year/:month`). */
-const invoiceDashboardRoute = createRoute({
+/**
+ * Dentro de um cartão: a moldura (`CardDetailPage`) é a rota-pai `cards/$cardId` e as três abas são rotas-filhas
+ * (`invoices/$year/$month`, `transactions`, `commitments`). Trocar de aba só troca o filho: a moldura continua
+ * montada. `cardId` é o `public_id` (D24). Os filhos não desenham nada; a aba aberta vem do caminho.
+ */
+const cardDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: INVOICE_ROUTE_PATTERN,
-  beforeLoad: (ctx) => {
-    requireSessionTokenBeforeLoad(ctx);
-    if (!isValidInvoiceParams(ctx.params ?? {})) throw notFound();
-  },
-  errorComponent: FinclaAuthenticatedRouteError,
-  component: function InvoiceDashboardRoute() {
-    return <AuthenticatedPageOutlet segment="invoiceDashboard" />;
-  },
-});
-
-const cardTransactionsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: CARD_TRANSACTIONS_ROUTE_PATTERN,
-  beforeLoad: (ctx) => {
-    requireSessionTokenBeforeLoad(ctx);
-    if (!isValidInvoiceParams(ctx.params ?? {})) throw notFound();
-  },
-  errorComponent: FinclaAuthenticatedRouteError,
-  component: function CardTransactionsRoute() {
-    return <AuthenticatedPageOutlet segment="cardTransactions" />;
-  },
-});
-
-const cardAllTransactionsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: CARD_ALL_TRANSACTIONS_ROUTE_PATTERN,
+  path: "cards/$cardId",
   beforeLoad: (ctx) => {
     requireSessionTokenBeforeLoad(ctx);
     if (!isValidPublicCardId(ctx.params?.cardId)) throw notFound();
+    // A moldura só existe com uma aba válida: sem aba (`/cards/{id}`, ou um caminho a mais como
+    // `.../invoices/2026/11/transactions`) e fatura com ano/mês impossível são "não encontrado".
+    const pathname = ctx.location?.pathname ?? "";
+    if (!cardTabFromPathname(pathname)) throw notFound();
+    const invoice = /\/invoices\/(\d+)\/(\d+)\/?$/.exec(pathname);
+    if (invoice && !isValidInvoiceParams({ cardId: ctx.params.cardId, year: invoice[1], month: invoice[2] })) throw notFound();
   },
   errorComponent: FinclaAuthenticatedRouteError,
-  component: function CardAllTransactionsRoute() {
-    return <AuthenticatedPageOutlet segment="cardAllTransactions" />;
+  component: function CardDetailRoute() {
+    return <AuthenticatedPageOutlet segment="cardDetail" />;
   },
 });
 
-const cardCommitmentsRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "cards/$cardId/commitments",
-  beforeLoad: requireSessionTokenBeforeLoad,
+const cardInvoicesTabRoute = createRoute({
+  getParentRoute: () => cardDetailRoute,
+  path: CARD_INVOICES_TAB_PATTERN,
   errorComponent: FinclaAuthenticatedRouteError,
-  component: function CardCommitmentsRoute() {
-    return <AuthenticatedPageOutlet segment="cardCommitments" />;
-  },
+  component: () => null,
 });
+
+const cardLedgerTabRoute = createRoute({
+  getParentRoute: () => cardDetailRoute,
+  path: CARD_LEDGER_TAB_PATTERN,
+  errorComponent: FinclaAuthenticatedRouteError,
+  component: () => null,
+});
+
+const cardCommitmentsTabRoute = createRoute({
+  getParentRoute: () => cardDetailRoute,
+  path: CARD_COMMITMENTS_TAB_PATTERN,
+  errorComponent: FinclaAuthenticatedRouteError,
+  component: () => null,
+});
+
+cardDetailRoute.addChildren([cardInvoicesTabRoute, cardLedgerTabRoute, cardCommitmentsTabRoute]);
 
 /** Conciliar extrato da conta: envio (`/accounts/:id/reconcile`) e rascunho (`…/reconcile/:importId`). */
 const statementReconciliationRoute = createRoute({
@@ -366,10 +364,7 @@ const routeTree = rootRoute.addChildren([
   consultantCheckoutRoute,
   ...segmentRoutes,
   transactionsRoute,
-  invoiceDashboardRoute,
-  cardTransactionsRoute,
-  cardAllTransactionsRoute,
-  cardCommitmentsRoute,
+  cardDetailRoute,
   statementReconciliationRoute,
   statementImportUndoRoute,
   cardInvoiceReconciliationRoute,

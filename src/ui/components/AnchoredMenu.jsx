@@ -30,11 +30,14 @@ const SCROLL_KEYS = ["PageUp", "PageDown", " ", "Spacebar"];
  * menu e fecha; Esc fecha. Em QUALQUER caminho de fechamento (inclusive a ação de um item e o toque fora), se o foco estava dentro
  * do menu (ou se perdeu para o body) ele volta ao gatilho.
  *
+ * `scrim` põe o véu `T.scrim` na camada de toque fora (menus ⋯ dos Cartões, T56); sem ela a camada segue transparente.
+ * `width` (px) é livre: 230 na caixa "Exibição", 300 nos menus ⋯, 360 no painel de período.
+ *
  * `anchorRef` = o gatilho; alinha a borda direita do menu à dele. A posição respeita as áreas seguras do aparelho
  * (entalhe, barra de início): a caixa de referência é medida, então vale com ou sem recuos. Abre para baixo, ou
  * para cima se couber mais ali; a altura máxima é o espaço do lado escolhido e o menu rola por dentro.
  */
-export function AnchoredMenu({ anchorRef, onClose, width, menuRef: externalRef = null, children, style = {}, ...rest }) {
+export function AnchoredMenu({ anchorRef, onClose, width, scrim = false, menuRef: externalRef = null, children, style = {}, ...rest }) {
   const innerRef = React.useRef(null);
   const menuRef = externalRef ?? innerRef;
   const boxRef = React.useRef(null);
@@ -107,7 +110,7 @@ export function AnchoredMenu({ anchorRef, onClose, width, menuRef: externalRef =
       <div data-testid="anchored-menu-backdrop" aria-hidden="true"
         onClick={(e) => { swallow(e); onClose(); }}
         onWheel={onClose} onTouchMove={onClose}
-        style={{ position: "fixed", inset: 0, zIndex: ANCHORED_MENU_Z - 1, background: "transparent" }} />
+        style={{ position: "fixed", inset: 0, zIndex: ANCHORED_MENU_Z - 1, background: scrim ? T.scrim : "transparent" }} />
       {/* Caixa de referência = a área segura: as medidas do menu saem dela e nunca passam do entalhe. */}
       <div ref={boxRef}
         style={{ position: "fixed", top: SAFE_TOP, left: SAFE_LEFT, right: SAFE_RIGHT, bottom: SAFE_BOTTOM, zIndex: ANCHORED_MENU_Z, pointerEvents: "none" }}>

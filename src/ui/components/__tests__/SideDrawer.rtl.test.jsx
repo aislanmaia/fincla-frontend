@@ -78,23 +78,30 @@ describe("SideDrawer — entrada e saída (P2)", () => {
   });
 });
 
-describe("SideDrawer — aparência de cartão (F-24)", () => {
-  it("mostra o subtítulo logo abaixo do título e um ✕ de 40×40 com borda", () => {
-    open({ appearance: "card", subtitle: "Toque num aviso para ver o detalhe" });
-    expect(screen.getByRole("heading", { name: "Avisos de abril" })).toBeInTheDocument();
-    expect(screen.getByText("Toque num aviso para ver o detalhe")).toBeInTheDocument();
+describe("SideDrawer — padrão de gaveta (appearance panel)", () => {
+  it("cabeçalho: eyebrow acima, título 16/800, subtítulo abaixo e ✕ de 16 sem caixa", () => {
+    open({ appearance: "panel", eyebrow: "Compra à vista · Loja", subtitle: "R$ 148,05" });
+    const header = screen.getByTestId("drawer-header");
+    const text = [...header.querySelectorAll("span,h2")].map((n) => n.textContent);
+    expect(text).toEqual(["Compra à vista · Loja", "Avisos de abril", "R$ 148,05"]);
+    expect(screen.getByRole("heading", { name: "Avisos de abril" }).style.fontWeight).toBe("800");
     const close = screen.getByRole("button", { name: "Fechar" });
-    expect(close.style.width).toBe("40px");
-    expect(close.style.height).toBe("40px");
-    expect(close.style.border).toContain("1px solid");
+    expect(close.style.border).toMatch(/^(0|0px)/);
+    expect(close.querySelector("svg").getAttribute("width")).toBe("16");
   });
 
-  it("o painel é um cartão: borda, cantos de 16 px na esquerda e sombra", () => {
-    open({ appearance: "card" });
+  it("o painel é reto: sem cantos arredondados, só a borda da esquerda", () => {
+    open({ appearance: "panel" });
     const panel = screen.getByTestId("drawer");
-    expect(panel.style.borderRadius).toBe("16px 0 0 16px");
-    expect(panel.style.border).toContain("1px solid");
-    expect(panel.style.boxShadow).toContain("48px");
+    expect(panel.style.borderRadius).toBe("");
+    expect(panel.style.borderLeft).toContain("1px solid");
+  });
+
+  it("onBack põe um '‹' no cabeçalho com o nome pedido e chama o voltar", () => {
+    const onBack = vi.fn();
+    open({ appearance: "panel", onBack, backLabel: "Avisos" });
+    fireEvent.click(screen.getByRole("button", { name: "Avisos" }));
+    expect(onBack).toHaveBeenCalledTimes(1);
   });
 
   it("sem 'appearance' o painel segue sem cantos (exportação e outras gavetas não mudam)", () => {
@@ -104,7 +111,7 @@ describe("SideDrawer — aparência de cartão (F-24)", () => {
   });
 
   it("'hideHeader' tira o topo (o detalhe só tem '‹ Avisos'), mas o diálogo segue com nome", () => {
-    open({ appearance: "card", hideHeader: true });
+    open({ appearance: "panel", hideHeader: true });
     expect(screen.queryByTestId("drawer-header")).toBeNull();
     expect(screen.getByRole("dialog", { name: "Avisos de abril" })).toBeInTheDocument();
   });
@@ -139,5 +146,43 @@ describe("SideDrawer — onClose que não desmonta (voltar de uma prévia)", () 
     fireEvent.keyDown(document, { key: "Escape" });
     act(() => { vi.advanceTimersByTime(200); });
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe("SideDrawer — ✕ de 44 (T93) e foco", () => {
+  const closeBtn = () => screen.getByRole("button", { name: "Fechar" });
+  it("closeSize={44} vale também no casco simples (alvo mínimo 44×44)", () => {
+    render(<SideDrawer title="Avisos" closeSize={44} onClose={() => {}}>x</SideDrawer>);
+    expect([closeBtn().style.minWidth, closeBtn().style.minHeight]).toEqual(["44px", "44px"]);
+  });
+  it("Esc fecha e devolve o foco ao gatilho", () => {
+    vi.useFakeTimers();
+    const onClose = vi.fn();
+    function Host() {
+      const [open, setOpen] = React.useState(false);
+      return (
+        <>
+          <button type="button" onClick={() => setOpen(true)}>abrir</button>
+          {open ? <SideDrawer title="T" onClose={() => { onClose(); setOpen(false); }}>x</SideDrawer> : null}
+        </>
+      );
+    }
+    render(<Host />);
+    const trigger = screen.getByRole("button", { name: "abrir" });
+    trigger.focus();
+    fireEvent.click(trigger);
+    expect(screen.getByRole("dialog")).toHaveFocus();
+    fireEvent.keyDown(document, { key: "Escape" });
+    act(() => vi.advanceTimersByTime(200));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(trigger).toHaveFocus();
+    vi.useRealTimers();
+  });
+  it("closeSize={44} vale no ✕ do casco `panel` (alvo mínimo 44×44); sem a prop o ✕ não tem mínimo", () => {
+    const { unmount } = render(<SideDrawer title="Nova" appearance="panel" closeSize={44} onClose={() => {}}>x</SideDrawer>);
+    expect([closeBtn().style.minWidth, closeBtn().style.minHeight]).toEqual(["44px", "44px"]);
+    unmount();
+    render(<SideDrawer title="Nova" appearance="panel" onClose={() => {}}>x</SideDrawer>);
+    expect([closeBtn().style.minWidth, closeBtn().style.minHeight]).toEqual(["", ""]);
   });
 });

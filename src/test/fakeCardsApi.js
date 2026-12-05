@@ -135,6 +135,7 @@ export function installFakeCardsApi({ cards, invoices = {}, breakdownTotals = {}
             status: historyStatus[key(year, month)] ?? inv.status,
             items_count: inv.items_count,
             top_category: null,
+            paid_date: inv.paid_date ?? null,
           };
         });
       return done(200, {
@@ -199,7 +200,11 @@ export function installFakeCardsApi({ cards, invoices = {}, breakdownTotals = {}
       return done(200, card);
     }
     if (rest === "/invoices/current") {
-      return done(404, { detail: "Invoice not found" });
+      // Como o backend: a aberta de hoje (fatura = mês do fechamento: depois do dia de fechamento é a do mês seguinte); sem ela, 200 null (empty_as_null).
+      const next = Number(card.closing_day) > 0 && today.getDate() > Number(card.closing_day);
+      const ref = new Date(today.getFullYear(), today.getMonth() + (next ? 1 : 0), 1);
+      const found = byMonth[key(ref.getFullYear(), ref.getMonth() + 1)];
+      return done(200, found && found.status !== "paid" ? found : null);
     }
     return done(404, {});
   };

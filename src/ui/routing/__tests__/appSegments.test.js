@@ -51,4 +51,20 @@ describe("appSegments", () => {
     );
     expect(finclaMainOutletRemountKey("/cards")).toBe("/cards");
   });
+
+  it("a moldura do cartão fica montada ao trocar de aba: as 3 abas do mesmo cartão têm a mesma chave", () => {
+    const k = finclaMainOutletRemountKey;
+    const a = "00000000-0000-4000-8000-000000000007";
+    const b = "00000000-0000-4000-8000-000000000008";
+    expect(k(`/cards/${a}/invoices/2026/9`)).toBe(k(`/cards/${a}/transactions`));
+    expect(k(`/cards/${a}/transactions`)).toBe(k(`/cards/${a}/commitments`));
+    expect(k(`/cards/${a}/commitments/`)).toBe(k(`/cards/${a}/invoices/2026/10`));
+    expect(k(`/cards/${a}/commitments`)).not.toBe(k(`/cards/${b}/commitments`));
+    expect(k(`/cards/${a}/transactions`)).not.toBe(k(`/cards/${b}/invoices/2026/9`));
+  });
+
+  it("a conferência da fatura não entra na chave das abas", () => {
+    const a = "00000000-0000-4000-8000-000000000007";
+    expect(finclaMainOutletRemountKey(`/cards/${a}/reconcile`)).not.toBe(finclaMainOutletRemountKey(`/cards/${a}/transactions`));
+  });
 });

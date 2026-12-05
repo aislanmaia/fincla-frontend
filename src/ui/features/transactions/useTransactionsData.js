@@ -414,12 +414,16 @@ export function useTransactionsData({
     if (!organizationId) return;
 
     try {
-      await deleteTransactionForUi(transactionId, organizationId);
-      pagingRef.current = { ...pagingRef.current, removed: pagingRef.current.removed + 1 };
+      // BE-13: o DELETE é 200 com os ids que saíram — parcela de cartão leva a compra inteira, então saem todas as linhas carregadas dela.
+      const trashed = await deleteTransactionForUi(transactionId, organizationId);
+      const gone = new Set([transactionId, ...(trashed?.transactionIds ?? [])].map(String));
+      const loadedGone = stateRef.current.transactions.filter((item) => gone.has(String(item.id))).length;
+      const removedCount = Math.max(1, loadedGone);
+      pagingRef.current = { ...pagingRef.current, removed: pagingRef.current.removed + removedCount };
       setState((current) => ({
         ...current,
-        transactions: current.transactions.filter((item) => item.id !== transactionId),
-        total: Math.max(0, current.total - 1),
+        transactions: current.transactions.filter((item) => !gone.has(String(item.id))),
+        total: Math.max(0, current.total - removedCount),
       }));
     } catch (error) {
       const message = formatTransactionsApiError(error);

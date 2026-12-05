@@ -646,6 +646,8 @@ export interface Transaction {
   refunds_summary?: RefundsSummary | null;
   /** Lista completa dos estornos linkados. Só vem quando include_refunds=true. */
   refunds?: Transaction[] | null;
+  /** A fatura em que o lançamento de cartão cai (BE-10); `null` fora de cartão. */
+  invoice?: { id: number; year: number; month: number } | null;
 }
 
 /** Info de parcela quando a transação aparece na lista por causa do vencimento no range */
@@ -654,6 +656,8 @@ export interface InstallmentInfo {
   total_installments: number;
   due_date: string; // YYYY-MM-DD
   amount: number;
+  /** Data da COMPRA (a mesma nas N parcelas); `due_date` é o vencimento da parcela. */
+  purchase_date?: string | null;
 }
 
 export type SortByField = 'date' | 'value' | 'type' | 'payment_method' | 'description' | 'category';
@@ -709,6 +713,8 @@ export interface ListTransactionsQuery {
   limit?: number;
   sort_by?: SortByField;
   sort_order?: SortOrder;
+  /** Uma linha por COMPRA (a parcelada só como 1ª parcela), `sort_by=date` pela data da compra; `total` conta compras. */
+  purchases_only?: boolean;
 }
 
 /** Um nome de facet aceito por `GET /v1/transactions/facets`. */
@@ -758,7 +764,7 @@ export interface FacetBinary {
 }
 
 export interface TransactionsFacetsQuery
-  extends Omit<ListTransactionsQuery, 'page' | 'limit' | 'sort_by' | 'sort_order'> {
+  extends Omit<ListTransactionsQuery, 'page' | 'limit' | 'sort_by' | 'sort_order' | 'purchases_only'> {
   /** Facets a calcular. Omita para receber todas. */
   facets?: TransactionFacetName[];
   localize_labels?: boolean;
@@ -982,6 +988,8 @@ export interface UpdateCreditCardRequest {
   notes?: string | null;
   /** A partir de qual fatura valem novos dias de vencimento/fechamento. Omitido = `next_invoice`. Ignorado se os dias não mudam. */
   apply_from?: CardCycleApplyFrom;
+  /** BE-12: `true` arquiva, `false` desarquiva; omitido ou `null` não muda. Editar outro campo nunca arquiva. */
+  archived?: boolean | null;
 }
 
 export type CardCycleApplyFrom = "next_invoice" | "open_invoice" | "all_history";
@@ -1016,6 +1024,10 @@ export interface CreditCard {
   limit_usage_percent: number | null;
   /** Dias ao longo do tempo, do mais antigo ao mais novo. `due_day`/`closing_day` são os da fatura aberta hoje; uma mudança agendada aparece só aqui. */
   cycle_rules?: CardCycleRule[];
+  /** BE-12: quando foi arquivado (ISO 8601 UTC, com `Z`); `null` = ativo; ausente = resposta antiga. */
+  archived_at?: string | null;
+  /** Parcelas que ainda vão cair (BE-9); chega desembrulhado (`unwrapMoney`). `amount: null` / ausente = não sei, nunca 0. */
+  future_installments?: { amount: number | null; last_invoice: { year: number; month: number } | null } | null;
 }
 
 export interface CategoryBreakdown {
@@ -1144,6 +1156,12 @@ export interface InvoiceHistoryItem {
   installments_amount_currency?: string | null;
   recurrences_amount?: number | null;
   recurrences_amount_currency?: string | null;
+  /** BE-7: conferida com o extrato / conta que pagou. Ausente = resposta antiga (desconhecido). */
+  reconciled?: boolean;
+  paid_account_id?: string | null;
+  /** Assinaturas detectadas na fatura (BE-5); chega desembrulhado (`unwrapMoney`), com a moeda em `recurring_charges_amount_currency`. `null`/ausente = não sei, nunca 0. */
+  recurring_charges_amount?: number | null;
+  recurring_charges_amount_currency?: string | null;
   commitments_category_breakdown?: {
     category_id: string | null;
     category_name: string;
@@ -1151,6 +1169,9 @@ export interface InvoiceHistoryItem {
     installments_amount_currency?: string | null;
     recurrences_amount: number | { amount: string; currency: string };
     recurrences_amount_currency?: string | null;
+    /** Assinaturas da categoria (BE-5), desembrulhado; moeda em `recurring_charges_amount_currency`. */
+    recurring_charges_amount?: number | { amount: string; currency: string } | null;
+    recurring_charges_amount_currency?: string | null;
   }[] | null;
 }
 

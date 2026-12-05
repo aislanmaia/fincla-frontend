@@ -1,162 +1,180 @@
-import { useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 
-import { Card } from "../../components/primitives";
-import { formatMoney } from "../../money/formatMoney.js";
-import { T } from "../../tokens";
-import { G, NUM } from "../../typography";
+import { RADIUS, SPACE, T } from "../../tokens.js";
+import { TYPE } from "../../typography.js";
+import { paceAxisLabels, textWidth } from "../cards/model/axisLabels.js";
+import { addMonths, ddmm, daysBetween, fmtCents, monthName, toCents, capitalize } from "../cards/model/format.js";
 
-const valueOf = (value) => value == null || value === "" ? null : Number(value);
+const W = 706;
+const H = 240;
+const PAD = { left: 8, right: 150, top: 16, bottom: 28 };
 
-export function AverageComparison({ detail, currency }) {
-  const average = valueOf(detail.six_month_average);
-  const count = detail.six_month_average_invoices_count ?? 0;
-  const change = valueOf(detail.six_month_average_change);
-  const total = valueOf(detail.total_amount);
-  return (
-    <Card data-testid="six-month-average" style={{ padding: 18, minWidth: 0 }}>
-      <h3 style={{ ...G, fontSize: 14, color: T.ink, margin: 0 }}>Comparado à sua média (6 meses)</h3>
-      {average === null || total === null || count === 0 ? (
-        <p style={{ ...G, color: T.inkMid, fontSize: 12 }}>Sem faturas anteriores para comparar.</p>
-      ) : (
-        <>
-          <div style={{ display: "flex", gap: 12, alignItems: "end", height: 110, marginTop: 12 }}>
-            {[{ label: "Média", value: average, color: T.grayLight }, { label: "Esta fatura", value: total, color: T.amber }].map((bar) => (
-              <div key={bar.label} style={{ flex: 1, textAlign: "center", minWidth: 0 }}>
-                <div style={{ ...G, ...NUM, fontSize: 11, fontWeight: 700, color: T.ink }}>{formatMoney(bar.value, currency)}</div>
-                <div style={{ height: `${Math.max(3, Math.min(76, bar.value / Math.max(average, total, 1) * 76))}px`, marginTop: 4, background: bar.color, borderRadius: "4px 4px 0 0" }} />
-                <div style={{ ...G, fontSize: 11, color: T.inkMid, marginTop: 4 }}>{bar.label}</div>
-              </div>
-            ))}
-          </div>
-          <div style={{ ...G, color: T.inkMid, fontSize: 12, marginTop: 8 }}>Baseada em {count} {count === 1 ? "fatura" : "faturas"} com lançamentos</div>
-          {change !== null && (
-            <div style={{ ...G, ...NUM, fontSize: 12, color: change > 0 ? T.red : change < 0 ? T.green : T.inkMid, marginTop: 10 }}>
-              Esta fatura está {Math.abs(change).toLocaleString("pt-BR", { maximumFractionDigits: 1 })}% {change > 0 ? "acima" : change < 0 ? "abaixo" : "igual à"} {change === 0 ? "média" : "da média"}.
-            </div>
-          )}
-        </>
-      )}
-    </Card>
-  );
+/** Largura em px do elemento na tela (`null` = não medida, ex.: sem layout): quem usa trata como escala 1. */
+function useBoxWidth(ref) {
+  const [width, setWidth] = useState(null);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    const measure = () => { const w = el.getBoundingClientRect().width; setWidth(w > 0 ? w : null); };
+    measure();
+    if (typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width;
 }
 
-export function SpendingPace({ pace, currency, isMobile = false }) {
-  const [focusDay, setFocusDay] = useState(null);
-  const [focusSeries, setFocusSeries] = useState("current");
-  const current = pace.current ?? [];
-  const previous = pace.previous?.points ?? [];
-  const all = [...current, ...previous];
-  const days = Math.max(1, ...all.map((point) => point.day));
-  const values = all.map((point) => valueOf(point.cumulative)).filter((value) => value !== null);
-  const max = Math.max(1, ...values);
-  const min = Math.min(0, ...values);
-  const x = (day) => 28 + ((day - 1) / Math.max(1, days - 1)) * 524;
-  const y = (value) => 180 - ((value - min) / (max - min || 1)) * 148;
-  const points = (series) => series.filter((point) => valueOf(point.cumulative) !== null).map((point) => `${x(point.day)},${y(valueOf(point.cumulative))}`).join(" ");
-  const axisTicks = [max, (max + min) / 2, min];
-  const axisLabel = (value) => {
-    if (!currency) return value.toLocaleString("pt-BR", { maximumFractionDigits: 1 });
-    return new Intl.NumberFormat("pt-BR", { style: "currency", currency, notation: "compact", maximumFractionDigits: 1 }).format(value);
+const cumulativeAt = (points, day) => {
+  let found = null;
+  for (const p of points ?? []) if (p.day <= day && (found == null || p.day >= found.day)) found = p;
+  return found ? toCents(found.cumulative) : null;
+};
+
+const shiftPoints = (points, cents, keepLast) => {
+  const lastDay = Math.max(...points.map((p) => p.day));
+  return points.map((p) => {
+    const c = toCents(p.cumulative);
+    return c == null || (keepLast && p.day === lastDay) ? p : { ...p, cumulative: ((c + cents) / 100).toFixed(2) };
+  });
+};
+
+/**
+ * FA.19: as DUAS linhas na mesma base (as parcelas já garantidas desde o dia 1). A atual de uma fatura aberta vem sem as parcelas
+ * (a API as data no dia do pagamento, depois de hoje); a anterior vem COMPLETA, com as parcelas dela no último ponto. Então a atual
+ * soma as parcelas dela em todos os pontos e a anterior soma as dela em todos menos o último (que já as tem). Só alinha quando as
+ * duas somas são conhecidas (`null` = não sei): do contrário devolve as séries cruas, que também são coerentes entre si.
+ * `shifted` = o desenho começa nas parcelas. Fechada, sem série ou com a série já no fim do ciclo: cru.
+ */
+export function alignPace(pace, { installmentsCents, previousInstallmentsCents, closed }) {
+  const current = pace?.current ?? [];
+  const previous = pace?.previous?.points ?? [];
+  if (closed || installmentsCents == null || installmentsCents < 0 || current.length === 0) return { pace, shifted: false };
+  const cycleDays = daysBetween(pace.cycle_start, pace.cycle_end);
+  if (cycleDays == null || Math.max(...current.map((p) => p.day)) >= cycleDays + 1) return { pace, shifted: false };
+  if (previous.length > 0 && previousInstallmentsCents == null) return { pace, shifted: false };
+  return {
+    shifted: true,
+    pace: { ...pace, current: shiftPoints(current, installmentsCents, false), previous: pace.previous ? { ...pace.previous, points: previous.length ? shiftPoints(previous, previousInstallmentsCents, true) : previous } : pace.previous },
   };
-  const activeDay = focusDay ?? current.at(-1)?.day ?? previous.at(-1)?.day;
-  const currentPoint = current.find((point) => point.day === activeDay);
-  const previousPoint = previous.find((point) => point.day === activeDay);
-  const activeValue = focusSeries === "previous" ? previousPoint ?? currentPoint : currentPoint ?? previousPoint;
-  const activeAmount = activeValue ? valueOf(activeValue.cumulative) : null;
-  const tooltipY = activeAmount !== null ? y(activeAmount) / 220 * 170 : 0;
-  const tooltipValues = [
-    ["Atual", currentPoint ? formatMoney(currentPoint.cumulative, currency) : "—"],
-    ...(pace.previous ? [["Anterior", previousPoint ? formatMoney(previousPoint.cumulative, currency) : "—"]] : []),
-  ];
-  if (focusSeries === "previous") tooltipValues.reverse();
-  const lastCurrent = current.at(-1);
-  const sameDayPrevious = lastCurrent ? previous.find((point) => point.day === lastCurrent.day) : null;
-  const hasPaceComparison = lastCurrent?.cumulative != null && sameDayPrevious?.cumulative != null;
-  const paceDifference = hasPaceComparison ? Math.round((Number(lastCurrent.cumulative) - Number(sameDayPrevious.cumulative)) * 100) / 100 : null;
-  const comparisonLabel = paceDifference === null ? null : paceDifference > 0
-    ? `Acima do ciclo anterior · ${formatMoney(paceDifference, currency)} a mais no dia ${lastCurrent.day}`
-    : paceDifference < 0
-      ? `Abaixo do ciclo anterior · ${formatMoney(Math.abs(paceDifference), currency)} a menos no dia ${lastCurrent.day}`
-      : `Igual ao ciclo anterior · mesmo valor no dia ${lastCurrent.day}`;
-
-  return (
-    <Card data-testid="spending-pace" style={{ padding: 18, minWidth: 0 }}>
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-        <h3 style={{ ...G, fontSize: 14, color: T.ink, margin: 0 }}>Velocidade de gasto</h3>
-        {comparisonLabel && <span style={{ ...G, fontSize: 11, fontWeight: 700, color: paceDifference > 0 ? T.amber : paceDifference < 0 ? T.green : T.inkMid }}>{comparisonLabel}</span>}
-      </div>
-      <p style={{ ...G, fontSize: 12, color: T.inkMid, margin: "4px 0 12px" }}>Acumulado por dia do ciclo da fatura</p>
-      {all.length === 0 ? <p style={{ ...G, fontSize: 12, color: T.inkMid }}>O ciclo ainda não começou.</p> : (
-        <div style={{ position: "relative", minWidth: 0 }}>
-          <div style={{ display: "flex", gap: 18, flexWrap: "wrap", ...G, fontSize: 11, color: T.inkMid }}>
-            <span><span style={{ color: T.blue }}>●</span> Ciclo atual</span>
-            {pace.previous && <span><span style={{ color: T.inkGhost }}>●</span> Ciclo anterior</span>}
-          </div>
-          <div style={{ display: "flex", alignItems: "stretch", gap: isMobile ? 4 : 8, minWidth: 0, marginTop: 8 }}>
-          <div role="group" aria-label="Escala de valores" style={{ position: "relative", width: isMobile ? 72 : 82, height: 170, flexShrink: 0, ...G, ...NUM, fontSize: 11, color: T.inkMid }}>
-            {axisTicks.map((value, index) => <span key={index} style={{ position: "absolute", top: `${[32, 106, 180][index] / 220 * 100}%`, right: 0, transform: "translateY(-50%)", whiteSpace: "nowrap" }}>{axisLabel(value)}</span>)}
-          </div>
-          <div style={{ position: "relative", minWidth: 0, flex: 1 }}>
-          <svg role="img" aria-label="Gráfico de gasto acumulado por dia do ciclo. Use as setas para explorar os valores." tabIndex="0"
-            onKeyDown={(event) => {
-              if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-              event.preventDefault();
-              setFocusDay(Math.min(days, Math.max(1, (activeDay ?? 1) + (event.key === "ArrowRight" ? 1 : -1))));
-            }}
-            onMouseMove={(event) => {
-              const rect = event.currentTarget.getBoundingClientRect();
-              const position = ((event.clientX - rect.left) / rect.width) * 580;
-              const day = Math.min(days, Math.max(1, Math.round(((position - 28) / 524) * (days - 1)) + 1));
-              const currentAtDay = current.find((point) => point.day === day);
-              const previousAtDay = previous.find((point) => point.day === day);
-              const pointerY = ((event.clientY - rect.top) / rect.height) * 220;
-              const currentDistance = currentAtDay && valueOf(currentAtDay.cumulative) !== null
-                ? Math.abs(pointerY - y(valueOf(currentAtDay.cumulative))) : Infinity;
-              const previousDistance = previousAtDay && valueOf(previousAtDay.cumulative) !== null
-                ? Math.abs(pointerY - y(valueOf(previousAtDay.cumulative))) : Infinity;
-              setFocusDay(day);
-              setFocusSeries(previousDistance < currentDistance ? "previous" : "current");
-            }}
-            viewBox="0 0 580 220" preserveAspectRatio="none" style={{ width: "100%", height: 170, display: "block" }}>
-            {[32, 106, 180].map((gridY) => <line key={gridY} x1="28" y1={gridY} x2="552" y2={gridY} stroke={T.grayLight} />)}
-            {previous.length > 1 && <polyline points={points(previous)} fill="none" stroke={T.inkGhost} strokeWidth="2.5" strokeDasharray="5 4" strokeLinejoin="round" />}
-            {current.length > 1 && <polyline points={points(current)} fill="none" stroke={T.blue} strokeWidth="3" strokeLinejoin="round" />}
-          </svg>
-          {previous.length > 0 && valueOf(previous.at(-1).cumulative) !== null && <span data-testid="pace-previous-point" aria-hidden="true" style={{ position: "absolute", left: `${x(previous.at(-1).day) / 580 * 100}%`, top: `${y(valueOf(previous.at(-1).cumulative)) / 220 * 100}%`, width: 7, height: 7, borderRadius: "50%", background: T.inkGhost, transform: "translate(-50%, -50%)", pointerEvents: "none" }} />}
-          {current.length > 0 && valueOf(current.at(-1).cumulative) !== null && <span data-testid="pace-current-point" aria-hidden="true" style={{ position: "absolute", left: `${x(current.at(-1).day) / 580 * 100}%`, top: `${y(valueOf(current.at(-1).cumulative)) / 220 * 100}%`, width: 9, height: 9, borderRadius: "50%", background: T.blue, transform: "translate(-50%, -50%)", pointerEvents: "none" }} />}
-          {activeAmount !== null && <div data-testid="pace-tooltip" style={{
-            position: "absolute", left: `clamp(0px, ${x(activeDay) / 580 * 100}%, calc(100% - 180px))`,
-            top: tooltipY, transform: tooltipY < 80 ? "translateY(8px)" : "translateY(calc(-100% - 8px))",
-            boxSizing: "border-box", maxWidth: "min(180px, 100%)",
-            padding: "6px 9px", borderRadius: 7, background: T.ink, color: T.surface,
-            boxShadow: T.md, pointerEvents: "none", zIndex: 1,
-          }}>
-            <div style={{ ...G, fontSize: 11, lineHeight: 1.3 }}>Dia {activeDay} · {focusSeries === "previous" && previousPoint ? "ciclo anterior" : "ciclo atual"}</div>
-            {tooltipValues.map(([label, value]) => <div key={label} style={{ ...G, ...NUM, fontSize: 12, fontWeight: 700, lineHeight: 1.3, whiteSpace: "nowrap" }}>{label}: {value}</div>)}
-          </div>}
-          </div>
-          </div>
-          <div aria-hidden="true" style={{ display: "flex", gap: isMobile ? 4 : 8 }}>
-            <span style={{ width: isMobile ? 60 : 82, flexShrink: 0 }} />
-            <div style={{ ...G, ...NUM, display: "flex", flex: 1, justifyContent: "space-between", fontSize: 11, color: T.inkMid, padding: "0 4px" }}>
-              <span>Dia 1</span><span>Dia {Math.ceil(days / 2)}</span><span>Dia {days}</span>
-            </div>
-          </div>
-          {activeDay != null && <div role="status" style={{ position: "absolute", width: 1, height: 1, padding: 0, margin: -1, overflow: "hidden", clip: "rect(0, 0, 0, 0)", whiteSpace: "nowrap", border: 0 }}>
-            Dia {activeDay}: {currentPoint ? `atual ${formatMoney(currentPoint.cumulative, currency)}` : "atual ainda sem dados"}
-            {pace.previous && ` · anterior ${previousPoint ? formatMoney(previousPoint.cumulative, currency) : "sem dados"}`}
-          </div>}
-        </div>
-      )}
-    </Card>
-  );
 }
 
-export function InvoiceMetrics({ detail, currency, isMobile }) {
-  if (!detail) return null;
+/**
+ * FA.20: onde o gasto está agora contra o mesmo ponto do ciclo anterior. `day` = dia do ciclo de hoje (aberta) ou o último (fechada).
+ * Sem ciclo anterior, sem ponto num dos dois lados ou sem o dia → `null` (a frase some; nunca "R$ 0,00 a mais").
+ */
+export function paceSummary({ pace, today, closed }) {
+  const current = pace?.current ?? [];
+  if (!current.length) return null;
+  const lastDay = Math.max(...current.map((p) => p.day));
+  const elapsed = daysBetween(pace.cycle_start, today);
+  const day = closed || elapsed == null ? lastDay : Math.min(lastDay, Math.max(1, elapsed + 1));
+  const nowCents = cumulativeAt(current, day);
+  const prevPoints = pace.previous?.points ?? [];
+  const prevCents = prevPoints.length ? cumulativeAt(prevPoints, day) : null;
+  const delta = nowCents == null || prevCents == null ? null : nowCents - prevCents;
+  return { day, nowCents, prevCents, deltaCents: delta };
+}
+
+/**
+ * FA.19–FA.25: "Velocidade de gasto". Linha em degrau (o acumulado só sobe quando há compra). `monthLabel`/`prevLabel` = "Novembro" / "Outubro".
+ * `installmentsCents` = parcelas já garantidas (o acumulado começa nelas); `averageCents` = média de 6 meses (rodapé, ausente = some).
+ */
+export function SpendingPace({ pace: wirePace, today, closed = false, year, month, currency, color, installmentsCents = null, previousInstallmentsCents = null, averageCents = null, compact = false }) {
+  // As duas linhas na mesma base (alignPace) e o número sai das MESMAS séries que se desenham: a tela não contradiz o próprio número.
+  const { pace, shifted } = alignPace(wirePace, { installmentsCents, previousInstallmentsCents, closed });
+  const summary = paceSummary({ pace, today, closed });
+  const current = pace?.current ?? [];
+  const previous = pace?.previous?.points ?? [];
+  const monthLabel = capitalize(monthName(month));
+  const prevMonth = addMonths({ year, month }, -1).month;
+  const prevLabel = capitalize(monthName(prevMonth));
+  // O SVG encolhe junto com a caixa (viewBox de W unidades): o corpo dos rótulos do eixo é o do token na TELA, então vira px / escala em unidades do viewBox.
+  const svgRef = useRef(null);
+  const boxWidth = useBoxWidth(svgRef);
+  const scale = boxWidth ? boxWidth / W : 1;
+  const axisType = compact ? TYPE.chartAxis : TYPE.rowMeta;
+  const todayType = compact ? TYPE.chartAxisActive : TYPE.chipLabel;
+  const axisUnits = axisType.fontSize / scale;
+  const todayUnits = todayType.fontSize / scale;
+  const padBottom = Math.max(PAD.bottom, Math.ceil(todayUnits + 10 / scale));
+  const baseline = H - 4 / scale;
+  const last = current.filter((p) => toCents(p.cumulative) != null).at(-1);
+  const lastPrev = previous.filter((p) => toCents(p.cumulative) != null).at(-1);
+  const days = Math.max(1, ...[...current, ...previous].map((p) => p.day));
+  const x = (day) => PAD.left + ((day - 1) / Math.max(1, days - 1)) * (W - PAD.left - PAD.right);
+  // Rótulos de valor no corpo do token na TELA (como o eixo). Sem medida (sem layout) ficam à direita do ponto, como no desenho original;
+  // medido, o que não cabe à direita vai para cima (o maior valor) ou para baixo (o menor) do ponto, acabando nele: o dinheiro nunca é cortado.
+  const measured = boxWidth != null;
+  const valueUnits = TYPE.chipValue.fontSize / scale;
+  const prevUnits = TYPE.note.fontSize / scale;
+  const curText = last ? `${monthLabel} · ${fmtCents(toCents(last.cumulative), currency)}` : "";
+  const prevText = lastPrev ? `${prevLabel} · ${fmtCents(toCents(lastPrev.cumulative), currency)}` : "";
+  const lastX = last ? x(last.day) : 0;
+  const prevX = lastPrev ? x(lastPrev.day) : 0;
+  const curRight = !measured || lastX + 9 + textWidth(curText, valueUnits) <= W - 2;
+  const prevRight = !measured || prevX + 9 + textWidth(prevText, prevUnits) <= W - 2;
+  // Fora da direita: acaba no ponto; se não cabe à esquerda, começa em 2 (nunca sai do desenho).
+  const placeAt = (px, text, units, right) => {
+    if (right) return { x: px + 9, anchor: "start" };
+    return px + 4 - textWidth(text, units) >= 2 ? { x: px + 4, anchor: "end" } : { x: 2, anchor: "start" };
+  };
+  const curPlace = placeAt(lastX, curText, valueUnits, curRight);
+  const prevPlace = placeAt(prevX, prevText, prevUnits, prevRight);
+  const curCents = last ? toCents(last.cumulative) : 0;
+  const prevCents = lastPrev ? toCents(lastPrev.cumulative) : 0;
+  const curAbove = !lastPrev || curCents >= prevCents;
+  const padTop = Math.max(PAD.top, (!curRight && curAbove) || (!prevRight && !curAbove) ? Math.ceil((curAbove ? valueUnits : prevUnits) + 12 / scale) : 0);
+  const cents = [...current, ...previous].map((p) => toCents(p.cumulative)).filter((c) => c != null);
+  const max = Math.max(1, ...cents);
+  const y = (c) => H - padBottom - (c / max) * (H - padTop - padBottom);
+  const steps = (series) => series.filter((p) => toCents(p.cumulative) != null).map((p, i, list) => {
+    const px = x(p.day);
+    const py = y(toCents(p.cumulative));
+    return i === 0 ? `M${px},${py}` : `H${px}V${py}`;
+  }).join(" ");
+  const more = summary?.deltaCents;
+  // BUG-05: "hoje · dd/mm" encosta no "dd/mm" do fim nos últimos dias do ciclo; o eixo decide a forma que não se sobrepõe.
+  const showToday = !closed && Boolean(summary);
+  const axis = current.length === 0 ? null : paceAxisLabels({
+    startX: PAD.left, endX: W - PAD.right, todayX: showToday ? x(summary.day) : null, startText: ddmm(pace?.cycle_start), endText: ddmm(pace?.cycle_end),
+    todayText: showToday ? `hoje · ${ddmm(today)}` : null, fontSize: Math.max(axisUnits, todayUnits), minX: 0,
+  });
   return (
-    <section aria-label="Velocidade de gasto" style={{ minWidth: 0 }}>
-      {detail.spending_pace && <SpendingPace key={detail.month} pace={detail.spending_pace} currency={currency} isMobile={isMobile} />}
+    <section data-testid="spending-pace" aria-label="Velocidade de gasto" style={{ display: "flex", flexDirection: "column", gap: SPACE[10], minWidth: 0 }}>
+      <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: SPACE[8], flexWrap: "wrap" }}>
+        <h2 style={compact ? { ...TYPE.kpiLabelMobile, color: T.inkLight, margin: 0 } : { ...TYPE.cardTitle, color: T.ink, margin: 0 }}>Velocidade de gasto</h2>
+        <span style={{ ...TYPE.note, color: T.inkLight }}>{`Acumulado por dia do ciclo${installmentsCents != null && (shifted || closed) ? ` · começa nos ${fmtCents(installmentsCents, currency)} de parcelas já garantidas` : ""}`}</span>
+      </div>
+      {more == null ? null : (
+        <p style={{ ...TYPE.rowTextSheet, color: T.ink, margin: 0 }}>
+          {more === 0 ? <>{`Até hoje, o mesmo gasto de ${prevLabel.toLowerCase()} no mesmo ponto do ciclo.`}</> : (
+            <>Até hoje, <b style={{ fontWeight: 600, color: more > 0 ? T.redDeep : T.greenDeep }}>{`${fmtCents(Math.abs(more), currency)} a ${more > 0 ? "mais" : "menos"}`}</b>{/* tokens-ok: negrito do valor dentro da frase */}{` que ${prevLabel.toLowerCase()} no mesmo ponto do ciclo.`}</>
+          )}
+        </p>
+      )}
+      <div style={{ display: "flex", gap: SPACE[16], ...TYPE.note, color: T.inkMid }}>
+        <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[6] }}><i aria-hidden="true" style={{ width: 14, height: 3, background: color ?? T.ink, display: "inline-block" }} />{`${monthLabel} (esta fatura)`}</span>{/* tokens-ok: traço da legenda do gráfico */}
+        {previous.length ? <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[6] }}><i aria-hidden="true" style={{ width: 14, height: 2, background: T.borderHov, display: "inline-block" }} />{prevLabel}</span> : null}{/* tokens-ok: traço da legenda do gráfico */}
+      </div>
+      {current.length === 0 ? <p style={{ ...TYPE.support, color: T.inkMid, margin: 0 }}>O ciclo ainda não começou.</p> : (
+        <svg ref={svgRef} role="img" aria-label="Gráfico de gasto acumulado por dia do ciclo" viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block" }}>
+          <line x1={PAD.left} y1={H - padBottom} x2={W - PAD.right} y2={H - padBottom} stroke={T.borderHov} />
+          {previous.length > 1 ? <path d={steps(previous)} fill="none" stroke={T.borderHov} strokeWidth="2" /> : null}
+          <path d={steps(current)} fill="none" stroke={color ?? T.ink} strokeWidth="3" />
+          {last ? (<>
+            <circle cx={x(last.day)} cy={y(toCents(last.cumulative))} r="5" fill={color ?? T.ink} stroke={T.surface} strokeWidth="2" />
+            <text data-testid="pace-label-current" x={curPlace.x} y={curRight ? y(curCents) + 4 / scale : curAbove ? y(curCents) - 9 / scale : Math.min(y(curCents) + valueUnits + 6 / scale, H - padBottom - 4 / scale)} textAnchor={curPlace.anchor} style={{ ...TYPE.chipValue, fontSize: `${valueUnits}px`, fill: T.ink }}>{curText}</text>
+          </>) : null}
+          {lastPrev ? <text data-testid="pace-label-previous" x={prevPlace.x} y={prevRight ? y(prevCents) + 4 / scale : curAbove ? Math.min(y(prevCents) + prevUnits + 6 / scale, H - padBottom - 4 / scale) : y(prevCents) - 9 / scale} textAnchor={prevPlace.anchor} style={{ ...TYPE.note, fontSize: `${prevUnits}px`, fill: T.inkLight }}>{prevText}</text> : null}
+          {axis?.start === false ? null : <text data-testid="pace-start" x={PAD.left} y={baseline} style={{ ...axisType, fontSize: `${axisUnits}px`, fill: T.inkGhost }}>{ddmm(pace.cycle_start)}</text>}
+          {axis?.today ? <text data-testid="pace-today" x={x(summary.day)} y={baseline} textAnchor={axis.today.anchor} style={{ ...todayType, fontSize: `${todayUnits}px`, fill: T.ink }}>{axis.today.text}</text> : null}
+          {axis?.end ? <text data-testid="pace-end" x={W - PAD.right} y={baseline} textAnchor="end" style={{ ...axisType, fontSize: `${axisUnits}px`, fill: T.inkGhost }}>{ddmm(pace.cycle_end)}</text> : null}
+        </svg>
+      )}
+      {averageCents == null ? null : <span style={{ ...TYPE.note, color: T.inkLight }}>{`Média de 6 meses: ${fmtCents(averageCents, currency)}`}</span>}
     </section>
   );
 }
+
+export const PACE_CARD = { radius: RADIUS.card };

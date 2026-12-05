@@ -617,7 +617,178 @@
           }
         }
       ]
-    }
+    },
+    "by_invoice": [
+      {
+        "invoice": {
+          "year": 2026,
+          "month": 9
+        },
+        "status": "open",
+        "installments_amount": {
+          "amount": "750.00",
+          "currency": "BRL"
+        },
+        "recurring_posted_amount": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "posted_amount": {
+          "amount": "750.00",
+          "currency": "BRL"
+        },
+        "expected_monthly_amount": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "expected_annual_amount": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "expected_recurring_amount": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "projected_total": {
+          "amount": "750.00",
+          "currency": "BRL"
+        },
+        "installments": [
+          {
+            "transaction_id": 100,
+            "series_id": "5f0c1a2e-0000-4000-8000-000000000000",
+            "description": "Notebook",
+            "amount": {
+              "amount": "500.00",
+              "currency": "BRL"
+            },
+            "installment_number": 8,
+            "total_installments": 10,
+            "due_date": "2026-09-10",
+            "purchase_date": "2025-12-20",
+            "category_id": "a1b2c3d4-0000-4000-8000-000000000001",
+            "category_name": "Eletrônicos",
+            "category_color": "#0EA5E9",
+            "original_total": {
+              "amount": "5000.00",
+              "currency": "BRL"
+            },
+            "paid_installment_numbers": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7
+            ],
+            "linked_refunds_count": 0,
+            "linked_refunds_total": {
+              "amount": "0.00",
+              "currency": "BRL"
+            }
+          },
+          {
+            "transaction_id": 101,
+            "series_id": "5f0c1a2e-0000-4000-8000-000000000001",
+            "description": "Curso",
+            "amount": {
+              "amount": "250.00",
+              "currency": "BRL"
+            },
+            "installment_number": 1,
+            "total_installments": 4,
+            "due_date": "2026-09-10",
+            "purchase_date": "2025-12-20",
+            "category_id": null,
+            "category_name": null,
+            "category_color": null,
+            "original_total": {
+              "amount": "1000.00",
+              "currency": "BRL"
+            },
+            "paid_installment_numbers": [],
+            "linked_refunds_count": 0,
+            "linked_refunds_total": {
+              "amount": "0.00",
+              "currency": "BRL"
+            }
+          }
+        ]
+      },
+      {
+        "invoice": {
+          "year": 2026,
+          "month": 10
+        },
+        "status": "forecast",
+        "installments_amount": {
+          "amount": "500.00",
+          "currency": "BRL"
+        },
+        "recurring_posted_amount": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "posted_amount": {
+          "amount": "500.00",
+          "currency": "BRL"
+        },
+        "expected_monthly_amount": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "expected_annual_amount": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "expected_recurring_amount": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "projected_total": {
+          "amount": "500.00",
+          "currency": "BRL"
+        },
+        "installments": [
+          {
+            "transaction_id": 100,
+            "series_id": "5f0c1a2e-0000-4000-8000-000000000000",
+            "description": "Notebook",
+            "amount": {
+              "amount": "500.00",
+              "currency": "BRL"
+            },
+            "installment_number": 9,
+            "total_installments": 10,
+            "due_date": "2026-10-10",
+            "purchase_date": "2025-12-20",
+            "category_id": "a1b2c3d4-0000-4000-8000-000000000001",
+            "category_name": "Eletrônicos",
+            "category_color": "#0EA5E9",
+            "original_total": {
+              "amount": "5000.00",
+              "currency": "BRL"
+            },
+            "paid_installment_numbers": [
+              1,
+              2,
+              3,
+              4,
+              5,
+              6,
+              7,
+              8
+            ],
+            "linked_refunds_count": 0,
+            "linked_refunds_total": {
+              "amount": "0.00",
+              "currency": "BRL"
+            }
+          }
+        ]
+      }
+    ]
   },
   "consolidated_commitments": {
     "organization_id": "8b7a6c5d-4e3f-4a2b-8c1d-0e9f8a7b6c5d",

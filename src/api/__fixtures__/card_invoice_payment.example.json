@@ -1,0 +1,29 @@
+{
+  "request": {
+    "paid_date": "2026-11-10",
+    "account_id": "6f1c2a9e-3b47-4d58-9a10-2c7e5d8b1f34"
+  },
+  "response": {
+    "card_id": 12,
+    "year": 2026,
+    "month": 10,
+    "status": "paid",
+    "paid_date": "2026-11-10",
+    "paid_account_id": "6f1c2a9e-3b47-4d58-9a10-2c7e5d8b1f34"
+  },
+  "unmark_response": {
+    "card_id": 12,
+    "year": 2026,
+    "month": 10,
+    "status": "closed",
+    "paid_date": null,
+    "paid_account_id": null
+  },
+  "error_422": {
+    "detail": {
+      "error": "INVOICE_PAYMENT_ACCOUNT_INVALID",
+      "message": "A conta precisa estar na mesma moeda do cartão",
+      "type": "business_logic"
+    }
+  }
+}

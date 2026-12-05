@@ -10,9 +10,10 @@ describe("finclaRootSearchSchema", () => {
   });
   it("aceita o identificador público do cartão no Hub e descarta IDs inválidos", () => {
     const publicId = "00000000-0000-4000-8000-000000000001";
-    expect(parseFinclaRootSearch({ view: "new", card: ` ${publicId} ` })).toMatchObject({ view: "new", card: publicId });
-    expect(parseFinclaRootSearch({ view: "new", card: "2abc" }).card).toBeUndefined();
-    expect(parseFinclaRootSearch({ view: "new", card: "2" }).card).toBeUndefined();
+    expect(parseFinclaRootSearch({ card: ` ${publicId} ` })).toMatchObject({ card: publicId });
+    expect(parseFinclaRootSearch({ view: "new", card: ` ${publicId} ` }).view).toBeUndefined();
+    expect(parseFinclaRootSearch({ card: "2abc" }).card).toBeUndefined();
+    expect(parseFinclaRootSearch({ card: "2" }).card).toBeUndefined();
   });
   it("aceita new=card (abre o diálogo de novo cartão) e descarta qualquer outro valor", () => {
     expect(parseFinclaRootSearch({ new: "card" }).new).toBe("card");
@@ -143,5 +144,39 @@ describe("finclaRootSearchSchema", () => {
         fc_category: "Alimentação",
       });
     });
+  });
+});
+
+describe("finclaRootSearchSchema: atalhos do Extrato do cartão (FE-F07)", () => {
+  const publicId = "00000000-0000-4000-8000-000000000001";
+  it("?card= da tela inicial vale sozinho, sem view=new", () => {
+    expect(parseFinclaRootSearch({ card: publicId }).card).toBe(publicId);
+    expect(parseFinclaRootSearch({ card: "7" }).card).toBeUndefined();
+  });
+  it("categoria, busca e fatura continuam; semana e linha em destaque entram", () => {
+    const out = parseFinclaRootSearch({
+      fc_inv: "2026-11", fc_lcat: publicId, fc_q: "  Drogasil ", fc_wk: "2026-11-09..2026-11-15", fc_row: "123",
+    });
+    expect(out).toMatchObject({ fc_inv: "2026-11", fc_lcat: publicId, fc_q: "Drogasil", fc_wk: "2026-11-09..2026-11-15", fc_row: "123" });
+  });
+  it("semana só vale com duas datas reais e em ordem", () => {
+    for (const bad of ["2026-11-15..2026-11-09", "2026-02-31..2026-03-02", "2026-11-09", "2026-11-09..", "..2026-11-09", "abc"]) {
+      expect(parseFinclaRootSearch({ fc_wk: bad }).fc_wk, bad).toBeUndefined();
+    }
+  });
+  it("linha em destaque só aceita id de transação (inteiro ou uuid)", () => {
+    expect(parseFinclaRootSearch({ fc_row: publicId }).fc_row).toBe(publicId);
+    for (const bad of ["abc", "1; drop", "-3", ""]) expect(parseFinclaRootSearch({ fc_row: bad }).fc_row, bad).toBeUndefined();
+  });
+});
+
+describe("panel (janela aberta nas telas de Cartões)", () => {
+  it.each(["showcase", "limit", "edit-limit", "settings", "all-invoices", "export-invoice", "alerts", "payable"])("aceita %s", (value) => {
+    expect(parseFinclaRootSearch({ panel: value }).panel).toBe(value);
+  });
+  it("valor desconhecido, caixa diferente ou vazio vira undefined sem derrubar o resto", () => {
+    expect(parseFinclaRootSearch({ panel: "banana", card: undefined }).panel).toBeUndefined();
+    expect(parseFinclaRootSearch({ panel: "Limit" }).panel).toBeUndefined();
+    expect(parseFinclaRootSearch({ panel: "" }).panel).toBeUndefined();
   });
 });

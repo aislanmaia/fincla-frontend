@@ -187,8 +187,10 @@ describe("<TransacoesPage> no celular — a linha do título sai com a rolagem e
     const bar = screen.getByTestId("mobile-top-bar");
     expect(bar).toHaveAttribute("data-compact", "true");
     await user.click(within(bar).getByRole("button", { name: "Mais ações" }));
-    expect(within(bar).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Agrupar por data", "Exportar"]);
-    await user.click(within(bar).getByRole("menuitem", { name: "Agrupar por data" }));
+    // O menu abre em portal (AnchoredMenu, 30/11): fora da barra, então os itens se procuram na tela.
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Agrupar por data", "Exportar"]);
+    await user.click(within(menu).getByRole("menuitem", { name: "Agrupar por data" }));
     expect(JSON.parse(localStorage.getItem("fincla:transactions:list-prefs"))).toMatchObject({ grouped: true });
   });
 });

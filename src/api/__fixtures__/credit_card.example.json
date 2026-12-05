@@ -1,0 +1,26 @@
+{
+  "id": 7,
+  "public_id": "5f3a9c1e-7b24-4d8a-9c10-3e6f2a1b4c5d",
+  "organization_id": "3f0c1d2e-8a4b-4c6d-9e1f-2a3b4c5d6e7f",
+  "last4": "4821",
+  "brand": "mastercard",
+  "due_day": 7,
+  "description": "Principal",
+  "credit_limit": { "amount": "8000.00", "currency": "BRL" },
+  "closing_day": 30,
+  "color": "#7C3AED",
+  "notes": null,
+  "account_id": "1c8f5a20-4e63-4b7d-9a10-2f5c6e8b3d71",
+  "currency": "BRL",
+  "available_limit": { "amount": "1613.31", "currency": "BRL" },
+  "used_limit": { "amount": "6386.69", "currency": "BRL" },
+  "limit_usage_percent": 79.8,
+  "archived_at": null,
+  "cycle_rules": [
+    { "effective_year": 1900, "effective_month": 1, "due_day": 7, "closing_day": 30 }
+  ],
+  "future_installments": {
+    "amount": { "amount": "5622.62", "currency": "BRL" },
+    "last_invoice": { "year": 2027, "month": 7 }
+  }
+}

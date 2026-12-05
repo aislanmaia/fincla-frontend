@@ -27,21 +27,38 @@ export const FC = {
   TX_TYPE: "fc_type", // "expense" | "income"
   TX_STATUS: "fc_status", // "paid" | "to_pay"
   TX_ACCOUNT: "fc_account", // UUID(s) de conta, separados por vírgula — filtro "Conta" (#268)
-  // Sem prefixo `fc_` de propósito: é o contrato público `/cards?view=new` do Hub de Cartões.
-  VIEW: "view",
+  // Sem prefixo `fc_` de propósito: contrato público `/cards?card={public_id}` (cartão em foco da tela inicial).
   HUB_CARD: "card",
   // `/cards?new=card`: abre o diálogo de novo cartão (convite do card de faturas da Visão Geral). Sem prefixo, como `view`.
   NEW_CARD: "new",
   INVOICE_MODALITY: "fc_invoice_modality",
+  // Janela aberta nas telas de Cartões (`?panel=limit`): o voltar do aparelho a restaura/fecha. Ver `useUrlPanel`.
+  PANEL: "panel",
+  // Filtro da aba Compromissos (`?show=subscriptions`): "Tudo" é a ausência do parâmetro. Troca por replace.
+  SHOW: "show",
+  PANEL_CARD: "panel_card", // `public_id` do cartão da janela quando não é o da frente (Editar limite aberto por um aviso)
   // Deep link para os Lançamentos do cartão (`/cards/:id/transactions`): fatura, categoria, busca e tipo.
   LEDGER_INVOICE: "fc_inv", // "YYYY-MM" — a fatura
   LEDGER_CATEGORY: "fc_lcat", // id da categoria no catálogo
   LEDGER_SEARCH: "fc_q", // texto da busca
   LEDGER_KIND: "fc_kind", // "one_off" | "installment" | "recurring" | "refund"
+  LEDGER_WEEK: "fc_wk", // "YYYY-MM-DD..YYYY-MM-DD" — a semana clicada (chip "Semana DD–DD/MM")
+  LEDGER_ROW: "fc_row", // id da transação: a linha destacada e rolada até ficar visível
 };
 
 /** Valores de `new` (sem prefixo `fc_`): o que o diálogo controlado pela URL deve abrir. `budget` leva `fc_category` (a categoria). */
 export const NEW_VALUE = { CARD: "card", BUDGET: "budget" };
+
+/**
+ * Valores de `panel` (inglês, curtos, estáveis). Tela inicial: create, edit, edit-limit, notes, export, settings, showcase, alerts (O que precisa da sua atenção), payable (folha "A pagar até…", celular).
+ * Detalhe do cartão: settings, edit, edit-limit, notes, export. Faturas: comparison, limit, pace, changes, categories, installments (folhas de tema),
+ * all-invoices, export-invoice. Qualquer outro valor é descartado pelo schema.
+ */
+export const PANEL = Object.freeze({
+  CREATE: "create", EDIT: "edit", EDIT_LIMIT: "edit-limit", NOTES: "notes", EXPORT: "export", SETTINGS: "settings", SHOWCASE: "showcase", ALERTS: "alerts", PAYABLE: "payable",
+  COMPARISON: "comparison", LIMIT: "limit", PACE: "pace", CHANGES: "changes", CATEGORIES: "categories", INSTALLMENTS: "installments",
+  ALL_INVOICES: "all-invoices", EXPORT_INVOICE: "export-invoice",
+});
 
 /** `true` só para `YYYY-MM-DD` que existe no calendário (rejeita 2026-02-31, 2026-13-01). */
 export function isRealYmd(value) {
@@ -112,13 +129,17 @@ export function mergeNavSearch(previous, _targetSegment, opts = {}) {
   delete next[FC.MODAL];
   delete next[FC.TX];
   delete next[FC.CARD];
-  delete next[FC.VIEW];
   delete next[FC.HUB_CARD];
   delete next[FC.NEW_CARD];
   delete next[FC.LEDGER_INVOICE];
   delete next[FC.LEDGER_CATEGORY];
   delete next[FC.LEDGER_SEARCH];
   delete next[FC.LEDGER_KIND];
+  delete next[FC.LEDGER_WEEK];
+  delete next[FC.LEDGER_ROW];
+  delete next[FC.SHOW];
+  delete next[FC.PANEL];
+  delete next[FC.PANEL_CARD];
 
   // Uma categoria, ou várias (lista): vão juntas, separadas por vírgula.
   const cats = (Array.isArray(opts.filterCat) ? opts.filterCat : [opts.filterCat])

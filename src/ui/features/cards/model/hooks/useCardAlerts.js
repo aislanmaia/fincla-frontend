@@ -1,0 +1,67 @@
+import { useMemo } from "react";
+import { getCurrentCreditCardInvoice, getFutureCommitments, getOverdueInvoices } from "../../../../../api/creditCards";
+import { toCents, localToday } from "../format.js";
+import { toInvoice } from "../invoiceStatus.js";
+import { focusInvoice } from "../payable.js";
+import { isActiveCard } from "../wallet.js";
+import { buildAttention } from "../attention.js";
+import { requestKey, useKeyedResource } from "./requestKey.js";
+
+const FUTURE_MONTHS = 24;
+
+/**
+ * "O que precisa da sua atenção" (N43a): junta as fontes (vencidas da organização; por cartão a fatura atual e os compromissos
+ * futuros), monta os avisos com `buildAttention` e diz o que falhou.
+ *
+ * - Uma fonte falhou: os avisos das outras saem e `partial` fica `true` (`failedSources` diz quais): nunca "nada pedindo atenção".
+ * - Todas falharam: `status: "error"`.
+ * - Fonte que falhou nunca vira "sem aviso": o aviso daquela fonte simplesmente não existe e `partial` avisa.
+ * `cards` = cartões da organização (os ativos entram); a ordem é a da carteira.
+ */
+export function useCardAlerts({ organizationId, cards, today = localToday(), enabled = true }) {
+  const active = useMemo(() => (cards ?? []).filter(isActiveCard), [cards]);
+  const ids = active.map((c) => c.id).join(",");
+  const resource = useKeyedResource({
+    key: organizationId && cards && enabled ? requestKey("alerts", organizationId, ids, today) : null,
+    load: async () => {
+      const tasks = [
+        { source: "overdue", run: () => getOverdueInvoices(organizationId) },
+        ...active.flatMap((card) => [
+          { source: `invoice:${card.id}`, run: () => getCurrentCreditCardInvoice(card.id, organizationId, { emptyAsNull: true }) },
+          { source: `future:${card.id}`, run: () => getFutureCommitments(card.id, organizationId, FUTURE_MONTHS, true, false) },
+        ]),
+      ];
+      const settled = await Promise.allSettled(tasks.map((t) => t.run()));
+      const failedSources = tasks.filter((_, i) => settled[i].status === "rejected").map((t) => t.source);
+      if (failedSources.length === tasks.length) {
+        const first = settled.find((s) => s.status === "rejected");
+        throw first.reason;
+      }
+      const got = Object.fromEntries(tasks.map((t, i) => [t.source, settled[i].status === "fulfilled" ? settled[i].value : undefined]));
+      const overdueItems = got.overdue?.items ?? [];
+      const entries = active.map((card) => {
+        const overdueOfCard = overdueItems.filter((i) => String(i.credit_card_id) === String(card.id));
+        const currentRaw = got[`invoice:${card.id}`];
+        const current = currentRaw ? toInvoice(currentRaw, card.currency ?? null, { today }) : null;
+        const focus = focusInvoice([...overdueOfCard.map((i) => toInvoice(i, card.currency ?? null, { today })), ...(current ? [current] : [])]);
+        const future = got[`future:${card.id}`];
+        const byInvoice = Array.isArray(future?.by_invoice) ? future.by_invoice : null;
+        const open = byInvoice?.find((e) => e.status === "open")?.invoice ?? null;
+        const complete = got.overdue !== undefined && currentRaw !== undefined;
+        return {
+          card,
+          focus,
+          overdue: overdueOfCard,
+          // Composição do limite (N8): só com todas as partes conhecidas; senão fica só a linha do limite.
+          usage: complete ? { overdueCents: overdueOfCard.map((i) => toCents(i.amount)), openCents: current && current.status === "open" ? current.totalCents : 0, futureCents: toCents(card.future_installments?.amount) } : null,
+          endingSoon: future?.ending_soon ?? [],
+          currentInvoice: open,
+          byInvoice,
+        };
+      });
+      return { alerts: buildAttention(entries, today), failedSources };
+    },
+  });
+  const failedSources = resource.data?.failedSources ?? [];
+  return { ...resource, alerts: resource.data?.alerts ?? [], failedSources, partial: failedSources.length > 0, isEmpty: resource.status === "ready" && failedSources.length === 0 && (resource.data?.alerts ?? []).length === 0 };
+}

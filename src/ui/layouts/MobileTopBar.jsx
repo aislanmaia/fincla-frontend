@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ChevronLeft } from "lucide-react";
 
-import { T } from "../tokens";
+import { SIZE, SPACE, T } from "../tokens";
 import { G } from "../typography";
 import { AnchoredMenu } from "../components/AnchoredMenu.jsx";
+import { CardContextMenu } from "../features/cards/ui/CardContextMenu.jsx";
 import { SAFE_LEFT, SAFE_RIGHT, SAFE_TOP } from "./safeArea.js";
 
 /** Só o que o aparelho informa (0 no navegador, o entalhe no app instalado); ver `safeArea.js`. */
@@ -19,7 +20,7 @@ const textButton = { ...G, height: TOP_BAR_ROW, minWidth: 44, padding: "0 12px",
 
 const reducedMotion = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-function MenuButton({ actions }) {
+function MenuButton({ actions, width = 220 }) {
   const [open, setOpen] = useState(false);
   const buttonRef = useRef(null);
   const menuId = useId();
@@ -34,7 +35,7 @@ function MenuButton({ actions }) {
         <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
       </button>
       {open ? (
-        <AnchoredMenu anchorRef={buttonRef} id={menuId} onClose={close} width={220} style={{ borderRadius: 12, boxShadow: "0 8px 24px rgba(0,0,0,0.14)", padding: 4 }}>
+        <AnchoredMenu anchorRef={buttonRef} id={menuId} onClose={close} width={width} style={{ borderRadius: 12, boxShadow: "0 8px 24px rgba(0,0,0,0.14)", padding: 4 }}>
           {actions.map((a) => (
             <button key={a.key} type="button" role="menuitem" onClick={(e) => { e.stopPropagation(); setOpen(false); a.onRun(); }}
               style={{ ...G, display: "block", flexShrink: 0, width: "100%", minHeight: 44, padding: "0 12px", border: 0, background: "transparent", textAlign: "left", cursor: "pointer", fontSize: 15, color: a.danger ? T.red : T.ink }}>
@@ -48,6 +49,25 @@ function MenuButton({ actions }) {
 }
 
 /**
+ * "⋯" que abre o MESMO menu FC.15 das telas de cartão (`CardContextMenu`: caixa 300, véu, seções, item 44 + borda). A tela entrega o
+ * `spec` `{ sections, card, menuLabel, tabLabel, onSelect(id), onOpenSettings }` por `useMobileMenuSpec`.
+ */
+function SpecMenuButton({ spec }) {
+  const [open, setOpen] = useState(false);
+  const buttonRef = useRef(null);
+  return (
+    <div style={{ position: "relative", justifySelf: "end" }}>
+      <button ref={buttonRef} type="button" aria-label={spec.menuLabel} aria-haspopup="menu" aria-expanded={open}
+        onClick={(e) => { e.stopPropagation(); setOpen(true); }}
+        style={{ width: 44, height: 44, border: 0, background: "transparent", color: T.ink, display: "flex", alignItems: "center", justifyContent: "center", cursor: "pointer" }}>
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
+      </button>
+      {open ? <CardContextMenu sections={spec.sections} tabLabel={spec.tabLabel} anchorRef={buttonRef} isMobile card={spec.card} onSelect={(item) => spec.onSelect(item.id)} onOpenSettings={spec.onOpenSettings} onClose={() => setOpen(false)} /> : null}
+    </div>
+  );
+}
+
+/**
  * Topo do celular (final-topo-celular): a barra de 44 px colada no topo da tela (abaixo só da área segura que o aparelho informar, 0 no navegador).
  * - tela principal: a barra só aparece ao rolar (o título grande de 34 px é o da própria tela), com o título
  *   de 17 px centralizado, fundo translúcido e linha fina; tocar nela volta ao topo;
@@ -55,6 +75,30 @@ function MenuButton({ actions }) {
  * - seleção: "Cancelar · N selecionados · Concluir".
  * Nunca tem "+" nem avatar (estão na barra de baixo).
  */
+/**
+ * Telas de dentro: "‹ voltar · título no centro · ⋯". As pontas têm no mínimo o conteúdo e dividem o resto por igual, então o título fica
+ * CENTRADO na tela quando cabe; só quando o espaço acaba é que o miolo encolhe (e o nome do título é cortado, nunca o final).
+ */
+export const INNER_COLUMNS = "minmax(max-content, 1fr) minmax(0, max-content) minmax(max-content, 1fr)";
+const TITLE_STYLE = { ...G, fontSize: 17, fontWeight: 600, color: T.ink, whiteSpace: "nowrap" };
+
+/**
+ * Título do cartão no topo: o nome é a peça elástica (reticências) e o final ("••4821") nunca encolhe, então se algo corta é o nome e
+ * os ÚLTIMOS dígitos ficam. A mesma regra da carteira. `last4` ausente = título comum.
+ */
+function CardTopTitle({ title, last4, swatch }) {
+  const suffix = last4 ? ` ••${last4}` : null;
+  const name = suffix && title.endsWith(suffix) ? title.slice(0, -suffix.length) : title;
+  const tail = suffix && title.endsWith(suffix) ? suffix.trim() : null;
+  return (
+    <span style={{ display: "inline-flex", alignItems: "baseline", justifySelf: "center", minWidth: 0, maxWidth: "100%", gap: SPACE[4] }}>
+      {swatch ? <span data-testid="top-bar-swatch" aria-hidden="true" style={{ alignSelf: "center", width: SIZE.swatchMd, height: SIZE.swatchMd, marginRight: SPACE[4], borderRadius: SPACE[2], background: swatch, flex: "none" }} /> : null}
+      <b style={{ ...TITLE_STYLE, flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{name}</b>
+      {tail ? <b style={{ ...TITLE_STYLE, flex: "none" }}>{tail}</b> : null}
+    </span>
+  );
+}
+
 export function MobileTopBar({ config, scrollEl, menuActions = null, selection = null }) {
   const [scrolled, setScrolled] = useState(false);
   useEffect(() => {
@@ -68,7 +112,9 @@ export function MobileTopBar({ config, scrollEl, menuActions = null, selection =
   const compact = Boolean(selection) || config.kind === "inner" || scrolled;
   const scrollToTop = () => scrollEl?.scrollTo?.({ top: 0, behavior: reducedMotion() ? "auto" : "smooth" });
   const stop = (fn) => (e) => { e.stopPropagation(); fn(); };
-  const hasMenu = menuActions?.length > 0;
+  const spec = menuActions && !Array.isArray(menuActions) ? menuActions : null;
+  const hasMenu = spec ? true : menuActions?.length > 0;
+  const menuEl = spec ? <SpecMenuButton spec={spec} /> : null;
 
   let row;
   if (selection) {
@@ -76,7 +122,7 @@ export function MobileTopBar({ config, scrollEl, menuActions = null, selection =
       <>
         <button type="button" onClick={stop(selection.onCancel)} style={{ ...textButton, justifySelf: "start" }}>Cancelar</button>
         <b style={{ ...G, fontSize: 17, fontWeight: 600, color: T.ink }}>{selection.count === 1 ? "1 selecionado" : `${selection.count} selecionados`}</b>
-        <button type="button" onClick={stop(selection.onDone)} style={{ ...textButton, justifySelf: "end", fontWeight: 600 }}>Concluir</button>
+        <button type="button" onClick={stop(selection.onDone)} style={{ ...textButton, justifySelf: "end", fontWeight: 700 }}>Concluir</button>
       </>
     );
   } else if (config.kind === "inner" && config.back) {
@@ -87,8 +133,8 @@ export function MobileTopBar({ config, scrollEl, menuActions = null, selection =
           <ChevronLeft size={22} aria-hidden="true" />
           {config.back.label}
         </button>
-        <b style={{ ...G, fontSize: 17, fontWeight: 600, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: T.ink }}>{config.title}</b>
-        {hasMenu ? <MenuButton actions={menuActions} /> : <span />}
+        <CardTopTitle title={config.title} last4={config.titleLast4} swatch={config.swatch} />
+        {hasMenu ? (menuEl ?? <MenuButton actions={menuActions} width={config.menuWidth ?? undefined} />) : <span />}
       </>
     );
   } else {
@@ -96,7 +142,7 @@ export function MobileTopBar({ config, scrollEl, menuActions = null, selection =
       <>
         <span />
         <b style={{ ...G, fontSize: 17, fontWeight: 600, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: T.ink }}>{config.title}</b>
-        {hasMenu ? <MenuButton actions={menuActions} /> : <span />}
+        {hasMenu ? (menuEl ?? <MenuButton actions={menuActions} />) : <span />}
       </>
     );
   }
@@ -112,7 +158,7 @@ export function MobileTopBar({ config, scrollEl, menuActions = null, selection =
       }}>
       <div data-testid="mobile-top-bar-safe" style={{ height: TOP_SAFE_AREA }} />
       <div data-testid="mobile-top-bar-row" onClick={scrollToTop}
-        style={{ height: TOP_BAR_ROW, display: "grid", gridTemplateColumns: "1fr auto 1fr", alignItems: "center", padding: `0 ${SAFE_RIGHT_PAD} 0 ${SAFE_LEFT_PAD}`, cursor: "default" }}>
+        style={{ height: TOP_BAR_ROW, display: "grid", gridTemplateColumns: config.kind === "inner" && !selection ? INNER_COLUMNS : "1fr auto 1fr", columnGap: SPACE[8], alignItems: "center", padding: `0 ${SAFE_RIGHT_PAD} 0 ${SAFE_LEFT_PAD}`, cursor: "default" }}>
         {row}
       </div>
     </div>

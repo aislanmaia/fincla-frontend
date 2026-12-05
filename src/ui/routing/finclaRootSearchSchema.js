@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { FC, FC_MODAL, NEW_VALUE, isRealYmd } from "./searchContract.js";
+import { FC, FC_MODAL, NEW_VALUE, PANEL, isRealYmd } from "./searchContract.js";
 
 /**
  * Converte string vazia / só espaços em `undefined` para não poluir o estado tipado.
@@ -79,6 +79,13 @@ const fcRealYmdSchema = z.preprocess((val) => {
   return isRealYmd(s) ? s : undefined;
 }, z.string().optional());
 
+/** Semana do Extrato do cartão: `YYYY-MM-DD..YYYY-MM-DD`, as duas datas reais e em ordem; senão `undefined`. */
+const fcWeekRangeSchema = z.preprocess((val) => {
+  const s = val == null ? "" : String(val).trim();
+  const [from, to, ...rest] = s.split("..");
+  return rest.length === 0 && isRealYmd(from) && isRealYmd(to) && from <= to ? s : undefined;
+}, z.string().optional());
+
 /** Enum estrito: qualquer outro valor (inclusive caixa diferente) vira `undefined`. */
 function fcStrictEnum(values) {
   return z.preprocess((val) => {
@@ -98,12 +105,6 @@ const fcCalViewSchema = z.preprocess((val) => {
   const s = val == null ? "" : String(val).trim();
   return s === "week" || s === "month" ? s : undefined;
 }, z.enum(["week", "month"]).optional());
-
-/** `new` (Hub de Cartões em desenvolvimento) ou `undefined`. */
-const viewSchema = z.preprocess((val) => {
-  const s = val == null ? "" : String(val).trim();
-  return s === "new" ? s : undefined;
-}, z.literal("new").optional());
 
 /** `new`: `card` (diálogo de novo cartão em /cards) ou `budget` (novo orçamento em /planning/budgets); qualquer outro valor é descartado. */
 const newItemSchema = z.preprocess((val) => {
@@ -145,13 +146,17 @@ export const finclaRootSearchSchema = z.object({
   [FC.TX_TYPE]: fcStrictEnum(["expense", "income"]),
   [FC.TX_STATUS]: fcStrictEnum(["paid", "to_pay"]),
   [FC.TX_ACCOUNT]: optionalTrimmedString(1024),
-  [FC.VIEW]: viewSchema,
   [FC.HUB_CARD]: hubCardSchema,
   [FC.NEW_CARD]: newItemSchema,
   [FC.LEDGER_INVOICE]: fcYmSchema,
   [FC.LEDGER_CATEGORY]: optionalUuidParam(),
   [FC.LEDGER_SEARCH]: optionalTrimmedString(120),
+  [FC.LEDGER_WEEK]: fcWeekRangeSchema,
+  [FC.LEDGER_ROW]: optionalTxIdParam(),
   [FC.LEDGER_KIND]: z.preprocess((value) => ["one_off", "installment", "recurring", "refund"].includes(value) ? value : undefined, z.enum(["one_off", "installment", "recurring", "refund"]).optional()),
+  [FC.PANEL]: fcStrictEnum(Object.values(PANEL)),
+  [FC.PANEL_CARD]: optionalUuidParam(),
+  [FC.SHOW]: fcStrictEnum(["installments", "subscriptions"]),
   [FC.INVOICE_MODALITY]: z.preprocess((value) => value === "installment" || value === "refund" ? value : undefined, z.enum(["installment", "refund"]).optional()),
 });
 

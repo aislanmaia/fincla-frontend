@@ -1,0 +1,21 @@
+{
+  "request_single": {
+    "target_year": 2026,
+    "target_month": 12,
+    "scope": "single"
+  },
+  "request_following": {
+    "target_year": 2027,
+    "target_month": 2,
+    "scope": "following"
+  },
+  "request_whole_purchase": {
+    "target_year": 2026,
+    "target_month": 12
+  },
+  "response": {
+    "success": true,
+    "message": "Installment 4521 moved to invoice 2026-12"
+  },
+  "error_422_unknown_scope_fields": ["type", "loc", "msg", "input"]
+}

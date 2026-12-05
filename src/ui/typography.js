@@ -25,6 +25,10 @@ export const MONEY_SIZES = Object.freeze({
   kpiMobile: Object.freeze(text(16, 600, 1.1)),
   figure: Object.freeze(text(20, 600, 1.1)),
   row: Object.freeze(text(14, 600, 1.5)),
+  // Cartões (FE-F01). metric = números de Compromissos e métricas; display = fatura em foco / total; invoice = painel da fatura.
+  metric: Object.freeze(text(28, 600, 1.1, { letterSpacing: "-0.02em" })),
+  display: Object.freeze(text(36, 600, 1.05, { letterSpacing: "-0.02em" })),
+  invoice: Object.freeze(text(44, 600, 1.05, { letterSpacing: "-0.02em" })),
 });
 
 /**
@@ -57,6 +61,45 @@ export const TYPE = Object.freeze(
       bubbleForecast: text(11, 500, 1.5),
       chipLabel: text(12, 600, 1.5),
       chipValue: text(13, 600, 1.5),
+      // Cartões (FE-F01). Line-height 1.5 (convenção); títulos grandes 1.2.
+      largeTitle: text(34, 700, 1.2, { letterSpacing: "-0.02em" }),
+      screenTitle: text(28, 700, 1.3),
+      button: text(14, 600, 1.5),
+      buttonSm: text(13, 600, 1.5),
+      buttonMobile: text(15, 600, 1.5),
+      buttonLg: text(16, 600, 1.5),
+      emptyTitle: text(30, 700, 1.2, { letterSpacing: "-0.02em" }),
+      emptyTitleMobile: text(24, 700, 1.2, { letterSpacing: "-0.02em" }),
+      tab: text(14, 500, 1.5),
+      input: text(15, 500, 1.5),
+      inputMobile: text(16, 400, 1.5),
+      navAction: text(17, 500, 1.5),
+      tableHead: text(11, 700, 1.5, { textTransform: "uppercase" }),
+      caption: text(11, 400, 1.5),
+      captionStrong: text(11, 600, 1.5),
+      axisLabel: text(11, 500, 1.5),
+      axisLabelActive: text(11, 700, 1.5),
+      chartAxis: text(10, 400, 1.5),
+      chartAxisActive: text(10, 700, 1.5),
+    }).map(([k, v]) => [k, Object.freeze(v)]),
+  ),
+);
+
+/** Arte do cartão de crédito (FE-F01): nome, final, meta, faixa, rótulo, valor, rodapé, marca; `g*` = versão do grupo. */
+export const WALLET_TYPE = Object.freeze(
+  Object.fromEntries(
+    Object.entries({
+      name: text(16, 700, 1.5),
+      last: text(13, 400, 1.5),
+      meta: text(11, 400, 1.5),
+      strip: text(15, 700, 1.5),
+      label: text(12, 400, 1.5),
+      amount: text(30, 600, 1.1, { letterSpacing: "-0.02em" }),
+      foot: text(12, 400, 1.5),
+      brand: text(14, 700, 1.5, { letterSpacing: "0.04em" }),
+      gName: text(14, 700, 1.5),
+      gAmount: text(24, 600, 1.1),
+      gBrand: text(12, 700, 1.5),
     }).map(([k, v]) => [k, Object.freeze(v)]),
   ),
 );

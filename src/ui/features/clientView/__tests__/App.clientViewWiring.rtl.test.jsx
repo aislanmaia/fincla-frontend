@@ -28,7 +28,9 @@ const double = vi.hoisted(() => (name) => async () => {
 vi.mock("../../../pages/AccountsPage.jsx", double({ component: "AccountsPage", key: "accounts" }));
 vi.mock("../../../pages/TransacoesPage.jsx", double({ component: "TransacoesPage", key: "transactions" }));
 vi.mock("../../../pages/DashboardPage.jsx", double({ component: "DashboardPage", key: "dashboard" }));
-vi.mock("../../../pages/InvoiceDashboardPage.jsx", double({ component: "InvoiceDashboardPage", key: "invoice" }));
+// The new shells of the card screens (FE-F07): `CardDetailPage` serves the three tabs, `CardHomePage` the card list.
+vi.mock("../../cardDetail/CardDetailPage.jsx", double({ component: "CardDetailPage", key: "invoice" }));
+vi.mock("../../cardHome/CardHomePage.jsx", double({ component: "CardHomePage", key: "cardHome" }));
 vi.mock("../../planning/PlanningHub.jsx", double({ component: "PlanningHub", key: "planning" }));
 vi.mock("../../novaTransacao/NovaTransacaoModal.jsx", double({ component: "NovaTransacaoModal", key: "modal" }));
 /** The portfolio, standing in for the next task's buttons: switches the client inside the same `App`. */
@@ -85,6 +87,101 @@ describe("R5 — who reconciles", () => {
     server.memberships = [[PERSONAL, "member"]];
     const handlers = await reconcileHandlers(await openApp("/accounts"));
     expect(handlers).toEqual([null, null, null, null]);
+  });
+});
+
+describe("Lançar estorno (menu do cartão): onNewCardRefund(cardId)", () => {
+  it("abre a Nova transação já como estorno neste cartão, sem compra ligada (D103), na tela inicial e nas três abas", async () => {
+    const app = await openApp("/cards");
+    await waitFor(() => expect(seen.props.cardHome?.organizationId).toBeTruthy());
+    expect(typeof seen.props.cardHome.onNewCardRefund).toBe("function");
+    await act(async () => { seen.props.cardHome.onNewCardRefund(CARD_ID); });
+    await waitFor(() => expect(seen.props.modal.open).toBe(true));
+    const pre = seen.props.modal.preConfig;
+    expect(pre).toMatchObject({ tipo: "despesa", isEstorno: true, method: "credito", cartaoId: CARD_ID });
+    expect(pre.refundOfTransactionId).toBeUndefined();
+    expect(pre.refundLinkedTx).toBeUndefined();
+    expect(app.router.state.location.search).toMatchObject({ fc_modal: "new-refund", fc_card: CARD_ID });
+    expect(app.router.state.location.search.fc_tx).toBeUndefined();
+
+    for (const [path, tab] of [[invoicePath, "invoices"], [`/cards/${CARD_ID}/transactions`, "ledger"], [`/cards/${CARD_ID}/commitments`, "commitments"]]) {
+      await app.go(path);
+      await waitFor(() => expect(seen.props.invoice?.tab).toBe(tab));
+      expect(typeof seen.props.invoice.onNewCardRefund, tab).toBe("function");
+    }
+  });
+});
+
+describe("Lançar estorno (menu): nada da pré-configuração anterior vaza", () => {
+  it("abrir o estorno da compra 77, sair navegando sem fechar e lançar estorno do menu: não leva nada da compra 77", async () => {
+    const app = await openApp("/cards");
+    await waitFor(() => expect(seen.props.cardHome?.organizationId).toBeTruthy());
+    await act(async () => {
+      seen.props.cardHome.onRefund({ card: { id: 1, public_id: CARD_ID }, transaction: { id: 77, description: "TV", value: { amount: "300.00", currency: "BRL" }, date: "2026-11-01T12:00:00", tags: {} } });
+    });
+    await waitFor(() => expect(seen.props.modal.preConfig?.refundOfTransactionId).toBe(77));
+    expect(seen.props.modal.preConfig.refundLinkedTx).toBeTruthy();
+
+    await app.go("/accounts");
+    await app.go("/cards");
+    await waitFor(() => expect(seen.props.cardHome?.organizationId).toBeTruthy());
+    await act(async () => { seen.props.cardHome.onNewCardRefund(CARD_ID); });
+    await waitFor(() => expect(seen.props.modal.preConfig?.cartaoId).toBe(CARD_ID));
+    expect(seen.props.modal.preConfig).toEqual({ tipo: "despesa", isEstorno: true, method: "credito", cartaoId: CARD_ID });
+  });
+
+  it("recarregar ?fc_modal=new-refund&fc_card=X reabre como estorno neste cartão, sem compra ligada", async () => {
+    await openApp(`/cards?fc_modal=new-refund&fc_card=${CARD_ID}`);
+    await waitFor(() => expect(seen.props.modal?.open).toBe(true));
+    await waitFor(() => expect(seen.props.modal.preConfig?.cartaoId).toBe(CARD_ID));
+    expect(seen.props.modal.preConfig).toMatchObject({ tipo: "despesa", isEstorno: true, method: "credito", cartaoId: CARD_ID });
+    expect(seen.props.modal.preConfig.refundOfTransactionId).toBeUndefined();
+  });
+});
+
+describe("R5 — a conferência chega às quatro telas do cartão", () => {
+  async function handlers() {
+    const app = await openApp("/cards");
+    const out = [];
+    await waitFor(() => expect(seen.props.cardHome?.organizationId).toBeTruthy());
+    out.push(seen.props.cardHome.onReconcileInvoice);
+    for (const path of [invoicePath, `/cards/${CARD_ID}/transactions`, `/cards/${CARD_ID}/commitments`]) {
+      await app.go(path);
+      await waitFor(() => expect(seen.props.invoice?.organizationId).toBeTruthy());
+      out.push(seen.props.invoice.onReconcileInvoice);
+    }
+    return out;
+  }
+
+  it("o consultor, no painel do cliente, recebe nas quatro", async () => {
+    viewing(CAMILA);
+    expect((await handlers()).map((h) => typeof h)).toEqual(Array(4).fill("function"));
+  });
+
+  it("o dono recebe nas quatro", async () => {
+    expect((await handlers()).map((h) => typeof h)).toEqual(Array(4).fill("function"));
+  });
+
+  it("o membro não recebe em nenhuma", async () => {
+    server.memberships = [[PERSONAL, "member"]];
+    expect(await handlers()).toEqual(Array(4).fill(null));
+  });
+});
+
+describe("A moldura do cartão (CardDetailPage) no App real", () => {
+  const OTHER_CARD = "00000000-0000-4000-8000-0000000000bb";
+  it("Faturas → Extrato → Compromissos mantém UMA montagem; outro cartão remonta", async () => {
+    const app = await openApp(invoicePath);
+    await waitFor(() => expect(seen.props.invoice?.tab).toBe("invoices"));
+    const first = seen.props.invoice.instance;
+    for (const [path, tab] of [[`/cards/${CARD_ID}/transactions`, "ledger"], [`/cards/${CARD_ID}/commitments`, "commitments"], [`/cards/${CARD_ID}/invoices/2026/10`, "invoices"]]) {
+      await app.go(path);
+      await waitFor(() => expect(seen.props.invoice.tab).toBe(tab));
+      expect(seen.props.invoice.instance, path).toBe(first);
+    }
+    expect(seen.mounts.invoice).toBe(first);
+    await app.go(`/cards/${OTHER_CARD}/transactions`);
+    await waitFor(() => expect(seen.props.invoice.instance).not.toBe(first));
   });
 });
 

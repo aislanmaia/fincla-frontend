@@ -1,0 +1,499 @@
+{
+  "card_id": 1,
+  "monthly_total": {
+    "amount": "238.10",
+    "currency": "BRL"
+  },
+  "yearly_total": {
+    "amount": "3056.20",
+    "currency": "BRL"
+  },
+  "low_usage_yearly": {
+    "amount": "525.60",
+    "currency": "BRL"
+  },
+  "items": [
+    {
+      "key": "chatgpt",
+      "series_id": null,
+      "name": "ChatGPT",
+      "category": {
+        "id": "9f1c2d3e-0000-4000-8000-000000000001",
+        "name": "Assinaturas",
+        "color": "#6366F1"
+      },
+      "cadence": "monthly",
+      "current_amount": {
+        "amount": "99.50",
+        "currency": "BRL"
+      },
+      "previous_amount": null,
+      "changed_in_invoice": null,
+      "yearly_amount": {
+        "amount": "1194.00",
+        "currency": "BRL"
+      },
+      "next_charge": {
+        "date": "2026-12-12",
+        "invoice": {
+          "year": 2026,
+          "month": 12
+        }
+      },
+      "is_low_usage": false,
+      "first_charge_date": "2026-09-12",
+      "history": [
+        {
+          "invoice": {
+            "year": 2026,
+            "month": 11
+          },
+          "date": "2026-11-12",
+          "amount": {
+            "amount": "99.50",
+            "currency": "BRL"
+          },
+          "transaction_id": 1011
+        },
+        {
+          "invoice": {
+            "year": 2026,
+            "month": 10
+          },
+          "date": "2026-10-12",
+          "amount": {
+            "amount": "99.50",
+            "currency": "BRL"
+          },
+          "transaction_id": 1010
+        },
+        {
+          "invoice": {
+            "year": 2026,
+            "month": 9
+          },
+          "date": "2026-09-12",
+          "amount": {
+            "amount": "99.50",
+            "currency": "BRL"
+          },
+          "transaction_id": 1009
+        }
+      ]
+    },
+    {
+      "key": "netflix",
+      "series_id": "0b5c4d2a-7f31-4c1e-9a52-3d6e8f1a2b90",
+      "name": "Netflix",
+      "category": {
+        "id": "9f1c2d3e-0000-4000-8000-000000000001",
+        "name": "Assinaturas",
+        "color": "#6366F1"
+      },
+      "cadence": "monthly",
+      "current_amount": {
+        "amount": "59.90",
+        "currency": "BRL"
+      },
+      "previous_amount": {
+        "amount": "44.90",
+        "currency": "BRL"
+      },
+      "changed_in_invoice": {
+        "year": 2026,
+        "month": 11
+      },
+      "yearly_amount": {
+        "amount": "718.80",
+        "currency": "BRL"
+      },
+      "next_charge": {
+        "date": "2026-12-12",
+        "invoice": {
+          "year": 2026,
+          "month": 12
+        }
+      },
+      "is_low_usage": false,
+      "first_charge_date": "2026-01-12",
+      "history": [
+        {
+          "invoice": {
+            "year": 2026,
+            "month": 11
+          },
+          "date": "2026-11-12",
+          "amount": {
+            "amount": "59.90",
+            "currency": "BRL"
+          },
+          "transaction_id": 1021
+        },
+        {
+          "invoice": {
+            "year": 2026,
+            "month": 10
+          },
+          "date": "2026-10-12",
+          "amount": {
+            "amount": "44.90",
+            "currency": "BRL"
+          },
+          "transaction_id": 1020
+        },
+        {
+          "invoice": {
+            "year": 2026,
+            "month": 9
+          },
+          "date": "2026-09-12",
+          "amount": {
+            "amount": "44.90",
+            "currency": "BRL"
+          },
+          "transaction_id": 1019
+        }
+      ]
+    },
+    {
+      "key": "academia",
+      "series_id": null,
+      "name": "Academia",
+      "category": {
+        "id": "9f1c2d3e-0000-4000-8000-000000000001",
+        "name": "Assinaturas",
+        "color": "#6366F1"
+      },
+      "cadence": "monthly",
+      "current_amount": {
+        "amount": "43.80",
+        "currency": "BRL"
+      },
+      "previous_amount": null,
+      "changed_in_invoice": null,
+      "yearly_amount": {
+        "amount": "525.60",
+        "currency": "BRL"
+      },
+      "next_charge": {
+        "date": "2026-12-12",
+        "invoice": {
+          "year": 2026,
+          "month": 12
+        }
+      },
+      "is_low_usage": true,
+      "first_charge_date": "2026-09-12",
+      "history": [
+        {
+          "invoice": {
+            "year": 2026,
+            "month": 11
+          },
+          "date": "2026-11-12",
+          "amount": {
+            "amount": "43.80",
+            "currency": "BRL"
+          },
+          "transaction_id": 1031
+        },
+        {
+          "invoice": {
+            "year": 2026,
+            "month": 10
+          },
+          "date": "2026-10-12",
+          "amount": {
+            "amount": "43.80",
+            "currency": "BRL"
+          },
+          "transaction_id": 1030
+        },
+        {
+          "invoice": {
+            "year": 2026,
+            "month": 9
+          },
+          "date": "2026-09-12",
+          "amount": {
+            "amount": "43.80",
+            "currency": "BRL"
+          },
+          "transaction_id": 1029
+        }
+      ]
+    },
+    {
+      "key": "spotify",
+      "series_id": null,
+      "name": "Spotify",
+      "category": {
+        "id": "9f1c2d3e-0000-4000-8000-000000000001",
+        "name": "Assinaturas",
+        "color": "#6366F1"
+      },
+      "cadence": "monthly",
+      "current_amount": {
+        "amount": "34.90",
+        "currency": "BRL"
+      },
+      "previous_amount": null,
+      "changed_in_invoice": null,
+      "yearly_amount": {
+        "amount": "418.80",
+        "currency": "BRL"
+      },
+      "next_charge": {
+        "date": "2026-12-12",
+        "invoice": {
+          "year": 2026,
+          "month": 12
+        }
+      },
+      "is_low_usage": false,
+      "first_charge_date": "2026-09-12",
+      "history": [
+        {
+          "invoice": {
+            "year": 2026,
+            "month": 11
+          },
+          "date": "2026-11-12",
+          "amount": {
+            "amount": "34.90",
+            "currency": "BRL"
+          },
+          "transaction_id": 1041
+        },
+        {
+          "invoice": {
+            "year": 2026,
+            "month": 10
+          },
+          "date": "2026-10-12",
+          "amount": {
+            "amount": "34.90",
+            "currency": "BRL"
+          },
+          "transaction_id": 1040
+        },
+        {
+          "invoice": {
+            "year": 2026,
+            "month": 9
+          },
+          "date": "2026-09-12",
+          "amount": {
+            "amount": "34.90",
+            "currency": "BRL"
+          },
+          "transaction_id": 1039
+        }
+      ]
+    },
+    {
+      "key": "duolingo",
+      "series_id": null,
+      "name": "Duolingo",
+      "category": {
+        "id": "9f1c2d3e-0000-4000-8000-000000000001",
+        "name": "Assinaturas",
+        "color": "#6366F1"
+      },
+      "cadence": "annual",
+      "current_amount": {
+        "amount": "199.00",
+        "currency": "BRL"
+      },
+      "previous_amount": null,
+      "changed_in_invoice": null,
+      "yearly_amount": {
+        "amount": "199.00",
+        "currency": "BRL"
+      },
+      "next_charge": {
+        "date": "2026-12-12",
+        "invoice": {
+          "year": 2026,
+          "month": 12
+        }
+      },
+      "is_low_usage": false,
+      "first_charge_date": "2024-12-12",
+      "history": [
+        {
+          "invoice": {
+            "year": 2025,
+            "month": 12
+          },
+          "date": "2025-12-12",
+          "amount": {
+            "amount": "199.00",
+            "currency": "BRL"
+          },
+          "transaction_id": 880
+        },
+        {
+          "invoice": {
+            "year": 2024,
+            "month": 12
+          },
+          "date": "2024-12-12",
+          "amount": {
+            "amount": "199.00",
+            "currency": "BRL"
+          },
+          "transaction_id": 770
+        }
+      ]
+    }
+  ],
+  "alerts": [
+    {
+      "id": "price_increase:netflix:2026-11",
+      "type": "price_increase",
+      "item_key": "netflix",
+      "name": "Netflix",
+      "amount": {
+        "amount": "59.90",
+        "currency": "BRL"
+      },
+      "previous_amount": {
+        "amount": "44.90",
+        "currency": "BRL"
+      },
+      "yearly_impact": {
+        "amount": "180.00",
+        "currency": "BRL"
+      },
+      "due_in_days": null,
+      "invoices": [],
+      "item": null
+    },
+    {
+      "id": "renews_soon:duolingo:2026-12",
+      "type": "renews_soon",
+      "item_key": "duolingo",
+      "name": "Duolingo",
+      "amount": {
+        "amount": "199.00",
+        "currency": "BRL"
+      },
+      "previous_amount": null,
+      "yearly_impact": null,
+      "due_in_days": 15,
+      "invoices": [],
+      "item": null
+    },
+    {
+      "id": "low_usage:academia:2026-11",
+      "type": "low_usage",
+      "item_key": "academia",
+      "name": "Academia",
+      "amount": {
+        "amount": "43.80",
+        "currency": "BRL"
+      },
+      "previous_amount": null,
+      "yearly_impact": {
+        "amount": "525.60",
+        "currency": "BRL"
+      },
+      "due_in_days": null,
+      "invoices": [],
+      "item": null
+    },
+    {
+      "id": "stopped:hulu:2026-08",
+      "type": "stopped",
+      "item_key": "hulu",
+      "name": "Hulu",
+      "amount": {
+        "amount": "29.90",
+        "currency": "BRL"
+      },
+      "previous_amount": null,
+      "yearly_impact": null,
+      "due_in_days": null,
+      "invoices": [
+        {
+          "year": 2026,
+          "month": 9
+        },
+        {
+          "year": 2026,
+          "month": 10
+        }
+      ],
+      "item": {
+        "key": "hulu",
+        "series_id": null,
+        "name": "Hulu",
+        "category": {
+          "id": "9f1c2d3e-0000-4000-8000-000000000001",
+          "name": "Assinaturas",
+          "color": "#6366F1"
+        },
+        "cadence": "monthly",
+        "current_amount": {
+          "amount": "29.90",
+          "currency": "BRL"
+        },
+        "previous_amount": null,
+        "changed_in_invoice": null,
+        "yearly_amount": {
+          "amount": "358.80",
+          "currency": "BRL"
+        },
+        "next_charge": {
+          "date": "2026-09-12",
+          "invoice": {
+            "year": 2026,
+            "month": 9
+          }
+        },
+        "is_low_usage": false,
+        "first_charge_date": "2026-06-12",
+        "history": [
+          {
+            "invoice": {
+              "year": 2026,
+              "month": 8
+            },
+            "date": "2026-08-12",
+            "amount": {
+              "amount": "29.90",
+              "currency": "BRL"
+            },
+            "transaction_id": 901
+          },
+          {
+            "invoice": {
+              "year": 2026,
+              "month": 7
+            },
+            "date": "2026-07-12",
+            "amount": {
+              "amount": "29.90",
+              "currency": "BRL"
+            },
+            "transaction_id": 900
+          },
+          {
+            "invoice": {
+              "year": 2026,
+              "month": 6
+            },
+            "date": "2026-06-12",
+            "amount": {
+              "amount": "29.90",
+              "currency": "BRL"
+            },
+            "transaction_id": 899
+          }
+        ]
+      }
+    }
+  ],
+  "other_accounts_count": 2
+}

@@ -29,7 +29,8 @@ export function useMobileSelection(selection) {
   const latest = useRef(selection);
   latest.current = selection;
   const count = selection?.count ?? 0;
-  const active = Boolean(selection) && count > 0;
+  // `allowEmpty` (Cartões): o modo já vale com 0 marcados (EC.17); sem ele, só com algo marcado (Transações).
+  const active = Boolean(selection) && (count > 0 || Boolean(selection.allowEmpty));
   useEffect(() => {
     if (!setSelection) return undefined;
     if (!active) { setSelection(null); return undefined; }
@@ -59,6 +60,24 @@ export function useMobileMenu(actions) {
   }, [setMenu, key]);
 }
 
+/**
+ * Registra o "⋯" com o menu de seções do cartão (o mesmo `CardContextMenu` do "⋯" da tela). `spec` = `{ sections, card, menuLabel, tabLabel,
+ * onSelect(id), onOpenSettings }` ou `null`; os callbacks são lidos sempre do último render.
+ */
+export function useMobileMenuSpec(spec) {
+  const setMenu = useContext(MobileChromeContext)?.setMenu;
+  const latest = useRef(spec);
+  latest.current = spec;
+  const key = spec ? `${spec.menuLabel}|${spec.card?.id ?? ""}|${JSON.stringify(spec.sections)}` : "";
+  useEffect(() => {
+    if (!setMenu) return undefined;
+    if (!key) { setMenu(null); return undefined; }
+    const s = latest.current;
+    setMenu({ sections: s.sections, card: s.card, menuLabel: s.menuLabel, tabLabel: s.tabLabel, onSelect: (id) => latest.current?.onSelect?.(id), onOpenSettings: () => latest.current?.onOpenSettings?.() });
+    return () => setMenu(null);
+  }, [setMenu, key]);
+}
+
 /** `true` quando o shell do celular (App) está desenhando a seleção; sem ele (testes de tela isolada) a tela mantém a dela. */
 export function useHasMobileChrome() {
   return Boolean(useContext(MobileChromeContext));
@@ -74,14 +93,20 @@ export function useMobileTop(top) {
   latest.current = top;
   const title = top?.title ?? null;
   const label = top?.back?.label ?? null;
+  const swatch = top?.swatch ?? null;
+  const titleLast4 = top?.titleLast4 ?? null;
+  const menuWidth = top?.menuWidth ?? null;
   useEffect(() => {
     if (!setTop) return undefined;
     setTop({
       title,
       back: label ? { label, run: () => latest.current?.back?.run?.() } : null,
+      ...(swatch ? { swatch } : null),
+      ...(titleLast4 ? { titleLast4 } : null),
+      ...(menuWidth ? { menuWidth } : null),
     });
     return () => setTop(null);
-  }, [setTop, title, label]);
+  }, [setTop, title, label, swatch, titleLast4, menuWidth]);
 }
 
 /**
@@ -105,5 +130,5 @@ export function useMobileScroller(ref) {
 /** O que o topo mostra: título e voltar da tela (se registrou) por cima dos da rota. `goTo({ to, search })` navega. */
 export function resolveMobileTop(config, top, goTo) {
   const back = top?.back ?? (config.back ? { label: config.back.label, run: () => goTo(config.back) } : null);
-  return { ...config, title: top?.title ?? config.title, back };
+  return { ...config, title: top?.title ?? config.title, back, ...(top?.swatch ? { swatch: top.swatch } : null), ...(top?.titleLast4 ? { titleLast4: top.titleLast4 } : null), ...(top?.menuWidth ? { menuWidth: top.menuWidth } : null) };
 }

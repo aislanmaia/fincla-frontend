@@ -22,6 +22,8 @@ import { CardInvoiceUndoPage } from "../CardInvoiceUndoPage.jsx";
 const ORG = "org";
 const CARD = contract.concluded.credit_card;
 const IMPORT = contract.undo_preview.import_id;
+// Contagens da fixture de contrato (regerada em 26/11 com entry_iof_split): o teste lê dela, não de literais.
+const SUMMARY = contract.undo_preview.summary;
 const BASE = `*/v1/credit-cards/${CARD.id}/invoice-imports/${IMPORT}`;
 const clone = (value) => JSON.parse(JSON.stringify(value));
 // A recusa por fatura paga como o backend a grava (QA F3 BUG-01): nomeia a fatura a desmarcar, aqui
@@ -66,15 +68,16 @@ describe("a prévia", () => {
     expect(await screen.findByText("Se você desfizer esta conciliação:")).toBeInTheDocument();
 
     expect(screen.getByTestId("undo-restore-count")).toHaveTextContent(
-      "16 transações que já estavam no Fincla voltam ao estado de antes da conciliação e deixam de estar conferidas",
+      `${SUMMARY.restored_transactions} transações que já estavam no Fincla voltam ao estado de antes da conciliação e deixam de estar conferidas`,
     );
     // As transações que a conclusão criou (#557, e os encargos, tarifas e estornos da #558) são apagadas.
-    expect(screen.getByTestId("undo-delete-count")).toHaveTextContent("8 transações adicionadas serão apagadas");
+    expect(screen.getByTestId("undo-delete-count")).toHaveTextContent(`${SUMMARY.to_delete} transações adicionadas serão apagadas`);
     const restored = screen.getAllByTestId("undo-restored");
     // As 4 compras ligadas, as 3 escolhidas nas dúvidas, a compra movida (#559) e a transação em que
     // os encargos estavam somados (#558): a ligação sai. Mais as 7 parcelas seguintes da Loja que o
-    // ajuste das próximas (#561) tinha posto no valor do banco: o valor volta a R$ 108,33.
-    expect(restored).toHaveLength(16);
+    // ajuste das próximas (#561) tinha posto no valor do banco: o valor volta a R$ 108,33. O total vem da
+    // fixture regerada (inclui as linhas do entry_iof_split).
+    expect(restored).toHaveLength(SUMMARY.restored_transactions);
     expect(restored.filter((r) => r.textContent.includes("Loja") && !r.textContent.includes("presente"))).toHaveLength(7);
     expect(restored.find((r) => r.textContent.includes("Encargos do cartão"))).toHaveTextContent("Volta ao que era antes da conciliação.");
     const loja = restored.find((r) => r.textContent.includes("Loja (presente)"));
@@ -116,11 +119,11 @@ describe("desfazer", () => {
     await user.click(await screen.findByRole("button", { name: "Desfazer conciliação" }));
     expect(calls).not.toContainEqual({ undo: IMPORT });
     const confirm = screen.getByRole("group", { name: "Confirmar desfazer conciliação" });
-    expect(confirm).toHaveTextContent("Tem certeza? As 8 transações adicionadas serão apagadas.");
+    expect(confirm).toHaveTextContent(`Tem certeza? As ${SUMMARY.to_delete} transações adicionadas serão apagadas.`);
     await user.click(within(confirm).getByRole("button", { name: "Sim, desfazer conciliação" }));
 
     expect(await screen.findByRole("heading", { name: "Conciliação desfeita" })).toBeInTheDocument();
-    expect(screen.getByText(/8 transações adicionadas foram apagadas\. .*voltaram ao que eram antes: o valor de antes e sem a marca de conferida/)).toBeInTheDocument();
+    expect(screen.getByText(new RegExp(`${SUMMARY.to_delete} transações adicionadas foram apagadas\\. .*voltaram ao que eram antes: o valor de antes e sem a marca de conferida`))).toBeInTheDocument();
     expect(calls).toContainEqual({ undo: IMPORT });
     expect(onUndone).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole("button", { name: "Conciliar a fatura de novo" }));
