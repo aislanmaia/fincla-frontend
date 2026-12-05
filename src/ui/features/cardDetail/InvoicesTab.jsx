@@ -222,7 +222,8 @@ export function InvoicesTab({
     history: history.rows,
     categories: categoryList(raw?.category_breakdown).filter((c) => c.name).map((c) => ({ id: c.id, name: c.name, color: c.color })),
     selected,
-  }), [history.rows, raw?.category_breakdown, selected]);
+    currency,
+  }), [history.rows, raw?.category_breakdown, selected, currency]);
   const evo = useMemo(() => evolutionBars({ invoices: history.invoices, byInvoice: future.status === "ready" ? future.byInvoice : null, selected, currency }), [history.invoices, future.status, future.byInvoice, selected, currency]);
   const evoBars = evo.map((b) => ({
     ...b, selected: evoHot != null ? evoHot === b.key : b.selected, color: evolutionColor(card.color, b.tone),
