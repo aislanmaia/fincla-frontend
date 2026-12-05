@@ -314,7 +314,7 @@ export function InvoicesTab({
             </Block>);
   const trendEl = trend.length > 0 ? (<Block testId="trend-block" style={grow(360)}>
                 <div style={{ display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: SPACE[8] }}>
-                  <h2 style={sectionH2(isMobile)}>Tendência por categoria</h2><span style={{ ...TYPE.note, color: T.inkLight }}>6 meses</span>
+                  <h2 style={sectionH2(isMobile)}>Como cada categoria mudou</h2><span style={{ ...TYPE.note, color: T.inkLight }}>6 meses</span>
                 </div>
                 {trend.map((r) => <TrendRow compact={isMobile} key={`${r.id}:${r.name}`} row={r} onOpen={() => ledger({ categoryId: r.id })} />)}
                 <span style={{ ...TYPE.note, color: T.inkLight }}>O mês atual na cor da categoria; os anteriores em tom claro. Cada linha abre os lançamentos da categoria.</span>
