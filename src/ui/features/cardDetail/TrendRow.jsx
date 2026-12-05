@@ -10,7 +10,7 @@ const SPARK_H = 28;
  * fatura anterior. Substitui os rótulos "sobe · volta · estável · parcela fixa" (FA.47), que comparavam com a média dos 4 meses
  * mais antigos: diziam "sobe" numa categoria que caiu em relação ao mês passado e não tinham palavra para queda (linhas em branco).
  *   - fatura anterior desconhecida (null) → só o valor;
- *   - anterior 0 e esta > 0 → "nova";
+ *   - anterior 0 e esta > 0 → "nova" (nunca apareceu nos meses conhecidos) ou "não teve em {mês}" (já teve antes);
  *   - variação abaixo de 1% → "igual a {mês}";
  *   - senão "↑ N% vs {mês}" / "↓ N% vs {mês}" (N inteiro).
  */
@@ -20,7 +20,11 @@ export function trendDelta(values, prevMonth) {
   const prev = values[values.length - 2];
   if (now == null || prev == null) return null;
   const mon = monthShort(prevMonth);
-  if (prev === 0) return now > 0 ? "nova" : null;
+  if (prev === 0) {
+    if (!(now > 0)) return null;
+    // "nova" só quando nunca apareceu nos meses conhecidos; se já teve antes e só faltou na anterior, diz isso.
+    return values.slice(0, -1).some((v) => v > 0) ? `não teve em ${mon}` : "nova";
+  }
   const pct = Math.round(((now - prev) / prev) * 100);
   if (pct === 0) return `igual a ${mon}`;
   return `${pct > 0 ? "↑" : "↓"} ${Math.abs(pct)}% vs ${mon}`;
