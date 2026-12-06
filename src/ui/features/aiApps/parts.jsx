@@ -52,7 +52,7 @@ export function CopyButton({ text, label = "Copiar", copiedLabel = "Copiado", ar
 export function CopyRow({ value, ariaLabel, isMobile = false, wrap = false }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: SPACE[8], border: `1px solid ${T.border}`, borderRadius: RADIUS.control, background: T.surface, padding: `${SPACE[4]}px ${SPACE[4]}px ${SPACE[4]}px ${SPACE[12]}px`, minHeight: isMobile ? CONTROL_H.xl : CONTROL_H.md, minWidth: 0 }}>
-      <code style={{ ...MONO, ...TYPE.support, color: T.ink, flex: 1, minWidth: 0, ...(wrap ? { whiteSpace: "pre-wrap", wordBreak: "break-all" } : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }) }}>{value}</code>
+      <code style={{ ...TYPE.support, ...MONO, color: T.ink, flex: 1, minWidth: 0, ...(wrap ? { whiteSpace: "pre-wrap", wordBreak: "break-all" } : { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }) }}>{value}</code>
       <CopyButton text={value} ariaLabel={ariaLabel} isMobile={isMobile} />
     </div>
   );

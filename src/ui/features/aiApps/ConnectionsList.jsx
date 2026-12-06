@@ -3,7 +3,7 @@ import { useState } from "react";
 import { BottomSheet } from "../../components/BottomSheet.jsx";
 import { CONTROL_H, RADIUS, SPACE, T } from "../../tokens.js";
 import { G, TYPE } from "../../typography.js";
-import { orgSummary, permissionLabel, relativeLastUse } from "./catalog.js";
+import { orgSummary, permissionLabel, formatLastUse } from "./catalog.js";
 
 const outlineBtn = (isMobile, danger) => ({
   ...TYPE.buttonSm, height: isMobile ? CONTROL_H.lg : CONTROL_H.sm, padding: `0 ${SPACE[12]}px`, borderRadius: RADIUS.option,
@@ -25,7 +25,7 @@ function GrantActions({ grant, busy, isMobile, onTogglePause, onRevoke }) {
 }
 
 function DesktopTable({ grants, busyId, onTogglePause, onRevoke }) {
-  const th = { ...TYPE.tableHead, color: T.inkLight, textAlign: "left", padding: `${SPACE[10]}px ${SPACE[12]}px` };
+  const th = { ...TYPE.chipLabel, color: T.inkLight, textAlign: "left", padding: `${SPACE[10]}px ${SPACE[12]}px` };
   const td = { ...TYPE.support, color: T.ink, padding: `${SPACE[14]}px ${SPACE[12]}px`, verticalAlign: "top" };
   return (
     <div style={{ overflowX: "auto" }}>
@@ -41,7 +41,7 @@ function DesktopTable({ grants, busyId, onTogglePause, onRevoke }) {
               </td>
               <td style={td}>{orgSummary(g.organizations)}</td>
               <td style={td}>{permissionLabel(g.scopes)}</td>
-              <td style={{ ...td, color: T.inkLight }}>{relativeLastUse(g.last_used_at)}</td>
+              <td style={{ ...td, color: T.inkLight }}>{formatLastUse(g.last_used_at)}</td>
               <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>
                 <span style={{ display: "inline-flex", gap: SPACE[8] }}>
                   <GrantActions grant={g} busy={busyId === g.id} isMobile={false} onTogglePause={onTogglePause} onRevoke={onRevoke} />
@@ -63,7 +63,7 @@ function MobileRows({ grants, onOpen }) {
           style={{ ...G, width: "100%", minHeight: 60, display: "flex", alignItems: "center", gap: SPACE[10], padding: `${SPACE[8]}px ${SPACE[16]}px`, border: "none", borderTop: i ? `1px solid ${T.border}` : "none", background: T.surface, textAlign: "left", cursor: "pointer", color: T.ink }}>
           <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE[2] }}>
             <span style={{ ...TYPE.rowName, fontSize: 15 }}>{g.app_name}{g.status === "paused" && <span style={{ ...TYPE.rowMeta, color: statusColor(g) }}> · pausado</span>}</span>{/* tokens-ok: 15 = rowTextSheet, nome em linha no celular */}
-            <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{orgSummary(g.organizations)} · {permissionLabel(g.scopes)} · {relativeLastUse(g.last_used_at)}</span>
+            <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{orgSummary(g.organizations)} · {permissionLabel(g.scopes)} · {formatLastUse(g.last_used_at)}</span>
           </span>
           <span aria-hidden="true" style={{ color: T.inkFaint }}>›</span>
         </button>
@@ -81,8 +81,9 @@ export function ConnectionsList({ grants, busyId, isMobile, onTogglePause, onRev
   const detail = grants.find((g) => g.id === detailId) ?? null;
   return (
     <section id="ai-apps-connections" aria-label="Conexões" style={{ display: "flex", flexDirection: "column", gap: SPACE[8] }}>
-      <h3 style={{ ...TYPE.groupLabel, color: T.inkLight, margin: 0, letterSpacing: "0.08em" }}>Conexões · {grants.length}</h3>{/* tokens-ok: letterSpacing do rótulo de grupo da prancha */}
+      {isMobile && <h3 style={{ ...TYPE.groupLabel, color: T.inkLight, margin: 0, letterSpacing: "0.08em" }}>Conexões · {grants.length}</h3>}{/* tokens-ok: letterSpacing do rótulo de grupo da prancha */}
       <div style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.card, overflow: "hidden" }}>
+        {!isMobile && <h3 style={{ ...TYPE.cardTitle, color: T.ink, margin: 0, padding: `${SPACE[16]}px ${SPACE[20]}px`, borderBottom: `1px solid ${T.border}` }}>Conexões{" "}<span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>· {grants.length}</span></h3>}
         {grants.length === 0 ? (
           <p style={{ ...TYPE.rowText, color: T.inkLight, margin: 0, padding: `${SPACE[20]}px ${SPACE[16]}px` }}>Nenhum app conectado ainda. Escolha um app acima para ver como conectar.</p>
         ) : isMobile ? (
@@ -97,7 +98,7 @@ export function ConnectionsList({ grants, busyId, isMobile, onTogglePause, onRev
             <dl style={{ ...TYPE.rowText, margin: 0, color: T.ink, display: "grid", gridTemplateColumns: "auto 1fr", columnGap: SPACE[12], rowGap: SPACE[4] }}>
               <dt style={{ color: T.inkLight }}>Organizações</dt><dd style={{ margin: 0 }}>{orgSummary(detail.organizations)}</dd>
               <dt style={{ color: T.inkLight }}>Pode</dt><dd style={{ margin: 0 }}>{permissionLabel(detail.scopes)}</dd>
-              <dt style={{ color: T.inkLight }}>Último uso</dt><dd style={{ margin: 0 }}>{relativeLastUse(detail.last_used_at)}</dd>
+              <dt style={{ color: T.inkLight }}>Último uso</dt><dd style={{ margin: 0 }}>{formatLastUse(detail.last_used_at)}</dd>
               <dt style={{ color: T.inkLight }}>Situação</dt><dd style={{ margin: 0, color: statusColor(detail) }}>{statusText(detail)}</dd>
             </dl>
             <div style={{ display: "flex", gap: SPACE[8] }}>

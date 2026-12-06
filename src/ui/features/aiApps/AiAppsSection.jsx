@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { handleApiError } from "../../../api/client";
 import { BottomSheet } from "../../components/BottomSheet.jsx";
@@ -25,14 +25,15 @@ function Tile({ tile, selected, isMobile, onSelect }) {
         border: key ? `1px dashed ${T.purpleBorder}` : `1px solid ${selected ? T.ink : T.border}`,
         boxShadow: selected ? `0 0 0 1px ${T.ink}` : "none", // tokens-ok: anel de 1px que engrossa a borda do app escolhido sem mexer no layout
       }}>
-      <span style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", width: "100%", gap: SPACE[6] }}>
-        {!isMobile && (
-          <span aria-hidden="true" style={{ ...TYPE.drawerSubtitle, ...(app.mono ? MONO : null), width: 36, height: 36, borderRadius: RADIUS.controlSm, background: key ? T.surface : T.grayLight, color: key ? T.purpleDark : T.inkMid, display: "flex", alignItems: "center", justifyContent: "center" }}>{app.glyph}</span>/* tokens-ok: glifo 36x36 da prancha */
-        )}
-        {connected && <span style={{ ...TYPE.chipLabel, color: T.greenDeep, background: T.greenLight, borderRadius: RADIUS.pill, padding: `${SPACE[2]}px ${SPACE[8]}px`, height: "fit-content", marginLeft: "auto" }}>Conectado</span>}
-      </span>
+      {!isMobile && (
+        <span style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", width: "100%", gap: SPACE[6] }}>
+          <span aria-hidden="true" style={{ ...TYPE.drawerSubtitle, ...(app.mono ? MONO : null), width: 36, height: 36, borderRadius: RADIUS.controlSm, background: key ? T.surface : T.grayLight, color: key ? T.purpleDark : T.inkMid, display: "flex", alignItems: "center", justifyContent: "center" }}>{app.glyph}</span>{/* tokens-ok: glifo 36x36 da prancha */}
+          {connected && <span style={{ ...TYPE.chipLabel, color: T.greenDeep, background: T.greenLight, borderRadius: RADIUS.pill, padding: `${SPACE[2]}px ${SPACE[8]}px`, height: "fit-content", marginLeft: "auto" }}>Conectado</span>}
+        </span>
+      )}
       <span style={{ ...TYPE.drawerSubtitle, fontSize: 15 }}>{app.name}</span>{/* tokens-ok: 15 = nome do app na prancha */}
-      <span style={{ ...TYPE.rowMeta, color: key ? T.purpleDark : T.inkLight }}>{soon ? "Em breve" : app.hint}</span>
+      {/* Celular: "Conectado" SUBSTITUI a dica (a prancha tem 2 linhas por app); a dica cabe numa linha só. */}
+      <span style={{ ...TYPE.rowMeta, color: isMobile && connected ? T.greenDeep : key ? T.purpleDark : T.inkLight, ...(isMobile && connected ? TYPE.chipLabel : null), ...(isMobile ? { whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" } : null) }}>{isMobile && connected ? "Conectado" : soon ? "Em breve" : app.hint}</span>
     </button>
   );
 }
@@ -69,7 +70,16 @@ export function AiAppsSection({ isMobile = false, organizationId = null, live = 
   const [toast, setToast] = useState(null);
 
   const columns = columnsFor(isMobile);
-  const tiles = useMemo(() => buildTiles(grants, personalKeysAllowed, catalog), [grants, personalKeysAllowed, catalog]);
+  // "Conectados primeiro" é decidido ao carregar e quando o guia fecha; nunca com o usuário no meio de uma ação
+  // (abrir guia, pausar, revogar, gerar chave), senão a grade pula debaixo do dedo.
+  const [frozenFirst, setFrozenFirst] = useState(null);
+  const tiles = useMemo(() => buildTiles(grants, personalKeysAllowed, catalog, frozenFirst), [grants, personalKeysAllowed, catalog, frozenFirst]);
+  const latestTiles = useRef(tiles);
+  latestTiles.current = tiles;
+  useEffect(() => {
+    if (status !== "ready" || selectedId !== null) return;
+    setFrozenFirst(new Set(latestTiles.current.filter((t) => t.connected).map((t) => t.app.id)));
+  }, [status, selectedId]);
   const searching = query.trim().length > 0;
   const filtered = searching ? tiles.filter((t) => t.app.name.toLowerCase().includes(query.trim().toLowerCase())) : tiles;
   const shown = searching ? filtered : filtered.slice(0, visibleCount(filtered.length, isMobile, expanded));

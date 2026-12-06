@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { AI_APPS, buildMcpUrl, buildTiles, claudeDeepLink, guideInsertAfter, orgSummary, relativeLastUse, visibleCount } from "../catalog.js";
+import { AI_APPS, buildMcpUrl, buildTiles, claudeDeepLink, guideInsertAfter, orgSummary, formatLastUse, visibleCount } from "../catalog.js";
 
 const grant = (over = {}) => ({ id: "g", kind: "oauth", app_name: "Claude", organizations: [], scopes: ["fincla.read"], status: "active", last_used_at: null, ...over });
 
@@ -48,14 +48,13 @@ describe("catalog", () => {
     expect(guideInsertAfter(-1, 6, 4)).toBe(-1);
   });
 
-  it("formats relative use and org summaries", () => {
-    const now = new Date("2026-12-06T12:00:00Z");
-    expect(relativeLastUse(null, now)).toBe("nunca usado");
-    expect(relativeLastUse("2026-12-06T11:59:00", now)).toBe("agora");
-    expect(relativeLastUse("2026-12-06T11:30:00", now)).toBe("há 30 min");
-    expect(relativeLastUse("2026-12-06T09:00:00", now)).toBe("há 3 h");
-    expect(relativeLastUse("2026-12-05T09:00:00", now)).toBe("ontem");
-    expect(relativeLastUse("2026-12-02T09:00:00", now)).toBe("há 4 dias");
+  it("formats last use as Hoje / Ontem / dd/mm in local time, and org summaries", () => {
+    const now = new Date(2026, 11, 6, 15, 0);
+    const utc = (y, m, d, h, mi) => new Date(y, m, d, h, mi).toISOString().slice(0, 19); // API: UTC sem fuso
+    expect(formatLastUse(null, now)).toBe("nunca usado");
+    expect(formatLastUse(utc(2026, 11, 6, 14, 32), now)).toBe("Hoje 14:32");
+    expect(formatLastUse(utc(2026, 11, 5, 21, 5), now)).toBe("Ontem 21:05");
+    expect(formatLastUse(utc(2026, 10, 2, 9, 7), now)).toBe("02/11 09:07");
     expect(orgSummary([])).toBe("Sem organização");
     expect(orgSummary([{ name: "Casa" }])).toBe("Casa");
     expect(orgSummary([{ name: "A" }, { name: "B" }, { name: "C" }])).toBe("3 organizações");

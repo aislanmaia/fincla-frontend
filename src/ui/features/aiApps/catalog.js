@@ -48,12 +48,14 @@ export function grantsForApp(app, grants) {
  * Apps visíveis, conectados primeiro (mantém a ordem do catálogo dentro de cada grupo).
  * `personalKeysAllowed` falso esconde a chave pessoal.
  */
-export function buildTiles(grants, personalKeysAllowed, catalog = AI_APPS) {
+export function buildTiles(grants, personalKeysAllowed, catalog = AI_APPS, orderFirstIds = null) {
   const tiles = catalog
     .filter((a) => a.mode !== "key" || personalKeysAllowed)
     .map((app, order) => ({ app, order, grants: grantsForApp(app, grants) }))
     .map((t) => ({ ...t, connected: t.grants.length > 0 }));
-  return tiles.sort((a, b) => Number(b.connected) - Number(a.connected) || a.order - b.order);
+  // `orderFirstIds`: ordem "conectados primeiro" congelada (a grade não se mexe com o usuário no meio de uma ação).
+  const first = (t) => (orderFirstIds ? orderFirstIds.has(t.app.id) : t.connected);
+  return tiles.sort((a, b) => Number(first(b)) - Number(first(a)) || a.order - b.order);
 }
 
 /** A partir de 9 apps a grade mostra só 2 linhas e o resto fica atrás de "Ver todos os apps (N)". */
@@ -81,19 +83,17 @@ export function parseApiDate(iso) {
   return Number.isNaN(d.getTime()) ? null : d;
 }
 
-/** "agora", "há 5 min", "há 3 h", "ontem", "há 4 dias", ou a data. Nunca usado: "nunca usado". */
-export function relativeLastUse(iso, now = new Date()) {
+const hhmm = (d) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+const sameDay = (a, b) => a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+
+/** "Hoje 14:32", "Ontem 21:05" ou "dd/mm HH:mm", no fuso de quem olha. Sem uso: "nunca usado". */
+export function formatLastUse(iso, now = new Date()) {
   const d = parseApiDate(iso);
   if (!d) return "nunca usado";
-  const diffMin = Math.floor((now.getTime() - d.getTime()) / 60000);
-  if (diffMin < 2) return "agora";
-  if (diffMin < 60) return `há ${diffMin} min`;
-  const hours = Math.floor(diffMin / 60);
-  if (hours < 24) return `há ${hours} h`;
-  const days = Math.floor(hours / 24);
-  if (days === 1) return "ontem";
-  if (days < 30) return `há ${days} dias`;
-  return d.toLocaleDateString("pt-BR");
+  if (sameDay(d, now)) return `Hoje ${hhmm(d)}`;
+  const yesterday = new Date(now.getFullYear(), now.getMonth(), now.getDate() - 1);
+  if (sameDay(d, yesterday)) return `Ontem ${hhmm(d)}`;
+  return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} ${hhmm(d)}`;
 }
 
 /** "Finanças pessoais" | "Casa e mais 1" | "2 organizações" quando não cabe. */

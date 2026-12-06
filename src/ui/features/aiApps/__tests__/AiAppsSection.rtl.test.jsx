@@ -80,11 +80,15 @@ describe("guides (desktop)", () => {
     expect(screen.getByTestId("app-tile-claude")).toHaveAttribute("aria-expanded", "true");
     const link = within(guide).getByRole("link", { name: /Adicionar no Claude/ });
     expect(link.getAttribute("href")).toBe(`https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Fincla&connectorUrl=${encodeURIComponent(MCP)}`);
-    expect(within(guide).getByText(MCP)).toBeInTheDocument();
+    // Desktop: the address lives in the header (no duplicate line in the guide).
+    expect(within(guide).queryByText(MCP)).toBeNull();
+    expect(within(guide).getByText(/O botão não abriu\?/)).toBeInTheDocument();
     expect(within(guide).getByText(/Adicionar conector personalizado/)).toBeInTheDocument();
-    await act(async () => { fireEvent.click(within(guide).getByRole("button", { name: "Copiar endereço" })); });
+    expect(within(guide).getAllByText(/clique em/).length).toBeGreaterThan(0);
+    expect(within(guide).queryByText(/toque em/)).toBeNull();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Copiar endereço do conector" })); });
     expect(writeText).toHaveBeenCalledWith(MCP);
-    expect(within(guide).getByRole("button", { name: "Copiar endereço" })).toHaveTextContent("Copiado");
+    expect(screen.getByRole("button", { name: "Copiar endereço do conector" })).toHaveTextContent("Copiado");
   });
 
   it("toggles closed on a second click and via the close button", async () => {
@@ -105,6 +109,7 @@ describe("guides (desktop)", () => {
     fireEvent.click(screen.getByTestId("app-tile-claude-code"));
     const cmd = `claude mcp add --transport http fincla ${MCP}`;
     expect(screen.getByText(cmd)).toBeInTheDocument();
+    expect(screen.getByText(cmd).style.fontFamily).toMatch(/Geist Mono/);
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Copiar comando" })); });
     expect(writeText).toHaveBeenCalledWith(cmd);
     expect(screen.getByText("/mcp")).toBeInTheDocument();
@@ -138,6 +143,9 @@ describe("guides (phone)", () => {
     const sheet = screen.getByRole("dialog", { name: "Como conectar o Claude" });
     expect(screen.queryByRole("region", { name: /Como conectar/ })).toBeNull();
     expect(within(sheet).getByRole("link", { name: /Adicionar no Claude/ })).toBeInTheDocument();
+    expect(within(sheet).getAllByText(/toque em/i).length).toBeGreaterThan(0);
+    expect(within(sheet).queryByText(/clique em/)).toBeNull();
+    expect(within(sheet).getByText(MCP).style.fontFamily).toMatch(/Geist Mono/);
     await act(async () => { fireEvent.click(within(sheet).getByRole("button", { name: "Copiar endereço" })); });
     expect(writeText).toHaveBeenCalledWith(MCP);
   });
@@ -179,13 +187,14 @@ describe("personal key", () => {
 
 describe("connections list", () => {
   it("renders the grants with org summary, permission, relative use and status", async () => {
-    reply([grant({ last_used_at: new Date(Date.now() - 5 * 60000).toISOString().replace("Z", "") }), grant({ id: "g2", app_name: "Cursor", status: "paused", organizations: [{ id: "o1", name: "A" }, { id: "o2", name: "B" }, { id: "o3", name: "C" }] })]);
+    reply([grant({ last_used_at: new Date(2026, 0, 2, 9, 7).toISOString().replace("Z", "") }), grant({ id: "g2", app_name: "Cursor", status: "paused", organizations: [{ id: "o1", name: "A" }, { id: "o2", name: "B" }, { id: "o3", name: "C" }] })]);
     await mount();
     expect(screen.getByRole("heading", { name: "Conexões · 2" })).toBeInTheDocument();
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toEqual(["App", "Organizações", "Pode", "Último uso", "Ações"]);
     const row = screen.getByTestId("grant-g1");
     expect(within(row).getByText("Finanças pessoais")).toBeInTheDocument();
     expect(within(row).getByText("Só ver")).toBeInTheDocument();
-    expect(within(row).getByText("há 5 min")).toBeInTheDocument();
+    expect(within(row).getByText("02/01 09:07")).toBeInTheDocument();
     expect(within(row).getByText(/ativo/)).toBeInTheDocument();
     const paused = screen.getByTestId("grant-g2");
     expect(within(paused).getByText("3 organizações")).toBeInTheDocument();
@@ -245,6 +254,33 @@ describe("connections list", () => {
     const sheet = screen.getByRole("dialog", { name: "Claude" });
     await act(async () => { fireEvent.click(within(sheet).getByRole("button", { name: "Pausar" })); });
     expect(api.setConnectorGrantPaused).toHaveBeenCalledWith("g1", true);
+  });
+});
+
+describe("order stability", () => {
+  it("does not reorder tiles after revoking or while a guide is open; reorders once the guide closes", async () => {
+    reply([grant({ app_name: "Claude Code", id: "g2" })]);
+    api.revokeConnectorGrant.mockResolvedValue(undefined);
+    await mount();
+    expect(tileIds()[0]).toBe("claude-code");
+    fireEvent.click(within(screen.getByTestId("grant-g2")).getByRole("button", { name: "Revogar" }));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Revogar acesso" })); });
+    await waitFor(() => expect(screen.queryByTestId("grant-g2")).toBeNull());
+    expect(tileIds()[0]).toBe("claude-code");
+    expect(within(screen.getByTestId("app-tile-claude-code")).queryByText("Conectado")).toBeNull();
+    fireEvent.click(screen.getByTestId("app-tile-claude"));
+    expect(tileIds()[0]).toBe("claude-code");
+    fireEvent.click(screen.getByTestId("app-tile-claude"));
+    expect(tileIds()[0]).toBe("claude");
+  });
+
+  it("phone tile: Conectado replaces the hint and there is no extra badge row", async () => {
+    reply([grant()]);
+    await mount({ isMobile: true });
+    const tile = screen.getByTestId("app-tile-claude");
+    expect(tile.children).toHaveLength(2);
+    expect(tile.children[1]).toHaveTextContent("Conectado");
+    expect(within(tile).queryByText("Web, computador e celular")).toBeNull();
   });
 });
 
