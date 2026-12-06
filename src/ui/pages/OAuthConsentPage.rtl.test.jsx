@@ -71,6 +71,7 @@ describe("OAuthConsentPage", () => {
       organization_ids: ["org-1", "org-2"],
       accepted_terms_version: "connector-terms-v1",
       allow_write: false,
+      portfolio_scope: false,
     });
     expect(screen.getByRole("link", { name: "Abrir claude.ai" })).toHaveAttribute("href", "https://claude.ai/cb?code=abc&state=xyz");
   });
@@ -170,6 +171,59 @@ describe("OAuthConsentPage", () => {
       fireEvent.click(screen.getByRole("button", { name: /Permitir e voltar/ }));
       await waitFor(() => expect(decideOAuthConsent).toHaveBeenCalled());
       expect(vi.mocked(decideOAuthConsent).mock.calls[0][0].allow_write).toBe(true);
+    });
+  });
+
+  describe("portfolio", () => {
+    const WITH_PORTFOLIO = { ...CONSENT, can_choose_portfolio: true, portfolio_clients_count: 12, scopes: ["fincla.read", "fincla.write", "offline_access"] };
+    const LABEL = "Incluir Minha carteira de clientes (12 clientes)";
+
+    it("offers the portfolio only when can_choose_portfolio", async () => {
+      render(<OAuthConsentPage req="req-1" session={session} />);
+      await screen.findByRole("heading", { name: /Permitir que o Claude/ });
+      expect(screen.queryByText(/Minha carteira de clientes/)).toBeNull();
+      cleanup();
+      vi.mocked(getOAuthConsent).mockResolvedValue(WITH_PORTFOLIO);
+      render(<OAuthConsentPage req="req-1" session={session} />);
+      expect(await screen.findByLabelText(LABEL)).not.toBeChecked();
+      expect(screen.getByText(/só para leitura/)).toBeInTheDocument();
+    });
+
+    it("sends portfolio_scope false by default", async () => {
+      vi.mocked(getOAuthConsent).mockResolvedValue(WITH_PORTFOLIO);
+      render(<OAuthConsentPage req="req-1" session={session} />);
+      await screen.findByLabelText(LABEL);
+      fireEvent.click(screen.getByLabelText(/Li e concordo/));
+      fireEvent.click(screen.getByRole("button", { name: /Permitir e voltar/ }));
+      await waitFor(() => expect(decideOAuthConsent).toHaveBeenCalled());
+      expect(vi.mocked(decideOAuthConsent).mock.calls[0][0].portfolio_scope).toBe(false);
+    });
+
+    it("turns write off and unavailable when the portfolio is on", async () => {
+      vi.mocked(getOAuthConsent).mockResolvedValue(WITH_PORTFOLIO);
+      render(<OAuthConsentPage req="req-1" session={session} />);
+      const write = await screen.findByRole("switch", { name: "Criar e editar lançamentos" });
+      fireEvent.click(write);
+      expect(write).toBeChecked();
+      fireEvent.click(screen.getByLabelText(LABEL));
+      expect(write).not.toBeChecked();
+      expect(write).toBeDisabled();
+      expect(screen.getByText("A carteira é só leitura")).toBeInTheDocument();
+    });
+
+    it("allows a portfolio-only connection and sends portfolio_scope true without write", async () => {
+      vi.mocked(getOAuthConsent).mockResolvedValue(WITH_PORTFOLIO);
+      render(<OAuthConsentPage req="req-1" session={session} />);
+      await screen.findByLabelText(LABEL);
+      fireEvent.click(screen.getByLabelText("Incluir Finanças pessoais"));
+      fireEvent.click(screen.getByLabelText(/Li e concordo/));
+      const allow = screen.getByRole("button", { name: /Permitir e voltar/ });
+      expect(allow).toBeDisabled();
+      fireEvent.click(screen.getByLabelText(LABEL));
+      expect(allow).toBeEnabled();
+      fireEvent.click(allow);
+      await waitFor(() => expect(decideOAuthConsent).toHaveBeenCalled());
+      expect(vi.mocked(decideOAuthConsent).mock.calls[0][0]).toMatchObject({ organization_ids: [], portfolio_scope: true, allow_write: false });
     });
   });
 });

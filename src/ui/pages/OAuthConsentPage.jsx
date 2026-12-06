@@ -230,9 +230,9 @@ function ExplainerPanel({ name, wantsWrite }) {
   );
 }
 
-function OrgRow({ org, checked, onToggle, narrow, last }) {
-  const role = ROLE_LABEL[org.role] ?? org.role;
-  const meta = narrow ? role.charAt(0).toUpperCase() + role.slice(1) : `Você é ${role}`;
+function OrgRow({ org, checked, onToggle, narrow, last, metaOverride }) {
+  const role = ROLE_LABEL[org.role] ?? org.role ?? "";
+  const meta = metaOverride ? metaOverride : narrow ? role.charAt(0).toUpperCase() + role.slice(1) : `Você é ${role}`;
   return (
     <label
       style={{
@@ -266,7 +266,7 @@ function SectionTitle({ children }) {
   return <h3 style={{ ...TYPE.drawerSubtitle, fontSize: 15, margin: 0 }}>{children}</h3>; // tokens-ok: título de seção da prancha (15)
 }
 
-function PermissionBlock({ narrow, wantsWrite, allowWrite, onToggleWrite, disabled }) {
+function PermissionBlock({ narrow, wantsWrite, allowWrite, onToggleWrite, disabled, portfolioOn }) {
   return (
     <section style={{ display: "flex", flexDirection: "column", gap: SPACE[10] }}>
       <SectionTitle>Permissão</SectionTitle>
@@ -278,17 +278,18 @@ function PermissionBlock({ narrow, wantsWrite, allowWrite, onToggleWrite, disabl
         </span>
       </div>
       {wantsWrite ? (
-        <label style={{ display: "flex", alignItems: "center", gap: SPACE[12], padding: `${SPACE[14]}px ${narrow ? SPACE[16] : GAP_STEPS}px`, border: `${allowWrite ? 1.5 : 1}px solid ${allowWrite ? T.ink : T.border}`, borderRadius: RADIUS.panel, cursor: "pointer" }}>
-          {narrow ? null : <Pencil size={ICON} color={allowWrite ? T.ink : T.inkGhost} aria-hidden="true" style={{ flexShrink: 0 }} />}
+        <label style={{ display: "flex", alignItems: "center", gap: SPACE[12], padding: `${SPACE[14]}px ${narrow ? SPACE[16] : GAP_STEPS}px`, border: `${allowWrite && !portfolioOn ? 1.5 : 1}px solid ${allowWrite && !portfolioOn ? T.ink : T.border}`, borderRadius: RADIUS.panel, cursor: portfolioOn ? "not-allowed" : "pointer" }}>
+          {narrow ? null : <Pencil size={ICON} color={allowWrite && !portfolioOn ? T.ink : T.inkGhost} aria-hidden="true" style={{ flexShrink: 0 }} />}
           <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: narrow ? SPACE[4] : SPACE[2] }}>
             <span style={{ ...TYPE.rowName }}>Criar e editar lançamentos</span>
             <span style={{ ...TYPE.note, color: T.inkLight, ...(narrow ? META_13 : META_12) }}>O app poderá registrar e corrigir lançamentos, orçamentos e metas. Tudo fica marcado e pode ser desfeito em Meu Perfil → Integrações.</span>
+            {portfolioOn ? <span style={{ ...TYPE.note, color: T.inkGhost }}>A carteira é só leitura</span> : null}
           </span>
           <input
             type="checkbox"
             role="switch"
-            checked={allowWrite}
-            disabled={disabled}
+            checked={allowWrite && !portfolioOn}
+            disabled={disabled || portfolioOn}
             onChange={(e) => onToggleWrite(e.target.checked)}
             aria-label="Criar e editar lançamentos"
             style={{ width: narrow ? 22 : 20, height: narrow ? 22 : 20, accentColor: T.blue, margin: 0, flexShrink: 0 }} // tokens-ok: caixa de seleção da prancha
@@ -311,6 +312,7 @@ export function OAuthConsentPage({ req, session }) {
   const [errorView, setErrorView] = useState(req ? null : ERROR_VIEWS.missing_req);
   const [selected, setSelected] = useState([]);
   const [allowWrite, setAllowWrite] = useState(false);
+  const [portfolio, setPortfolio] = useState(false);
   const [termsOk, setTermsOk] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -354,7 +356,7 @@ export function OAuthConsentPage({ req, session }) {
     setSubmitError("");
     try {
       const body = decision === "allow"
-        ? { req: consent.req, decision, organization_ids: selected, accepted_terms_version: consent.terms_version, allow_write: wantsWrite && allowWrite }
+        ? { req: consent.req, decision, organization_ids: selected, accepted_terms_version: consent.terms_version, allow_write: wantsWrite && allowWrite && !portfolio, portfolio_scope: canPortfolio && portfolio }
         : { req: consent.req, decision };
       const { redirect_url: url } = await decideOAuthConsent(body);
       if (!aliveRef.current) return;
@@ -405,7 +407,10 @@ export function OAuthConsentPage({ req, session }) {
 
   const orgs = consent.organizations;
   const wantsWrite = consent.scopes.includes("fincla.write");
-  const canAllow = selected.length > 0 && termsOk && !submitting;
+  const canPortfolio = consent.can_choose_portfolio === true;
+  const hasScope = selected.length > 0 || (canPortfolio && portfolio);
+  const canAllow = hasScope && termsOk && !submitting;
+  const clients = consent.portfolio_clients_count ?? 0;
   const email = session?.user?.email;
   const name = consent.client_name;
   const domain = consent.return_domain;
@@ -439,8 +444,18 @@ export function OAuthConsentPage({ req, session }) {
       <SectionTitle>Organizações</SectionTitle>
       <div style={{ border: `1px solid ${T.border}`, borderRadius: RADIUS.panel, overflow: "hidden" }}>
         {orgs.map((org, i) => (
-          <OrgRow key={org.id} org={org} checked={selected.includes(org.id)} onToggle={toggle} narrow={narrow} last={i === orgs.length - 1} />
+          <OrgRow key={org.id} org={org} checked={selected.includes(org.id)} onToggle={toggle} narrow={narrow} last={!canPortfolio && i === orgs.length - 1} />
         ))}
+        {canPortfolio ? (
+          <OrgRow
+            org={{ id: "portfolio", name: `Minha carteira de clientes (${clients} ${clients === 1 ? "cliente" : "clientes"})` }}
+            metaOverride="O app vê os clientes que você atende, só para leitura"
+            checked={portfolio}
+            onToggle={() => { setPortfolio((v) => !v); setAllowWrite(false); }}
+            narrow={narrow}
+            last
+          />
+        ) : null}
       </div>
     </section>
   );
@@ -467,8 +482,8 @@ export function OAuthConsentPage({ req, session }) {
     </>
   );
 
-  const hint = !submitting && (selected.length === 0 || !termsOk)
-    ? <p style={{ ...TYPE.note, margin: 0, color: T.inkGhost, width: "100%", textAlign: narrow ? "left" : "right" }}>{selected.length === 0 ? "Marque ao menos uma organização para permitir." : "Aceite os termos do conector para permitir."}</p>
+  const hint = !submitting && (!hasScope || !termsOk)
+    ? <p style={{ ...TYPE.note, margin: 0, color: T.inkGhost, width: "100%", textAlign: narrow ? "left" : "right" }}>{!hasScope ? (canPortfolio ? "Marque ao menos uma organização ou a carteira para permitir." : "Marque ao menos uma organização para permitir.") : "Aceite os termos do conector para permitir."}</p>
     : null;
 
   if (narrow) {
@@ -487,7 +502,7 @@ export function OAuthConsentPage({ req, session }) {
           </header>
           <div style={{ padding: `${SPACE[24]}px ${SPACE[16]}px`, display: "flex", flexDirection: "column", gap: SPACE[24] }}>
             {orgList}
-            <PermissionBlock narrow wantsWrite={wantsWrite} allowWrite={allowWrite} onToggleWrite={setAllowWrite} disabled={submitting} />
+            <PermissionBlock narrow wantsWrite={wantsWrite} allowWrite={allowWrite} onToggleWrite={setAllowWrite} disabled={submitting} portfolioOn={canPortfolio && portfolio} />
             <div style={{ ...TYPE.support, display: "flex", flexDirection: "column", gap: SPACE[8], color: T.inkLight }}>
               <div>Senha, cartão de pagamento e assinatura nunca são compartilhados.</div>
               <div>Desligue quando quiser em Perfil → Integrações.</div>
@@ -514,7 +529,7 @@ export function OAuthConsentPage({ req, session }) {
           <h1 style={{ ...TYPE.screenTitle, margin: 0, ...HEAVY, ...TITLE_TIGHT, ...WRAP }}>Permitir que o {name} leia seu Fincla?</h1>
         </div>
         {orgList}
-        <PermissionBlock wantsWrite={wantsWrite} allowWrite={allowWrite} onToggleWrite={setAllowWrite} disabled={submitting} />
+        <PermissionBlock wantsWrite={wantsWrite} allowWrite={allowWrite} onToggleWrite={setAllowWrite} disabled={submitting} portfolioOn={canPortfolio && portfolio} />
         {termsRow}
         <div style={{ display: "flex", gap: SPACE[10], flexWrap: "wrap", justifyContent: "flex-end" }}>
           {hint}

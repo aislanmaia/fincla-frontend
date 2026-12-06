@@ -3302,6 +3302,8 @@ export interface OAuthConsent {
   expires_at: string;
   organizations: OAuthConsentOrganization[];
   can_choose_portfolio: boolean;
+  /** Quantos clientes a carteira cobriria hoje (0 quando `can_choose_portfolio` é false). */
+  portfolio_clients_count?: number;
   terms_version: string;
 }
 
@@ -3314,6 +3316,8 @@ export interface OAuthConsentDecisionRequest {
   accepted_terms_version?: string | null;
   /** Escolha do usuário de deixar o app escrever; só vale se o pedido tem `fincla.write`. */
   allow_write?: boolean;
+  /** Consultor expõe a carteira de clientes ao app (só leitura). */
+  portfolio_scope?: boolean;
 }
 
 export interface OAuthConsentDecisionResponse {
