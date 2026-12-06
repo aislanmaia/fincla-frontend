@@ -1,3 +1,4 @@
+import { Eye, Pencil } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { decideOAuthConsent, getOAuthConsent, oauthConsentErrorCode } from "../../api/oauthConsent";
@@ -30,6 +31,7 @@ const CTA_H = 46; // tokens-ok: altura dos botões no computador
 const CTA_H_MOBILE = 50; // tokens-ok: altura dos botões no celular
 const SAFE_BOTTOM = "max(28px, env(safe-area-inset-bottom))"; // tokens-ok: área segura da barra de ações
 
+const ICON = 20; // tokens-ok: ícones dos cartões de permissão da prancha
 const HEAVY = { fontWeight: 800 }; // tokens-ok: peso dos títulos da prancha
 const LIGHT = { fontWeight: 400 }; // tokens-ok: serifa de acento da prancha
 const SEMI = { fontWeight: 600 }; // tokens-ok: nome da organização
@@ -45,16 +47,16 @@ const ROLE_LABEL = { owner: "dono", member: "membro" };
 
 const ERROR_VIEWS = {
   consent_request_not_found: {
-    tag: "Link inválido",
-    tone: "gray",
-    title: "Este link de conexão não é válido",
-    text: "O endereço pode estar incompleto ou ter sido alterado. Volte ao aplicativo e clique em conectar de novo.",
+    tag: "Pedido vencido",
+    tone: "amber",
+    title: "Link inválido",
+    text: "Por segurança, o pedido de conexão vale 10 minutos. Volte ao aplicativo e clique em conectar de novo.",
   },
   missing_req: {
-    tag: "Link inválido",
-    tone: "gray",
-    title: "Este link de conexão não é válido",
-    text: "O endereço pode estar incompleto ou ter sido alterado. Volte ao aplicativo e clique em conectar de novo.",
+    tag: "Pedido vencido",
+    tone: "amber",
+    title: "Link inválido",
+    text: "Por segurança, o pedido de conexão vale 10 minutos. Volte ao aplicativo e clique em conectar de novo.",
   },
   consent_request_expired: {
     tag: "Pedido vencido",
@@ -181,7 +183,7 @@ function AppChip({ name, domain, narrow }) {
     return (
       <div style={{ display: "inline-flex", alignItems: "center", gap: SPACE[6], padding: CHIP_PAD_SM, borderRadius: RADIUS.pill, background: ON_DARK.decoA, maxWidth: "70%" }}>
         <span aria-hidden="true" style={{ ...TYPE.captionStrong, flexShrink: 0, width: AVATAR_SM, height: AVATAR_SM, borderRadius: RADIUS.pill, background: T.darkText, color: T.darkBg, display: "flex", alignItems: "center", justifyContent: "center" }}>{initial}</span>
-        <span style={{ ...MONO, ...TYPE.rowMeta, color: T.darkText, ...WRAP }}>{name} · volta para {domain}</span>
+        <span style={{ ...TYPE.rowMeta, ...MONO, color: T.darkText, ...WRAP }}>volta para {domain}</span>
       </div>
     );
   }
@@ -190,7 +192,7 @@ function AppChip({ name, domain, narrow }) {
       <span aria-hidden="true" style={{ ...TYPE.chipLabel, flexShrink: 0, width: AVATAR, height: AVATAR, borderRadius: RADIUS.pill, background: T.grayLight, color: T.inkMid, display: "flex", alignItems: "center", justifyContent: "center" }}>{initial}</span>
       <span style={{ ...TYPE.chipValue, ...WRAP }}>{name}</span>
       <span style={{ ...TYPE.rowMeta, color: T.inkGhost, flexShrink: 0 }}>volta para</span>
-      <span style={{ ...MONO, ...TYPE.rowMeta, color: T.ink, ...WRAP }}>{domain}</span>
+      <span style={{ ...TYPE.rowMeta, ...MONO, color: T.ink, ...WRAP }}>{domain}</span>
     </div>
   );
 }
@@ -209,10 +211,10 @@ function ExplainerPanel({ name }) {
       <div style={{ ...TYPE.drawerTitle, ...HEAVY, color: T.surface }}>Fincla</div>
       <div style={{ display: "flex", flexDirection: "column", gap: SPACE[12] }}>
         <h2 style={{ ...TYPE.screenTitle, margin: 0, ...HEAVY, color: T.surface, ...WRAP }}>
-          Converse com {name} sobre o seu <span style={{ ...S, ...LIGHT, color: T.darkPurple }}>dinheiro</span>
+          Converse com o {name}<br />sobre o seu <span style={{ ...S, ...LIGHT, color: T.darkPurple }}>dinheiro</span>
         </h2>
         <p style={{ ...TYPE.lead, margin: 0, color: T.darkMuted }}>
-          Ele lê seus números no Fincla para responder perguntas como &ldquo;onde gastei mais este mês?&rdquo; ou &ldquo;quanto falta da fatura do cartão?&rdquo;.
+          Ele lê seus números no Fincla para responder perguntas como "onde gastei mais este mês?" ou "quanto falta da fatura do cartão?".
         </p>
       </div>
       <ol style={{ margin: 0, padding: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: GAP_STEPS }}>
@@ -239,7 +241,7 @@ function OrgRow({ org, checked, onToggle, narrow, last }) {
         display: "flex",
         alignItems: "center",
         gap: narrow ? SPACE[12] : SPACE[14],
-        padding: narrow ? `${SPACE[10]}px ${SPACE[16]}px` : `${SPACE[14]}px ${GAP_STEPS}px`,
+        padding: narrow ? `${SPACE[10]}px ${SPACE[16]}px` : `${SPACE[12]}px ${GAP_STEPS}px`,
         borderBottom: last ? "none" : `1px solid ${T.border}`,
         cursor: "pointer",
       }}
@@ -268,12 +270,16 @@ function PermissionBlock({ narrow }) {
   return (
     <section style={{ display: "flex", flexDirection: "column", gap: SPACE[10] }}>
       <SectionTitle>Permissão</SectionTitle>
-      <div style={{ display: "flex", flexDirection: "column", gap: narrow ? SPACE[4] : SPACE[2], padding: `${SPACE[14]}px ${narrow ? SPACE[16] : GAP_STEPS}px`, border: `1.5px solid ${T.ink}`, borderRadius: RADIUS.panel }}>
-        <span style={{ ...TYPE.rowName }}>Só ver</span>
-        <span style={{ ...TYPE.note, color: T.inkLight, ...(narrow ? META_13 : META_12) }}>Contas, saldos, cartões, faturas, lançamentos, orçamentos e metas</span>
+      <div style={{ display: "flex", alignItems: "center", gap: SPACE[12], padding: `${SPACE[14]}px ${narrow ? SPACE[16] : GAP_STEPS}px`, border: `1.5px solid ${T.ink}`, borderRadius: RADIUS.panel }}>
+        {narrow ? null : <Eye size={ICON} color={T.ink} aria-hidden="true" style={{ flexShrink: 0 }} />}
+        <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: narrow ? SPACE[4] : SPACE[2] }}>
+          <span style={{ ...TYPE.rowName }}>Só ver</span>
+          <span style={{ ...TYPE.note, color: T.inkLight, ...(narrow ? META_13 : META_12) }}>Contas, saldos, cartões, faturas, lançamentos, orçamentos e metas</span>
+        </span>
       </div>
-      <div style={{ ...TYPE.support, padding: `${SPACE[12]}px ${narrow ? SPACE[16] : GAP_STEPS}px`, border: `1px dashed ${T.borderHov}`, borderRadius: RADIUS.panel, color: T.inkGhost }}>
-        Criar e editar lançamentos — chega em breve
+      <div style={{ ...TYPE.support, display: "flex", alignItems: "center", gap: SPACE[12], padding: `${SPACE[12]}px ${narrow ? SPACE[16] : GAP_STEPS}px`, border: `1px dashed ${T.borderHov}`, borderRadius: RADIUS.panel, color: T.inkGhost }}>
+        {narrow ? null : <Pencil size={ICON} color={T.inkFaint} aria-hidden="true" style={{ flexShrink: 0 }} />}
+        <span style={{ flex: 1, minWidth: 0 }}>Criar e editar lançamentos — chega em breve</span>
       </div>
     </section>
   );
@@ -454,7 +460,7 @@ export function OAuthConsentPage({ req, session }) {
               <AppChip name={name} domain={domain} narrow />
             </div>
             <h1 style={{ ...TYPE.emptyTitleMobile, margin: 0, color: T.surface, ...WRAP }}>
-              Permitir que {name} leia seu <span style={{ ...S, ...LIGHT, color: T.darkPurple }}>Fincla</span>?
+              Permitir que o {name} leia seu <span style={{ ...S, ...LIGHT, color: T.darkPurple }}>Fincla</span>?
             </h1>
             <p style={{ ...TYPE.rowText, margin: 0, color: T.darkMuted }}>Ele lê seus números para responder perguntas. Só lê: não cria, não edita, não apaga.</p>
           </header>
@@ -484,7 +490,7 @@ export function OAuthConsentPage({ req, session }) {
         <div style={{ display: "flex", justifyContent: "flex-end" }}>{account}</div>
         <div style={{ display: "flex", flexDirection: "column", gap: SPACE[10] }}>
           <AppChip name={name} domain={domain} />
-          <h1 style={{ ...TYPE.screenTitle, margin: 0, ...HEAVY, ...TITLE_TIGHT, ...WRAP }}>Permitir que {name} leia seu Fincla?</h1>
+          <h1 style={{ ...TYPE.screenTitle, margin: 0, ...HEAVY, ...TITLE_TIGHT, ...WRAP }}>Permitir que o {name} leia seu Fincla?</h1>
         </div>
         {orgList}
         <PermissionBlock />

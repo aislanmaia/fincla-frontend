@@ -45,7 +45,7 @@ afterEach(() => {
 describe("OAuthConsentPage", () => {
   it("shows the app name, the return domain and the eligible organizations", async () => {
     render(<OAuthConsentPage req="req-1" session={session} />);
-    expect(await screen.findByRole("heading", { name: "Permitir que Claude leia seu Fincla?" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Permitir que o Claude leia seu Fincla?" })).toBeInTheDocument();
     expect(getOAuthConsent).toHaveBeenCalledWith("req-1");
     expect(screen.getByText("claude.ai")).toBeInTheDocument();
     expect(screen.getByLabelText("Incluir Finanças pessoais")).toBeChecked();
@@ -101,7 +101,7 @@ describe("OAuthConsentPage", () => {
   });
 
   it.each([
-    ["consent_request_not_found", "Este link de conexão não é válido"],
+    ["consent_request_not_found", "Link inválido"],
     ["consent_request_expired", "Este pedido expirou"],
     ["consent_request_already_decided", "Este pedido já foi respondido"],
     ["consent_no_eligible_organization", "Você não tem organização para conectar"],
@@ -125,7 +125,7 @@ describe("OAuthConsentPage", () => {
 
   it("shows an invalid-link state without calling the API when req is missing", () => {
     render(<OAuthConsentPage req="" session={session} />);
-    expect(screen.getByRole("heading", { name: "Este link de conexão não é válido" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Link inválido" })).toBeInTheDocument();
     expect(getOAuthConsent).not.toHaveBeenCalled();
   });
 
@@ -134,6 +134,6 @@ describe("OAuthConsentPage", () => {
     render(<OAuthConsentPage req="req-1" session={session} />);
     expect(await screen.findByRole("heading", { name: "Não foi possível carregar o pedido" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
-    expect(await screen.findByRole("heading", { name: /Permitir que Claude/ })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /Permitir que o Claude/ })).toBeInTheDocument();
   });
 });
