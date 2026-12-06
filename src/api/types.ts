@@ -3281,3 +3281,53 @@ export interface OverdueInvoicesResponse {
   oldest_due_date: string | null;
   items: OverdueInvoiceItem[];
 }
+
+// --- Conector MCP: tela de consentimento OAuth (GET/POST /v1/oauth/consent) ---
+
+export interface OAuthConsentOrganization {
+  id: string;
+  name: string;
+  /** `owner` | `member` (consultoria nunca chega aqui). */
+  role: string;
+  base_currency: string;
+}
+
+export interface OAuthConsent {
+  req: string;
+  client_id: string;
+  client_name: string;
+  /** Host para onde o navegador volta depois da decisão (ex.: `claude.ai`). Sempre mostrar. */
+  return_domain: string;
+  scopes: string[];
+  expires_at: string;
+  organizations: OAuthConsentOrganization[];
+  can_choose_portfolio: boolean;
+  /** Quantos clientes a carteira cobriria hoje (0 quando `can_choose_portfolio` é false). */
+  portfolio_clients_count?: number;
+  terms_version: string;
+}
+
+export type OAuthConsentDecision = 'allow' | 'deny';
+
+export interface OAuthConsentDecisionRequest {
+  req: string;
+  decision: OAuthConsentDecision;
+  organization_ids?: string[];
+  accepted_terms_version?: string | null;
+  /** Escolha do usuário de deixar o app escrever; só vale se o pedido tem `fincla.write`. */
+  allow_write?: boolean;
+  /** Consultor expõe a carteira de clientes ao app (só leitura). */
+  portfolio_scope?: boolean;
+}
+
+export interface OAuthConsentDecisionResponse {
+  redirect_url: string;
+}
+
+/** `code` estável dos erros do consentimento (ver FRONTEND_API_GUIDE). */
+export type OAuthConsentErrorCode =
+  | 'consent_request_not_found'
+  | 'consent_request_expired'
+  | 'consent_request_already_decided'
+  | 'consent_no_eligible_organization'
+  | 'consent_scope_not_allowed';
