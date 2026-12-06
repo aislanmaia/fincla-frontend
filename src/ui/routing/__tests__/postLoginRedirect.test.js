@@ -36,6 +36,12 @@ describe("isReturnableFinclaPathname", () => {
     expect(isReturnableFinclaPathname("/profile/account")).toBe(true);
   });
 
+  it("aceita só /oauth/consent entre as rotas de /oauth", () => {
+    expect(isReturnableFinclaPathname("/oauth/consent")).toBe(true);
+    expect(isReturnableFinclaPathname("/oauth/authorize")).toBe(false);
+    expect(isReturnableFinclaPathname("/oauth/consent/extra")).toBe(false);
+  });
+
   it("rejeita raiz, rotas inválidas e open-redirect", () => {
     expect(isReturnableFinclaPathname("/")).toBe(false);
     expect(isReturnableFinclaPathname("/foo")).toBe(false);

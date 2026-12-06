@@ -126,6 +126,8 @@ export const finclaRootSearchSchema = z.object({
   reset_token: optionalTrimmedString(),
   action: optionalTrimmedString(64),
   token: optionalTrimmedString(),
+  /** Id do pedido de consentimento do conector (`/oauth/consent?req=`). */
+  req: optionalTrimmedString(500),
 
   [FC.MODAL]: fcModalSchema,
   [FC.TX]: optionalTxIdParam(),

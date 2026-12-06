@@ -24,6 +24,7 @@ export function isReturnableFinclaPathname(pathname) {
   if (segs.length === 2 && a === "transactions") {
     return isTransactionEditPathId(b);
   }
+  if (segs.length === 2 && a === "oauth") return b === "consent";
   if (segs.length !== 1) return false;
   return isAuthRouteSegment(a) && a !== "profile";
 }

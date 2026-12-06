@@ -67,6 +67,14 @@ const accessRoute = createRoute({
   component: () => null,
 });
 
+/** Consentimento do conector MCP: página de passagem (sem shell). O App a desenha; exige login e volta com `req`. */
+const oauthConsentRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "/oauth/consent",
+  beforeLoad: requireSessionTokenBeforeLoad,
+  component: () => null,
+});
+
 const consultantCheckoutRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/consultant-checkout",
@@ -359,6 +367,7 @@ const notFoundRoute = new NotFoundRoute({
 const routeTree = rootRoute.addChildren([
   indexRoute,
   accessRoute,
+  oauthConsentRoute,
   checkoutRoute,
   signupRoute,
   consultantCheckoutRoute,

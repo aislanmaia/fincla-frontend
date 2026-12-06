@@ -1,0 +1,139 @@
+/** @vitest-environment jsdom */
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+
+vi.mock("../../api/oauthConsent", async () => {
+  const actual = await vi.importActual("../../api/oauthConsent");
+  return { ...actual, getOAuthConsent: vi.fn(), decideOAuthConsent: vi.fn(), oauthConsentErrorCode: vi.fn() };
+});
+
+import { decideOAuthConsent, getOAuthConsent, oauthConsentErrorCode } from "../../api/oauthConsent";
+import { OAuthConsentPage } from "./OAuthConsentPage.jsx";
+
+const CONSENT = {
+  req: "req-1",
+  client_id: "fcl_client_1",
+  client_name: "Claude",
+  return_domain: "claude.ai",
+  scopes: ["fincla.read", "offline_access"],
+  expires_at: "2026-12-05T12:10:00",
+  organizations: [
+    { id: "org-1", name: "Finanças pessoais", role: "owner", base_currency: "BRL" },
+    { id: "org-2", name: "Casa da família", role: "member", base_currency: "BRL" },
+  ],
+  can_choose_portfolio: false,
+  terms_version: "connector-terms-v1",
+};
+
+const session = { user: { email: "voce@email.com" }, signOut: vi.fn() };
+const assign = vi.fn();
+const original = window.location;
+
+beforeEach(() => {
+  vi.mocked(getOAuthConsent).mockReset().mockResolvedValue(CONSENT);
+  vi.mocked(decideOAuthConsent).mockReset().mockResolvedValue({ redirect_url: "https://claude.ai/cb?code=abc&state=xyz" });
+  vi.mocked(oauthConsentErrorCode).mockReset().mockReturnValue(undefined);
+  assign.mockReset();
+  session.signOut.mockReset();
+  Object.defineProperty(window, "location", { configurable: true, value: { ...original, assign } });
+});
+afterEach(() => {
+  cleanup();
+  Object.defineProperty(window, "location", { configurable: true, value: original });
+});
+
+describe("OAuthConsentPage", () => {
+  it("shows the app name, the return domain and the eligible organizations", async () => {
+    render(<OAuthConsentPage req="req-1" session={session} />);
+    expect(await screen.findByRole("heading", { name: "Permitir que Claude leia seu Fincla?" })).toBeInTheDocument();
+    expect(getOAuthConsent).toHaveBeenCalledWith("req-1");
+    expect(screen.getByText("claude.ai")).toBeInTheDocument();
+    expect(screen.getByLabelText("Incluir Finanças pessoais")).toBeChecked();
+    expect(screen.getByLabelText("Incluir Casa da família")).not.toBeChecked();
+    expect(screen.getByText("Só ver")).toBeInTheDocument();
+    expect(screen.getByText("voce@email.com ·", { exact: false })).toBeInTheDocument();
+  });
+
+  it("approves with the selected orgs and terms version, then navigates to redirect_url", async () => {
+    render(<OAuthConsentPage req="req-1" session={session} />);
+    const allow = await screen.findByRole("button", { name: /Permitir e voltar/ });
+    expect(allow).toBeDisabled();
+    fireEvent.click(screen.getByLabelText("Incluir Casa da família"));
+    fireEvent.click(screen.getByLabelText(/Li e concordo/));
+    expect(allow).toBeEnabled();
+    fireEvent.click(allow);
+    fireEvent.click(allow);
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://claude.ai/cb?code=abc&state=xyz"));
+    expect(decideOAuthConsent).toHaveBeenCalledTimes(1);
+    expect(decideOAuthConsent).toHaveBeenCalledWith({
+      req: "req-1",
+      decision: "allow",
+      organization_ids: ["org-1", "org-2"],
+      accepted_terms_version: "connector-terms-v1",
+    });
+    expect(screen.getByRole("link", { name: "Abrir claude.ai" })).toHaveAttribute("href", "https://claude.ai/cb?code=abc&state=xyz");
+  });
+
+  it("does not allow without any organization", async () => {
+    render(<OAuthConsentPage req="req-1" session={session} />);
+    const allow = await screen.findByRole("button", { name: /Permitir e voltar/ });
+    fireEvent.click(screen.getByLabelText(/Li e concordo/));
+    fireEvent.click(screen.getByLabelText("Incluir Finanças pessoais"));
+    expect(allow).toBeDisabled();
+  });
+
+  it("denies with Cancel and navigates to the access_denied redirect", async () => {
+    vi.mocked(decideOAuthConsent).mockResolvedValue({ redirect_url: "https://claude.ai/cb?error=access_denied&state=xyz" });
+    render(<OAuthConsentPage req="req-1" session={session} />);
+    fireEvent.click(await screen.findByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith("https://claude.ai/cb?error=access_denied&state=xyz"));
+    expect(decideOAuthConsent).toHaveBeenCalledWith({ req: "req-1", decision: "deny" });
+  });
+
+  it("keeps the form and shows a message when the decision fails without a known code", async () => {
+    vi.mocked(decideOAuthConsent).mockRejectedValue(new Error("network"));
+    render(<OAuthConsentPage req="req-1" session={session} />);
+    fireEvent.click(await screen.findByLabelText(/Li e concordo/));
+    fireEvent.click(screen.getByRole("button", { name: /Permitir e voltar/ }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível concluir agora");
+    expect(assign).not.toHaveBeenCalled();
+    expect(screen.getByRole("button", { name: "Cancelar" })).toBeEnabled();
+  });
+
+  it.each([
+    ["consent_request_not_found", "Este link de conexão não é válido"],
+    ["consent_request_expired", "Este pedido expirou"],
+    ["consent_request_already_decided", "Este pedido já foi respondido"],
+    ["consent_no_eligible_organization", "Você não tem organização para conectar"],
+    ["consent_scope_not_allowed", "Este pedido pede mais do que o Fincla permite hoje"],
+  ])("maps %s to its state", async (code, title) => {
+    vi.mocked(getOAuthConsent).mockRejectedValue(new Error(code));
+    vi.mocked(oauthConsentErrorCode).mockReturnValue(code);
+    render(<OAuthConsentPage req="req-1" session={session} />);
+    expect(await screen.findByRole("heading", { name: title })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Ir para o Fincla" })).toBeInTheDocument();
+  });
+
+  it("shows the expired state when the decision itself is refused as expired", async () => {
+    vi.mocked(decideOAuthConsent).mockRejectedValue(new Error("gone"));
+    vi.mocked(oauthConsentErrorCode).mockReturnValue("consent_request_expired");
+    render(<OAuthConsentPage req="req-1" session={session} />);
+    fireEvent.click(await screen.findByLabelText(/Li e concordo/));
+    fireEvent.click(screen.getByRole("button", { name: /Permitir e voltar/ }));
+    expect(await screen.findByRole("heading", { name: "Este pedido expirou" })).toBeInTheDocument();
+  });
+
+  it("shows an invalid-link state without calling the API when req is missing", () => {
+    render(<OAuthConsentPage req="" session={session} />);
+    expect(screen.getByRole("heading", { name: "Este link de conexão não é válido" })).toBeInTheDocument();
+    expect(getOAuthConsent).not.toHaveBeenCalled();
+  });
+
+  it("offers a retry on a generic load failure", async () => {
+    vi.mocked(getOAuthConsent).mockRejectedValueOnce(new Error("ERR_NETWORK"));
+    render(<OAuthConsentPage req="req-1" session={session} />);
+    expect(await screen.findByRole("heading", { name: "Não foi possível carregar o pedido" })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
+    expect(await screen.findByRole("heading", { name: /Permitir que Claude/ })).toBeInTheDocument();
+  });
+});

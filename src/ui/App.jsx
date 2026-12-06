@@ -31,6 +31,7 @@ import { parseAuthEntryUrl, stripAuthEntryQueryAndHash } from "./features/auth/a
 import { AcceptInvitationPage } from "./features/auth/AcceptInvitationPage.jsx";
 import { LoginPage } from "./features/auth/LoginPage.jsx";
 import { CheckoutPage } from "./pages/CheckoutPage.jsx";
+import { OAuthConsentPage } from "./pages/OAuthConsentPage.jsx";
 import { ConsultantCheckoutPage } from "./pages/ConsultantCheckoutPage.jsx";
 import { AccessPage } from "./pages/AccessPage.jsx";
 import { AccessNotice } from "./features/subscription/AccessNotice.jsx";
@@ -607,6 +608,11 @@ export default function App() {
       }}
     />
   );
+
+  // Consentimento do conector MCP: página de passagem, sem shell. Deslogado cai no login abaixo e volta com `req`.
+  if (session.isAuthenticated && pathname === "/oauth/consent") {
+    return <OAuthConsentPage req={new URLSearchParams(searchStr).get("req") || ""} session={session} />;
+  }
 
   if (!session.isAuthenticated) {
     const entry = parseAuthEntryUrl();
