@@ -197,10 +197,10 @@ function AppChip({ name, domain, narrow }) {
   );
 }
 
-function ExplainerPanel({ name }) {
+function ExplainerPanel({ name, wantsWrite }) {
   const steps = [
     "Você escolhe quais organizações ele enxerga.",
-    "Ele só lê. Não cria, não edita, não apaga.",
+    wantsWrite ? "Ele lê por padrão. Só cria ou edita se você liberar." : "Ele só lê. Não cria, não edita, não apaga.",
     "Você desliga quando quiser em Perfil → Integrações, e o acesso para na hora.",
   ];
   return (
@@ -266,7 +266,7 @@ function SectionTitle({ children }) {
   return <h3 style={{ ...TYPE.drawerSubtitle, fontSize: 15, margin: 0 }}>{children}</h3>; // tokens-ok: título de seção da prancha (15)
 }
 
-function PermissionBlock({ narrow }) {
+function PermissionBlock({ narrow, wantsWrite, allowWrite, onToggleWrite, disabled }) {
   return (
     <section style={{ display: "flex", flexDirection: "column", gap: SPACE[10] }}>
       <SectionTitle>Permissão</SectionTitle>
@@ -277,10 +277,29 @@ function PermissionBlock({ narrow }) {
           <span style={{ ...TYPE.note, color: T.inkLight, ...(narrow ? META_13 : META_12) }}>Contas, saldos, cartões, faturas, lançamentos, orçamentos e metas</span>
         </span>
       </div>
-      <div style={{ ...TYPE.support, display: "flex", alignItems: "center", gap: SPACE[12], padding: `${SPACE[12]}px ${narrow ? SPACE[16] : GAP_STEPS}px`, border: `1px dashed ${T.borderHov}`, borderRadius: RADIUS.panel, color: T.inkGhost }}>
-        {narrow ? null : <Pencil size={ICON} color={T.inkFaint} aria-hidden="true" style={{ flexShrink: 0 }} />}
-        <span style={{ flex: 1, minWidth: 0 }}>Criar e editar lançamentos — chega em breve</span>
-      </div>
+      {wantsWrite ? (
+        <label style={{ display: "flex", alignItems: "center", gap: SPACE[12], padding: `${SPACE[14]}px ${narrow ? SPACE[16] : GAP_STEPS}px`, border: `${allowWrite ? 1.5 : 1}px solid ${allowWrite ? T.ink : T.border}`, borderRadius: RADIUS.panel, cursor: "pointer" }}>
+          {narrow ? null : <Pencil size={ICON} color={allowWrite ? T.ink : T.inkGhost} aria-hidden="true" style={{ flexShrink: 0 }} />}
+          <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: narrow ? SPACE[4] : SPACE[2] }}>
+            <span style={{ ...TYPE.rowName }}>Criar e editar lançamentos</span>
+            <span style={{ ...TYPE.note, color: T.inkLight, ...(narrow ? META_13 : META_12) }}>O app poderá registrar e corrigir lançamentos, orçamentos e metas. Tudo fica marcado e pode ser desfeito em Meu Perfil → Integrações.</span>
+          </span>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={allowWrite}
+            disabled={disabled}
+            onChange={(e) => onToggleWrite(e.target.checked)}
+            aria-label="Criar e editar lançamentos"
+            style={{ width: narrow ? 22 : 20, height: narrow ? 22 : 20, accentColor: T.blue, margin: 0, flexShrink: 0 }} // tokens-ok: caixa de seleção da prancha
+          />
+        </label>
+      ) : (
+        <div style={{ ...TYPE.support, display: "flex", alignItems: "center", gap: SPACE[12], padding: `${SPACE[12]}px ${narrow ? SPACE[16] : GAP_STEPS}px`, border: `1px dashed ${T.borderHov}`, borderRadius: RADIUS.panel, color: T.inkGhost }}>
+          {narrow ? null : <Pencil size={ICON} color={T.inkFaint} aria-hidden="true" style={{ flexShrink: 0 }} />}
+          <span style={{ flex: 1, minWidth: 0 }}>Criar e editar lançamentos — este app pediu só leitura</span>
+        </div>
+      )}
     </section>
   );
 }
@@ -291,6 +310,7 @@ export function OAuthConsentPage({ req, session }) {
   const [consent, setConsent] = useState(null);
   const [errorView, setErrorView] = useState(req ? null : ERROR_VIEWS.missing_req);
   const [selected, setSelected] = useState([]);
+  const [allowWrite, setAllowWrite] = useState(false);
   const [termsOk, setTermsOk] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
@@ -334,7 +354,7 @@ export function OAuthConsentPage({ req, session }) {
     setSubmitError("");
     try {
       const body = decision === "allow"
-        ? { req: consent.req, decision, organization_ids: selected, accepted_terms_version: consent.terms_version }
+        ? { req: consent.req, decision, organization_ids: selected, accepted_terms_version: consent.terms_version, allow_write: wantsWrite && allowWrite }
         : { req: consent.req, decision };
       const { redirect_url: url } = await decideOAuthConsent(body);
       if (!aliveRef.current) return;
@@ -384,6 +404,7 @@ export function OAuthConsentPage({ req, session }) {
   }
 
   const orgs = consent.organizations;
+  const wantsWrite = consent.scopes.includes("fincla.write");
   const canAllow = selected.length > 0 && termsOk && !submitting;
   const email = session?.user?.email;
   const name = consent.client_name;
@@ -462,11 +483,11 @@ export function OAuthConsentPage({ req, session }) {
             <h1 style={{ ...TYPE.emptyTitleMobile, margin: 0, color: T.surface, ...WRAP }}>
               Permitir que o {name} leia seu <span style={{ ...S, ...LIGHT, color: T.darkPurple }}>Fincla</span>?
             </h1>
-            <p style={{ ...TYPE.rowText, margin: 0, color: T.darkMuted }}>Ele lê seus números para responder perguntas. Só lê: não cria, não edita, não apaga.</p>
+            <p style={{ ...TYPE.rowText, margin: 0, color: T.darkMuted }}>{wantsWrite ? "Ele lê seus números para responder perguntas. Escrever só se você liberar abaixo." : "Ele lê seus números para responder perguntas. Só lê: não cria, não edita, não apaga."}</p>
           </header>
           <div style={{ padding: `${SPACE[24]}px ${SPACE[16]}px`, display: "flex", flexDirection: "column", gap: SPACE[24] }}>
             {orgList}
-            <PermissionBlock narrow />
+            <PermissionBlock narrow wantsWrite={wantsWrite} allowWrite={allowWrite} onToggleWrite={setAllowWrite} disabled={submitting} />
             <div style={{ ...TYPE.support, display: "flex", flexDirection: "column", gap: SPACE[8], color: T.inkLight }}>
               <div>Senha, cartão de pagamento e assinatura nunca são compartilhados.</div>
               <div>Desligue quando quiser em Perfil → Integrações.</div>
@@ -485,7 +506,7 @@ export function OAuthConsentPage({ req, session }) {
 
   return (
     <div style={{ ...G, height: "100%", display: "flex", background: T.surface, color: T.ink }}>
-      <ExplainerPanel name={name} />
+      <ExplainerPanel name={name} wantsWrite={wantsWrite} />
       <main className="fincla-scroll" style={{ flex: "999 1 520px", minWidth: 0, overflowY: "auto", boxSizing: "border-box", padding: `${PAD_Y}px ${PAD_X}px`, display: "flex", flexDirection: "column", gap: GAP_BLOCK, maxWidth: FORM_MAX }}>
         <div style={{ display: "flex", justifyContent: "flex-end" }}>{account}</div>
         <div style={{ display: "flex", flexDirection: "column", gap: SPACE[10] }}>
@@ -493,7 +514,7 @@ export function OAuthConsentPage({ req, session }) {
           <h1 style={{ ...TYPE.screenTitle, margin: 0, ...HEAVY, ...TITLE_TIGHT, ...WRAP }}>Permitir que o {name} leia seu Fincla?</h1>
         </div>
         {orgList}
-        <PermissionBlock />
+        <PermissionBlock wantsWrite={wantsWrite} allowWrite={allowWrite} onToggleWrite={setAllowWrite} disabled={submitting} />
         {termsRow}
         <div style={{ display: "flex", gap: SPACE[10], flexWrap: "wrap", justifyContent: "flex-end" }}>
           {hint}

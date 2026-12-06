@@ -3312,6 +3312,8 @@ export interface OAuthConsentDecisionRequest {
   decision: OAuthConsentDecision;
   organization_ids?: string[];
   accepted_terms_version?: string | null;
+  /** Escolha do usuário de deixar o app escrever; só vale se o pedido tem `fincla.write`. */
+  allow_write?: boolean;
 }
 
 export interface OAuthConsentDecisionResponse {

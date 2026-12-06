@@ -70,6 +70,7 @@ describe("OAuthConsentPage", () => {
       decision: "allow",
       organization_ids: ["org-1", "org-2"],
       accepted_terms_version: "connector-terms-v1",
+      allow_write: false,
     });
     expect(screen.getByRole("link", { name: "Abrir claude.ai" })).toHaveAttribute("href", "https://claude.ai/cb?code=abc&state=xyz");
   });
@@ -135,5 +136,40 @@ describe("OAuthConsentPage", () => {
     expect(await screen.findByRole("heading", { name: "Não foi possível carregar o pedido" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" }));
     expect(await screen.findByRole("heading", { name: /Permitir que o Claude/ })).toBeInTheDocument();
+  });
+
+  describe("write permission", () => {
+    const WITH_WRITE = { ...CONSENT, scopes: ["fincla.read", "fincla.write", "offline_access"] };
+
+    it("shows the write card as unavailable when the app asked only to read", async () => {
+      render(<OAuthConsentPage req="req-1" session={session} />);
+      await screen.findByRole("heading", { name: /Permitir que o Claude/ });
+      expect(screen.getByText(/este app pediu só leitura/)).toBeInTheDocument();
+      expect(screen.queryByRole("switch", { name: "Criar e editar lançamentos" })).toBeNull();
+      expect(screen.queryByText(/chega em breve/)).toBeNull();
+    });
+
+    it("offers write OFF by default and sends allow_write false", async () => {
+      vi.mocked(getOAuthConsent).mockResolvedValue(WITH_WRITE);
+      render(<OAuthConsentPage req="req-1" session={session} />);
+      const toggle = await screen.findByRole("switch", { name: "Criar e editar lançamentos" });
+      expect(toggle).not.toBeChecked();
+      expect(screen.getByText(/O app poderá registrar e corrigir lançamentos, orçamentos e metas/)).toBeInTheDocument();
+      expect(screen.getByText("Só ver")).toBeInTheDocument();
+      fireEvent.click(screen.getByLabelText(/Li e concordo/));
+      fireEvent.click(screen.getByRole("button", { name: /Permitir e voltar/ }));
+      await waitFor(() => expect(decideOAuthConsent).toHaveBeenCalled());
+      expect(vi.mocked(decideOAuthConsent).mock.calls[0][0].allow_write).toBe(false);
+    });
+
+    it("sends allow_write true when the switch is on", async () => {
+      vi.mocked(getOAuthConsent).mockResolvedValue(WITH_WRITE);
+      render(<OAuthConsentPage req="req-1" session={session} />);
+      fireEvent.click(await screen.findByRole("switch", { name: "Criar e editar lançamentos" }));
+      fireEvent.click(screen.getByLabelText(/Li e concordo/));
+      fireEvent.click(screen.getByRole("button", { name: /Permitir e voltar/ }));
+      await waitFor(() => expect(decideOAuthConsent).toHaveBeenCalled());
+      expect(vi.mocked(decideOAuthConsent).mock.calls[0][0].allow_write).toBe(true);
+    });
   });
 });
