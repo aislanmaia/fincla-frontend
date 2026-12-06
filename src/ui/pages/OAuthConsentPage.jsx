@@ -74,13 +74,13 @@ const ERROR_VIEWS = {
     tag: "Nada para compartilhar",
     tone: "gray",
     title: "Você não tem organização para conectar",
-    text: "Só dá para conectar organizações em que você é dono ou membro. Como consultor, a conexão com a carteira de clientes chega depois.",
+    text: "Só dá para conectar organizações em que você é dono ou membro, ou a carteira de clientes de quem atende como consultor. Não encontramos nenhuma delas na sua conta.",
   },
   consent_scope_not_allowed: {
     tag: "Ainda não disponível",
     tone: "gray",
     title: "Este pedido pede mais do que o Fincla permite hoje",
-    text: "Por enquanto o conector só consegue ver seus dados, não criar nem editar. Volte ao aplicativo e peça apenas leitura.",
+    text: "Escrever só vale para as suas organizações, nunca para a carteira de clientes. Volte ao aplicativo e tente de novo, pedindo só leitura para a carteira.",
   },
   generic: {
     tag: "Algo deu errado",
@@ -201,7 +201,7 @@ function ExplainerPanel({ name, wantsWrite }) {
   const steps = [
     "Você escolhe quais organizações ele enxerga.",
     wantsWrite ? "Ele lê por padrão. Só cria ou edita se você liberar." : "Ele só lê. Não cria, não edita, não apaga.",
-    "Você desliga quando quiser em Perfil → Integrações, e o acesso para na hora.",
+    "Você desliga quando quiser em Meu Perfil → Integrações, e o acesso para na hora.",
   ];
   return (
     <aside
@@ -496,7 +496,7 @@ export function OAuthConsentPage({ req, session }) {
               <AppChip name={name} domain={domain} narrow />
             </div>
             <h1 style={{ ...TYPE.emptyTitleMobile, margin: 0, color: T.surface, ...WRAP }}>
-              Permitir que o {name} leia seu <span style={{ ...S, ...LIGHT, color: T.darkPurple }}>Fincla</span>?
+              Permitir que o {name} {wantsWrite ? "acesse" : "leia"} seu <span style={{ ...S, ...LIGHT, color: T.darkPurple }}>Fincla</span>?
             </h1>
             <p style={{ ...TYPE.rowText, margin: 0, color: T.darkMuted }}>{wantsWrite ? "Ele lê seus números para responder perguntas. Escrever só se você liberar abaixo." : "Ele lê seus números para responder perguntas. Só lê: não cria, não edita, não apaga."}</p>
           </header>
@@ -505,7 +505,7 @@ export function OAuthConsentPage({ req, session }) {
             <PermissionBlock narrow wantsWrite={wantsWrite} allowWrite={allowWrite} onToggleWrite={setAllowWrite} disabled={submitting} portfolioOn={canPortfolio && portfolio} />
             <div style={{ ...TYPE.support, display: "flex", flexDirection: "column", gap: SPACE[8], color: T.inkLight }}>
               <div>Senha, cartão de pagamento e assinatura nunca são compartilhados.</div>
-              <div>Desligue quando quiser em Perfil → Integrações.</div>
+              <div>Desligue quando quiser em Meu Perfil → Integrações.</div>
             </div>
             {termsRow}
             {account}
@@ -526,7 +526,7 @@ export function OAuthConsentPage({ req, session }) {
         <div style={{ display: "flex", justifyContent: "flex-end" }}>{account}</div>
         <div style={{ display: "flex", flexDirection: "column", gap: SPACE[10] }}>
           <AppChip name={name} domain={domain} />
-          <h1 style={{ ...TYPE.screenTitle, margin: 0, ...HEAVY, ...TITLE_TIGHT, ...WRAP }}>Permitir que o {name} leia seu Fincla?</h1>
+          <h1 style={{ ...TYPE.screenTitle, margin: 0, ...HEAVY, ...TITLE_TIGHT, ...WRAP }}>Permitir que o {name} {wantsWrite ? "acesse" : "leia"} seu Fincla?</h1>
         </div>
         {orgList}
         <PermissionBlock wantsWrite={wantsWrite} allowWrite={allowWrite} onToggleWrite={setAllowWrite} disabled={submitting} portfolioOn={canPortfolio && portfolio} />
