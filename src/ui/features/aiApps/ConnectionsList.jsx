@@ -151,7 +151,7 @@ function RemovedConnections({ removed, isMobile, onNotify }) {
       {removed.map((g) => (
         <div key={g.id} style={{ display: "flex", flexDirection: "column", gap: SPACE[8], borderTop: `1px solid ${T.border}`, paddingTop: SPACE[8] }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], flexWrap: "wrap" }}>
-            <span style={{ ...TYPE.rowText, color: T.inkMid }}>{g.app_name} · acesso revogado</span>
+            <span style={{ ...TYPE.rowText, color: T.inkMid }}>{g.app_name} · acesso revogado · {g.undoable_writes > 0 ? `${g.undoable_writes} ${g.undoable_writes === 1 ? "alteração" : "alterações"} para desfazer` : "Nada para desfazer"}</span>
             <button type="button" aria-expanded={openId === g.id} onClick={() => setOpenId(openId === g.id ? null : g.id)} style={{ ...TYPE.link, minHeight: isMobile ? CONTROL_H.lg : undefined, background: "none", border: "none", padding: 0, color: T.blue, cursor: "pointer" }}>
               {openId === g.id ? "Esconder" : "Ver o que este app alterou"}
             </button>

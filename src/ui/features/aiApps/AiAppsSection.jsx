@@ -68,7 +68,6 @@ export function AiAppsSection({ isMobile = false, organizationId = null, live = 
   const [revoking, setRevoking] = useState(null);
   const [revokeError, setRevokeError] = useState("");
   const [toast, setToast] = useState(null);
-  const [removed, setRemoved] = useState([]);
 
   const columns = columnsFor(isMobile);
   // "Conectados primeiro" é decidido ao carregar e quando o guia fecha; nunca com o usuário no meio de uma ação
@@ -126,7 +125,6 @@ export function AiAppsSection({ isMobile = false, organizationId = null, live = 
     setRevokeError("");
     try {
       await data.revoke(revoking.id);
-      setRemoved((prev) => [{ id: revoking.id, app_name: revoking.app_name }, ...prev.filter((r) => r.id !== revoking.id)]);
       notify(`Acesso de ${revoking.app_name} revogado.`);
       setRevoking(null);
     } catch (e) {
@@ -190,7 +188,7 @@ export function AiAppsSection({ isMobile = false, organizationId = null, live = 
       {status === "ready" && (
         <>
           {actionError && <p role="alert" style={{ ...TYPE.support, color: T.red, margin: 0 }}>{actionError}</p>}
-          <ConnectionsList grants={grants} removed={removed} busyId={busyId} onToggleWrite={toggleWrite} onNotify={notify} isMobile={isMobile} onTogglePause={togglePause} onRevoke={(g) => { setRevokeError(""); setRevoking(g); }} />
+          <ConnectionsList grants={grants} removed={data.revoked} busyId={busyId} onToggleWrite={toggleWrite} onNotify={notify} isMobile={isMobile} onTogglePause={togglePause} onRevoke={(g) => { setRevokeError(""); setRevoking(g); }} />
         </>
       )}
 

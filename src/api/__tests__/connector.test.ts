@@ -5,6 +5,7 @@ import {
   createPersonalKey,
   listConnectorGrants,
   listConnectorWrites,
+  listRevokedConnectorGrants,
   setConnectorGrantWriteEnabled,
   undoAllConnectorWrites,
   undoConnectorWrite,
@@ -74,5 +75,11 @@ describe('connector API client', () => {
     expect(apiClient.post).toHaveBeenLastCalledWith('/connector/grants/g1/writes/undo-all', {});
     await undoAllConnectorWrites('g1', { before_call_id: 10 });
     expect(apiClient.post).toHaveBeenLastCalledWith('/connector/grants/g1/writes/undo-all', { before_call_id: 10 });
+  });
+
+  it('lists revoked grants with status=revoked', async () => {
+    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: { items: [], personal_keys_allowed: false } });
+    await listRevokedConnectorGrants();
+    expect(apiClient.get).toHaveBeenCalledWith('/connector/grants', { params: { status: 'revoked' } });
   });
 });

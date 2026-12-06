@@ -3337,7 +3337,7 @@ export type OAuthConsentErrorCode =
 // ---------------------------------------------------------------------------
 
 export type ConnectorGrantKind = 'oauth' | 'personal_key';
-export type ConnectorGrantStatus = 'active' | 'paused';
+export type ConnectorGrantStatus = 'active' | 'paused' | 'revoked';
 
 export interface ConnectorGrantOrganization {
   id: string;
@@ -3362,6 +3362,10 @@ export interface ConnectorGrant {
   write_enabled: boolean;
   /** S4: o usuário consentiu com escrita, então `write_enabled` pode voltar a true. */
   can_enable_write: boolean;
+  /** Só em `?status=revoked`: quando foi revogada. */
+  revoked_at?: string | null;
+  /** Só em `?status=revoked`: quantas escritas ainda dá para desfazer. */
+  undoable_writes?: number;
 }
 
 export interface ListConnectorGrantsResponse {

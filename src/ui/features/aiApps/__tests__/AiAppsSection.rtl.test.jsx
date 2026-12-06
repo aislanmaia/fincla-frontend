@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const api = vi.hoisted(() => ({
   listConnectorGrants: vi.fn(),
+  listRevokedConnectorGrants: vi.fn(),
   setConnectorGrantPaused: vi.fn(),
   revokeConnectorGrant: vi.fn(),
   createPersonalKey: vi.fn(),
@@ -35,6 +36,7 @@ let writeText;
 beforeEach(() => {
   Object.values(api).forEach((f) => f.mockReset());
   api.listConnectorWrites.mockResolvedValue({ items: [], next_cursor: null });
+  api.listRevokedConnectorGrants.mockResolvedValue({ items: [], personal_keys_allowed: false });
   writeText = vi.fn().mockResolvedValue(undefined);
   Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
 });
@@ -222,7 +224,7 @@ describe("connections list", () => {
 
   it("revoke asks for confirmation, then DELETEs, removes the row and toasts", async () => {
     reply([grant()]);
-    api.revokeConnectorGrant.mockResolvedValue(undefined);
+    api.revokeConnectorGrant.mockImplementation(async () => { reply([]); });
     await mount();
     fireEvent.click(within(screen.getByTestId("grant-g1")).getByRole("button", { name: "Revogar" }));
     const dialog = screen.getByRole("dialog", { name: "Confirmar revogação" });
@@ -302,19 +304,60 @@ describe("write permission", () => {
     expect(api.listConnectorWrites).toHaveBeenCalledWith("g1", { limit: 50 });
   });
 
-  it("revoking keeps 'Ver o que este app alterou' reachable and the writes still load for the revoked id", async () => {
+  const revokedItem = (over = {}) => grant({ status: "revoked", revoked_at: "2026-12-06T15:00:00", undoable_writes: 3, ...over });
+
+  it("hides the removed area when there are no revoked connections", async () => {
     reply([grant()]);
-    api.revokeConnectorGrant.mockResolvedValue(undefined);
+    await mount();
+    expect(screen.queryByTestId("removed-connections")).toBeNull();
+    expect(api.listRevokedConnectorGrants).toHaveBeenCalledTimes(1);
+  });
+
+  it("lists revoked connections on load, with the count to undo, and opens their writes", async () => {
+    reply([]);
+    api.listRevokedConnectorGrants.mockResolvedValue({ items: [revokedItem({ id: "r1", app_name: "Grok" }), revokedItem({ id: "r2", app_name: "Cursor", undoable_writes: 0 })], personal_keys_allowed: false });
     api.listConnectorWrites.mockResolvedValue({ items: [{ call_id: 7, tool: "create_goal", summary: "Criou meta Viagem", organization_id: "o1", created_at: "2026-12-06T13:00:00", undone_at: null, undoable: true }], next_cursor: null });
     await mount();
+    const removed = screen.getByTestId("removed-connections");
+    expect(within(removed).getByText(/Grok · acesso revogado · 3 alterações para desfazer/)).toBeInTheDocument();
+    expect(within(removed).getByText(/Cursor · acesso revogado · Nada para desfazer/)).toBeInTheDocument();
+    fireEvent.click(within(removed).getAllByRole("button", { name: "Ver o que este app alterou" })[0]);
+    expect(await within(removed).findByText("Criou meta Viagem")).toBeInTheDocument();
+    expect(api.listConnectorWrites).toHaveBeenCalledWith("r1", { limit: 50 });
+    expect(within(removed).getByRole("button", { name: "Desfazer tudo desta conexão" })).toBeInTheDocument();
+  });
+
+  it("a connection with nothing to undo still opens its list", async () => {
+    reply([]);
+    api.listRevokedConnectorGrants.mockResolvedValue({ items: [revokedItem({ id: "r2", undoable_writes: 0 })], personal_keys_allowed: false });
+    await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Ver o que este app alterou" }));
+    expect(await screen.findByText("Este app ainda não alterou nada.")).toBeInTheDocument();
+  });
+
+  it("revoking reloads both lists and the new revoked connection shows up", async () => {
+    reply([grant()]);
+    api.revokeConnectorGrant.mockImplementation(async () => {
+      reply([]);
+      api.listRevokedConnectorGrants.mockResolvedValue({ items: [revokedItem({ id: "g1", app_name: "Claude", undoable_writes: 2 })], personal_keys_allowed: false });
+    });
+    await mount();
+    expect(screen.queryByTestId("removed-connections")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Revogar" }));
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Revogar acesso" })); });
     await waitFor(() => expect(screen.queryByTestId("grant-g1")).toBeNull());
-    const removed = screen.getByTestId("removed-connections");
-    fireEvent.click(within(removed).getByRole("button", { name: "Ver o que este app alterou" }));
-    expect(await within(removed).findByText("Criou meta Viagem")).toBeInTheDocument();
-    expect(api.listConnectorWrites).toHaveBeenCalledWith("g1", { limit: 50 });
-    expect(within(removed).getByRole("button", { name: "Desfazer tudo desta conexão" })).toBeInTheDocument();
+    expect(api.listConnectorGrants).toHaveBeenCalledTimes(2);
+    expect(api.listRevokedConnectorGrants).toHaveBeenCalledTimes(2);
+    const removed = await screen.findByTestId("removed-connections");
+    expect(within(removed).getByText(/Claude · acesso revogado · 2 alterações para desfazer/)).toBeInTheDocument();
+  });
+
+  it("a failing revoked list does not break the active list", async () => {
+    reply([grant()]);
+    api.listRevokedConnectorGrants.mockRejectedValue(new Error("x"));
+    await mount();
+    expect(screen.getByTestId("grant-g1")).toBeInTheDocument();
+    expect(screen.queryByTestId("removed-connections")).toBeNull();
   });
 
   it("phone: the detail sheet carries the switch and the writes list", async () => {
@@ -330,7 +373,7 @@ describe("write permission", () => {
 describe("order stability", () => {
   it("does not reorder tiles after revoking or while a guide is open; reorders once the guide closes", async () => {
     reply([grant({ app_name: "Claude Code", id: "g2" })]);
-    api.revokeConnectorGrant.mockResolvedValue(undefined);
+    api.revokeConnectorGrant.mockImplementation(async () => { reply([]); });
     await mount();
     expect(tileIds()[0]).toBe("claude-code");
     fireEvent.click(within(screen.getByTestId("grant-g2")).getByRole("button", { name: "Revogar" }));

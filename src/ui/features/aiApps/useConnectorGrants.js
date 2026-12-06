@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { handleApiError } from "../../../api/client";
-import { listConnectorGrants, revokeConnectorGrant, setConnectorGrantPaused, setConnectorGrantWriteEnabled } from "../../../api/connector";
+import { listConnectorGrants, listRevokedConnectorGrants, revokeConnectorGrant, setConnectorGrantPaused, setConnectorGrantWriteEnabled } from "../../../api/connector";
 
 /**
  * Conexões do conector. `enabled` falso (mock/sem organização) não chama a API: lista vazia, pronta.
@@ -9,6 +9,7 @@ import { listConnectorGrants, revokeConnectorGrant, setConnectorGrantPaused, set
  */
 export function useConnectorGrants(enabled = true) {
   const [grants, setGrants] = useState([]);
+  const [revoked, setRevoked] = useState([]);
   const [personalKeysAllowed, setPersonalKeysAllowed] = useState(false);
   const [status, setStatus] = useState(enabled ? "loading" : "ready");
   const [error, setError] = useState("");
@@ -19,8 +20,13 @@ export function useConnectorGrants(enabled = true) {
     if (!enabled) { setStatus("ready"); return; }
     if (!silent) setStatus("loading");
     try {
-      const res = await listConnectorGrants();
+      // As revogadas são um extra: se a chamada falhar, a lista ativa continua valendo (a área só some).
+      const [res, gone] = await Promise.all([
+        listConnectorGrants(),
+        Promise.resolve().then(() => listRevokedConnectorGrants()).catch(() => null),
+      ]);
       if (!alive.current) return;
+      setRevoked(gone?.items ?? []);
       setGrants(res.items ?? []);
       setPersonalKeysAllowed(Boolean(res.personal_keys_allowed));
       setError("");
@@ -50,7 +56,9 @@ export function useConnectorGrants(enabled = true) {
   const revoke = useCallback(async (id) => {
     await revokeConnectorGrant(id);
     if (alive.current) setGrants((prev) => prev.filter((g) => g.id !== id));
-  }, []);
+    // Recarrega as duas listas: a conexão recém-revogada entra em "Conexões removidas" se já escreveu algo.
+    await load({ silent: true });
+  }, [load]);
 
-  return { grants, personalKeysAllowed, status, error, reload: load, setPaused, setWriteEnabled, revoke };
+  return { grants, revoked, personalKeysAllowed, status, error, reload: load, setPaused, setWriteEnabled, revoke };
 }

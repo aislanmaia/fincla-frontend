@@ -17,6 +17,14 @@ export const listConnectorGrants = async (): Promise<ListConnectorGrantsResponse
   return response.data;
 };
 
+/** Conexões revogadas que fizeram ao menos uma escrita (mais recentes primeiro, máx. 50). */
+export const listRevokedConnectorGrants = async (): Promise<ListConnectorGrantsResponse> => {
+  const response = await apiClient.get<ListConnectorGrantsResponse>('/connector/grants', {
+    params: { status: 'revoked' },
+  });
+  return response.data;
+};
+
 /** Pausa (`paused: true`) ou reativa uma conexão. Idempotente. */
 export const setConnectorGrantPaused = async (
   grantId: string,
