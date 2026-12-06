@@ -3351,6 +3351,8 @@ export interface ConnectorGrant {
   client_id: string | null;
   key_prefix: string | null;
   organizations: ConnectorGrantOrganization[];
+  /** A conexão cobre a carteira de clientes do consultor (só leitura). */
+  portfolio_scope?: boolean;
   scopes: string[];
   status: ConnectorGrantStatus;
   /** UTC sem fuso (ex.: "2026-12-04T18:00:00"). */

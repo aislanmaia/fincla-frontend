@@ -188,7 +188,7 @@ export function AiAppsSection({ isMobile = false, organizationId = null, live = 
       {status === "ready" && (
         <>
           {actionError && <p role="alert" style={{ ...TYPE.support, color: T.red, margin: 0 }}>{actionError}</p>}
-          <ConnectionsList grants={grants} removed={data.revoked} busyId={busyId} onToggleWrite={toggleWrite} onNotify={notify} isMobile={isMobile} onTogglePause={togglePause} onRevoke={(g) => { setRevokeError(""); setRevoking(g); }} />
+          <ConnectionsList grants={grants} removed={data.revoked} busyId={busyId} onToggleWrite={toggleWrite} onNotify={notify} onChanged={() => data.reload({ silent: true })} isMobile={isMobile} onTogglePause={togglePause} onRevoke={(g) => { setRevokeError(""); setRevoking(g); }} />
         </>
       )}
 

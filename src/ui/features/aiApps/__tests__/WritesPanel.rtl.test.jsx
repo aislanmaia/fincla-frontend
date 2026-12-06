@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -132,5 +133,20 @@ describe("undo all", () => {
     expect(await screen.findByText(/Parou no meio/)).toBeInTheDocument();
     expect(screen.getByText(/50 desfeitas/)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeInTheDocument();
+  });
+
+  it("works under React.StrictMode (double mount in dev): progress and summary appear", async () => {
+    api.listConnectorWrites.mockResolvedValue({ items: [w(1)], next_cursor: null });
+    api.undoAllConnectorWrites
+      .mockResolvedValueOnce({ undone: 50, conflicts: 0, not_undoable: 0, failed: 0, remaining: 5, has_more: true, next_before_call_id: 9 })
+      .mockResolvedValueOnce({ undone: 5, conflicts: 0, not_undoable: 0, failed: 0, remaining: 0, has_more: false, next_before_call_id: null });
+    const onChanged = vi.fn();
+    render(<React.StrictMode><WritesPanel grantId="g1" appName="Claude" onChanged={onChanged} /></React.StrictMode>);
+    await screen.findByText("Criou despesa 1");
+    fireEvent.click(screen.getByRole("button", { name: "Desfazer tudo desta conexão" }));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Desfazer tudo" })); });
+    await waitFor(() => expect(screen.getByText(/55 desfeitas/)).toBeInTheDocument());
+    expect(screen.getByRole("button", { name: "Fechar" })).toBeInTheDocument();
+    expect(onChanged).toHaveBeenCalled();
   });
 });

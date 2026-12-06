@@ -96,13 +96,31 @@ export function formatLastUse(iso, now = new Date()) {
   return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")} ${hhmm(d)}`;
 }
 
-/** "Finanças pessoais" | "Casa e mais 1" | "2 organizações" quando não cabe. */
-export function orgSummary(orgs) {
-  if (!orgs?.length) return "Sem organização";
-  if (orgs.length === 1) return orgs[0].name;
-  if (orgs.length === 2) return `${orgs[0].name} e ${orgs[1].name}`;
-  return `${orgs.length} organizações`;
+/** "Finanças pessoais" | "Casa e Viagem" | "3 organizações"; com carteira: "Carteira de clientes" ou "<orgs> + carteira de clientes". */
+export function orgSummary(orgs, portfolioScope = false) {
+  const names = !orgs?.length ? null : orgs.length === 1 ? orgs[0].name : orgs.length === 2 ? `${orgs[0].name} e ${orgs[1].name}` : `${orgs.length} organizações`;
+  if (portfolioScope) return names ? `${names} + carteira de clientes` : "Carteira de clientes";
+  return names ?? "Sem organização";
 }
+
+/** Orgs de uma conexão, já com a carteira. */
+export const grantOrgs = (g) => orgSummary(g.organizations, g.portfolio_scope);
+
+/** Dia da conexão ("dd/mm"), no fuso de quem olha; vazio se a data não vier. */
+export function connectedOn(g) {
+  const d = parseApiDate(g.consented_at ?? g.created_at);
+  return d ? `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}` : "";
+}
+
+/** Ids de conexões cujo nome se repete na lista: elas precisam de "conectado em dd/mm" para se distinguirem. */
+export function duplicateNameIds(grants) {
+  const count = new Map();
+  grants.forEach((g) => count.set(g.app_name, (count.get(g.app_name) ?? 0) + 1));
+  return new Set(grants.filter((g) => count.get(g.app_name) > 1).map((g) => g.id));
+}
+
+/** "Escritas recentes" só faz sentido onde há (ou já houve) escrita: ligada, consentida, ou conexão revogada. */
+export const hasWriteHistory = (g) => Boolean(g.write_enabled || g.can_enable_write || g.status === "revoked");
 
 /** "Só ver" ou "Ver e editar" (com `fincla.write` nos escopos); o texto fica fora do código das telas. */
 export function permissionLabel(scopes) {

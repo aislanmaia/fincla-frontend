@@ -4,7 +4,7 @@ import { BottomSheet } from "../../components/BottomSheet.jsx";
 import { Switch } from "../../components/Switch.jsx";
 import { CONTROL_H, RADIUS, SPACE, T } from "../../tokens.js";
 import { G, TYPE } from "../../typography.js";
-import { formatLastUse, orgSummary, permissionLabel } from "./catalog.js";
+import { connectedOn, duplicateNameIds, formatLastUse, grantOrgs, hasWriteHistory, permissionLabel } from "./catalog.js";
 import { WritesPanel } from "./WritesPanel.jsx";
 
 const outlineBtn = (isMobile, danger) => ({
@@ -37,8 +37,9 @@ function GrantActions({ grant, busy, isMobile, onTogglePause, onRevoke }) {
   );
 }
 
-function DesktopTable({ grants, busyId, onTogglePause, onRevoke, onToggleWrite, onNotify }) {
+function DesktopTable({ grants, busyId, onTogglePause, onRevoke, onToggleWrite, onNotify, onChanged }) {
   const [openId, setOpenId] = useState(null);
+  const dups = duplicateNameIds(grants);
   const th = { ...TYPE.chipLabel, color: T.inkLight, textAlign: "left", padding: `${SPACE[10]}px ${SPACE[12]}px` };
   const td = { ...TYPE.support, color: T.ink, padding: `${SPACE[14]}px ${SPACE[12]}px`, verticalAlign: "top" };
   return (
@@ -51,12 +52,15 @@ function DesktopTable({ grants, busyId, onTogglePause, onRevoke, onToggleWrite, 
           {grants.map((g) => [
             <tr key={g.id} data-testid={`grant-${g.id}`} style={{ borderTop: `1px solid ${T.border}` }}>
               <td style={{ ...td, ...TYPE.rowName }}>{g.app_name} <span style={{ ...TYPE.rowMeta, color: statusColor(g) }}>· {statusText(g)}</span>
+                {dups.has(g.id) && <div style={{ ...TYPE.rowMeta, color: T.inkGhost }}>conectado em {connectedOn(g)}</div>}
                 {kindNote(g) && <div style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{kindNote(g)}</div>}
-                <button type="button" aria-expanded={openId === g.id} onClick={() => setOpenId(openId === g.id ? null : g.id)} style={{ ...TYPE.link, display: "block", background: "none", border: "none", padding: 0, color: T.blue, cursor: "pointer" }}>
-                  {openId === g.id ? "Esconder escritas" : "Escritas recentes"}
-                </button>
+                {hasWriteHistory(g) && (
+                  <button type="button" aria-expanded={openId === g.id} onClick={() => setOpenId(openId === g.id ? null : g.id)} style={{ ...TYPE.link, display: "block", background: "none", border: "none", padding: 0, color: T.blue, cursor: "pointer" }}>
+                    {openId === g.id ? "Esconder escritas" : "Escritas recentes"}
+                  </button>
+                )}
               </td>
-              <td style={td}>{orgSummary(g.organizations)}</td>
+              <td style={td}>{grantOrgs(g)}</td>
               <td style={td}>{permissionLabel(g.scopes)}<div><WriteSwitch grant={g} busy={busyId === g.id} onToggleWrite={onToggleWrite} /></div></td>
               <td style={{ ...td, color: T.inkLight }}>{formatLastUse(g.last_used_at)}</td>
               <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>
@@ -68,7 +72,7 @@ function DesktopTable({ grants, busyId, onTogglePause, onRevoke, onToggleWrite, 
             openId === g.id && (
               <tr key={`${g.id}-writes`} data-testid={`writes-row-${g.id}`}>
                 <td colSpan={5} style={{ padding: `${SPACE[4]}px ${SPACE[20]}px ${SPACE[16]}px`, background: T.surfaceHov }}>
-                  <WritesPanel grantId={g.id} appName={g.app_name} onNotify={onNotify} />
+                  <WritesPanel grantId={g.id} appName={g.app_name} onNotify={onNotify} onChanged={onChanged} />
                 </td>
               </tr>
             ),
@@ -80,6 +84,7 @@ function DesktopTable({ grants, busyId, onTogglePause, onRevoke, onToggleWrite, 
 }
 
 function MobileRows({ grants, onOpen }) {
+  const dups = duplicateNameIds(grants);
   return (
     <div>
       {grants.map((g, i) => (
@@ -87,7 +92,7 @@ function MobileRows({ grants, onOpen }) {
           style={{ ...G, width: "100%", minHeight: 60, display: "flex", alignItems: "center", gap: SPACE[10], padding: `${SPACE[8]}px ${SPACE[16]}px`, border: "none", borderTop: i ? `1px solid ${T.border}` : "none", background: T.surface, textAlign: "left", cursor: "pointer", color: T.ink }}>
           <span style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE[2] }}>
             <span style={{ ...TYPE.rowName, fontSize: 15 }}>{g.app_name}{g.status === "paused" && <span style={{ ...TYPE.rowMeta, color: statusColor(g) }}> · pausado</span>}</span>{/* tokens-ok: 15 = rowTextSheet, nome em linha no celular */}
-            <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{orgSummary(g.organizations)} · {permissionLabel(g.scopes)} · {formatLastUse(g.last_used_at)}</span>
+            <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{grantOrgs(g)} · {permissionLabel(g.scopes)} · {formatLastUse(g.last_used_at)}{dups.has(g.id) ? ` · conectado em ${connectedOn(g)}` : ""}</span>
           </span>
           <span aria-hidden="true" style={{ color: T.inkFaint }}>›</span>
         </button>
@@ -100,7 +105,7 @@ function MobileRows({ grants, onOpen }) {
  * Lista "CONEXÕES · N". No computador é tabela com Pausar/Retomar e Revogar na linha; no celular, linhas que
  * abrem uma folha com os detalhes e as mesmas ações (alvos de 44).
  */
-export function ConnectionsList({ grants, removed = [], busyId, isMobile, onTogglePause, onRevoke, onToggleWrite, onNotify }) {
+export function ConnectionsList({ grants, removed = [], busyId, isMobile, onTogglePause, onRevoke, onToggleWrite, onNotify, onChanged }) {
   const [detailId, setDetailId] = useState(null);
   const detail = grants.find((g) => g.id === detailId) ?? null;
   return (
@@ -113,27 +118,28 @@ export function ConnectionsList({ grants, removed = [], busyId, isMobile, onTogg
         ) : isMobile ? (
           <MobileRows grants={grants} onOpen={(g) => setDetailId(g.id)} />
         ) : (
-          <DesktopTable grants={grants} busyId={busyId} onTogglePause={onTogglePause} onRevoke={onRevoke} onToggleWrite={onToggleWrite} onNotify={onNotify} />
+          <DesktopTable grants={grants} busyId={busyId} onTogglePause={onTogglePause} onRevoke={onRevoke} onToggleWrite={onToggleWrite} onNotify={onNotify} onChanged={onChanged} />
         )}
       </div>
       {detail && (
         <BottomSheet title={detail.app_name} onClose={() => setDetailId(null)} testIdPrefix="grant-sheet" trapFocus>
           <div style={{ display: "flex", flexDirection: "column", gap: SPACE[12], padding: `0 ${SPACE[16]}px ${SPACE[24]}px` }}>
             <dl style={{ ...TYPE.rowText, margin: 0, color: T.ink, display: "grid", gridTemplateColumns: "auto 1fr", columnGap: SPACE[12], rowGap: SPACE[4] }}>
-              <dt style={{ color: T.inkLight }}>Organizações</dt><dd style={{ margin: 0 }}>{orgSummary(detail.organizations)}</dd>
+              <dt style={{ color: T.inkLight }}>Organizações</dt><dd style={{ margin: 0 }}>{grantOrgs(detail)}</dd>
               <dt style={{ color: T.inkLight }}>Pode</dt><dd style={{ margin: 0 }}>{permissionLabel(detail.scopes)}</dd>
               <dt style={{ color: T.inkLight }}>Último uso</dt><dd style={{ margin: 0 }}>{formatLastUse(detail.last_used_at)}</dd>
+              <dt style={{ color: T.inkLight }}>Conectado em</dt><dd style={{ margin: 0 }}>{connectedOn(detail)}</dd>
               <dt style={{ color: T.inkLight }}>Situação</dt><dd style={{ margin: 0, color: statusColor(detail) }}>{statusText(detail)}</dd>
             </dl>
             <WriteSwitch grant={detail} busy={busyId === detail.id} onToggleWrite={onToggleWrite} />
             <div style={{ display: "flex", gap: SPACE[8] }}>
               <GrantActions grant={detail} busy={busyId === detail.id} isMobile onTogglePause={onTogglePause} onRevoke={(g) => { setDetailId(null); onRevoke(g); }} />
             </div>
-            <WritesPanel grantId={detail.id} appName={detail.app_name} isMobile onNotify={onNotify} />
+            {hasWriteHistory(detail) && <WritesPanel grantId={detail.id} appName={detail.app_name} isMobile onNotify={onNotify} onChanged={onChanged} />}
           </div>
         </BottomSheet>
       )}
-      <RemovedConnections removed={removed} isMobile={isMobile} onNotify={onNotify} />
+      <RemovedConnections removed={removed} isMobile={isMobile} onNotify={onNotify} onChanged={onChanged} />
     </section>
   );
 }
@@ -142,8 +148,9 @@ export function ConnectionsList({ grants, removed = [], busyId, isMobile, onTogg
  * "Conexões removidas" (nesta sessão): depois de revogar, o que o app alterou continua visível e desfazível.
  * A API só lista conexões ativas; o histórico de escritas segue acessível pelo id da conexão.
  */
-function RemovedConnections({ removed, isMobile, onNotify }) {
+function RemovedConnections({ removed, isMobile, onNotify, onChanged }) {
   const [openId, setOpenId] = useState(null);
+  const dups = duplicateNameIds(removed);
   if (!removed.length) return null;
   return (
     <div data-testid="removed-connections" style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.card, padding: `${SPACE[12]}px ${SPACE[16]}px`, display: "flex", flexDirection: "column", gap: SPACE[8] }}>
@@ -151,12 +158,12 @@ function RemovedConnections({ removed, isMobile, onNotify }) {
       {removed.map((g) => (
         <div key={g.id} style={{ display: "flex", flexDirection: "column", gap: SPACE[8], borderTop: `1px solid ${T.border}`, paddingTop: SPACE[8] }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], flexWrap: "wrap" }}>
-            <span style={{ ...TYPE.rowText, color: T.inkMid }}>{g.app_name} · acesso revogado · {g.undoable_writes > 0 ? `${g.undoable_writes} ${g.undoable_writes === 1 ? "alteração" : "alterações"} para desfazer` : "Nada para desfazer"}</span>
+            <span style={{ ...TYPE.rowText, color: T.inkMid }}>{g.app_name}{dups.has(g.id) ? ` (conectado em ${connectedOn(g)})` : ""} · acesso revogado · {g.undoable_writes > 0 ? `${g.undoable_writes} ${g.undoable_writes === 1 ? "alteração" : "alterações"} para desfazer` : "Nada para desfazer"}</span>
             <button type="button" aria-expanded={openId === g.id} onClick={() => setOpenId(openId === g.id ? null : g.id)} style={{ ...TYPE.link, minHeight: isMobile ? CONTROL_H.lg : undefined, background: "none", border: "none", padding: 0, color: T.blue, cursor: "pointer" }}>
               {openId === g.id ? "Esconder" : "Ver o que este app alterou"}
             </button>
           </div>
-          {openId === g.id && <WritesPanel grantId={g.id} appName={g.app_name} isMobile={isMobile} onNotify={onNotify} />}
+          {openId === g.id && <WritesPanel grantId={g.id} appName={g.app_name} isMobile={isMobile} onNotify={onNotify} onChanged={onChanged} />}
         </div>
       ))}
     </div>

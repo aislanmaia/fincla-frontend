@@ -4,7 +4,7 @@ import { handleApiError } from "../../../api/client";
 import { createPersonalKey } from "../../../api/connector";
 import { CONTROL_H, RADIUS, SPACE, T } from "../../tokens.js";
 import { TYPE } from "../../typography.js";
-import { claudeCodeCommand, claudeDeepLink, formatLastUse, orgSummary, permissionLabel } from "./catalog.js";
+import { claudeCodeCommand, claudeDeepLink, formatLastUse, grantOrgs, permissionLabel } from "./catalog.js";
 import { CopyRow, Steps, primaryLinkStyle, strong } from "./parts.jsx";
 
 const hintStyle = { ...TYPE.support, color: T.inkLight, margin: 0 };
@@ -21,7 +21,7 @@ function ConnectedBox({ grants, onSeeList, isMobile }) {
     <div style={{ borderRadius: RADIUS.chip, padding: `${SPACE[12]}px ${SPACE[14]}px`, display: "flex", flexDirection: "column", gap: SPACE[4], ...TYPE.support, ...style }}>
       <strong>Já conectado</strong>
       {grants.map((g) => (
-        <span key={g.id}>{orgSummary(g.organizations)} · {permissionLabel(g.scopes)} · último uso: {formatLastUse(g.last_used_at)}</span>
+        <span key={g.id}>{grantOrgs(g)} · {permissionLabel(g.scopes)} · último uso: {formatLastUse(g.last_used_at)}</span>
       ))}
       {onSeeList && <button type="button" onClick={onSeeList} style={{ ...TYPE.link, alignSelf: "flex-start", background: "none", border: "none", padding: 0, color: T.blue, cursor: "pointer" }}>Ver na lista de conexões</button>}
     </div>

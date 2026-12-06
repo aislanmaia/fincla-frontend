@@ -296,7 +296,7 @@ describe("write permission", () => {
   });
 
   it("desktop: expands recent writes under the connection", async () => {
-    reply([grant()]);
+    reply([grant({ can_enable_write: true })]);
     api.listConnectorWrites.mockResolvedValue({ items: [{ call_id: 1, tool: "create_transaction", summary: "Criou despesa X", organization_id: "o1", created_at: "2026-12-06T13:00:00", undone_at: null, undoable: true }], next_cursor: null });
     await mount();
     fireEvent.click(screen.getByRole("button", { name: "Escritas recentes" }));
@@ -367,6 +367,48 @@ describe("write permission", () => {
     const sheet = screen.getByRole("dialog", { name: "Claude" });
     expect(within(sheet).getByRole("switch")).toBeInTheDocument();
     expect(await within(sheet).findByText("Escritas recentes")).toBeInTheDocument();
+  });
+});
+
+describe("QA fixes", () => {
+  it("portfolio-only connection says 'Carteira de clientes'; orgs + portfolio lists both", async () => {
+    reply([grant({ organizations: [], portfolio_scope: true }), grant({ id: "g2", app_name: "Cursor", portfolio_scope: true })]);
+    await mount();
+    expect(within(screen.getByTestId("grant-g1")).getByText("Carteira de clientes")).toBeInTheDocument();
+    expect(within(screen.getByTestId("grant-g2")).getByText("Finanças pessoais + carteira de clientes")).toBeInTheDocument();
+    expect(screen.queryByText("Sem organização")).toBeNull();
+  });
+
+  it("'Escritas recentes' only for connections with write history; revoked ones always", async () => {
+    reply([grant(), grant({ id: "g2", app_name: "Cursor", can_enable_write: true })]);
+    api.listRevokedConnectorGrants.mockResolvedValue({ items: [grant({ id: "r1", status: "revoked", undoable_writes: 0 })], personal_keys_allowed: false });
+    await mount();
+    expect(within(screen.getByTestId("grant-g1")).queryByRole("button", { name: "Escritas recentes" })).toBeNull();
+    expect(within(screen.getByTestId("grant-g2")).getByRole("button", { name: "Escritas recentes" })).toBeInTheDocument();
+    expect(within(screen.getByTestId("removed-connections")).getByRole("button", { name: "Ver o que este app alterou" })).toBeInTheDocument();
+  });
+
+  it("same-name connections get 'conectado em dd/mm'; unique names do not", async () => {
+    const at = new Date(2026, 11, 4, 12).toISOString().slice(0, 19);
+    reply([grant({ consented_at: at }), grant({ id: "g2", consented_at: new Date(2026, 11, 5, 12).toISOString().slice(0, 19) }), grant({ id: "g3", app_name: "Cursor" })]);
+    await mount();
+    expect(within(screen.getByTestId("grant-g1")).getByText("conectado em 04/12")).toBeInTheDocument();
+    expect(within(screen.getByTestId("grant-g2")).getByText("conectado em 05/12")).toBeInTheDocument();
+    expect(within(screen.getByTestId("grant-g3")).queryByText(/conectado em/)).toBeNull();
+  });
+
+  it("undoing in a removed connection refreshes its counter", async () => {
+    reply([]);
+    const rev = (n) => ({ items: [grant({ id: "r1", status: "revoked", undoable_writes: n })], personal_keys_allowed: false });
+    api.listRevokedConnectorGrants.mockResolvedValueOnce(rev(2)).mockResolvedValue(rev(1));
+    api.listConnectorWrites.mockResolvedValue({ items: [{ call_id: 1, tool: "create_transaction", summary: "Criou X", organization_id: "o1", created_at: "2026-12-06T13:00:00", undone_at: null, undoable: true }], next_cursor: null });
+    api.undoConnectorWrite.mockResolvedValue({ call_id: 1, undone: true });
+    await mount();
+    expect(screen.getByText(/2 alterações para desfazer/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ver o que este app alterou" }));
+    const undoBtn = await screen.findByRole("button", { name: "Desfazer: Criou X" });
+    await act(async () => { fireEvent.click(undoBtn); });
+    expect(await screen.findByText(/1 alteração para desfazer/)).toBeInTheDocument();
   });
 });
 

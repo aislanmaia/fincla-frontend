@@ -23,7 +23,8 @@ function UndoAllDialog({ grantId, appName, isMobile, onClose, onFinished }) {
   const [total, setTotal] = useState(null);
   const [error, setError] = useState("");
   const alive = useRef(true);
-  useEffect(() => () => { alive.current = false; }, []);
+  // Repõe `true` na montagem: o StrictMode (dev) monta, limpa e monta de novo, e a limpeza deixaria `false`.
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
   const processed = totals.undone + totals.conflicts + totals.not_undoable + totals.failed;
 
   const run = async () => {
@@ -101,7 +102,7 @@ function WriteRow({ w, state, isMobile, onUndo }) {
  * "Escritas recentes" de UMA conexão (ativa ou já revogada): lista paginada por cursor, "Desfazer" por item e
  * "Desfazer tudo desta conexão". Quem monta decide onde (linha expandida, folha de detalhe, área de removidas).
  */
-export function WritesPanel({ grantId, appName, isMobile = false, onNotify }) {
+export function WritesPanel({ grantId, appName, isMobile = false, onNotify, onChanged }) {
   const [items, setItems] = useState([]);
   const [cursor, setCursor] = useState(null);
   const [status, setStatus] = useState("loading");
@@ -152,6 +153,7 @@ export function WritesPanel({ grantId, appName, isMobile = false, onNotify }) {
       setItems((prev) => prev.map((x) => (x.call_id === w.call_id ? { ...x, undone_at: new Date().toISOString().slice(0, 19), undoable: false } : x)));
       patchRow(w.call_id, null);
       onNotify?.("Alteração desfeita.");
+      onChanged?.();
     } catch (e) {
       if (!alive.current) return;
       const code = statusOf(e);
@@ -183,7 +185,7 @@ export function WritesPanel({ grantId, appName, isMobile = false, onNotify }) {
         </ul>
       )}
       {status === "ready" && cursor && <button type="button" disabled={more} onClick={loadMore} style={{ ...btn(isMobile, false), alignSelf: "flex-start" }}>{more ? "Carregando…" : "Carregar mais"}</button>}
-      {undoAll && <UndoAllDialog grantId={grantId} appName={appName} isMobile={isMobile} onClose={() => setUndoAll(false)} onFinished={() => { if (alive.current) void load(); }} />}
+      {undoAll && <UndoAllDialog grantId={grantId} appName={appName} isMobile={isMobile} onClose={() => setUndoAll(false)} onFinished={() => { onChanged?.(); if (alive.current) void load(); }} />}
     </div>
   );
 }
