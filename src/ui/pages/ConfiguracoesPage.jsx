@@ -34,14 +34,19 @@ import { G } from "../typography";
 import { BillingPanel } from "../features/subscription/BillingPanel.jsx";
 import { accessCheckoutPath, canSubscribeDuringCourtesy } from "../features/subscription/accessState.js";
 import { ConsultantSubscriptionPanel } from "../features/consultant/ConsultantSubscriptionPanel.jsx";
-import { DragScrollTabs } from "../layouts/DragScrollTabs.jsx";
+import { ProfileTabs, profilePanelDomId, profileTabDomId } from "../features/settings/ProfileTabs.jsx";
+import { PageTitle } from "../components/primitives";
 import { CardEmptyWithCta } from "../features/shellExtras.jsx";
 import { BaseCurrencySetting } from "../features/organization/baseCurrencyChange/BaseCurrencySetting.jsx";
 import {
-  PROFILE_TAB_INTERNAL_TO_SLUG,
-  PROFILE_TAB_SLUG_TO_INTERNAL,
+  PROFILE_SECTION_LABELS,
+  PROFILE_TABS,
+  profileSectionAnchorId,
   profileSettingsTabSlugFromPathname,
+  profileTargetFromSlug,
 } from "../routing/profileSettingsTabs.js";
+import { SPACE } from "../tokens";
+import { TYPE } from "../typography";
 
 function formatOrgTipoLabelForSettings(t) {
   if (t == null || t === "") return "Pessoal";
@@ -118,19 +123,22 @@ export function ConfiguracoesPage({
   const navigate = useNavigate();
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const settingsTabSlug = profileSettingsTabSlugFromPathname(pathname);
-  const subPage = useMemo(() => {
-    if (!settingsTabSlug) return "perfil";
-    return PROFILE_TAB_SLUG_TO_INTERNAL[settingsTabSlug] ?? "perfil";
-  }, [settingsTabSlug]);
+  const target = useMemo(() => profileTargetFromSlug(settingsTabSlug), [settingsTabSlug]);
+  const activeTab = target.tab;
 
-  const goToSettingsTab = useCallback(
-    (internalId) => {
-      const slug = PROFILE_TAB_INTERNAL_TO_SLUG[internalId];
-      if (!slug) return;
-      navigate({ to: `/profile/${slug}` });
+  /** Trocar de aba empilha uma entrada no histórico (voltar/avançar andam entre as abas). */
+  const goToTab = useCallback(
+    (tabId) => {
+      navigate({ to: `/profile/${tabId}` });
     },
     [navigate],
   );
+
+  // Link antigo (`/profile/security`, `/profile/members`): abre a aba da seção e rola até ela.
+  useEffect(() => {
+    if (!target.section) return;
+    document.getElementById(profileSectionAnchorId(target.section))?.scrollIntoView?.({ block: "start" });
+  }, [target.tab, target.section]);
 
   const liveMembersEnabled = Boolean(organizationId) && dataMode === "live";
   const liveMembers = useOrganizationMembersData({
@@ -315,33 +323,6 @@ export function ConfiguracoesPage({
       setSenhaLoading(false);
     }
   }, [senhaAtual, senhaNova, senhaConf]);
-
-  // ── Sub-nav structure ──────────────────────────────────────────────────────
-  const SUB_NAV = [
-    { group: "Conta", items: [
-      { id:"perfil",     label:"Meu Perfil",        Icon: Settings },
-      { id:"seguranca",  label:"Segurança",          Icon: Lock },
-    ]},
-    { group: "Workspace", items: [
-      { id:"organizacao",label:"Organização",        Icon: Building2 },
-      { id:"membros",    label:"Membros",            Icon: Users },
-    ]},
-    { group: "Integrações", items: [
-      { id:"whatsapp",   label:"Assistente WhatsApp",Icon: MessageCircle },
-    ]},
-    { group: "Plano", items: [
-      { id:"assinatura", label:"Assinatura",         Icon: CreditCard },
-    ]},
-  ];
-
-  const fmtS = (id) => {
-    const titles = {
-      perfil:"Meu Perfil", seguranca:"Segurança", organizacao:"Organização",
-      membros:"Membros",
-      whatsapp:"Assistente WhatsApp", assinatura:"Assinatura",
-    };
-    return titles[id] || id;
-  };
 
   // ── Content renderers ──────────────────────────────────────────────────────
   const renderPerfil = () => {
@@ -807,54 +788,21 @@ export function ConfiguracoesPage({
 
   const RENDERERS = { perfil:renderPerfil, seguranca:renderSeguranca, organizacao:renderOrganizacao, membros:renderMembros, whatsapp:renderWhatsApp, assinatura:renderAssinatura };
 
+  const activeDef = PROFILE_TABS.find((t) => t.id === activeTab) ?? PROFILE_TABS[0];
+
   return (
-    <div style={{ display:"flex", flexDirection: isMobile ? "column" : "row", gap:20, alignItems:"flex-start", width:"100%" }}>
-      {/* Sub-nav */}
-      {!isMobile && (
-        <div style={{ width:200, flexShrink:0, display:"flex", flexDirection:"column", gap:4, position:"sticky", top:0 }}>
-          {SUB_NAV.map(({ group, items }) => (
-            <div key={group}>
-              <div style={{ ...G, fontSize: 11, fontWeight:700, color:T.inkMid, textTransform:"uppercase", letterSpacing:"0.1em", padding:"10px 10px 4px" }}>{group}</div>
-              {items.map(({ id, label, Icon }) => {
-                const active = subPage === id;
-                return (
-                  <button key={id} onClick={() => goToSettingsTab(id)} style={{ ...G, width:"100%", display:"flex", alignItems:"center", gap:8, padding:"8px 10px", borderRadius:9, border:"none", cursor:"pointer", marginBottom:1, transition:"all 0.12s", background: active ? T.ink : "transparent", color: active ? "#fff" : T.inkMid, fontWeight: active ? 600 : 400, fontSize:13, textAlign:"left" }}>
-                    <Icon size={13} strokeWidth={active ? 2.5 : 2}/>
-                    {label}
-                  </button>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-      )}
-      {/* Mobile sub-nav strip */}
-      {isMobile && (
-        <DragScrollTabs bg={T.bg}>
-          {SUB_NAV.flatMap(g => g.items).map(({ id, label, Icon }) => {
-            const active = subPage === id;
-            return (
-              <button key={id} onClick={() => goToSettingsTab(id)}
-                style={{ ...G, display:"flex", alignItems:"center", gap:6,
-                  padding:"7px 14px", borderRadius:99,
-                  border:`1px solid ${active ? T.ink : T.border}`,
-                  background: active ? T.ink : T.surface,
-                  color: active ? "#fff" : T.inkMid,
-                  fontSize:12, fontWeight: active ? 700 : 400,
-                  cursor:"pointer", whiteSpace:"nowrap", flexShrink:0 }}>
-                <Icon size={12}/>{label}
-              </button>
-            );
-          })}
-        </DragScrollTabs>
-      )}
-      {/* Content */}
-      <div style={{ flex:1, minWidth:0 }}>
-        <div style={{ ...G, fontSize:22, fontWeight:800, color:T.ink, marginBottom:4 }}>
-          {fmtS(subPage)}
-        </div>
-        <div style={{ ...G, fontSize:13, color:T.inkMid, marginBottom:18 }}>Gerencie suas informações e configurações da conta</div>
-        {(RENDERERS[subPage] || (() => null))()}
+    <div style={{ display:"flex", flexDirection:"column", gap:SPACE[16], width:"100%" }}>
+      <PageTitle sans="Meu" serif="Perfil" />
+      <ProfileTabs tab={activeTab} onSelect={goToTab} isMobile={isMobile} />
+      <div role="tabpanel" id={profilePanelDomId(activeTab)} aria-labelledby={isMobile ? undefined : profileTabDomId(activeTab)} aria-label={isMobile ? activeDef.label : undefined}
+        style={{ display:"flex", flexDirection:"column", gap:SPACE[24], maxWidth:860, minWidth:0 }}>
+        {activeDef.sections.map((section) => (
+          <section key={section} id={profileSectionAnchorId(section)} aria-labelledby={`${profileSectionAnchorId(section)}-title`}
+            style={{ display:"flex", flexDirection:"column", gap:SPACE[12], scrollMarginTop:SPACE[28] * 2 }}>
+            <h2 id={`${profileSectionAnchorId(section)}-title`} style={{ ...TYPE.cardTitle, color:T.ink, margin:0 }}>{PROFILE_SECTION_LABELS[section]}</h2>
+            {(RENDERERS[section] || (() => null))()}
+          </section>
+        ))}
       </div>
     </div>
   );

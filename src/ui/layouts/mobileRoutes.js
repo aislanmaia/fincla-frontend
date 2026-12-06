@@ -13,7 +13,7 @@ const MAIN_TITLES = {
   accounts: "Contas",
   cards: "Cartões",
   reports: "Relatórios",
-  profile: "Perfil",
+  profile: "Meu Perfil",
 };
 
 export function mobileTopConfig(pathname) {
