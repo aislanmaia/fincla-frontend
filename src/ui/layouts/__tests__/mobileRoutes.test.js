@@ -15,7 +15,7 @@ describe("mobileTopConfig (what the phone top shows per route)", () => {
     ["/accounts", "Contas"],
     ["/cards", "Cartões"],
     ["/reports", "Relatórios"],
-    ["/profile/account", "Perfil"],
+    ["/profile/account", "Meu Perfil"],
   ])("%s is a main screen titled %s (large title, compact on scroll)", (path, title) => {
     expect(mobileTopConfig(path)).toEqual({ kind: "main", title });
   });
@@ -54,5 +54,12 @@ describe("mobileTopMode (the space the shell reserves above the content)", () =>
   });
   it("an inner screen has the compact bar always visible, so it reserves the bar too", () => {
     expect(mobileTopMode({ kind: "inner" })).toBe("compact");
+  });
+});
+
+describe("profile on the phone", () => {
+  it.each(["/profile/account", "/profile/organization", "/profile/integrations", "/profile/billing", "/profile/security"])("%s is a main screen: large title 'Meu Perfil' that collapses into the 44px bar", (path) => {
+    expect(mobileTopConfig(path)).toEqual({ kind: "main", title: "Meu Perfil" });
+    expect(mobileTopMode(mobileTopConfig(path))).toBe("large");
   });
 });

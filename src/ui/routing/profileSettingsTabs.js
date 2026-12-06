@@ -10,6 +10,7 @@ export const PROFILE_SETTINGS_TAB_SLUGS = [
   "members",
   "categories",
   "whatsapp",
+  "integrations",
   "billing",
 ];
 
@@ -42,4 +43,50 @@ export function profileSettingsTabSlugFromPathname(pathname) {
   const parts = raw.split("/").filter(Boolean);
   if (parts[0] !== "profile") return null;
   return parts[1] ?? null;
+}
+
+/**
+ * Perfil em 4 abas. A aba é o primeiro nível da navegação; cada aba empilha suas seções (ids internos acima).
+ * O slug da aba é o da URL canônica (`/profile/account`, `/profile/organization`, `/profile/integrations`, `/profile/billing`).
+ * Os slugs antigos continuam valendo: abrem a aba que contém a seção e rolam até ela.
+ */
+export const PROFILE_TABS = [
+  { id: "account", label: "Conta", sections: ["perfil", "seguranca"] },
+  { id: "organization", label: "Organização", sections: ["organizacao", "membros"] },
+  // "Apps de IA" entra aqui como segunda seção quando a tela de integrações ficar pronta.
+  { id: "integrations", label: "Integrações", sections: ["whatsapp"] },
+  { id: "billing", label: "Plano", sections: ["assinatura"] },
+];
+
+export const PROFILE_TAB_IDS = PROFILE_TABS.map((t) => t.id);
+
+export const PROFILE_SECTION_LABELS = {
+  perfil: "Meu Perfil",
+  seguranca: "Segurança",
+  organizacao: "Organização",
+  membros: "Membros",
+  whatsapp: "Assistente WhatsApp",
+  assinatura: "Assinatura",
+};
+
+/** @type {Record<string, { tab: string, section: string | null }>} slug da URL → aba e seção a rolar (null = topo da aba). */
+export const PROFILE_SLUG_TO_TARGET = {
+  account: { tab: "account", section: null },
+  organization: { tab: "organization", section: null },
+  integrations: { tab: "integrations", section: null },
+  billing: { tab: "billing", section: null },
+  security: { tab: "account", section: "seguranca" },
+  members: { tab: "organization", section: "membros" },
+  whatsapp: { tab: "integrations", section: "whatsapp" },
+  // Sem tela própria hoje (as categorias moraram em Configurações): cai na primeira aba.
+  categories: { tab: "account", section: null },
+};
+
+/** Slug ausente ou desconhecido → aba Conta. */
+export function profileTargetFromSlug(slug) {
+  return PROFILE_SLUG_TO_TARGET[slug] ?? PROFILE_SLUG_TO_TARGET.account;
+}
+
+export function profileSectionAnchorId(section) {
+  return `profile-section-${section}`;
 }
