@@ -3,7 +3,9 @@ import {
   PROFILE_SETTINGS_TAB_SLUGS,
   PROFILE_TAB_INTERNAL_TO_SLUG,
   PROFILE_TAB_SLUG_TO_INTERNAL,
+  PROFILE_TABS,
   isProfileSettingsTabSlug,
+  profileTargetFromSlug,
   profileSettingsTabSlugFromPathname,
 } from "../profileSettingsTabs.js";
 
@@ -29,5 +31,34 @@ describe("profileSettingsTabs", () => {
     expect(profileSettingsTabSlugFromPathname("/profile/account")).toBe("account");
     expect(profileSettingsTabSlugFromPathname("/dashboard")).toBeNull();
     expect(profileSettingsTabSlugFromPathname("/profile")).toBeNull();
+  });
+
+  it("four tabs, each stacking its sections in order", () => {
+    expect(PROFILE_TABS.map((t) => [t.id, t.sections])).toEqual([
+      ["account", ["perfil", "seguranca"]],
+      ["organization", ["organizacao", "membros"]],
+      ["integrations", ["whatsapp"]],
+      ["billing", ["assinatura"]],
+    ]);
+  });
+
+  it.each([
+    ["account", "account", null],
+    ["organization", "organization", null],
+    ["integrations", "integrations", null],
+    ["billing", "billing", null],
+    ["security", "account", "seguranca"],
+    ["members", "organization", "membros"],
+    ["whatsapp", "integrations", "whatsapp"],
+    ["categories", "account", null],
+  ])("slug %s opens tab %s and section %s", (slug, tab, section) => {
+    expect(isProfileSettingsTabSlug(slug)).toBe(true);
+    expect(profileTargetFromSlug(slug)).toEqual({ tab, section });
+  });
+
+  it("every legacy slug is still routable", () => {
+    for (const slug of ["account", "security", "organization", "members", "categories", "whatsapp", "billing"]) {
+      expect(PROFILE_SETTINGS_TAB_SLUGS).toContain(slug);
+    }
   });
 });
