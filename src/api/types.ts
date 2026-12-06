@@ -3331,3 +3331,53 @@ export type OAuthConsentErrorCode =
   | 'consent_request_already_decided'
   | 'consent_no_eligible_organization'
   | 'consent_scope_not_allowed';
+
+// ---------------------------------------------------------------------------
+// Conector MCP (apps de IA): /v1/connector/*
+// ---------------------------------------------------------------------------
+
+export type ConnectorGrantKind = 'oauth' | 'personal_key';
+export type ConnectorGrantStatus = 'active' | 'paused';
+
+export interface ConnectorGrantOrganization {
+  id: string;
+  name: string;
+}
+
+export interface ConnectorGrant {
+  id: string;
+  kind: ConnectorGrantKind;
+  app_name: string;
+  client_id: string | null;
+  key_prefix: string | null;
+  organizations: ConnectorGrantOrganization[];
+  scopes: string[];
+  status: ConnectorGrantStatus;
+  /** UTC sem fuso (ex.: "2026-12-04T18:00:00"). */
+  created_at: string;
+  consented_at: string | null;
+  last_used_at: string | null;
+  paused_at: string | null;
+}
+
+export interface ListConnectorGrantsResponse {
+  items: ConnectorGrant[];
+  personal_keys_allowed: boolean;
+}
+
+export interface CreatePersonalKeyRequest {
+  label: string;
+  organization_ids: string[];
+  scopes?: string[];
+}
+
+/** `key` só vem nesta resposta: o backend guarda apenas o hash. */
+export interface CreatePersonalKeyResponse {
+  grant_id: string;
+  label: string;
+  key: string;
+  key_prefix: string;
+  scopes: string[];
+  organization_ids: string[];
+  created_at: string;
+}

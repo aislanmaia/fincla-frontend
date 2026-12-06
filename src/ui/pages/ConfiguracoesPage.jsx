@@ -11,6 +11,7 @@ import { changePassword as apiChangePassword } from "../../api/auth";
 import { getOrganization } from "../../api/organizations";
 import { listWhatsAppConnections, linkWhatsAppPhone, unlinkWhatsAppPhone, getAssistantInfo } from "../../api/whatsappConnections";
 import { WhatsAppPendingVerification } from "../features/settings/WhatsAppPendingVerification.jsx";
+import { AiAppsSection } from "../features/aiApps/AiAppsSection.jsx";
 import { phoneDigitsMatch } from "../features/settings/whatsappPhoneMatch.js";
 import { DEFAULT_PHONE_COUNTRY, PHONE_COUNTRIES, buildE164, findPhoneCountry } from "../features/settings/phoneCountries.js";
 import { handleApiError } from "../../api/client";
@@ -785,7 +786,10 @@ export function ConfiguracoesPage({
   // vencida — isso é cobrança, não plano.
   const renderWhatsApp = () => renderWhatsAppBody();
 
-  const RENDERERS = { perfil:renderPerfil, seguranca:renderSeguranca, organizacao:renderOrganizacao, membros:renderMembros, whatsapp:renderWhatsApp, assinatura:renderAssinatura };
+  // Apps de IA (conector MCP): lista e guias vêm de /v1/connector; fora do modo live a seção só mostra os guias.
+  const renderAiApps = () => <AiAppsSection isMobile={isMobile} organizationId={organizationId} live={liveEnabled} />;
+
+  const RENDERERS = { perfil:renderPerfil, seguranca:renderSeguranca, organizacao:renderOrganizacao, membros:renderMembros, whatsapp:renderWhatsApp, "apps-ia":renderAiApps, assinatura:renderAssinatura };
 
   const activeDef = PROFILE_TABS.find((t) => t.id === activeTab) ?? PROFILE_TABS[0];
 

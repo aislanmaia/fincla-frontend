@@ -10,6 +10,7 @@ export const PROFILE_SETTINGS_TAB_SLUGS = [
   "members",
   "categories",
   "whatsapp",
+  "ai-apps",
   "integrations",
   "billing",
 ];
@@ -22,6 +23,7 @@ export const PROFILE_TAB_SLUG_TO_INTERNAL = {
   members: "membros",
   categories: "categorias",
   whatsapp: "whatsapp",
+  "ai-apps": "apps-ia",
   billing: "assinatura",
 };
 
@@ -53,8 +55,7 @@ export function profileSettingsTabSlugFromPathname(pathname) {
 export const PROFILE_TABS = [
   { id: "account", label: "Conta", sections: ["perfil", "seguranca"] },
   { id: "organization", label: "Organização", sections: ["organizacao", "membros"] },
-  // "Apps de IA" entra aqui como segunda seção quando a tela de integrações ficar pronta.
-  { id: "integrations", label: "Integrações", sections: ["whatsapp"] },
+  { id: "integrations", label: "Integrações", sections: ["whatsapp", "apps-ia"] },
   { id: "billing", label: "Plano", sections: ["assinatura"] },
 ];
 
@@ -66,6 +67,7 @@ export const PROFILE_SECTION_LABELS = {
   organizacao: "Organização",
   membros: "Membros",
   whatsapp: "Assistente WhatsApp",
+  "apps-ia": "Apps de IA",
   assinatura: "Assinatura",
 };
 
@@ -78,6 +80,7 @@ export const PROFILE_SLUG_TO_TARGET = {
   security: { tab: "account", section: "seguranca" },
   members: { tab: "organization", section: "membros" },
   whatsapp: { tab: "integrations", section: "whatsapp" },
+  "ai-apps": { tab: "integrations", section: "apps-ia" },
   // Sem tela própria hoje (as categorias moraram em Configurações): cai na primeira aba.
   categories: { tab: "account", section: null },
 };

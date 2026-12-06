@@ -48,7 +48,7 @@ describe("ConfiguracoesPage: four tabs", () => {
     expect(headings().filter((h) => h === "Organização")).toHaveLength(1);
     org.unmount();
     const integ = open("/profile/integrations");
-    expect(sectionTitles()).toEqual(["Assistente WhatsApp"]);
+    expect(sectionTitles()).toEqual(["Assistente WhatsApp", "Apps de IA"]);
     integ.unmount();
     open("/profile/billing");
     expect(sectionTitles()).toEqual(["Assinatura"]);
@@ -96,6 +96,7 @@ describe("ConfiguracoesPage: four tabs", () => {
     ["/profile/security", "Conta", "profile-section-seguranca"],
     ["/profile/members", "Organização", "profile-section-membros"],
     ["/profile/whatsapp", "Integrações", "profile-section-whatsapp"],
+    ["/profile/ai-apps", "Integrações", "profile-section-apps-ia"],
   ])("legacy %s opens %s and scrolls to its section", (path, tab, anchor) => {
     open(path);
     expect(screen.getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");

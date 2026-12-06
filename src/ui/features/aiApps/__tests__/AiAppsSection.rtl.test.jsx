@@ -1,0 +1,310 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const api = vi.hoisted(() => ({
+  listConnectorGrants: vi.fn(),
+  setConnectorGrantPaused: vi.fn(),
+  revokeConnectorGrant: vi.fn(),
+  createPersonalKey: vi.fn(),
+}));
+vi.mock("../../../../api/connector", () => api);
+
+import { AiAppsSection } from "../AiAppsSection.jsx";
+import { AI_APPS } from "../catalog.js";
+
+const MCP = "https://api.fincla.com/mcp";
+const grant = (over = {}) => ({
+  id: "g1", kind: "oauth", app_name: "Claude", client_id: "c", key_prefix: null,
+  organizations: [{ id: "o1", name: "Finanças pessoais" }], scopes: ["fincla.read"], status: "active",
+  created_at: "2026-12-04T18:00:00", consented_at: "2026-12-04T18:00:00", last_used_at: null, paused_at: null, ...over,
+});
+const reply = (items = [], allowed = false) => api.listConnectorGrants.mockResolvedValue({ items, personal_keys_allowed: allowed });
+const mount = async (props = {}) => {
+  const view = render(<AiAppsSection mcpUrl={MCP} organizationId="o1" {...props} />);
+  await waitFor(() => expect(screen.queryByText("Carregando conexões…")).toBeNull());
+  return view;
+};
+const tileIds = () => [...document.querySelectorAll("[data-testid^='app-tile-']")].map((n) => n.dataset.testid.replace("app-tile-", ""));
+
+let writeText;
+beforeEach(() => {
+  Object.values(api).forEach((f) => f.mockReset());
+  writeText = vi.fn().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+});
+afterEach(cleanup);
+
+describe("grid", () => {
+  it("lists connected apps first with a Conectado badge", async () => {
+    reply([grant({ app_name: "Claude Code", id: "g2" })]);
+    await mount();
+    expect(tileIds()).toEqual(["claude-code", "claude", "chatgpt", "grok", "other"]);
+    expect(within(screen.getByTestId("app-tile-claude-code")).getByText("Conectado")).toBeInTheDocument();
+    expect(within(screen.getByTestId("app-tile-claude")).queryByText("Conectado")).toBeNull();
+  });
+
+  it("dims ChatGPT and Grok with 'Em breve' and opens no guide", async () => {
+    reply();
+    await mount();
+    for (const id of ["chatgpt", "grok"]) {
+      const tile = screen.getByTestId(`app-tile-${id}`);
+      expect(tile).toBeDisabled();
+      expect(within(tile).getByText("Em breve")).toBeInTheDocument();
+      fireEvent.click(tile);
+    }
+    expect(screen.queryByRole("region", { name: /Como conectar/ })).toBeNull();
+  });
+
+  it("hides the personal key tile unless allowed", async () => {
+    reply([], false);
+    const first = await mount();
+    expect(screen.queryByTestId("app-tile-personal-key")).toBeNull();
+    first.unmount();
+    reply([], true);
+    await mount();
+    expect(screen.getByTestId("app-tile-personal-key")).toBeInTheDocument();
+  });
+});
+
+describe("guides (desktop)", () => {
+  it("opens the Claude guide right below the tile row, with deep link, URL copy and manual steps", async () => {
+    reply();
+    await mount();
+    fireEvent.click(screen.getByTestId("app-tile-claude"));
+    const guide = screen.getByRole("region", { name: "Como conectar o Claude" });
+    const grid = screen.getByTestId("app-grid");
+    const kids = [...grid.children];
+    // 5 tiles fit in 2 rows of 4: the guide sits after the 4th tile (end of the first row).
+    expect(kids.indexOf(guide)).toBe(4);
+    expect(screen.getByTestId("app-tile-claude")).toHaveAttribute("aria-expanded", "true");
+    const link = within(guide).getByRole("link", { name: /Adicionar no Claude/ });
+    expect(link.getAttribute("href")).toBe(`https://claude.ai/customize/connectors?modal=add-custom-connector&connectorName=Fincla&connectorUrl=${encodeURIComponent(MCP)}`);
+    expect(within(guide).getByText(MCP)).toBeInTheDocument();
+    expect(within(guide).getByText(/Adicionar conector personalizado/)).toBeInTheDocument();
+    await act(async () => { fireEvent.click(within(guide).getByRole("button", { name: "Copiar endereço" })); });
+    expect(writeText).toHaveBeenCalledWith(MCP);
+    expect(within(guide).getByRole("button", { name: "Copiar endereço" })).toHaveTextContent("Copiado");
+  });
+
+  it("toggles closed on a second click and via the close button", async () => {
+    reply();
+    await mount();
+    const tile = screen.getByTestId("app-tile-claude");
+    fireEvent.click(tile);
+    fireEvent.click(tile);
+    expect(screen.queryByRole("region", { name: /Como conectar/ })).toBeNull();
+    fireEvent.click(tile);
+    fireEvent.click(screen.getByRole("button", { name: "Fechar guia" }));
+    expect(screen.queryByRole("region", { name: /Como conectar/ })).toBeNull();
+  });
+
+  it("Claude Code guide shows the command and copies it", async () => {
+    reply();
+    await mount();
+    fireEvent.click(screen.getByTestId("app-tile-claude-code"));
+    const cmd = `claude mcp add --transport http fincla ${MCP}`;
+    expect(screen.getByText(cmd)).toBeInTheDocument();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Copiar comando" })); });
+    expect(writeText).toHaveBeenCalledWith(cmd);
+    expect(screen.getByText("/mcp")).toBeInTheDocument();
+  });
+
+  it("generic guide states the MCP-with-login requirement", async () => {
+    reply();
+    await mount();
+    fireEvent.click(screen.getByTestId("app-tile-other"));
+    const guide = screen.getByRole("region", { name: "Como conectar outro app" });
+    expect(within(guide).getByText(/precisa suportar conectores MCP com login/)).toBeInTheDocument();
+    expect(within(guide).getByText(MCP)).toBeInTheDocument();
+  });
+
+  it("an already connected app shows its connection in the guide", async () => {
+    reply([grant({ last_used_at: "2026-12-05T09:12:00" })]);
+    await mount();
+    fireEvent.click(screen.getByTestId("app-tile-claude"));
+    const guide = screen.getByRole("region", { name: "Como conectar o Claude" });
+    expect(within(guide).getByText("Já conectado")).toBeInTheDocument();
+    expect(within(guide).getByText(/Finanças pessoais · Só ver/)).toBeInTheDocument();
+  });
+});
+
+describe("guides (phone)", () => {
+  it("opens the guide in a bottom sheet instead of inline, with 2 columns", async () => {
+    reply();
+    await mount({ isMobile: true });
+    expect(screen.getByTestId("app-grid").style.gridTemplateColumns).toBe("repeat(2, minmax(0, 1fr))");
+    fireEvent.click(screen.getByTestId("app-tile-claude"));
+    const sheet = screen.getByRole("dialog", { name: "Como conectar o Claude" });
+    expect(screen.queryByRole("region", { name: /Como conectar/ })).toBeNull();
+    expect(within(sheet).getByRole("link", { name: /Adicionar no Claude/ })).toBeInTheDocument();
+    await act(async () => { fireEvent.click(within(sheet).getByRole("button", { name: "Copiar endereço" })); });
+    expect(writeText).toHaveBeenCalledWith(MCP);
+  });
+});
+
+describe("personal key", () => {
+  it("creates a key, shows it once, and forgets it after closing", async () => {
+    reply([], true);
+    api.createPersonalKey.mockResolvedValue({ grant_id: "g9", label: "Grok Bot", key: "fcl_pat_SECRET", key_prefix: "fcl_pat_Ab", scopes: ["fincla.read"], organization_ids: ["o1"], created_at: "x" });
+    await mount();
+    fireEvent.click(screen.getByTestId("app-tile-personal-key"));
+    expect(screen.getByRole("button", { name: "Gerar chave" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Nome da chave"), { target: { value: "Grok Bot" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Gerar chave" })); });
+    expect(api.createPersonalKey).toHaveBeenCalledWith({ label: "Grok Bot", organization_ids: ["o1"], scopes: ["fincla.read"] });
+    expect(screen.getByText("fcl_pat_SECRET")).toBeInTheDocument();
+    expect(screen.getByRole("alert")).toHaveTextContent(/só desta vez/);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Copiar chave" })); });
+    expect(writeText).toHaveBeenCalledWith("fcl_pat_SECRET");
+    // The list was refreshed in the background, the secret was not kept anywhere in it.
+    expect(api.listConnectorGrants).toHaveBeenCalledTimes(2);
+    fireEvent.click(screen.getByRole("button", { name: "Fechar guia" }));
+    fireEvent.click(screen.getByTestId("app-tile-personal-key"));
+    expect(screen.queryByText("fcl_pat_SECRET")).toBeNull();
+    expect(screen.getByLabelText("Nome da chave")).toHaveValue("");
+  });
+
+  it("shows the API error when creation fails", async () => {
+    reply([], true);
+    api.createPersonalKey.mockRejectedValue(new Error("boom"));
+    await mount();
+    fireEvent.click(screen.getByTestId("app-tile-personal-key"));
+    fireEvent.change(screen.getByLabelText("Nome da chave"), { target: { value: "X" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Gerar chave" })); });
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.queryByText(/fcl_pat_/)).toBeNull();
+  });
+});
+
+describe("connections list", () => {
+  it("renders the grants with org summary, permission, relative use and status", async () => {
+    reply([grant({ last_used_at: new Date(Date.now() - 5 * 60000).toISOString().replace("Z", "") }), grant({ id: "g2", app_name: "Cursor", status: "paused", organizations: [{ id: "o1", name: "A" }, { id: "o2", name: "B" }, { id: "o3", name: "C" }] })]);
+    await mount();
+    expect(screen.getByRole("heading", { name: "Conexões · 2" })).toBeInTheDocument();
+    const row = screen.getByTestId("grant-g1");
+    expect(within(row).getByText("Finanças pessoais")).toBeInTheDocument();
+    expect(within(row).getByText("Só ver")).toBeInTheDocument();
+    expect(within(row).getByText("há 5 min")).toBeInTheDocument();
+    expect(within(row).getByText(/ativo/)).toBeInTheDocument();
+    const paused = screen.getByTestId("grant-g2");
+    expect(within(paused).getByText("3 organizações")).toBeInTheDocument();
+    expect(within(paused).getByRole("button", { name: "Retomar" })).toBeInTheDocument();
+    expect(screen.getByText(/Não conecte a robôs que outras pessoas usam/)).toBeInTheDocument();
+  });
+
+  it("pauses through PATCH and then offers Retomar, which calls PATCH again", async () => {
+    reply([grant()]);
+    api.setConnectorGrantPaused.mockResolvedValueOnce(grant({ status: "paused", paused_at: "2026-12-06T10:00:00" })).mockResolvedValueOnce(grant());
+    await mount();
+    await act(async () => { fireEvent.click(within(screen.getByTestId("grant-g1")).getByRole("button", { name: "Pausar" })); });
+    expect(api.setConnectorGrantPaused).toHaveBeenLastCalledWith("g1", true);
+    expect(await screen.findByRole("button", { name: "Retomar" })).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("Claude pausado");
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Retomar" })); });
+    expect(api.setConnectorGrantPaused).toHaveBeenLastCalledWith("g1", false);
+    expect(await screen.findByRole("button", { name: "Pausar" })).toBeInTheDocument();
+  });
+
+  it("revoke asks for confirmation, then DELETEs, removes the row and toasts", async () => {
+    reply([grant()]);
+    api.revokeConnectorGrant.mockResolvedValue(undefined);
+    await mount();
+    fireEvent.click(within(screen.getByTestId("grant-g1")).getByRole("button", { name: "Revogar" }));
+    const dialog = screen.getByRole("dialog", { name: "Confirmar revogação" });
+    expect(dialog).toHaveTextContent(/perde o acesso ao Fincla agora/);
+    expect(api.revokeConnectorGrant).not.toHaveBeenCalled();
+    await act(async () => { fireEvent.click(within(dialog).getByRole("button", { name: "Revogar acesso" })); });
+    expect(api.revokeConnectorGrant).toHaveBeenCalledWith("g1");
+    await waitFor(() => expect(screen.queryByTestId("grant-g1")).toBeNull());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.getByRole("status")).toHaveTextContent("Acesso de Claude revogado.");
+    expect(screen.getByText(/Nenhum app conectado ainda/)).toBeInTheDocument();
+  });
+
+  it("cancel keeps the connection and never calls DELETE; failure keeps the dialog with the error", async () => {
+    reply([grant()]);
+    api.revokeConnectorGrant.mockRejectedValue(new Error("x"));
+    await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Revogar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(api.revokeConnectorGrant).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Revogar" }));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Revogar acesso" })); });
+    expect(await screen.findByRole("alert")).toBeInTheDocument();
+    expect(screen.getByTestId("grant-g1")).toBeInTheDocument();
+  });
+
+  it("phone: a row opens a sheet with the actions", async () => {
+    reply([grant()]);
+    api.setConnectorGrantPaused.mockResolvedValue(grant({ status: "paused" }));
+    await mount({ isMobile: true });
+    expect(screen.queryByRole("table")).toBeNull();
+    fireEvent.click(screen.getByTestId("grant-g1"));
+    const sheet = screen.getByRole("dialog", { name: "Claude" });
+    await act(async () => { fireEvent.click(within(sheet).getByRole("button", { name: "Pausar" })); });
+    expect(api.setConnectorGrantPaused).toHaveBeenCalledWith("g1", true);
+  });
+});
+
+describe("states", () => {
+  it("shows the empty state", async () => {
+    reply([]);
+    await mount();
+    expect(screen.getByRole("heading", { name: "Conexões · 0" })).toBeInTheDocument();
+    expect(screen.getByText(/Nenhum app conectado ainda/)).toBeInTheDocument();
+  });
+
+  it("shows loading, then an error with retry that recovers", async () => {
+    api.listConnectorGrants.mockRejectedValueOnce(new Error("down"));
+    render(<AiAppsSection mcpUrl={MCP} organizationId="o1" />);
+    expect(screen.getByRole("status")).toHaveTextContent("Carregando conexões…");
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível carregar as conexões");
+    // The catalog still works while the list is down.
+    expect(screen.getByTestId("app-tile-claude")).toBeInTheDocument();
+    reply([grant()]);
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Tentar de novo" })); });
+    expect(await screen.findByTestId("grant-g1")).toBeInTheDocument();
+  });
+
+  it("does not call the API when not live", async () => {
+    render(<AiAppsSection mcpUrl={MCP} live={false} />);
+    expect(api.listConnectorGrants).not.toHaveBeenCalled();
+    expect(screen.getByText(/Nenhum app conectado ainda/)).toBeInTheDocument();
+  });
+});
+
+describe("Ver todos os apps", () => {
+  const many = (n) => Array.from({ length: n }, (_, i) => ({ id: `app${i}`, name: `App ${i}`, hint: "x", glyph: "A", mode: "guide", aliases: [`app ${i}`] }));
+
+  it("does not collapse below 9 apps", async () => {
+    reply();
+    await mount({ catalog: many(8) });
+    expect(tileIds()).toHaveLength(8);
+    expect(screen.queryByRole("button", { name: /Ver todos/ })).toBeNull();
+  });
+
+  it("from 9 apps shows 2 rows (8 on desktop), then expands with search", async () => {
+    reply();
+    await mount({ catalog: many(10) });
+    expect(tileIds()).toHaveLength(8);
+    expect(screen.queryByRole("searchbox", { name: "Buscar app" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Ver todos os apps (10)" }));
+    expect(tileIds()).toHaveLength(10);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Buscar app" }), { target: { value: "App 9" } });
+    expect(tileIds()).toEqual(["app9"]);
+    fireEvent.change(screen.getByRole("searchbox", { name: "Buscar app" }), { target: { value: "zzz" } });
+    expect(screen.getByText("Nenhum app encontrado.")).toBeInTheDocument();
+  });
+
+  it("phone shows 2 rows of 2 and connected apps still come first", async () => {
+    reply([grant({ app_name: "App 9", id: "g9" })]);
+    await mount({ catalog: many(10), isMobile: true });
+    expect(tileIds()).toEqual(["app9", "app0", "app1", "app2"]);
+  });
+
+  it("uses the real catalog by default", () => {
+    expect(AI_APPS.length).toBeLessThan(9);
+  });
+});
