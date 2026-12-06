@@ -1,9 +1,11 @@
 import { useState } from "react";
 
 import { BottomSheet } from "../../components/BottomSheet.jsx";
+import { Switch } from "../../components/Switch.jsx";
 import { CONTROL_H, RADIUS, SPACE, T } from "../../tokens.js";
 import { G, TYPE } from "../../typography.js";
-import { orgSummary, permissionLabel, formatLastUse } from "./catalog.js";
+import { formatLastUse, orgSummary, permissionLabel } from "./catalog.js";
+import { WritesPanel } from "./WritesPanel.jsx";
 
 const outlineBtn = (isMobile, danger) => ({
   ...TYPE.buttonSm, height: isMobile ? CONTROL_H.lg : CONTROL_H.sm, padding: `0 ${SPACE[12]}px`, borderRadius: RADIUS.option,
@@ -13,6 +15,17 @@ const outlineBtn = (isMobile, danger) => ({
 const statusText = (g) => (g.status === "paused" ? "pausado" : "ativo");
 const statusColor = (g) => (g.status === "paused" ? T.amberInk : T.greenDeep);
 const kindNote = (g) => (g.kind === "personal_key" && g.key_prefix ? `chave ${g.key_prefix}…` : null);
+
+/** "Permitir edição": só aparece onde o usuário consentiu com escrita (ou já está ligada). Desligar vale na próxima chamada. */
+function WriteSwitch({ grant, busy, onToggleWrite }) {
+  if (!grant.write_enabled && !grant.can_enable_write) return null;
+  return (
+    <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[8], ...TYPE.rowMeta, color: T.inkMid }}>
+      <Switch checked={grant.write_enabled} disabled={busy} ariaLabel={`Permitir edição para ${grant.app_name}`} onChange={(v) => onToggleWrite(grant, v)} />
+      Permitir edição
+    </span>
+  );
+}
 
 function GrantActions({ grant, busy, isMobile, onTogglePause, onRevoke }) {
   const paused = grant.status === "paused";
@@ -24,7 +37,8 @@ function GrantActions({ grant, busy, isMobile, onTogglePause, onRevoke }) {
   );
 }
 
-function DesktopTable({ grants, busyId, onTogglePause, onRevoke }) {
+function DesktopTable({ grants, busyId, onTogglePause, onRevoke, onToggleWrite, onNotify }) {
+  const [openId, setOpenId] = useState(null);
   const th = { ...TYPE.chipLabel, color: T.inkLight, textAlign: "left", padding: `${SPACE[10]}px ${SPACE[12]}px` };
   const td = { ...TYPE.support, color: T.ink, padding: `${SPACE[14]}px ${SPACE[12]}px`, verticalAlign: "top" };
   return (
@@ -34,21 +48,31 @@ function DesktopTable({ grants, busyId, onTogglePause, onRevoke }) {
           <tr><th style={th}>App</th><th style={th}>Organizações</th><th style={th}>Pode</th><th style={th}>Último uso</th><th style={{ ...th, textAlign: "right" }}>Ações</th></tr>
         </thead>
         <tbody>
-          {grants.map((g) => (
+          {grants.map((g) => [
             <tr key={g.id} data-testid={`grant-${g.id}`} style={{ borderTop: `1px solid ${T.border}` }}>
               <td style={{ ...td, ...TYPE.rowName }}>{g.app_name} <span style={{ ...TYPE.rowMeta, color: statusColor(g) }}>· {statusText(g)}</span>
                 {kindNote(g) && <div style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{kindNote(g)}</div>}
+                <button type="button" aria-expanded={openId === g.id} onClick={() => setOpenId(openId === g.id ? null : g.id)} style={{ ...TYPE.link, display: "block", background: "none", border: "none", padding: 0, color: T.blue, cursor: "pointer" }}>
+                  {openId === g.id ? "Esconder escritas" : "Escritas recentes"}
+                </button>
               </td>
               <td style={td}>{orgSummary(g.organizations)}</td>
-              <td style={td}>{permissionLabel(g.scopes)}</td>
+              <td style={td}>{permissionLabel(g.scopes)}<div><WriteSwitch grant={g} busy={busyId === g.id} onToggleWrite={onToggleWrite} /></div></td>
               <td style={{ ...td, color: T.inkLight }}>{formatLastUse(g.last_used_at)}</td>
               <td style={{ ...td, textAlign: "right", whiteSpace: "nowrap" }}>
                 <span style={{ display: "inline-flex", gap: SPACE[8] }}>
                   <GrantActions grant={g} busy={busyId === g.id} isMobile={false} onTogglePause={onTogglePause} onRevoke={onRevoke} />
                 </span>
               </td>
-            </tr>
-          ))}
+            </tr>,
+            openId === g.id && (
+              <tr key={`${g.id}-writes`} data-testid={`writes-row-${g.id}`}>
+                <td colSpan={5} style={{ padding: `${SPACE[4]}px ${SPACE[20]}px ${SPACE[16]}px`, background: T.surfaceHov }}>
+                  <WritesPanel grantId={g.id} appName={g.app_name} onNotify={onNotify} />
+                </td>
+              </tr>
+            ),
+          ])}
         </tbody>
       </table>
     </div>
@@ -76,7 +100,7 @@ function MobileRows({ grants, onOpen }) {
  * Lista "CONEXÕES · N". No computador é tabela com Pausar/Retomar e Revogar na linha; no celular, linhas que
  * abrem uma folha com os detalhes e as mesmas ações (alvos de 44).
  */
-export function ConnectionsList({ grants, busyId, isMobile, onTogglePause, onRevoke }) {
+export function ConnectionsList({ grants, removed = [], busyId, isMobile, onTogglePause, onRevoke, onToggleWrite, onNotify }) {
   const [detailId, setDetailId] = useState(null);
   const detail = grants.find((g) => g.id === detailId) ?? null;
   return (
@@ -89,7 +113,7 @@ export function ConnectionsList({ grants, busyId, isMobile, onTogglePause, onRev
         ) : isMobile ? (
           <MobileRows grants={grants} onOpen={(g) => setDetailId(g.id)} />
         ) : (
-          <DesktopTable grants={grants} busyId={busyId} onTogglePause={onTogglePause} onRevoke={onRevoke} />
+          <DesktopTable grants={grants} busyId={busyId} onTogglePause={onTogglePause} onRevoke={onRevoke} onToggleWrite={onToggleWrite} onNotify={onNotify} />
         )}
       </div>
       {detail && (
@@ -101,13 +125,41 @@ export function ConnectionsList({ grants, busyId, isMobile, onTogglePause, onRev
               <dt style={{ color: T.inkLight }}>Último uso</dt><dd style={{ margin: 0 }}>{formatLastUse(detail.last_used_at)}</dd>
               <dt style={{ color: T.inkLight }}>Situação</dt><dd style={{ margin: 0, color: statusColor(detail) }}>{statusText(detail)}</dd>
             </dl>
+            <WriteSwitch grant={detail} busy={busyId === detail.id} onToggleWrite={onToggleWrite} />
             <div style={{ display: "flex", gap: SPACE[8] }}>
               <GrantActions grant={detail} busy={busyId === detail.id} isMobile onTogglePause={onTogglePause} onRevoke={(g) => { setDetailId(null); onRevoke(g); }} />
             </div>
+            <WritesPanel grantId={detail.id} appName={detail.app_name} isMobile onNotify={onNotify} />
           </div>
         </BottomSheet>
       )}
+      <RemovedConnections removed={removed} isMobile={isMobile} onNotify={onNotify} />
     </section>
+  );
+}
+
+/**
+ * "Conexões removidas" (nesta sessão): depois de revogar, o que o app alterou continua visível e desfazível.
+ * A API só lista conexões ativas; o histórico de escritas segue acessível pelo id da conexão.
+ */
+function RemovedConnections({ removed, isMobile, onNotify }) {
+  const [openId, setOpenId] = useState(null);
+  if (!removed.length) return null;
+  return (
+    <div data-testid="removed-connections" style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.card, padding: `${SPACE[12]}px ${SPACE[16]}px`, display: "flex", flexDirection: "column", gap: SPACE[8] }}>
+      <h3 style={{ ...TYPE.rowName, color: T.ink, margin: 0 }}>Conexões removidas</h3>
+      {removed.map((g) => (
+        <div key={g.id} style={{ display: "flex", flexDirection: "column", gap: SPACE[8], borderTop: `1px solid ${T.border}`, paddingTop: SPACE[8] }}>
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], flexWrap: "wrap" }}>
+            <span style={{ ...TYPE.rowText, color: T.inkMid }}>{g.app_name} · acesso revogado</span>
+            <button type="button" aria-expanded={openId === g.id} onClick={() => setOpenId(openId === g.id ? null : g.id)} style={{ ...TYPE.link, minHeight: isMobile ? CONTROL_H.lg : undefined, background: "none", border: "none", padding: 0, color: T.blue, cursor: "pointer" }}>
+              {openId === g.id ? "Esconder" : "Ver o que este app alterou"}
+            </button>
+          </div>
+          {openId === g.id && <WritesPanel grantId={g.id} appName={g.app_name} isMobile={isMobile} onNotify={onNotify} />}
+        </div>
+      ))}
+    </div>
   );
 }
 

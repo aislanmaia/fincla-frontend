@@ -104,7 +104,7 @@ export function orgSummary(orgs) {
   return `${orgs.length} organizações`;
 }
 
-/** Hoje só existe leitura; a lista de permissões vem da API e o texto fica fora do código das telas. */
+/** "Só ver" ou "Ver e editar" (com `fincla.write` nos escopos); o texto fica fora do código das telas. */
 export function permissionLabel(scopes) {
-  return scopes?.some((s) => s !== "fincla.read") ? "Ver e alterar" : "Só ver";
+  return scopes?.includes("fincla.write") ? "Ver e editar" : "Só ver";
 }

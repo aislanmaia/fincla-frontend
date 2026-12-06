@@ -68,6 +68,7 @@ export function AiAppsSection({ isMobile = false, organizationId = null, live = 
   const [revoking, setRevoking] = useState(null);
   const [revokeError, setRevokeError] = useState("");
   const [toast, setToast] = useState(null);
+  const [removed, setRemoved] = useState([]);
 
   const columns = columnsFor(isMobile);
   // "Conectados primeiro" é decidido ao carregar e quando o guia fecha; nunca com o usuário no meio de uma ação
@@ -106,12 +107,26 @@ export function AiAppsSection({ isMobile = false, organizationId = null, live = 
     }
   };
 
+  const toggleWrite = async (grant, enabled) => {
+    setBusyId(grant.id);
+    setActionError("");
+    try {
+      await data.setWriteEnabled(grant.id, enabled);
+      notify(enabled ? `Edição liberada para ${grant.app_name}.` : `${grant.app_name} agora só vê. Vale já na próxima chamada.`);
+    } catch (e) {
+      setActionError(handleApiError(e));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const confirmRevoke = async () => {
     if (!revoking) return;
     setBusyId(revoking.id);
     setRevokeError("");
     try {
       await data.revoke(revoking.id);
+      setRemoved((prev) => [{ id: revoking.id, app_name: revoking.app_name }, ...prev.filter((r) => r.id !== revoking.id)]);
       notify(`Acesso de ${revoking.app_name} revogado.`);
       setRevoking(null);
     } catch (e) {
@@ -175,10 +190,11 @@ export function AiAppsSection({ isMobile = false, organizationId = null, live = 
       {status === "ready" && (
         <>
           {actionError && <p role="alert" style={{ ...TYPE.support, color: T.red, margin: 0 }}>{actionError}</p>}
-          <ConnectionsList grants={grants} busyId={busyId} isMobile={isMobile} onTogglePause={togglePause} onRevoke={(g) => { setRevokeError(""); setRevoking(g); }} />
+          <ConnectionsList grants={grants} removed={removed} busyId={busyId} onToggleWrite={toggleWrite} onNotify={notify} isMobile={isMobile} onTogglePause={togglePause} onRevoke={(g) => { setRevokeError(""); setRevoking(g); }} />
         </>
       )}
 
+      <p style={{ ...TYPE.support, color: T.inkLight, margin: 0 }}>A aprovação de cada ação é configurada no app externo (no Claude: Configurações → Conectores → Fincla → permissões). Revogar aqui já basta para bloquear o acesso.</p>
       <p style={{ ...TYPE.support, color: T.inkLight, margin: 0 }}>
         <strong style={{ color: T.amberDeep }}>Não conecte a robôs que outras pessoas usam.</strong> Para bloquear de vez, revogue aqui: o acesso para na hora, mesmo que o Fincla continue aparecendo no app.
       </p>

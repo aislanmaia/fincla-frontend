@@ -4,6 +4,15 @@ import { AI_APPS, buildMcpUrl, buildTiles, claudeDeepLink, guideInsertAfter, org
 
 const grant = (over = {}) => ({ id: "g", kind: "oauth", app_name: "Claude", organizations: [], scopes: ["fincla.read"], status: "active", last_used_at: null, ...over });
 
+import { permissionLabel } from "../catalog.js";
+
+describe("permissionLabel", () => {
+  it("reads scopes", () => {
+    expect(permissionLabel(["fincla.read"])).toBe("Só ver");
+    expect(permissionLabel(["fincla.read", "fincla.write"])).toBe("Ver e editar");
+  });
+});
+
 describe("catalog", () => {
   it("derives the MCP url from the API origin", () => {
     expect(buildMcpUrl("https://api.fincla.com")).toBe("https://api.fincla.com/mcp");

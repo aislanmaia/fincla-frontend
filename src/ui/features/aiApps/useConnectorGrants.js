@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { handleApiError } from "../../../api/client";
-import { listConnectorGrants, revokeConnectorGrant, setConnectorGrantPaused } from "../../../api/connector";
+import { listConnectorGrants, revokeConnectorGrant, setConnectorGrantPaused, setConnectorGrantWriteEnabled } from "../../../api/connector";
 
 /**
  * Conexões do conector. `enabled` falso (mock/sem organização) não chama a API: lista vazia, pronta.
@@ -41,10 +41,16 @@ export function useConnectorGrants(enabled = true) {
     return item;
   }, []);
 
+  const setWriteEnabled = useCallback(async (id, enabled) => {
+    const item = await setConnectorGrantWriteEnabled(id, enabled);
+    if (alive.current) setGrants((prev) => prev.map((g) => (g.id === id ? item : g)));
+    return item;
+  }, []);
+
   const revoke = useCallback(async (id) => {
     await revokeConnectorGrant(id);
     if (alive.current) setGrants((prev) => prev.filter((g) => g.id !== id));
   }, []);
 
-  return { grants, personalKeysAllowed, status, error, reload: load, setPaused, revoke };
+  return { grants, personalKeysAllowed, status, error, reload: load, setPaused, setWriteEnabled, revoke };
 }

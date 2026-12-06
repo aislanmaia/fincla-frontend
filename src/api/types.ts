@@ -3358,6 +3358,10 @@ export interface ConnectorGrant {
   consented_at: string | null;
   last_used_at: string | null;
   paused_at: string | null;
+  /** S4: a conexão pode escrever agora (`fincla.write` em `scopes`). */
+  write_enabled: boolean;
+  /** S4: o usuário consentiu com escrita, então `write_enabled` pode voltar a true. */
+  can_enable_write: boolean;
 }
 
 export interface ListConnectorGrantsResponse {
@@ -3380,4 +3384,44 @@ export interface CreatePersonalKeyResponse {
   scopes: string[];
   organization_ids: string[];
   created_at: string;
+}
+
+export type ConnectorWriteTool = 'create_transaction' | 'update_transaction' | 'upsert_budget' | 'create_goal';
+
+export interface ConnectorWrite {
+  call_id: number;
+  tool: ConnectorWriteTool;
+  summary: string;
+  organization_id: string;
+  created_at: string;
+  undone_at: string | null;
+  undoable: boolean;
+}
+
+export interface ListConnectorWritesResponse {
+  items: ConnectorWrite[];
+  next_cursor: string | null;
+}
+
+export interface UndoConnectorWriteResponse {
+  call_id: number;
+  tool: ConnectorWriteTool;
+  undone: boolean;
+  already_undone: boolean;
+  summary: string;
+}
+
+export interface UndoAllConnectorWritesRequest {
+  since?: string;
+  before_call_id?: number;
+}
+
+export interface UndoAllConnectorWritesResponse {
+  undone: number;
+  conflicts: number;
+  not_undoable: number;
+  failed: number;
+  remaining: number;
+  has_more: boolean;
+  next_before_call_id: number | null;
 }

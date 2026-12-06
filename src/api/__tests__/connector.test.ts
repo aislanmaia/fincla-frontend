@@ -4,6 +4,10 @@ import apiClient from '../client';
 import {
   createPersonalKey,
   listConnectorGrants,
+  listConnectorWrites,
+  setConnectorGrantWriteEnabled,
+  undoAllConnectorWrites,
+  undoConnectorWrite,
   revokeConnectorGrant,
   setConnectorGrantPaused,
 } from '../connector';
@@ -46,5 +50,29 @@ describe('connector API client', () => {
     const out = await createPersonalKey({ label: 'Bot', organization_ids: ['o1'] });
     expect(apiClient.post).toHaveBeenCalledWith('/connector/personal-keys', { label: 'Bot', organization_ids: ['o1'] });
     expect(out.key).toBe('fcl_pat_x');
+  });
+
+  it('toggles write_enabled alone', async () => {
+    vi.mocked(apiClient.patch).mockResolvedValueOnce({ data: { id: 'g1' } });
+    await setConnectorGrantWriteEnabled('g1', false);
+    expect(apiClient.patch).toHaveBeenCalledWith('/connector/grants/g1', { write_enabled: false });
+  });
+
+  it('lists writes with limit and cursor only when given', async () => {
+    vi.mocked(apiClient.get).mockResolvedValue({ data: { items: [], next_cursor: null } });
+    await listConnectorWrites('g1');
+    expect(apiClient.get).toHaveBeenLastCalledWith('/connector/grants/g1/writes', { params: {} });
+    await listConnectorWrites('g1', { limit: 50, cursor: 'abc' });
+    expect(apiClient.get).toHaveBeenLastCalledWith('/connector/grants/g1/writes', { params: { limit: 50, cursor: 'abc' } });
+  });
+
+  it('undoes one write and runs a batch of undo-all', async () => {
+    vi.mocked(apiClient.post).mockResolvedValue({ data: {} });
+    await undoConnectorWrite(42);
+    expect(apiClient.post).toHaveBeenLastCalledWith('/connector/writes/42/undo');
+    await undoAllConnectorWrites('g1');
+    expect(apiClient.post).toHaveBeenLastCalledWith('/connector/grants/g1/writes/undo-all', {});
+    await undoAllConnectorWrites('g1', { before_call_id: 10 });
+    expect(apiClient.post).toHaveBeenLastCalledWith('/connector/grants/g1/writes/undo-all', { before_call_id: 10 });
   });
 });

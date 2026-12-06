@@ -7,6 +7,10 @@ const api = vi.hoisted(() => ({
   setConnectorGrantPaused: vi.fn(),
   revokeConnectorGrant: vi.fn(),
   createPersonalKey: vi.fn(),
+  setConnectorGrantWriteEnabled: vi.fn(),
+  listConnectorWrites: vi.fn().mockResolvedValue({ items: [], next_cursor: null }),
+  undoConnectorWrite: vi.fn(),
+  undoAllConnectorWrites: vi.fn(),
 }));
 vi.mock("../../../../api/connector", () => api);
 
@@ -17,7 +21,7 @@ const MCP = "https://api.fincla.com/mcp";
 const grant = (over = {}) => ({
   id: "g1", kind: "oauth", app_name: "Claude", client_id: "c", key_prefix: null,
   organizations: [{ id: "o1", name: "Finanças pessoais" }], scopes: ["fincla.read"], status: "active",
-  created_at: "2026-12-04T18:00:00", consented_at: "2026-12-04T18:00:00", last_used_at: null, paused_at: null, ...over,
+  created_at: "2026-12-04T18:00:00", consented_at: "2026-12-04T18:00:00", last_used_at: null, paused_at: null, write_enabled: false, can_enable_write: false, ...over,
 });
 const reply = (items = [], allowed = false) => api.listConnectorGrants.mockResolvedValue({ items, personal_keys_allowed: allowed });
 const mount = async (props = {}) => {
@@ -30,6 +34,7 @@ const tileIds = () => [...document.querySelectorAll("[data-testid^='app-tile-']"
 let writeText;
 beforeEach(() => {
   Object.values(api).forEach((f) => f.mockReset());
+  api.listConnectorWrites.mockResolvedValue({ items: [], next_cursor: null });
   writeText = vi.fn().mockResolvedValue(undefined);
   Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
 });
@@ -254,6 +259,71 @@ describe("connections list", () => {
     const sheet = screen.getByRole("dialog", { name: "Claude" });
     await act(async () => { fireEvent.click(within(sheet).getByRole("button", { name: "Pausar" })); });
     expect(api.setConnectorGrantPaused).toHaveBeenCalledWith("g1", true);
+  });
+});
+
+describe("write permission", () => {
+  it("shows the switch only when consent exists; permission label follows the scope", async () => {
+    reply([grant(), grant({ id: "g2", app_name: "Cursor", scopes: ["fincla.read", "fincla.write"], write_enabled: true, can_enable_write: true })]);
+    await mount();
+    expect(within(screen.getByTestId("grant-g1")).queryByRole("switch")).toBeNull();
+    expect(within(screen.getByTestId("grant-g1")).getByText("Só ver")).toBeInTheDocument();
+    const row = screen.getByTestId("grant-g2");
+    expect(within(row).getByText("Ver e editar")).toBeInTheDocument();
+    expect(within(row).getByRole("switch")).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("turning the switch off PATCHes write_enabled=false at once and toasts; turning on again works", async () => {
+    reply([grant({ scopes: ["fincla.read", "fincla.write"], write_enabled: true, can_enable_write: true })]);
+    api.setConnectorGrantWriteEnabled.mockResolvedValueOnce(grant({ scopes: ["fincla.read"], write_enabled: false, can_enable_write: true }))
+      .mockResolvedValueOnce(grant({ scopes: ["fincla.read", "fincla.write"], write_enabled: true, can_enable_write: true }));
+    await mount();
+    await act(async () => { fireEvent.click(screen.getByRole("switch")); });
+    expect(api.setConnectorGrantWriteEnabled).toHaveBeenLastCalledWith("g1", false);
+    expect(await screen.findByText("Só ver")).toBeInTheDocument();
+    expect(screen.getByRole("status")).toHaveTextContent("agora só vê");
+    await act(async () => { fireEvent.click(screen.getByRole("switch")); });
+    expect(api.setConnectorGrantWriteEnabled).toHaveBeenLastCalledWith("g1", true);
+    expect(await screen.findByText("Ver e editar")).toBeInTheDocument();
+  });
+
+  it("shows the help line about the external app approval", async () => {
+    reply([]);
+    await mount();
+    expect(screen.getByText(/configurada no app externo \(no Claude: Configurações → Conectores → Fincla → permissões\)/)).toBeInTheDocument();
+  });
+
+  it("desktop: expands recent writes under the connection", async () => {
+    reply([grant()]);
+    api.listConnectorWrites.mockResolvedValue({ items: [{ call_id: 1, tool: "create_transaction", summary: "Criou despesa X", organization_id: "o1", created_at: "2026-12-06T13:00:00", undone_at: null, undoable: true }], next_cursor: null });
+    await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Escritas recentes" }));
+    expect(await screen.findByText("Criou despesa X")).toBeInTheDocument();
+    expect(api.listConnectorWrites).toHaveBeenCalledWith("g1", { limit: 50 });
+  });
+
+  it("revoking keeps 'Ver o que este app alterou' reachable and the writes still load for the revoked id", async () => {
+    reply([grant()]);
+    api.revokeConnectorGrant.mockResolvedValue(undefined);
+    api.listConnectorWrites.mockResolvedValue({ items: [{ call_id: 7, tool: "create_goal", summary: "Criou meta Viagem", organization_id: "o1", created_at: "2026-12-06T13:00:00", undone_at: null, undoable: true }], next_cursor: null });
+    await mount();
+    fireEvent.click(screen.getByRole("button", { name: "Revogar" }));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Revogar acesso" })); });
+    await waitFor(() => expect(screen.queryByTestId("grant-g1")).toBeNull());
+    const removed = screen.getByTestId("removed-connections");
+    fireEvent.click(within(removed).getByRole("button", { name: "Ver o que este app alterou" }));
+    expect(await within(removed).findByText("Criou meta Viagem")).toBeInTheDocument();
+    expect(api.listConnectorWrites).toHaveBeenCalledWith("g1", { limit: 50 });
+    expect(within(removed).getByRole("button", { name: "Desfazer tudo desta conexão" })).toBeInTheDocument();
+  });
+
+  it("phone: the detail sheet carries the switch and the writes list", async () => {
+    reply([grant({ scopes: ["fincla.read", "fincla.write"], write_enabled: true, can_enable_write: true })]);
+    await mount({ isMobile: true });
+    fireEvent.click(screen.getByTestId("grant-g1"));
+    const sheet = screen.getByRole("dialog", { name: "Claude" });
+    expect(within(sheet).getByRole("switch")).toBeInTheDocument();
+    expect(await within(sheet).findByText("Escritas recentes")).toBeInTheDocument();
   });
 });
 
