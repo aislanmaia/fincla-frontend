@@ -3331,3 +3331,103 @@ export type OAuthConsentErrorCode =
   | 'consent_request_already_decided'
   | 'consent_no_eligible_organization'
   | 'consent_scope_not_allowed';
+
+// ---------------------------------------------------------------------------
+// Conector MCP (apps de IA): /v1/connector/*
+// ---------------------------------------------------------------------------
+
+export type ConnectorGrantKind = 'oauth' | 'personal_key';
+export type ConnectorGrantStatus = 'active' | 'paused' | 'revoked';
+
+export interface ConnectorGrantOrganization {
+  id: string;
+  name: string;
+}
+
+export interface ConnectorGrant {
+  id: string;
+  kind: ConnectorGrantKind;
+  app_name: string;
+  client_id: string | null;
+  key_prefix: string | null;
+  organizations: ConnectorGrantOrganization[];
+  /** A conexão cobre a carteira de clientes do consultor (só leitura). */
+  portfolio_scope?: boolean;
+  scopes: string[];
+  status: ConnectorGrantStatus;
+  /** UTC sem fuso (ex.: "2026-12-04T18:00:00"). */
+  created_at: string;
+  consented_at: string | null;
+  last_used_at: string | null;
+  paused_at: string | null;
+  /** S4: a conexão pode escrever agora (`fincla.write` em `scopes`). */
+  write_enabled: boolean;
+  /** S4: o usuário consentiu com escrita, então `write_enabled` pode voltar a true. */
+  can_enable_write: boolean;
+  /** Só em `?status=revoked`: quando foi revogada. */
+  revoked_at?: string | null;
+  /** Só em `?status=revoked`: quantas escritas ainda dá para desfazer. */
+  undoable_writes?: number;
+}
+
+export interface ListConnectorGrantsResponse {
+  items: ConnectorGrant[];
+  personal_keys_allowed: boolean;
+}
+
+export interface CreatePersonalKeyRequest {
+  label: string;
+  organization_ids: string[];
+  scopes?: string[];
+}
+
+/** `key` só vem nesta resposta: o backend guarda apenas o hash. */
+export interface CreatePersonalKeyResponse {
+  grant_id: string;
+  label: string;
+  key: string;
+  key_prefix: string;
+  scopes: string[];
+  organization_ids: string[];
+  created_at: string;
+}
+
+export type ConnectorWriteTool = 'create_transaction' | 'update_transaction' | 'upsert_budget' | 'create_goal';
+
+export interface ConnectorWrite {
+  call_id: number;
+  tool: ConnectorWriteTool;
+  summary: string;
+  organization_id: string;
+  created_at: string;
+  undone_at: string | null;
+  undoable: boolean;
+}
+
+export interface ListConnectorWritesResponse {
+  items: ConnectorWrite[];
+  next_cursor: string | null;
+}
+
+export interface UndoConnectorWriteResponse {
+  call_id: number;
+  tool: ConnectorWriteTool;
+  undone: boolean;
+  already_undone: boolean;
+  summary: string;
+}
+
+export interface UndoAllConnectorWritesRequest {
+  since?: string;
+  before_call_id?: number;
+}
+
+export interface UndoAllConnectorWritesResponse {
+  undone: number;
+  conflicts: number;
+  not_undoable: number;
+  failed: number;
+  remaining: number;
+  has_more: boolean;
+  next_before_call_id: number | null;
+}

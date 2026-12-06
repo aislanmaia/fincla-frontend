@@ -1,0 +1,156 @@
+import { useState } from "react";
+
+import { handleApiError } from "../../../api/client";
+import { createPersonalKey } from "../../../api/connector";
+import { CONTROL_H, RADIUS, SPACE, T } from "../../tokens.js";
+import { TYPE } from "../../typography.js";
+import { claudeCodeCommand, claudeDeepLink, formatLastUse, grantOrgs, permissionLabel } from "./catalog.js";
+import { CopyRow, Steps, primaryLinkStyle, strong } from "./parts.jsx";
+
+const hintStyle = { ...TYPE.support, color: T.inkLight, margin: 0 };
+
+const verbs = (isMobile) => ({ tap: isMobile ? "Toque" : "Clique", tapLc: isMobile ? "toque" : "clique" });
+
+function ConnectedBox({ grants, onSeeList, isMobile }) {
+  if (!grants?.length) return null;
+  // Computador: caixa cinza ao lado dos passos (prancha YG). Celular: faixa verde no topo da folha.
+  const style = isMobile
+    ? { background: T.greenLight, color: T.greenDeep }
+    : { background: T.surfaceHov, color: T.inkMid, flex: "1 1 260px", alignSelf: "flex-start" };
+  return (
+    <div style={{ borderRadius: RADIUS.chip, padding: `${SPACE[12]}px ${SPACE[14]}px`, display: "flex", flexDirection: "column", gap: SPACE[4], ...TYPE.support, ...style }}>
+      <strong>Já conectado</strong>
+      {grants.map((g) => (
+        <span key={g.id}>{grantOrgs(g)} · {permissionLabel(g.scopes)} · último uso: {formatLastUse(g.last_used_at)}</span>
+      ))}
+      {onSeeList && <button type="button" onClick={onSeeList} style={{ ...TYPE.link, alignSelf: "flex-start", background: "none", border: "none", padding: 0, color: T.blue, cursor: "pointer" }}>Ver na lista de conexões</button>}
+    </div>
+  );
+}
+
+function ClaudeGuide({ mcpUrl, isMobile }) {
+  const { tap, tapLc } = verbs(isMobile);
+  return (
+    <>
+      <Steps label="Passo a passo" items={[
+        <div key="1" style={{ display: "flex", alignItems: "center", gap: SPACE[12], flexWrap: "wrap" }}>
+          <a href={claudeDeepLink(mcpUrl)} target="_blank" rel="noopener noreferrer" style={{ ...primaryLinkStyle(isMobile), ...(isMobile ? { width: "100%" } : null) }}>Adicionar no Claude ↗</a>
+          {!isMobile && <span style={hintStyle}>abre o Claude com o Fincla preenchido</span>}
+        </div>,
+        <>Confira {strong("Nome: Fincla")} e o endereço, e {tapLc} em {strong("Adicionar")}.</>,
+        <>{tap} em {strong("Conectar")}, escolha as organizações no Fincla e permita.</>,
+      ]} />
+      {isMobile && <CopyRow value={mcpUrl} ariaLabel="Copiar endereço" isMobile />}
+      <p style={{ ...hintStyle, margin: 0 }}>O botão não abriu? No Claude, vá em {strong("Configurações → Conectores → Adicionar conector personalizado")}, cole o endereço, {tapLc} em {strong("Conectar")} e permita no Fincla.</p>
+    </>
+  );
+}
+
+function ClaudeCodeGuide({ mcpUrl, isMobile }) {
+  const { tapLc } = verbs(isMobile);
+  const cmd = claudeCodeCommand(mcpUrl);
+  return (
+    <>
+      <Steps label="Passo a passo" items={[
+        <>Copie o comando e rode no terminal.<div style={{ marginTop: SPACE[8] }}><CopyRow value={cmd} ariaLabel="Copiar comando" isMobile={isMobile} wrap /></div></>,
+        <>No Claude Code, digite {strong("/mcp")}, escolha {strong("fincla")} e entre.</>,
+        <>No Fincla, escolha as organizações e {tapLc} em {strong("Permitir")}.</>,
+      ]} />
+      {isMobile && <CopyRow value={mcpUrl} ariaLabel="Copiar endereço" isMobile />}
+    </>
+  );
+}
+
+function OtherGuide({ mcpUrl, isMobile }) {
+  return (
+    <>
+      <p style={{ ...TYPE.rowText, color: T.ink, margin: 0 }}>Use este endereço para adicionar o Fincla como conector no seu app. O app precisa suportar conectores MCP com login.</p>
+      <CopyRow value={mcpUrl} ariaLabel="Copiar endereço" isMobile={isMobile} />
+      <Steps label="Passo a passo" items={[
+        <>Procure em seu app a opção de adicionar um {strong("conector")} (ou servidor MCP) por endereço.</>,
+        <>Cole o endereço acima e conecte.</>,
+        <>Entre no Fincla, escolha as organizações e permita.</>,
+      ]} />
+    </>
+  );
+}
+
+function SoonGuide({ app }) {
+  return <p style={{ ...TYPE.rowText, color: T.ink, margin: 0 }}>O {app.name} ainda não está disponível. Avisamos quando chegar.</p>;
+}
+
+/**
+ * Chave pessoal (teste interno). A chave fica só neste estado local e some quando o guia fecha
+ * (o componente é desmontado): nada dela vai para a lista, o hook ou o armazenamento.
+ */
+function PersonalKeyGuide({ organizationId, isMobile, onCreated }) {
+  const [label, setLabel] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [issued, setIssued] = useState(null);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!label.trim() || !organizationId || busy) return;
+    setBusy(true);
+    setError("");
+    try {
+      const res = await createPersonalKey({ label: label.trim(), organization_ids: [organizationId], scopes: ["fincla.read"] });
+      setIssued({ key: res.key, label: res.label });
+      onCreated?.();
+    } catch (err) {
+      setError(handleApiError(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  if (issued) {
+    return (
+      <>
+        <div role="alert" style={{ background: T.amberLight, border: `1px solid ${T.amberBorder}`, borderRadius: RADIUS.chip, padding: `${SPACE[12]}px ${SPACE[14]}px`, ...TYPE.support, color: T.amberInk }}>
+          <strong>Copie agora.</strong> Esta chave aparece só desta vez: o Fincla guarda apenas uma impressão dela e não consegue mostrá-la de novo. Quem tiver a chave lê seus dados.
+        </div>
+        <div style={{ ...TYPE.rowName, color: T.ink }}>{issued.label}</div>
+        <CopyRow value={issued.key} ariaLabel="Copiar chave" isMobile={isMobile} wrap />
+        <button type="button" onClick={() => { setIssued(null); setLabel(""); }} style={{ ...TYPE.button, alignSelf: "flex-start", height: isMobile ? CONTROL_H.lg : CONTROL_H.md, padding: `0 ${SPACE[16]}px`, borderRadius: RADIUS.controlSm, border: `1.5px solid ${T.border}`, background: T.surface, color: T.inkMid, cursor: "pointer" }}>Já copiei, esconder a chave</button>
+      </>
+    );
+  }
+  return (
+    <form onSubmit={submit} style={{ display: "flex", flexDirection: "column", gap: SPACE[12] }}>
+      <p style={{ ...TYPE.rowText, color: T.ink, margin: 0 }}>Só para teste interno. A chave dá a um app acesso de leitura à organização ativa, sem passar pelo login.</p>
+      <label style={{ display: "flex", flexDirection: "column", gap: SPACE[4], ...TYPE.rowName, color: T.ink }}>
+        Nome da chave
+        <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={120} placeholder="Ex.: Grok Bot"
+          style={{ ...(isMobile ? TYPE.inputMobile : TYPE.input), height: isMobile ? CONTROL_H.xl : CONTROL_H.md, padding: `0 ${SPACE[12]}px`, borderRadius: RADIUS.control, border: `1px solid ${T.border}`, color: T.ink, background: T.surface, boxSizing: "border-box", width: "100%" }} />
+      </label>
+      {!organizationId && <p style={{ ...hintStyle, color: T.red }}>Escolha uma organização para gerar a chave.</p>}
+      {error && <p role="alert" style={{ ...hintStyle, color: T.red }}>{error}</p>}
+      <button type="submit" disabled={!label.trim() || !organizationId || busy}
+        style={{ ...TYPE.button, alignSelf: "flex-start", height: isMobile ? CONTROL_H.lg : CONTROL_H.md, padding: `0 ${SPACE[16]}px`, borderRadius: RADIUS.controlSm, border: "none", background: !label.trim() || !organizationId || busy ? T.inkFaint : T.ink, color: T.surface, cursor: busy ? "default" : "pointer" }}>
+        {busy ? "Gerando…" : "Gerar chave"}
+      </button>
+    </form>
+  );
+}
+
+export const guideTitle = (app) => (app.mode === "key" ? "Chave pessoal" : `Como conectar ${app.id === "other" ? "outro app" : `o ${app.name}`}`);
+
+/** Corpo do guia do app (sem moldura: a moldura é do computador ou da folha). No computador, passos à esquerda e "Já conectado" à direita. */
+export function AppGuideBody({ tile, mcpUrl, isMobile, organizationId, onKeyCreated, onSeeList }) {
+  const { app } = tile;
+  const box = app.id !== "other" && app.mode === "guide" ? <ConnectedBox grants={tile.grants} onSeeList={onSeeList} isMobile={isMobile} /> : null;
+  const main = (
+    <div style={{ display: "flex", flexDirection: "column", gap: SPACE[14], minWidth: 0, flex: "999 1 420px" }}>
+      {isMobile && box}
+      {app.id === "claude" && <ClaudeGuide mcpUrl={mcpUrl} isMobile={isMobile} />}
+      {app.id === "claude-code" && <ClaudeCodeGuide mcpUrl={mcpUrl} isMobile={isMobile} />}
+      {app.id === "other" && <OtherGuide mcpUrl={mcpUrl} isMobile={isMobile} />}
+      {app.mode === "soon" && <SoonGuide app={app} />}
+      {app.mode === "key" && <PersonalKeyGuide organizationId={organizationId} isMobile={isMobile} onCreated={onKeyCreated} />}
+    </div>
+  );
+  if (isMobile) return main;
+  return <div style={{ display: "flex", gap: SPACE[28], flexWrap: "wrap", minWidth: 0 }}>{main}{box}</div>;
+}
