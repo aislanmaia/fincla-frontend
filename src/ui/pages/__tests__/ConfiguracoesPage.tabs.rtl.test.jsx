@@ -19,9 +19,10 @@ const open = (path, props = {}) => {
 };
 const tabs = () => screen.getAllByRole("tab").map((t) => t.textContent);
 const headings = () => screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-// Section names in DOM order: the outer h2, or aria-label when the card already brings its own header.
+// Section names in DOM order. Every card opens with its own header, so the section is named by aria-label
+// (an outer h2 would show each title twice).
 const sectionTitles = () => [...document.querySelectorAll("section[id^='profile-section-']")]
-  .map((s) => s.getAttribute("aria-label") ?? s.querySelector(":scope > h2")?.textContent);
+  .map((s) => s.getAttribute("aria-label"));
 
 beforeEach(() => { Element.prototype.scrollIntoView = vi.fn(); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
@@ -51,7 +52,7 @@ describe("ConfiguracoesPage: four tabs", () => {
     integ.unmount();
     open("/profile/billing");
     expect(sectionTitles()).toEqual(["Assinatura"]);
-    expect(headings()).toContain("Assinatura");
+    expect(document.querySelectorAll("section[id^='profile-section-'] > h2")).toHaveLength(0);
   });
 
   it("sections keep their existing content (smoke)", () => {
