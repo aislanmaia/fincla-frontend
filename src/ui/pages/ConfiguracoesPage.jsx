@@ -60,6 +60,10 @@ function formatOrgTipoLabelForSettings(t) {
   return String(t);
 }
 
+// Seções cujo cartão já abre com o próprio cabeçalho (ícone + título + subtítulo):
+// repetir o título por fora mostraria "Segurança" duas vezes.
+const SECTIONS_WITH_OWN_HEADER = new Set(["perfil", "seguranca", "organizacao"]);
+
 function SectionCard({ children, style = {} }) {
   return (
     <div style={{ background:T.surface, border:`1px solid ${T.border}`, borderRadius:16, overflow:"hidden", width:"100%", ...style }}>
@@ -797,9 +801,13 @@ export function ConfiguracoesPage({
       <div role="tabpanel" id={profilePanelDomId(activeTab)} aria-labelledby={isMobile ? undefined : profileTabDomId(activeTab)} aria-label={isMobile ? activeDef.label : undefined}
         style={{ display:"flex", flexDirection:"column", gap:SPACE[24], maxWidth:860, minWidth:0 }}>
         {activeDef.sections.map((section) => (
-          <section key={section} id={profileSectionAnchorId(section)} aria-labelledby={`${profileSectionAnchorId(section)}-title`}
+          <section key={section} id={profileSectionAnchorId(section)}
+            aria-labelledby={SECTIONS_WITH_OWN_HEADER.has(section) ? undefined : `${profileSectionAnchorId(section)}-title`}
+            aria-label={SECTIONS_WITH_OWN_HEADER.has(section) ? PROFILE_SECTION_LABELS[section] : undefined}
             style={{ display:"flex", flexDirection:"column", gap:SPACE[12], scrollMarginTop:SPACE[28] * 2 }}>
-            <h2 id={`${profileSectionAnchorId(section)}-title`} style={{ ...TYPE.cardTitle, color:T.ink, margin:0 }}>{PROFILE_SECTION_LABELS[section]}</h2>
+            {!SECTIONS_WITH_OWN_HEADER.has(section) && (
+              <h2 id={`${profileSectionAnchorId(section)}-title`} style={{ ...TYPE.cardTitle, color:T.ink, margin:0 }}>{PROFILE_SECTION_LABELS[section]}</h2>
+            )}
             {(RENDERERS[section] || (() => null))()}
           </section>
         ))}

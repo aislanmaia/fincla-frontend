@@ -19,8 +19,9 @@ const open = (path, props = {}) => {
 };
 const tabs = () => screen.getAllByRole("tab").map((t) => t.textContent);
 const headings = () => screen.getAllByRole("heading", { level: 2 }).map((h) => h.textContent);
-// Section h2s in DOM order, only the ones wrapped in a section anchor (`#profile-section-*`).
-const sectionTitles = () => [...document.querySelectorAll("section[id^='profile-section-'] > h2")].map((h) => h.textContent);
+// Section names in DOM order: the outer h2, or aria-label when the card already brings its own header.
+const sectionTitles = () => [...document.querySelectorAll("section[id^='profile-section-']")]
+  .map((s) => s.getAttribute("aria-label") ?? s.querySelector(":scope > h2")?.textContent);
 
 beforeEach(() => { Element.prototype.scrollIntoView = vi.fn(); });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
@@ -38,9 +39,12 @@ describe("ConfiguracoesPage: four tabs", () => {
   it("each tab stacks its sections, each under an h2, in order", () => {
     const { unmount } = open("/profile/account");
     expect(sectionTitles()).toEqual(["Meu Perfil", "Segurança"]);
+    // No section title shown twice (outer h2 + the card's own header).
+    expect(headings().filter((h) => h === "Segurança")).toHaveLength(1);
     unmount();
     const org = open("/profile/organization");
     expect(sectionTitles()).toEqual(["Organização", "Membros"]);
+    expect(headings().filter((h) => h === "Organização")).toHaveLength(1);
     org.unmount();
     const integ = open("/profile/integrations");
     expect(sectionTitles()).toEqual(["Assistente WhatsApp"]);
