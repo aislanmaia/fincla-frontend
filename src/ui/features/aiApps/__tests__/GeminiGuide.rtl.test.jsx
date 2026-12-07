@@ -98,6 +98,11 @@ describe("Gemini guide", () => {
     expect(screen.getByText(/Inteligência Personalizada → Instruções para o Gemini, (toque|clique) em \+ Adicionar/)).toBeInTheDocument();
   });
 
+  it("tells how to recover when Gemini says it has no access", async () => {
+    await open();
+    expect(screen.getByText(/O Gemini diz que não tem acesso ao Fincla\? Desconectar e conectar de novo não basta/)).toBeInTheDocument();
+  });
+
   it("copies the server address", async () => {
     await open();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Copiar endereço" })); });
