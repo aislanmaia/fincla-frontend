@@ -76,15 +76,22 @@ describe("Gemini guide", () => {
     expect(within(guide).getByText("Abra os conectores do Gemini")).toBeInTheDocument();
     expect(within(guide).getByText(/em \+ Personalizado, cole o endereço e .* em Avançar/)).toBeInTheDocument();
     expect(within(guide).getByText(/Deixe em branco o ID do cliente e a chave/)).toBeInTheDocument();
-    expect(within(guide).getByText("Comece cada pergunta com @Fincla")).toBeInTheDocument();
-    expect(within(guide).getByText(/Sem o @, o Gemini não abre o Fincla/)).toBeInTheDocument();
-    expect(within(guide).queryByRole("button", { name: "Copiar instrução" })).not.toBeInTheDocument();
+    expect(within(guide).getByText("Chame o Fincla uma vez por conversa com @Fincla")).toBeInTheDocument();
+    expect(within(guide).getByText(/o Fincla continua ativo até o fim da conversa/)).toBeInTheDocument();
     expect(within(guide).getByText(/política de privacidade do Gemini/)).toBeInTheDocument();
   });
 
   it("warns that custom apps are still rolling out outside the US", async () => {
     await open();
     expect(screen.getByText(/O Google ainda está liberando os apps personalizados aos poucos fora dos EUA/)).toBeInTheDocument();
+  });
+
+  it("copies the saved instruction and links to Gemini's instructions page", async () => {
+    await open();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Copiar instrução" })); });
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/^Minhas finanças pessoais .* use o conector Fincla primeiro, .* Só procure no Gmail se eu pedir\.$/));
+    expect(screen.getByRole("link", { name: /Abrir as instruções do Gemini/ })).toHaveAttribute("href", "https://gemini.google.com/personalization-settings");
+    expect(screen.getByText(/ele oferece ativar o Fincla em vez de procurar no Gmail/)).toBeInTheDocument();
   });
 
   it("tells how to recover when Gemini says it has no access", async () => {
