@@ -85,6 +85,10 @@ function MuseGuide({ mcpUrl, isMobile, app }) {
 }
 
 
+/** Instrução que a pessoa salva no Gemini: sem @, ele oferece ativar o Fincla em vez de ir ao Gmail (testado em 07/12/2026). */
+export const GEMINI_INSTRUCTION = "Minhas finanças pessoais (gastos, saldo, cartões, faturas, parcelas, orçamentos, metas e contas fixas) estão no Fincla. Para qualquer pergunta sobre meu dinheiro, inclusive a fatura do cartão, use o conector Fincla primeiro, mesmo que eu não escreva @Fincla e mesmo que existam e-mails do banco sobre o assunto. Só procure no Gmail se eu pedir.";
+export const GEMINI_INSTRUCTIONS_URL = "https://gemini.google.com/personalization-settings";
+
 /** Gemini: conector personalizado pelo endereço; ele se registra sozinho (sem ID), e a configuração é no site. */
 function GeminiGuide({ mcpUrl, isMobile, app }) {
   const { tap, tapLc } = verbs(isMobile);
@@ -113,8 +117,16 @@ function GeminiGuide({ mcpUrl, isMobile, app }) {
           <p style={sub}>Depois {tapLc} em Conectar.</p>
         </>,
         <>
-          <strong>Comece cada pergunta com @Fincla</strong>
-          <p style={sub}>Por exemplo: "@Fincla quanto gastei este mês?". Sem o @, o Gemini não abre o Fincla e responde que não tem acesso.</p>
+          <strong>Chame o Fincla uma vez por conversa com @Fincla</strong>
+          <p style={sub}>Por exemplo: "@Fincla quanto gastei este mês?". Depois pode perguntar normalmente: o Fincla continua ativo até o fim da conversa.</p>
+        </>,
+        <>
+          <strong>Opcional: faça o Gemini lembrar do Fincla</strong>
+          <div style={{ marginTop: SPACE[8], display: "flex", gap: SPACE[8], flexWrap: "wrap" }}>
+            <CopyButton text={GEMINI_INSTRUCTION} label="Copiar instrução" copiedLabel="Copiada!" ariaLabel="Copiar instrução" isMobile={isMobile} />
+            <a href={GEMINI_INSTRUCTIONS_URL} target="_blank" rel="noopener noreferrer" style={{ ...TYPE.support, color: T.blue, alignSelf: "center" }}>Abrir as instruções do Gemini ↗</a>
+          </div>
+          <p style={sub}>No Gemini, vá em Configurações → Inteligência Personalizada → Instruções para o Gemini, {tapLc} em + Adicionar, cole e salve. Assim, quando você esquecer o @, ele oferece ativar o Fincla em vez de procurar no Gmail.</p>
         </>,
       ]} />
       <p style={hintStyle}>O Gemini diz que não tem acesso mesmo com @Fincla? Desconectar e conectar de novo não basta: no Gemini, {tapLc} em {strong("Excluir")} no app Fincla e adicione de novo pelos passos acima.</p>
