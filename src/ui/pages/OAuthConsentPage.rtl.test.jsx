@@ -142,12 +142,30 @@ describe("OAuthConsentPage", () => {
   describe("write permission", () => {
     const WITH_WRITE = { ...CONSENT, scopes: ["fincla.read", "fincla.write", "offline_access"] };
 
-    it("shows the write card as unavailable when the app asked only to read", async () => {
+    it("offers the write switch, OFF, when the app asked only to read (write_available true)", async () => {
+      vi.mocked(getOAuthConsent).mockResolvedValue({ ...CONSENT, write_available: true });
+      render(<OAuthConsentPage req="req-1" session={session} />);
+      await screen.findByRole("heading", { name: /Permitir que o Claude/ });
+      expect(screen.getByRole("switch", { name: "Criar e editar lançamentos" })).not.toBeChecked();
+      expect(screen.queryByText(/este app pediu só leitura/)).toBeNull();
+    });
+
+    it("sends allow_write true for a read-only request when the switch is on", async () => {
+      vi.mocked(getOAuthConsent).mockResolvedValue({ ...CONSENT, write_available: true });
+      render(<OAuthConsentPage req="req-1" session={session} />);
+      fireEvent.click(await screen.findByRole("switch", { name: "Criar e editar lançamentos" }));
+      fireEvent.click(screen.getByLabelText("Incluir Casa da família"));
+      fireEvent.click(screen.getByLabelText(/Li e concordo/));
+      fireEvent.click(screen.getByRole("button", { name: /Permitir e voltar/ }));
+      await waitFor(() => expect(decideOAuthConsent).toHaveBeenCalled());
+      expect(vi.mocked(decideOAuthConsent).mock.calls[0][0].allow_write).toBe(true);
+    });
+
+    it("falls back to the asked scopes on an old backend (no write_available)", async () => {
       render(<OAuthConsentPage req="req-1" session={session} />);
       await screen.findByRole("heading", { name: /Permitir que o Claude/ });
       expect(screen.getByText(/este app pediu só leitura/)).toBeInTheDocument();
       expect(screen.queryByRole("switch", { name: "Criar e editar lançamentos" })).toBeNull();
-      expect(screen.queryByText(/chega em breve/)).toBeNull();
     });
 
     it("offers write OFF by default and sends allow_write false", async () => {

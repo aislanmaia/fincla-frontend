@@ -406,7 +406,8 @@ export function OAuthConsentPage({ req, session }) {
   }
 
   const orgs = consent.organizations;
-  const wantsWrite = consent.scopes.includes("fincla.write");
+  // The backend always offers write (opt-in) even when the app asked only to read; old backends: fall back to the asked scopes.
+  const wantsWrite = consent.write_available ?? consent.scopes.includes("fincla.write");
   const canPortfolio = consent.can_choose_portfolio === true;
   const hasScope = selected.length > 0 || (canPortfolio && portfolio);
   const canAllow = hasScope && termsOk && !submitting;
