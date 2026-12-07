@@ -3298,6 +3298,7 @@ export interface OAuthConsent {
   client_name: string;
   /** Host para onde o navegador volta depois da decisão (ex.: `claude.ai`). Sempre mostrar. */
   return_domain: string;
+  /** O que o app pediu (não muda). A escrita é oferecida mesmo sem `fincla.write` aqui; ver `write_available`. */
   scopes: string[];
   expires_at: string;
   organizations: OAuthConsentOrganization[];
@@ -3305,6 +3306,8 @@ export interface OAuthConsent {
   /** Quantos clientes a carteira cobriria hoje (0 quando `can_choose_portfolio` é false). */
   portfolio_clients_count?: number;
   terms_version: string;
+  /** A tela sempre oferece "criar e editar" (desmarcado por padrão). Ausente em backend antigo: usar `scopes`. */
+  write_available?: boolean;
 }
 
 export type OAuthConsentDecision = 'allow' | 'deny';
@@ -3314,7 +3317,7 @@ export interface OAuthConsentDecisionRequest {
   decision: OAuthConsentDecision;
   organization_ids?: string[];
   accepted_terms_version?: string | null;
-  /** Escolha do usuário de deixar o app escrever; só vale se o pedido tem `fincla.write`. */
+  /** Escolha do usuário de deixar o app escrever; vale mesmo se o app pediu só leitura. */
   allow_write?: boolean;
   /** Consultor expõe a carteira de clientes ao app (só leitura). */
   portfolio_scope?: boolean;
