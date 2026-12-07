@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 const api = vi.hoisted(() => ({
   listConnectorGrants: vi.fn(),
   listRevokedConnectorGrants: vi.fn(),
+  listConnectorApps: vi.fn(),
   setConnectorGrantPaused: vi.fn(),
   revokeConnectorGrant: vi.fn(),
   createPersonalKey: vi.fn(),
@@ -37,6 +38,7 @@ beforeEach(() => {
   Object.values(api).forEach((f) => f.mockReset());
   api.listConnectorWrites.mockResolvedValue({ items: [], next_cursor: null });
   api.listRevokedConnectorGrants.mockResolvedValue({ items: [], personal_keys_allowed: false });
+  api.listConnectorApps.mockResolvedValue({ items: [] });
   writeText = vi.fn().mockResolvedValue(undefined);
   Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
 });
@@ -92,6 +94,8 @@ describe("guides (desktop)", () => {
     expect(within(guide).getByText(/O botão não abriu\?/)).toBeInTheDocument();
     expect(within(guide).getByText(/Adicionar conector personalizado/)).toBeInTheDocument();
     expect(within(guide).getAllByText(/clique em/).length).toBeGreaterThan(0);
+    expect(within(guide).getByText("Confirmar e adicionar")).toBeInTheDocument();
+    expect(within(guide).getAllByText("Vincular").length).toBeGreaterThan(0);
     expect(within(guide).queryByText(/toque em/)).toBeNull();
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Copiar endereço do conector" })); });
     expect(writeText).toHaveBeenCalledWith(MCP);

@@ -5,7 +5,7 @@ import { createPersonalKey } from "../../../api/connector";
 import { CONTROL_H, RADIUS, SPACE, T } from "../../tokens.js";
 import { TYPE } from "../../typography.js";
 import { claudeCodeCommand, claudeDeepLink, formatLastUse, grantOrgs, permissionLabel } from "./catalog.js";
-import { CopyRow, Steps, primaryLinkStyle, strong } from "./parts.jsx";
+import { CopyButton, CopyRow, MONO, Steps, primaryLinkStyle, strong } from "./parts.jsx";
 
 const hintStyle = { ...TYPE.support, color: T.inkLight, margin: 0 };
 
@@ -37,11 +37,49 @@ function ClaudeGuide({ mcpUrl, isMobile }) {
           <a href={claudeDeepLink(mcpUrl)} target="_blank" rel="noopener noreferrer" style={{ ...primaryLinkStyle(isMobile), ...(isMobile ? { width: "100%" } : null) }}>Adicionar no Claude ↗</a>
           {!isMobile && <span style={hintStyle}>abre o Claude com o Fincla preenchido</span>}
         </div>,
-        <>Confira {strong("Nome: Fincla")} e o endereço, e {tapLc} em {strong("Adicionar")}.</>,
-        <>{tap} em {strong("Conectar")}, escolha as organizações no Fincla e permita.</>,
+        <>Confira {strong("Nome: Fincla")} e o endereço, e {tapLc} em {strong("Confirmar e adicionar")}.</>,
+        <>{tap} em {strong("Vincular")}, escolha as organizações no Fincla e permita.</>,
       ]} />
       {isMobile && <CopyRow value={mcpUrl} ariaLabel="Copiar endereço" isMobile />}
-      <p style={{ ...hintStyle, margin: 0 }}>O botão não abriu? No Claude, vá em {strong("Configurações → Conectores → Adicionar conector personalizado")}, cole o endereço, {tapLc} em {strong("Conectar")} e permita no Fincla.</p>
+      <p style={{ ...hintStyle, margin: 0 }}>O botão não abriu? No Claude, vá em {strong("Configurações → Conectores → Adicionar conector personalizado")}, cole o endereço, {tapLc} em {strong("Vincular")} e permita no Fincla.</p>
+    </>
+  );
+}
+
+/** Mensagem que a pessoa cola no chat do Muse (texto fixo combinado com o produto). */
+export const museMessage = (mcpUrl) => `Quero conectar o Fincla, o app onde eu registro e organizo meus gastos (ele não se conecta a bancos). Use o servidor MCP oficial: ${mcpUrl}, com login OAuth 2.0 e PKCE. Quando pedir o ID do cliente, vou colar o do Fincla. Pode criar o conector?`;
+
+const sub = { ...TYPE.support, color: T.inkLight, margin: `${SPACE[4]}px 0 0` };
+
+function MuseGuide({ mcpUrl, isMobile, app }) {
+  const { tap } = verbs(isMobile);
+  const msg = museMessage(mcpUrl);
+  return (
+    <>
+      <p style={{ ...TYPE.rowText, color: T.ink, margin: 0 }}>O Muse é o assistente de IA da Meta. Conectado ao Fincla, ele lê seus registros para responder perguntas e pode te mandar resumos, inclusive no WhatsApp.</p>
+      <Steps label="Passo a passo" items={[
+        <>
+          <strong>Copie a mensagem de conexão</strong>
+          <div style={{ marginTop: SPACE[8] }}><CopyButton text={msg} label="Copiar mensagem" copiedLabel="Copiada!" ariaLabel="Copiar mensagem" isMobile={isMobile} /></div>
+        </>,
+        <>
+          <strong>Abra o Muse e cole no chat</strong>
+          <div style={{ marginTop: SPACE[8] }}>
+            <a href={app.open_url} target="_blank" rel="noopener noreferrer" style={{ ...primaryLinkStyle(isMobile), ...(isMobile ? { width: "100%" } : null) }}>Abrir o Muse ↗</a>
+          </div>
+          <p style={sub}>Ele prepara a conexão e mostra um botão Conectar.</p>
+        </>,
+        <>
+          <strong>{tap} em Conectar e cole o ID do cliente</strong>
+          <div style={{ marginTop: SPACE[8] }}><CopyRow value={app.client_id} ariaLabel="Copiar ID" label="Copiar ID" copiedLabel="Copiado!" isMobile={isMobile} wrap /></div>
+          <p style={sub}>Cole na janela segura do Muse, no campo ID do cliente. Não é senha; é o código do Fincla.</p>
+        </>,
+        <>
+          <strong>Entre no Fincla e {verbs(isMobile).tapLc} em Permitir</strong>
+          <p style={sub}>Pronto. Pergunte ao Muse: Quanto gastei este mês?</p>
+        </>,
+      ]} />
+      <p style={{ ...TYPE.support, color: T.inkMid, margin: 0, background: T.surfaceHov, border: `1px solid ${T.border}`, borderRadius: RADIUS.chip, padding: `${SPACE[12]}px ${SPACE[14]}px` }}>A Meta pode usar o que o Muse lê para melhorar a IA dela. Conecte só se estiver de acordo. Você pode desconectar quando quiser aqui em Integrações.</p>
     </>
   );
 }
@@ -138,7 +176,7 @@ function PersonalKeyGuide({ organizationId, isMobile, onCreated }) {
 export const guideTitle = (app) => (app.mode === "key" ? "Chave pessoal" : `Como conectar ${app.id === "other" ? "outro app" : `o ${app.name}`}`);
 
 /** Corpo do guia do app (sem moldura: a moldura é do computador ou da folha). No computador, passos à esquerda e "Já conectado" à direita. */
-export function AppGuideBody({ tile, mcpUrl, isMobile, organizationId, onKeyCreated, onSeeList }) {
+export function AppGuideBody({ tile, remoteApp, mcpUrl, isMobile, organizationId, onKeyCreated, onSeeList }) {
   const { app } = tile;
   const box = app.id !== "other" && app.mode === "guide" ? <ConnectedBox grants={tile.grants} onSeeList={onSeeList} isMobile={isMobile} /> : null;
   const main = (
@@ -146,6 +184,7 @@ export function AppGuideBody({ tile, mcpUrl, isMobile, organizationId, onKeyCrea
       {isMobile && box}
       {app.id === "claude" && <ClaudeGuide mcpUrl={mcpUrl} isMobile={isMobile} />}
       {app.id === "claude-code" && <ClaudeCodeGuide mcpUrl={mcpUrl} isMobile={isMobile} />}
+      {app.id === "muse" && remoteApp && <MuseGuide mcpUrl={mcpUrl} isMobile={isMobile} app={remoteApp} />}
       {app.id === "other" && <OtherGuide mcpUrl={mcpUrl} isMobile={isMobile} />}
       {app.mode === "soon" && <SoonGuide app={app} />}
       {app.mode === "key" && <PersonalKeyGuide organizationId={organizationId} isMobile={isMobile} onCreated={onKeyCreated} />}

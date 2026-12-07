@@ -2,6 +2,7 @@
 import apiClient from './client';
 import type {
   ConnectorGrant,
+  ListConnectorAppsResponse,
   ListConnectorWritesResponse,
   UndoAllConnectorWritesRequest,
   UndoAllConnectorWritesResponse,
@@ -85,5 +86,11 @@ export const undoAllConnectorWrites = async (
     `/connector/grants/${grantId}/writes/undo-all`,
     body ?? {}
   );
+  return response.data;
+};
+
+/** Apps de IA com cartão próprio (hoje o Muse): `client_id` e `open_url` vêm daqui. */
+export const listConnectorApps = async (): Promise<ListConnectorAppsResponse> => {
+  const response = await apiClient.get<ListConnectorAppsResponse>('/connector/apps');
   return response.data;
 };

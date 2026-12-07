@@ -27,6 +27,8 @@ export const claudeCodeCommand = (mcpUrl) => `claude mcp add --transport http fi
 export const AI_APPS = Object.freeze([
   { id: "claude", name: "Claude", hint: "Web, computador e celular", glyph: "C", mode: "guide", aliases: ["claude", "claude.ai"] },
   { id: "claude-code", name: "Claude Code", hint: "Pelo terminal", glyph: ">_", mono: true, mode: "guide", aliases: ["claude code"] },
+  // O Muse só aparece se `GET /v1/connector/apps` trouxer "muse" (client_id e open_url vêm de lá).
+  { id: "muse", name: "Muse", hint: "Assistente de IA da Meta", glyph: "M", mode: "guide", aliases: ["muse"], requires: "muse" },
   { id: "chatgpt", name: "ChatGPT", hint: "Em breve", glyph: "G", mode: "soon", aliases: ["chatgpt"] },
   { id: "grok", name: "Grok", hint: "Em breve", glyph: "X", mode: "soon", aliases: ["grok"] },
   { id: "other", name: "Outro app", hint: "Qualquer app que aceite conector por endereço", glyph: "+", mode: "guide", aliases: [] },
@@ -48,9 +50,10 @@ export function grantsForApp(app, grants) {
  * Apps visíveis, conectados primeiro (mantém a ordem do catálogo dentro de cada grupo).
  * `personalKeysAllowed` falso esconde a chave pessoal.
  */
-export function buildTiles(grants, personalKeysAllowed, catalog = AI_APPS, orderFirstIds = null) {
+export function buildTiles(grants, personalKeysAllowed, catalog = AI_APPS, orderFirstIds = null, remoteKeys = null) {
   const tiles = catalog
     .filter((a) => a.mode !== "key" || personalKeysAllowed)
+    .filter((a) => !a.requires || remoteKeys?.has(a.requires))
     .map((app, order) => ({ app, order, grants: grantsForApp(app, grants) }))
     .map((t) => ({ ...t, connected: t.grants.length > 0 }));
   // `orderFirstIds`: ordem "conectados primeiro" congelada (a grade não se mexe com o usuário no meio de uma ação).
