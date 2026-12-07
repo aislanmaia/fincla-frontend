@@ -84,6 +84,51 @@ function MuseGuide({ mcpUrl, isMobile, app }) {
   );
 }
 
+/** Instrução que a pessoa salva no Gemini para ele usar o Fincla sem precisar de @Fincla (texto fixo combinado com o produto). */
+export const GEMINI_INSTRUCTION = "Minhas finanças pessoais (gastos, receitas, saldo, cartões, faturas, orçamentos, metas e contas fixas) estão no Fincla. Para qualquer pergunta sobre o meu dinheiro, use o conector Fincla antes de procurar no Gmail ou em outros apps.";
+export const GEMINI_INSTRUCTIONS_URL = "https://gemini.google.com/personalization-settings";
+
+/** Gemini: conector personalizado pelo endereço; ele se registra sozinho (sem ID), e a configuração é no site. */
+function GeminiGuide({ mcpUrl, isMobile, app }) {
+  const { tap, tapLc } = verbs(isMobile);
+  return (
+    <>
+      <p style={{ ...TYPE.rowText, color: T.ink, margin: 0 }}>O Gemini é o assistente de IA do Google. Conectado ao Fincla, ele lê seus registros para responder perguntas sobre o seu dinheiro.</p>
+      <p style={{ ...TYPE.support, color: T.amberDeep, margin: 0, background: T.amberLight, border: `1px solid ${T.amberBorder}`, borderRadius: RADIUS.chip, padding: `${SPACE[12]}px ${SPACE[14]}px` }}>Pelo site do Gemini. O Google ainda está liberando os apps personalizados aos poucos fora dos EUA; no celular, o Fincla pode não aparecer.</p>
+      <Steps label="Passo a passo" items={[
+        <>
+          <strong>Copie o endereço do Fincla</strong>
+          <div style={{ marginTop: SPACE[8] }}><CopyRow value={mcpUrl} ariaLabel="Copiar endereço" isMobile={isMobile} /></div>
+        </>,
+        <>
+          <strong>Abra os conectores do Gemini</strong>
+          <div style={{ marginTop: SPACE[8] }}>
+            <a href={app.open_url} target="_blank" rel="noopener noreferrer" style={{ ...primaryLinkStyle(isMobile), ...(isMobile ? { width: "100%" } : null) }}>Abrir o Gemini ↗</a>
+          </div>
+          <p style={sub}>Faça no site do Gemini. Depois de conectado, funciona também no app do celular.</p>
+        </>,
+        <>
+          <strong>{tap} em + Personalizado, cole o endereço e {tapLc} em Avançar</strong>
+          <p style={sub}>Deixe em branco o ID do cliente e a chave. O Gemini se cadastra sozinho.</p>
+        </>,
+        <>
+          <strong>Confirme no Google, entre no Fincla e {tapLc} em Permitir</strong>
+          <p style={sub}>Depois {tapLc} em Conectar. Para o Gemini usar o Fincla, comece a pergunta com @Fincla: "@Fincla quanto gastei este mês?"</p>
+        </>,
+        <>
+          <strong>Opcional: faça o Gemini usar o Fincla sem o @</strong>
+          <div style={{ marginTop: SPACE[8], display: "flex", gap: SPACE[8], flexWrap: "wrap" }}>
+            <CopyButton text={GEMINI_INSTRUCTION} label="Copiar instrução" copiedLabel="Copiada!" ariaLabel="Copiar instrução" isMobile={isMobile} />
+            <a href={GEMINI_INSTRUCTIONS_URL} target="_blank" rel="noopener noreferrer" style={{ ...TYPE.support, color: T.blue, alignSelf: "center" }}>Abrir as instruções do Gemini ↗</a>
+          </div>
+          <p style={sub}>No Gemini, vá em Configurações → Inteligência Personalizada → Instruções para o Gemini, {tapLc} em + Adicionar, cole e salve. Sem isso, ele às vezes procura no Gmail antes.</p>
+        </>,
+      ]} />
+      <p style={{ ...TYPE.support, color: T.inkMid, margin: 0, background: T.surfaceHov, border: `1px solid ${T.border}`, borderRadius: RADIUS.chip, padding: `${SPACE[12]}px ${SPACE[14]}px` }}>O Google trata o que o Gemini lê do Fincla conforme a política de privacidade do Gemini. Conecte só se estiver de acordo. Você pode desconectar quando quiser aqui em Integrações.</p>
+    </>
+  );
+}
+
 function ClaudeCodeGuide({ mcpUrl, isMobile }) {
   const { tapLc } = verbs(isMobile);
   const cmd = claudeCodeCommand(mcpUrl);
@@ -185,6 +230,7 @@ export function AppGuideBody({ tile, remoteApp, mcpUrl, isMobile, organizationId
       {app.id === "claude" && <ClaudeGuide mcpUrl={mcpUrl} isMobile={isMobile} />}
       {app.id === "claude-code" && <ClaudeCodeGuide mcpUrl={mcpUrl} isMobile={isMobile} />}
       {app.id === "muse" && remoteApp && <MuseGuide mcpUrl={mcpUrl} isMobile={isMobile} app={remoteApp} />}
+      {app.id === "gemini" && remoteApp && <GeminiGuide mcpUrl={mcpUrl} isMobile={isMobile} app={remoteApp} />}
       {app.id === "other" && <OtherGuide mcpUrl={mcpUrl} isMobile={isMobile} />}
       {app.mode === "soon" && <SoonGuide app={app} />}
       {app.mode === "key" && <PersonalKeyGuide organizationId={organizationId} isMobile={isMobile} onCreated={onKeyCreated} />}

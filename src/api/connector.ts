@@ -89,7 +89,7 @@ export const undoAllConnectorWrites = async (
   return response.data;
 };
 
-/** Apps de IA com cartão próprio (hoje o Muse): `client_id` e `open_url` vêm daqui. */
+/** Apps de IA com cartão próprio (Muse, Gemini): `client_id` (ou null) e `open_url` vêm daqui. */
 export const listConnectorApps = async (): Promise<ListConnectorAppsResponse> => {
   const response = await apiClient.get<ListConnectorAppsResponse>('/connector/apps');
   return response.data;

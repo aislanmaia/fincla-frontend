@@ -3432,11 +3432,11 @@ export interface UndoAllConnectorWritesResponse {
   next_before_call_id: number | null;
 }
 
-/** App de IA com cadastro próprio no Fincla (ex.: Muse): `client_id` fixo e a página para abrir. */
+/** App de IA conhecido do Fincla (ex.: Muse, Gemini): `client_id` fixo quando o app pede um, e a página para abrir. */
 export interface ConnectorApp {
   key: string;
   name: string;
-  client_id: string;
+  client_id: string | null;
   open_url: string;
 }
 

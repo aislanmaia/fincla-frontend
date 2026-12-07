@@ -28,7 +28,7 @@ function Tile({ tile, selected, isMobile, onSelect }) {
       }}>
       {!isMobile && (
         <span style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", width: "100%", gap: SPACE[6] }}>
-          <span aria-hidden="true" style={{ ...TYPE.drawerSubtitle, ...(app.mono ? MONO : null), width: 36, height: 36, borderRadius: RADIUS.controlSm, background: key ? T.surface : T.grayLight, color: key ? T.purpleDark : T.inkMid, display: "flex", alignItems: "center", justifyContent: "center" }}>{app.glyph}</span>{/* tokens-ok: glifo 36x36 da prancha */}
+          <span aria-hidden="true" style={{ ...TYPE.drawerSubtitle, ...(app.mono ? MONO : null), width: 36, height: 36, borderRadius: RADIUS.controlSm, background: key ? T.surface : T.grayLight, color: key ? T.purpleDark : T.inkMid, display: "flex", alignItems: "center", justifyContent: "center" }}>{app.logo ? <img src={app.logo} alt="" width={22} height={22} style={{ display: "block", borderRadius: RADIUS.controlSm }} /> : app.glyph}</span>{/* tokens-ok: glifo 36x36 da prancha, logo 22x22 dentro */}
           {connected && <span style={{ ...TYPE.chipLabel, color: T.greenDeep, background: T.greenLight, borderRadius: RADIUS.pill, padding: `${SPACE[2]}px ${SPACE[8]}px`, height: "fit-content", marginLeft: "auto" }}>Conectado</span>}
         </span>
       )}

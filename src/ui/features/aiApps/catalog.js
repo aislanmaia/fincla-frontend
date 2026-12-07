@@ -3,6 +3,12 @@
  * Sem React: tudo aqui é testável em node.
  */
 
+import chatgptLogo from "./logos/chatgpt.svg";
+import claudeLogo from "./logos/claude.svg";
+import geminiLogo from "./logos/gemini.svg";
+import grokLogo from "./logos/grok.svg";
+import museLogo from "./logos/muse.png";
+
 /** Origem da API (sem `/v1`) + `/mcp`: em dev vira http://localhost:5000/mcp, em produção https://api.fincla.com/mcp. */
 export function buildMcpUrl(apiBase = import.meta.env?.VITE_API_BASE_URL) {
   const base = apiBase || "http://localhost:5000";
@@ -23,14 +29,17 @@ export const claudeCodeCommand = (mcpUrl) => `claude mcp add --transport http fi
 /**
  * `mode`: "guide" abre o passo a passo; "soon" fica apagado e não abre nada; "key" é o teste interno
  * (só aparece com `personal_keys_allowed`). `aliases`: nomes de app (minúsculos) que contam como conectado.
+ * `logo`: logo oficial do app (os apps não mandam ícone pela conexão); sem logo, o glifo.
  */
 export const AI_APPS = Object.freeze([
-  { id: "claude", name: "Claude", hint: "Web, computador e celular", glyph: "C", mode: "guide", aliases: ["claude", "claude.ai"] },
+  { id: "claude", name: "Claude", hint: "Web, computador e celular", glyph: "C", logo: claudeLogo, mode: "guide", aliases: ["claude", "claude.ai"] },
   { id: "claude-code", name: "Claude Code", hint: "Pelo terminal", glyph: ">_", mono: true, mode: "guide", aliases: ["claude code"] },
-  // O Muse só aparece se `GET /v1/connector/apps` trouxer "muse" (client_id e open_url vêm de lá).
-  { id: "muse", name: "Muse", hint: "Assistente de IA da Meta", glyph: "M", mode: "guide", aliases: ["muse"], requires: "muse" },
-  { id: "chatgpt", name: "ChatGPT", hint: "Em breve", glyph: "G", mode: "soon", aliases: ["chatgpt"] },
-  { id: "grok", name: "Grok", hint: "Em breve", glyph: "X", mode: "soon", aliases: ["grok"] },
+  // Muse e Gemini só aparecem se `GET /v1/connector/apps` trouxer a chave deles (client_id e open_url vêm de lá).
+  { id: "muse", name: "Muse", hint: "Assistente de IA da Meta", glyph: "M", logo: museLogo, mode: "guide", aliases: ["muse"], requires: "muse" },
+  // "google": conexões feitas antes do Fincla reconhecer o Gemini chegaram com o nome do registro dele.
+  { id: "gemini", name: "Gemini", hint: "Assistente de IA do Google", glyph: "G", logo: geminiLogo, mode: "guide", aliases: ["gemini", "google"], requires: "gemini" },
+  { id: "chatgpt", name: "ChatGPT", hint: "Em breve", glyph: "G", logo: chatgptLogo, mode: "soon", aliases: ["chatgpt"] },
+  { id: "grok", name: "Grok", hint: "Em breve", glyph: "X", logo: grokLogo, mode: "soon", aliases: ["grok"] },
   { id: "other", name: "Outro app", hint: "Qualquer app que aceite conector por endereço", glyph: "+", mode: "guide", aliases: [] },
   { id: "personal-key", name: "Chave pessoal", hint: "Só teste interno", glyph: "key", mono: true, mode: "key", aliases: [] },
 ]);
