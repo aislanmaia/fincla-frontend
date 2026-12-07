@@ -124,6 +124,7 @@ function GeminiGuide({ mcpUrl, isMobile, app }) {
           <p style={sub}>No Gemini, vá em Configurações → Inteligência Personalizada → Instruções para o Gemini, {tapLc} em + Adicionar, cole e salve. Sem isso, ele às vezes procura no Gmail antes.</p>
         </>,
       ]} />
+      <p style={hintStyle}>O Gemini diz que não tem acesso ao Fincla? Desconectar e conectar de novo não basta: no Gemini, {tapLc} em {strong("Excluir")} no app Fincla e adicione de novo pelos passos acima.</p>
       <p style={{ ...TYPE.support, color: T.inkMid, margin: 0, background: T.surfaceHov, border: `1px solid ${T.border}`, borderRadius: RADIUS.chip, padding: `${SPACE[12]}px ${SPACE[14]}px` }}>O Google trata o que o Gemini lê do Fincla conforme a política de privacidade do Gemini. Conecte só se estiver de acordo. Você pode desconectar quando quiser aqui em Integrações.</p>
     </>
   );
