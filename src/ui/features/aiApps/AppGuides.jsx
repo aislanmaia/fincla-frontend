@@ -84,9 +84,6 @@ function MuseGuide({ mcpUrl, isMobile, app }) {
   );
 }
 
-/** Instrução que a pessoa salva no Gemini para ele usar o Fincla sem precisar de @Fincla (texto fixo combinado com o produto). */
-export const GEMINI_INSTRUCTION = "Minhas finanças pessoais (gastos, receitas, saldo, cartões, faturas, orçamentos, metas e contas fixas) estão no Fincla. Para qualquer pergunta sobre o meu dinheiro, use o conector Fincla antes de procurar no Gmail ou em outros apps.";
-export const GEMINI_INSTRUCTIONS_URL = "https://gemini.google.com/personalization-settings";
 
 /** Gemini: conector personalizado pelo endereço; ele se registra sozinho (sem ID), e a configuração é no site. */
 function GeminiGuide({ mcpUrl, isMobile, app }) {
@@ -113,18 +110,14 @@ function GeminiGuide({ mcpUrl, isMobile, app }) {
         </>,
         <>
           <strong>Confirme no Google, entre no Fincla e {tapLc} em Permitir</strong>
-          <p style={sub}>Depois {tapLc} em Conectar. Para o Gemini usar o Fincla, comece a pergunta com @Fincla: "@Fincla quanto gastei este mês?"</p>
+          <p style={sub}>Depois {tapLc} em Conectar.</p>
         </>,
         <>
-          <strong>Opcional: faça o Gemini usar o Fincla sem o @</strong>
-          <div style={{ marginTop: SPACE[8], display: "flex", gap: SPACE[8], flexWrap: "wrap" }}>
-            <CopyButton text={GEMINI_INSTRUCTION} label="Copiar instrução" copiedLabel="Copiada!" ariaLabel="Copiar instrução" isMobile={isMobile} />
-            <a href={GEMINI_INSTRUCTIONS_URL} target="_blank" rel="noopener noreferrer" style={{ ...TYPE.support, color: T.blue, alignSelf: "center" }}>Abrir as instruções do Gemini ↗</a>
-          </div>
-          <p style={sub}>No Gemini, vá em Configurações → Inteligência Personalizada → Instruções para o Gemini, {tapLc} em + Adicionar, cole e salve. Sem isso, ele às vezes procura no Gmail antes.</p>
+          <strong>Comece cada pergunta com @Fincla</strong>
+          <p style={sub}>Por exemplo: "@Fincla quanto gastei este mês?". Sem o @, o Gemini não abre o Fincla e responde que não tem acesso.</p>
         </>,
       ]} />
-      <p style={hintStyle}>O Gemini diz que não tem acesso ao Fincla? Desconectar e conectar de novo não basta: no Gemini, {tapLc} em {strong("Excluir")} no app Fincla e adicione de novo pelos passos acima.</p>
+      <p style={hintStyle}>O Gemini diz que não tem acesso mesmo com @Fincla? Desconectar e conectar de novo não basta: no Gemini, {tapLc} em {strong("Excluir")} no app Fincla e adicione de novo pelos passos acima.</p>
       <p style={{ ...TYPE.support, color: T.inkMid, margin: 0, background: T.surfaceHov, border: `1px solid ${T.border}`, borderRadius: RADIUS.chip, padding: `${SPACE[12]}px ${SPACE[14]}px` }}>O Google trata o que o Gemini lê do Fincla conforme a política de privacidade do Gemini. Conecte só se estiver de acordo. Você pode desconectar quando quiser aqui em Integrações.</p>
     </>
   );

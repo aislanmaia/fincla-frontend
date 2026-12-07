@@ -76,7 +76,9 @@ describe("Gemini guide", () => {
     expect(within(guide).getByText("Abra os conectores do Gemini")).toBeInTheDocument();
     expect(within(guide).getByText(/em \+ Personalizado, cole o endereço e .* em Avançar/)).toBeInTheDocument();
     expect(within(guide).getByText(/Deixe em branco o ID do cliente e a chave/)).toBeInTheDocument();
-    expect(within(guide).getByText(/@Fincla quanto gastei este mês\?/)).toBeInTheDocument();
+    expect(within(guide).getByText("Comece cada pergunta com @Fincla")).toBeInTheDocument();
+    expect(within(guide).getByText(/Sem o @, o Gemini não abre o Fincla/)).toBeInTheDocument();
+    expect(within(guide).queryByRole("button", { name: "Copiar instrução" })).not.toBeInTheDocument();
     expect(within(guide).getByText(/política de privacidade do Gemini/)).toBeInTheDocument();
   });
 
@@ -85,22 +87,9 @@ describe("Gemini guide", () => {
     expect(screen.getByText(/O Google ainda está liberando os apps personalizados aos poucos fora dos EUA/)).toBeInTheDocument();
   });
 
-  it("copies the saved instruction that makes Gemini use Fincla without @", async () => {
-    await open();
-    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Copiar instrução" })); });
-    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/^Minhas finanças pessoais .* estão no Fincla\. Para qualquer pergunta sobre o meu dinheiro, use o conector Fincla/));
-    expect(screen.getByRole("button", { name: "Copiar instrução" })).toHaveTextContent("Copiada!");
-  });
-
-  it("links straight to Gemini's own instructions page", async () => {
-    await open();
-    expect(screen.getByRole("link", { name: /Abrir as instruções do Gemini/ })).toHaveAttribute("href", "https://gemini.google.com/personalization-settings");
-    expect(screen.getByText(/Inteligência Personalizada → Instruções para o Gemini, (toque|clique) em \+ Adicionar/)).toBeInTheDocument();
-  });
-
   it("tells how to recover when Gemini says it has no access", async () => {
     await open();
-    expect(screen.getByText(/O Gemini diz que não tem acesso ao Fincla\? Desconectar e conectar de novo não basta/)).toBeInTheDocument();
+    expect(screen.getByText(/O Gemini diz que não tem acesso mesmo com @Fincla\? Desconectar e conectar de novo não basta/)).toBeInTheDocument();
   });
 
   it("copies the server address", async () => {
