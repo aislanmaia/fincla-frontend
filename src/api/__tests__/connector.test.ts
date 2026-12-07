@@ -4,6 +4,7 @@ import apiClient from '../client';
 import {
   createPersonalKey,
   listConnectorGrants,
+  listConnectorApps,
   listConnectorWrites,
   listRevokedConnectorGrants,
   setConnectorGrantWriteEnabled,
@@ -81,5 +82,11 @@ describe('connector API client', () => {
     vi.mocked(apiClient.get).mockResolvedValueOnce({ data: { items: [], personal_keys_allowed: false } });
     await listRevokedConnectorGrants();
     expect(apiClient.get).toHaveBeenCalledWith('/connector/grants', { params: { status: 'revoked' } });
+  });
+
+  it('lists the connector apps', async () => {
+    vi.mocked(apiClient.get).mockResolvedValueOnce({ data: { items: [] } });
+    await listConnectorApps();
+    expect(apiClient.get).toHaveBeenCalledWith('/connector/apps');
   });
 });

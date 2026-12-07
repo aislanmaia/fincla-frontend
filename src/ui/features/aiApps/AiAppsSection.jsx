@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { handleApiError } from "../../../api/client";
+import { listConnectorApps } from "../../../api/connector";
 import { BottomSheet } from "../../components/BottomSheet.jsx";
 import { UndoToast } from "../transactions/UndoToast.jsx";
 import { CONTROL_H, RADIUS, SPACE, T } from "../../tokens.js";
@@ -73,7 +74,18 @@ export function AiAppsSection({ isMobile = false, organizationId = null, live = 
   // "Conectados primeiro" é decidido ao carregar e quando o guia fecha; nunca com o usuário no meio de uma ação
   // (abrir guia, pausar, revogar, gerar chave), senão a grade pula debaixo do dedo.
   const [frozenFirst, setFrozenFirst] = useState(null);
-  const tiles = useMemo(() => buildTiles(grants, personalKeysAllowed, catalog, frozenFirst), [grants, personalKeysAllowed, catalog, frozenFirst]);
+  // Apps com cadastro próprio (Muse). Falha ou ausência = sem cartão.
+  const [remoteApps, setRemoteApps] = useState({});
+  useEffect(() => {
+    if (!live) return undefined;
+    let off = false;
+    Promise.resolve().then(() => listConnectorApps()).then((res) => {
+      if (!off) setRemoteApps(Object.fromEntries((res?.items ?? []).map((a) => [a.key, a])));
+    }).catch(() => { if (!off) setRemoteApps({}); });
+    return () => { off = true; };
+  }, [live]);
+  const remoteKeys = useMemo(() => new Set(Object.keys(remoteApps)), [remoteApps]);
+  const tiles = useMemo(() => buildTiles(grants, personalKeysAllowed, catalog, frozenFirst, remoteKeys), [grants, personalKeysAllowed, catalog, frozenFirst, remoteKeys]);
   const latestTiles = useRef(tiles);
   latestTiles.current = tiles;
   useEffect(() => {
@@ -135,7 +147,7 @@ export function AiAppsSection({ isMobile = false, organizationId = null, live = 
   };
 
   const guideBody = selectedTile && (
-    <AppGuideBody tile={selectedTile} mcpUrl={mcpUrl} isMobile={isMobile} organizationId={organizationId} onKeyCreated={() => data.reload({ silent: true })} onSeeList={seeList} />
+    <AppGuideBody tile={selectedTile} remoteApp={remoteApps[selectedTile.app.requires]} mcpUrl={mcpUrl} isMobile={isMobile} organizationId={organizationId} onKeyCreated={() => data.reload({ silent: true })} onSeeList={seeList} />
   );
 
   const cells = [];

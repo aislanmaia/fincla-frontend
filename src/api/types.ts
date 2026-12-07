@@ -3431,3 +3431,15 @@ export interface UndoAllConnectorWritesResponse {
   has_more: boolean;
   next_before_call_id: number | null;
 }
+
+/** App de IA com cadastro próprio no Fincla (ex.: Muse): `client_id` fixo e a página para abrir. */
+export interface ConnectorApp {
+  key: string;
+  name: string;
+  client_id: string;
+  open_url: string;
+}
+
+export interface ListConnectorAppsResponse {
+  items: ConnectorApp[];
+}
