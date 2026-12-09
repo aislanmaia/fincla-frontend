@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { QuickCreateFlow } from "../QuickCreateFlow.jsx";
 import { clearDebtNotice } from "../debtNotice.jsx";
+import { hold } from "../../model/hooks/__tests__/debtHttpDouble.js";
 import { QUICK_PREVIEW_DECLARED, QUICK_PREVIEW_OFFER, installCreateHttp, fail, ok, fixtures } from "./createHarness.js";
 
 let http;
@@ -41,8 +42,8 @@ describe("passos e contagem (R-CR6)", () => {
   it("sem recorrência candidata são 6 passos; revisão é o último", async () => {
     http = installCreateHttp();
     mount();
-    await waitFor(() => expect(http.count(/adoption-candidates$/)).toBe(1));
-    expect(header().textContent).toBe("Cadastro rápido · passo 1 de 6");
+    await waitFor(() => expect(header().textContent).toBe("Cadastro rápido · passo 1 de 6"));
+    expect(http.count(/adoption-candidates$/)).toBe(1);
     expect(screen.getByRole("progressbar", { name: "Passo 1 de 6" })).toBeTruthy();
   });
 
@@ -328,7 +329,7 @@ describe("celular", () => {
     mount({ isMobile: true });
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(screen.getByRole("heading", { level: 1, name: "Que tipo de dívida?" })).toBeTruthy();
-    expect(screen.getByText("Cadastro rápido · passo 1 de 6")).toBeTruthy();
+    expect(await screen.findByText("Cadastro rápido · passo 1 de 6")).toBeTruthy();
     expect(screen.getByText("Cartão de crédito fica em Cartões.")).toBeTruthy();
     pickType(/^Empréstimo/); next(); next();
     expect(screen.getByText("No app do banco: “saldo devedor” ou “valor para quitar”.")).toBeTruthy();
@@ -377,5 +378,42 @@ describe("use_implied_rate só com saldo e oferta vigente (HIGH 3)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cadastrar dívida" }));
     await waitFor(() => expect(http.calls.some((c) => c.method === "POST" && c.path === "/debts")).toBe(true));
     expect(http.calls.find((c) => c.method === "POST" && c.path === "/debts").data.use_implied_rate).toBe(false);
+  });
+});
+
+describe("recorrência obrigatória nunca some nem é pulada (R-CR6, MEDIUM 4)", () => {
+  it("enquanto as candidatas carregam o cabeçalho já diz “de 7”", async () => {
+    const gate = hold();
+    http = installCreateHttp({ over: [{ method: "GET", match: /adoption-candidates$/, reply: gate.reply }] });
+    mount();
+    expect(header().textContent).toBe("Cadastro rápido · passo 1 de 7");
+    gate.release(ok({ items: [] }));
+    await waitFor(() => expect(header().textContent).toBe("Cadastro rápido · passo 1 de 6"));
+  });
+
+  it("erro na busca filtrada mostra o passo com a frase e “Tentar de novo”, sem escondê-lo", async () => {
+    http = installCreateHttp({ over: [{ method: "GET", match: /adoption-candidates$/, reply: (c) => (c.params.installment_amount ? fail(500) : ok({ items: [] })) }] });
+    mount();
+    await reachInstallments();
+    await fillInstallments();
+    fireEvent.click(await screen.findByRole("radio", { name: /Conta principal/ })); next();
+    await screen.findByRole("heading", { name: "Essa parcela já está cadastrada como recorrência?" });
+    expect(screen.getByText("Não foi possível conferir as recorrências.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeTruthy();
+  });
+
+  it("candidatas que chegam depois de a pessoa já estar na revisão: “Cadastrar dívida” volta à escolha e não grava", async () => {
+    const gate = hold();
+    http = installCreateHttp({ over: [{ method: "GET", match: /adoption-candidates$/, reply: (c) => (c.params.installment_amount ? gate.reply() : ok({ items: [] })) }] });
+    mount();
+    await reachInstallments();
+    await fillInstallments();
+    fireEvent.click(await screen.findByRole("radio", { name: /Conta principal/ })); next();
+    await screen.findByRole("heading", { name: "Confere?" });
+    gate.release(ok(fixtures.adoption_candidates));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cadastrar dívida" }).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Cadastrar dívida" }));
+    await screen.findByRole("heading", { name: "Essa parcela já está cadastrada como recorrência?" });
+    expect(http.calls.some((c) => c.method === "POST" && c.path === "/debts")).toBe(false);
   });
 });

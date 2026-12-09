@@ -61,9 +61,13 @@ export function QuickCreateFlow({ organizationId, isMobile = false, navigate, ro
   });
   const matchedReady = filtered && matched.status === "ready";
   const candidates = filtered ? matched : all;
-  const hasCandidates = matchedReady
-    ? (matched.data?.items ?? []).length > 0
-    : all.status === "error" || (all.data?.items ?? []).length > 0;
+  // R-CR6: enquanto as candidatas carregam, o passo conta (de 7); erro nunca esconde o passo (o passo mostra o erro e “Tentar de novo”).
+  const allLoading = all.status === "loading" || all.status === "idle";
+  const allHas = all.status === "error" || (all.data?.items ?? []).length > 0;
+  const hasCandidates = allLoading
+    ? true
+    : filtered && matched.status === "error" ? true
+    : matchedReady ? (matched.data?.items ?? []).length > 0 : allHas;
   const steps = quickSteps({ hasCandidates });
   const current = steps.includes(stepKey) ? stepKey : "review";
   const index = steps.indexOf(current);
@@ -104,6 +108,12 @@ export function QuickCreateFlow({ organizationId, isMobile = false, navigate, ro
   };
 
   const submit = async () => {
+    // O passo de recorrência existe e a escolha não foi feita (as candidatas chegaram tarde): volta a pedi-la.
+    if (steps.includes("adoption") && state.adoption === undefined) {
+      setStepKey("adoption");
+      setErrors(validateQuickStep("adoption", withCurrency));
+      return;
+    }
     const body = { ...quickCreateBody({ ...withCurrency, useImpliedRate: useRate }) };
     const adopted = candidate;
     const noticeText = adopted ? `“${adopted.description}” agora é a dívida ${body.name}` : `${body.name} cadastrado`;
