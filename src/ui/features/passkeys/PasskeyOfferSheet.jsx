@@ -21,6 +21,9 @@ const CSS = `
 @keyframes fpOkPop{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.08);opacity:1}100%{transform:scale(1)}}
 @keyframes fpSheetIn{from{transform:translateY(100%)}}
 @keyframes fpFadeIn{from{opacity:0}}
+.fp-sheet,.fp-sheet button{outline:none}
+.fp-kb .fp-sheet button:focus-visible{outline:2px solid ${T.blue};outline-offset:3px}
+.fp-kb .fp-sheet button[data-primary]:focus-visible{outline-color:${T.ink}}
 @media (prefers-reduced-motion: reduce){
 .fp-wave{animation:none!important;opacity:.15!important}
 .fp-core,.fp-glow,.fp-ok,.fp-sheet,.fp-scrim{animation:none!important}
@@ -147,7 +150,18 @@ export function PasskeyOfferSheet({ phase, copy, wide, email, message, retryLabe
   const activating = phase === "activating";
   const dismissible = !activating;
   const askingPassword = Boolean(passwordRequest?.prompt);
+  const rootRef = useRef(null);
+  // Anel de foco só para quem navega por teclado: o foco inicial (programático) e o toque não o mostram.
   useFocusTrap(panelRef, true);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return undefined;
+    const onKeyDown = (e) => { if (e.key === "Tab") root.classList.add("fp-kb"); };
+    const onPointer = () => root.classList.remove("fp-kb");
+    document.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("pointerdown", onPointer, true);
+    return () => { document.removeEventListener("keydown", onKeyDown, true); document.removeEventListener("pointerdown", onPointer, true); };
+  }, []);
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === "Escape" && dismissible) onClose(); };
@@ -206,12 +220,12 @@ export function PasskeyOfferSheet({ phase, copy, wide, email, message, retryLabe
   const showClose = phase !== "success" && !askingPassword;
   const panelStyle = {
     position: "relative", background: T.surface, boxSizing: "border-box", outline: "none", display: "flex", flexDirection: "column", alignItems: "stretch", overflowY: "auto", maxHeight: "92dvh",
-    boxShadow: T.sheet, padding: "10px 24px calc(28px + env(safe-area-inset-bottom, 0px))", ...G,
+    overscrollBehavior: "contain", boxShadow: T.sheet, padding: "10px 24px calc(28px + env(safe-area-inset-bottom, 0px))", ...G,
     ...(wide ? { width: "100%", maxWidth: 420, borderRadius: 24 } : { width: "100%", borderRadius: "24px 24px 0 0" }),
     animation: wide ? "fpFadeIn .2s ease-out both" : "fpSheetIn .5s cubic-bezier(0.32,0.72,0,1) backwards",
   };
   return createPortal(
-    <div data-testid="passkey-offer-root" style={{ position: "fixed", inset: 0, zIndex: 1000, display: "flex", flexDirection: "column", justifyContent: wide ? "center" : "flex-end", alignItems: wide ? "center" : "stretch", padding: wide ? 16 : 0 }}>
+    <div ref={rootRef} data-testid="passkey-offer-root" style={{ position: "fixed", inset: 0, zIndex: 1000, display: "flex", flexDirection: "column", justifyContent: wide ? "center" : "flex-end", alignItems: wide ? "center" : "stretch", padding: wide ? 16 : 0 }}>
       <style>{CSS}</style>
       <div className="fp-scrim" data-testid="passkey-offer-backdrop" aria-hidden="true" onClick={() => { if (dismissible) onClose(); }}
         style={{ position: "absolute", inset: 0, background: T.scrim, animation: "fpFadeIn .22s ease-out both" }} />

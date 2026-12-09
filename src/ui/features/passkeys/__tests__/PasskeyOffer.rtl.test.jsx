@@ -275,6 +275,8 @@ describe("PasskeyOffer", () => {
 const ANDROID_UA = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36";
 const IPHONE_UA = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1";
 const withUa = (ua) => vi.spyOn(window.navigator, "userAgent", "get").mockReturnValue(ua);
+const withScreen = (w, h) => { vi.spyOn(window.screen, "width", "get").mockReturnValue(w); vi.spyOn(window.screen, "height", "get").mockReturnValue(h); };
+const withIphone = () => { withUa(IPHONE_UA); withScreen(390, 844); };
 const openNarrow = async (email = "camila@email.com") => {
   setWide(false);
   render(<PasskeyOffer />);
@@ -299,7 +301,7 @@ describe("PasskeyOffer flow D states", () => {
   });
 
   it("invite copy on iPhone (Face ID)", async () => {
-    withUa(IPHONE_UA);
+    withIphone();
     await openNarrow();
     expect(screen.getByRole("dialog", { name: "Entre com o Face ID" })).toBeTruthy();
     expect(screen.getByText(/é só olhar para o iPhone/)).toBeTruthy();
@@ -313,6 +315,7 @@ describe("PasskeyOffer flow D states", () => {
     [IPHONE_UA, "Ativando o Face ID…", /Olhe para o iPhone/],
   ])("tap goes to 'ativando' immediately with controls disabled (%#)", async (ua, title, text) => {
     withUa(ua);
+    withScreen(390, 844);
     vi.mocked(registerThisDevice).mockReturnValue(new Promise(() => {}));
     await openNarrow();
     fireEvent.click(screen.getByRole("button", { name: /^Ativar / }));
@@ -333,6 +336,7 @@ describe("PasskeyOffer flow D states", () => {
     [IPHONE_UA, "Pronto! Face ID ativado", "Entrar com Face ID", "Olhe para o iPhone. Pronto."],
   ])("success state shows the login preview and guidance (%#)", async (ua, title, login, step) => {
     withUa(ua);
+    withScreen(390, 844);
     vi.mocked(registerThisDevice).mockResolvedValue({ id: "p1" });
     await openNarrow("camila@email.com");
     fireEvent.click(screen.getByRole("button", { name: /^Ativar / }));
@@ -354,6 +358,7 @@ describe("PasskeyOffer flow D states", () => {
     [IPHONE_UA, "Seu Face ID não foi salvo e nada mudou na sua conta.", "Ativando o Face ID…"],
   ])("network error shows 'erro' and 'Tentar de novo' works (%#)", async (ua, text, _busy) => {
     withUa(ua);
+    withScreen(390, 844);
     vi.mocked(registerThisDevice).mockRejectedValueOnce(Object.assign(new Error("Network Error"), { name: "AxiosError" }));
     await openNarrow();
     fireEvent.click(screen.getByRole("button", { name: /^Ativar / }));
@@ -401,12 +406,62 @@ describe("PasskeyOffer flow D states", () => {
     expect(screen.queryByRole("alert")).toBeNull();
   });
 
+  it("iPhone SE (small screen) gets the Touch ID copy across the states", async () => {
+    withUa(IPHONE_UA);
+    withScreen(375, 667);
+    vi.mocked(registerThisDevice).mockResolvedValue({ id: "p1" });
+    await openNarrow();
+    expect(screen.getByRole("dialog", { name: "Entre com o Touch ID" })).toBeTruthy();
+    expect(screen.getByText(/Na próxima vez, é só encostar o dedo\./)).toBeTruthy();
+    expect(screen.getByText("Sua digital fica no iPhone.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Ativar Touch ID" }));
+    expect(await screen.findByRole("dialog", { name: "Pronto! Touch ID ativado" })).toBeTruthy();
+    expect(screen.getByText("Encoste o dedo no botão. Pronto.")).toBeTruthy();
+    expect(screen.getByTestId("passkey-offer-preview")).toHaveTextContent("Entrar com Touch ID");
+  });
+
+  it("iPad / unknown Apple device gets the 'Face ID ou Touch ID' copy", async () => {
+    withUa("Mozilla/5.0 (iPad; CPU OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 Safari/604.1");
+    withScreen(820, 1180);
+    vi.mocked(registerThisDevice).mockReturnValue(new Promise(() => {}));
+    await openNarrow();
+    expect(screen.getByRole("dialog", { name: "Entre com Face ID ou Touch ID" })).toBeTruthy();
+    expect(screen.getByText("Na próxima vez, entre sem digitar senha.")).toBeTruthy();
+    expect(screen.getByText("Seu rosto ou digital fica no aparelho.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Ativar" }));
+    expect(screen.getByRole("dialog", { name: "Ativando…" })).toHaveTextContent("Confirme quando o aparelho pedir.");
+  });
+
+  it("keeps focus inside the dialog, restores it to the opener on close, and shows no focus ring until the keyboard is used", async () => {
+    const opener = document.createElement("button");
+    document.body.appendChild(opener);
+    opener.focus();
+    await openNarrow();
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    const last = screen.getByRole("button", { name: "Agora não" });
+    last.focus();
+    const tab = new KeyboardEvent("keydown", { key: "Tab", bubbles: true, cancelable: true });
+    document.dispatchEvent(tab);
+    expect(dialog.contains(document.activeElement)).toBe(true);
+    const root = screen.getByTestId("passkey-offer-root");
+    expect(root.classList.contains("fp-kb")).toBe(true);
+    fireEvent.pointerDown(document.body);
+    expect(root.classList.contains("fp-kb")).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: "Fechar" }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
   it("has the reduced-motion rules and the animation classes", async () => {
     vi.mocked(registerThisDevice).mockReturnValue(new Promise(() => {}));
     await openNarrow();
     const css = document.querySelector("[data-testid='passkey-offer-root'] style").textContent;
     expect(css).toMatch(/prefers-reduced-motion: reduce[\s\S]*\.fp-wave\{animation:none!important;opacity:\.15!important\}/);
     expect(css).toMatch(/\.fp-core,\.fp-glow/);
+    expect(css).toMatch(/\.fp-sheet button\{outline:none\}/);
+    expect(css).toMatch(/\.fp-kb \.fp-sheet button:focus-visible/);
     expect(document.querySelectorAll(".fp-wave")).toHaveLength(3);
     fireEvent.click(screen.getByRole("button", { name: /^Ativar / }));
     expect(document.querySelectorAll(".fp-spin").length).toBeGreaterThan(0);
