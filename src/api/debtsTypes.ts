@@ -747,6 +747,8 @@ export interface ScenarioComparison {
   delta: { months_saved: number; interest_saved: Money; net_saving: Money | null; new_installment: Money };
   base_warnings: Diagnostic[];
   alternative_warnings: Diagnostic[];
+  /** Quanto custa quitar em `settle_on` (E26); `null` quando o corpo não manda `settle_on`. */
+  settlement_amount: Money | null;
 }
 
 export interface PayoffScenarioResponse {
