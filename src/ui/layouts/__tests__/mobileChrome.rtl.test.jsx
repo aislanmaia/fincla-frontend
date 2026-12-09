@@ -40,6 +40,35 @@ describe("mobile chrome registration", () => {
     expect(calls).toEqual([2]);
   });
 
+  it("useMobileTop({ back: null, action }) registers the action and no back (the route back stays)", () => {
+    const to = "/debts";
+    let chromeRef;
+    function Screen() { useMobileTop({ back: null, action: { label: "Cancelar", to } }); return null; }
+    function Host3() {
+      const chrome = useMobileChromeStore(); chromeRef = chrome;
+      return <MobileChromeContext.Provider value={chrome.api}><Screen /></MobileChromeContext.Provider>;
+    }
+    const { unmount } = render(<Host3 />);
+    expect(chromeRef.top.back).toBeNull();
+    expect(chromeRef.top.action).toMatchObject({ label: "Cancelar", to });
+    unmount();
+  });
+  it("useMobileTop keeps a label-less back that has a run, and the action's own run reads the latest closure", () => {
+    const calls = [];
+    let chromeRef;
+    function Screen({ n }) { useMobileTop({ title: "x", back: { label: "", run: () => calls.push(`b${n}`) }, action: { label: "Cancelar", run: () => calls.push(`a${n}`) } }); return null; }
+    function Host4({ n }) {
+      const chrome = useMobileChromeStore(); chromeRef = chrome;
+      return <MobileChromeContext.Provider value={chrome.api}><Screen n={n} /></MobileChromeContext.Provider>;
+    }
+    const { rerender } = render(<Host4 n={1} />);
+    rerender(<Host4 n={2} />);
+    chromeRef.top.back.run();
+    chromeRef.top.action.run();
+    expect(chromeRef.top.back.label).toBe("");
+    expect(calls).toEqual(["b2", "a2"]);
+  });
+
   it("useMobileScroller registers the element the screen scrolls in, and clears on unmount", () => {
     function Screen() { const ref = useRef(document.createElement("div")); useMobileScroller(ref); return null; }
     const { rerender } = render(<Host><Screen /></Host>);
@@ -63,6 +92,27 @@ describe("resolveMobileTop", () => {
     expect(top.title).toBe("Fatura");
     top.back.run();
     expect(goTo).toHaveBeenCalledWith(config.back);
+  });
+  it("builds the route action's run from action.to, the same way as back", () => {
+    const cfg = { kind: "inner", title: "", back: { label: "", to: "/debts" }, action: { label: "Cancelar", to: "/debts", search: { a: 1 } } };
+    const top = resolveMobileTop(cfg, null, goTo);
+    expect(top.action.label).toBe("Cancelar");
+    goTo.mockClear();
+    top.action.run();
+    expect(goTo).toHaveBeenCalledWith(cfg.action);
+    expect(top.back.label).toBe("");
+  });
+  it("an action that already has a run keeps it, and no action stays absent", () => {
+    const run = vi.fn();
+    expect(resolveMobileTop({ ...config, action: { label: "Ok", run } }, null, goTo).action.run).toBe(run);
+    expect(resolveMobileTop(config, null, goTo).action).toBeUndefined();
+  });
+  it("the screen's registered action (to) wins and navigates through goTo", () => {
+    goTo.mockClear();
+    const top = resolveMobileTop(config, { title: null, back: null, action: { label: "Cancelar", to: "/debts" } }, goTo);
+    top.action.run();
+    expect(goTo).toHaveBeenCalledWith({ label: "Cancelar", to: "/debts" });
+    expect(top.back.label).toBe("Cartões");
   });
   it("the screen's registration wins over the route's", () => {
     const run = vi.fn();
