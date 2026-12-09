@@ -43,25 +43,27 @@ describe("resolveNotificationUrl", () => {
 describe("focusOrOpen", () => {
   const win = (over = {}) => {
     const calls = [];
-    return { url: `${ORIGIN}/dashboard`, calls, focus: vi.fn(async () => { calls.push("focus"); }), navigate: vi.fn(async () => { calls.push("navigate"); return {}; }), ...over };
+    return { url: `${ORIGIN}/dashboard`, calls, focus: vi.fn(async () => { calls.push("focus"); }), postMessage: vi.fn((m) => { calls.push(["post", m]); }), navigate: vi.fn(), ...over };
   };
   const clientsWith = (windows) => ({ matchAll: vi.fn().mockResolvedValue(windows), openWindow: vi.fn().mockResolvedValue(null) });
 
-  it("focuses first, then navigates, and does not open a new window", async () => {
+  it("focuses, then asks the app to navigate by message; never reloads nor opens another window", async () => {
     const w = win();
     const clients = clientsWith([w]);
-    expect(await focusOrOpen(clients, "/cards", ORIGIN)).toBe("navigated");
-    expect(w.calls).toEqual(["focus", "navigate"]);
+    expect(await focusOrOpen(clients, "/cards", ORIGIN)).toBe("messaged");
+    expect(w.calls).toEqual(["focus", ["post", { type: "fincla:navigate", url: "/cards" }]]);
+    expect(w.navigate).not.toHaveBeenCalled();
     expect(clients.openWindow).not.toHaveBeenCalled();
+    expect(clients.matchAll).toHaveBeenCalledWith({ type: "window", includeUncontrolled: true });
+  });
+  it("still messages the app when focus is refused", async () => {
+    const w = win({ focus: vi.fn().mockRejectedValue(new Error("no")) });
+    await focusOrOpen(clientsWith([w]), "/cards", ORIGIN);
+    expect(w.postMessage).toHaveBeenCalled();
   });
   it("opens a window when there is no app window (other origins ignored)", async () => {
     const clients = clientsWith([win({ url: "https://other.example/x" })]);
     expect(await focusOrOpen(clients, "/cards", ORIGIN)).toBe("opened");
     expect(clients.openWindow).toHaveBeenCalledWith("/cards");
-  });
-  it("falls back to openWindow when navigate fails", async () => {
-    const clients = clientsWith([win({ navigate: vi.fn().mockRejectedValue(new Error("x")) })]);
-    expect(await focusOrOpen(clients, "/cards", ORIGIN)).toBe("opened");
-    expect(clients.openWindow).toHaveBeenCalledOnce();
   });
 });

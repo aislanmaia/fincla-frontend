@@ -43,9 +43,12 @@ export function resolveNotificationUrl(url, origin) {
   }
 }
 
+export const NAVIGATE_MESSAGE = "fincla:navigate";
+
 /**
- * Toque na notificação: foca a janela do app já aberta e SÓ DEPOIS navega (o foco precisa do gesto do toque);
- * `openWindow` apenas quando não há janela do app ou a navegação não aconteceu.
+ * Toque na notificação: com janela do app aberta (controlada ou não), foca e AVISA o app por mensagem para
+ * navegar pelo roteador, sem recarregar (recarregar perderia formulário em edição). Sem janela, `openWindow`.
+ * Nunca usa `WindowClient.navigate`.
  */
 export async function focusOrOpen(clients, url, origin) {
   const windows = await clients.matchAll({ type: "window", includeUncontrolled: true });
@@ -62,11 +65,8 @@ export async function focusOrOpen(clients, url, origin) {
     } catch {
       /* foco é melhor esforço */
     }
-    try {
-      if (await open.navigate(url)) return "navigated";
-    } catch {
-      /* cai para openWindow */
-    }
+    open.postMessage({ type: NAVIGATE_MESSAGE, url });
+    return "messaged";
   }
   await clients.openWindow(url);
   return "opened";
