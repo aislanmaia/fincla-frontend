@@ -200,6 +200,27 @@ describe("estados e organização (R-G2, R-G15)", () => {
   });
 });
 
+describe("Parcelas: linha parcial (A61)", () => {
+  it("parcial mostra “Marcar como paga” (completa o resto) sem abrir a transação ao clicar; no celular também", async () => {
+    const sch = clone(family.schedule);
+    const row = sch.rows.find((r) => r.number === 12);
+    row.status = "partially_paid";
+    row.paid_amount = { amount: "1000.00", currency: "BRL" };
+    api.getDebtSchedule.mockResolvedValue(sch);
+    renderScreen();
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    fireEvent.click(screen.getByRole("tab", { name: "Parcelas" }));
+    const tr = await waitFor(() => { const el = document.querySelector('tr[data-status="partially_paid"]'); if (!el) throw new Error("sem linha"); return el; });
+    expect(within(tr).getByRole("button", { name: "Marcar como paga" })).toBeTruthy();
+    cleanup();
+    renderScreen({ isMobile: true });
+    await waitFor(() => expect(spec("D-M1")).toBeTruthy());
+    fireEvent.click(screen.getByRole("tab", { name: "Parcelas" }));
+    const paidSection = within(await screen.findByRole("region", { name: "Pagas" }));
+    expect(paidSection.getAllByRole("button", { name: "Marcar como paga" })).toHaveLength(1);
+  });
+});
+
 describe("reload: true dos erros (R-G2)", () => {
   it("DEBT_OFFER_CHANGED: mostra a mensagem, refaz o E2 e a tela passa a mostrar a oferta nova", async () => {
     const first = clone(family.detail_offer_pending);

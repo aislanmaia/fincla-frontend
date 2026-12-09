@@ -28,7 +28,13 @@ function useImmediate({ action, debt, organizationId, notices, onReload, onClose
       undoPrepayment: () => ({ task: () => reverseDebtMovement(o, id, action.movementId), notice: "Pagamento extra desfeito." }),
     }[action.kind]();
     writer.run(spec).then((r) => {
-      if (!r.ok) notices.notify({ id: `fail:${Date.now()}`, text: r.message?.text ?? "Não foi possível salvar. Tente de novo.", undo: null });
+      if (!r.ok) {
+        // E21 recusa o extra que nasceu dentro de “Marcar paga” (P18): ele se desfaz junto com a parcela (E17), não sozinho.
+        const detail = r.error?.response?.data?.detail;
+        const withInstallment = detail?.error === "DEBT_MOVEMENT_NOT_REVERSIBLE" && detail?.params?.reason === "part_of_installment_payment";
+        const text = withInstallment ? "Este pagamento extra foi registrado junto com uma parcela. Para desfazer, desfaça o pagamento da parcela." : r.message?.text ?? "Não foi possível salvar. Tente de novo.";
+        notices.notify({ id: `fail:${Date.now()}`, text, undo: null });
+      }
       onClose();
     });
   }, [action]); // eslint-disable-line react-hooks/exhaustive-deps

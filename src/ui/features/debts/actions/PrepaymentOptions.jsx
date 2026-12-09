@@ -34,7 +34,7 @@ const DEFAULT_SPECS = Object.freeze({ root: "A5", term: "A6", pay: "A7", unknown
  * `choice`: `reduce_term` | `reduce_payment` | `unknown` (“Não sei”) | `null`. `baseline` = a frase “Sem o extra: …” (A5).
  * `unknownNote` = A9 (com a data/parcelas do vencimento seguinte).
  */
-export function PrepaymentOptions({ preview, status, choice, onChoice, currency, baseline = null, nextDueDate = null, disabled = false, error = null, onRetry = null, locked = false, specs = DEFAULT_SPECS }) {
+export function PrepaymentOptions({ preview, status, choice, onChoice, currency, baseline = null, nextDueDate = null, disabled = false, error = null, onRetry = null, locked = false, specs = DEFAULT_SPECS, errorInline = true }) {
   const loading = status === "loading" && !preview;
   const term = preview?.options?.reduce_term;
   const pay = preview?.options?.reduce_payment;
@@ -44,7 +44,7 @@ export function PrepaymentOptions({ preview, status, choice, onChoice, currency,
     <div data-spec={specs.root} style={{ display: "flex", flexDirection: "column", gap: SPACE[10] }}>
       <span style={{ ...TYPE.link, color: T.ink }}>O que você escolheu no banco?</span>
       {baseline ? <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{baseline}</span> : null}
-      {locked ? null : error ? (
+      {locked ? null : error && !errorInline ? null : error ? (
         <div role="alert" data-spec={specs.error} style={{ display: "flex", flexDirection: "column", gap: SPACE[6], alignItems: "flex-start", ...TYPE.note, color: T.redDeep }}>
           <span>{error.text}</span>
           {onRetry && error.retry ? <Btn variant="outGray" small onClick={onRetry}>Tentar de novo</Btn> : null}

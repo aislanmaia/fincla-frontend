@@ -37,7 +37,7 @@ export function MarkPaidDialog({ debt, installment, organizationId, isMobile, to
   const amountCents = other ? (typedWire == null ? null : centsOf(typedWire)) : openCents;
   const excessCents = amountCents != null && openCents != null && amountCents > openCents ? amountCents - openCents : 0;
   const partial = other && amountCents != null && openCents != null && amountCents > 0 && amountCents < openCents;
-  const excess = useExcess({ organizationId, debt, installment, excessCents, paidOn, accountId });
+  const excess = useExcess({ organizationId, debt, installment, excessCents, paidOn, accountId, openAmount: openMoney });
   const accountList = accounts.options.length ? accounts.options : debt.payment_account ? [{ id: debt.payment_account.id, name: debt.payment_account.name }] : [];
   const before = new Date(`${installment.due_date}T00:00:00`) > new Date(`${today}T00:00:00`);
   const context = `${debt.name} · ${ordinal(installment.number)}${debt.installments?.total ? ` de ${debt.installments.total}` : ""} · ${before ? "vence" : "venceu"} em ${fmtDate(installment.due_date)}`;
@@ -52,7 +52,7 @@ export function MarkPaidDialog({ debt, installment, organizationId, isMobile, to
       task: () => payInstallment(organizationId, debt.id, installment.seq, { ...body, ...extra }, { idempotencyKey: key }),
       spec: (r) => (r?.excess?.movement ? "A68" : "A62"),
       notice: (r) => (r?.excess?.movement ? `${ordinal(installment.number)} parcela paga e ${fmtMoney(r.excess.movement.amount, cur)} de pagamento extra registrados.` : `${ordinal(installment.number)} parcela marcada como paga.`),
-      ctx: { context: excessCents > 0 ? "markPaidExcess" : undefined, openAmount: openMoney },
+      ctx: { context: excessCents > 0 ? "markPaidExcess" : undefined, openAmount: openMoney, ...(excessCents > 0 ? { calculationStatus: undefined } : {}) },
     });
     if (result.ok) onClose();
   };
@@ -61,7 +61,7 @@ export function MarkPaidDialog({ debt, installment, organizationId, isMobile, to
     else if (action.kind === "markInstallmentOnly") { setOther(false); setText(""); }
     else if (action.kind === "simulate") { onClose(); onOpenAction?.("simulate"); }
   };
-  const err = writer.error ?? excess.error;
+  const err = writer.error;
   const unavailableExcess = excessCents > 0 && excess.unavailable;
   return (
     <ActionShell title={isMobile ? "Marcar como paga" : "Marcar parcela como paga"} subtitle={context} isMobile={isMobile} busy={writer.pending} onClose={onClose} titleSpec="A60">
@@ -88,7 +88,7 @@ export function MarkPaidDialog({ debt, installment, organizationId, isMobile, to
         </div>
       )}
       {other ? null : <button type="button" onClick={() => setOther(true)} style={{ ...TYPE.link, color: T.blue, background: "none", border: 0, padding: 0, textAlign: "left", cursor: "pointer" }}>Paguei outro valor</button>}
-      {excessCents > 0 ? <ExcessPrepaymentChoice debt={debt} installment={installment} excessCents={excessCents} excess={excess} isMobile={isMobile} disabled={writer.pending} nextDueDate={nextDueAfter(schedule, paidOn, debt.next_installment?.due_date)} /> : null}
+      {excessCents > 0 ? <ExcessPrepaymentChoice openMoney={openMoney} onErrorAction={onErrorAction} debt={debt} installment={installment} excessCents={excessCents} excess={excess} isMobile={isMobile} disabled={writer.pending} nextDueDate={nextDueAfter(schedule, paidOn, debt.next_installment?.due_date)} /> : null}
       <span style={{ ...TYPE.rowText, color: T.inkMid }}>O valor sai do saldo da conta escolhida na data informada.</span>
       <ErrorLine error={err} onAction={onErrorAction} />
       <DialogFooter isMobile={isMobile} busy={writer.pending} onCancel={onClose} onConfirm={() => submit()} disabled={!valid || unavailableExcess} dataSpec={excessCents > 0 ? "A67" : undefined}

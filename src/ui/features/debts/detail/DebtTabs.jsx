@@ -230,7 +230,7 @@ export function ParcelasTab({ debt, schedule, today, isMobile, onAction, onOpenT
                   {c.map((t, k) => <td key={k} style={k >= 2 ? money : cell}>{unavailable && (k === 2 || k === 3) ? ABSENT : t}</td>)}
                   <td style={cell}><StatusTag row={row} today={today} isNext={it.isNext} /></td>
                   {declared ? null : <td style={money}>{paid && row.paid_amount ? fmtMoney(row.paid_amount, cur) : ABSENT}</td>}
-                  <td style={{ ...cell, color: T.inkGhost, whiteSpace: "nowrap" }}>{paid && tx ? "›" : <RowActions row={row} isNext={it.isNext} onAction={onAction} />}</td>
+                  <td style={{ ...cell, color: T.inkGhost, whiteSpace: "nowrap" }}>{row.status === "partially_paid" ? <span style={{ display: "inline-flex", gap: SPACE[6] }}><RowActions row={row} isNext={it.isNext} onAction={onAction} />{tx ? "›" : null}</span> : paid && tx ? "›" : <RowActions row={row} isNext={it.isNext} onAction={onAction} />}</td>
                 </tr>
               );
             })}
@@ -257,13 +257,13 @@ function RowActions({ row, isNext, onAction }) {
   if (row.status === "to_confirm") {
     return (
       <span style={{ display: "inline-flex", gap: SPACE[6] }}>
-        <button type="button" style={linkBtn} onClick={() => onAction?.("markPaid", { installment: row })}>Já paguei ›</button>
-        <Btn variant="ghost" small onClick={() => onAction?.("notPaid", { installment: row })}>Não paguei</Btn>
+        <button type="button" style={linkBtn} onClick={(e) => { e.stopPropagation(); onAction?.("markPaid", { installment: row }); }}>Já paguei ›</button>
+        <Btn variant="ghost" small onClick={(e) => { e.stopPropagation(); onAction?.("notPaid", { installment: row }); }}>Não paguei</Btn>
       </span>
     );
   }
   if (MARKABLE.has(row.status) || (isNext && row.status === "projected")) {
-    return <button type="button" style={linkBtn} onClick={() => onAction?.("markPaid", { installment: row })}>Marcar como paga</button>;
+    return <button type="button" style={linkBtn} onClick={(e) => { e.stopPropagation(); onAction?.("markPaid", { installment: row }); }}>Marcar como paga</button>;
   }
   return null;
 }
@@ -291,7 +291,7 @@ function MobileRows({ debt, items, cur, today, sum, declared, onOpenTransaction,
           {isPaid && tx ? <span style={{ color: T.inkGhost }}>›</span> : null}
         </div>
         <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{`${declared ? "juros — · abate —" : `juros ${c.interest} · abate ${c.principal}`}${inDays ? ` · ${inDays}` : ""}`}</span>
-        {isPaid ? null : <RowActions row={r} isNext={it.isNext} onAction={onAction} />}
+        {isPaid && r.status !== "partially_paid" ? null : <RowActions row={r} isNext={it.isNext} onAction={onAction} />}
       </div>
     );
   };

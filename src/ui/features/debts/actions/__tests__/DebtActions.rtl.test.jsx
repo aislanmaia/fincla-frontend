@@ -193,6 +193,69 @@ describe("Quitar: erros e estados (revisão)", () => {
   });
 });
 
+describe("Marcar paga com excesso: erros de A70 (um texto, o botão certo)", () => {
+  const UNAVAILABLE = "Agora o Fincla não consegue calcular o extra desta dívida. Marque só a parcela (R$ 1.873,47) e registre o extra depois.";
+  const typeExcess = async () => { click("Paguei outro valor"); type("Valor pago", "2.500,00"); };
+  it("E29 422 PREPAYMENT_EXCEEDS_BALANCE: texto uma vez + botão “Quitar” que abre o Quitar", async () => {
+    api.previewPrepayment.mockRejectedValue(err("PREPAYMENT_EXCEEDS_BALANCE", { max: { amount: "1000.00", currency: "BRL" }, on: TODAY, after_installment_number: 12 }));
+    const h = host({ kind: "markPaid", installment: row13() });
+    await typeExcess();
+    expect(await screen.findAllByText(/O que passou da parcela é maior do que falta do valor emprestado/)).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Quitar" }));
+    expect(h.onOpenAction).toHaveBeenCalledWith("settle");
+  });
+  it("E29 409 DEBT_CALCULATION_UNAVAILABLE: texto uma vez + “Marcar só a parcela” volta ao valor em aberto", async () => {
+    api.previewPrepayment.mockRejectedValue(err("DEBT_CALCULATION_UNAVAILABLE", { engine_code: "X" }, 409));
+    host({ kind: "markPaid", installment: row13() });
+    await typeExcess();
+    expect(await screen.findAllByText(UNAVAILABLE)).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Marcar só a parcela" }));
+    expect(screen.queryByText("Você pagou R$ 626,53 a mais.")).toBeNull();
+    expect(screen.getByText(/R\$ 1\.873,47 \(parcela inteira\)/)).toBeTruthy();
+  });
+  it("dívida já indisponível: o mesmo texto e o botão “Marcar só a parcela”, sem duplicar", async () => {
+    const d = clone(family.detail_unavailable);
+    host({ kind: "markPaid", installment: row13() }, { debt: d });
+    await typeExcess();
+    expect(await screen.findAllByText(UNAVAILABLE)).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Marcar só a parcela" })).toHaveLength(1);
+    expect(api.previewPrepayment).not.toHaveBeenCalled();
+  });
+  it("E16 com excesso devolve 409 DEBT_CALCULATION_UNAVAILABLE: texto uma vez + “Marcar só a parcela”", async () => {
+    api.payInstallment.mockRejectedValue(err("DEBT_CALCULATION_UNAVAILABLE", { engine_code: "X" }, 409));
+    host({ kind: "markPaid", installment: row13() });
+    await typeExcess();
+    await screen.findByText("R$ 3.543,84");
+    fireEvent.click(await screen.findByRole("radio", { name: /Parcela menor, mesmo fim/ }));
+    click("Marcar como paga e registrar extra");
+    expect(await screen.findAllByText(UNAVAILABLE)).toHaveLength(1);
+    expect(screen.getAllByRole("button", { name: "Marcar só a parcela" })).toHaveLength(1);
+  });
+});
+
+describe("Desfazer do extra que nasceu em Marcar paga (P18)", () => {
+  it("E21 recusa (part_of_installment_payment): o aviso manda desfazer o pagamento da parcela, sem “Não foi possível salvar”", async () => {
+    api.reverseDebtMovement.mockRejectedValue(err("DEBT_MOVEMENT_NOT_REVERSIBLE", { kind: "prepayment", reason: "part_of_installment_payment" }));
+    const h = host({ kind: "undoPrepayment", movementId: "m-1" });
+    expect(await screen.findByText("Este pagamento extra foi registrado junto com uma parcela. Para desfazer, desfaça o pagamento da parcela.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull();
+    await waitFor(() => expect(h.onClose).toHaveBeenCalled());
+  });
+});
+
+describe("Marcar paga em parcela parcial: o em aberto, não a parcela inteira (A61, A63)", () => {
+  it("A63 mostra o em aberto (R$ 873,47) e o excesso é calculado sobre ele", async () => {
+    const r = row13();
+    r.status = "partially_paid";
+    r.paid_amount = { amount: "1000.00", currency: "BRL" };
+    host({ kind: "markPaid", installment: r });
+    click("Paguei outro valor");
+    type("Valor pago", "1.500,00");
+    expect(await screen.findByText("Você pagou R$ 626,53 a mais.")).toBeTruthy();
+    expect(screen.getByText(/A 13ª fica paga \(R\$ 873,47\) e os R\$ 626,53 viram pagamento extra/)).toBeTruthy();
+  });
+});
+
 describe("B6.7 Marcar paga", () => {
   it("parcela inteira: Idempotency-Key, aviso e Desfazer reenvia o undo como veio (A60–A62)", async () => {
     const res = clone(actions.mark_paid_response);
