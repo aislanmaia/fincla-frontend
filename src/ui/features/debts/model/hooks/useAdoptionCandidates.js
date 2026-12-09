@@ -3,6 +3,7 @@ import { useKeyedResource } from "../../../cards/model/hooks/requestKey.js";
 import { afterWrite, useAction } from "../../../cards/model/hooks/useUndoNotice.js";
 import { dismissAdoptionCandidates, listAdoptionCandidates, newUndoKey, replayUndo, undismissAdoptionCandidates } from "../../../../../api/debts";
 import { debtRequestKey } from "../debtFormat.js";
+import { useRefetchOnDebtChange } from "./debtInvalidation.js";
 import { errorMessage } from "../debtMessages.js";
 
 const present = (v) => v !== undefined && v !== null && v !== "";
@@ -25,6 +26,7 @@ export function useAdoptionCandidates({ organizationId, installmentAmount, dueDa
   const resource = useKeyedResource({ key, load: () => listAdoptionCandidates(organizationId, query), enabled });
   const action = useAction();
   const { reload } = resource;
+  useRefetchOnDebtChange({ organizationId, reload, enabled: enabled && complete });
 
   const write = useCallback(async (request, seriesIds) => {
     const out = await action.run(() => request(organizationId, seriesIds), (error) => errorMessage(error).text);

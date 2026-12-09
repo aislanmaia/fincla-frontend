@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from "react";
 import { toRequestError, useKeyedResource } from "../../../cards/model/hooks/requestKey.js";
 import { listDebtEvents } from "../../../../../api/debts";
 import { debtRequestKey } from "../debtFormat.js";
+import { useRefetchOnDebtChange } from "./debtInvalidation.js";
 
 const NO_MORE = { key: null, base: null, pages: [], loading: false, error: null };
 
@@ -14,6 +15,7 @@ const NO_MORE = { key: null, base: null, pages: [], loading: false, error: null 
 export function useDebtEvents({ organizationId, debtId, limit = 50, enabled = true } = {}) {
   const key = debtId ? debtRequestKey("events", organizationId, debtId, limit) : null;
   const resource = useKeyedResource({ key, load: () => listDebtEvents(organizationId, debtId, { limit }), enabled });
+  useRefetchOnDebtChange({ organizationId, debtId, reload: resource.reload, enabled: enabled && Boolean(debtId) });
   const [more, setMore] = useState(NO_MORE);
   const current = useRef({ key, base: resource.data });
   current.current = { key, base: resource.data };
