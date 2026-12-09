@@ -21,6 +21,7 @@ import { clearAllPortfolioSummaries } from "../consultant/portfolioSummaryStore.
 import { clearAllPortfolioTrends } from "../consultant/portfolioTrendsStore.js";
 import { clearCopiloto } from "../consultant/copilotoStore.js";
 import { clearPostLoginRedirect } from "../../routing/postLoginRedirect.js";
+import { teardownPushOnLogout } from "../../../pwa/push.js";
 import { clearDashboardCache } from "../dashboard/dashboardCache.js";
 
 const ACTIVE_ORG_KEY = "fincla_active_org_id";
@@ -155,6 +156,8 @@ export function useSession() {
       };
 
       setSession(nextSession);
+      // Avisa o PWA (startPwa) que há usuário logado: ele revincula o aparelho e atualiza o selo.
+      if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("fincla:session-ready"));
       return nextSession;
     } catch (error) {
       logoutApi();
@@ -256,6 +259,8 @@ export function useSession() {
   );
 
   const signOut = useCallback(() => {
+    // Antes de apagar o token: o aparelho não pode continuar recebendo avisos desta conta. Sem esperar nem falhar.
+    teardownPushOnLogout().catch(() => {});
     logoutApi();
     persistActiveOrgId(null);
     clearPostLoginRedirect();
