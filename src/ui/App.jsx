@@ -90,6 +90,7 @@ import { useFinclaDocumentTitle } from "./routing/useFinclaDocumentTitle.js";
 import { FC, FC_MODAL } from "./routing/searchContract.js";
 import { FinclaPageContext } from "./routing/finclaPageContext.jsx";
 import { useNavTo } from "./routing/useNavTo.js";
+import { ConnectionErrorScreen } from "./features/auth/ConnectionErrorScreen.jsx";
 import { useAuthRedirects } from "./routing/useAuthRedirects.js";
 import { statementReconciliationPath } from "./routing/statementImportRoute.js";
 import { cardTabFromPathname } from "./routing/cardNav.js";
@@ -539,6 +540,8 @@ export default function App() {
 
   /** A API interna da visão do cliente (`useClientView()`), na casca de carga, no app pessoal e no painel do consultor. */
   const provideClientView = (screen) => <ClientViewContext.Provider value={account}>{screen}</ClientViewContext.Provider>;
+
+  if (session.connectionError) return <ConnectionErrorScreen onRetry={session.bootstrap} />;
 
   if (session.isAuthenticated && session.user?.subscription?.gateway_provider === "sponsored" && (session.user.subscription.is_entitled === false || pathname === "/checkout")) return <SponsoredAccessPage session={session} />;
 

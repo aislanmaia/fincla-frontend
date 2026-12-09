@@ -1,5 +1,5 @@
 import { clearRequestMemory } from "../cards/model/hooks/requestKey.js";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   formatSessionApiError,
   getCurrentUser,
@@ -24,6 +24,7 @@ import { clearPostLoginRedirect } from "../../routing/postLoginRedirect.js";
 import { teardownPushOnLogout } from "../../../pwa/push.js";
 import { markSessionEnded, markSessionReady } from "../../../pwa/sessionSignal.js";
 import { clearDashboardCache } from "../dashboard/dashboardCache.js";
+import { isTransientBootstrapError } from "./transientError.js";
 import { PASSKEY_LOGIN_EVENT } from "../passkeys/passkeyEvents.js";
 
 const ACTIVE_ORG_KEY = "fincla_active_org_id";
@@ -33,6 +34,8 @@ const EMPTY_SESSION = {
   isBootstrapping: true,
   isLoading: false,
   error: "",
+  /** Abertura sem conseguir falar com o servidor (rede/servidor fora): a sessão NÃO caiu; o app oferece "Tentar de novo". */
+  connectionError: false,
   user: null,
   organizations: [],
   /** Contas de CLIENTE do consultor (`role: consultant`): fora do app pessoal. */
@@ -118,6 +121,9 @@ export function useSession() {
     });
   }, [setViewedClient]);
 
+  const connectionErrorRef = useRef(false);
+  connectionErrorRef.current = session.connectionError;
+
   const bootstrap = useCallback(async () => {
     if (!isAuthenticated()) {
       persistActiveOrgId(null);
@@ -130,6 +136,7 @@ export function useSession() {
       isBootstrapping: true,
       isLoading: true,
       error: "",
+      connectionError: false,
     }));
 
     try {
@@ -152,6 +159,7 @@ export function useSession() {
         isBootstrapping: false,
         isLoading: false,
         error: "",
+        connectionError: false,
         user,
         organizations,
         consultantMemberships: consultantMemberships(orgResponse.organizations),
@@ -165,6 +173,12 @@ export function useSession() {
       if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("fincla:session-ready"));
       return nextSession;
     } catch (error) {
+      // Rede ruim / servidor frio / 5xx: a sessão é válida, só não deu para confirmar.
+      // Mantém token e assinatura de push; só uma falha de autenticação encerra a sessão.
+      if (isTransientBootstrapError(error)) {
+        setSession({ ...EMPTY_SESSION, isBootstrapping: false, connectionError: true });
+        return null;
+      }
       // Sessão que cai sem "Sair": o aparelho também deixa de receber os avisos desta conta (token ainda presente aqui).
       teardownPushOnLogout().catch(() => {});
       logoutApi();
@@ -214,10 +228,15 @@ export function useSession() {
     // Login por passkey (feito na tela de login): o token já está guardado, o resto é o mesmo do login por senha.
     const handlePasskeyLogin = () => { void bootstrap(); };
 
+    // Voltou a internet com a tela "Não foi possível conectar" aberta: tenta sozinho.
+    const handleOnline = () => { if (connectionErrorRef.current) void bootstrap(); };
+
     window.addEventListener("fincla:auth-expired", handleAuthExpired);
+    window.addEventListener("online", handleOnline);
     window.addEventListener(PASSKEY_LOGIN_EVENT, handlePasskeyLogin);
     return () => {
       window.removeEventListener("fincla:auth-expired", handleAuthExpired);
+      window.removeEventListener("online", handleOnline);
       window.removeEventListener(PASSKEY_LOGIN_EVENT, handlePasskeyLogin);
     };
   }, [bootstrap, resetSession]);
