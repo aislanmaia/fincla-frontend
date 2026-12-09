@@ -1,7 +1,7 @@
 /// <reference lib="webworker" />
 import { clientsClaim } from "workbox-core";
 import { isCacheableAssetResponse } from "./assetResponse.js";
-import { buildNotification, resolveNotificationUrl } from "./pushPayload.js";
+import { buildNotification, focusOrOpen, resolveNotificationUrl } from "./pushPayload.js";
 import { cleanupOutdatedCaches, matchPrecache, precacheAndRoute } from "workbox-precaching";
 import { ExpirationPlugin } from "workbox-expiration";
 import { registerRoute } from "workbox-routing";
@@ -72,22 +72,7 @@ self.addEventListener("push", (event) => {
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
   const url = resolveNotificationUrl(event.notification.data?.url, self.location.origin);
-  event.waitUntil(
-    (async () => {
-      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-      const open = windows.find((w) => new URL(w.url).origin === self.location.origin);
-      if (open) {
-        try {
-          const navigated = await open.navigate(url);
-          await (navigated ?? open).focus();
-          return;
-        } catch {
-          /* cai para openWindow */
-        }
-      }
-      await self.clients.openWindow(url);
-    })(),
-  );
+  event.waitUntil(focusOrOpen(self.clients, url, self.location.origin));
 });
 
 // Só assume as abas depois que a pessoa aceitou a atualização (skipWaiting acima).

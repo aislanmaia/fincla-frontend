@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-import { buildNotification, resolveNotificationUrl } from "../pushPayload.js";
+import { buildNotification, focusOrOpen, resolveNotificationUrl } from "../pushPayload.js";
 
 const ORIGIN = "https://app.fincla.com";
 
@@ -17,12 +17,13 @@ describe("buildNotification", () => {
     expect(title).toBe("Fincla");
     expect(options.data.url).toBe("/");
     expect(options.renotify).toBe(false);
+    expect(options.body).toBe("Você tem um aviso no Fincla.");
     expect(badge).toBeNull();
   });
 
   it("keeps badge 0 (clears) and ignores a non numeric badge", () => {
     expect(buildNotification('{"badge":0}').badge).toBe(0);
-    expect(buildNotification('{"badge":"x"}').badge).toBeNull();
+    for (const bad of ['"x"', '"3"', "true", "-1", "null", "[]"]) expect(buildNotification(`{"badge":${bad}}`).badge).toBeNull();
   });
 });
 
@@ -36,5 +37,31 @@ describe("resolveNotificationUrl", () => {
     expect(resolveNotificationUrl("//evil.example/x", ORIGIN)).toBe("/");
     expect(resolveNotificationUrl(undefined, ORIGIN)).toBe("/");
     expect(resolveNotificationUrl("javascript:alert(1)", ORIGIN)).toBe("/");
+  });
+});
+
+describe("focusOrOpen", () => {
+  const win = (over = {}) => {
+    const calls = [];
+    return { url: `${ORIGIN}/dashboard`, calls, focus: vi.fn(async () => { calls.push("focus"); }), navigate: vi.fn(async () => { calls.push("navigate"); return {}; }), ...over };
+  };
+  const clientsWith = (windows) => ({ matchAll: vi.fn().mockResolvedValue(windows), openWindow: vi.fn().mockResolvedValue(null) });
+
+  it("focuses first, then navigates, and does not open a new window", async () => {
+    const w = win();
+    const clients = clientsWith([w]);
+    expect(await focusOrOpen(clients, "/cards", ORIGIN)).toBe("navigated");
+    expect(w.calls).toEqual(["focus", "navigate"]);
+    expect(clients.openWindow).not.toHaveBeenCalled();
+  });
+  it("opens a window when there is no app window (other origins ignored)", async () => {
+    const clients = clientsWith([win({ url: "https://other.example/x" })]);
+    expect(await focusOrOpen(clients, "/cards", ORIGIN)).toBe("opened");
+    expect(clients.openWindow).toHaveBeenCalledWith("/cards");
+  });
+  it("falls back to openWindow when navigate fails", async () => {
+    const clients = clientsWith([win({ navigate: vi.fn().mockRejectedValue(new Error("x")) })]);
+    expect(await focusOrOpen(clients, "/cards", ORIGIN)).toBe("opened");
+    expect(clients.openWindow).toHaveBeenCalledOnce();
   });
 });

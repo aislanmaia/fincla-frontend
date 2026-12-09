@@ -6,6 +6,8 @@
 export const NOTIFICATION_ICON = "/icon-192.png";
 export const NOTIFICATION_BADGE = "/badge-96.png";
 
+export const GENERIC_BODY = "Você tem um aviso no Fincla.";
+
 /** `{title, body, url, tag, badge}` → o que o `showNotification` precisa. Tolera payload ausente, inválido ou parcial. */
 export function buildNotification(raw) {
   let data = null;
@@ -14,11 +16,13 @@ export function buildNotification(raw) {
   } catch {
     data = null;
   }
-  if (!data || typeof data !== "object" || Array.isArray(data)) data = {};
+  const valid = Boolean(data) && typeof data === "object" && !Array.isArray(data);
+  if (!valid) data = {};
   const text = (v) => (typeof v === "string" && v.trim() ? v : undefined);
-  const badge = Number.isFinite(Number(data.badge)) && data.badge !== null && data.badge !== "" ? Math.max(0, Math.floor(Number(data.badge))) : null;
+  // Só um número >= 0 mexe no selo (0 limpa); qualquer outra coisa deixa o selo como está.
+  const badge = typeof data.badge === "number" && Number.isFinite(data.badge) && data.badge >= 0 ? Math.floor(data.badge) : null;
   const options = {
-    body: text(data.body),
+    body: valid ? text(data.body) : GENERIC_BODY,
     tag: text(data.tag),
     renotify: Boolean(text(data.tag)),
     icon: NOTIFICATION_ICON,
@@ -37,4 +41,33 @@ export function resolveNotificationUrl(url, origin) {
   } catch {
     return "/";
   }
+}
+
+/**
+ * Toque na notificação: foca a janela do app já aberta e SÓ DEPOIS navega (o foco precisa do gesto do toque);
+ * `openWindow` apenas quando não há janela do app ou a navegação não aconteceu.
+ */
+export async function focusOrOpen(clients, url, origin) {
+  const windows = await clients.matchAll({ type: "window", includeUncontrolled: true });
+  const open = windows.find((w) => {
+    try {
+      return new URL(w.url).origin === origin;
+    } catch {
+      return false;
+    }
+  });
+  if (open) {
+    try {
+      await open.focus();
+    } catch {
+      /* foco é melhor esforço */
+    }
+    try {
+      if (await open.navigate(url)) return "navigated";
+    } catch {
+      /* cai para openWindow */
+    }
+  }
+  await clients.openWindow(url);
+  return "opened";
 }
