@@ -37,6 +37,7 @@ import { accessCheckoutPath, canSubscribeDuringCourtesy } from "../features/subs
 import { ConsultantSubscriptionPanel } from "../features/consultant/ConsultantSubscriptionPanel.jsx";
 import { SectionCard, SectionHeader } from "../features/settings/SectionCard.jsx";
 import { PushNotificationsSettings } from "../features/settings/PushNotificationsSettings.jsx";
+import { PasskeySettings } from "../features/passkeys/PasskeySettings.jsx";
 import { ProfileTabs, profilePanelDomId, profileTabDomId } from "../features/settings/ProfileTabs.jsx";
 import { PageTitle } from "../components/primitives";
 import { CardEmptyWithCta } from "../features/shellExtras.jsx";
@@ -355,6 +356,7 @@ export function ConfiguracoesPage({
           </div>
         </SectionCard>
 
+        <PasskeySettings />
         <PushNotificationsSettings />
       </div>
     );
