@@ -1,9 +1,9 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useLayoutEffect, useRef, useState } from "react";
 
 import { AnimNum } from "../../components/primitives.jsx";
 import { currencyInfo } from "../../money/currencyRegistry.js";
-import { T } from "../../tokens";
-import { G } from "../../typography";
+import { SPACE, T } from "../../tokens";
+import { G, TYPE } from "../../typography";
 import { DisclosureChevron } from "../../components/DisclosureChevron.jsx";
 import { fmtCount } from "../../formatters.js";
 
@@ -14,6 +14,78 @@ const LABELS = [
 ];
 
 const divider = { paddingRight: 14, marginRight: 14, borderRight: `1px solid ${T.border}` };
+
+/* Estilo do valor da faixa (Geist Mono 13/800). Um só, para os três números de sempre e para os de Dívidas. */
+const VALUE_STYLE = {
+  ...G,
+  fontFamily: "'Geist Mono',monospace",
+  fontSize: 13,
+  fontWeight: 800,
+  whiteSpace: "nowrap",
+  flexShrink: 0,
+};
+
+/* ── Faixa com Dívidas (B7, TX3–TX5, TX28–TX30, R-TX8) ────────────────────────────────────────────────────────────
+   Quantos números existem no mês escolhe a FAMÍLIA de layouts; a largura medida da própria faixa só escolhe dentro dela.
+   Cada modo vale quando a faixa >= max(limiar medido na prancha `TransacoesFaixaComputador`, largura que o conteúdo pede). */
+export const STRIP_THRESHOLDS = Object.freeze({
+  four: Object.freeze({ row: 880, grid2Beside: 520 }),
+  five: Object.freeze({ row: 730, grid3: 420 }),
+});
+/* O que a caixa gasta fora das figuras: borda de 1 px dos dois lados + padding de 14 dos dois lados + o chevron (24) e o
+   recuo dele (12). `DIVIDER_PX` = paddingRight + marginRight + borda do `divider`. */
+const BOX_PX = 2 + 28 + 24 + 12;
+const DIVIDER_PX = 14 + 14 + 1;
+const LABEL_GAP_PX = 7;
+const LABEL_TRACKING = "0.08em";
+
+/* A caixa da faixa, o botão ⌄ e o texto do detalhe: os mesmos nos dois layouts. */
+const BOX_STYLE = {
+  background: T.surface,
+  border: `1px solid ${T.border}`,
+  borderRadius: 11,
+  padding: "8px 14px",
+  minWidth: 0,
+};
+const chevronStyle = (expanded) => ({
+  ...G,
+  width: 24,
+  height: 24,
+  borderRadius: 7,
+  border: `1px solid ${expanded ? "#BFD3FA" : T.border}`,
+  background: expanded ? T.blueLight : T.surface,
+  color: expanded ? T.blue : T.inkMid,
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "center",
+  fontSize: 11,
+  cursor: "pointer",
+  marginLeft: 12,
+  flexShrink: 0,
+});
+const DETAIL_RULE = { gridColumn: "1 / -1", height: 1, background: T.border, margin: "10px 0" };
+const DETAIL_TEXT = { ...G, fontSize: 11, color: T.inkLight, lineHeight: 1.45 };
+
+/** O modo de layout de uma faixa de 4 ou 5 números. `needs` = larguras que o conteúdo pede (0 enquanto não medido). */
+export function stripLayoutMode(count, width, needs = {}) {
+  const w = width > 0 ? width : Infinity; // sem medida ainda: o layout mais largo, como a faixa de hoje
+  if (count >= 5) {
+    if (w >= Math.max(STRIP_THRESHOLDS.five.row, needs.row ?? 0)) return "row-top";
+    if (w >= Math.max(STRIP_THRESHOLDS.five.grid3, needs.grid3 ?? 0)) return "grid3-top";
+    return "grid2-top";
+  }
+  if (w >= Math.max(STRIP_THRESHOLDS.four.row, needs.row ?? 0)) return "row-beside";
+  if (w >= Math.max(STRIP_THRESHOLDS.four.grid2Beside, needs.grid2 ?? 0)) return "grid2-beside";
+  return "grid2-top";
+}
+
+const LAYOUT = {
+  "row-beside": { cols: null, top: false, spec: "TX3" },
+  "grid2-beside": { cols: 2, top: false, spec: "TX4" },
+  "grid2-top": { cols: 2, top: true, spec: "TX5" },
+  "row-top": { cols: null, top: true, spec: "TX29" },
+  "grid3-top": { cols: 3, top: true, spec: "TX30" },
+};
 
 /**
  * Faixa de estatísticas do filtro — mora na MESMA linha do título.
@@ -59,6 +131,9 @@ export function TransactionsStats({
   fmt,
   /** Moeda dos totais (#268): recorte numa conta em euro → "€". `null` = real. */
   currency = null,
+  /** Dívidas (B7): `debt_movements.paydown` → 4º número; `debt_movements.received` → “Empréstimo recebido”. `null` = não existe no mês. */
+  debtPaydown = null,
+  received = null,
 }) {
   const animPrefix = `${currencyInfo(currency || "BRL").symbol}\u00a0`;
   /* A faixa mede o PRÓPRIO box e escolhe o layout a partir dele.
@@ -83,6 +158,20 @@ export function TransactionsStats({
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
+  /* Dívidas: o que o conteúdo pede. Um medidor invisível (só existe com 4 ou 5 números) diz a largura natural de cada
+     rótulo e de cada valor; os modos abaixo somam o que cada um precisa. Sem layout (jsdom) tudo mede 0 e só os limiares valem. */
+  const nFig = 3 + (debtPaydown != null ? 1 : 0) + (received != null ? 1 : 0);
+  const comDividas = nFig > 3;
+  const medidorRef = useRef(null);
+  const [medidas, setMedidas] = useState(null);
+  const medidaChave = `${nFig}|${receita}|${despesa}|${resultado}|${debtPaydown}|${received}|${unknown}|${currency}`;
+  useLayoutEffect(() => {
+    const el = medidorRef.current;
+    if (!comDividas || !el) return;
+    const read = (kind) =>
+      [...el.querySelectorAll(`[data-measure="${kind}"]`)].map((n) => n.offsetWidth || 0);
+    setMedidas({ label: read("label"), value: read("value") });
+  }, [comDividas, medidaChave]);
   const empilhado = stacked || (larguraMedida > 0 && larguraMedida < 560);
   const rotulosCurtos = compactLabels || (larguraMedida > 0 && larguraMedida < 652);
 
@@ -97,6 +186,35 @@ export function TransactionsStats({
     { color: despesaPositiva ? T.red : T.green, sinal: "−", valor: Math.abs(despesa) },
     { color: resultado >= 0 ? T.green : T.red, sinal: resultado >= 0 ? "+" : "−", valor: Math.abs(resultado) },
   ];
+
+  const figs = [
+    { key: "receitas", label: "Receitas", color: values[0].color, sinal: values[0].sinal, valor: values[0].valor },
+    { key: "despesas", label: "Despesas", color: values[1].color, sinal: values[1].sinal, valor: values[1].valor },
+    { key: "resultado", label: "Resultado", color: values[2].color, sinal: values[2].sinal, valor: values[2].valor },
+    ...(debtPaydown != null
+      ? [{ key: "abatimento", label: "Abatimento de dívida", color: T.inkMid, sinal: "−", valor: Math.abs(debtPaydown) }]
+      : []),
+    ...(received != null
+      ? [{ key: "recebido", label: "Empréstimo recebido", color: T.inkMid, sinal: "+", valor: Math.abs(received), spec: "TX28" }]
+      : []),
+  ];
+  const needs = (() => {
+    if (!medidas || medidas.label.length !== figs.length) return {};
+    const L = medidas.label;
+    const V = medidas.value;
+    const beside = figs.map((_, i) => L[i] + LABEL_GAP_PX + V[i]);
+    const top = figs.map((_, i) => Math.max(L[i], V[i]));
+    const rowOf = (arr, from, to) => arr.slice(from, to).reduce((a, b) => a + b, 0) + DIVIDER_PX * Math.max(0, to - from - 1);
+    const widest = (arr, size) => {
+      let max = 0;
+      for (let i = 0; i < arr.length; i += size) max = Math.max(max, rowOf(arr, i, Math.min(arr.length, i + size)));
+      return max + BOX_PX;
+    };
+    return nFig >= 5
+      ? { row: rowOf(top, 0, figs.length) + BOX_PX, grid3: widest(top, 3) }
+      : { row: rowOf(beside, 0, figs.length) + BOX_PX, grid2: widest(beside, 2) };
+  })();
+  const modo = comDividas ? stripLayoutMode(nFig, larguraMedida, needs) : null;
 
   /* `receita` vem do summary remoto (o filtro INTEIRO), enquanto `countReceita`
      conta só as linhas carregadas. Dividir um pelo outro dava uma "média" que
@@ -245,9 +363,103 @@ export function TransactionsStats({
     </>,
   ];
 
+  if (comDividas) {
+    const lay = LAYOUT[modo];
+    const perRow = lay.cols ?? figs.length;
+    const text = (f) => (unknown ? "—" : null);
+    return (
+      <div
+        ref={caixaRef}
+        data-spec={lay.spec}
+        data-layout={modo}
+        style={{
+          position: "relative",
+          display: "grid",
+          gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr)) auto`,
+          rowGap: SPACE[8],
+          alignItems: "start",
+          ...BOX_STYLE,
+        }}
+      >
+        {/* Medidor invisível: a largura natural de cada rótulo e de cada valor, sem quebra. */}
+        <div ref={medidorRef} aria-hidden="true" style={{ position: "absolute", visibility: "hidden", pointerEvents: "none", whiteSpace: "nowrap" }}>
+          {figs.map((f) => (
+            <span key={f.key} style={{ display: "inline-block" }}>
+              <span data-measure="label" style={{ ...TYPE.tableHead, ...G, letterSpacing: LABEL_TRACKING, display: "inline-block", whiteSpace: "nowrap" }}>{f.label}</span>
+              <span data-measure="value" style={{ ...VALUE_STYLE, display: "inline-block" }}>{unknown ? "—" : `${f.sinal}${animPrefix}${fmt(f.valor).replace(/^\D+/, "")}`}</span>
+            </span>
+          ))}
+        </div>
+        {figs.map((f, i) => {
+          const lastInRow = (i + 1) % perRow === 0 || i === figs.length - 1;
+          return (
+            <div
+              key={f.key}
+              data-spec={f.spec}
+              data-fig={f.key}
+              style={{
+                display: "flex",
+                flexDirection: lay.top ? "column" : "row",
+                alignItems: lay.top ? "flex-start" : "baseline",
+                gap: lay.top ? SPACE[2] : SPACE[6],
+                minWidth: 0,
+                overflow: "hidden",
+                ...(lastInRow ? null : divider),
+              }}
+            >
+              <span
+                data-spec="TX1"
+                style={{
+                  ...G,
+                  ...TYPE.tableHead,
+                  letterSpacing: LABEL_TRACKING,
+                  color: T.inkGhost,
+                  /* O rótulo QUEBRA linha; nunca some nem vira abreviação. */
+                  minWidth: 0,
+                  overflowWrap: "break-word",
+                }}
+              >
+                {f.label}
+              </span>
+              <span data-spec="TX2" style={{ ...VALUE_STYLE, color: unknown ? T.inkLight : f.color }}>
+                {text(f) ?? (
+                  <>
+                    {f.sinal}
+                    <AnimNum value={f.valor} prefix={animPrefix} />
+                  </>
+                )}
+              </span>
+            </div>
+          );
+        })}
+        <button
+          type="button"
+          data-spec="TX6"
+          onClick={onToggleExpanded}
+          aria-expanded={expanded}
+          aria-label={expanded ? "Recolher detalhes das estatísticas" : "Ver detalhes das estatísticas"}
+          style={{ ...chevronStyle(expanded), gridColumn: perRow + 1, gridRow: 1 }}
+        >
+          <DisclosureChevron open={expanded} size={13} />
+        </button>
+        {expanded && !unknown ? (
+          <>
+            <div style={DETAIL_RULE} />
+            {details.map((node, i) => (
+              <div key={LABELS[i].key} style={{ gridColumn: "1 / -1", display: "flex", flexDirection: "column", minWidth: 0 }}>
+                <div style={DETAIL_TEXT}>{node}</div>
+              </div>
+            ))}
+          </>
+        ) : null}
+      </div>
+    );
+  }
+
   return (
     <div
       ref={caixaRef}
+      data-spec="TX7"
       style={{
         display: "grid",
         /* Empilhado no mobile: três colunas de `rótulo + −R$ 1.234,56` com
@@ -258,11 +470,7 @@ export function TransactionsStats({
           ? "minmax(0, 1fr) minmax(0, 1fr) auto"
           : "repeat(3, minmax(0, 1fr)) auto",
         alignItems: "center",
-        background: T.surface,
-        border: `1px solid ${T.border}`,
-        borderRadius: 11,
-        padding: "8px 14px",
-        minWidth: 0,
+        ...BOX_STYLE,
       }}
     >
       {LABELS.map((l, i) => (
@@ -317,12 +525,7 @@ export function TransactionsStats({
           </span>
           <span
             style={{
-              ...G,
-              fontFamily: "'Geist Mono',monospace",
-              fontSize: 13,
-              fontWeight: 800,
-              whiteSpace: "nowrap",
-              flexShrink: 0,
+              ...VALUE_STYLE,
               color: unknown ? T.inkLight : values[i].color,
             }}
           >
@@ -348,20 +551,7 @@ export function TransactionsStats({
         aria-expanded={expanded}
         aria-label={expanded ? "Recolher detalhes das estatísticas" : "Ver detalhes das estatísticas"}
         style={{
-          ...G,
-          width: 24,
-          height: 24,
-          borderRadius: 7,
-          border: `1px solid ${expanded ? "#BFD3FA" : T.border}`,
-          background: expanded ? T.blueLight : T.surface,
-          color: expanded ? T.blue : T.inkMid,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          fontSize: 11,
-          cursor: "pointer",
-          marginLeft: 12,
-          flexShrink: 0,
+          ...chevronStyle(expanded),
           // Empilhado ele divide a linha com o Resultado: alinhar embaixo o põe
           // na altura do número, e não flutuando no meio das duas linhas.
           ...(empilhado ? { alignSelf: "end", marginBottom: 2 } : null),
@@ -372,7 +562,7 @@ export function TransactionsStats({
 
       {expanded && !unknown ? (
         <>
-          <div style={{ gridColumn: "1 / -1", height: 1, background: T.border, margin: "10px 0" }} />
+          <div style={DETAIL_RULE} />
           {details.map((node, i) => (
             <div
               key={LABELS[i].key}
@@ -387,7 +577,7 @@ export function TransactionsStats({
                   : null),
               }}
             >
-              <div style={{ ...G, fontSize: 11, color: T.inkLight, lineHeight: 1.45 }}>{node}</div>
+              <div style={DETAIL_TEXT}>{node}</div>
             </div>
           ))}
         </>
