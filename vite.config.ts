@@ -1,9 +1,74 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
+import { VitePWA } from "vite-plugin-pwa";
 
-export default defineConfig({
-  plugins: [react()],
+// Tokens: T.bg em src/ui/tokens.js (este arquivo roda em Node, sem importar o módulo de UI).
+const BRAND_BG = "#F8F7F5";
+
+// Kill switch do PWA: VITE_PWA_KILL_SWITCH=1 nas variáveis de build do Cloudflare Pages (ou .env.production) + novo deploy.
+// O sw.js publicado passa a se autodestruir (desregistra e limpa caches) e src/main.jsx para de registrar,
+// então o desregistro se mantém. Para religar: remover a variável e publicar de novo.
+// Lido via loadEnv para valer a mesma fonte que o import.meta.env do src/main.jsx (.env* + ambiente).
+function isPwaKillSwitchOn(mode: string) {
+  return loadEnv(mode, process.cwd(), "VITE_").VITE_PWA_KILL_SWITCH === "1";
+}
+
+// Identificador do build gravado no sw.js. Sem ele o sw.js sairia idêntico a cada deploy (o precache só tem
+// offline.html e ícones) e o navegador nunca acharia versão nova — o aviso "Atualizar" não apareceria.
+const BUILD_ID = process.env.CF_PAGES_COMMIT_SHA || Date.now().toString(36);
+
+export default defineConfig(({ mode }) => ({
+  plugins: [
+    react(),
+    VitePWA({
+      // Registro explícito em src/main.jsx (nunca no admin). Sem script injetado.
+      injectRegister: false,
+      // "prompt": a versão nova só assume quando a pessoa toca em "Atualizar".
+      registerType: "prompt",
+      // SW próprio (src/pwa/sw.js): navegação só na rede + offline.html, sem index.html em cache.
+      strategies: "injectManifest",
+      srcDir: "src/pwa",
+      filename: "sw.js",
+      // Kill switch: ver PWA_KILL_SWITCH no topo do arquivo.
+      selfDestroying: isPwaKillSwitchOn(mode),
+      devOptions: { enabled: false },
+      injectManifest: {
+        // Só o essencial offline entra no precache (poucos KB). Os assets com hash vão por cache em runtime
+        // (CacheFirst, ver src/pwa/sw.js) — nada de baixar vários MiB na primeira visita em dados móveis.
+        globPatterns: ["offline.html"],
+        globIgnores: ["**/index.html"],
+        // Amarra a revisão do offline.html ao build: todo deploy muda o sw.js e dispara o aviso de versão nova.
+        manifestTransforms: [
+          async (entries) => ({
+            manifest: entries.map((e) => (e.url === "offline.html" ? { ...e, revision: `${e.revision}-${BUILD_ID}` } : e)),
+            warnings: [],
+          }),
+        ],
+      },
+      manifest: {
+        name: "Fincla",
+        short_name: "Fincla",
+        description: "Fincla - Assistente Financeiro Inteligente. Controle suas finanças, acompanhe transações, cartões e metas em um só lugar.",
+        lang: "pt-BR",
+        start_url: "/",
+        scope: "/",
+        display: "standalone",
+        background_color: BRAND_BG,
+        theme_color: BRAND_BG,
+        icons: [
+          { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+        ],
+        shortcuts: [
+          { name: "Transações", short_name: "Transações", url: "/transactions", icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }] },
+          { name: "Cartões", short_name: "Cartões", url: "/cards", icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }] },
+          { name: "Planejar", short_name: "Planejar", url: "/planning", icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }] },
+        ],
+      },
+    }),
+  ],
   test: {
     environment: "node",
     globals: false,
@@ -55,4 +120,4 @@ export default defineConfig({
     port: 3000,
     host: true,
   },
-});
+}));
