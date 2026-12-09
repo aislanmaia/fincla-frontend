@@ -1,0 +1,160 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+let clientView = { isClientView: false };
+vi.mock("../../clientView/clientViewContext.js", async (orig) => ({ ...(await orig()), useClientView: () => clientView }));
+vi.mock("../../../../api/push", () => ({ getPushConfig: vi.fn() }));
+vi.mock("../../../../pwa/push.js", () => ({ getPushSupport: vi.fn(), getDeviceState: vi.fn(), subscribe: vi.fn(), unsubscribe: vi.fn(), subscriptionMatchesKey: vi.fn(() => true) }));
+let installSupport = "ios";
+vi.mock("../../../../pwa/InstallSheet.jsx", () => ({
+  useInstallSupport: () => installSupport,
+  InstallSheet: ({ onClose }) => <div data-testid="install-sheet"><button onClick={onClose}>fechar</button></div>,
+}));
+
+import { getPushConfig } from "../../../../api/push";
+import { getDeviceState, getPushSupport, subscribe, subscriptionMatchesKey, unsubscribe } from "../../../../pwa/push.js";
+import { PushNotificationsSettings } from "../PushNotificationsSettings.jsx";
+
+const setup = ({ enabled = true, support = "available", sub = null, serviceWorker = true, key = "K" } = {}) => {
+  vi.mocked(getPushConfig).mockResolvedValue({ enabled, vapid_public_key: key });
+  vi.mocked(getPushSupport).mockReturnValue(support);
+  vi.mocked(getDeviceState).mockResolvedValue({ serviceWorker, subscription: sub });
+};
+
+beforeEach(() => { clientView = { isClientView: false }; installSupport = "ios"; vi.clearAllMocks(); vi.mocked(subscriptionMatchesKey).mockReturnValue(true); });
+afterEach(cleanup);
+
+describe("PushNotificationsSettings", () => {
+  it("is hidden when the backend is off", async () => {
+    setup({ enabled: false });
+    const { container } = render(<PushNotificationsSettings />);
+    await waitFor(() => expect(getPushConfig).toHaveBeenCalled());
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("is hidden in the consultant's client view and does not even ask the backend", () => {
+    clientView = { isClientView: true };
+    setup();
+    const { container } = render(<PushNotificationsSettings />);
+    expect(container).toBeEmptyDOMElement();
+    expect(getPushConfig).not.toHaveBeenCalled();
+  });
+
+  it("shows an off switch and turns on after a successful subscribe", async () => {
+    setup();
+    vi.mocked(subscribe).mockResolvedValue({ status: "subscribed" });
+    render(<PushNotificationsSettings />);
+    const sw = await screen.findByRole("switch", { name: "Avisos de fatura" });
+    expect(sw).toHaveAttribute("aria-checked", "false");
+    expect(screen.getByText("Lembrete 3 dias antes, no dia do vencimento e se a fatura atrasar.")).toBeTruthy();
+    expect(screen.getByText("Vale para este aparelho.")).toBeTruthy();
+    fireEvent.click(sw);
+    await waitFor(() => expect(sw).toHaveAttribute("aria-checked", "true"));
+    expect(subscribe).toHaveBeenCalledWith({ enabled: true, vapid_public_key: "K" });
+    expect(screen.getByRole("status")).toHaveTextContent("Avisos ligados neste aparelho");
+  });
+
+  it("starts on when this device is already subscribed, and turns off", async () => {
+    setup({ sub: { endpoint: "e" } });
+    vi.mocked(unsubscribe).mockResolvedValue({ browser: true, backend: true, ok: true });
+    render(<PushNotificationsSettings />);
+    const sw = await screen.findByRole("switch");
+    expect(sw).toHaveAttribute("aria-checked", "true");
+    fireEvent.click(sw);
+    await waitFor(() => expect(sw).toHaveAttribute("aria-checked", "false"));
+  });
+
+  it("re-reads the real state when turning off fails: still subscribed -> stays on with a message", async () => {
+    setup({ sub: { endpoint: "e" } });
+    vi.mocked(unsubscribe).mockResolvedValue({ browser: false, backend: true, ok: false });
+    render(<PushNotificationsSettings />);
+    const sw = await screen.findByRole("switch");
+    fireEvent.click(sw);
+    expect(await screen.findByRole("status")).toHaveTextContent("Não foi possível desligar");
+    expect(sw).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("when only the backend call failed, the browser is already unsubscribed: shows off, no error", async () => {
+    setup({ sub: { endpoint: "e" } });
+    vi.mocked(unsubscribe).mockResolvedValue({ browser: true, backend: false, ok: false });
+    render(<PushNotificationsSettings />);
+    const sw = await screen.findByRole("switch");
+    vi.mocked(getDeviceState).mockResolvedValue({ serviceWorker: true, subscription: null });
+    fireEvent.click(sw);
+    await waitFor(() => expect(sw).toHaveAttribute("aria-checked", "false"));
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("says the browser does not receive notifications when there is no service worker", async () => {
+    setup({ serviceWorker: false });
+    render(<PushNotificationsSettings />);
+    expect(await screen.findByText("Este navegador não recebe notificações.")).toBeTruthy();
+    expect(screen.queryByRole("switch")).toBeNull();
+  });
+
+  it("is hidden when the backend is on but sends no VAPID key", async () => {
+    setup({ key: null });
+    const { container } = render(<PushNotificationsSettings />);
+    await waitFor(() => expect(getPushConfig).toHaveBeenCalled());
+    expect(container).toBeEmptyDOMElement();
+  });
+
+  it("goes to the blocked state when the person refuses the permission", async () => {
+    setup();
+    vi.mocked(subscribe).mockResolvedValue({ status: "denied" });
+    render(<PushNotificationsSettings />);
+    fireEvent.click(await screen.findByRole("switch"));
+    expect(await screen.findByText(/estão bloqueadas para o Fincla neste aparelho/)).toBeTruthy();
+    expect(screen.getByRole("switch")).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("stays off, with no message, when the prompt is dismissed", async () => {
+    setup();
+    vi.mocked(subscribe).mockResolvedValue({ status: "dismissed" });
+    render(<PushNotificationsSettings />);
+    const sw = await screen.findByRole("switch");
+    fireEvent.click(sw);
+    await waitFor(() => expect(subscribe).toHaveBeenCalled());
+    expect(screen.queryByRole("status")).toBeNull();
+    expect(sw).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("shows the blocked text with a disabled switch when already denied", async () => {
+    setup({ support: "denied" });
+    render(<PushNotificationsSettings />);
+    expect(await screen.findByText("As notificações estão bloqueadas para o Fincla neste aparelho. Libere nas configurações do navegador.")).toBeTruthy();
+    expect(screen.getByRole("switch")).toHaveAttribute("aria-disabled", "true");
+  });
+
+  it("explains iOS install and opens the install sheet", async () => {
+    setup({ support: "ios-needs-install" });
+    render(<PushNotificationsSettings />);
+    expect(await screen.findByText("No iPhone, os avisos funcionam com o Fincla instalado na tela inicial.")).toBeTruthy();
+    expect(screen.queryByRole("switch")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Como instalar" }));
+    expect(screen.getByTestId("install-sheet")).toBeTruthy();
+  });
+
+  it("tells iOS app webviews to open Safari instead of offering the install sheet", async () => {
+    installSupport = "none";
+    setup({ support: "ios-needs-install" });
+    render(<PushNotificationsSettings />);
+    expect(await screen.findByText("Abra o Fincla no Safari para instalar e receber avisos.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Como instalar" })).toBeNull();
+  });
+
+  it("shows off when the existing subscription was made with an old VAPID key", async () => {
+    setup({ sub: { endpoint: "e" } });
+    vi.mocked(subscriptionMatchesKey).mockReturnValue(false);
+    render(<PushNotificationsSettings />);
+    expect(await screen.findByRole("switch")).toHaveAttribute("aria-checked", "false");
+  });
+
+  it("says the browser does not receive notifications when unsupported", async () => {
+    setup({ support: "unsupported" });
+    render(<PushNotificationsSettings />);
+    expect(await screen.findByText("Este navegador não recebe notificações.")).toBeTruthy();
+    expect(screen.queryByRole("switch")).toBeNull();
+  });
+});
