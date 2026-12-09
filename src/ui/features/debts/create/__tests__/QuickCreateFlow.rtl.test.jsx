@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { QuickCreateFlow } from "../QuickCreateFlow.jsx";
-import { clearDebtNotice } from "../debtNotice.jsx";
+import { clearDebtNotice } from "../../shared/debtNotice.jsx";
 import { hold } from "../../model/hooks/__tests__/debtHttpDouble.js";
 import { QUICK_PREVIEW_DECLARED, QUICK_PREVIEW_OFFER, installCreateHttp, fail, ok, fixtures } from "./createHarness.js";
 

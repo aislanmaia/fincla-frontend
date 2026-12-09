@@ -3,7 +3,7 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
-import { clearDebtNotice } from "../../create/debtNotice.jsx";
+import { clearDebtNotice } from "../../shared/debtNotice.jsx";
 import { fail, installHttp, ok } from "../../model/hooks/__tests__/debtHttpDouble.js";
 import fixtures from "../../../../../api/__fixtures__/debt_family.example.json";
 import { DebtsListPage } from "../DebtsListPage.jsx";

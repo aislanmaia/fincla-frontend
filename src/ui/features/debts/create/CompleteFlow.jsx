@@ -21,7 +21,7 @@ import {
   COMPLETE_STEP_TITLES, completeCreateBody, completeInputsValid, completeName, completePreviewBody, completeSteps, createErrorText, dayOfMonth, firstPeriodWarning,
   moneyWire, rangeFieldOf, readMoney, suggestedName, systemOptions, termsBody, validateCompleteStep,
 } from "./createModel.js";
-import { showDebtNotice } from "./debtNotice.jsx";
+import { showDebtNotice } from "../shared/debtNotice.jsx";
 import { useSaveDebt } from "./useSaveDebt.js";
 import { warningLines } from "../model/debtMessages.js";
 

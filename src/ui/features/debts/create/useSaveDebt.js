@@ -4,7 +4,7 @@ import { createDebt, newUndoKey, replayUndo } from "../../../../api/debts";
 import { afterWrite, useAction } from "../../cards/model/hooks/useUndoNotice.js";
 import { errorMessage } from "../model/debtMessages.js";
 import { createErrorText } from "./createModel.js";
-import { showDebtNotice } from "./debtNotice.jsx";
+import { showDebtNotice } from "../shared/debtNotice.jsx";
 
 const newKey = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUUID() : `debt-${Date.now()}-${Math.random().toString(16).slice(2)}`);
 

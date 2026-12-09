@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { CompleteFlow } from "../CompleteFlow.jsx";
 import { CompleteTermsFlow } from "../CompleteTermsFlow.jsx";
-import { clearDebtNotice } from "../debtNotice.jsx";
+import { clearDebtNotice } from "../../shared/debtNotice.jsx";
 import { ACCOUNT, CREATED, fail, fixtures, installCreateHttp, ok } from "./createHarness.js";
 
 let http;
@@ -15,7 +15,7 @@ afterEach(() => { cleanup(); clearDebtNotice(); http?.uninstall(); http = null; 
 const TODAY = "2026-12-05";
 const caps = { method: "GET", match: /\/financial\/capabilities$/, reply: () => ok(fixtures.capabilities) };
 const install = ({ preview = fixtures.preview_complete_from_today, over = [], ...rest } = {}) =>
-  installCreateHttp({ preview: undefined, over: [caps, { method: "POST", match: /^\/debts\/preview$/, reply: (c) => ok(typeof preview === "function" ? preview(c.data) : preview) }, ...over], ...rest });
+  installCreateHttp({ preview: undefined, over: [...over, caps, { method: "POST", match: /^\/debts\/preview$/, reply: (c) => ok(typeof preview === "function" ? preview(c.data) : preview) }], ...rest });
 const mount = (props = {}) => {
   const navigate = vi.fn();
   render(<CompleteFlow organizationId="org-1" isMobile={false} navigate={navigate} today={TODAY} {...props} />);
@@ -253,5 +253,104 @@ describe("recorrência candidata no completo (R-CR6)", () => {
     await screen.findByRole("heading", { name: "Essa parcela já está cadastrada como recorrência?" });
     expect(screen.getByRole("button", { name: "Continuar" }).disabled).toBe(true);
     expect(http.calls.some((c) => c.method === "POST" && c.path === "/debts")).toBe(false);
+  });
+});
+
+describe("E4 leva Idempotency-Key e o corpo do contrato completo", () => {
+  const finish = async () => {
+    await screen.findByRole("heading", { name: "Prévia das parcelas" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cadastrar dívida" }).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Cadastrar dívida" }));
+    await waitFor(() => expect(http.calls.some((c) => c.method === "POST" && c.path === "/debts")).toBe(true));
+  };
+
+  it("“Desde o começo”: datas, nº de parcelas e já pagas no E4, com Idempotency-Key", async () => {
+    http = install({ preview: fixtures.preview_complete_from_today });
+    mount();
+    await toPreview({ mode: "contract" });
+    await finish();
+    const body = http.calls.find((c) => c.method === "POST" && c.path === "/debts").data;
+    expect(body).toMatchObject({ entry_mode: "complete", opening_mode: "contract", original_principal: "60000.00", origination_date: "2025-11-05", first_due_date: "2025-12-10", number_of_payments: 48, installments_paid_before: 12, payment_account_id: ACCOUNT.id });
+    expect(body).not.toHaveProperty("disbursement");
+    const write = http.requests.find((r) => r.method === "POST" && r.path === "/debts");
+    expect(write.key).toBeTruthy();
+  });
+
+  it("disbursement “Sim”: conta, data e valor que caiu vão no E4", async () => {
+    http = install({ preview: fixtures.preview_complete_from_today });
+    mount();
+    await throughRate({ mode: "contract" });
+    await fillInstallments({ mode: "contract", paid: "0", firstDue: "10/01/2027" });
+    next();
+    await screen.findByRole("heading", { name: "Mais alguma coisa?" });
+    fireEvent.click(await screen.findByRole("radio", { name: /Conta principal/ })); next();
+    await screen.findByRole("heading", { name: "O dinheiro caiu na sua conta?" });
+    radio(/^Sim, caiu na conta/);
+    typeInto("Valor que caiu", "59.000,00");
+    next();
+    await finish();
+    const body = http.calls.find((c) => c.method === "POST" && c.path === "/debts").data;
+    expect(body.disbursement).toEqual({ account_id: ACCOUNT.id, amount: "59000.00", occurred_on: TODAY });
+  });
+});
+
+describe("erros da prévia (B5 §6, B4 §5)", () => {
+  const rangeFail = (params) => fail(422, { error: "DEBT_TERMS_INVALID", params });
+
+  it("taxa fora da faixa: volta ao passo da taxa com a frase no campo e não segue", async () => {
+    http = install({ preview: () => { throw new Error("unused"); }, over: [{ method: "POST", match: /^\/debts\/preview$/, reply: () => rangeFail({ field: "rate", max: "0.2" }) }] });
+    mount();
+    await throughRate({ mode: "balance" });
+    await fillInstallments({ mode: "balance" });
+    expect(await screen.findByRole("heading", { name: "Qual a taxa de juros?" })).toBeTruthy();
+    expect(screen.getByText("Confira a taxa: de 0% a 20% ao mês.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Continuar" }).disabled).toBe(true);
+    typeInto("Taxa de juros", "1,5");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Continuar" }).disabled).toBe(false));
+  });
+
+  it("prazo fora da faixa: a frase fica em “Quantas faltam” e o passo não segue", async () => {
+    http = install({ over: [{ method: "POST", match: /^\/debts\/preview$/, reply: () => rangeFail({ field: "number_of_payments", max: 600 }) }] });
+    mount();
+    await throughRate({ mode: "balance" });
+    await fillInstallments({ mode: "balance" });
+    expect(await screen.findByText("Quantas parcelas: de 1 a 600.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Continuar" }).disabled).toBe(true);
+  });
+
+  it("qualquer outro erro da prévia NÃO trava o cadastro", async () => {
+    http = install({ over: [{ method: "POST", match: /^\/debts\/preview$/, reply: () => fail(500) }] });
+    mount();
+    await toPreview({ mode: "balance" });
+    expect(await screen.findByText("Não foi possível calcular agora.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cadastrar dívida" }).disabled).toBe(false);
+  });
+});
+
+describe("desfazer de completar termos", () => {
+  it("reenvia o undo do BE inalterado (caminho próprio), com a mesma Idempotency-Key, e chama onSaved/onUndone", async () => {
+    const undo = { method: "POST", path: "/v1/debts/d1/revert-xyz", body: { restore: true } };
+    http = install({ over: [
+      { method: "GET", match: /^\/debts\/d1$/, reply: () => ok({ id: "d1", name: "Empréstimo pessoal", product_type: "personal_loan", currency: "BRL" }) },
+      { method: "POST", match: /\/debts\/d1\/complete-terms$/, reply: () => ok({ id: "d1", undo }) },
+      { method: "POST", match: /\/debts\/d1\/revert-xyz$/, reply: () => ok({ id: "d1" }) },
+    ] });
+    const onSaved = vi.fn(); const onUndone = vi.fn();
+    render(<CompleteTermsFlow organizationId="org-1" debtId="d1" isMobile={false} navigate={vi.fn()} today={TODAY} onSaved={onSaved} onUndone={onUndone} />);
+    await screen.findByRole("heading", { name: "Quanto você pegou?" });
+    radio(/^A partir de hoje/); typeInto("Saldo de hoje", "49.403,17"); next();
+    typeInto("Taxa de juros", "1,79"); next();
+    await screen.findByRole("radio", { name: /Tabela Price/ });
+    fireEvent.click(screen.getByRole("radio", { name: /Tabela Price/ })); next();
+    await fillInstallments({ mode: "balance" }); next();
+    await screen.findByRole("heading", { name: "Prévia das parcelas" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" }).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    expect(await screen.findByText("Dados da dívida completados.")).toBeTruthy();
+    expect(onSaved).toHaveBeenCalledWith({ id: "d1" });
+    fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(http.calls.some((c) => c.path === "/debts/d1/revert-xyz")).toBe(true));
+    expect(http.requests.find((r) => r.path === "/debts/d1/revert-xyz").key).toBeTruthy();
+    await waitFor(() => expect(onUndone).toHaveBeenCalled());
   });
 });

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { DebtCreatePage } from "../../../../pages/DebtCreatePage.jsx";
-import { clearDebtNotice } from "../debtNotice.jsx";
+import { clearDebtNotice } from "../../shared/debtNotice.jsx";
 import { fixtures, installCreateHttp, ok } from "./createHarness.js";
 
 let http;

@@ -1,3 +1,4 @@
+import apiClient from "../../../../../api/client";
 import { fail, installHttp, ok } from "../../model/hooks/__tests__/debtHttpDouble.js";
 import fixtures from "../../../../../api/__fixtures__/debt_family.example.json";
 
@@ -34,6 +35,23 @@ export const CREATED = (id = "debt-new") => ({ id, name: "Empréstimo pessoal", 
 
 /** Rotas comuns; `over` troca/acrescenta rotas. */
 export function installCreateHttp({ candidates = { items: [] }, preview = QUICK_PREVIEW_DECLARED, accounts = [ACCOUNT, POUPANCA], created = CREATED(), over = [] } = {}) {
+  return recordRequests(installHttpRoutes({ candidates, preview, accounts, created, over }));
+}
+
+/** O dublê do foundation não guarda cabeçalhos: este envelope guarda, para provar a Idempotency-Key de cada escrita. */
+export function recordRequests(http) {
+  const inner = apiClient.defaults.adapter;
+  const requests = [];
+  apiClient.defaults.adapter = (config) => {
+    const path = String(config.url).replace(/^https?:\/\/[^/]+/, "").replace(/^\/v1/, "");
+    const h = config.headers;
+    requests.push({ method: (config.method || "get").toUpperCase(), path, key: h?.get?.("Idempotency-Key") ?? h?.["Idempotency-Key"] ?? null });
+    return inner(config);
+  };
+  return Object.assign(http, { requests });
+}
+
+function installHttpRoutes({ candidates, preview, accounts, created, over }) {
   return installHttp([
     ...over,
     { method: "GET", match: /^\/organizations\/org-1$/, reply: () => ok({ id: "org-1", base_currency: "BRL" }) },
