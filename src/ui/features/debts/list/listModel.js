@@ -163,8 +163,9 @@ export function groupMonthPaid(groupItemsList) {
 
 /** Barra por família (R-L2): partes em ordem decrescente de valor; família com 0 não entra; cartões como parte própria. */
 export function familyBarParts(groups, cardCommitments, colorOf) {
-  const parts = groups.map((g) => ({ key: g.family, label: familyLabel(g.family), amount: g.remaining_total?.total?.amount ?? null, currency: g.remaining_total?.total?.currency ?? null, color: colorOf(g.family) }));
-  if (cardCommitments?.status === "ok" && cardCommitments.total?.total) {
+  const parts = groups.map((g) => ({ key: g.family, label: familyLabel(g.family), amount: g.remaining_total?.total?.amount ?? null, currency: g.remaining_total?.total?.currency ?? null, color: colorOf(g.family) }))
+    .filter((p) => p.amount == null || Number(p.amount) > 0);
+  if (cardCommitments?.status === "ok" && cardCommitments.total?.total && Number(cardCommitments.total.total.amount) > 0) {
     parts.push({ key: "cards", label: familyLabel("cards"), amount: cardCommitments.total.total.amount, currency: cardCommitments.total.total.currency, color: colorOf("cards") });
   }
   return parts.sort((a, b) => Number(b.amount ?? -1) - Number(a.amount ?? -1));

@@ -20,7 +20,7 @@ function Label({ children, mobile, tip }) {
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[6], ...(mobile ? TYPE.kpiLabelMobile : TYPE.kpiLabel), color: T.inkLight }}>
       {children}
-      {tip ? <InfoTip text={tip} /> : null}
+      {tip ? <span data-spec="L8" style={{ display: "inline-flex" }}><InfoTip text={tip} /></span> : null}
     </span>
   );
 }
@@ -43,8 +43,12 @@ function OwedCard({ data, state, isMobile, onRetryCards }) {
       {state === "loading" ? <SkelBlock height={MONEY_SIZES.display.fontSize} width="60%" /> : <span data-spec="L5" style={{ ...MONEY_SIZES.display, color: T.ink }}>{value}</span>}
       {state === "loading" ? <SkelText sample="Dívidas R$ 359.823,88 · Cartões R$ 6.960,00" style={{ ...TYPE.support }} /> : (
         <>
-          {unconverted ? <span style={{ ...TYPE.support, color: T.inkLight }}>{breakdown}</span> : null}
-          {unconverted ? <span style={{ ...TYPE.support, color: T.inkLight }}>{NO_QUOTE}</span> : null}
+          {unconverted ? (
+            <div data-spec="L45" style={{ display: "flex", flexDirection: "column", gap: SPACE[4] }}>
+              <span style={{ ...TYPE.support, color: T.inkLight }}>{breakdown}</span>
+              <span style={{ ...TYPE.support, color: T.inkLight }}>{NO_QUOTE}</span>
+            </div>
+          ) : null}
           {!unconverted && state === "ready" ? (
             <span data-spec="L6" style={{ ...TYPE.support, color: T.inkLight }}>
               {"Dívidas "}{strong(debtsText)}
@@ -54,7 +58,7 @@ function OwedCard({ data, state, isMobile, onRetryCards }) {
             </span>
           ) : null}
           {state === "error" ? null : (
-            <div data-spec="L7">
+            <div data-spec={isMobile ? "L-M3" : "L7"}>
               <SegmentedBar parts={parts} height={BAR_H.split} isMobile={isMobile} ariaLabel="Quanto você deve por tipo" />
             </div>
           )}
@@ -78,7 +82,7 @@ function MonthCard({ data, state, isMobile, today }) {
       {state === "loading" ? <SkelBlock height={MONEY_SIZES.metric.fontSize} width="50%" /> : <span data-spec="L10" style={{ ...(isMobile ? MONEY_SIZES.figure : MONEY_SIZES.metric), color: T.ink }}>{unconverted ? ABSENT : total}</span>}
       {unconverted ? <span style={{ ...TYPE.support, color: T.inkLight }}>{currencyBreakdown(totals.due_this_month)}</span> : null}
       {state === "ready" ? (
-        <span data-spec="L11" style={{ ...(isMobile ? TYPE.rowMeta : TYPE.support), color: T.inkLight }}>
+        <span data-spec={counts.parts.some((p) => p.key === "overdue") ? "L42" : "L11"} style={{ ...(isMobile ? TYPE.rowMeta : TYPE.support), color: T.inkLight }}>
           {counts.parts.length === 0 ? counts.lead : isMobile ? null : `${counts.lead} · `}
           {counts.parts.map((p, i) => (
             <React.Fragment key={p.key}>

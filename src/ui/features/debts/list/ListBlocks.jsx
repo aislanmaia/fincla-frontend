@@ -86,12 +86,13 @@ function TotalCell({ item }) {
 const headerCell = (label, key) => <div key={key} role="columnheader" style={{ ...TYPE.tableHead, color: T.inkLight }}>{label}</div>;
 
 /** Grupo por família (L19–L24): cabeçalho com total e parcela do mês + tabela. */
-export function FamilyGroup({ group, items, compact, onOpen }) {
+export function FamilyGroup({ group, items, compact, onOpen, single = false }) {
   const rows = groupItems(group, items);
   const paid = groupMonthPaid(rows);
   const monthText = aggregateText(group.this_month);
   return (
-    <Card data-spec="L19" style={{ padding: 0, borderRadius: RADIUS.card, overflow: "hidden" }}>
+    <Card data-spec={single ? "L27" : "L19"} style={{ padding: 0, borderRadius: RADIUS.card, overflow: "hidden" }}>
+      {single ? null : (
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], padding: `${SPACE[14]}px ${SPACE[16]}px`, flexWrap: "wrap" }}>
         <div style={{ display: "flex", alignItems: "center", gap: SPACE[8] }}>
           <span aria-hidden="true" style={{ width: SIZE.swatchMd, height: SIZE.swatchMd, borderRadius: RADIUS.swatch, background: familyColor(group.family) }} />
@@ -103,6 +104,7 @@ export function FamilyGroup({ group, items, compact, onOpen }) {
           {paid ? <>{" "}{tag("paga", T.greenDeep, T.greenLight)}</> : null}
         </span>
       </div>
+      )}
       <div role="table" aria-label={familyLabel(group.family)}>
         <div role="row" data-spec="L20" style={{ display: "grid", gridTemplateColumns: compact ? COLS_COMPACT : COLS, gap: SPACE[12], padding: `${SPACE[6]}px ${SPACE[16]}px` }}>
           {["Dívida", "Parcelas", ...(compact ? [] : ["Taxa"]), "Próximo venc.", "Parcela", "Total a pagar"].map((l) => headerCell(l, l))}

@@ -19,6 +19,8 @@ export function Field({ label, help = null, error = null, children, htmlFor, dat
   );
 }
 
+const DISABLED_OPACITY = 0.48; // tokens-ok: o mesmo esmaecido de Btn desabilitado
+
 const inputStyle = (isMobile, invalid) => ({
   ...(isMobile ? TYPE.inputMobile : TYPE.input),
   height: isMobile ? CONTROL_H.xl : CONTROL_H.lg,
@@ -44,7 +46,7 @@ export function MoneyField({ id, value, onChange, currency = "BRL", isMobile, in
     <input id={id} value={value} disabled={disabled} autoFocus={autoFocus} inputMode="decimal" aria-label={ariaLabel} aria-invalid={invalid || undefined}
       placeholder={placeholder ?? `${currencyInfo(currency).symbol} 0,00`}
       onChange={(e) => onChange(e.target.value)} onBlur={() => onChange(reformatMoneyInputOnBlur(value, currency))}
-      style={{ ...inputStyle(isMobile, invalid), opacity: disabled ? 0.48 : 1 }} />
+      style={{ ...inputStyle(isMobile, invalid), opacity: disabled ? DISABLED_OPACITY : 1 }} />
   );
 }
 

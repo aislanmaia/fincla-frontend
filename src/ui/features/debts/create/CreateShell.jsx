@@ -17,6 +17,8 @@ import { ClientAccountStrip } from "../../clientView/ClientAccountStrip.jsx";
  * (`useMobileTop`), a pergunta como título grande e o botão principal preso embaixo.
  * A janela não fecha por Esc nem pelo véu enquanto `busy`; fechar passa por `onClose` (quem chama confirma se há algo digitado).
  */
+const DIALOG_Z = 400; // tokens-ok: a mesma camada das janelas de Cartões (ArchiveCardDialog)
+
 export function CreateShell({ isMobile, flowLabel, step, total, question, onBack, onClose, primary, wide = false, busy = false, error = null, children, extraFooter = null }) {
   const header = `${flowLabel} · passo ${step} de ${total}`;
   const progress = <StepProgress total={total} current={step} ariaLabel={`Passo ${step} de ${total}`} />;
@@ -59,14 +61,14 @@ function DesktopDialog({ header, progress, question, wide, busy, onClose, footer
     return () => document.removeEventListener("keydown", onKey);
   }, [busy]);
   return createPortal(
-    <div onClick={() => { if (!busy) onClose?.(); }} style={{ position: "fixed", inset: 0, zIndex: 400, background: T.scrim, display: "flex", alignItems: "center", justifyContent: "center", padding: SPACE[16] }}>
+    <div onClick={() => { if (!busy) onClose?.(); }} style={{ position: "fixed", inset: 0, zIndex: DIALOG_Z, background: T.scrim, display: "flex", alignItems: "center", justifyContent: "center", padding: SPACE[16] }}>
       <div ref={ref} role="dialog" aria-modal="true" aria-label={question} tabIndex={-1} data-testid="create-flow" onClick={(e) => e.stopPropagation()}
         style={{ background: T.surface, border: `1px solid ${T.border}`, boxShadow: T.drawer, borderRadius: RADIUS.modal, width: wide ? SIZE.dialogWide : SIZE.dialog, maxWidth: "100%", maxHeight: "100%", overflowY: "auto", boxSizing: "border-box", display: "flex", flexDirection: "column", gap: SPACE[14], padding: `${SPACE[20]}px ${SPACE[24]}px`, outline: "none" }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
           <span style={{ ...TYPE.support, color: T.inkGhost }}>{header}</span>
           <button type="button" aria-label="Fechar" disabled={busy} onClick={onClose}
             style={{ width: TOUCH_TARGET, height: TOUCH_TARGET, margin: `-${SPACE[12]}px -${SPACE[12]}px -${SPACE[12]}px 0`, display: "inline-flex", alignItems: "center", justifyContent: "center", border: 0, background: "transparent", color: T.inkLight, cursor: "pointer" }}>
-            <X size={18} aria-hidden="true" />
+            <X size={SPACE[16]} aria-hidden="true" />
           </button>
         </div>
         {progress}

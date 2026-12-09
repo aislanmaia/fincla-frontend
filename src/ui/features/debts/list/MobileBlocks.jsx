@@ -50,11 +50,11 @@ function MobileRow({ item, onOpen, first }) {
 }
 
 /** Grupos do celular (L-M6): título, soma e linhas. */
-export function MobileGroups({ groups, items, onOpen }) {
+export function MobileGroups({ groups, items, onOpen, single = false }) {
   return (
     <>
       {groups.map((g) => (
-        <RowGroup key={g.family} title={<span style={{ ...TYPE.groupLabel, color: T.inkLight }}>{familyLabel(g.family)}</span>} aside={<span data-spec="L-M6" style={{ ...TYPE.kpiLabel, color: T.ink }}>{aggregateText(g.remaining_total)}</span>}>
+        <RowGroup key={g.family} title={single ? "" : <span style={{ ...TYPE.groupLabel, color: T.inkLight }}>{familyLabel(g.family)}</span>} aside={single ? null : <span data-spec="L-M6" style={{ ...TYPE.kpiLabel, color: T.ink }}>{aggregateText(g.remaining_total)}</span>}>
           {groupItems(g, items).map((item, i) => <MobileRow key={item.id} item={item} onOpen={onOpen} first={i === 0} />)}
         </RowGroup>
       ))}
@@ -71,7 +71,8 @@ export function MobileRank({ items, onOpen, onNoteValue }) {
         {items.map((item, i) => {
           const rate = rateText(item);
           return (
-            <Pressable key={item.id} first={i === 0} dataSpec="L-M11" onPress={() => onOpen(item.id)}>
+            <div key={item.id}>
+            <Pressable first={i === 0} dataSpec="L-M11" onPress={() => onOpen(item.id)}>
               <span style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: SPACE[8] }}>
                 <span style={{ ...TYPE.cardTitleMobile, color: T.ink }}>{item.name}</span>
                 <span style={{ display: "inline-flex", alignItems: "center", gap: SPACE[6], ...MONEY_SIZES.row }}>
@@ -86,8 +87,9 @@ export function MobileRank({ items, onOpen, onNoteValue }) {
                 <span>{annualRateText(item) ?? ABSENT}</span>
               </span>
               <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{`total a pagar ${rowTotalText(item)} · parcela ${fmtMoney(item.installment_amount)}`}</span>
-              {!rate ? <span role="button" tabIndex={0} onClick={(e) => { e.stopPropagation(); onNoteValue(item.id); }} style={{ ...TYPE.link, color: T.blue }}>Anotar valor do banco</span> : null}
             </Pressable>
+            {!rate ? <button type="button" onClick={() => onNoteValue(item.id)} style={{ ...TYPE.link, color: T.blue, border: 0, background: "transparent", padding: `0 ${SPACE[14]}px ${SPACE[10]}px`, minHeight: TOUCH_TARGET, cursor: "pointer", textAlign: "left" }}>Anotar valor do banco</button> : null}
+            </div>
           );
         })}
       </RowGroup>
@@ -97,7 +99,17 @@ export function MobileRank({ items, onOpen, onNoteValue }) {
 }
 
 /** Cartões no celular (L-M9). */
-export function MobileCards({ cards, onOpenCards }) {
+export function MobileCards({ cards, onOpenCards, onRetry }) {
+  if (cards?.status === "error") {
+    return (
+      <RowGroup title={<span style={{ ...TYPE.groupLabel, color: T.inkLight }}>Cartões · só leitura</span>}>
+        <div data-spec="L46" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: SPACE[8], padding: `${SPACE[10]}px ${SPACE[14]}px` }}>
+          <span role="alert" style={{ ...TYPE.rowText, color: T.inkMid }}>Não foi possível carregar os cartões. As dívidas acima estão certas.</span>
+          <button type="button" onClick={onRetry} style={{ ...TYPE.link, color: T.blue, border: 0, background: "transparent", padding: 0, minHeight: TOUCH_TARGET, cursor: "pointer" }}>Tentar de novo</button>
+        </div>
+      </RowGroup>
+    );
+  }
   if (!cards || cards.status !== "ok" || !cards.total?.total || Number(cards.total.total.amount) <= 0) return null;
   return (
     <RowGroup title={<span style={{ ...TYPE.groupLabel, color: T.inkLight }}>Cartões · só leitura</span>} aside={<span data-spec="L-M9" style={{ ...TYPE.kpiLabel, color: T.ink }}>{aggregateText(cards.total)}</span>}>

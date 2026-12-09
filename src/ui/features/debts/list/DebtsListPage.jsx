@@ -77,6 +77,7 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
   const openQuick = () => { setMenu(false); go("/debts/new/quick"); };
   const openComplete = () => { setMenu(false); go("/debts/new/complete"); };
   const openCards = () => go("/cards");
+  const openInstallments = (id) => go(`/debts/${id}?tab=schedule`);
   const noteValue = (id) => go(`/debts/${id}?action=record-balance`);
 
   const unarchive = async (item) => {
@@ -100,7 +101,7 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
   };
 
   const title = (
-    <h1 data-spec={empty ? "V1" : "L1"} style={{ ...(isMobile ? TYPE.largeTitle : TYPE.emptyTitle), margin: 0, color: T.ink }}>Dívidas</h1>
+    <h1 data-spec={empty ? "V1" : isMobile ? "L-M1" : "L1"} style={{ ...(isMobile ? TYPE.largeTitle : TYPE.emptyTitle), margin: 0, color: T.ink }}>Dívidas</h1>
   );
   const header = (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12] }}>
@@ -114,15 +115,15 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
 
   let body;
   if (list.status === "error") {
-    body = <ListError onRetry={list.reload} />;
+    body = <><ListSummary data={null} state="error" isMobile={isMobile} compact={compact} today={today} onOpenDebt={openDebt} onRetryCards={list.reload} /><ListError onRetry={list.reload} /></>;
   } else if (!data) {
-    body = <ListSkeleton />;
+    body = <><ListSummary data={null} state="loading" isMobile={isMobile} compact={compact} today={today} onOpenDebt={openDebt} onRetryCards={list.reload} /><ListSkeleton /></>;
   } else if (empty) {
     body = (
       <>
         <DebtsEmptyState candidates={candidates} isMobile={isMobile} onQuick={openQuick} onComplete={openComplete}
           onSeeCandidates={openQuick} onDismissCandidates={dismissCandidates} />
-        {isMobile ? <MobileCards cards={data.card_commitments} onOpenCards={openCards} /> : <CardsBlock cards={data.card_commitments} onOpenCards={openCards} onRetry={list.reload} />}
+        {isMobile ? <MobileCards cards={data.card_commitments} onOpenCards={openCards} onRetry={list.reload} /> : <CardsBlock cards={data.card_commitments} onOpenCards={openCards} onRetry={list.reload} />}
       </>
     );
   } else {
@@ -133,20 +134,31 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
     body = (
       <>
         <ListSummary data={data} state="ready" isMobile={isMobile} compact={compact} today={today} onOpenDebt={openDebt} onRetryCards={list.reload} />
-        <OverdueStrip overdue={data.totals?.overdue} onOpen={openDebt} />
-        {isMobile ? null : (
+        <OverdueStrip overdue={data.totals?.overdue} onOpen={openInstallments} />
+        {isMobile ? (
+          <div data-spec="L-M5" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], minHeight: TOUCH_TARGET }}>
+            <button type="button" aria-haspopup="menu" onClick={() => setMenu(true)} style={{ ...TYPE.support, color: T.inkLight, border: 0, background: "transparent", padding: 0, minHeight: TOUCH_TARGET, cursor: "pointer" }}>
+              {"Ordenar por "}<strong style={{ ...TYPE.supportStrong, color: T.ink }}>{`${SORT_OPTIONS.find((o) => o.value === sort)?.label} ▾`}</strong>
+            </button>
+            <button type="button" aria-haspopup="menu" onClick={() => setMenu(true)} style={{ ...TYPE.rowName, color: T.blue, border: 0, background: "transparent", padding: 0, minHeight: TOUCH_TARGET, cursor: "pointer" }}>+ Cadastrar dívida</button>
+          </div>
+        ) : (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], marginTop: SPACE[8] }}>
-            <div style={{ display: "flex", alignItems: "center", gap: SPACE[8], ...TYPE.support, color: T.inkLight }} data-spec="L17">
-              <span id="debts-sort-label">Ordenar por</span>
-              <SegmentedControl ariaLabel="Ordenar por" options={SORT_OPTIONS} value={sort} onChange={changeSort} />
+            <div style={{ display: "flex", alignItems: "center", gap: SPACE[8], ...TYPE.support, color: T.inkLight }}>
+              <span data-spec="L17" style={{ display: "inline-flex", alignItems: "center", gap: SPACE[8] }}>
+                <span id="debts-sort-label">Ordenar por</span>
+                <SegmentedControl ariaLabel="Ordenar por" options={SORT_OPTIONS} value={sort} onChange={changeSort} />
+              </span>
+              {rank ? <span data-spec="L30" style={{ ...TYPE.rowMeta, color: T.inkGhost }}>pela taxa mensal do contrato (ou a revelada pelo valor do banco anotado)</span> : null}
             </div>
             <span data-spec="L18" style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{activeCountText(data.totals?.active_count ?? items.length, Boolean(cards))}</span>
           </div>
         )}
         {rank
           ? (isMobile ? <MobileRank items={items} onOpen={openDebt} onNoteValue={noteValue} /> : <RankTable items={items} onOpen={openDebt} onNoteValue={noteValue} />)
-          : (isMobile ? <MobileGroups groups={groups} items={items} onOpen={openDebt} /> : groups.map((g) => <FamilyGroup key={g.family} group={g} items={items} compact={compact} onOpen={openDebt} />))}
-        {isMobile ? <MobileCards cards={cards} onOpenCards={openCards} /> : <CardsBlock cards={cards} onOpenCards={openCards} onRetry={list.reload} rank={rank} />}
+          : (isMobile ? <MobileGroups groups={groups} items={items} onOpen={openDebt} single={groups.length === 1} /> : groups.map((g) => <FamilyGroup key={g.family} group={g} items={items} compact={compact} onOpen={openDebt} single={groups.length === 1} />))}
+        {isMobile ? <MobileCards cards={cards} onOpenCards={openCards} onRetry={list.reload} /> : <CardsBlock cards={cards} onOpenCards={openCards} onRetry={list.reload} rank={rank} />}
+        {data.truncated ? <span data-spec="L-truncated" style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{`Mostrando ${items.length} dívidas.`}</span> : null}
       </>
     );
   }
@@ -156,7 +168,7 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
       {header}
       {body}
       {closedLink ? (
-        <button type="button" data-spec="L26" onClick={() => setDrawer(true)}
+        <button type="button" data-spec={isMobile ? "L-M10" : "L26"} onClick={() => setDrawer(true)}
           style={{ ...TYPE.tab, alignSelf: "flex-start", minHeight: TOUCH_TARGET, border: 0, background: "transparent", color: T.inkLight, cursor: "pointer", textDecoration: "none", padding: 0 }}>{closedLink}</button>
       ) : null}
       {drawer ? <ClosedDebtsPanel resource={closed} count={closedCount} isMobile={isMobile} onOpen={(id) => { setDrawer(false); openDebt(id); }} onUnarchive={unarchive} onRetry={closed.reload} onClose={() => setDrawer(false)} /> : null}

@@ -89,15 +89,13 @@ export function ClosedDebtsPanel({ resource, count, isMobile, onOpen, onUnarchiv
   if (isMobile) {
     return (
       <BottomSheet native trapFocus writes="change" title={title} ariaLabel={title} subtitle={subtitle} onClose={onClose}>
-        <div style={{ padding: `${SPACE[8]}px ${SPACE[16]}px ${SPACE[24]}px` }}>{body}</div>
+        <div data-spec="L-M13" style={{ padding: `${SPACE[8]}px ${SPACE[16]}px ${SPACE[24]}px` }}>{body}</div>
       </BottomSheet>
     );
   }
   return (
-    <div data-spec="L47">
-      <SideDrawer title={title} ariaLabel={title} subtitle={subtitle} appearance="panel" width={SIZE.drawerW} closeSize={TOUCH_TARGET} writes="change" onClose={onClose}>
-        {body}
-      </SideDrawer>
-    </div>
+    <SideDrawer title={title} ariaLabel={title} subtitle={subtitle} appearance="panel" width={SIZE.drawerW} closeSize={TOUCH_TARGET} writes="change" onClose={onClose}>
+      <div data-spec="L47">{body}</div>
+    </SideDrawer>
   );
 }
