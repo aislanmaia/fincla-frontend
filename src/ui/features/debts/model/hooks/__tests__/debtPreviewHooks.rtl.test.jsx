@@ -69,6 +69,20 @@ describe("usePayoffScenario (E26): debounce de 400 ms + AbortController", () => 
     expect(result.current).toMatchObject({ status: "ready", data: scenario("200") });
   });
 
+  it("mesmo se o transporte ignorar o cancelamento, a resposta do valor anterior nunca chega à tela", async () => {
+    const first = hold();
+    http = installHttp([{ match: SCENARIO, reply: (c) => (c.data.extra_payments[0].amount === "100" ? first.reply() : ok(scenario("200"))) }], { honorAbort: false });
+    const { result, rerender } = renderHook(({ body }) => usePayoffScenario({ organizationId: "org-a", debtId: "d-1", body }), { initialProps: { body: extra("100") } });
+    await tick(400);
+    rerender({ body: extra("200") });
+    await act(async () => first.release(ok(scenario("100"))));
+    await tick(0);
+    expect(result.current).toMatchObject({ status: "loading", data: null, previous: null });
+    await tick(400);
+    await tick(0);
+    expect(result.current).toMatchObject({ status: "ready", data: scenario("200"), previous: null });
+  });
+
   it("'calculando' passa a lento acima de 3 s com o pedido no ar (e não antes)", async () => {
     const slow = hold();
     http = installHttp([{ match: SCENARIO, reply: () => slow.reply() }]);

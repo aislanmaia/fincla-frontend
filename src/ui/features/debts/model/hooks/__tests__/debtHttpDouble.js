@@ -5,8 +5,9 @@ import apiClient from "../../../../../../api/client";
  * Dublê HTTP dos hooks de Dívidas: troca o adaptador do `apiClient` real (como o `httpDouble` de Cartões) e guarda o
  * `signal` de cada pedido, para provar o cancelamento. Pedido cancelado rejeita como o axios faz (`CanceledError`).
  * `routes` = [{ method?, match: RegExp (caminho sem /v1), reply: (call) => { status, data } | Promise<…> }]. Sem rota → 404.
+ * `honorAbort: false` simula um transporte que ignora o cancelamento (a resposta velha chega mesmo assim).
  */
-export function installHttp(routes) {
+export function installHttp(routes, { honorAbort = true } = {}) {
   const calls = [];
   const original = apiClient.defaults.adapter;
   apiClient.defaults.adapter = (config) => {
@@ -19,7 +20,7 @@ export function installHttp(routes) {
       if (out.status >= 200 && out.status < 300) return response;
       throw new AxiosError(`Request failed with status code ${out.status}`, undefined, config, undefined, response);
     });
-    if (!config.signal) return answer;
+    if (!config.signal || !honorAbort) return answer;
     return new Promise((resolve, reject) => {
       if (config.signal.aborted) { reject(new CanceledError(undefined, undefined, config)); return; }
       config.signal.addEventListener("abort", () => reject(new CanceledError(undefined, undefined, config)), { once: true });
