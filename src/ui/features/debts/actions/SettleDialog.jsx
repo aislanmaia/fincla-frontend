@@ -43,7 +43,7 @@ export function SettleDialog({ debt, organizationId, isMobile, today, notices, o
   const allChosen = open.every((o) => choices[o.seq]);
   const body = useMemo(() => (paid && Number(paid) > 0 && src ? { paid_amount: paid, settled_on: date, source: src, open_installments: open.map((o) => ({ seq: o.seq, choice: choices[o.seq] ?? "already_paid" })) } : null), [paid, date, src, open, choices]);
   const preview = useSettlePreview({ organizationId, debtId: debt.id, body, enabled: step === 2 });
-  const canContinue = Boolean(paid && Number(paid) > 0 && date && date <= today && src && allChosen && estimate.status !== "error");
+  const canContinue = Boolean(paid && Number(paid) > 0 && date && date <= today && src && allChosen && estimate.status === "ready");
   useEffect(() => { setChoices({}); }, [date]);
 
   const submit = async () => {
@@ -87,7 +87,7 @@ export function SettleDialog({ debt, organizationId, isMobile, today, notices, o
               </>
             ) : <Row label="Você pagou" value={fmtMoney(split.paid, cur)} />}
             <Row label="Saiu de" value={eff?.account?.name ?? eff?.new_account?.name ?? "—"} />
-            <Row label={`As ${debt.installments?.remaining} parcelas que faltavam`} value="deixam de ser lançadas" />
+            <Row label={Number.isInteger(debt.installments?.remaining) ? `As ${debt.installments.remaining} parcelas que faltavam` : "As parcelas que faltavam"} value="deixam de ser lançadas" />
             {discount ? <Note data-spec="A39-discount">{DISCOUNT(discount, cur)}</Note> : null}
             <Note>{`O desconto de juros nunca vira transação: aparece só aqui e no histórico. No extrato entra uma movimentação “Abatimento de dívida” de ${fmtMoney(split.paid, cur)}.`}</Note>
           </>
@@ -120,7 +120,7 @@ export function SettleDialog({ debt, organizationId, isMobile, today, notices, o
         ))}
         {open.length ? <Note>O Fincla não escolhe por você. “Já paguei” deixa a parcela paga; “entrou no valor da quitação” manda a parcela para a lixeira, com desfazer.</Note> : null}
       </div>
-      <ErrorLine error={estimate.status === "error" ? { text: errorMessage(estimate.error?.cause, { currency: cur }).text } : null} />
+      <ErrorLine error={estimate.status === "error" ? { text: errorMessage(estimate.error?.cause, { currency: cur }).text } : writer.error} />
       <DialogFooter dataSpec="A38" isMobile={isMobile} busy={false} onCancel={onClose} onConfirm={() => setStep(2)} disabled={!canContinue} confirmLabel="Continuar" />
     </ActionShell>
   );

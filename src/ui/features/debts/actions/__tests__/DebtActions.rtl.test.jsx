@@ -148,6 +148,51 @@ describe("data-spec por linha da SPEC (paridade medida por id)", () => {
   });
 });
 
+describe("Quitar: erros e estados (revisão)", () => {
+  const PAY_AFTER = "Há um pagamento registrado depois dessa data. Escolha uma data igual ou posterior a ele.";
+  it("settled_on com pagamento depois (payment_after): a mensagem aparece inline na etapa 1 (E25) e na prévia (E27)", async () => {
+    api.getPayoffEstimate.mockRejectedValue(err("DEBT_FIELD_INVALID", { field: "settled_on", reason: "payment_after" }));
+    host({ kind: "settle" });
+    expect(await screen.findByText(PAY_AFTER)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Continuar" }).disabled).toBe(true);
+    cleanup();
+    api.getPayoffEstimate.mockResolvedValue({ calculation: {}, on: TODAY, amount: { amount: "50139.01", currency: "BRL" }, amount_if_open_paid: null, open_installments: [], lender_quote: null });
+    api.previewSettlement.mockRejectedValue(err("DEBT_FIELD_INVALID", { field: "settled_on", reason: "payment_after" }));
+    host({ kind: "settle" });
+    await screen.findByText("Nenhuma: a 13ª só vence em 10/12.");
+    click("Continuar");
+    expect(await screen.findByText(PAY_AFTER)).toBeTruthy();
+  });
+  it("não deixa continuar enquanto a estimativa (E25) carrega", async () => {
+    let release;
+    api.getPayoffEstimate.mockReturnValue(new Promise((r) => { release = r; }));
+    host({ kind: "settle" });
+    expect(screen.getByRole("button", { name: "Continuar" }).disabled).toBe(true);
+    await act(async () => { release({ calculation: {}, on: TODAY, amount: { amount: "50139.01", currency: "BRL" }, amount_if_open_paid: null, open_installments: [], lender_quote: null }); });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Continuar" }).disabled).toBe(false));
+  });
+  it("volta à etapa 1 com a mensagem do MISMATCH quando as parcelas em aberto mudam", async () => {
+    api.settleDebt.mockRejectedValue(err("DEBT_SETTLE_OPEN_INSTALLMENTS_MISMATCH", {}, 409));
+    host({ kind: "settle" });
+    await screen.findByText("Nenhuma: a 13ª só vence em 10/12.");
+    click("Continuar");
+    await screen.findByText(/Você pagou R\$ 50\.010,00/);
+    click("Quitar dívida");
+    expect(await screen.findByText("As parcelas em aberto mudaram. Confira de novo.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeTruthy();
+  });
+  it("sem a contagem de parcelas (null) não escreve “As undefined parcelas”", async () => {
+    const d = debt();
+    d.installments = { ...d.installments, remaining: null };
+    host({ kind: "settle" }, { debt: d });
+    await screen.findByText("Nenhuma: a 13ª só vence em 10/12.");
+    click("Continuar");
+    await screen.findByText(/Você pagou R\$ 50\.010,00/);
+    expect(document.body.textContent).not.toContain("undefined");
+    expect(screen.getByText("As parcelas que faltavam")).toBeTruthy();
+  });
+});
+
 describe("B6.7 Marcar paga", () => {
   it("parcela inteira: Idempotency-Key, aviso e Desfazer reenvia o undo como veio (A60–A62)", async () => {
     const res = clone(actions.mark_paid_response);
@@ -405,6 +450,8 @@ describe("B6.3 Quitar e B6.4 Desfazer quitação", () => {
     api.settleDebt.mockResolvedValue(res);
     host({ kind: "settle" });
     type("Valor pago", "40.000,00");
+    await screen.findByText("Nenhuma: a 13ª só vence em 10/12.");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Continuar" }).disabled).toBe(false));
     click("Continuar");
     expect(await screen.findByText("O banco deu R$ 9.403,17 de desconto sobre o valor emprestado.")).toBeTruthy();
     click("Quitar dívida");
