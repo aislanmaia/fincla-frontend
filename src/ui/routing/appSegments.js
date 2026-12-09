@@ -44,3 +44,18 @@ export function finclaMainOutletRemountKey(pathname) {
   if (cardTab) return cardTab[1];
   return p;
 }
+
+/** Modos do cadastro de dívida (`/debts/new/$mode`). */
+export const DEBT_CREATE_MODES = ["quick", "complete"];
+
+/**
+ * Id e modo das rotas de Dívidas, lidos do caminho (o `App` repassa às páginas, como a aba de `cardTabFromPathname`):
+ * `/debts/{id}` → `{ debtId }`; `/debts/new/{quick|complete}` → `{ mode }`; o resto → nulos (`new` nunca é id).
+ */
+export function debtRouteParams(pathname) {
+  const [seg, id, mode, ...rest] = String(pathname ?? "").split("/").filter(Boolean);
+  const none = { debtId: null, mode: null };
+  if (seg !== "debts" || !id) return none;
+  if (id === "new") return rest.length === 0 && DEBT_CREATE_MODES.includes(mode) ? { debtId: null, mode } : none;
+  return mode === undefined ? { debtId: decodeURIComponent(id), mode: null } : none;
+}

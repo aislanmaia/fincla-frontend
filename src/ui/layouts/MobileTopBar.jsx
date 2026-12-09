@@ -72,7 +72,8 @@ function SpecMenuButton({ spec }) {
  * - tela principal: a barra só aparece ao rolar (o título grande de 34 px é o da própria tela), com o título
  *   de 17 px centralizado, fundo translúcido e linha fina; tocar nela volta ao topo;
  * - tela de dentro: barra desde o início, "‹ <tela de cima>" (44×44), título no centro e "⋯" com as ações; com `largeTitle`
- *   (D-M1 de Dívidas) o título só aparece na barra depois de rolar (antes, é o título grande da própria tela);
+ *   (D-M1 de Dívidas) o título só aparece na barra depois de rolar (antes, é o título grande da própria tela); voltar sem
+ *   rótulo vira só "‹" (nome acessível `back.ariaLabel` ou "Voltar") e `action: { label, run }` põe um botão de texto à direita;
  * - seleção: "Cancelar · N selecionados · Concluir".
  * Nunca tem "+" nem avatar (estão na barra de baixo).
  */
@@ -117,6 +118,10 @@ export function MobileTopBar({ config, scrollEl, menuActions = null, selection =
   const spec = menuActions && !Array.isArray(menuActions) ? menuActions : null;
   const hasMenu = spec ? true : menuActions?.length > 0;
   const menuEl = spec ? <SpecMenuButton spec={spec} /> : null;
+  // Ação de texto à direita (ex.: "Cancelar" do cadastro de Dívidas), no lugar do "⋯". Sem `run` não desenha botão morto.
+  const actionEl = config.action?.label && config.action.run
+    ? <button type="button" onClick={stop(config.action.run)} style={{ ...textButton, justifySelf: "end" }}>{config.action.label}</button>
+    : null;
 
   let row;
   if (selection) {
@@ -130,14 +135,15 @@ export function MobileTopBar({ config, scrollEl, menuActions = null, selection =
   } else if (config.kind === "inner" && config.back) {
     row = (
       <>
-        <button type="button" onClick={stop(() => config.back?.run?.())}
+        {/* "‹" sem rótulo (cadastro de Dívidas no celular): o nome acessível vem de `ariaLabel` ou "Voltar". */}
+        <button type="button" onClick={stop(() => config.back?.run?.())} aria-label={config.back.label ? undefined : (config.back.ariaLabel ?? "Voltar")}
           style={{ ...G, display: "inline-flex", alignItems: "center", gap: 6, justifySelf: "start", minWidth: 44, height: TOP_BAR_ROW, padding: "0 8px", border: 0, background: "transparent", cursor: "pointer", fontSize: 17, fontWeight: 500, color: T.ink }}>
           <ChevronLeft size={22} aria-hidden="true" />
           {config.back.label}
         </button>
         {/* D-M1 (`largeTitle`): o nome é o título grande da própria tela; só sobe para a barra depois de rolar. */}
         <CardTopTitle title={config.title} last4={config.titleLast4} swatch={config.swatch} hidden={Boolean(config.largeTitle) && !scrolled} />
-        {hasMenu ? (menuEl ?? <MenuButton actions={menuActions} width={config.menuWidth ?? undefined} />) : <span />}
+        {actionEl ?? (hasMenu ? (menuEl ?? <MenuButton actions={menuActions} width={config.menuWidth ?? undefined} />) : <span />)}
       </>
     );
   } else {

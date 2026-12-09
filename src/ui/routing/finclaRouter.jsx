@@ -22,7 +22,7 @@ import { ConsultantInsightsPage } from "../pages/consultant/ConsultantInsightsPa
 import { ConsultantCopilotoPage } from "../pages/consultant/ConsultantCopilotoPage.jsx";
 import { ConsultantProfilePage } from "../pages/consultant/ConsultantProfilePage.jsx";
 import { ConsultantCategoryTemplatesPage } from "../pages/consultant/ConsultantCategoryTemplatesPage.jsx";
-import { AUTH_ROUTE_SEGMENTS } from "./appSegments.js";
+import { AUTH_ROUTE_SEGMENTS, DEBT_CREATE_MODES } from "./appSegments.js";
 import { isPlanningArea, DEFAULT_PLANNING_AREA } from "../features/planning/planningAreas.js";
 import { finclaRootSearchSchema } from "./finclaRootSearchSchema.js";
 import { requireSessionTokenBeforeLoad } from "./requireSessionTokenBeforeLoad.js";
@@ -31,9 +31,6 @@ import { isTransactionEditPathId } from "./transactionPathId.js";
 import { CARD_COMMITMENTS_TAB_PATTERN, CARD_INVOICES_TAB_PATTERN, CARD_LEDGER_TAB_PATTERN, isValidInvoiceParams, isValidPublicCardId } from "./invoiceRoute.js";
 import { STATEMENT_IMPORT_UNDO_ROUTE_PATTERN } from "./statementImportRoute.js";
 import { CARD_INVOICE_RECONCILIATION_ROUTE_PATTERN, CARD_INVOICE_UNDO_ROUTE_PATTERN } from "./cardInvoiceImportRoute.js";
-import { DebtsPage } from "../pages/DebtsPage.jsx";
-import { DebtDetailPage } from "../pages/DebtDetailPage.jsx";
-import { DebtCreatePage } from "../pages/DebtCreatePage.jsx";
 
 const rootRoute = createRootRoute({
   validateSearch: zodValidator(finclaRootSearchSchema),
@@ -166,19 +163,17 @@ const cardCommitmentsTabRoute = createRoute({
 cardDetailRoute.addChildren([cardInvoicesTabRoute, cardLedgerTabRoute, cardCommitmentsTabRoute]);
 
 /**
- * Dívidas: as telas entram direto no `<Outlet/>` da casca (não pelo mapa `pages` do `App`) e leem a organização por
- * `useClientView()`. `debts/new/$mode` (cadastro rápido ou completo) vence `debts/$debtId` por ser mais específica;
+ * Dívidas: as três telas vêm do mapa `pages` do `App` (que repassa `isMobile`, a organização e o id/modo de
+ * `debtRouteParams`). `debts/new/$mode` (cadastro rápido ou completo) vence `debts/$debtId` por ser mais específica;
  * `new` nunca é id de dívida.
  */
-const DEBT_CREATE_MODES = ["quick", "complete"];
-
 const debtsRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "debts",
   beforeLoad: requireSessionTokenBeforeLoad,
   errorComponent: FinclaAuthenticatedRouteError,
   component: function DebtsRoute() {
-    return <DebtsPage />;
+    return <AuthenticatedPageOutlet segment="debts" />;
   },
 });
 
@@ -191,8 +186,7 @@ const debtCreateRoute = createRoute({
   },
   errorComponent: FinclaAuthenticatedRouteError,
   component: function DebtCreateRoute() {
-    const { mode } = debtCreateRoute.useParams();
-    return <DebtCreatePage mode={mode} />;
+    return <AuthenticatedPageOutlet segment="debtCreate" />;
   },
 });
 
@@ -206,8 +200,7 @@ const debtDetailRoute = createRoute({
   },
   errorComponent: FinclaAuthenticatedRouteError,
   component: function DebtDetailRoute() {
-    const { debtId } = debtDetailRoute.useParams();
-    return <DebtDetailPage debtId={debtId} />;
+    return <AuthenticatedPageOutlet segment="debtDetail" />;
   },
 });
 
