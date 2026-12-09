@@ -51,6 +51,8 @@ export const TYPE = Object.freeze(
       rowTextSheet: text(15, 400, 1.5),
       rowMeta: text(12, 400, 1.5),
       support: text(13, 400, 1.5),
+      // Dívidas (A2): dinheiro e números dentro de linhas de apoio (“Dívidas **R$ 359.823,88** · Cartões **R$ 6.960,00**”).
+      supportStrong: text(13, 700, 1.5),
       note: text(12, 400, 1.5),
       link: text(13, 600, 1.5),
       verdict: text(11, 700, 1.5, { letterSpacing: "0.02em" }),

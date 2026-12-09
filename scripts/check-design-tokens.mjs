@@ -4,7 +4,7 @@
  *
  *   node scripts/check-design-tokens.mjs [--json] [--max N] [caminhos ou globs...]
  *
- * Sem caminhos: DEFAULT_PATHS (dashboard, DashboardPage e as pastas de Cartões; pasta de Cartões que ainda não existe é pulada).
+ * Sem caminhos: DEFAULT_PATHS (dashboard, DashboardPage, as pastas de Cartões e Dívidas + StepProgress/MovementTag; pasta que ainda não existe é pulada).
  * Analisa pela AST (@babel/parser, já instalado). Exceção por linha:
  *   // tokens-ok: <motivo>      (o motivo é obrigatório)
  * Saída 0 = dentro do limite, 1 = achados acima de --max (padrão 0), 2 = erro de uso ou de sintaxe.
@@ -15,7 +15,8 @@ import { pathToFileURL } from "node:url";
 import { parse } from "@babel/parser";
 
 const CARDS_PATHS = ["cards", "cardHome", "cardDetail", "cardTransactions", "cardCommitments"].map((d) => `src/ui/features/${d}/**`);
-export const DEFAULT_PATHS = ["src/ui/features/dashboard/**", "src/ui/pages/DashboardPage.jsx", ...CARDS_PATHS];
+const DEBTS_PATHS = ["src/ui/features/debts/**", "src/ui/components/StepProgress.jsx", "src/ui/components/MovementTag.jsx"];
+export const DEFAULT_PATHS = ["src/ui/features/dashboard/**", "src/ui/pages/DashboardPage.jsx", ...CARDS_PATHS, ...DEBTS_PATHS];
 
 const TYPE_PROPS = new Set(["fontSize", "fontWeight", "lineHeight", "letterSpacing"]);
 const SPACE_PROP = /^(padding|margin)([A-Z]\w*)?$|^(gap|rowGap|columnGap)$/;

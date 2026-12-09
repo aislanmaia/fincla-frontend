@@ -21,12 +21,14 @@ import {
   blockState,
   debtRequestKey,
   engineValue,
+  fmtAxisMoney,
   fmtAxisMonth,
   fmtDate,
   fmtDayMonth,
   fmtEstimate,
   fmtEstimatedRate,
   fmtMoney,
+  fmtMonthName,
   fmtMonthYear,
   fmtParamMoney,
   fmtPercent,
@@ -152,6 +154,16 @@ describe("R-G7 datas locais (nunca UTC)", () => {
     expect(fmtDayMonth("2026-12-10")).toBe("10/12");
     expect(fmtMonthYear("2029-11-10")).toBe("nov/2029");
     expect(fmtAxisMonth("2025-11-10")).toBe("nov/25");
+    expect(fmtMonthName("2027-01-10")).toBe("janeiro");
+    expect(fmtMonthName("2026-03-10")).toBe("março");
+    expect(fmtMonthName(null)).toBe("—");
+  });
+  it("eixo Y do gráfico: “R$ 60 mil”, “R$ 1,3 mi”, “R$ 0”; ausência “—”", () => {
+    expect(fmtAxisMoney("60000", "BRL")).toBe("R$ 60 mil");
+    expect(fmtAxisMoney("30000.00", "BRL")).toBe("R$ 30 mil");
+    expect(fmtAxisMoney("1250000", "BRL")).toBe("R$ 1,3 mi");
+    expect(fmtAxisMoney("0", "BRL")).toBe("R$ 0");
+    expect(fmtAxisMoney(null, "BRL")).toBe("—");
   });
   it("virada de ano: 31/12 às 23h30 em Fortaleza ainda é 31/12 (toISOString daria 01/01)", () => {
     const night = new Date(2026, 11, 31, 23, 30);

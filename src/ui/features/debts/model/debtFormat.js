@@ -81,6 +81,22 @@ export function fmtEstimate(value, { exact = false, currency = null } = {}) {
   return `≈ ${currencyInfo(code).symbol} ${wholeNumber.format(units)}`;
 }
 
+const oneDecimal = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: 1 });
+
+/** Eixo Y de gráfico (D11): “R$ 60 mil”, “R$ 1,2 mi”, “R$ 0”; ausência “—”. Só para eixo, nunca para valor lido. */
+export function fmtAxisMoney(value, currency = null) {
+  const amount = amountOf(value);
+  const code = currencyOfValue(value, currency);
+  if (amount == null || !code) return ABSENT;
+  const n = Number(amount);
+  const abs = Math.abs(n);
+  const sign = n < 0 ? MINUS : "";
+  const symbol = currencyInfo(code).symbol;
+  if (abs >= 1e6) return `${sign}${symbol} ${oneDecimal.format(abs / 1e6)} mi`;
+  if (abs >= 1e3) return `${sign}${symbol} ${oneDecimal.format(abs / 1e3)} mil`;
+  return `${sign}${symbol} ${wholeNumber.format(abs)}`;
+}
+
 // ---------------------------------------------------------------- taxas (R-G4, R-G5)
 
 const rateValue = (rate) => {
@@ -131,6 +147,7 @@ export function fmtEstimatedRate(rate, { decimals = 2 } = {}) {
 
 // ---------------------------------------------------------------- datas (R-G7)
 
+const MONTHS_LONG = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 const MONTHS_SHORT = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
 const pad = (n) => String(n).padStart(2, "0");
 const ymd = (y, m, d) => `${y}-${pad(m)}-${pad(d)}`;
@@ -167,6 +184,11 @@ export function fmtDayMonth(value) {
 export function fmtMonthYear(value) {
   const p = parts(value);
   return p ? `${MONTHS_SHORT[p.m - 1]}/${p.y}` : ABSENT;
+}
+/** Nome do mês por extenso: “janeiro” (A9, A14). */
+export function fmtMonthName(value) {
+  const p = parts(value);
+  return p ? MONTHS_LONG[p.m - 1] : ABSENT;
 }
 /** Eixo de gráfico: “nov/25”. */
 export function fmtAxisMonth(value) {

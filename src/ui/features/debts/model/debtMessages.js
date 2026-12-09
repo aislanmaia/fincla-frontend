@@ -6,7 +6,7 @@
  * de dinheiro ausente tira o aviso (nunca “R$ NaN”).
  */
 import { currencyInfo } from "../../../money/currencyRegistry.js";
-import { annualFromMonthly, fmtDayMonth, fmtParamMoney, fmtPercent, ordinal } from "./debtFormat.js";
+import { annualFromMonthly, fmtDayMonth, fmtMonthName, fmtParamMoney, fmtPercent, ordinal } from "./debtFormat.js";
 
 // ---------------------------------------------------------------- avisos (A4.1)
 
@@ -25,7 +25,6 @@ export const A41_CODES = Object.freeze([
   "INSTALLMENT_RECALCULATED",
 ]);
 
-const MONTH_NAMES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
 const money = (value, ctx) => fmtParamMoney(value, ctx?.currency ?? null);
 
@@ -70,11 +69,11 @@ const WARNINGS = {
   PREPAYMENT_PENALTY_UNKNOWN: () => ["Multa de antecipação: não informada."],
   PREPAYMENT_APPLICATION_UNKNOWN: (_p, ctx) => {
     const lines = ["Fica “termina antes · a confirmar”."];
-    const month = /^\d{4}-(\d{2})-\d{2}$/.exec(String(ctx?.nextDueDate ?? ""));
+    const month = /^\d{4}-\d{2}-\d{2}$/.test(String(ctx?.nextDueDate ?? "")) ? fmtMonthName(ctx.nextDueDate) : null;
     const term = money(ctx?.installmentIfReduceTerm, ctx);
     const payment = money(ctx?.installmentIfReducePayment, ctx);
     if (month && term && payment) {
-      lines.push(`Quando a parcela de ${MONTH_NAMES[Number(month[1]) - 1]} chegar, o Fincla pergunta se ela veio de ${term} (termina antes) ou de ${payment} (parcela menor). Um toque corrige.`);
+      lines.push(`Quando a parcela de ${month} chegar, o Fincla pergunta se ela veio de ${term} (termina antes) ou de ${payment} (parcela menor). Um toque corrige.`);
     }
     return lines;
   },
