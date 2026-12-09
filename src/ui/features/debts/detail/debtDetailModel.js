@@ -129,7 +129,8 @@ export function detailRows(debt) {
   } else {
     rows.push({ key: "principal", label: "Falta do valor emprestado", value: mode === "calculated" ? fmtMoney(debt.principal_outstanding, cur) : ABSENT });
   }
-  rows.push({ key: "interest", label: "Juros que ainda vão correr", value: mode === "calculated" ? fmtMoney(debt.future_interest, cur) : fmtMoney(debt.future_interest, cur) });
+  // Dívida quitada nunca mostra juros a correr/corridos, mesmo que o BE mande valor diferente de zero.
+  if (mode !== "settled") rows.push({ key: "interest", label: "Juros que ainda vão correr", value: mode === "calculated" ? fmtMoney(debt.future_interest, cur) : fmtMoney(debt.future_interest, cur) });
   rows.push({ key: "installments", label: "Parcelas", value: installmentsSummary(debt.installments) });
   return rows;
 }
