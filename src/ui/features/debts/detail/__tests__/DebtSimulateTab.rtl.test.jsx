@@ -3,8 +3,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import family from "./fixtures/debt_family.example.json";
-import sim from "./fixtures/debt_simulation.example.json";
+import family from "../../../../../api/__fixtures__/debt_family.example.json";
+import sim from "../../../../../api/__fixtures__/debt_simulation.example.json";
 
 const api = vi.hoisted(() => ({ simulatePayoff: vi.fn() }));
 vi.mock("../../../../../api/debts", async (orig) => ({ ...(await orig()), ...api }));

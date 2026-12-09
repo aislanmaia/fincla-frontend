@@ -3,8 +3,8 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-import family from "../../detail/__tests__/fixtures/debt_family.example.json";
-import actions from "./fixtures/debt_actions.example.json";
+import family from "../../../../../api/__fixtures__/debt_family.example.json";
+import actions from "../../../../../api/__fixtures__/debt_actions.example.json";
 
 const api = vi.hoisted(() => ({
   payInstallment: vi.fn(), registerPrepayment: vi.fn(), previewPrepayment: vi.fn(), settleDebt: vi.fn(), previewSettlement: vi.fn(), getPayoffEstimate: vi.fn(),
