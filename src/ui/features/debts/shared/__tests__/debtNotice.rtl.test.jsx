@@ -5,6 +5,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const replayUndo = vi.fn();
 let keyN = 0;
+const notifyDebtChanged = vi.fn();
+vi.mock("../../model/hooks/debtInvalidation.js", () => ({ notifyDebtChanged: (...a) => notifyDebtChanged(...a) }));
 vi.mock("../../../../../api/debts", () => ({ replayUndo: (...a) => replayUndo(...a), newUndoKey: () => `undo-key-${(keyN += 1)}-00000000` }));
 
 import { clearDebtNotice, showDebtNotice } from "../debtNotice.jsx";
@@ -22,7 +24,7 @@ function fakeRouter(initialPath) {
   return router;
 }
 
-beforeEach(() => { replayUndo.mockReset(); replayUndo.mockResolvedValue({}); keyN = 0; });
+beforeEach(() => { notifyDebtChanged.mockReset(); replayUndo.mockReset(); replayUndo.mockResolvedValue({}); keyN = 0; });
 afterEach(async () => { clearDebtNotice(); await flush(); cleanup(); });
 
 describe("debtNotice (aviso pós-gravação com Desfazer)", () => {
@@ -101,5 +103,36 @@ describe("debtNotice (aviso pós-gravação com Desfazer)", () => {
     await flush();
     expect(screen.queryByText("Primeiro.")).toBeNull();
     expect(screen.getByText("Segundo.")).toBeInTheDocument();
+  });
+
+  it("dataSpec vai para data-spec na caixa do aviso (a que tem role=status)", async () => {
+    showDebtNotice({ id: "n9", text: "Dívida criada.", undo: { run: vi.fn() }, dataSpec: "CR10" });
+    await flush();
+    expect(screen.getByRole("status")).toHaveAttribute("data-spec", "CR10");
+    showDebtNotice({ id: "n10", text: "Sem spec." });
+    await flush();
+    expect(screen.getByRole("status")).not.toHaveAttribute("data-spec");
+  });
+
+  it("depois de um Desfazer que deu certo, avisa as leituras da organização (e da dívida, se informada)", async () => {
+    showDebtNotice({ id: "n11", text: "Arquivada.", undo: BE_UNDO, organizationId: "org-1", debtId: "d-9" });
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: /Desfazer/ }));
+    await flush();
+    expect(notifyDebtChanged).toHaveBeenCalledTimes(1);
+    expect(notifyDebtChanged).toHaveBeenCalledWith("org-1", "d-9");
+  });
+
+  it("não avisa se o Desfazer falhou, nem sem organizationId", async () => {
+    replayUndo.mockRejectedValueOnce(new Error("boom"));
+    showDebtNotice({ id: "n12", text: "x", undo: BE_UNDO, organizationId: "org-1" });
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: /Desfazer/ }));
+    await flush();
+    showDebtNotice({ id: "n13", text: "y", undo: { run: vi.fn().mockResolvedValue({}) } });
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: /Desfazer/ }));
+    await flush();
+    expect(notifyDebtChanged).not.toHaveBeenCalled();
   });
 });
