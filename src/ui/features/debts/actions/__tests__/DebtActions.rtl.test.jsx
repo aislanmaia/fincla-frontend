@@ -1,0 +1,355 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import family from "../../detail/__tests__/fixtures/debt_family.example.json";
+import actions from "./fixtures/debt_actions.example.json";
+
+const api = vi.hoisted(() => ({
+  payInstallment: vi.fn(), registerPrepayment: vi.fn(), previewPrepayment: vi.fn(), settleDebt: vi.fn(), previewSettlement: vi.fn(), getPayoffEstimate: vi.fn(),
+  undoDebtSettlement: vi.fn(), archiveDebt: vi.fn(), unarchiveDebt: vi.fn(), deleteDebt: vi.fn(), recordObservedBalance: vi.fn(), recordPayoffQuote: vi.fn(),
+  updateDebt: vi.fn(), confirmPrepaymentApplication: vi.fn(), dismissInstallmentConfirmation: vi.fn(), completeDebtTerms: vi.fn(), reverseDebtMovement: vi.fn(), replayUndo: vi.fn(),
+}));
+vi.mock("../../../../../api/debts", async (orig) => ({ ...(await orig()), ...api }));
+vi.mock("../../../../../api/accounts", () => ({ listAccounts: vi.fn(async () => [{ id: "00000000-0000-4000-8000-000000000003", name: "Conta principal BRL", type: "checking", currency: "BRL", is_active: true, initial_date: "2020-01-01" }]) }));
+
+import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
+import { DebtActionsHost } from "../DebtActionsHost.jsx";
+
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const TODAY = "2026-12-15";
+const ORG = "org-1";
+const ACC = "00000000-0000-4000-8000-000000000003";
+const debt = () => clone(family.detail_calculated);
+const row13 = () => clone(family.schedule.rows.find((r) => r.number === 13));
+const schedule = () => clone(family.schedule);
+
+function host(action, over = {}) {
+  const onClose = vi.fn();
+  const onReload = vi.fn();
+  const onNavigate = vi.fn();
+  const onOpenAction = vi.fn();
+  render(<DebtActionsHost action={action} debt={over.debt ?? debt()} schedule={schedule()} organizationId={ORG} isMobile={false} today={TODAY} onClose={onClose} onReload={onReload} onNavigate={onNavigate} onOpenAction={onOpenAction} />);
+  return { onClose, onReload, onNavigate, onOpenAction };
+}
+const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const click = (name) => fireEvent.click(screen.getByRole("button", { name }));
+const err = (error, params = {}, status = 422) => ({ response: { status, data: { detail: { error, params } } } });
+
+beforeEach(() => {
+  clearRequestMemory();
+  api.previewPrepayment.mockResolvedValue(clone(actions.prepayment_preview));
+  api.getPayoffEstimate.mockResolvedValue({ calculation: {}, on: TODAY, amount: { amount: "50139.01", currency: "BRL" }, amount_if_open_paid: null, open_installments: [], lender_quote: null });
+  api.previewSettlement.mockResolvedValue(clone(actions.settle_preview));
+});
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+describe("B6.7 Marcar paga", () => {
+  it("parcela inteira: Idempotency-Key, aviso e Desfazer reenvia o undo como veio (A60–A62)", async () => {
+    const res = clone(actions.mark_paid_response);
+    api.payInstallment.mockResolvedValue(res);
+    const h = host({ kind: "markPaid", installment: row13() });
+    expect(screen.getByText("(parcela inteira)", { exact: false }).textContent).toContain("R$ 1.873,47");
+    click("Marcar como paga");
+    await waitFor(() => expect(api.payInstallment).toHaveBeenCalled());
+    const [org, id, seq, body, opts] = api.payInstallment.mock.calls[0];
+    expect([org, id, seq]).toEqual([ORG, debt().id, 13]);
+    expect(body).toEqual({ amount: "1873.47", paid_on: TODAY, account_id: ACC });
+    expect(opts.idempotencyKey).toMatch(/^[A-Za-z0-9._:-]{8,}$/);
+    expect(await screen.findByText("13ª parcela marcada como paga.")).toBeTruthy();
+    expect(h.onReload).toHaveBeenCalled();
+    expect(h.onClose).toHaveBeenCalled();
+    api.replayUndo.mockResolvedValue({});
+    fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(api.replayUndo).toHaveBeenCalledWith(ORG, res.undo));
+  });
+
+  it("outro valor menor vira parcial com o que falta (R-A9)", async () => {
+    api.payInstallment.mockResolvedValue(clone(actions.mark_paid_response));
+    host({ kind: "markPaid", installment: row13() });
+    click("Paguei outro valor");
+    type("Valor pago", "1.000,00");
+    expect(screen.getByText("Fica parcial.")).toBeTruthy();
+    expect(screen.getByText(/Faltam R\$ 873,47 desta parcela/)).toBeTruthy();
+    click("Marcar como paga");
+    await waitFor(() => expect(api.payInstallment.mock.calls[0][3].amount).toBe("1000.00"));
+    expect(api.payInstallment.mock.calls[0][3]).not.toHaveProperty("excess_application");
+  });
+
+  it("acima da parcela (P18): caixa do excesso, opções do E29, botão travado até escolher, uma gravação com excess_application (A63–A68)", async () => {
+    const res = clone(actions.mark_paid_with_excess_response);
+    api.payInstallment.mockResolvedValue(res);
+    host({ kind: "markPaid", installment: row13() });
+    click("Paguei outro valor");
+    type("Valor pago", "2.500,00");
+    expect(screen.getByText("Você pagou R$ 626,53 a mais.")).toBeTruthy();
+    expect(await screen.findByText("Termina antes, mesma parcela")).toBeTruthy();
+    await waitFor(() => expect(api.previewPrepayment).toHaveBeenCalled());
+    expect(api.previewPrepayment.mock.calls.at(-1)[2]).toMatchObject({ installment_seq: 13, amount: "626.53", occurred_on: TODAY });
+    const submit = screen.getByRole("button", { name: "Marcar como paga e registrar extra" });
+    expect(submit.disabled).toBe(true);
+    fireEvent.click(await screen.findByRole("radio", { name: /Parcela menor, mesmo fim/ }));
+    expect(submit.disabled).toBe(false);
+    fireEvent.click(submit);
+    await waitFor(() => expect(api.payInstallment).toHaveBeenCalledTimes(1));
+    expect(api.payInstallment.mock.calls[0][3]).toEqual({ amount: "2500.00", paid_on: TODAY, account_id: ACC, excess_application: "reduce_payment" });
+    expect(await screen.findByText("13ª parcela paga e R$ 1.000,00 de pagamento extra registrados.")).toBeTruthy();
+  });
+
+  it("“Não sei” envia excess_application: null (R-A13)", async () => {
+    api.payInstallment.mockResolvedValue(clone(actions.mark_paid_with_excess_response));
+    host({ kind: "markPaid", installment: row13() });
+    click("Paguei outro valor");
+    type("Valor pago", "2.500,00");
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Não sei o que escolhi/ }));
+    expect(screen.getByText("Fica “termina antes · a confirmar”.")).toBeTruthy();
+    click("Marcar como paga e registrar extra");
+    await waitFor(() => expect(api.payInstallment.mock.calls[0][3]).toHaveProperty("excess_application", null));
+  });
+
+  it("erros de A70: PREPAYMENT_EXCEEDS_BALANCE com “Quitar” e conta indisponível com “Marcar só a parcela”; a janela não fecha", async () => {
+    const h = host({ kind: "markPaid", installment: row13() });
+    click("Paguei outro valor");
+    type("Valor pago", "99.000,00");
+    api.payInstallment.mockRejectedValueOnce(err("PREPAYMENT_EXCEEDS_BALANCE", { max: { amount: "48414.02", currency: "BRL" }, on: "2026-12-15", after_installment_number: 13 }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Não sei o que escolhi/ }));
+    click("Marcar como paga e registrar extra");
+    expect(await screen.findByText(/O que passou da parcela é maior do que falta do valor emprestado em 15\/12, depois da 13ª parcela \(R\$ 48\.414,02\)/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Quitar" }));
+    expect(h.onOpenAction).toHaveBeenCalledWith("settle");
+  });
+
+  it("409 conta indisponível: texto A70 e o botão troca o valor para a parcela inteira", async () => {
+    host({ kind: "markPaid", installment: row13() });
+    click("Paguei outro valor");
+    type("Valor pago", "2.500,00");
+    api.payInstallment.mockRejectedValueOnce(err("DEBT_CALCULATION_UNAVAILABLE", {}, 409));
+    fireEvent.click(await screen.findByRole("checkbox", { name: /Não sei o que escolhi/ }));
+    click("Marcar como paga e registrar extra");
+    expect(await screen.findByText(/Agora o Fincla não consegue calcular o extra desta dívida\. Marque só a parcela \(R\$ 1\.873,47\)/)).toBeTruthy();
+    click("Marcar só a parcela");
+    expect(screen.getByText("(parcela inteira)", { exact: false })).toBeTruthy();
+  });
+});
+
+describe("B6.9 resolver “a confirmar”", () => {
+  it("“Não paguei” grava E18 e avisa com Desfazer", async () => {
+    api.dismissInstallmentConfirmation.mockResolvedValue({ ...debt(), undo: { method: "POST", path: "/v1/x", body: null } });
+    host({ kind: "notPaid", installment: { seq: 13, number: 13 } });
+    await waitFor(() => expect(api.dismissInstallmentConfirmation).toHaveBeenCalledWith(ORG, debt().id, 13));
+    expect(await screen.findByText("13ª parcela marcada como não paga.")).toBeTruthy();
+  });
+  it("escolha do banco grava E20 e avisa “Escolha registrada.”", async () => {
+    api.confirmPrepaymentApplication.mockResolvedValue({ ...debt(), undo: { method: "POST", path: "/v1/y", body: null } });
+    host({ kind: "confirmApplication", choice: "reduce_payment", application: { movement_id: "m1" } });
+    await waitFor(() => expect(api.confirmPrepaymentApplication).toHaveBeenCalledWith(ORG, debt().id, "m1", "reduce_payment"));
+    expect(await screen.findByText("Escolha registrada.")).toBeTruthy();
+  });
+});
+
+describe("B6.1 Pagamento extra e B6.2 De onde saiu", () => {
+  it("opções do banco com os números de E29 e envio com a escolha (A5–A7, A12, A13)", async () => {
+    const res = { ...clone(actions.prepayment_response), account_created: null };
+    api.registerPrepayment.mockResolvedValue(res);
+    host({ kind: "prepayment" });
+    type("Valor", "10.000,00");
+    expect(await screen.findByText("R$ 7.276,18")).toBeTruthy();
+    expect(screen.getByText("26 parcelas de R$ 1.873,47 (a última de R$ 1.458,28) · termina em fev/2029, 9 meses antes")).toBeTruthy();
+    expect(screen.getByText("35 parcelas de R$ 1.486,50 · termina em nov/2029, como hoje")).toBeTruthy();
+    expect(screen.getByText("Multa de antecipação: não informada.")).toBeTruthy();
+    const submit = screen.getByRole("button", { name: "Registrar pagamento extra" });
+    expect(submit.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: /Termina antes, mesma parcela/ }));
+    expect(submit.disabled).toBe(false);
+    fireEvent.click(submit);
+    await waitFor(() => expect(api.registerPrepayment).toHaveBeenCalled());
+    const [, , body, opts] = api.registerPrepayment.mock.calls[0];
+    expect(body).toEqual({ amount: "10000.00", occurred_on: TODAY, application: "reduce_term", penalty: null, source: { kind: "account", account_id: ACC } });
+    expect(opts.idempotencyKey).toBeTruthy();
+    expect(await screen.findByText("Pagamento extra de R$ 10.000,00 registrado.")).toBeTruthy();
+  });
+
+  it("“Não sei” mostra A9 e grava application null; multa em branco nunca vira zero (R-A2, R-A4)", async () => {
+    api.registerPrepayment.mockResolvedValue(clone(actions.prepayment_response));
+    host({ kind: "prepayment" });
+    type("Valor", "10.000,00");
+    await screen.findByText("R$ 7.276,18");
+    fireEvent.click(screen.getByRole("checkbox", { name: /Não sei o que escolhi/ }));
+    expect(screen.getByText(/Quando a parcela de janeiro chegar, o Fincla pergunta se ela veio de R\$ 1\.873,47 \(termina antes\) ou de R\$ 1\.486,50 \(parcela menor\)/)).toBeTruthy();
+    click("Registrar pagamento extra");
+    await waitFor(() => expect(api.registerPrepayment).toHaveBeenCalled());
+    expect(api.registerPrepayment.mock.calls[0][2]).toMatchObject({ application: null, penalty: null });
+  });
+
+  it("conta nova na mesma janela exige saldo e vai em source.new_account (R-A5)", async () => {
+    api.registerPrepayment.mockResolvedValue({ ...clone(actions.prepayment_response), account_created: { id: "n", name: "FGTS" } });
+    const d = debt();
+    d.product_type = "mortgage";
+    host({ kind: "prepayment" }, { debt: d });
+    type("Valor", "15.000,00");
+    await screen.findByText("R$ 7.276,18");
+    fireEvent.click(screen.getByRole("checkbox", { name: /Não sei o que escolhi/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /De uma conta que ainda não está no Fincla/ }));
+    expect(screen.getByLabelText("Nome da conta").value).toBe("FGTS");
+    expect(screen.getByRole("button", { name: "Registrar pagamento extra" }).disabled).toBe(true);
+    expect(screen.getByText(/Digite o saldo atual da conta \(pode ser R\$ 0,00\)/)).toBeTruthy();
+    type("Saldo atual", "23.480,00");
+    click("Registrar pagamento extra");
+    await waitFor(() => expect(api.registerPrepayment).toHaveBeenCalled());
+    expect(api.registerPrepayment.mock.calls[0][2].source).toEqual({ kind: "new_account", name: "FGTS", initial_balance: "23480.00", initial_date: TODAY, include_in_total: false });
+    expect(await screen.findByText("Conta FGTS criada e pagamento extra registrado.")).toBeTruthy();
+  });
+
+  it("422 data futura aponta para o Simular; PREPAYMENT_EXCEEDS_BALANCE oferece Quitar (C-Erros)", async () => {
+    const h = host({ kind: "prepayment" });
+    type("Valor", "10.000,00");
+    await screen.findByText("R$ 7.276,18");
+    fireEvent.click(screen.getByRole("radio", { name: /Termina antes/ }));
+    api.registerPrepayment.mockRejectedValueOnce(err("DEBT_MOVEMENT_DATE_IN_FUTURE", { today: TODAY, simulate_path: "/x" }));
+    click("Registrar pagamento extra");
+    expect(await screen.findByText("Para ver o efeito de um pagamento futuro, use Simular.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Simular ›" }));
+    expect(h.onOpenAction).toHaveBeenCalledWith("goSimulate", { amount: "10.000,00" });
+  });
+
+  it("erro da prévia não trava: dá para registrar com “Não sei” (B6 §5)", async () => {
+    api.previewPrepayment.mockRejectedValue({ response: { status: 500 } });
+    host({ kind: "prepayment" });
+    type("Valor", "10.000,00");
+    expect(await screen.findByText("Não foi possível calcular as opções agora.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("checkbox", { name: /Não sei o que escolhi/ }));
+    expect(screen.getByRole("button", { name: "Registrar pagamento extra" }).disabled).toBe(false);
+  });
+
+  it("declarado: sem opções do banco, nota própria, grava só o valor (R-A3)", async () => {
+    api.registerPrepayment.mockResolvedValue(clone(actions.prepayment_response));
+    host({ kind: "prepayment" }, { debt: clone(family.detail_declared) });
+    type("Valor", "500,00");
+    expect(screen.getByText(/Sem a taxa, o Fincla não calcula o efeito do extra/)).toBeTruthy();
+    expect(screen.queryByText("Termina antes, mesma parcela")).toBeNull();
+    click("Registrar pagamento extra");
+    await waitFor(() => expect(api.registerPrepayment.mock.calls[0][2].application).toBeNull());
+    expect(api.previewPrepayment).not.toHaveBeenCalled();
+  });
+});
+
+describe("B6.3 Quitar e B6.4 Desfazer quitação", () => {
+  it("com valor do banco anotado: campo preenchido, hint e confirmação com os números do BE (A31, A39)", async () => {
+    const res = clone(actions.settle_response);
+    api.settleDebt.mockResolvedValue(res);
+    const h = host({ kind: "settle" });
+    expect(screen.getByLabelText("Valor pago").value).toBe("50.010,00");
+    expect(await screen.findByText(/valor do banco anotado em 05\/12 · o Fincla estimava ≈ R\$ 50\.139/)).toBeTruthy();
+    expect(screen.getByText("Nenhuma: a 13ª só vence em 10/12.")).toBeTruthy();
+    click("Continuar");
+    expect(await screen.findByText("Você pagou R$ 50.010,00 e deixou de pagar R$ 17.434,68 de juros.")).toBeTruthy();
+    expect(screen.getByText("R$ 49.403,17")).toBeTruthy();
+    expect(screen.getByText("R$ 606,83")).toBeTruthy();
+    expect(screen.getByText("R$ 67.444,68")).toBeTruthy();
+    expect(screen.queryByText(/de desconto sobre o valor emprestado/)).toBeNull();
+    click("Quitar dívida");
+    await waitFor(() => expect(api.settleDebt).toHaveBeenCalled());
+    expect(api.settleDebt.mock.calls[0][2]).toEqual({ paid_amount: "50010.00", settled_on: TODAY, source: { kind: "account", account_id: ACC }, open_installments: [] });
+    expect(await screen.findByText("Financiamento do carro quitado.")).toBeTruthy();
+    expect(h.onNavigate).toHaveBeenCalledWith("/debts");
+  });
+
+  it("pago menor que o principal: aviso do desconto na prévia e depois de gravar (P20)", async () => {
+    const prev = clone(actions.settle_preview);
+    prev.split.principal_discount = { amount: "9403.17", currency: "BRL" };
+    api.previewSettlement.mockResolvedValue(prev);
+    const res = clone(actions.settle_response);
+    res.split.principal_discount = { amount: "9403.17", currency: "BRL" };
+    api.settleDebt.mockResolvedValue(res);
+    host({ kind: "settle" });
+    type("Valor pago", "40.000,00");
+    click("Continuar");
+    expect(await screen.findByText("O banco deu R$ 9.403,17 de desconto sobre o valor emprestado.")).toBeTruthy();
+    click("Quitar dívida");
+    expect(await screen.findByText("Financiamento do carro quitado. O banco deu R$ 9.403,17 de desconto sobre o valor emprestado.")).toBeTruthy();
+  });
+
+  it("sem anotação: campo vazio + estimativa; parcela em aberto exige escolha antes de continuar (A32, A36)", async () => {
+    api.getPayoffEstimate.mockResolvedValue({ on: TODAY, amount: { amount: "50436.00", currency: "BRL" }, amount_if_open_paid: { amount: "48553.00", currency: "BRL" }, lender_quote: null,
+      open_installments: [{ seq: 13, number: 13, due_date: "2026-12-10", amount: { amount: "1873.47", currency: "BRL" }, transaction_id: null }] });
+    const d = debt();
+    d.position.latest_lender_quote = null;
+    host({ kind: "settle" }, { debt: d });
+    expect(screen.getByLabelText("Valor pago").value).toBe("");
+    expect(await screen.findByText(/o Fincla estima ≈ R\$ 50\.436 se a 13ª entrou no valor, ou ≈ R\$ 48\.553 se você já pagou a 13ª · o valor oficial vem do banco/)).toBeTruthy();
+    type("Valor pago", "50.000,00");
+    const go = screen.getByRole("button", { name: "Continuar" });
+    expect(go.disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Entrou no valor da quitação" }));
+    expect(go.disabled).toBe(false);
+  });
+
+  it("Desfazer quitação lista as parcelas que voltam “a confirmar” e reenvia a escrita (A45, A46)", async () => {
+    const d = debt();
+    d.status = "settled";
+    d.settlement = { settled_on: "2026-12-05", paid: { amount: "50010.00", currency: "BRL" }, principal: { amount: "1.00", currency: "BRL" }, cost: { amount: "0.00", currency: "BRL" }, interest_forgone: null, estimate_at_the_time: null, account: null, movement_id: "m", event_id: "e",
+      reopens_if_undone: { installments: [{ seq: 13, number: 13, due_date: "2026-12-10", amount: { amount: "1873.47", currency: "BRL" } }, { seq: 14, number: 14, due_date: "2027-01-10", amount: { amount: "1873.47", currency: "BRL" } }], total: { amount: "3746.94", currency: "BRL" } } };
+    api.undoDebtSettlement.mockResolvedValue(clone(actions.settle_undo_response));
+    host({ kind: "undoSettlement" }, { debt: d });
+    expect(screen.getByText("2 parcelas venceram desde a quitação.")).toBeTruthy();
+    expect(screen.getByText("13ª · 10/12/2026 · R$ 1.873,47")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Manter quitada" })).toBeTruthy();
+    click("Desfazer quitação");
+    expect(await screen.findByText("Quitação desfeita.")).toBeTruthy();
+    api.replayUndo.mockResolvedValue({});
+    fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(api.replayUndo).toHaveBeenCalledWith(ORG, actions.settle_undo_response.undo));
+  });
+});
+
+describe("B6.5/B6.6/B6.8/B6.10", () => {
+  it("Informar saldo: nenhum chip → sem source; aviso e envio (A50–A51)", async () => {
+    api.recordObservedBalance.mockResolvedValue({ ...debt(), undo: { method: "POST", path: "/v1/e/reverse", body: null } });
+    host({ kind: "observedBalance" });
+    type("Quanto o banco diz que você deve", "6.620,00");
+    click("Salvar saldo");
+    await waitFor(() => expect(api.recordObservedBalance).toHaveBeenCalled());
+    expect(api.recordObservedBalance.mock.calls[0][2]).toEqual({ principal_outstanding: "6620.00", observed_on: TODAY });
+    expect(await screen.findByText("Saldo de R$ 6.620,00 anotado.")).toBeTruthy();
+  });
+  it("Informar valor para quitar manda source quando há chip", async () => {
+    api.recordPayoffQuote.mockResolvedValue({ ...debt(), undo: { method: "POST", path: "/v1/e/reverse", body: null } });
+    host({ kind: "payoffQuote" });
+    type("Quanto o banco pediu para quitar", "50.010,00");
+    fireEvent.click(screen.getByRole("button", { name: "Atendimento" }));
+    click("Salvar valor");
+    await waitFor(() => expect(api.recordPayoffQuote.mock.calls[0][2]).toEqual({ amount: "50010.00", quoted_on: TODAY, source: "support" }));
+    expect(await screen.findByText("Valor para quitar anotado.")).toBeTruthy();
+  });
+  it("Editar dados: só os campos alterados vão no PATCH; sem mudança o Salvar fica desabilitado (R-A14)", async () => {
+    api.updateDebt.mockResolvedValue({ ...debt(), undo: { method: "PATCH", path: "/v1/debts/x", body: { name: "Carro" } } });
+    host({ kind: "edit" });
+    expect(screen.getByRole("button", { name: "Salvar" }).disabled).toBe(true);
+    type("Nome", "Carro novo");
+    click("Salvar");
+    await waitFor(() => expect(api.updateDebt).toHaveBeenCalledWith(ORG, debt().id, { name: "Carro novo" }));
+    expect(await screen.findByText("Dados de Carro novo salvos.")).toBeTruthy();
+  });
+  it("Excluir com pagamentos ligados mostra o texto e o botão Arquivar (B6.8)", async () => {
+    api.deleteDebt.mockRejectedValue(err("DEBT_HAS_LINKED_PAYMENTS", { installments: 4, movements: 0 }, 409));
+    const h = host({ kind: "delete" });
+    click("Excluir");
+    expect(await screen.findByText("Esta dívida tem pagamentos registrados. Para tirá-la da lista, arquive.")).toBeTruthy();
+    fireEvent.click(within(screen.getByRole("alert")).getByRole("button", { name: "Arquivar" }));
+    expect(h.onOpenAction).toHaveBeenCalledWith("archive");
+  });
+  it("Arquivar confirma, avisa e volta à Lista; Desarquivar não confirma", async () => {
+    api.archiveDebt.mockResolvedValue({ ...debt(), undo: { method: "POST", path: "/v1/debts/x/unarchive", body: null } });
+    const h = host({ kind: "archive" });
+    expect(screen.getByText("Arquivar Financiamento do carro?")).toBeTruthy();
+    click("Arquivar");
+    expect(await screen.findByText("Financiamento do carro arquivada.")).toBeTruthy();
+    expect(h.onNavigate).toHaveBeenCalledWith("/debts");
+    cleanup();
+    api.unarchiveDebt.mockResolvedValue({ ...debt(), undo: { method: "POST", path: "/v1/debts/x/archive", body: null } });
+    host({ kind: "unarchive" });
+    await waitFor(() => expect(api.unarchiveDebt).toHaveBeenCalled());
+    expect(await screen.findByText("Financiamento do carro voltou para a lista.")).toBeTruthy();
+  });
+});

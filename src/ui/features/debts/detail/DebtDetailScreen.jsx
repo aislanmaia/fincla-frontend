@@ -114,6 +114,7 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
   const scheduleRes = useDebtSchedule({ organizationId, debtId, enabled: Boolean(debtRes.data) });
   const events = useDebtEvents({ organizationId, debtId, enabled: tab === "terms" });
   const [action, setAction] = useState(null);
+  const [simInitial, setSimInitial] = useState(null);
   const debt = debtRes.data;
 
   const reloadAll = useCallback(() => { debtRes.reload?.(); scheduleRes.reload?.(); events.reload?.(); }, [debtRes.reload, scheduleRes.reload, events.reload]);
@@ -121,6 +122,7 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
   useMobileTop({ title: debt?.name ?? "", back: { label: "Dívidas", run: back } });
   const open = useCallback((kind, params = {}) => {
     if (kind === "completeTerms") { go("/debts/new/complete", { debt: debtId }); return; }
+    if (kind === "goSimulate") { setSimInitial(params); setTab("simulate"); return; }
     setAction({ kind, ...params });
   }, [go, debtId]);
 
@@ -146,7 +148,7 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
   const body = {
     summary: <SummaryTab debt={debt} schedule={scheduleRes.status === "error" ? null : schedule} today={today} isMobile={isMobile} onAction={open} onOpenParcelas={() => setTab("schedule")} pending={false} onAcceptRate={() => open("acceptRate")} />,
     schedule: <ParcelasTab debt={debt} schedule={schedule} today={today} isMobile={isMobile} mode={mode} error={scheduleRes.status === "error"} onRetry={scheduleRes.retry} onAction={open} onOpenTransaction={(id) => go("/transactions", { id })} />,
-    simulate: <DebtSimulateTab debt={debt} schedule={schedule} organizationId={organizationId} today={today} isMobile={isMobile} onAction={open} />,
+    simulate: <DebtSimulateTab debt={debt} schedule={schedule} organizationId={organizationId} today={today} isMobile={isMobile} onAction={open} initial={simInitial} />,
     terms: <TermsTab debt={debt} schedule={schedule} events={events} today={today} isMobile={isMobile} onAction={open} onRetryEvents={events.retry} onOpenTransaction={(id) => go("/transactions", { id })} />,
   }[tab];
 

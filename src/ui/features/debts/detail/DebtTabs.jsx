@@ -198,7 +198,7 @@ export function ParcelasTab({ debt, schedule, today, isMobile, onAction, onOpenT
   };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE[12] }}>
-      {re.count ? <div data-spec="D16"><ConfirmPendingBanner kind="reopened" count={re.count} total={re.total} currency={cur} onResolve={() => {}} /></div> : null}
+      {re.count ? <div data-spec="D16"><ConfirmPendingBanner kind="reopened" count={re.count} total={re.total} currency={cur} onResolve={() => document.querySelector('[data-status="to_confirm"]')?.scrollIntoView?.()} /></div> : null}
       {warnText ? <div data-spec="D27" style={{ ...TYPE.rowText, ...amber }}>{warnText}</div> : null}
       <div data-spec="D20" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE[8], ...TYPE.rowMeta, color: T.inkGhost }}>
         <span>Situação:</span>
@@ -225,12 +225,12 @@ export function ParcelasTab({ debt, schedule, today, isMobile, onAction, onOpenT
               const tx = row.transactions?.[0];
               const c = cellsOf(row);
               return (
-                <tr key={row.seq} data-spec={paid ? "D23" : it.isNext ? "D24" : undefined} onClick={paid && tx ? () => onOpenTransaction?.(tx.id) : undefined}
+                <tr key={row.seq} data-status={row.status} data-spec={paid ? "D23" : it.isNext ? "D24" : undefined} onClick={paid && tx ? () => onOpenTransaction?.(tx.id) : undefined}
                   style={{ background: it.isNext ? T.blueLight : "transparent", cursor: paid && tx ? "pointer" : "default" }}>
                   {c.map((t, k) => <td key={k} style={k >= 2 ? money : cell}>{unavailable && (k === 2 || k === 3) ? ABSENT : t}</td>)}
                   <td style={cell}><StatusTag row={row} today={today} isNext={it.isNext} /></td>
                   {declared ? null : <td style={money}>{paid && row.paid_amount ? fmtMoney(row.paid_amount, cur) : ABSENT}</td>}
-                  <td style={{ ...cell, color: T.inkGhost }}>{paid && tx ? "›" : ""}</td>
+                  <td style={{ ...cell, color: T.inkGhost, whiteSpace: "nowrap" }}>{paid && tx ? "›" : <RowActions row={row} isNext={it.isNext} onAction={onAction} />}</td>
                 </tr>
               );
             })}
@@ -248,6 +248,24 @@ export function ParcelasTab({ debt, schedule, today, isMobile, onAction, onOpenT
       {expanded ? <button type="button" style={linkBtn} onClick={() => setExpanded(false)}>Mostrar menos</button> : null}
     </div>
   );
+}
+
+const MARKABLE = new Set(["due", "overdue", "partially_paid"]);
+
+/** Ações da linha: “a confirmar” → “Já paguei ›” (B6.7) + “Não paguei” (E18, Q10); em aberto → “Marcar como paga”. */
+function RowActions({ row, isNext, onAction }) {
+  if (row.status === "to_confirm") {
+    return (
+      <span style={{ display: "inline-flex", gap: SPACE[6] }}>
+        <button type="button" style={linkBtn} onClick={() => onAction?.("markPaid", { installment: row })}>Já paguei ›</button>
+        <Btn variant="ghost" small onClick={() => onAction?.("notPaid", { installment: row })}>Não paguei</Btn>
+      </span>
+    );
+  }
+  if (MARKABLE.has(row.status) || (isNext && row.status === "projected")) {
+    return <button type="button" style={linkBtn} onClick={() => onAction?.("markPaid", { installment: row })}>Marcar como paga</button>;
+  }
+  return null;
 }
 
 function MobileRows({ items, cur, today, sum, declared, onOpenTransaction, onToggle, expanded, onAction }) {
@@ -270,6 +288,7 @@ function MobileRows({ items, cur, today, sum, declared, onOpenTransaction, onTog
           {isPaid && tx ? <span style={{ color: T.inkGhost }}>›</span> : null}
         </div>
         <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{declared ? "juros — · abate —" : `juros ${c.interest} · abate ${c.principal}`}</span>
+        {isPaid ? null : <RowActions row={r} isNext={it.isNext} onAction={onAction} />}
       </div>
     );
   };
