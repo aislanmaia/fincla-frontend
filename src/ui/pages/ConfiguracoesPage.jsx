@@ -35,6 +35,7 @@ import { G } from "../typography";
 import { BillingPanel } from "../features/subscription/BillingPanel.jsx";
 import { accessCheckoutPath, canSubscribeDuringCourtesy } from "../features/subscription/accessState.js";
 import { ConsultantSubscriptionPanel } from "../features/consultant/ConsultantSubscriptionPanel.jsx";
+import { PushNotificationsSettings } from "../features/settings/PushNotificationsSettings.jsx";
 import { ProfileTabs, profilePanelDomId, profileTabDomId } from "../features/settings/ProfileTabs.jsx";
 import { PageTitle } from "../components/primitives";
 import { CardEmptyWithCta } from "../features/shellExtras.jsx";
@@ -374,6 +375,8 @@ export function ConfiguracoesPage({
             <div style={{ ...G, fontSize:14, color:T.ink }}>Português (Brasil)</div>
           </div>
         </SectionCard>
+
+        <PushNotificationsSettings />
       </div>
     );
   };
