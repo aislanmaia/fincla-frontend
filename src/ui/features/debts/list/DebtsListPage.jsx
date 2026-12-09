@@ -6,7 +6,7 @@ import { SegmentedControl } from "../../../components/SegmentedControl.jsx";
 import { SPACE, T, TOUCH_TARGET } from "../../../tokens.js";
 import { TYPE } from "../../../typography.js";
 import { afterWrite } from "../../cards/model/hooks/useUndoNotice.js";
-import { showDebtNotice, clearDebtNotice } from "../create/debtNotice.jsx";
+import { showDebtNotice } from "../create/debtNotice.jsx";
 import { errorMessage } from "../model/debtMessages.js";
 import { localToday } from "../model/debtFormat.js";
 import { useAdoptionCandidates } from "../model/hooks/useAdoptionCandidates.js";
@@ -72,7 +72,6 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
   const closedLink = closedLinkText(data?.closed_counts);
   const closedCount = (data?.closed_counts?.settled ?? 0) + (data?.closed_counts?.archived ?? 0);
 
-  useEffect(() => () => clearDebtNotice(), []);
 
   const openDebt = (id) => go(`/debts/${id}`);
   const openQuick = () => { setMenu(false); go("/debts/new/quick"); };
