@@ -135,10 +135,14 @@ export const debtSubtitle = (debt) => [debt.name, debt.counterparty_name].filter
  */
 export function useDebtWriter({ organizationId, debt, notices, onReload }) {
   const action = useAction();
-  const run = useCallback(async ({ task, notice, spec, noticeFor, arrive = null, ctx = {} }) => {
+  const run = useCallback(async ({ task, notice, spec, noticeFor, arrive = null, refresh = null, ctx = {} }) => {
     notices.leave("mutation-started");
     const result = await action.run(task, (e) => errorMessage(e, { currency: debt?.currency, calculationStatus: debt?.calculation?.status, ...ctx }));
-    if (!result.ok) return result;
+    if (!result.ok) {
+      // `reload: true` (a dívida mudou, a oferta mudou, a conta ficou indisponível): refaz o detalhe (E2) e o que a janela mostra.
+      if (result.message?.reload) afterWrite(organizationId, [onReload, refresh]);
+      return result;
+    }
     afterWrite(organizationId, [onReload]);
     const undo = result.value?.undo;
     const text = typeof notice === "function" ? notice(result.value) : notice;

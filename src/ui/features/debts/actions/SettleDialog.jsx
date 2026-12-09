@@ -48,6 +48,7 @@ export function SettleDialog({ debt, organizationId, isMobile, today, notices, o
 
   const submit = async () => {
     const res = await writer.run({
+      refresh: () => { estimate.retry?.(); preview.retry?.(); },
       task: () => settleDebt(organizationId, debt.id, body, { idempotencyKey: key }),
       spec: "A40",
       arrive: "/debts",

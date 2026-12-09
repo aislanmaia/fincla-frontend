@@ -288,6 +288,18 @@ describe("B6.1 Pagamento extra e B6.2 De onde saiu", () => {
     expect(document.body.textContent).not.toContain("R$ 0,00");
     expect(h.onClose).toHaveBeenCalled();
   });
+  it("DEBT_BUSY (reload): mostra a mensagem, recarrega o detalhe e refaz a prévia da janela", async () => {
+    api.registerPrepayment.mockRejectedValue(err("DEBT_BUSY", {}, 409));
+    const h = host({ kind: "prepayment" });
+    type("Valor", "10.000,00");
+    await screen.findByText("R$ 7.276,18");
+    fireEvent.click(screen.getByRole("checkbox", { name: /Não sei o que escolhi/ }));
+    const before = api.previewPrepayment.mock.calls.length;
+    click("Registrar pagamento extra");
+    expect(await screen.findByText("Esta dívida mudou enquanto você editava. Confira e tente de novo.")).toBeTruthy();
+    expect(h.onReload).toHaveBeenCalled();
+    await waitFor(() => expect(api.previewPrepayment.mock.calls.length).toBeGreaterThan(before));
+  });
   it("A5 “Sem o extra” vem da mesma resposta E29 das opções, nunca de installments.remaining do E2", async () => {
     const d = debt();
     d.installments = { ...d.installments, remaining: 36 };

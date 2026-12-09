@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import family from "../../../../../api/__fixtures__/debt_family.example.json";
 import actionsFx from "../../../../../api/__fixtures__/debt_actions.example.json";
 
-const api = vi.hoisted(() => ({ getDebt: vi.fn(), getDebtSchedule: vi.fn(), listDebtEvents: vi.fn() }));
+const api = vi.hoisted(() => ({ getDebt: vi.fn(), getDebtSchedule: vi.fn(), listDebtEvents: vi.fn(), completeDebtTerms: vi.fn() }));
 vi.mock("../../../../../api/debts", async (orig) => ({ ...(await orig()), ...api }));
 
 import { clearDebtNotice } from "../../shared/debtNotice.jsx";
@@ -197,6 +197,22 @@ describe("estados e organização (R-G2, R-G15)", () => {
     await new Promise((r) => setTimeout(r, 20));
     expect(screen.queryByRole("heading", { name: "Financiamento do carro" })).toBeNull();
     expect(api.getDebt).toHaveBeenCalledWith("org-2", "d1");
+  });
+});
+
+describe("reload: true dos erros (R-G2)", () => {
+  it("DEBT_OFFER_CHANGED: mostra a mensagem, refaz o E2 e a tela passa a mostrar a oferta nova", async () => {
+    const first = clone(family.detail_offer_pending);
+    const next = clone(family.detail_offer_pending);
+    next.implied_rate_offer.rate = { value: "0.0185", period: "month", basis: "effective" };
+    api.getDebt.mockResolvedValueOnce(first).mockResolvedValue(next);
+    api.completeDebtTerms.mockRejectedValue({ response: { status: 409, data: { detail: { error: "DEBT_OFFER_CHANGED", params: {} } } } });
+    renderScreen();
+    const link = await screen.findByRole("button", { name: /usar a taxa estimada \(≈ 1,79%\)/ });
+    fireEvent.click(link);
+    expect(await screen.findByText("A taxa estimada mudou. Confira de novo.")).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /usar a taxa estimada \(≈ 1,85%\)/ })).toBeTruthy();
+    expect(api.getDebt).toHaveBeenCalledTimes(2);
   });
 });
 

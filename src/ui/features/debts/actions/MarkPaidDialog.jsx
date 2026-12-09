@@ -48,6 +48,7 @@ export function MarkPaidDialog({ debt, installment, organizationId, isMobile, to
     const body = { amount: wireFromCents(sendCents), paid_on: paidOn, account_id: accountId };
     const extra = override == null && excessCents > 0 ? { excess_application: excess.choice } : {};
     const result = await writer.run({
+      refresh: () => excess.preview.retry?.(),
       task: () => payInstallment(organizationId, debt.id, installment.seq, { ...body, ...extra }, { idempotencyKey: key }),
       spec: (r) => (r?.excess?.movement ? "A68" : "A62"),
       notice: (r) => (r?.excess?.movement ? `${ordinal(installment.number)} parcela paga e ${fmtMoney(r.excess.movement.amount, cur)} de pagamento extra registrados.` : `${ordinal(installment.number)} parcela marcada como paga.`),

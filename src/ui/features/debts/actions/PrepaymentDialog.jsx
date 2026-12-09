@@ -44,6 +44,7 @@ export function PrepaymentDialog({ debt, schedule, initial = null, organizationI
 
   const submit = async () => {
     const res = await writer.run({
+      refresh: () => preview.retry?.(),
       task: () => registerPrepayment(organizationId, debt.id, { amount, occurred_on: date, application: choice === "unknown" ? null : choice, penalty, source: src }, { idempotencyKey: key }),
       spec: (r) => (r?.account_created ? "A23" : "A13"),
       notice: (r) => (r?.account_created ? `Conta ${r.account_created.name} criada e pagamento extra registrado.` : `Pagamento extra de ${fmtMoney({ amount, currency: cur })} registrado.`),
