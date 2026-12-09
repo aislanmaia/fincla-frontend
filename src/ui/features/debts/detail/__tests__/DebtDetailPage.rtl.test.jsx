@@ -290,24 +290,41 @@ describe("B3.5 histórico: estornos", () => {
     return spec("D53");
   };
   const base = () => clone(family.events.items);
-  it("saldo informado estornado: o original fica riscado com a data do estorno e NÃO nasce “Quitação desfeita”", async () => {
+  // Forma real do BE: o estorno COPIA `effective_date` do original; o dia do estorno está em `recorded_at` (instante).
+  const reversal = (original, over = {}) => ({ ...clone(original), id: "rev-1", type: "EVENT_REVERSED", reversed: false, reversed_by_event_id: null, effective_date: original.effective_date, recorded_at: "2026-12-07T15:00:00Z", sequence: 9, payload: {}, amount: null, ...over });
+  it("saldo informado estornado: o original fica riscado com o dia LOCAL de recorded_at do estorno (não o effective_date copiado) e NÃO nasce “Quitação desfeita”", async () => {
     const items = base();
     const bal = items.find((e) => e.type === "BALANCE_OBSERVED");
     bal.reversed = true;
     bal.reversed_by_event_id = "rev-1";
-    items.push({ ...clone(bal), id: "rev-1", type: "EVENT_REVERSED", reversed: false, reversed_by_event_id: null, effective_date: "2026-12-07", sequence: 9, payload: {}, amount: null });
+    items.push(reversal(bal, { recorded_at: "2026-12-07T15:00:00Z" }));
     const hist = (await open(items)).textContent;
     expect(hist).not.toContain("Quitação desfeita");
     expect(spec("D54").textContent).toContain("desfeita em 07/12/2026");
+    expect(spec("D54").textContent).not.toContain("desfeita em 05/12/2026");
     expect(document.querySelectorAll('[data-spec="D54"]')).toHaveLength(1);
   });
-  it("quitação estornada: o estorno vira “Quitação desfeita”", async () => {
+  it("quitação estornada: “Quitação desfeita” com a data do estorno, o valor da quitação e as parcelas a confirmar em ordinais (A47)", async () => {
     const items = base();
     items.push({ ...clone(items[0]), id: "settled-1", type: "SETTLED", reversed: true, reversed_by_event_id: "rev-2", effective_date: "2026-12-05", sequence: 7, payload: {}, amount: { amount: "50010.00", currency: "BRL" } });
-    items.push({ ...clone(items[0]), id: "rev-2", type: "EVENT_REVERSED", reversed: false, reversed_by_event_id: null, effective_date: "2026-12-08", sequence: 8, payload: {}, amount: null });
+    items.push({ ...clone(items[0]), id: "rev-2", type: "EVENT_REVERSED", reversed: false, reversed_by_event_id: null, effective_date: "2026-12-05", recorded_at: "2026-12-08T15:00:00Z", sequence: 8, payload: { to_confirm_seqs: [13, 14] }, amount: null, recorded_by: { name: "Camila" } });
     const hist = (await open(items)).textContent;
     expect(hist).toContain("Quitação desfeita");
     expect(hist).toContain("desfeita em 08/12/2026");
+    expect(hist).toContain("pagamento de R$ 50.010,00 estornado · 13ª e 14ª a confirmar · por Camila");
+  });
+  it("E20 (confirmar a escolha do banco): o extra original NÃO fica riscado nem “desfeita”; só a escolha mudou", async () => {
+    const items = base();
+    const mov = { id: "mov-9", kind: "prepayment", account: { id: "a", name: "Conta principal BRL" } };
+    const orig = { ...clone(items[0]), id: "ext-1", type: "PREPAYMENT_APPLIED", movement: mov, reversed: true, reversed_by_event_id: "rev-3", effective_date: "2026-12-05", sequence: 5, payload: { application: null }, amount: { amount: "1000.00", currency: "BRL" } };
+    items.push(orig);
+    items.push(reversal(orig, { id: "rev-3" }));
+    items.push({ ...clone(orig), id: "ext-2", reversed: false, reversed_by_event_id: null, sequence: 6, payload: { application: "reduce_payment" } });
+    const hist = (await open(items)).textContent;
+    expect(hist).not.toContain("desfeita");
+    expect(document.querySelector('[data-spec="D54"]')).toBeNull();
+    expect(hist).toContain("termina antes · a confirmar");
+    expect(hist).toContain("parcela menor");
   });
 });
 

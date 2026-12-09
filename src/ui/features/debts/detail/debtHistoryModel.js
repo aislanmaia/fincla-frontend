@@ -2,7 +2,7 @@
  * Histórico (B3.5 D53–D54, tabela “Textos de evento”): eventos de E7 intercalados por data com as parcelas pagas de E6
  * (molde de `transferRows.js`). Nenhum valor é recalculado: tudo vem do evento (`amount`, `payload`) ou da transação.
  */
-import { fmtDate, fmtEstimate, fmtMoney, ordinal, fmtDayMonth } from "../model/debtFormat.js";
+import { fmtDate, fmtEstimate, fmtMoney, localDateOf, ordinal, fmtDayMonth } from "../model/debtFormat.js";
 
 const SOURCE = { bank_app: "app do banco", statement: "extrato", bill: "boleto", support: "atendimento" };
 const who = (a) => a?.name ?? null;
@@ -13,7 +13,7 @@ const payloadMoney = (v, cur) => fmtMoney(v?.amount ? v : v, cur);
 const applicationText = (p, pending) => (pending ? "termina antes · a confirmar" : p === "reduce_payment" ? "parcela menor" : "termina antes");
 
 /** Título e detalhe de um evento de E7; `null` para tipo sem texto na SPEC (não aparece). */
-export function eventText(event, debt) {
+export function eventText(event, debt, { original = null, schedule = null } = {}) {
   const cur = debt.currency;
   const p = event.payload ?? {};
   const amount = event.amount ?? p.amount ?? null;
@@ -46,10 +46,13 @@ export function eventText(event, debt) {
       return { title: `Dívida quitada · você pagou ${paid}`, detail: join(est, forgone, event.movement?.account?.name ? `saiu da ${event.movement.account.name}` : null, by(event.recorded_by)), undoSettlement: true };
     }
     case "EVENT_REVERSED": {
+      // O valor vem da quitação estornada; os números das parcelas, do cronograma (`to_confirm_seqs` = `seq` da linha).
+      const paid = original?.amount ?? original?.payload?.paid ?? p.reverted_amount ?? amount;
       const seqs = Array.isArray(p.to_confirm_seqs) ? p.to_confirm_seqs : [];
-      const numbers = Array.isArray(p.to_confirm_numbers) ? p.to_confirm_numbers.map(ordinal) : [];
+      const byNumber = new Map((schedule?.rows ?? []).filter((r) => r.seq != null).map((r) => [r.seq, r.number ?? r.seq]));
+      const numbers = seqs.map((q) => byNumber.get(q) ?? q).map(ordinal);
       const list = numbers.length > 1 ? `${numbers.slice(0, -1).join(", ")} e ${numbers[numbers.length - 1]}` : numbers[0];
-      const detail = join(p.reverted_amount || amount ? `pagamento de ${fmtMoney(p.reverted_amount ?? amount, cur)} estornado` : null, list || seqs.length ? `${list ?? seqs.length} a confirmar` : null, by(event.recorded_by));
+      const detail = join(paid ? `pagamento de ${fmtMoney(paid, cur)} estornado` : null, list ? `${list} a confirmar` : null, by(event.recorded_by));
       return { title: "Quitação desfeita", detail, undoneSettlement: true };
     }
     case "ARCHIVED":
@@ -71,11 +74,16 @@ export function historyItems(events, schedule, debt) {
   for (const e of all) {
     // “Quitação desfeita” só quando o evento estornado é a quitação; qualquer outro estorno não ganha linha própria (o original aparece riscado).
     if (e.type === "EVENT_REVERSED" && all.find((t) => t.reversed_by_event_id === e.id)?.type !== "SETTLED") continue;
-    const text = eventText(e, debt);
+    const original = e.type === "EVENT_REVERSED" ? all.find((t) => t.reversed_by_event_id === e.id) : null;
+    const text = eventText(e, debt, { original, schedule });
     if (!text) continue;
-    // A data do estorno vem do evento que estornou (o contrato não traz `reversed_on`).
+    // O BE copia `effective_date` do original no estorno: o dia do estorno é a data LOCAL de `recorded_at` do evento que estornou.
     const reverser = e.reversed ? all.find((x) => x.id === e.reversed_by_event_id) : null;
-    out.push({ key: `e:${e.id}`, date: e.effective_date, order: e.sequence ?? 0, ...text, reversed: Boolean(e.reversed), reversedOn: reverser?.effective_date ?? null, eventId: e.id });
+    const reversedDay = (ev) => (ev ? localDateOf(ev.recorded_at) ?? ev.effective_date ?? null : null);
+    // E20 (confirmar a escolha do banco) troca só a escolha: o extra original não é “desfeito”.
+    const choiceChanged = e.type === "PREPAYMENT_APPLIED" && e.reversed && all.some((x) => x.type === "PREPAYMENT_APPLIED" && x.id !== e.id && !x.reversed && x.movement?.id != null && x.movement.id === e.movement?.id);
+    const date = e.type === "EVENT_REVERSED" ? reversedDay(e) ?? e.effective_date : e.effective_date;
+    out.push({ key: `e:${e.id}`, date, order: e.sequence ?? 0, ...text, reversed: Boolean(e.reversed) && !choiceChanged, reversedOn: choiceChanged ? null : reversedDay(reverser), eventId: e.id });
   }
   for (const row of schedule?.rows ?? []) {
     if (row.kind === "paid_before_group") continue;
