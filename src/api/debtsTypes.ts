@@ -605,7 +605,7 @@ export interface InstallmentPaymentBody {
 export interface InstallmentPaymentResponse {
   installment: ScheduleRow;
   transaction: { id: number; value: Money; date: string; status: string; link_origin: string; part: string };
-  excess: { movement: DebtMovement; application: PrepaymentApplication | null; outcome: PrepaymentOutcome } | null;
+  excess: { movement: DebtMovement; application: PrepaymentApplication | null; outcome: PrepaymentOutcome | null } | null;
   debt: DebtDetail;
   warnings: Diagnostic[];
   undo: Undo;
@@ -629,7 +629,8 @@ export interface PrepaymentBody {
 
 export interface PrepaymentResponse {
   movement: DebtMovement;
-  outcome: PrepaymentOutcome;
+  /** `null` em dívida declarada (sem motor): a tela não mostra "antes/depois". */
+  outcome: PrepaymentOutcome | null;
   account_created: { id: string; name: string } | null;
   debt: DebtDetail;
   warnings: Diagnostic[];
