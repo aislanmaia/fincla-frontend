@@ -202,3 +202,56 @@ describe("C-Erros textos exatos", () => {
     expect(errorMessage({ error: "DEBT_NOT_ACTIVE", params: {} }, BRL).text).toBe("Esta dívida não está ativa.");
   });
 });
+
+describe("DEBT_TERMS_INVALID sem engine_code: o texto vem de params.field", () => {
+  const terms = (params) => errorMessage(err("DEBT_TERMS_INVALID", params), BRL);
+  it("number_of_payments com max", () => {
+    expect(terms({ field: "number_of_payments", max: 480 }).text).toBe("Quantas parcelas: de 1 a 480.");
+  });
+  it("rate com max: de 0% a max×100% ao mês", () => {
+    expect(terms({ field: "rate", max: "0.2" }).text).toBe("Confira a taxa: de 0% a 20% ao mês.");
+  });
+  it("rate com min: de min% a 20% ao mês (pt-BR)", () => {
+    expect(terms({ field: "rate", min: "0.0001" }).text).toBe("Confira a taxa: de 0,01% a 20% ao mês.");
+  });
+  it("campo desconhecido ou sem limite cai no texto genérico, nunca em “null”", () => {
+    for (const params of [{ field: "name" }, { field: "rate" }, { field: "number_of_payments" }, {}]) {
+      expect(terms(params).text, JSON.stringify(params)).toBe(GENERIC_SAVE_ERROR);
+    }
+  });
+  it("com engine_code, o engine_code continua mandando", () => {
+    expect(terms({ engine_code: "TERM_OUT_OF_RANGE", field: "rate", max: 360 }).text).toBe("Quantas parcelas: de 1 a 360.");
+  });
+});
+
+describe("notFound só para a dívida (DEBT_NOT_FOUND ou 404 sem código)", () => {
+  const notFoundOf = (code, status = 404) => errorMessage(err(code, {}, status), BRL);
+  it("DEBT_NOT_FOUND e 404 sem código levam à página de não encontrada", () => {
+    expect(notFoundOf("DEBT_NOT_FOUND")).toMatchObject({ notFound: true });
+    expect(errorMessage({ response: { status: 404, data: {} } })).toMatchObject({ notFound: true });
+  });
+  it.each([
+    ["DEBT_INSTALLMENT_NOT_FOUND", "Essa parcela não existe mais."],
+    ["DEBT_PAYMENT_NOT_FOUND", "Esse pagamento já foi desfeito ou não existe mais."],
+    ["SERIES_NOT_FOUND", "Essa recorrência não existe mais."],
+  ])("%s é mensagem inline, sem notFound", (code, text) => {
+    const msg = notFoundOf(code);
+    expect(msg.text).toBe(text);
+    expect(msg.notFound).toBeUndefined();
+  });
+  it("404 com código desconhecido: texto genérico, sem notFound", () => {
+    const msg = notFoundOf("SOMETHING_ELSE_NOT_FOUND");
+    expect(msg.text).toBe(GENERIC_SAVE_ERROR);
+    expect(msg.notFound).toBeUndefined();
+  });
+});
+
+describe("PAYMENT_MISMATCH com dinheiro faltando", () => {
+  it("sem moeda (nem no valor nem no contexto) ou sem um dos valores: sem aviso, nunca “(null)”", () => {
+    expect(warningLines({ code: "PAYMENT_MISMATCH", params: { informed: "1875.60", calculated: "1873.47" } }, {})).toBeNull();
+    expect(warningLines({ code: "PAYMENT_MISMATCH", params: { informed: "1875.60" } }, BRL)).toBeNull();
+    expect(warningLines({ code: "PAYMENT_MISMATCH", params: { calculated: "1873.47" } }, BRL)).toBeNull();
+    expect(warningLines({ code: "PAYMENT_MISMATCH", params: { informed: { amount: "1875.60", currency: "BRL" }, calculated: { amount: "x", currency: "BRL" } } }, BRL)).toBeNull();
+  });
+});
+

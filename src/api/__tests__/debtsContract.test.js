@@ -2,6 +2,9 @@
  * O contrato de Dívidas (SPEC-backend.md §4), preso aos exemplos do backend (`src/api/__fixtures__/`, cópias byte a byte
  * de `fincla-api/docs/contracts/`): `debt_family` (D2b, aqui), `debt_actions` (D3b, `debtsContractActions.test.js`) e
  * `debt_simulation` (D4, `debtsContractSimulation.test.js`). As chaves lidas pelos tipos ficam em `debtsContractKeys.ts` (tsc).
+ *
+ * A igualdade byte a byte com o BE foi conferida com `cmp` contra a worktree do backend no momento da cópia (commits
+ * 39b71e23, 433376f2 e 9d2d1b09); estes testes NÃO comparam com o BE (não há BE aqui): só leem o arquivo copiado.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -171,10 +174,31 @@ describe("R-G13: Desfazer só reenvia o `undo` da resposta", () => {
       method: "DELETE", url: `/debts/${DEBT}?organization_id=${ORG}`, data: undefined, params: undefined,
     });
   });
-  it("caminho sem organization_id ganha o da tela; corpo vai como está", () => {
-    expect(api.undoToRequest({ method: "POST", path: "/v1/debts/adoption-candidates/undismiss", body: { series_ids: ["s-1"] } }, ORG)).toEqual({
+  it("caminho sem organization_id ganha o da tela; corpo vai como está, com a chave do Desfazer", () => {
+    expect(api.undoToRequest({ method: "POST", path: "/v1/debts/adoption-candidates/undismiss", body: { series_ids: ["s-1"] } }, ORG, "key-0000-0001")).toEqual({
       method: "POST", url: "/debts/adoption-candidates/undismiss", data: { series_ids: ["s-1"] }, params: { organization_id: ORG },
+      headers: { "Idempotency-Key": "key-0000-0001" },
     });
+  });
+  it("só POST com corpo leva Idempotency-Key; POST sem corpo, DELETE e PATCH sem corpo não", () => {
+    for (const undo of [
+      { method: "POST", path: `/v1/debts/${DEBT}/movements/mv-1/reverse`, body: null },
+      { method: "DELETE", path: `/v1/debts/${DEBT}`, body: null },
+      { method: "PATCH", path: `/v1/debts/${DEBT}`, body: null },
+    ]) expect(api.undoToRequest(undo, ORG, "key-0000-0001").headers).toBeUndefined();
+  });
+  it("toque duplo no mesmo Desfazer reenvia a MESMA chave (o BE devolve a resposta original, sem repetir o efeito)", async () => {
+    const undo = { method: "POST", path: "/v1/debts/adoption-candidates/undismiss", body: { series_ids: ["s-1"] } };
+    const key = api.newUndoKey();
+    await Promise.all([api.replayUndo(ORG, undo, { idempotencyKey: key }), api.replayUndo(ORG, undo, { idempotencyKey: key })]);
+    const keys = apiClient.request.mock.calls.map(([request]) => request.headers["Idempotency-Key"]);
+    expect(keys).toEqual([key, key]);
+    expect(key).toMatch(/^[A-Za-z0-9._:-]{8,255}$/);
+  });
+  it("sem chave informada, cada replay de POST com corpo leva uma chave válida e nova; dois Desfazer distintos têm chaves distintas", () => {
+    expect(api.newUndoKey()).not.toBe(api.newUndoKey());
+    const undo = { method: "POST", path: "/v1/debts/adoption-candidates/undismiss", body: { series_ids: ["s-1"] } };
+    expect(api.undoToRequest(undo, ORG).headers["Idempotency-Key"]).toMatch(/^[A-Za-z0-9._:-]{8,255}$/);
   });
   it("replayUndo manda o pedido montado", async () => {
     await api.replayUndo(ORG, { method: "POST", path: `/v1/debts/${DEBT}/movements/mv-1/reverse`, body: null });
@@ -193,7 +217,7 @@ const FAMILY_KEYS = [
 const whenFilled = () => it;
 
 describe("fixture debt_family (cópia do BE)", () => {
-  it("é cópia byte a byte de fincla-api/docs/contracts/debt_family.example.json (chaves de SPEC-backend §7.4)", () => {
+  it("o arquivo é JSON válido e traz exatamente as chaves de SPEC-backend §7.4", () => {
     const raw = readFileSync(path.resolve(__dirname, "../__fixtures__/debt_family.example.json"), "utf8");
     expect(JSON.parse(raw)).toEqual(familia);
     expect(Object.keys(familia).sort()).toEqual([...FAMILY_KEYS].sort());
@@ -231,6 +255,13 @@ describe("fixture debt_family (cópia do BE)", () => {
   }
   whenFilled("errors")("errors: todo erro tem texto (C-Erros)", () => {
     for (const e of familia.errors) expect(errorMessage(e).text).toBeTruthy();
+  });
+
+  it("ScheduleRow.kind: toda linha normal do cronograma e toda parcela do exemplo manda o literal \"installment\"; o grupo manda \"paid_before_group\"", () => {
+    const kinds = new Set(familia.schedule.rows.map((r) => r.kind));
+    expect([...kinds].every((k) => k === "installment" || k === "paid_before_group")).toBe(true);
+    expect(familia.schedule.rows.filter((r) => r.kind !== "paid_before_group").every((r) => r.kind === "installment")).toBe(true);
+    expect(familia.schedule.rows.some((r) => r.kind === "installment")).toBe(true);
   });
 
   it("nenhuma chave do exemplo é null (o D2b preencheu todas)", () => {
