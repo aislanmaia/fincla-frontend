@@ -252,7 +252,7 @@ describe("CLI (run)", () => {
     const r = run([], { cwd: dir, index });
     expect(r.code).toBe(1);
     expect(r.out.split("\n").filter(Boolean)).toEqual([
-      "src/ui/features/dashboard/A.jsx:1:30  fontSize=13  (sugestão: token TYPE.support, TYPE.link, TYPE.chipValue)",
+      "src/ui/features/dashboard/A.jsx:1:30  fontSize=13  (sugestão: token TYPE.support, TYPE.supportStrong, TYPE.link)",
       "src/ui/features/dashboard/A.jsx:1:39  gap=7",
       "src/ui/pages/DashboardPage.jsx:1:28  color=#fff  (sugestão: token T.surface)",
       "3 achados em 2 arquivos",

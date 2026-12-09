@@ -16,6 +16,7 @@ import { Sidebar } from "./layouts/Sidebar.jsx";
 import { Topbar } from "./layouts/Topbar.jsx";
 import { MobileTopBar } from "./layouts/MobileTopBar.jsx";
 import { BottomTabBar } from "./layouts/BottomTabBar.jsx";
+import { useClearDebtNoticeOnOrganizationChange } from "./features/debts/shared/debtNotice.jsx";
 import { MobileChromeContext, resolveMobileTop, useMobileChromeStore } from "./layouts/mobileChrome.js";
 import { mobileTopConfig, mobileTopMode } from "./layouts/mobileRoutes.js";
 import { useEdgeSwipeBack } from "./layouts/useEdgeSwipeBack.js";
@@ -62,6 +63,9 @@ import { mainScrollStyle } from "./layouts/mainScroll.js";
 import { StatementImportUndoPage } from "./pages/StatementImportUndoPage.jsx";
 import { CardInvoiceReconciliationPage } from "./pages/CardInvoiceReconciliationPage.jsx";
 import { CardInvoiceUndoPage } from "./pages/CardInvoiceUndoPage.jsx";
+import { DebtsPage } from "./pages/DebtsPage.jsx";
+import { DebtDetailPage } from "./pages/DebtDetailPage.jsx";
+import { DebtCreatePage } from "./pages/DebtCreatePage.jsx";
 import { CardHomePage } from "./features/cardHome/CardHomePage.jsx";
 import { CardDetailPage } from "./features/cardDetail/CardDetailPage.jsx";
 import { AccountsPage } from "./pages/AccountsPage.jsx";
@@ -84,7 +88,7 @@ import { getTransaction } from "../api/transactions";
 import { NovaTransacaoModal } from "./features/novaTransacao/NovaTransacaoModal.jsx";
 import { useTransactionModalController } from "./features/novaTransacao/useTransactionModalController.js";
 
-import { finclaMainOutletRemountKey, firstPathSegment, isAuthRouteSegment } from "./routing/appSegments.js";
+import { debtRouteParams, finclaMainOutletRemountKey, firstPathSegment, isAuthRouteSegment } from "./routing/appSegments.js";
 import { consultantAreaDecision, personalAreaDecision } from "./features/consultant/consultantAccess.js";
 import { useFinclaDocumentTitle } from "./routing/useFinclaDocumentTitle.js";
 import { FC, FC_MODAL } from "./routing/searchContract.js";
@@ -138,6 +142,7 @@ export default function App() {
   // A conta EM EXIBIÇÃO (a do cliente escolhido nesta aba, senão a pessoal): a única fonte de organização, papel e
   // renda para as telas, o drawer de lançamento e os primeiros passos.
   const account = useClientViewState({ session, pathname, navigate });
+  useClearDebtNoticeOnOrganizationChange(account.organizationId);
   const { isClientView, scopeKey } = account;
   /** Cliente escolhido e ainda não aberto (ou com erro, ou sem acesso): nada grava. */
   const writeBlocked = isClientView && account.status !== "ready";
@@ -535,6 +540,10 @@ export default function App() {
     profile:        <ConfiguracoesPage onNav={navTo} isMobile={isMobile} onboardingData={shownOnboardingData} dataMode={dataMode} organizationId={account.organizationId} currentUser={session.user}
       membershipRole={account.role} onBaseCurrencyChanged={onBaseCurrencyChanged} />,
     reports:   <RelatoriosPage onNav={(dest)=>{ if(dest==="_nova_transacao") openTxModal(); else navTo(dest); }} isMobile={isMobile} dataMode={dataMode} extraRecs={shownExtraRecs} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} />,
+    // Dívidas (U3): id e modo vêm do caminho; as telas são de U4/U5.
+    debts:      <DebtsPage isMobile={isMobile} organizationId={account.organizationId} />,
+    debtDetail: <DebtDetailPage isMobile={isMobile} organizationId={account.organizationId} debtId={debtRouteParams(pathname).debtId} />,
+    debtCreate: <DebtCreatePage isMobile={isMobile} organizationId={account.organizationId} mode={debtRouteParams(pathname).mode} />,
     simulation:    <SimulacaoPageView cenarios={cenarios} setCenarios={setCenarios} cenarioId={cenarioId} setCenarioId={setCenarioId} isMobile={isMobile} organizationId={account.organizationId} dataMode={dataMode} />,
   };
 

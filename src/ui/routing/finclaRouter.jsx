@@ -22,7 +22,7 @@ import { ConsultantInsightsPage } from "../pages/consultant/ConsultantInsightsPa
 import { ConsultantCopilotoPage } from "../pages/consultant/ConsultantCopilotoPage.jsx";
 import { ConsultantProfilePage } from "../pages/consultant/ConsultantProfilePage.jsx";
 import { ConsultantCategoryTemplatesPage } from "../pages/consultant/ConsultantCategoryTemplatesPage.jsx";
-import { AUTH_ROUTE_SEGMENTS } from "./appSegments.js";
+import { AUTH_ROUTE_SEGMENTS, DEBT_CREATE_MODES } from "./appSegments.js";
 import { isPlanningArea, DEFAULT_PLANNING_AREA } from "../features/planning/planningAreas.js";
 import { finclaRootSearchSchema } from "./finclaRootSearchSchema.js";
 import { requireSessionTokenBeforeLoad } from "./requireSessionTokenBeforeLoad.js";
@@ -82,7 +82,7 @@ const consultantCheckoutRoute = createRoute({
 });
 
 const segmentRoutes = AUTH_ROUTE_SEGMENTS.filter(
-  (s) => s !== "profile" && s !== "transactions" && s !== "planning",
+  (s) => s !== "profile" && s !== "transactions" && s !== "planning" && s !== "debts",
 ).map((segment) => {
   return createRoute({
     getParentRoute: () => rootRoute,
@@ -161,6 +161,48 @@ const cardCommitmentsTabRoute = createRoute({
 });
 
 cardDetailRoute.addChildren([cardInvoicesTabRoute, cardLedgerTabRoute, cardCommitmentsTabRoute]);
+
+/**
+ * Dívidas: as três telas vêm do mapa `pages` do `App` (que repassa `isMobile`, a organização e o id/modo de
+ * `debtRouteParams`). `debts/new/$mode` (cadastro rápido ou completo) vence `debts/$debtId` por ser mais específica;
+ * `new` nunca é id de dívida.
+ */
+const debtsRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "debts",
+  beforeLoad: requireSessionTokenBeforeLoad,
+  errorComponent: FinclaAuthenticatedRouteError,
+  component: function DebtsRoute() {
+    return <AuthenticatedPageOutlet segment="debts" />;
+  },
+});
+
+const debtCreateRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "debts/new/$mode",
+  beforeLoad: (ctx) => {
+    requireSessionTokenBeforeLoad(ctx);
+    if (!DEBT_CREATE_MODES.includes(ctx.params?.mode)) throw notFound();
+  },
+  errorComponent: FinclaAuthenticatedRouteError,
+  component: function DebtCreateRoute() {
+    return <AuthenticatedPageOutlet segment="debtCreate" />;
+  },
+});
+
+const debtDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "debts/$debtId",
+  beforeLoad: (ctx) => {
+    requireSessionTokenBeforeLoad(ctx);
+    const id = String(ctx.params?.debtId ?? "").trim();
+    if (!id || id === "new") throw notFound();
+  },
+  errorComponent: FinclaAuthenticatedRouteError,
+  component: function DebtDetailRoute() {
+    return <AuthenticatedPageOutlet segment="debtDetail" />;
+  },
+});
 
 /** Conciliar extrato da conta: envio (`/accounts/:id/reconcile`) e rascunho (`…/reconcile/:importId`). */
 const statementReconciliationRoute = createRoute({
@@ -374,6 +416,9 @@ const routeTree = rootRoute.addChildren([
   ...segmentRoutes,
   transactionsRoute,
   cardDetailRoute,
+  debtsRoute,
+  debtCreateRoute,
+  debtDetailRoute,
   statementReconciliationRoute,
   statementImportUndoRoute,
   cardInvoiceReconciliationRoute,

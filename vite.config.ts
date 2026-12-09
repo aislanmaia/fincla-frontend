@@ -96,6 +96,13 @@ export default defineConfig(({ mode }) => ({
        mesmo aperto, mas espalhados por arquivo tinham virado o contrário do que
        prometiam — REBAIXAVAM o teto global. */
     testTimeout: 45_000,
+    /* Two workers, not Vitest's default of one per CPU minus one (7 here).
+       Each worker carries its own jsdom and module graph: two directories of
+       this suite peaked at 17 processes and ~1.9 GB. Several agent sessions run
+       the suite at the same time on a 13 GB machine, and on 2026-11-29 that
+       alone got processes OOM-killed. Raise it on a machine of your own with
+       `npx vitest run --maxWorkers=N`. */
+    maxWorkers: 2,
   },
   resolve: {
     alias: {
