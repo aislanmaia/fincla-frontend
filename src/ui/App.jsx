@@ -16,6 +16,7 @@ import { Sidebar } from "./layouts/Sidebar.jsx";
 import { Topbar } from "./layouts/Topbar.jsx";
 import { MobileTopBar } from "./layouts/MobileTopBar.jsx";
 import { BottomTabBar } from "./layouts/BottomTabBar.jsx";
+import { useClearDebtNoticeOnOrganizationChange } from "./features/debts/shared/debtNotice.jsx";
 import { MobileChromeContext, resolveMobileTop, useMobileChromeStore } from "./layouts/mobileChrome.js";
 import { mobileTopConfig, mobileTopMode } from "./layouts/mobileRoutes.js";
 import { useEdgeSwipeBack } from "./layouts/useEdgeSwipeBack.js";
@@ -93,6 +94,7 @@ import { useFinclaDocumentTitle } from "./routing/useFinclaDocumentTitle.js";
 import { FC, FC_MODAL } from "./routing/searchContract.js";
 import { FinclaPageContext } from "./routing/finclaPageContext.jsx";
 import { useNavTo } from "./routing/useNavTo.js";
+import { ConnectionErrorScreen } from "./features/auth/ConnectionErrorScreen.jsx";
 import { useAuthRedirects } from "./routing/useAuthRedirects.js";
 import { statementReconciliationPath } from "./routing/statementImportRoute.js";
 import { cardTabFromPathname } from "./routing/cardNav.js";
@@ -140,6 +142,7 @@ export default function App() {
   // A conta EM EXIBIÇÃO (a do cliente escolhido nesta aba, senão a pessoal): a única fonte de organização, papel e
   // renda para as telas, o drawer de lançamento e os primeiros passos.
   const account = useClientViewState({ session, pathname, navigate });
+  useClearDebtNoticeOnOrganizationChange(account.organizationId);
   const { isClientView, scopeKey } = account;
   /** Cliente escolhido e ainda não aberto (ou com erro, ou sem acesso): nada grava. */
   const writeBlocked = isClientView && account.status !== "ready";
@@ -546,6 +549,8 @@ export default function App() {
 
   /** A API interna da visão do cliente (`useClientView()`), na casca de carga, no app pessoal e no painel do consultor. */
   const provideClientView = (screen) => <ClientViewContext.Provider value={account}>{screen}</ClientViewContext.Provider>;
+
+  if (session.connectionError) return <ConnectionErrorScreen onRetry={session.bootstrap} />;
 
   if (session.isAuthenticated && session.user?.subscription?.gateway_provider === "sponsored" && (session.user.subscription.is_entitled === false || pathname === "/checkout")) return <SponsoredAccessPage session={session} />;
 

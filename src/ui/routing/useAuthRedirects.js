@@ -26,7 +26,7 @@ export function useAuthRedirects({
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (session.isBootstrapping) return;
+    if (session.isBootstrapping || session.connectionError) return;
     if (session.isAuthenticated) return;
     // Aquisição é pública: escolher a experiência, configurar a oferta e
     // iniciar o checkout não pode ser tratado como deep-link privado.
@@ -38,6 +38,7 @@ export function useAuthRedirects({
     navigate({ to: "/", replace: true });
   }, [
     session.isBootstrapping,
+    session.connectionError,
     session.isAuthenticated,
     pathname,
     searchStr,

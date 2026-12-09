@@ -9,7 +9,8 @@ const notifyDebtChanged = vi.fn();
 vi.mock("../../model/hooks/debtInvalidation.js", () => ({ notifyDebtChanged: (...a) => notifyDebtChanged(...a) }));
 vi.mock("../../../../../api/debts", () => ({ replayUndo: (...a) => replayUndo(...a), newUndoKey: () => `undo-key-${(keyN += 1)}-00000000` }));
 
-import { clearDebtNotice, showDebtNotice } from "../debtNotice.jsx";
+import { act as rtlAct, renderHook } from "@testing-library/react";
+import { clearDebtNotice, showDebtNotice, useClearDebtNoticeOnOrganizationChange } from "../debtNotice.jsx";
 
 const flush = () => act(async () => { await Promise.resolve(); await Promise.resolve(); });
 const BE_UNDO = { method: "POST", path: "/v1/debts/adoption-candidates/undismiss", body: { series_ids: ["s-1"] } };
@@ -134,5 +135,37 @@ describe("debtNotice (aviso pós-gravação com Desfazer)", () => {
     fireEvent.click(screen.getByRole("button", { name: /Desfazer/ }));
     await flush();
     expect(notifyDebtChanged).not.toHaveBeenCalled();
+  });
+
+  it("um aviso nunca atravessa a troca de organização: some e o Desfazer não é reenviado (R-G15)", async () => {
+    const { rerender } = renderHook(({ org }) => useClearDebtNoticeOnOrganizationChange(org), { initialProps: { org: "org-a" } });
+    showDebtNotice({ id: "o1", text: "Arquivada.", undo: BE_UNDO, organizationId: "org-a" });
+    await flush();
+    expect(screen.getByText("Arquivada.")).toBeInTheDocument();
+    rerender({ org: "org-a" });
+    await flush();
+    expect(screen.getByText("Arquivada.")).toBeInTheDocument();
+    rerender({ org: "org-b" });
+    await flush();
+    expect(screen.queryByText("Arquivada.")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Desfazer/ })).toBeNull();
+    expect(replayUndo).not.toHaveBeenCalled();
+  });
+
+  it("depois de um Desfazer que falhou, o aviso de erro também sai na próxima navegação", async () => {
+    replayUndo.mockRejectedValueOnce(new Error("boom"));
+    const router = fakeRouter("/debts/d-1");
+    showDebtNotice({ id: "f1", text: "Excluída.", undo: BE_UNDO, organizationId: "org-1", router, arrivePath: "/debts" });
+    await flush();
+    fireEvent.click(screen.getByRole("button", { name: /Desfazer/ }));
+    await flush();
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    expect(screen.queryByText("Excluída.")).toBeNull();
+    router.navigate("/debts");
+    await flush();
+    expect(screen.getByRole("status")).toBeInTheDocument();
+    router.navigate("/cards");
+    await flush();
+    expect(screen.queryByRole("status")).toBeNull();
   });
 });

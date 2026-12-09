@@ -223,5 +223,28 @@ describe("notifyDebtChanged: atualização entre instâncias (só da mesma organ
     expect(countOf(/schedule$/)).toBe(2);
     expect(countOf(/events$/)).toBe(2);
   });
-});
 
+  it("notifyDebtChanged esquece a memória da organização: uma tela montada depois nunca mostra o número de antes do Desfazer", async () => {
+    let version = 1;
+    http = installHttp([{ match: /^\/debts\/d-1$/, reply: (c) => ok({ id: "d-1", org: c.params.organization_id, version }) }]);
+    const first = renderHook(() => useDebt({ organizationId: "org-a", debtId: "d-1" }));
+    await waitFor(() => expect(first.result.current.data?.version).toBe(1));
+    first.unmount();
+    // Sem a notificação, a revisita mostraria a memória (versão 1) como pronta.
+    version = 2;
+    await act(async () => notifyDebtChanged("org-a", "d-1"));
+    const second = renderHook(() => useDebt({ organizationId: "org-a", debtId: "d-1" }));
+    expect(second.result.current).toMatchObject({ status: "loading", data: null });
+    await waitFor(() => expect(second.result.current.data?.version).toBe(2));
+  });
+
+  it("e não esquece a memória de outra organização", async () => {
+    http = installHttp([{ match: /^\/debts\/d-1$/, reply: (c) => ok({ id: "d-1", org: c.params.organization_id }) }]);
+    const first = renderHook(() => useDebt({ organizationId: "org-b", debtId: "d-1" }));
+    await waitFor(() => expect(first.result.current.status).toBe("ready"));
+    first.unmount();
+    await act(async () => notifyDebtChanged("org-a", "d-1"));
+    const again = renderHook(() => useDebt({ organizationId: "org-b", debtId: "d-1" }));
+    expect(again.result.current).toMatchObject({ status: "ready", isRefreshing: true });
+  });
+});
