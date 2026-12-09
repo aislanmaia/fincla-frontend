@@ -1,0 +1,6225 @@
+{
+ "list": {
+  "items": [
+   {
+    "id": "00000000-0000-4000-8000-000000000006",
+    "name": "Apartamento",
+    "counterparty_name": "Caixa",
+    "product_type": "mortgage",
+    "family": "home",
+    "currency": "BRL",
+    "status": "active",
+    "calculation_mode": "calculated",
+    "entry_mode": "complete",
+    "amortization": "sac",
+    "rate": {
+     "value": "0.008",
+     "period": "month",
+     "basis": "effective"
+    },
+    "rate_annual": {
+     "value": "0.1003",
+     "period": "year",
+     "basis": "effective"
+    },
+    "rate_source": "contract",
+    "installment_amount": {
+     "amount": "1992.00",
+     "currency": "BRL"
+    },
+    "installments": {
+     "paid": 33,
+     "total": 240,
+     "remaining": 207
+    },
+    "next_installment": {
+     "seq": 34,
+     "number": 34,
+     "due_date": "2026-12-20",
+     "amount": {
+      "amount": "1992.00",
+      "currency": "BRL"
+     }
+    },
+    "last_due_date": "2044-02-20",
+    "remaining_total": {
+     "amount": "284418.00",
+     "currency": "BRL"
+    },
+    "remaining_total_display": {
+     "count": 207,
+     "installment": {
+      "amount": "1992.00",
+      "currency": "BRL"
+     }
+    },
+    "principal_outstanding": {
+     "amount": "155250.00",
+     "currency": "BRL"
+    },
+    "future_interest": {
+     "amount": "129168.00",
+     "currency": "BRL"
+    },
+    "overdue": null,
+    "to_confirm_count": 0,
+    "pending_application_count": 0,
+    "this_month": {
+     "seq": 34,
+     "number": 34,
+     "due_date": "2026-12-20",
+     "amount": {
+      "amount": "1992.00",
+      "currency": "BRL"
+     },
+     "status": "due"
+    },
+    "implied_rate_offer": null,
+    "created_by": {
+     "user_id": "00000000-0000-4000-8000-000000000007",
+     "name": "golden.owner@test.com",
+     "role": "owner"
+    },
+    "created_at": "2026-12-05T12:00:00Z",
+    "settled_on": null,
+    "archived_at": null,
+    "calculation": {
+     "status": "calculated",
+     "reasons": [],
+     "warnings": [],
+     "assumptions": [],
+     "bundle": {
+      "rule_id": "br.debt.rule.equal_principal_fixed_monthly@1",
+      "bundle_hash": "sha256:ab46e359b47e6f8cc5323ea3725aee41a26d925074bc6048e119831a948d132d"
+     },
+     "error_code": null
+    }
+   },
+   {
+    "id": "00000000-0000-4000-8000-000000000008",
+    "name": "Financiamento do carro",
+    "counterparty_name": "Banco A",
+    "product_type": "vehicle_loan",
+    "family": "vehicle",
+    "currency": "BRL",
+    "status": "active",
+    "calculation_mode": "calculated",
+    "entry_mode": "complete",
+    "amortization": "price",
+    "rate": {
+     "value": "0.0179",
+     "period": "month",
+     "basis": "effective"
+    },
+    "rate_annual": {
+     "value": "0.2373",
+     "period": "year",
+     "basis": "effective"
+    },
+    "rate_source": "contract",
+    "installment_amount": {
+     "amount": "1873.47",
+     "currency": "BRL"
+    },
+    "installments": {
+     "paid": 12,
+     "total": 48,
+     "remaining": 36
+    },
+    "next_installment": {
+     "seq": 13,
+     "number": 13,
+     "due_date": "2026-12-10",
+     "amount": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     }
+    },
+    "last_due_date": "2029-11-10",
+    "remaining_total": {
+     "amount": "67444.68",
+     "currency": "BRL"
+    },
+    "remaining_total_display": {
+     "count": 36,
+     "installment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     }
+    },
+    "principal_outstanding": {
+     "amount": "49403.17",
+     "currency": "BRL"
+    },
+    "future_interest": {
+     "amount": "18041.51",
+     "currency": "BRL"
+    },
+    "overdue": null,
+    "to_confirm_count": 0,
+    "pending_application_count": 0,
+    "this_month": {
+     "seq": 13,
+     "number": 13,
+     "due_date": "2026-12-10",
+     "amount": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "status": "due"
+    },
+    "implied_rate_offer": null,
+    "created_by": {
+     "user_id": "00000000-0000-4000-8000-000000000009",
+     "name": "consultor.golden@test.com",
+     "role": "consultant"
+    },
+    "created_at": "2026-12-05T12:00:00Z",
+    "settled_on": null,
+    "archived_at": null,
+    "calculation": {
+     "status": "calculated",
+     "reasons": [],
+     "warnings": [],
+     "assumptions": [],
+     "bundle": {
+      "rule_id": "br.debt.rule.equal_payment_fixed_monthly@1",
+      "bundle_hash": "sha256:ce071b2c31f2d7114d87c4135b86a6291eb239b8ab05c6095955a14f625a511c"
+     },
+     "error_code": null
+    }
+   },
+   {
+    "id": "00000000-0000-4000-8000-000000000010",
+    "name": "Empréstimo pessoal",
+    "counterparty_name": "Banco C",
+    "product_type": "personal_loan",
+    "family": "loans",
+    "currency": "BRL",
+    "status": "active",
+    "calculation_mode": "declared",
+    "entry_mode": "quick",
+    "amortization": "declared",
+    "rate": null,
+    "rate_annual": null,
+    "rate_source": null,
+    "installment_amount": {
+     "amount": "612.40",
+     "currency": "BRL"
+    },
+    "installments": {
+     "paid": 11,
+     "total": 24,
+     "remaining": 13
+    },
+    "next_installment": {
+     "seq": 2,
+     "number": 12,
+     "due_date": "2027-01-05",
+     "amount": {
+      "amount": "612.40",
+      "currency": "BRL"
+     }
+    },
+    "last_due_date": "2028-01-05",
+    "remaining_total": {
+     "amount": "7961.20",
+     "currency": "BRL"
+    },
+    "remaining_total_display": {
+     "count": 13,
+     "installment": {
+      "amount": "612.40",
+      "currency": "BRL"
+     }
+    },
+    "principal_outstanding": null,
+    "future_interest": null,
+    "overdue": null,
+    "to_confirm_count": 0,
+    "pending_application_count": 0,
+    "this_month": {
+     "seq": 1,
+     "number": 11,
+     "due_date": "2026-12-05",
+     "amount": {
+      "amount": "612.40",
+      "currency": "BRL"
+     },
+     "status": "paid"
+    },
+    "implied_rate_offer": null,
+    "created_by": {
+     "user_id": "00000000-0000-4000-8000-000000000007",
+     "name": "golden.owner@test.com",
+     "role": "owner"
+    },
+    "created_at": "2026-12-05T12:00:00Z",
+    "settled_on": null,
+    "archived_at": null,
+    "calculation": {
+     "status": "declared",
+     "reasons": [],
+     "warnings": [],
+     "assumptions": [],
+     "bundle": {
+      "rule_id": "core.debt.rule.declared@1",
+      "bundle_hash": "sha256:a4cd4058e91d01a4332938ab29a245b88221ce6f3858b1ecaacf21f00e3a08f8"
+     },
+     "error_code": null
+    }
+   }
+  ],
+  "groups": [
+   {
+    "family": "home",
+    "count": 1,
+    "remaining_total": {
+     "total": {
+      "amount": "284418.00",
+      "currency": "BRL"
+     },
+     "by_currency": [
+      {
+       "amount": "284418.00",
+       "currency": "BRL"
+      }
+     ],
+     "consolidation": {
+      "target_currency": "BRL",
+      "rates": [],
+      "unavailable": null
+     }
+    },
+    "this_month": {
+     "total": {
+      "amount": "1992.00",
+      "currency": "BRL"
+     },
+     "by_currency": [
+      {
+       "amount": "1992.00",
+       "currency": "BRL"
+      }
+     ],
+     "consolidation": {
+      "target_currency": "BRL",
+      "rates": [],
+      "unavailable": null
+     }
+    },
+    "debt_ids": [
+     "00000000-0000-4000-8000-000000000006"
+    ]
+   },
+   {
+    "family": "vehicle",
+    "count": 1,
+    "remaining_total": {
+     "total": {
+      "amount": "67444.68",
+      "currency": "BRL"
+     },
+     "by_currency": [
+      {
+       "amount": "67444.68",
+       "currency": "BRL"
+      }
+     ],
+     "consolidation": {
+      "target_currency": "BRL",
+      "rates": [],
+      "unavailable": null
+     }
+    },
+    "this_month": {
+     "total": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "by_currency": [
+      {
+       "amount": "1873.47",
+       "currency": "BRL"
+      }
+     ],
+     "consolidation": {
+      "target_currency": "BRL",
+      "rates": [],
+      "unavailable": null
+     }
+    },
+    "debt_ids": [
+     "00000000-0000-4000-8000-000000000008"
+    ]
+   },
+   {
+    "family": "loans",
+    "count": 1,
+    "remaining_total": {
+     "total": {
+      "amount": "7961.20",
+      "currency": "BRL"
+     },
+     "by_currency": [
+      {
+       "amount": "7961.20",
+       "currency": "BRL"
+      }
+     ],
+     "consolidation": {
+      "target_currency": "BRL",
+      "rates": [],
+      "unavailable": null
+     }
+    },
+    "this_month": {
+     "total": {
+      "amount": "612.40",
+      "currency": "BRL"
+     },
+     "by_currency": [
+      {
+       "amount": "612.40",
+       "currency": "BRL"
+      }
+     ],
+     "consolidation": {
+      "target_currency": "BRL",
+      "rates": [],
+      "unavailable": null
+     }
+    },
+    "debt_ids": [
+     "00000000-0000-4000-8000-000000000010"
+    ]
+   }
+  ],
+  "totals": {
+   "active_count": 3,
+   "remaining_total": {
+    "total": {
+     "amount": "359823.88",
+     "currency": "BRL"
+    },
+    "by_currency": [
+     {
+      "amount": "359823.88",
+      "currency": "BRL"
+     }
+    ],
+    "consolidation": {
+     "target_currency": "BRL",
+     "rates": [],
+     "unavailable": null
+    }
+   },
+   "principal_outstanding": {
+    "total": {
+     "amount": "204653.17",
+     "currency": "BRL"
+    },
+    "by_currency": [
+     {
+      "amount": "204653.17",
+      "currency": "BRL"
+     }
+    ],
+    "consolidation": {
+     "target_currency": "BRL",
+     "rates": [],
+     "unavailable": null
+    }
+   },
+   "due_this_month": {
+    "total": {
+     "amount": "4477.87",
+     "currency": "BRL"
+    },
+    "by_currency": [
+     {
+      "amount": "4477.87",
+      "currency": "BRL"
+     }
+    ],
+    "consolidation": {
+     "target_currency": "BRL",
+     "rates": [],
+     "unavailable": null
+    }
+   },
+   "due_this_month_counts": {
+    "paid": 1,
+    "due": 2,
+    "overdue": 0,
+    "to_confirm": 0
+   },
+   "future_interest": {
+    "total": {
+     "amount": "147209.51",
+     "currency": "BRL"
+    },
+    "by_currency": [
+     {
+      "amount": "147209.51",
+      "currency": "BRL"
+     }
+    ],
+    "consolidation": {
+     "target_currency": "BRL",
+     "rates": [],
+     "unavailable": null
+    }
+   },
+   "future_interest_excluded_count": 1,
+   "future_interest_excluded": [
+    {
+     "debt_id": "00000000-0000-4000-8000-000000000010",
+     "name": "Empréstimo pessoal"
+    }
+   ],
+   "overdue": null,
+   "owed_total": {
+    "total": {
+     "amount": "366783.88",
+     "currency": "BRL"
+    },
+    "by_currency": [
+     {
+      "amount": "366783.88",
+      "currency": "BRL"
+     }
+    ],
+    "consolidation": {
+     "target_currency": "BRL",
+     "rates": [],
+     "unavailable": null
+    }
+   }
+  },
+  "this_month_installments": [
+   {
+    "debt_id": "00000000-0000-4000-8000-000000000010",
+    "debt_name": "Empréstimo pessoal",
+    "seq": 1,
+    "number": 11,
+    "due_date": "2026-12-05",
+    "amount": {
+     "amount": "612.40",
+     "currency": "BRL"
+    },
+    "status": "paid"
+   },
+   {
+    "debt_id": "00000000-0000-4000-8000-000000000008",
+    "debt_name": "Financiamento do carro",
+    "seq": 13,
+    "number": 13,
+    "due_date": "2026-12-10",
+    "amount": {
+     "amount": "1873.47",
+     "currency": "BRL"
+    },
+    "status": "due"
+   },
+   {
+    "debt_id": "00000000-0000-4000-8000-000000000006",
+    "debt_name": "Apartamento",
+    "seq": 34,
+    "number": 34,
+    "due_date": "2026-12-20",
+    "amount": {
+     "amount": "1992.00",
+     "currency": "BRL"
+    },
+    "status": "due"
+   }
+  ],
+  "card_commitments": {
+   "status": "ok",
+   "card_count": 1,
+   "total": {
+    "total": {
+     "amount": "6960.00",
+     "currency": "BRL"
+    },
+    "by_currency": [
+     {
+      "amount": "6960.00",
+      "currency": "BRL"
+     }
+    ],
+    "consolidation": {
+     "target_currency": "BRL",
+     "rates": [],
+     "unavailable": null
+    }
+   },
+   "invoices_unpaid": {
+    "total": {
+     "amount": "1380.00",
+     "currency": "BRL"
+    },
+    "by_currency": [
+     {
+      "amount": "1380.00",
+      "currency": "BRL"
+     }
+    ],
+    "consolidation": {
+     "target_currency": "BRL",
+     "rates": [],
+     "unavailable": null
+    }
+   },
+   "future_installments": {
+    "total": {
+     "amount": "5580.00",
+     "currency": "BRL"
+    },
+    "by_currency": [
+     {
+      "amount": "5580.00",
+      "currency": "BRL"
+     }
+    ],
+    "consolidation": {
+     "target_currency": "BRL",
+     "rates": [],
+     "unavailable": null
+    }
+   }
+  },
+  "closed_counts": {
+   "settled": 1,
+   "archived": 0
+  },
+  "truncated": false
+ },
+ "list_empty": {
+  "items": [],
+  "groups": [],
+  "totals": null,
+  "this_month_installments": [],
+  "card_commitments": {
+   "status": "ok",
+   "card_count": 1,
+   "total": {
+    "total": {
+     "amount": "6960.00",
+     "currency": "BRL"
+    },
+    "by_currency": [
+     {
+      "amount": "6960.00",
+      "currency": "BRL"
+     }
+    ],
+    "consolidation": {
+     "target_currency": "BRL",
+     "rates": [],
+     "unavailable": null
+    }
+   },
+   "invoices_unpaid": {
+    "total": {
+     "amount": "1380.00",
+     "currency": "BRL"
+    },
+    "by_currency": [
+     {
+      "amount": "1380.00",
+      "currency": "BRL"
+     }
+    ],
+    "consolidation": {
+     "target_currency": "BRL",
+     "rates": [],
+     "unavailable": null
+    }
+   },
+   "future_installments": {
+    "total": {
+     "amount": "5580.00",
+     "currency": "BRL"
+    },
+    "by_currency": [
+     {
+      "amount": "5580.00",
+      "currency": "BRL"
+     }
+    ],
+    "consolidation": {
+     "target_currency": "BRL",
+     "rates": [],
+     "unavailable": null
+    }
+   }
+  },
+  "closed_counts": {
+   "settled": 0,
+   "archived": 0
+  },
+  "truncated": false
+ },
+ "adoption_candidates": {
+  "items": [
+   {
+    "series_id": "00000000-0000-4000-8000-000000000001",
+    "description": "Parcela Financeira",
+    "amount": {
+     "amount": "612.40",
+     "currency": "BRL"
+    },
+    "day_of_month": 5,
+    "category": {
+     "id": "00000000-0000-4000-8000-000000000002",
+     "name": "Financing & Debt"
+    },
+    "account": {
+     "id": "00000000-0000-4000-8000-000000000003",
+     "name": "Conta principal BRL"
+    },
+    "reasons": [
+     "category",
+     "same_amount",
+     "same_day"
+    ],
+    "amount_diff_pct": "0.00",
+    "stops_on": "2026-12-04"
+   },
+   {
+    "series_id": "00000000-0000-4000-8000-000000000004",
+    "description": "Seguro do carro",
+    "amount": {
+     "amount": "598.00",
+     "currency": "BRL"
+    },
+    "day_of_month": 6,
+    "category": {
+     "id": "00000000-0000-4000-8000-000000000005",
+     "name": "Housing"
+    },
+    "account": {
+     "id": "00000000-0000-4000-8000-000000000003",
+     "name": "Conta principal BRL"
+    },
+    "reasons": [
+     "similar_amount",
+     "similar_day"
+    ],
+    "amount_diff_pct": "-2.35",
+    "stops_on": "2026-12-04"
+   }
+  ]
+ },
+ "capabilities": {
+  "extension": {
+   "id": "br",
+   "version": 1
+  },
+  "certification_floor": "certified",
+  "defaults": {
+   "rounding": {
+    "minor_units": 2,
+    "interest_mode": "half_up",
+    "payment_mode": "half_up"
+   },
+   "allocation_order": [
+    "fees",
+    "interest",
+    "principal"
+   ],
+   "pro_rata": {
+    "method": "exponential",
+    "day_count": "thirty_e_360",
+    "period_days": 30
+   }
+  },
+  "presets": [
+   {
+    "product_type": "vehicle_loan",
+    "strategy": "equal_payment",
+    "profile": "installment"
+   },
+   {
+    "product_type": "personal_loan",
+    "strategy": "equal_payment",
+    "profile": "installment"
+   },
+   {
+    "product_type": "payroll_loan",
+    "strategy": "equal_payment",
+    "profile": "installment"
+   },
+   {
+    "product_type": "mortgage",
+    "strategy": "equal_principal",
+    "profile": "installment"
+   },
+   {
+    "product_type": "overdraft",
+    "strategy": "declared",
+    "profile": "revolving"
+   },
+   {
+    "product_type": "revolving_card",
+    "strategy": "declared",
+    "profile": "revolving"
+   }
+  ],
+  "rules": [
+   {
+    "rule_id": "br.debt.rule.equal_payment_fixed_monthly",
+    "version": 1,
+    "certification": "certified",
+    "strategy": "equal_payment",
+    "meets_floor": true
+   },
+   {
+    "rule_id": "br.debt.rule.equal_principal_fixed_monthly",
+    "version": 1,
+    "certification": "certified",
+    "strategy": "equal_principal",
+    "meets_floor": true
+   },
+   {
+    "rule_id": "core.debt.rule.equal_payment_fixed_monthly",
+    "version": 1,
+    "certification": "supported",
+    "strategy": "equal_payment",
+    "meets_floor": false
+   },
+   {
+    "rule_id": "core.debt.rule.equal_principal_fixed_monthly",
+    "version": 1,
+    "certification": "supported",
+    "strategy": "equal_principal",
+    "meets_floor": false
+   },
+   {
+    "rule_id": "core.debt.rule.zero_rate_equal_payment_monthly",
+    "version": 1,
+    "certification": "certified",
+    "strategy": "equal_payment",
+    "meets_floor": true
+   },
+   {
+    "rule_id": "core.debt.rule.zero_rate_equal_principal_monthly",
+    "version": 1,
+    "certification": "certified",
+    "strategy": "equal_principal",
+    "meets_floor": true
+   },
+   {
+    "rule_id": "core.debt.rule.declared",
+    "version": 1,
+    "certification": "certified",
+    "strategy": "declared",
+    "meets_floor": true
+   }
+  ]
+ },
+ "preview_complete_mismatch": {
+  "calculation": {
+   "status": "calculated",
+   "reasons": [],
+   "warnings": [],
+   "assumptions": [],
+   "bundle": {
+    "rule_id": "br.debt.rule.equal_payment_fixed_monthly@1",
+    "bundle_hash": "sha256:ce071b2c31f2d7114d87c4135b86a6291eb239b8ab05c6095955a14f625a511c"
+   },
+   "error_code": null
+  },
+  "mode": "calculated",
+  "schedule": {
+   "rows": [
+    {
+     "kind": "installment",
+     "seq": 1,
+     "number": 1,
+     "terms_version": 1,
+     "due_date": "2025-12-10",
+     "interest": {
+      "amount": "1074.00",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "799.47",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "59200.53",
+      "currency": "BRL"
+     },
+     "status": "paid_before_fincla",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 2,
+     "number": 2,
+     "terms_version": 1,
+     "due_date": "2026-01-10",
+     "interest": {
+      "amount": "1059.69",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "813.78",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "58386.75",
+      "currency": "BRL"
+     },
+     "status": "paid_before_fincla",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 3,
+     "number": 3,
+     "terms_version": 1,
+     "due_date": "2026-02-10",
+     "interest": {
+      "amount": "1045.12",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "828.35",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "57558.40",
+      "currency": "BRL"
+     },
+     "status": "paid_before_fincla",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 4,
+     "number": 4,
+     "terms_version": 1,
+     "due_date": "2026-03-10",
+     "interest": {
+      "amount": "1030.30",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "843.17",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "56715.23",
+      "currency": "BRL"
+     },
+     "status": "paid_before_fincla",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 5,
+     "number": 5,
+     "terms_version": 1,
+     "due_date": "2026-04-10",
+     "interest": {
+      "amount": "1015.20",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "858.27",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "55856.96",
+      "currency": "BRL"
+     },
+     "status": "paid_before_fincla",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 6,
+     "number": 6,
+     "terms_version": 1,
+     "due_date": "2026-05-10",
+     "interest": {
+      "amount": "999.84",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "873.63",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "54983.33",
+      "currency": "BRL"
+     },
+     "status": "paid_before_fincla",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 7,
+     "number": 7,
+     "terms_version": 1,
+     "due_date": "2026-06-10",
+     "interest": {
+      "amount": "984.20",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "889.27",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "54094.06",
+      "currency": "BRL"
+     },
+     "status": "paid_before_fincla",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 8,
+     "number": 8,
+     "terms_version": 1,
+     "due_date": "2026-07-10",
+     "interest": {
+      "amount": "968.28",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "905.19",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "53188.87",
+      "currency": "BRL"
+     },
+     "status": "paid_before_fincla",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 9,
+     "number": 9,
+     "terms_version": 1,
+     "due_date": "2026-08-10",
+     "interest": {
+      "amount": "952.08",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "921.39",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "52267.48",
+      "currency": "BRL"
+     },
+     "status": "paid_before_fincla",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 10,
+     "number": 10,
+     "terms_version": 1,
+     "due_date": "2026-09-10",
+     "interest": {
+      "amount": "935.59",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "937.88",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "51329.60",
+      "currency": "BRL"
+     },
+     "status": "paid_before_fincla",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 11,
+     "number": 11,
+     "terms_version": 1,
+     "due_date": "2026-10-10",
+     "interest": {
+      "amount": "918.80",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "954.67",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "50374.93",
+      "currency": "BRL"
+     },
+     "status": "paid_before_fincla",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 12,
+     "number": 12,
+     "terms_version": 1,
+     "due_date": "2026-11-10",
+     "interest": {
+      "amount": "901.71",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "971.76",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "49403.17",
+      "currency": "BRL"
+     },
+     "status": "paid_before_fincla",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 13,
+     "number": 13,
+     "terms_version": 1,
+     "due_date": "2026-12-10",
+     "interest": {
+      "amount": "884.32",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "989.15",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "48414.02",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 14,
+     "number": 14,
+     "terms_version": 1,
+     "due_date": "2027-01-10",
+     "interest": {
+      "amount": "866.61",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1006.86",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "47407.16",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 15,
+     "number": 15,
+     "terms_version": 1,
+     "due_date": "2027-02-10",
+     "interest": {
+      "amount": "848.59",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1024.88",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "46382.28",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 16,
+     "number": 16,
+     "terms_version": 1,
+     "due_date": "2027-03-10",
+     "interest": {
+      "amount": "830.24",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1043.23",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "45339.05",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 17,
+     "number": 17,
+     "terms_version": 1,
+     "due_date": "2027-04-10",
+     "interest": {
+      "amount": "811.57",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1061.90",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "44277.15",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 18,
+     "number": 18,
+     "terms_version": 1,
+     "due_date": "2027-05-10",
+     "interest": {
+      "amount": "792.56",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1080.91",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "43196.24",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 19,
+     "number": 19,
+     "terms_version": 1,
+     "due_date": "2027-06-10",
+     "interest": {
+      "amount": "773.21",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1100.26",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "42095.98",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 20,
+     "number": 20,
+     "terms_version": 1,
+     "due_date": "2027-07-10",
+     "interest": {
+      "amount": "753.52",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1119.95",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "40976.03",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 21,
+     "number": 21,
+     "terms_version": 1,
+     "due_date": "2027-08-10",
+     "interest": {
+      "amount": "733.47",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1140.00",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "39836.03",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 22,
+     "number": 22,
+     "terms_version": 1,
+     "due_date": "2027-09-10",
+     "interest": {
+      "amount": "713.06",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1160.41",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "38675.62",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 23,
+     "number": 23,
+     "terms_version": 1,
+     "due_date": "2027-10-10",
+     "interest": {
+      "amount": "692.29",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1181.18",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "37494.44",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 24,
+     "number": 24,
+     "terms_version": 1,
+     "due_date": "2027-11-10",
+     "interest": {
+      "amount": "671.15",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1202.32",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "36292.12",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 25,
+     "number": 25,
+     "terms_version": 1,
+     "due_date": "2027-12-10",
+     "interest": {
+      "amount": "649.63",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1223.84",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "35068.28",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 26,
+     "number": 26,
+     "terms_version": 1,
+     "due_date": "2028-01-10",
+     "interest": {
+      "amount": "627.72",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1245.75",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "33822.53",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 27,
+     "number": 27,
+     "terms_version": 1,
+     "due_date": "2028-02-10",
+     "interest": {
+      "amount": "605.42",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1268.05",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "32554.48",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 28,
+     "number": 28,
+     "terms_version": 1,
+     "due_date": "2028-03-10",
+     "interest": {
+      "amount": "582.73",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1290.74",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "31263.74",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 29,
+     "number": 29,
+     "terms_version": 1,
+     "due_date": "2028-04-10",
+     "interest": {
+      "amount": "559.62",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1313.85",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "29949.89",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 30,
+     "number": 30,
+     "terms_version": 1,
+     "due_date": "2028-05-10",
+     "interest": {
+      "amount": "536.10",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1337.37",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "28612.52",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 31,
+     "number": 31,
+     "terms_version": 1,
+     "due_date": "2028-06-10",
+     "interest": {
+      "amount": "512.16",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1361.31",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "27251.21",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 32,
+     "number": 32,
+     "terms_version": 1,
+     "due_date": "2028-07-10",
+     "interest": {
+      "amount": "487.80",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1385.67",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "25865.54",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 33,
+     "number": 33,
+     "terms_version": 1,
+     "due_date": "2028-08-10",
+     "interest": {
+      "amount": "462.99",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1410.48",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "24455.06",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 34,
+     "number": 34,
+     "terms_version": 1,
+     "due_date": "2028-09-10",
+     "interest": {
+      "amount": "437.75",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1435.72",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "23019.34",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 35,
+     "number": 35,
+     "terms_version": 1,
+     "due_date": "2028-10-10",
+     "interest": {
+      "amount": "412.05",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1461.42",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "21557.92",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 36,
+     "number": 36,
+     "terms_version": 1,
+     "due_date": "2028-11-10",
+     "interest": {
+      "amount": "385.89",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1487.58",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "20070.34",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 37,
+     "number": 37,
+     "terms_version": 1,
+     "due_date": "2028-12-10",
+     "interest": {
+      "amount": "359.26",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1514.21",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "18556.13",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 38,
+     "number": 38,
+     "terms_version": 1,
+     "due_date": "2029-01-10",
+     "interest": {
+      "amount": "332.15",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1541.32",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "17014.81",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 39,
+     "number": 39,
+     "terms_version": 1,
+     "due_date": "2029-02-10",
+     "interest": {
+      "amount": "304.57",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1568.90",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "15445.91",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 40,
+     "number": 40,
+     "terms_version": 1,
+     "due_date": "2029-03-10",
+     "interest": {
+      "amount": "276.48",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1596.99",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "13848.92",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 41,
+     "number": 41,
+     "terms_version": 1,
+     "due_date": "2029-04-10",
+     "interest": {
+      "amount": "247.90",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1625.57",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "12223.35",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 42,
+     "number": 42,
+     "terms_version": 1,
+     "due_date": "2029-05-10",
+     "interest": {
+      "amount": "218.80",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1654.67",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "10568.68",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 43,
+     "number": 43,
+     "terms_version": 1,
+     "due_date": "2029-06-10",
+     "interest": {
+      "amount": "189.18",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1684.29",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "8884.39",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 44,
+     "number": 44,
+     "terms_version": 1,
+     "due_date": "2029-07-10",
+     "interest": {
+      "amount": "159.03",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1714.44",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "7169.95",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 45,
+     "number": 45,
+     "terms_version": 1,
+     "due_date": "2029-08-10",
+     "interest": {
+      "amount": "128.34",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1745.13",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "5424.82",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 46,
+     "number": 46,
+     "terms_version": 1,
+     "due_date": "2029-09-10",
+     "interest": {
+      "amount": "97.10",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1776.37",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "3648.45",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 47,
+     "number": 47,
+     "terms_version": 1,
+     "due_date": "2029-10-10",
+     "interest": {
+      "amount": "65.31",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1808.16",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "1840.29",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 48,
+     "number": 48,
+     "terms_version": 1,
+     "due_date": "2029-11-10",
+     "interest": {
+      "amount": "32.94",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1840.29",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.23",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "0.00",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    }
+   ],
+   "totals": {
+    "payment": {
+     "amount": "89926.32",
+     "currency": "BRL"
+    },
+    "interest": {
+     "amount": "29926.32",
+     "currency": "BRL"
+    },
+    "principal": {
+     "amount": "60000.00",
+     "currency": "BRL"
+    },
+    "fees": null
+   }
+  },
+  "remaining": {
+   "count": 36,
+   "remaining_total": {
+    "amount": "67444.68",
+    "currency": "BRL"
+   },
+   "remaining_total_display": {
+    "count": 36,
+    "installment": {
+     "amount": "1873.47",
+     "currency": "BRL"
+    }
+   },
+   "future_interest": {
+    "amount": "18041.51",
+    "currency": "BRL"
+   },
+   "principal_outstanding": {
+    "amount": "49403.17",
+    "currency": "BRL"
+   }
+  },
+  "payment_check": {
+   "informed": {
+    "amount": "1875.60",
+    "currency": "BRL"
+   },
+   "calculated": {
+    "amount": "1873.47",
+    "currency": "BRL"
+   },
+   "difference": {
+    "amount": "2.13",
+    "currency": "BRL"
+   },
+   "tolerance": {
+    "amount": "0.48",
+    "currency": "BRL"
+   },
+   "matches": false,
+   "implied_rate": {
+    "value": "0.0179548",
+    "period": "month",
+    "basis": "effective"
+   }
+  },
+  "implied_rate_offer": null,
+  "first_period_days": null,
+  "installments_paid_before": 12
+ },
+ "preview_complete_from_today": {
+  "calculation": {
+   "status": "calculated",
+   "reasons": [],
+   "warnings": [],
+   "assumptions": [],
+   "bundle": {
+    "rule_id": "br.debt.rule.equal_payment_fixed_monthly@1",
+    "bundle_hash": "sha256:ce071b2c31f2d7114d87c4135b86a6291eb239b8ab05c6095955a14f625a511c"
+   },
+   "error_code": null
+  },
+  "mode": "calculated",
+  "schedule": {
+   "rows": [
+    {
+     "kind": "installment",
+     "seq": 1,
+     "number": 1,
+     "terms_version": 1,
+     "due_date": "2026-12-10",
+     "interest": {
+      "amount": "884.32",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "989.15",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "48414.02",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 2,
+     "number": 2,
+     "terms_version": 1,
+     "due_date": "2027-01-10",
+     "interest": {
+      "amount": "866.61",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1006.86",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "47407.16",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 3,
+     "number": 3,
+     "terms_version": 1,
+     "due_date": "2027-02-10",
+     "interest": {
+      "amount": "848.59",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1024.88",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "46382.28",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 4,
+     "number": 4,
+     "terms_version": 1,
+     "due_date": "2027-03-10",
+     "interest": {
+      "amount": "830.24",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1043.23",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "45339.05",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 5,
+     "number": 5,
+     "terms_version": 1,
+     "due_date": "2027-04-10",
+     "interest": {
+      "amount": "811.57",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1061.90",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "44277.15",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 6,
+     "number": 6,
+     "terms_version": 1,
+     "due_date": "2027-05-10",
+     "interest": {
+      "amount": "792.56",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1080.91",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "43196.24",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 7,
+     "number": 7,
+     "terms_version": 1,
+     "due_date": "2027-06-10",
+     "interest": {
+      "amount": "773.21",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1100.26",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "42095.98",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 8,
+     "number": 8,
+     "terms_version": 1,
+     "due_date": "2027-07-10",
+     "interest": {
+      "amount": "753.52",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1119.95",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "40976.03",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 9,
+     "number": 9,
+     "terms_version": 1,
+     "due_date": "2027-08-10",
+     "interest": {
+      "amount": "733.47",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1140.00",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "39836.03",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 10,
+     "number": 10,
+     "terms_version": 1,
+     "due_date": "2027-09-10",
+     "interest": {
+      "amount": "713.06",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1160.41",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "38675.62",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 11,
+     "number": 11,
+     "terms_version": 1,
+     "due_date": "2027-10-10",
+     "interest": {
+      "amount": "692.29",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1181.18",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "37494.44",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 12,
+     "number": 12,
+     "terms_version": 1,
+     "due_date": "2027-11-10",
+     "interest": {
+      "amount": "671.15",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1202.32",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "36292.12",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 13,
+     "number": 13,
+     "terms_version": 1,
+     "due_date": "2027-12-10",
+     "interest": {
+      "amount": "649.63",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1223.84",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "35068.28",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 14,
+     "number": 14,
+     "terms_version": 1,
+     "due_date": "2028-01-10",
+     "interest": {
+      "amount": "627.72",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1245.75",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "33822.53",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 15,
+     "number": 15,
+     "terms_version": 1,
+     "due_date": "2028-02-10",
+     "interest": {
+      "amount": "605.42",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1268.05",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "32554.48",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 16,
+     "number": 16,
+     "terms_version": 1,
+     "due_date": "2028-03-10",
+     "interest": {
+      "amount": "582.73",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1290.74",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "31263.74",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 17,
+     "number": 17,
+     "terms_version": 1,
+     "due_date": "2028-04-10",
+     "interest": {
+      "amount": "559.62",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1313.85",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "29949.89",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 18,
+     "number": 18,
+     "terms_version": 1,
+     "due_date": "2028-05-10",
+     "interest": {
+      "amount": "536.10",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1337.37",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "28612.52",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 19,
+     "number": 19,
+     "terms_version": 1,
+     "due_date": "2028-06-10",
+     "interest": {
+      "amount": "512.16",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1361.31",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "27251.21",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 20,
+     "number": 20,
+     "terms_version": 1,
+     "due_date": "2028-07-10",
+     "interest": {
+      "amount": "487.80",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1385.67",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "25865.54",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 21,
+     "number": 21,
+     "terms_version": 1,
+     "due_date": "2028-08-10",
+     "interest": {
+      "amount": "462.99",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1410.48",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "24455.06",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 22,
+     "number": 22,
+     "terms_version": 1,
+     "due_date": "2028-09-10",
+     "interest": {
+      "amount": "437.75",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1435.72",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "23019.34",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 23,
+     "number": 23,
+     "terms_version": 1,
+     "due_date": "2028-10-10",
+     "interest": {
+      "amount": "412.05",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1461.42",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "21557.92",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 24,
+     "number": 24,
+     "terms_version": 1,
+     "due_date": "2028-11-10",
+     "interest": {
+      "amount": "385.89",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1487.58",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "20070.34",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 25,
+     "number": 25,
+     "terms_version": 1,
+     "due_date": "2028-12-10",
+     "interest": {
+      "amount": "359.26",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1514.21",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "18556.13",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 26,
+     "number": 26,
+     "terms_version": 1,
+     "due_date": "2029-01-10",
+     "interest": {
+      "amount": "332.15",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1541.32",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "17014.81",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 27,
+     "number": 27,
+     "terms_version": 1,
+     "due_date": "2029-02-10",
+     "interest": {
+      "amount": "304.57",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1568.90",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "15445.91",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 28,
+     "number": 28,
+     "terms_version": 1,
+     "due_date": "2029-03-10",
+     "interest": {
+      "amount": "276.48",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1596.99",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "13848.92",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 29,
+     "number": 29,
+     "terms_version": 1,
+     "due_date": "2029-04-10",
+     "interest": {
+      "amount": "247.90",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1625.57",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "12223.35",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 30,
+     "number": 30,
+     "terms_version": 1,
+     "due_date": "2029-05-10",
+     "interest": {
+      "amount": "218.80",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1654.67",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "10568.68",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 31,
+     "number": 31,
+     "terms_version": 1,
+     "due_date": "2029-06-10",
+     "interest": {
+      "amount": "189.18",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1684.29",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "8884.39",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 32,
+     "number": 32,
+     "terms_version": 1,
+     "due_date": "2029-07-10",
+     "interest": {
+      "amount": "159.03",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1714.44",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "7169.95",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 33,
+     "number": 33,
+     "terms_version": 1,
+     "due_date": "2029-08-10",
+     "interest": {
+      "amount": "128.34",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1745.13",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "5424.82",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 34,
+     "number": 34,
+     "terms_version": 1,
+     "due_date": "2029-09-10",
+     "interest": {
+      "amount": "97.10",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1776.37",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "3648.45",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 35,
+     "number": 35,
+     "terms_version": 1,
+     "due_date": "2029-10-10",
+     "interest": {
+      "amount": "65.31",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1808.16",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.47",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "1840.29",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 36,
+     "number": 36,
+     "terms_version": 1,
+     "due_date": "2029-11-10",
+     "interest": {
+      "amount": "32.94",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1840.29",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1873.23",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "0.00",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    }
+   ],
+   "totals": {
+    "payment": {
+     "amount": "67444.68",
+     "currency": "BRL"
+    },
+    "interest": {
+     "amount": "18041.51",
+     "currency": "BRL"
+    },
+    "principal": {
+     "amount": "49403.17",
+     "currency": "BRL"
+    },
+    "fees": null
+   }
+  },
+  "remaining": {
+   "count": 36,
+   "remaining_total": {
+    "amount": "67444.68",
+    "currency": "BRL"
+   },
+   "remaining_total_display": {
+    "count": 36,
+    "installment": {
+     "amount": "1873.47",
+     "currency": "BRL"
+    }
+   },
+   "future_interest": {
+    "amount": "18041.51",
+    "currency": "BRL"
+   },
+   "principal_outstanding": {
+    "amount": "49403.17",
+    "currency": "BRL"
+   }
+  },
+  "payment_check": null,
+  "implied_rate_offer": null,
+  "first_period_days": null,
+  "installments_paid_before": 0
+ },
+ "preview_p11": {
+  "calculation": {
+   "status": "calculated",
+   "reasons": [],
+   "warnings": [
+    {
+     "code": "LAST_INSTALLMENT_DIVERGES",
+     "params": {
+      "last": "4698.21",
+      "regular": "1200.01"
+     }
+    }
+   ],
+   "assumptions": [],
+   "bundle": {
+    "rule_id": "br.debt.rule.equal_payment_fixed_monthly@1",
+    "bundle_hash": "sha256:ce071b2c31f2d7114d87c4135b86a6291eb239b8ab05c6095955a14f625a511c"
+   },
+   "error_code": null
+  },
+  "mode": "calculated",
+  "schedule": {
+   "rows": [
+    {
+     "kind": "installment",
+     "seq": 1,
+     "number": 1,
+     "terms_version": 1,
+     "due_date": "2026-12-05",
+     "interest": {
+      "amount": "1200.00",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.01",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.99",
+      "currency": "BRL"
+     },
+     "status": "to_confirm",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": true
+    },
+    {
+     "kind": "installment",
+     "seq": 2,
+     "number": 2,
+     "terms_version": 1,
+     "due_date": "2027-01-05",
+     "interest": {
+      "amount": "1200.00",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.01",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.98",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 3,
+     "number": 3,
+     "terms_version": 1,
+     "due_date": "2027-02-05",
+     "interest": {
+      "amount": "1200.00",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.01",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.97",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 4,
+     "number": 4,
+     "terms_version": 1,
+     "due_date": "2027-03-05",
+     "interest": {
+      "amount": "1200.00",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.01",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.96",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 5,
+     "number": 5,
+     "terms_version": 1,
+     "due_date": "2027-04-05",
+     "interest": {
+      "amount": "1200.00",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.01",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.95",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 6,
+     "number": 6,
+     "terms_version": 1,
+     "due_date": "2027-05-05",
+     "interest": {
+      "amount": "1199.99",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.02",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.93",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 7,
+     "number": 7,
+     "terms_version": 1,
+     "due_date": "2027-06-05",
+     "interest": {
+      "amount": "1199.99",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.02",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.91",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 8,
+     "number": 8,
+     "terms_version": 1,
+     "due_date": "2027-07-05",
+     "interest": {
+      "amount": "1199.99",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.02",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.89",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 9,
+     "number": 9,
+     "terms_version": 1,
+     "due_date": "2027-08-05",
+     "interest": {
+      "amount": "1199.99",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.02",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.87",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 10,
+     "number": 10,
+     "terms_version": 1,
+     "due_date": "2027-09-05",
+     "interest": {
+      "amount": "1199.98",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.03",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.84",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 11,
+     "number": 11,
+     "terms_version": 1,
+     "due_date": "2027-10-05",
+     "interest": {
+      "amount": "1199.98",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.03",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.81",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 12,
+     "number": 12,
+     "terms_version": 1,
+     "due_date": "2027-11-05",
+     "interest": {
+      "amount": "1199.98",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.03",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.78",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 13,
+     "number": 13,
+     "terms_version": 1,
+     "due_date": "2027-12-05",
+     "interest": {
+      "amount": "1199.97",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.04",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.74",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 14,
+     "number": 14,
+     "terms_version": 1,
+     "due_date": "2028-01-05",
+     "interest": {
+      "amount": "1199.97",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.04",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.70",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 15,
+     "number": 15,
+     "terms_version": 1,
+     "due_date": "2028-02-05",
+     "interest": {
+      "amount": "1199.96",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.05",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.65",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 16,
+     "number": 16,
+     "terms_version": 1,
+     "due_date": "2028-03-05",
+     "interest": {
+      "amount": "1199.96",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.05",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.60",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 17,
+     "number": 17,
+     "terms_version": 1,
+     "due_date": "2028-04-05",
+     "interest": {
+      "amount": "1199.95",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.06",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.54",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 18,
+     "number": 18,
+     "terms_version": 1,
+     "due_date": "2028-05-05",
+     "interest": {
+      "amount": "1199.94",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.07",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.47",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 19,
+     "number": 19,
+     "terms_version": 1,
+     "due_date": "2028-06-05",
+     "interest": {
+      "amount": "1199.94",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.07",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.40",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 20,
+     "number": 20,
+     "terms_version": 1,
+     "due_date": "2028-07-05",
+     "interest": {
+      "amount": "1199.93",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.08",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.32",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 21,
+     "number": 21,
+     "terms_version": 1,
+     "due_date": "2028-08-05",
+     "interest": {
+      "amount": "1199.92",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.09",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.23",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 22,
+     "number": 22,
+     "terms_version": 1,
+     "due_date": "2028-09-05",
+     "interest": {
+      "amount": "1199.91",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.10",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.13",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 23,
+     "number": 23,
+     "terms_version": 1,
+     "due_date": "2028-10-05",
+     "interest": {
+      "amount": "1199.90",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.11",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9999.02",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 24,
+     "number": 24,
+     "terms_version": 1,
+     "due_date": "2028-11-05",
+     "interest": {
+      "amount": "1199.88",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.13",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9998.89",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 25,
+     "number": 25,
+     "terms_version": 1,
+     "due_date": "2028-12-05",
+     "interest": {
+      "amount": "1199.87",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.14",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9998.75",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 26,
+     "number": 26,
+     "terms_version": 1,
+     "due_date": "2029-01-05",
+     "interest": {
+      "amount": "1199.85",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.16",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9998.59",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 27,
+     "number": 27,
+     "terms_version": 1,
+     "due_date": "2029-02-05",
+     "interest": {
+      "amount": "1199.83",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.18",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9998.41",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 28,
+     "number": 28,
+     "terms_version": 1,
+     "due_date": "2029-03-05",
+     "interest": {
+      "amount": "1199.81",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.20",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9998.21",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 29,
+     "number": 29,
+     "terms_version": 1,
+     "due_date": "2029-04-05",
+     "interest": {
+      "amount": "1199.79",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.22",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9997.99",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 30,
+     "number": 30,
+     "terms_version": 1,
+     "due_date": "2029-05-05",
+     "interest": {
+      "amount": "1199.76",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.25",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9997.74",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 31,
+     "number": 31,
+     "terms_version": 1,
+     "due_date": "2029-06-05",
+     "interest": {
+      "amount": "1199.73",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.28",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9997.46",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 32,
+     "number": 32,
+     "terms_version": 1,
+     "due_date": "2029-07-05",
+     "interest": {
+      "amount": "1199.70",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.31",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9997.15",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 33,
+     "number": 33,
+     "terms_version": 1,
+     "due_date": "2029-08-05",
+     "interest": {
+      "amount": "1199.66",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.35",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9996.80",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 34,
+     "number": 34,
+     "terms_version": 1,
+     "due_date": "2029-09-05",
+     "interest": {
+      "amount": "1199.62",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.39",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9996.41",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 35,
+     "number": 35,
+     "terms_version": 1,
+     "due_date": "2029-10-05",
+     "interest": {
+      "amount": "1199.57",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.44",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9995.97",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 36,
+     "number": 36,
+     "terms_version": 1,
+     "due_date": "2029-11-05",
+     "interest": {
+      "amount": "1199.52",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.49",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9995.48",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 37,
+     "number": 37,
+     "terms_version": 1,
+     "due_date": "2029-12-05",
+     "interest": {
+      "amount": "1199.46",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.55",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9994.93",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 38,
+     "number": 38,
+     "terms_version": 1,
+     "due_date": "2030-01-05",
+     "interest": {
+      "amount": "1199.39",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.62",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9994.31",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 39,
+     "number": 39,
+     "terms_version": 1,
+     "due_date": "2030-02-05",
+     "interest": {
+      "amount": "1199.32",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.69",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9993.62",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 40,
+     "number": 40,
+     "terms_version": 1,
+     "due_date": "2030-03-05",
+     "interest": {
+      "amount": "1199.23",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.78",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9992.84",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 41,
+     "number": 41,
+     "terms_version": 1,
+     "due_date": "2030-04-05",
+     "interest": {
+      "amount": "1199.14",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.87",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9991.97",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 42,
+     "number": 42,
+     "terms_version": 1,
+     "due_date": "2030-05-05",
+     "interest": {
+      "amount": "1199.04",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "0.97",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9991.00",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 43,
+     "number": 43,
+     "terms_version": 1,
+     "due_date": "2030-06-05",
+     "interest": {
+      "amount": "1198.92",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1.09",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9989.91",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 44,
+     "number": 44,
+     "terms_version": 1,
+     "due_date": "2030-07-05",
+     "interest": {
+      "amount": "1198.79",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1.22",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9988.69",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 45,
+     "number": 45,
+     "terms_version": 1,
+     "due_date": "2030-08-05",
+     "interest": {
+      "amount": "1198.64",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1.37",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9987.32",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 46,
+     "number": 46,
+     "terms_version": 1,
+     "due_date": "2030-09-05",
+     "interest": {
+      "amount": "1198.48",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1.53",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9985.79",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 47,
+     "number": 47,
+     "terms_version": 1,
+     "due_date": "2030-10-05",
+     "interest": {
+      "amount": "1198.29",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1.72",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9984.07",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 48,
+     "number": 48,
+     "terms_version": 1,
+     "due_date": "2030-11-05",
+     "interest": {
+      "amount": "1198.09",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "1.92",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9982.15",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 49,
+     "number": 49,
+     "terms_version": 1,
+     "due_date": "2030-12-05",
+     "interest": {
+      "amount": "1197.86",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "2.15",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9980.00",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 50,
+     "number": 50,
+     "terms_version": 1,
+     "due_date": "2031-01-05",
+     "interest": {
+      "amount": "1197.60",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "2.41",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9977.59",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 51,
+     "number": 51,
+     "terms_version": 1,
+     "due_date": "2031-02-05",
+     "interest": {
+      "amount": "1197.31",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "2.70",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9974.89",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 52,
+     "number": 52,
+     "terms_version": 1,
+     "due_date": "2031-03-05",
+     "interest": {
+      "amount": "1196.99",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "3.02",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9971.87",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 53,
+     "number": 53,
+     "terms_version": 1,
+     "due_date": "2031-04-05",
+     "interest": {
+      "amount": "1196.62",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "3.39",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9968.48",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 54,
+     "number": 54,
+     "terms_version": 1,
+     "due_date": "2031-05-05",
+     "interest": {
+      "amount": "1196.22",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "3.79",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9964.69",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 55,
+     "number": 55,
+     "terms_version": 1,
+     "due_date": "2031-06-05",
+     "interest": {
+      "amount": "1195.76",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "4.25",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9960.44",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 56,
+     "number": 56,
+     "terms_version": 1,
+     "due_date": "2031-07-05",
+     "interest": {
+      "amount": "1195.25",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "4.76",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9955.68",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 57,
+     "number": 57,
+     "terms_version": 1,
+     "due_date": "2031-08-05",
+     "interest": {
+      "amount": "1194.68",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "5.33",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9950.35",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 58,
+     "number": 58,
+     "terms_version": 1,
+     "due_date": "2031-09-05",
+     "interest": {
+      "amount": "1194.04",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "5.97",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9944.38",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 59,
+     "number": 59,
+     "terms_version": 1,
+     "due_date": "2031-10-05",
+     "interest": {
+      "amount": "1193.33",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "6.68",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9937.70",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 60,
+     "number": 60,
+     "terms_version": 1,
+     "due_date": "2031-11-05",
+     "interest": {
+      "amount": "1192.52",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "7.49",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9930.21",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 61,
+     "number": 61,
+     "terms_version": 1,
+     "due_date": "2031-12-05",
+     "interest": {
+      "amount": "1191.63",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "8.38",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9921.83",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 62,
+     "number": 62,
+     "terms_version": 1,
+     "due_date": "2032-01-05",
+     "interest": {
+      "amount": "1190.62",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "9.39",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9912.44",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 63,
+     "number": 63,
+     "terms_version": 1,
+     "due_date": "2032-02-05",
+     "interest": {
+      "amount": "1189.49",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "10.52",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9901.92",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 64,
+     "number": 64,
+     "terms_version": 1,
+     "due_date": "2032-03-05",
+     "interest": {
+      "amount": "1188.23",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "11.78",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9890.14",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 65,
+     "number": 65,
+     "terms_version": 1,
+     "due_date": "2032-04-05",
+     "interest": {
+      "amount": "1186.82",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "13.19",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9876.95",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 66,
+     "number": 66,
+     "terms_version": 1,
+     "due_date": "2032-05-05",
+     "interest": {
+      "amount": "1185.23",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "14.78",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9862.17",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 67,
+     "number": 67,
+     "terms_version": 1,
+     "due_date": "2032-06-05",
+     "interest": {
+      "amount": "1183.46",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "16.55",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9845.62",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 68,
+     "number": 68,
+     "terms_version": 1,
+     "due_date": "2032-07-05",
+     "interest": {
+      "amount": "1181.47",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "18.54",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9827.08",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 69,
+     "number": 69,
+     "terms_version": 1,
+     "due_date": "2032-08-05",
+     "interest": {
+      "amount": "1179.25",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "20.76",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9806.32",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 70,
+     "number": 70,
+     "terms_version": 1,
+     "due_date": "2032-09-05",
+     "interest": {
+      "amount": "1176.76",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "23.25",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9783.07",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 71,
+     "number": 71,
+     "terms_version": 1,
+     "due_date": "2032-10-05",
+     "interest": {
+      "amount": "1173.97",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "26.04",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9757.03",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 72,
+     "number": 72,
+     "terms_version": 1,
+     "due_date": "2032-11-05",
+     "interest": {
+      "amount": "1170.84",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "29.17",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9727.86",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 73,
+     "number": 73,
+     "terms_version": 1,
+     "due_date": "2032-12-05",
+     "interest": {
+      "amount": "1167.34",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "32.67",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9695.19",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 74,
+     "number": 74,
+     "terms_version": 1,
+     "due_date": "2033-01-05",
+     "interest": {
+      "amount": "1163.42",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "36.59",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9658.60",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 75,
+     "number": 75,
+     "terms_version": 1,
+     "due_date": "2033-02-05",
+     "interest": {
+      "amount": "1159.03",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "40.98",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9617.62",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 76,
+     "number": 76,
+     "terms_version": 1,
+     "due_date": "2033-03-05",
+     "interest": {
+      "amount": "1154.11",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "45.90",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9571.72",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 77,
+     "number": 77,
+     "terms_version": 1,
+     "due_date": "2033-04-05",
+     "interest": {
+      "amount": "1148.61",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "51.40",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9520.32",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 78,
+     "number": 78,
+     "terms_version": 1,
+     "due_date": "2033-05-05",
+     "interest": {
+      "amount": "1142.44",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "57.57",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9462.75",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 79,
+     "number": 79,
+     "terms_version": 1,
+     "due_date": "2033-06-05",
+     "interest": {
+      "amount": "1135.53",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "64.48",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9398.27",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 80,
+     "number": 80,
+     "terms_version": 1,
+     "due_date": "2033-07-05",
+     "interest": {
+      "amount": "1127.79",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "72.22",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9326.05",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 81,
+     "number": 81,
+     "terms_version": 1,
+     "due_date": "2033-08-05",
+     "interest": {
+      "amount": "1119.13",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "80.88",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9245.17",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 82,
+     "number": 82,
+     "terms_version": 1,
+     "due_date": "2033-09-05",
+     "interest": {
+      "amount": "1109.42",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "90.59",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9154.58",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 83,
+     "number": 83,
+     "terms_version": 1,
+     "due_date": "2033-10-05",
+     "interest": {
+      "amount": "1098.55",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "101.46",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "9053.12",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 84,
+     "number": 84,
+     "terms_version": 1,
+     "due_date": "2033-11-05",
+     "interest": {
+      "amount": "1086.37",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "113.64",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "8939.48",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 85,
+     "number": 85,
+     "terms_version": 1,
+     "due_date": "2033-12-05",
+     "interest": {
+      "amount": "1072.74",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "127.27",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "8812.21",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 86,
+     "number": 86,
+     "terms_version": 1,
+     "due_date": "2034-01-05",
+     "interest": {
+      "amount": "1057.47",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "142.54",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "8669.67",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 87,
+     "number": 87,
+     "terms_version": 1,
+     "due_date": "2034-02-05",
+     "interest": {
+      "amount": "1040.36",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "159.65",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "8510.02",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 88,
+     "number": 88,
+     "terms_version": 1,
+     "due_date": "2034-03-05",
+     "interest": {
+      "amount": "1021.20",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "178.81",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "8331.21",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 89,
+     "number": 89,
+     "terms_version": 1,
+     "due_date": "2034-04-05",
+     "interest": {
+      "amount": "999.75",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "200.26",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "8130.95",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 90,
+     "number": 90,
+     "terms_version": 1,
+     "due_date": "2034-05-05",
+     "interest": {
+      "amount": "975.71",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "224.30",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "7906.65",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 91,
+     "number": 91,
+     "terms_version": 1,
+     "due_date": "2034-06-05",
+     "interest": {
+      "amount": "948.80",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "251.21",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "7655.44",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 92,
+     "number": 92,
+     "terms_version": 1,
+     "due_date": "2034-07-05",
+     "interest": {
+      "amount": "918.65",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "281.36",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "7374.08",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 93,
+     "number": 93,
+     "terms_version": 1,
+     "due_date": "2034-08-05",
+     "interest": {
+      "amount": "884.89",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "315.12",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "7058.96",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 94,
+     "number": 94,
+     "terms_version": 1,
+     "due_date": "2034-09-05",
+     "interest": {
+      "amount": "847.08",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "352.93",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "6706.03",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 95,
+     "number": 95,
+     "terms_version": 1,
+     "due_date": "2034-10-05",
+     "interest": {
+      "amount": "804.72",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "395.29",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "6310.74",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 96,
+     "number": 96,
+     "terms_version": 1,
+     "due_date": "2034-11-05",
+     "interest": {
+      "amount": "757.29",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "442.72",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "5868.02",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 97,
+     "number": 97,
+     "terms_version": 1,
+     "due_date": "2034-12-05",
+     "interest": {
+      "amount": "704.16",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "495.85",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "5372.17",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 98,
+     "number": 98,
+     "terms_version": 1,
+     "due_date": "2035-01-05",
+     "interest": {
+      "amount": "644.66",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "555.35",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "4816.82",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 99,
+     "number": 99,
+     "terms_version": 1,
+     "due_date": "2035-02-05",
+     "interest": {
+      "amount": "578.02",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "621.99",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "1200.01",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "4194.83",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    },
+    {
+     "kind": "installment",
+     "seq": 100,
+     "number": 100,
+     "terms_version": 1,
+     "due_date": "2035-03-05",
+     "interest": {
+      "amount": "503.38",
+      "currency": "BRL"
+     },
+     "principal": {
+      "amount": "4194.83",
+      "currency": "BRL"
+     },
+     "fees": null,
+     "payment": {
+      "amount": "4698.21",
+      "currency": "BRL"
+     },
+     "closing_principal": {
+      "amount": "0.00",
+      "currency": "BRL"
+     },
+     "status": "projected",
+     "paid_amount": null,
+     "transactions": [],
+     "to_confirm": false
+    }
+   ],
+   "totals": {
+    "payment": {
+     "amount": "123499.20",
+     "currency": "BRL"
+    },
+    "interest": {
+     "amount": "113499.20",
+     "currency": "BRL"
+    },
+    "principal": {
+     "amount": "10000.00",
+     "currency": "BRL"
+    },
+    "fees": null
+   }
+  },
+  "remaining": {
+   "count": 99,
+   "remaining_total": {
+    "amount": "122299.19",
+    "currency": "BRL"
+   },
+   "remaining_total_display": {
+    "count": 99,
+    "installment": {
+     "amount": "1200.01",
+     "currency": "BRL"
+    }
+   },
+   "future_interest": {
+    "amount": "112299.20",
+    "currency": "BRL"
+   },
+   "principal_outstanding": {
+    "amount": "10000.00",
+    "currency": "BRL"
+   }
+  },
+  "payment_check": null,
+  "implied_rate_offer": null,
+  "first_period_days": null,
+  "installments_paid_before": 0
+ },
+ "preview_unsupported": {
+  "calculation": {
+   "status": "insufficient_data",
+   "reasons": [
+    {
+     "code": "CAPABILITY_BELOW_CERTIFICATION_FLOOR",
+     "params": {
+      "certification": "supported",
+      "floor": "certified",
+      "rule_id": "core.debt.rule.equal_payment_fixed_monthly",
+      "version": 1
+     }
+    },
+    {
+     "code": "DECLARED_DATA_MISSING",
+     "params": {
+      "field": "repayment.payment_amount"
+     }
+    }
+   ],
+   "warnings": [],
+   "assumptions": [],
+   "bundle": {
+    "rule_id": "core.debt.rule.declared@1",
+    "bundle_hash": "sha256:a4cd4058e91d01a4332938ab29a245b88221ce6f3858b1ecaacf21f00e3a08f8"
+   },
+   "error_code": null
+  },
+  "mode": null,
+  "schedule": null,
+  "remaining": {
+   "count": 48,
+   "remaining_total": null,
+   "remaining_total_display": null,
+   "future_interest": null,
+   "principal_outstanding": null
+  },
+  "payment_check": null,
+  "implied_rate_offer": null,
+  "first_period_days": null,
+  "installments_paid_before": 0
+ }
+}
