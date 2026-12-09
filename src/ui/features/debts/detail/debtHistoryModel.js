@@ -36,7 +36,7 @@ export function eventText(event, debt) {
       return { title: `Valor para quitar informado: ${value}`, detail: join(est, SOURCE[p.source], by(event.recorded_by)) };
     }
     case "PREPAYMENT_APPLIED": {
-      const pending = p.application_confirmed === false || p.pending === true;
+      const pending = p.application == null;
       return { title: `Pagamento extra de ${fmtMoney(amount, cur)}`, detail: join(applicationText(p.application, pending), event.movement?.account?.name ? `saiu da ${event.movement.account.name}` : null, by(event.recorded_by)), movementId: event.movement?.id ?? null };
     }
     case "SETTLED": {
@@ -95,6 +95,20 @@ export function historyItems(events, schedule, debt) {
     }
   }
   return out.sort((a, b) => (a.date === b.date ? b.order - a.order : a.date < b.date ? 1 : -1));
+}
+
+/**
+ * D14: o convite “Confira no app do banco quanto ficou devendo e anote aqui” vale enquanto o último pagamento extra (não estornado)
+ * for mais novo que o último saldo informado (`BALANCE_OBSERVED` não estornado; data do saldo ≥ data do extra encerra o convite).
+ * Só dos eventos (E7) já carregados; sem eventos, sem convite.
+ */
+export function inviteBalance(events) {
+  const live = (events ?? []).filter((e) => !e.reversed);
+  const last = (type) => live.filter((e) => e.type === type).map((e) => e.effective_date).sort().at(-1) ?? null;
+  const extra = last("PREPAYMENT_APPLIED");
+  if (!extra) return false;
+  const balance = last("BALANCE_OBSERVED");
+  return !balance || balance < extra;
 }
 
 export const reversedLabel = (date) => (date ? `desfeita em ${fmtDate(date)}` : "desfeita");

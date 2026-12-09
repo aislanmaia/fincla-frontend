@@ -14,7 +14,7 @@ import {
   collapseRows, completenessItems, contractSentence, detailMode, groupRowText, impliedOfferText, lastInstallmentWarning,
   paidAndRemaining, pendingInstallments, rowCells, settlementNote, summaryRowText, termsFields, zeroesOn,
 } from "./debtDetailModel.js";
-import { historyItems, reversedLabel } from "./debtHistoryModel.js";
+import { historyItems, inviteBalance, reversedLabel } from "./debtHistoryModel.js";
 
 const amber = { background: T.amberLight, color: T.amberInk, borderRadius: RADIUS.panel, padding: `${SPACE[12]}px ${SPACE[16]}px` };
 const linkBtn = { ...TYPE.link, color: T.blue, background: "none", border: 0, padding: 0, cursor: "pointer", textAlign: "left" };
@@ -34,11 +34,10 @@ const num = (m) => Number(m?.amount ?? 0);
 // ---------------------------------------------------------------- Resumo
 
 /** Faixa de “a confirmar” (D15/D16) e convite pós-extra (D14), no topo do Resumo. */
-export function PendingStrips({ debt, onAction, onOpenParcelas, pending = false, isMobile }) {
+export function PendingStrips({ debt, events = null, onAction, onOpenParcelas, pending = false, isMobile }) {
   const apps = debt.pending_confirmations?.prepayment_applications ?? [];
   const re = pendingInstallments(debt);
-  const lastExtra = debt.position?.last_extra_on ?? null;
-  const invite = (debt.events_hint?.invite_balance ?? false) || (lastExtra && (!debt.position?.last_observed || debt.position.last_observed.date < lastExtra));
+  const invite = events?.status === "ready" && inviteBalance(events.items);
   return (
     <>
       {apps.map((a) => (
@@ -62,7 +61,7 @@ export function PendingStrips({ debt, onAction, onOpenParcelas, pending = false,
   );
 }
 
-export function SummaryTab({ debt, schedule, today, isMobile, onAction, onOpenParcelas, pending, onAcceptRate }) {
+export function SummaryTab({ debt, schedule, events = null, today, isMobile, onAction, onOpenParcelas, pending, onAcceptRate }) {
   const mode = detailMode(debt);
   const cur = debt.currency;
   const sched = schedule;
@@ -74,7 +73,7 @@ export function SummaryTab({ debt, schedule, today, isMobile, onAction, onOpenPa
   const offerText = impliedOfferText(debt.implied_rate_offer);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE[16] }}>
-      <PendingStrips debt={debt} onAction={onAction} onOpenParcelas={onOpenParcelas} pending={pending} isMobile={isMobile} />
+      <PendingStrips debt={debt} events={events} onAction={onAction} onOpenParcelas={onOpenParcelas} pending={pending} isMobile={isMobile} />
       {mode === "declared" && debt.terms_completeness ? <DeclaredCard debt={debt} isMobile={isMobile} onAction={onAction} /> : null}
       {offerText ? (
         <div data-spec="D68" style={{ background: T.blueLight, borderRadius: RADIUS.panel, padding: `${SPACE[12]}px ${SPACE[16]}px`, display: "flex", flexDirection: "column", gap: SPACE[6], alignItems: "flex-start" }}>

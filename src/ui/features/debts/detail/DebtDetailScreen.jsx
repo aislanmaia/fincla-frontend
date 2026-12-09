@@ -99,7 +99,7 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
   const [tabUrl, setTab] = useUrlChoice("tab", ["schedule", "simulate", "terms"]);
   const tab = tabUrl ?? "summary";
   const scheduleRes = useDebtSchedule({ organizationId, debtId, enabled: Boolean(debtRes.data) });
-  const events = useDebtEvents({ organizationId, debtId, enabled: tab === "terms" });
+  const events = useDebtEvents({ organizationId, debtId, enabled: tab === "terms" || tab === "summary" });
   const [action, setAction] = useState(null);
   const [simInitial, setSimInitial] = useState(null);
   const debt = debtRes.data;
@@ -142,7 +142,7 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
   const tagTone = debt.status === "active" ? { color: T.greenDeep, background: T.greenLight } : { color: T.inkMid, background: T.grayLight };
   const author = authorshipLine(debt);
   const body = {
-    summary: <SummaryTab debt={debt} schedule={scheduleRes.status === "error" ? null : schedule} today={today} isMobile={isMobile} onAction={open} onOpenParcelas={() => setTab("schedule")} pending={false} onAcceptRate={() => open("acceptRate")} />,
+    summary: <SummaryTab debt={debt} events={events} schedule={scheduleRes.status === "error" ? null : schedule} today={today} isMobile={isMobile} onAction={open} onOpenParcelas={() => setTab("schedule")} pending={false} onAcceptRate={() => open("acceptRate")} />,
     schedule: <ParcelasTab debt={debt} schedule={schedule} today={today} isMobile={isMobile} mode={mode} error={scheduleRes.status === "error"} onRetry={scheduleRes.retry} onAction={open} onOpenTransaction={(id) => go("/transactions", { id })} />,
     simulate: <DebtSimulateTab debt={debt} schedule={schedule} organizationId={organizationId} today={today} isMobile={isMobile} onAction={open} initial={simInitial} />,
     terms: <TermsTab debt={debt} schedule={schedule} events={events} today={today} isMobile={isMobile} onAction={open} onRetryEvents={events.retry} onOpenTransaction={(id) => go("/transactions", { id })} />,

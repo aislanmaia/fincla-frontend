@@ -200,6 +200,47 @@ describe("estados e organização (R-G2, R-G15)", () => {
   });
 });
 
+describe("D14 convite pós-extra: só derivado dos eventos (E7) carregados", () => {
+  const ev = (type, date, over = {}) => ({ ...clone(family.events.items[0]), id: `${type}-${date}`, type, effective_date: date, reversed: false, reversed_by_event_id: null, payload: {}, ...over });
+  const show = async (items, debtOver = {}) => {
+    api.getDebt.mockResolvedValue({ ...clone(family.detail_calculated), ...debtOver });
+    api.listDebtEvents.mockResolvedValue({ ...clone(family.events), items });
+    renderScreen();
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    await waitFor(() => expect(api.listDebtEvents).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 30));
+  };
+  it("extra depois do último saldo informado: o convite aparece", async () => {
+    await show([ev("PREPAYMENT_APPLIED", "2026-12-04", { payload: { application: "reduce_term" } }), ev("BALANCE_OBSERVED", "2026-12-01")]);
+    expect(spec("D14")).toBeTruthy();
+  });
+  it("saldo com data ≥ a do extra, ou extra estornado, ou sem extra: sem convite", async () => {
+    await show([ev("PREPAYMENT_APPLIED", "2026-12-04"), ev("BALANCE_OBSERVED", "2026-12-04")]);
+    expect(spec("D14")).toBeNull();
+    cleanup();
+    await show([ev("PREPAYMENT_APPLIED", "2026-12-04", { reversed: true })]);
+    expect(spec("D14")).toBeNull();
+    cleanup();
+    await show([ev("OPENED", "2026-01-01")]);
+    expect(spec("D14")).toBeNull();
+  });
+  it("campos que o contrato não tem (events_hint, position.last_extra_on) não fazem o convite aparecer", async () => {
+    await show([ev("OPENED", "2026-01-01")], { events_hint: { invite_balance: true }, position: { ...clone(family.detail_calculated).position, last_extra_on: "2026-12-04", last_observed: null } });
+    expect(spec("D14")).toBeNull();
+  });
+  it("“Pagamento extra · a confirmar” só quando application é null", async () => {
+    api.getDebt.mockResolvedValue(clone(family.detail_calculated));
+    api.listDebtEvents.mockResolvedValue({ ...clone(family.events), items: [ev("PREPAYMENT_APPLIED", "2026-12-04", { amount: { amount: "1000.00", currency: "BRL" }, payload: { application: "reduce_payment" } }), ev("PREPAYMENT_APPLIED", "2026-12-03", { amount: { amount: "500.00", currency: "BRL" }, payload: { application: null } })] });
+    renderScreen();
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    fireEvent.click(screen.getByRole("tab", { name: "Termos e histórico" }));
+    await waitFor(() => expect(spec("D53")).toBeTruthy());
+    const text = spec("D53").textContent;
+    expect(text).toContain("parcela menor");
+    expect(text.match(/a confirmar/g)).toHaveLength(1);
+  });
+});
+
 describe("Parcelas: linha parcial (A61)", () => {
   it("parcial mostra “Marcar como paga” (completa o resto) sem abrir a transação ao clicar; no celular também", async () => {
     const sch = clone(family.schedule);
