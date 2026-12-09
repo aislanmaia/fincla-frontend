@@ -124,10 +124,13 @@ export const finclaRootSearchSchema = z.object({
   invite_token: optionalTrimmedString(),
   invitation_token: optionalTrimmedString(),
   reset_token: optionalTrimmedString(),
-  action: optionalTrimmedString(64),
+  /** Auth por e-mail (`accept_invite`, `reset_password`) e atalho de Dívidas (`/debts/{id}?action=record-balance`). */
+  action: fcStrictEnum(["accept_invite", "reset_password", "record-balance"]),
   token: optionalTrimmedString(),
   /** Id do pedido de consentimento do conector (`/oauth/consent?req=`). */
   req: optionalTrimmedString(500),
+  /** Id da dívida (`/debts/new/complete?debt=`, "Completar termos"). */
+  debt: optionalUuidParam(),
 
   [FC.MODAL]: fcModalSchema,
   [FC.TX]: optionalTxIdParam(),

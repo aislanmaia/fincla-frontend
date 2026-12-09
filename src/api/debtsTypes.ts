@@ -605,7 +605,7 @@ export interface InstallmentPaymentBody {
 export interface InstallmentPaymentResponse {
   installment: ScheduleRow;
   transaction: { id: number; value: Money; date: string; status: string; link_origin: string; part: string };
-  excess: { movement: DebtMovement; application: PrepaymentApplication | null; outcome: PrepaymentOutcome } | null;
+  excess: { movement: DebtMovement; application: PrepaymentApplication | null; outcome: PrepaymentOutcome | null } | null;
   debt: DebtDetail;
   warnings: Diagnostic[];
   undo: Undo;
@@ -629,7 +629,8 @@ export interface PrepaymentBody {
 
 export interface PrepaymentResponse {
   movement: DebtMovement;
-  outcome: PrepaymentOutcome;
+  /** `null` em dívida declarada (sem motor): a tela não mostra "antes/depois". */
+  outcome: PrepaymentOutcome | null;
   account_created: { id: string; name: string } | null;
   debt: DebtDetail;
   warnings: Diagnostic[];
@@ -747,6 +748,8 @@ export interface ScenarioComparison {
   delta: { months_saved: number; interest_saved: Money; net_saving: Money | null; new_installment: Money };
   base_warnings: Diagnostic[];
   alternative_warnings: Diagnostic[];
+  /** Quanto custa quitar em `settle_on` (E26); `null` quando o corpo não manda `settle_on`. */
+  settlement_amount: Money | null;
 }
 
 export interface PayoffScenarioResponse {
