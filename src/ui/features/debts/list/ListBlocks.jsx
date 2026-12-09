@@ -130,7 +130,7 @@ export function RankTable({ items, onOpen, onNoteValue }) {
   return (
     <>
       <Card data-spec="L31" style={{ padding: 0, borderRadius: RADIUS.card, overflow: "hidden" }}>
-        <div role="table" aria-label="Dívidas da mais cara para a mais barata">
+        <div role="table" aria-label="Dívidas, Mais cara primeiro">
           <div role="row" style={{ display: "grid", gridTemplateColumns: RANK_COLS, gap: SPACE[12], padding: `${SPACE[10]}px ${SPACE[16]}px` }}>
             {["", "Dívida", "Taxa", "Parcelas", "Próximo venc.", "Parcela", "Total a pagar"].map((l, i) => headerCell(l, i))}
           </div>
