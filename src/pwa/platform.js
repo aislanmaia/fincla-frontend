@@ -4,8 +4,10 @@
  */
 
 const IOS_DEVICE = /iPhone|iPad|iPod/;
-/** Navegadores de iOS que NÃO são o Safari (têm o próprio menu) e webviews de apps. */
-const IOS_NOT_SAFARI = /CriOS|FxiOS|EdgiOS|OPiOS|GSA\/|FBAN|FBAV|Instagram|Line\/|MicroMessenger/;
+/** Webviews de apps (não instalam nada). */
+const IOS_IN_APP = /FBAN|FBAV|Instagram|Line\//;
+/** Navegadores de iOS que NÃO são o Safari (têm o próprio menu de compartilhar). */
+const IOS_OTHER_BROWSER = /CriOS|FxiOS|EdgiOS|OPiOS|GSA\//;
 
 /** iPadOS 13+ se apresenta como Mac; a diferença para um Mac de verdade é a tela de toque. */
 export function isIos({ userAgent = "", maxTouchPoints = 0 } = {}) {
@@ -13,8 +15,12 @@ export function isIos({ userAgent = "", maxTouchPoints = 0 } = {}) {
   return /Macintosh/.test(userAgent) && maxTouchPoints > 1;
 }
 
+export function isIosInApp({ userAgent = "" } = {}) {
+  return IOS_IN_APP.test(userAgent);
+}
+
 export function isIosSafari({ userAgent = "", maxTouchPoints = 0 } = {}) {
-  return isIos({ userAgent, maxTouchPoints }) && !IOS_NOT_SAFARI.test(userAgent);
+  return isIos({ userAgent, maxTouchPoints }) && !IOS_IN_APP.test(userAgent) && !IOS_OTHER_BROWSER.test(userAgent);
 }
 
 /** `displayModeStandalone`: resultado de `matchMedia('(display-mode: standalone)').matches`; `navStandalone`: `navigator.standalone` (iOS). */
@@ -27,11 +33,15 @@ export function isStandalone({ displayModeStandalone = false, navStandalone = fa
  * - `"standalone"`: já roda instalado — sem convite.
  * - `"prompt"`: o navegador entregou `beforeinstallprompt` — botão "Instalar".
  * - `"ios"`: Safari do iPhone/iPad — passo a passo manual.
- * - `"none"`: nada a oferecer (ex.: Firefox no Android, Chrome do iOS, desktop sem prompt).
+ * - `"ios-browser"`: Chrome/Firefox/Edge do iOS — mesmo passo a passo, "no menu do navegador".
+ * - `"none"`: nada a oferecer (ex.: Firefox no Android, webviews de apps, desktop sem prompt).
  */
 export function getInstallSupport({ userAgent = "", maxTouchPoints = 0, displayModeStandalone = false, navStandalone = false, hasPrompt = false } = {}) {
   if (isStandalone({ displayModeStandalone, navStandalone })) return "standalone";
-  if (isIos({ userAgent, maxTouchPoints })) return isIosSafari({ userAgent, maxTouchPoints }) ? "ios" : "none";
+  if (isIos({ userAgent, maxTouchPoints })) {
+    if (isIosInApp({ userAgent })) return "none";
+    return isIosSafari({ userAgent, maxTouchPoints }) ? "ios" : "ios-browser";
+  }
   return hasPrompt ? "prompt" : "none";
 }
 

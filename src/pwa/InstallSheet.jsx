@@ -6,7 +6,7 @@ import { G, TYPE } from "../ui/typography";
 import { hasInstallPrompt, promptInstall, subscribeInstallPrompt } from "./installPrompt.js";
 import { getInstallSupport, readInstallEnvironment } from "./platform.js";
 
-/** `"prompt"` | `"ios"` | `"none"` | `"standalone"` — reage ao `beforeinstallprompt` e ao `appinstalled`. */
+/** `"prompt"` | `"ios"` | `"ios-browser"` | `"none"` | `"standalone"` — reage ao `beforeinstallprompt` e ao `appinstalled`. */
 export function useInstallSupport() {
   const hasPrompt = useSyncExternalStore(subscribeInstallPrompt, hasInstallPrompt, () => false);
   return getInstallSupport({ ...readInstallEnvironment(), hasPrompt });
@@ -24,7 +24,7 @@ function ShareIcon() {
 
 const TEXT = { ...G, fontSize: 16, lineHeight: 1.5, color: T.ink };
 
-function Steps() {
+function Steps({ browser }) {
   const step = (n, content) => (
     <li style={{ display: "flex", gap: SPACE[12], alignItems: "flex-start", padding: `${SPACE[8]}px 0` }}>
       <span aria-hidden="true" style={{ ...G, flex: "none", width: 28, height: 28, borderRadius: RADIUS.pill, background: T.grayLight, color: T.ink, fontSize: 14, fontWeight: 700, display: "flex", alignItems: "center", justifyContent: "center" }}>{n}</span>
@@ -34,7 +34,7 @@ function Steps() {
   return (
     <>
       <ol style={{ listStyle: "none", margin: `${SPACE[8]}px 0 0`, padding: 0 }}>
-        {step(1, <>Toque em Compartilhar <ShareIcon /> na barra do Safari</>)}
+        {step(1, <>Toque em Compartilhar <ShareIcon /> {browser ? "no menu do navegador" : "na barra do Safari"}</>)}
         {step(2, "Escolha “Adicionar à Tela de Início”")}
         {step(3, "Toque em “Adicionar”")}
       </ol>
@@ -45,12 +45,12 @@ function Steps() {
   );
 }
 
-/** Folha "Instalar o Fincla". `support`: `"prompt"` (Android/Chromium) ou `"ios"`. */
+/** Folha "Instalar o Fincla". `support`: `"prompt"` (Android/Chromium), `"ios"` ou `"ios-browser"`. */
 export function InstallSheet({ support, onClose }) {
   return (
     <BottomSheet native title="Instalar o Fincla" testIdPrefix="install-sheet" trapFocus onClose={onClose}>
-      {support === "ios" ? (
-        <Steps />
+      {support === "ios" || support === "ios-browser" ? (
+        <Steps browser={support === "ios-browser"} />
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: SPACE[16], marginTop: SPACE[8] }}>
           <p style={{ ...TEXT, margin: 0 }}>Abre direto da tela inicial, em tela cheia, sem a barra do navegador.</p>

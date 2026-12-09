@@ -49,7 +49,7 @@ function MoreSheet({ page, user, hasPersonalArea, onNav, onClose }) {
   const items = isClientView ? MORE_ITEMS.filter((i) => i.id !== "profile") : MORE_ITEMS;
   const go = (id) => { onClose(); onNav(id); };
   const installSupport = useInstallSupport();
-  const canInstall = !isClientView && (installSupport === "prompt" || installSupport === "ios");
+  const canInstall = !isClientView && (installSupport === "prompt" || installSupport === "ios" || installSupport === "ios-browser");
   const [installOpen, setInstallOpen] = useState(false);
   // A folha de instalar substitui a do Mais (uma só camada com foco preso); fechar volta ao app.
   if (installOpen && canInstall) return <InstallSheet support={installSupport} onClose={onClose} />;

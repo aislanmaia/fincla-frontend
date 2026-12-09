@@ -22,11 +22,10 @@ export default defineConfig({
       selfDestroying: false,
       devOptions: { enabled: false },
       injectManifest: {
-        globPatterns: ["assets/**/*.{js,css,woff,woff2}", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "icon-180.png", "offline.html"],
+        // Só o essencial offline entra no precache (poucos KB). Os assets com hash vão por cache em runtime
+        // (CacheFirst, ver src/pwa/sw.js) — nada de baixar vários MiB na primeira visita em dados móveis.
+        globPatterns: ["icon-192.png", "icon-512.png", "icon-maskable-512.png", "offline.html"],
         globIgnores: ["**/index.html"],
-        // finclaRouter-*.js (o app inteiro) passa de 4 MiB: o teto de 2 MiB do Workbox derrubaria o build.
-        // 5 MiB deixa folga curta de propósito — se o chunk crescer além disso o build avisa em vez de calar.
-        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
       },
       manifest: {
         name: "Fincla",

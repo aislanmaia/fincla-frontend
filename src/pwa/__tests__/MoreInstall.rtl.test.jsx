@@ -11,6 +11,8 @@ vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 vi.mock("../../ui/features/clientView/clientViewContext.js", async (orig) => ({ ...(await orig()), useClientView: () => clientView }));
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
+const IPHONE_CHROME = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) CriOS/124.0.6367.88 Mobile/15E148 Safari/604.1";
+const IPHONE_INSTAGRAM = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 Instagram 330.0.0";
 const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
 
 function env({ ua, touch = 5, standalone = false, navStandalone }) {
@@ -71,6 +73,21 @@ describe("Mais: Instalar o Fincla", () => {
     expect(sheet).toHaveTextContent("entre na sua conta uma vez");
     expect(screen.queryByRole("button", { name: "Instalar" })).toBeNull();
     expect(smallTouchTargets(sheet)).toEqual([]);
+  });
+
+  it("iOS Chrome: steps say 'no menu do navegador'", () => {
+    env({ ua: IPHONE_CHROME });
+    openMore();
+    fireEvent.click(screen.getByText("Instalar o Fincla"));
+    const sheet = screen.getByRole("dialog", { name: "Instalar o Fincla" });
+    expect(sheet).toHaveTextContent("Toque em Compartilhar no menu do navegador");
+    expect(sheet).not.toHaveTextContent("barra do Safari");
+  });
+
+  it("iOS in-app webview: row hidden", () => {
+    env({ ua: IPHONE_INSTAGRAM });
+    openMore();
+    expect(screen.queryByText("Instalar o Fincla")).toBeNull();
   });
 
   it("Android with captured prompt: shows the row, Instalar calls prompt(), and preventDefault was applied", async () => {

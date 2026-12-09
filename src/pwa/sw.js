@@ -1,12 +1,15 @@
 /// <reference lib="webworker" />
 import { clientsClaim } from "workbox-core";
 import { cleanupOutdatedCaches, matchPrecache, precacheAndRoute } from "workbox-precaching";
+import { ExpirationPlugin } from "workbox-expiration";
 import { registerRoute } from "workbox-routing";
-import { NetworkOnly } from "workbox-strategies";
+import { CacheFirst, NetworkOnly } from "workbox-strategies";
 
 /*
  * Service worker do Fincla. Regras:
- * - Só assets com hash do build (+ ícones e offline.html) entram no precache. O index.html NUNCA.
+ * - Precache: só offline.html e ícones. O index.html NUNCA.
+ * - Assets com hash (/assets/*.js|css|woff|woff2, mesma origem): CacheFirst em runtime, cache próprio com expiração.
+ *   Nome com hash no arquivo = conteúdo imutável, então é seguro.
  * - Navegação: sempre a rede. Se falhar, a página offline.html. Nada de index.html em cache,
  *   para ninguém ficar preso numa versão velha enquanto está online.
  * - Nada de API: nenhuma outra rota é interceptada (api.fincla.com e /v1/ passam direto).
@@ -15,6 +18,14 @@ import { NetworkOnly } from "workbox-strategies";
  */
 precacheAndRoute(self.__WB_MANIFEST);
 cleanupOutdatedCaches();
+
+registerRoute(
+  ({ url, request }) => request.mode !== "navigate" && url.origin === self.location.origin && /^\/assets\/.+\.(?:js|css|woff2?)$/.test(url.pathname),
+  new CacheFirst({
+    cacheName: "fincla-assets-v1",
+    plugins: [new ExpirationPlugin({ maxEntries: 80, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true })],
+  }),
+);
 
 const networkOnly = new NetworkOnly();
 registerRoute(
