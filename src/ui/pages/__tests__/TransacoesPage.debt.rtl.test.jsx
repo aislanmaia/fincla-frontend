@@ -50,6 +50,9 @@ vi.mock("../../../api/organizations", () => ({ getOrganization: vi.fn(() => Prom
 const listDebtMovementsMock = vi.fn();
 vi.mock("../../../api/debtMovements", () => ({ listDebtMovements: (...a) => listDebtMovementsMock(...a) }));
 
+const notifyDebtChangedMock = vi.fn();
+vi.mock("../../features/debts/model/hooks/debtInvalidation.js", () => ({ notifyDebtChanged: (...a) => notifyDebtChangedMock(...a) }));
+
 import { TransacoesPage } from "../TransacoesPage.jsx";
 import fixture from "../../../api/__fixtures__/transactions_debt.example.json";
 import { unwrapMoney } from "../../../api/money";
@@ -95,6 +98,8 @@ beforeEach(() => {
   localStorage.clear();
   listDebtMovementsMock.mockReset();
   navigateMock.mockReset();
+  notifyDebtChangedMock.mockReset();
+  removeTransactionMock.mockClear();
   summaryMock = summaryOf(fixture.transactions_summary_with_debt_movements);
   transactionsList = decList;
   transactionsDataMock.mockImplementation(defaultTransactionsData);
@@ -247,6 +252,17 @@ describe("parcela de dívida", () => {
       "Esta é a parcela 34/240 de Financiamento do apartamento. Excluir tira o pagamento da dívida: ela volta a ficar a pagar. Dá para desfazer.");
     await userEvent.click(within(dialog).getByRole("button", { name: /Excluir/ }));
     await waitFor(() => expect(removeTransactionMock).toHaveBeenCalledWith("t1"));
+    // a dívida é avisada para refazer a leitura (a parcela volta a “a confirmar”)
+    await waitFor(() => expect(notifyDebtChangedMock).toHaveBeenCalledWith("org-test", "debt-apt"));
+  });
+
+  it("excluir uma transação comum não avisa nenhuma dívida", async () => {
+    const { container } = renderPage();
+    await waitFor(() => expect(rows(container).length).toBe(8));
+    await userEvent.click(screen.getByLabelText("Excluir Mercado"));
+    await userEvent.click(within(await screen.findByRole("alertdialog")).getByRole("button", { name: /Excluir/ }));
+    await waitFor(() => expect(removeTransactionMock).toHaveBeenCalledWith("t2"));
+    expect(notifyDebtChangedMock).not.toHaveBeenCalled();
   });
 
   it("excluir uma transação comum continua com a confirmação de sempre", async () => {

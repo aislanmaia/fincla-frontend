@@ -106,6 +106,7 @@ import { debtMovementsToRows, mergeDebtMovementRows } from "../features/transact
 import { DebtInstallmentDeleteConfirm, DebtMovementDetail } from "../features/transactions/DebtMovementDetail.jsx";
 import { TransactionsSummaryCardMobile, useCardCollapsed } from "../features/transactions/TransactionsSummaryCardMobile.jsx";
 import { listDebtMovements } from "../../api/debtMovements";
+import { notifyDebtChanged } from "../features/debts/model/hooks/debtInvalidation.js";
 import { BottomSheet } from "../components/BottomSheet.jsx";
 import { listTransfers } from "../../api/transfers";
 import { buildTransactionsSummaryQuery, isUuidString, transactionsDateRangeFor } from "../data/transactionsAdapter.js";
@@ -3414,6 +3415,8 @@ function TransacoesPageBody({
       if (pedido.kind === "delete") {
         setExcluindoId(pedido.tx.id);
         if (shouldUseRealData) await transactionsData.removeTransaction(pedido.tx.id);
+        /* Parcela de dívida: a dívida mostra a parcela “a confirmar”; quem a exibe refaz a leitura. */
+        if (shouldUseRealData && isDebtInstallment(pedido.tx)) notifyDebtChanged(organizationId, pedido.tx.debtLink.debt_id);
         else setMockTxList((cur) => cur.filter((t) => t.id !== pedido.tx.id));
         setConfirmInline(null);
         setSelected((cur) => (cur && cur.id === pedido.tx.id ? null : cur));
@@ -4724,6 +4727,7 @@ function TransacoesPageBody({
             setExcluindoId(tx.id);
             try {
               if (shouldUseRealData) await transactionsData.removeTransaction(tx.id);
+              if (shouldUseRealData && isDebtInstallment(tx)) notifyDebtChanged(organizationId, tx.debtLink.debt_id);
               else setMockTxList((prev) => prev.filter((item) => item.id !== tx.id));
             } catch (_) {
               setDeletingBusy(false);
