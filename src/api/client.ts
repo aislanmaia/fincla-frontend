@@ -12,6 +12,13 @@ import {
 import { ACCESS_DENIED_EVENT } from './accessEvents';
 import { API_CONFIG } from './config';
 
+declare module 'axios' {
+  interface AxiosRequestConfig {
+    /** Um 401 neste pedido não significa "sessão expirada" (ex.: DELETE do push no logout). */
+    skipAuthExpired?: boolean;
+  }
+}
+
 const apiClient = axios.create({
   baseURL: API_CONFIG.BASE_URL,
   timeout: API_CONFIG.REQUEST_CONFIG.TIMEOUT,
@@ -32,7 +39,8 @@ const WRITE_METHODS = new Set(['post', 'put', 'patch', 'delete']);
 // Interceptor para adicionar token automaticamente + ajustar timeout em writes.
 apiClient.interceptors.request.use((config) => {
   const token = localStorage.getItem('auth_token');
-  if (token) {
+  // Um Authorization já presente (ex.: o DELETE do push no logout, com o token de quem saiu) não é sobrescrito.
+  if (token && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${token}`;
   }
   const method = (config.method || 'get').toLowerCase();
@@ -95,6 +103,9 @@ function isSafeToRetry(error: AxiosError): boolean {
 apiClient.interceptors.response.use(
   (response) => response,
   async (error: AxiosError) => {
+    if (error.response?.status === 401 && error.config?.skipAuthExpired) {
+      return Promise.reject(error);
+    }
     if (error.response?.status === 401) {
       localStorage.removeItem('auth_token');
       window.dispatchEvent(new CustomEvent('fincla:auth-expired'));

@@ -35,6 +35,8 @@ import { G } from "../typography";
 import { BillingPanel } from "../features/subscription/BillingPanel.jsx";
 import { accessCheckoutPath, canSubscribeDuringCourtesy } from "../features/subscription/accessState.js";
 import { ConsultantSubscriptionPanel } from "../features/consultant/ConsultantSubscriptionPanel.jsx";
+import { SectionCard, SectionHeader } from "../features/settings/SectionCard.jsx";
+import { PushNotificationsSettings } from "../features/settings/PushNotificationsSettings.jsx";
 import { ProfileTabs, profilePanelDomId, profileTabDomId } from "../features/settings/ProfileTabs.jsx";
 import { PageTitle } from "../components/primitives";
 import { CardEmptyWithCta } from "../features/shellExtras.jsx";
@@ -58,28 +60,6 @@ function formatOrgTipoLabelForSettings(t) {
     return "Pessoal";
   }
   return String(t);
-}
-
-function SectionCard({ children, style = {} }) {
-  return (
-    <div style={{ background:T.surface, border:`1px solid ${T.border}`, borderRadius:16, overflow:"hidden", width:"100%", ...style }}>
-      {children}
-    </div>
-  );
-}
-
-function SectionHeader({ icon, title, sub }) {
-  return (
-    <div style={{ padding:"20px 24px 14px", borderBottom:`1px solid ${T.border}`, display:"flex", alignItems:"center", gap:12 }}>
-      <div style={{ width:36, height:36, borderRadius:10, background:T.blueLight, display:"flex", alignItems:"center", justifyContent:"center", flexShrink:0 }}>
-        {icon}
-      </div>
-      <div>
-        <h2 style={{ ...G, fontSize:16, fontWeight:800, color:T.ink, margin:0 }}>{title}</h2>
-        {sub && <div style={{ ...G, fontSize:12, color:T.inkMid, marginTop:2 }}>{sub}</div>}
-      </div>
-    </div>
-  );
 }
 
 function FieldRow({ label, value, action }) {
@@ -374,6 +354,8 @@ export function ConfiguracoesPage({
             <div style={{ ...G, fontSize:14, color:T.ink }}>Português (Brasil)</div>
           </div>
         </SectionCard>
+
+        <PushNotificationsSettings />
       </div>
     );
   };
