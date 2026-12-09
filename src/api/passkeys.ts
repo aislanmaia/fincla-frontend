@@ -1,5 +1,6 @@
 // api/passkeys.ts — entrar com Face ID / digital (WebAuthn). Contrato: /auth/passkeys/*.
 import apiClient from './client';
+import { isTransientLoginFailure, withTransientRetries } from './loginResilience';
 import type { LoginResponse } from './types';
 
 export interface Passkey {
@@ -39,10 +40,12 @@ export const deletePasskey = async (id: string): Promise<void> => {
 };
 
 // Os dois pedidos de login são públicos: um 401 aqui é "não deu para entrar", nunca "sessão expirada".
-export const getLoginOptions = async (): Promise<PasskeyCeremony> => {
-  const response = await apiClient.post<PasskeyCeremony>('/auth/passkeys/login/options', {}, { skipAuthExpired: true });
-  return response.data;
-};
+// Como o login por senha, repete só falhas transientes (a conexão fria do servidor logo ao abrir a tela).
+export const getLoginOptions = async (): Promise<PasskeyCeremony> =>
+  withTransientRetries(async () => {
+    const response = await apiClient.post<PasskeyCeremony>('/auth/passkeys/login/options', {}, { skipAuthExpired: true });
+    return response.data;
+  }, isTransientLoginFailure);
 
 /** Mesmo corpo do `POST /auth/login`: guarda o token como o login por senha. */
 export const verifyLogin = async (payload: { challenge_id: string; credential: unknown }): Promise<LoginResponse> => {
