@@ -1,0 +1,59 @@
+import { describe, expect, it } from "vitest";
+import {
+  SORT_FAMILY, SORT_RATE, activeCountText, aggregateText, closedLinkText, groupItems, isEmptyList, readSortPreference, recurrenceNotice, writeSortPreference,
+} from "../listModel.js";
+import fixtures from "../../create/__tests__/fixtures/debtFamily.d2b.json";
+
+const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
+
+describe("ordenação (R-L5)", () => {
+  it("dentro do grupo segue a ordem de debt_ids do BE, sem reordenar no cliente", () => {
+    const items = [{ id: "a" }, { id: "b" }, { id: "c" }];
+    expect(groupItems({ debt_ids: ["c", "a", "b"] }, items).map((i) => i.id)).toEqual(["c", "a", "b"]);
+    expect(groupItems({ debt_ids: ["b", "c", "a"] }, items).map((i) => i.id)).toEqual(["b", "c", "a"]);
+  });
+  it("a preferência volta no padrão (tipo) quando o valor é estranho ou não há armazenamento", () => {
+    const s = store();
+    expect(readSortPreference(s)).toBe(SORT_FAMILY);
+    writeSortPreference(SORT_RATE, s);
+    expect(readSortPreference(s)).toBe(SORT_RATE);
+    s.setItem("fincla.debts.listSort", "lixo");
+    expect(readSortPreference(s)).toBe(SORT_FAMILY);
+    expect(readSortPreference(null)).toBe(SORT_FAMILY);
+  });
+});
+
+describe("ausência nunca vira zero (R-G1)", () => {
+  it("total nulo é “—”", () => {
+    expect(aggregateText({ total: null, by_currency: [] })).toBe("—");
+    expect(aggregateText(null)).toBe("—");
+  });
+});
+
+describe("contagens e Vazio (R-L, R-V)", () => {
+  it("contagem da lista", () => {
+    expect(activeCountText(3, true)).toBe("3 dívidas ativas · cartões à parte, só leitura");
+    expect(activeCountText(1, false)).toBe("1 dívida ativa");
+  });
+  it("Vazio só com totals nulo; lista ainda não carregada não é Vazio (R-V4)", () => {
+    expect(isEmptyList(fixtures.list_empty)).toBe(true);
+    expect(isEmptyList(fixtures.list)).toBe(false);
+    expect(isEmptyList(null)).toBe(false);
+  });
+  it("aviso de recorrências: 0 sem aviso, 1 e n com o texto derivado (R-V1)", () => {
+    expect(recurrenceNotice([])).toBeNull();
+    const one = recurrenceNotice([{ reasons: ["category"] }]);
+    expect(one.lead).toBe("Encontramos 1 recorrência que parece parcela.");
+    expect(one.ask).toBe("Quer transformá-la em dívida?");
+    expect(one.seeLabel).toBe("Ver a 1");
+    const two = recurrenceNotice(fixtures.adoption_candidates.items.slice(0, 2).map((c) => ({ ...c, reasons: ["category"] })));
+    expect(two.lead).toBe("Encontramos 2 recorrências que parecem parcelas.");
+    expect(two.categoryLine).toBe("As duas estão na categoria Financiamentos e dívidas.");
+    expect(two.seeLabel).toBe("Ver as 2");
+    expect(recurrenceNotice([{ reasons: ["category"] }, { reasons: ["amount"] }]).categoryLine).toBeNull();
+  });
+  it("link das quitadas só com quitadas ou arquivadas (P1)", () => {
+    expect(closedLinkText({ settled: 0, archived: 0 })).toBeNull();
+    expect(closedLinkText({ settled: 1, archived: 1 })).toBe("Dívidas quitadas e arquivadas (2) ›");
+  });
+});

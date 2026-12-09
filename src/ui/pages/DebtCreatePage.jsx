@@ -1,6 +1,7 @@
 import React from "react";
 import { useRouter } from "@tanstack/react-router";
 
+import { DebtsListPage } from "../features/debts/list/DebtsListPage.jsx";
 import { QuickCreateFlow } from "../features/debts/create/QuickCreateFlow.jsx";
 
 /**
@@ -13,8 +14,15 @@ export function DebtCreatePage({ isMobile = false, organizationId, mode, navigat
     if (navigateProp) navigateProp(path);
     else router?.navigate({ to: path });
   }, [navigateProp, router]);
-  if (mode === "quick") {
-    return <QuickCreateFlow organizationId={organizationId} isMobile={isMobile} navigate={navigate} router={router} />;
-  }
-  return <div data-page="debtCreate" data-mode={mode} />;
+  const flow = mode === "quick"
+    ? <QuickCreateFlow organizationId={organizationId} isMobile={isMobile} navigate={navigate} router={router} />
+    : <div data-page="debtCreate" data-mode={mode} />;
+  // Computador: a lista fica atrás da janela. Celular: o cadastro é uma página.
+  if (isMobile) return flow;
+  return (
+    <>
+      <DebtsListPage isMobile={false} organizationId={organizationId} navigate={navigate} />
+      {flow}
+    </>
+  );
 }

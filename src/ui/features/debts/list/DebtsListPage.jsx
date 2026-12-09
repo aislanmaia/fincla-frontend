@@ -1,0 +1,161 @@
+import React, { useCallback, useEffect, useRef, useState } from "react";
+import { useRouter } from "@tanstack/react-router";
+
+import { replayUndo, unarchiveDebt } from "../../../../api/debts";
+import { SegmentedControl } from "../../../components/SegmentedControl.jsx";
+import { SPACE, T, TOUCH_TARGET } from "../../../tokens.js";
+import { TYPE } from "../../../typography.js";
+import { afterWrite } from "../../cards/model/hooks/useUndoNotice.js";
+import { showDebtNotice, clearDebtNotice } from "../create/debtNotice.jsx";
+import { errorMessage } from "../model/debtMessages.js";
+import { localToday } from "../model/debtFormat.js";
+import { useAdoptionCandidates } from "../model/hooks/useAdoptionCandidates.js";
+import { useDebts } from "../model/hooks/useDebts.js";
+import { ClosedDebtsPanel } from "./ClosedDebtsPanel.jsx";
+import { CreateMenuButton, MobileMenuSheet } from "./CreateMenu.jsx";
+import { DebtsEmptyState } from "./DebtsEmptyState.jsx";
+import { CardsBlock, FamilyGroup, ListError, ListSkeleton, OverdueStrip, RankTable } from "./ListBlocks.jsx";
+import { ListSummary } from "./ListSummary.jsx";
+import { MobileCards, MobileGroups, MobileRank } from "./MobileBlocks.jsx";
+import {
+  SORT_FAMILY, SORT_RATE, activeCountText, closedLinkText, isEmptyList, readSortPreference, writeSortPreference,
+} from "./listModel.js";
+
+const COMPACT_BELOW = 960;
+
+/** Largura do conteúdo (não da janela): 768–959 vira a lista de 5 colunas e a faixa de cartões de 2. */
+function useContentWidth(ref) {
+  const [width, setWidth] = useState(() => (typeof window === "undefined" ? 1440 : window.innerWidth));
+  useEffect(() => {
+    const el = ref.current;
+    if (!el) return undefined;
+    if (typeof ResizeObserver === "undefined") {
+      const on = () => setWidth(el.clientWidth || window.innerWidth);
+      on();
+      window.addEventListener("resize", on);
+      return () => window.removeEventListener("resize", on);
+    }
+    const ro = new ResizeObserver(([entry]) => setWidth(entry.contentRect.width));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref]);
+  return width;
+}
+
+const SORT_OPTIONS = [{ value: SORT_FAMILY, label: "Tipo" }, { value: SORT_RATE, label: "Mais cara primeiro" }];
+
+/**
+ * Lista de dívidas (B1) e Vazio (B2). Erro nunca vira Vazio (R-G2); o Vazio só vem com `totals = null` (R-V4).
+ * `navigate(path)` é injetável para testes; sem ele usa o roteador.
+ */
+export function DebtsListPage({ isMobile = false, organizationId, navigate: navigateProp = null, today = localToday() }) {
+  const router = useRouter({ warn: false });
+  const go = useCallback((path) => { if (navigateProp) navigateProp(path); else router?.navigate({ to: path }); }, [navigateProp, router]);
+  const rootRef = useRef(null);
+  const width = useContentWidth(rootRef);
+  const compact = !isMobile && width < COMPACT_BELOW;
+
+  const [sort, setSort] = useState(() => readSortPreference());
+  const changeSort = (value) => { setSort(value); writeSortPreference(value); };
+  const list = useDebts({ organizationId, sort });
+  const data = list.status === "ready" ? list.data : null;
+  const empty = isEmptyList(data);
+
+  const candidates = useAdoptionCandidates({ organizationId, enabled: empty });
+  const [drawer, setDrawer] = useState(false);
+  const [menu, setMenu] = useState(false);
+  const closed = useDebts({ organizationId, status: "closed", enabled: drawer });
+  const closedLink = closedLinkText(data?.closed_counts);
+  const closedCount = (data?.closed_counts?.settled ?? 0) + (data?.closed_counts?.archived ?? 0);
+
+  useEffect(() => () => clearDebtNotice(), []);
+
+  const openDebt = (id) => go(`/debts/${id}`);
+  const openQuick = () => { setMenu(false); go("/debts/new/quick"); };
+  const openComplete = () => { setMenu(false); go("/debts/new/complete"); };
+  const openCards = () => go("/cards");
+
+  const unarchive = async (item) => {
+    try {
+      const out = await unarchiveDebt(organizationId, item.id);
+      afterWrite(organizationId, [list.reload, closed.reload]);
+      showDebtNotice({
+        id: `unarchive:${item.id}`, text: `${item.name} voltou para a lista.`, isMobile, router, arrivePath: "/debts",
+        undo: out?.undo ? { run: async () => { await replayUndo(organizationId, out.undo); afterWrite(organizationId, [list.reload, closed.reload]); } } : null,
+      });
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, message: errorMessage(error).text };
+    }
+  };
+
+  const dismissCandidates = async (ids) => {
+    const out = await candidates.dismiss(ids);
+    if (out.ok) showDebtNotice({ id: `dismiss:${ids.join(",")}`, text: "Aviso escondido.", undo: out.undo, isMobile, router, arrivePath: "/debts" });
+  };
+
+  const title = (
+    <h1 data-spec={empty ? "V1" : "L1"} style={{ ...(isMobile ? TYPE.largeTitle : TYPE.emptyTitle), margin: 0, color: T.ink }}>Dívidas</h1>
+  );
+  const header = (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12] }}>
+      {title}
+      {isMobile ? (
+        <button type="button" aria-label="Mais ações de dívidas" aria-haspopup="menu" onClick={() => setMenu(true)}
+          style={{ ...TYPE.cardTitle, width: TOUCH_TARGET, height: TOUCH_TARGET, border: 0, background: "transparent", color: T.ink, cursor: "pointer" }}>⋯</button>
+      ) : <CreateMenuButton onQuick={openQuick} onComplete={openComplete} />}
+    </div>
+  );
+
+  let body;
+  if (list.status === "error") {
+    body = <ListError onRetry={list.reload} />;
+  } else if (!data) {
+    body = <ListSkeleton />;
+  } else if (empty) {
+    body = (
+      <>
+        <DebtsEmptyState candidates={candidates} isMobile={isMobile} onQuick={openQuick} onComplete={openComplete}
+          onSeeCandidates={openQuick} onDismissCandidates={dismissCandidates} />
+        {isMobile ? <MobileCards cards={data.card_commitments} onOpenCards={openCards} /> : <CardsBlock cards={data.card_commitments} onOpenCards={openCards} onRetry={list.reload} />}
+      </>
+    );
+  } else {
+    const rank = sort === SORT_RATE;
+    const cards = data.card_commitments;
+    const items = data.items ?? [];
+    const groups = data.groups ?? [];
+    body = (
+      <>
+        <ListSummary data={data} state="ready" isMobile={isMobile} compact={compact} today={today} onOpenDebt={openDebt} onRetryCards={list.reload} />
+        <OverdueStrip overdue={data.totals?.overdue} onOpen={openDebt} />
+        {isMobile ? null : (
+          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], marginTop: SPACE[8] }}>
+            <div style={{ display: "flex", alignItems: "center", gap: SPACE[8], ...TYPE.support, color: T.inkLight }} data-spec="L17">
+              <span id="debts-sort-label">Ordenar por</span>
+              <SegmentedControl ariaLabel="Ordenar por" options={SORT_OPTIONS} value={sort} onChange={changeSort} />
+            </div>
+            <span data-spec="L18" style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{activeCountText(data.totals?.active_count ?? items.length, Boolean(cards))}</span>
+          </div>
+        )}
+        {rank
+          ? (isMobile ? <MobileRank items={items} onOpen={openDebt} onNoteValue={openDebt} /> : <RankTable items={items} onOpen={openDebt} onNoteValue={openDebt} />)
+          : (isMobile ? <MobileGroups groups={groups} items={items} onOpen={openDebt} /> : groups.map((g) => <FamilyGroup key={g.family} group={g} items={items} compact={compact} onOpen={openDebt} />))}
+        {isMobile ? <MobileCards cards={cards} onOpenCards={openCards} /> : <CardsBlock cards={cards} onOpenCards={openCards} onRetry={list.reload} rank={rank} />}
+      </>
+    );
+  }
+
+  return (
+    <div ref={rootRef} data-page="debts" className="fincla-scroll" style={{ display: "flex", flexDirection: "column", gap: SPACE[16], height: "100%", overflowY: "auto", boxSizing: "border-box", padding: isMobile ? SPACE[16] : SPACE[24] }}>
+      {header}
+      {body}
+      {closedLink ? (
+        <button type="button" data-spec="L26" onClick={() => setDrawer(true)}
+          style={{ ...TYPE.tab, alignSelf: "flex-start", minHeight: TOUCH_TARGET, border: 0, background: "transparent", color: T.inkLight, cursor: "pointer", textDecoration: "none", padding: 0 }}>{closedLink}</button>
+      ) : null}
+      {drawer ? <ClosedDebtsPanel resource={closed} count={closedCount} isMobile={isMobile} onOpen={(id) => { setDrawer(false); openDebt(id); }} onUnarchive={unarchive} onRetry={closed.reload} onClose={() => setDrawer(false)} /> : null}
+      {menu ? <MobileMenuSheet sort={sort} onSort={(v) => { changeSort(v); setMenu(false); }} onQuick={openQuick} onComplete={openComplete} onClose={() => setMenu(false)} /> : null}
+    </div>
+  );
+}
