@@ -200,6 +200,37 @@ describe("estados e organização (R-G2, R-G15)", () => {
   });
 });
 
+describe("B3.5 histórico: estornos", () => {
+  const open = async (events) => {
+    api.listDebtEvents.mockResolvedValue({ ...clone(family.events), items: events });
+    renderScreen();
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    fireEvent.click(screen.getByRole("tab", { name: "Termos e histórico" }));
+    await waitFor(() => expect(spec("D53")).toBeTruthy());
+    return spec("D53");
+  };
+  const base = () => clone(family.events.items);
+  it("saldo informado estornado: o original fica riscado com a data do estorno e NÃO nasce “Quitação desfeita”", async () => {
+    const items = base();
+    const bal = items.find((e) => e.type === "BALANCE_OBSERVED");
+    bal.reversed = true;
+    bal.reversed_by_event_id = "rev-1";
+    items.push({ ...clone(bal), id: "rev-1", type: "EVENT_REVERSED", reversed: false, reversed_by_event_id: null, effective_date: "2026-12-07", sequence: 9, payload: {}, amount: null });
+    const hist = (await open(items)).textContent;
+    expect(hist).not.toContain("Quitação desfeita");
+    expect(spec("D54").textContent).toContain("desfeita em 07/12/2026");
+    expect(document.querySelectorAll('[data-spec="D54"]')).toHaveLength(1);
+  });
+  it("quitação estornada: o estorno vira “Quitação desfeita”", async () => {
+    const items = base();
+    items.push({ ...clone(items[0]), id: "settled-1", type: "SETTLED", reversed: true, reversed_by_event_id: "rev-2", effective_date: "2026-12-05", sequence: 7, payload: {}, amount: { amount: "50010.00", currency: "BRL" } });
+    items.push({ ...clone(items[0]), id: "rev-2", type: "EVENT_REVERSED", reversed: false, reversed_by_event_id: null, effective_date: "2026-12-08", sequence: 8, payload: {}, amount: null });
+    const hist = (await open(items)).textContent;
+    expect(hist).toContain("Quitação desfeita");
+    expect(hist).toContain("desfeita em 08/12/2026");
+  });
+});
+
 describe("B3.5 Termos e histórico e integração com o menu", () => {
   it("Termos: frase do contrato, campos, histórico intercalado com parcelas pagas e evento desfeito riscado (D50–D54)", async () => {
     const ev = clone(family.events);

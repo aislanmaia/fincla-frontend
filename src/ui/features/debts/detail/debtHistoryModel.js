@@ -45,8 +45,7 @@ export function eventText(event, debt) {
       const forgone = p.interest_forgone ? `deixou de pagar ${fmtMoney(p.interest_forgone, cur)} de juros` : null;
       return { title: `Dívida quitada · você pagou ${paid}`, detail: join(est, forgone, event.movement?.account?.name ? `saiu da ${event.movement.account.name}` : null, by(event.recorded_by)), undoSettlement: true };
     }
-    case "EVENT_REVERSED":
-    case "REOPENED": {
+    case "EVENT_REVERSED": {
       const seqs = Array.isArray(p.to_confirm_seqs) ? p.to_confirm_seqs : [];
       const numbers = Array.isArray(p.to_confirm_numbers) ? p.to_confirm_numbers.map(ordinal) : [];
       const list = numbers.length > 1 ? `${numbers.slice(0, -1).join(", ")} e ${numbers[numbers.length - 1]}` : numbers[0];
@@ -68,10 +67,15 @@ export function eventText(event, debt) {
  */
 export function historyItems(events, schedule, debt) {
   const out = [];
-  for (const e of events ?? []) {
+  const all = events ?? [];
+  for (const e of all) {
+    // “Quitação desfeita” só quando o evento estornado é a quitação; qualquer outro estorno não ganha linha própria (o original aparece riscado).
+    if (e.type === "EVENT_REVERSED" && all.find((t) => t.reversed_by_event_id === e.id)?.type !== "SETTLED") continue;
     const text = eventText(e, debt);
     if (!text) continue;
-    out.push({ key: `e:${e.id}`, date: e.effective_date, order: e.sequence ?? 0, ...text, reversed: Boolean(e.reversed), reversedOn: e.reversed ? (e.reversed_on ?? null) : null, eventId: e.id });
+    // A data do estorno vem do evento que estornou (o contrato não traz `reversed_on`).
+    const reverser = e.reversed ? all.find((x) => x.id === e.reversed_by_event_id) : null;
+    out.push({ key: `e:${e.id}`, date: e.effective_date, order: e.sequence ?? 0, ...text, reversed: Boolean(e.reversed), reversedOn: reverser?.effective_date ?? null, eventId: e.id });
   }
   for (const row of schedule?.rows ?? []) {
     if (row.kind === "paid_before_group") continue;
