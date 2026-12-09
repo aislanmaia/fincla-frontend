@@ -17,6 +17,7 @@ vi.mock("../../../../../api/accounts", () => ({ listAccounts: vi.fn(async () => 
 
 import { clearDebtNotice } from "../../shared/debtNotice.jsx";
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
+import { useRefetchOnDebtChange } from "../../model/hooks/debtInvalidation.js";
 import { DebtActionsHost } from "../DebtActionsHost.jsx";
 import { moneyInputText } from "../actionsCommon.jsx";
 
@@ -28,12 +29,15 @@ const debt = () => clone(family.detail_calculated);
 const row13 = () => clone(family.schedule.rows.find((r) => r.number === 13));
 const schedule = () => clone(family.schedule);
 
+/** Leitura montada da dívida: reage a `notifyDebtChanged` como os hooks reais (`onReload` = refez o pedido). */
+function Reader({ reload }) { useRefetchOnDebtChange({ organizationId: ORG, debtId: debt().id, reload }); return null; }
+
 function host(action, over = {}) {
   const onClose = vi.fn();
   const onReload = vi.fn();
   const onNavigate = vi.fn();
   const onOpenAction = vi.fn();
-  render(<DebtActionsHost action={action} debt={over.debt ?? debt()} schedule={schedule()} organizationId={ORG} isMobile={over.mobile ?? false} today={TODAY} onClose={onClose} onReload={onReload} onNavigate={onNavigate} onOpenAction={onOpenAction} />);
+  render(<><Reader reload={onReload} /><DebtActionsHost action={action} debt={over.debt ?? debt()} schedule={schedule()} organizationId={ORG} isMobile={over.mobile ?? false} today={TODAY} onClose={onClose} onNavigate={onNavigate} onOpenAction={onOpenAction} /></>);
   return { onClose, onReload, onNavigate, onOpenAction };
 }
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });

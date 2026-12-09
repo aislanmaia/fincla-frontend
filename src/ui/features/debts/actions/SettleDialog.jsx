@@ -22,10 +22,10 @@ function Row({ label, value, spec }) {
 }
 
 /** B6.3 Quitar (A30–A40): 1ª etapa (valor, data, conta, parcelas em aberto) e 2ª etapa “Confirmar quitação” (E27). */
-export function SettleDialog({ debt, organizationId, isMobile, today, notices, onReload, onClose, onNavigate }) {
+export function SettleDialog({ debt, organizationId, isMobile, today, notices, onClose, onNavigate }) {
   const cur = debt.currency;
   const key = useIdempotencyKey();
-  const writer = useDebtWriter({ organizationId, debt, notices, onReload });
+  const writer = useDebtWriter({ organizationId, debt, notices });
   const declared = detailMode(debt) === "declared";
   const [step, setStep] = useState(1);
   const [date, setDate] = useState(today);

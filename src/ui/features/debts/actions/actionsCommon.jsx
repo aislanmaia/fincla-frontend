@@ -8,6 +8,7 @@ import { TYPE } from "../../../typography";
 import { replayUndo } from "../../../../api/debts";
 import { ActionDialogShell } from "../../cardDetail/actions/PaidEffectDialog.jsx";
 import { afterWrite, useAction } from "../../cards/model/hooks/useUndoNotice.js";
+import { notifyDebtChanged } from "../model/hooks/debtInvalidation.js";
 import { errorMessage } from "../model/debtMessages.js";
 import { ABSENT } from "../model/debtFormat.js";
 
@@ -134,28 +135,29 @@ export const debtSubtitle = (debt) => [debt.name, debt.counterparty_name].filter
  * Escritas de dívida (A4, R-G13): o botão fica em espera, o erro vira texto de C-Erros, e o sucesso esquece a memória da
  * organização, recarrega os blocos e abre o aviso com “Desfazer” = o `undo{method,path,body}` da resposta, reenviado como veio.
  */
-export function useDebtWriter({ organizationId, debt, notices, onReload }) {
+export function useDebtWriter({ organizationId, debt, notices }) {
   const action = useAction();
   const run = useCallback(async ({ task, notice, spec, noticeFor, arrive = null, refresh = null, ctx = {} }) => {
     notices.leave("mutation-started");
     const result = await action.run(task, (e) => errorMessage(e, { currency: debt?.currency, calculationStatus: debt?.calculation?.status, ...ctx }));
     if (!result.ok) {
       // `reload: true` (a dívida mudou, a oferta mudou, a conta ficou indisponível): refaz o detalhe (E2) e o que a janela mostra.
-      if (result.message?.reload) afterWrite(organizationId, [onReload, refresh]);
+      if (result.message?.reload) afterWrite(organizationId, [() => notifyDebtChanged(organizationId, debt?.id), refresh]);
       return result;
     }
-    afterWrite(organizationId, [onReload]);
+    afterWrite(organizationId, [() => notifyDebtChanged(organizationId, debt?.id)]);
     const undo = result.value?.undo;
     const text = typeof notice === "function" ? notice(result.value) : notice;
     notices.notify({
       id: `debt:${debt?.id}:${Date.now()}`,
       text: text ?? noticeFor,
       spec: typeof spec === "function" ? spec(result.value) : spec,
+      debtId: debt?.id,
       undo: undo ?? null,
       arrive,
     });
     return result;
-  }, [action.run, organizationId, debt?.id, debt?.currency, debt?.calculation?.status, notices, onReload]);
+  }, [action.run, organizationId, debt?.id, debt?.currency, debt?.calculation?.status, notices]);
   return { run, pending: action.pending, error: action.error };
 }
 

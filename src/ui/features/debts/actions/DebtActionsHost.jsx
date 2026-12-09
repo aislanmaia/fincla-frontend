@@ -12,8 +12,8 @@ import { useDebtWriter } from "./actionsCommon.jsx";
 const IMMEDIATE = new Set(["confirmApplication", "notPaid", "unarchive", "acceptRate", "undoPrepayment"]);
 
 /** Escritas de um toque (sem janela): escolha do banco, “Não paguei”, desarquivar, “Usar essa taxa”, desfazer extra. */
-function useImmediate({ action, debt, organizationId, notices, onReload, onClose }) {
-  const writer = useDebtWriter({ organizationId, debt, notices, onReload });
+function useImmediate({ action, debt, organizationId, notices, onClose }) {
+  const writer = useDebtWriter({ organizationId, debt, notices });
   const done = useRef(null);
   useEffect(() => {
     if (!action || !IMMEDIATE.has(action.kind) || done.current === action) return;
@@ -44,10 +44,10 @@ function useImmediate({ action, debt, organizationId, notices, onReload, onClose
  * Janelas (computador) e folhas (celular) de B6 + escritas de um toque + o aviso com Desfazer (A4, R-G13). `action` =
  * `{ kind, … }` ou `null`. Depois de gravar, recarrega detalhe, cronograma e histórico (`onReload`) e esquece a memória da org.
  */
-export function DebtActionsHost({ action, debt, schedule, organizationId, isMobile, today, onClose, onReload, onNavigate, onOpenAction }) {
-  const notices = useDebtNotices({ organizationId, isMobile, onReload });
-  useImmediate({ action, debt, organizationId, notices, onReload, onClose });
-  const common = { debt, organizationId, isMobile, today, notices, onReload, onClose, onNavigate, onOpenAction, schedule };
+export function DebtActionsHost({ action, debt, schedule, organizationId, isMobile, today, onClose, onNavigate, onOpenAction }) {
+  const notices = useDebtNotices({ organizationId, isMobile });
+  useImmediate({ action, debt, organizationId, notices, onClose });
+  const common = { debt, organizationId, isMobile, today, notices, onClose, onNavigate, onOpenAction, schedule };
   const kind = action?.kind;
   return (
     <>

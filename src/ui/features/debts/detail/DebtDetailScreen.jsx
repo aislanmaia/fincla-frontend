@@ -105,7 +105,6 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
   const [simInitial, setSimInitial] = useState(null);
   const debt = debtRes.data;
 
-  const reloadAll = useCallback(() => { debtRes.reload?.(); scheduleRes.reload?.(); events.reload?.(); }, [debtRes.reload, scheduleRes.reload, events.reload]);
   const back = useCallback(() => go("/debts"), [go]);
   useMobileTop({ title: debt?.name ?? "", back: { label: "Dívidas", run: back } });
   const open = useCallback((kind, params = {}) => {
@@ -180,7 +179,7 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
       <div role="tabpanel" aria-label={TABS.find(([k]) => k === tab)?.[1]}>{body}</div>
       <DebtActionsHost
         action={action} debt={debt} schedule={schedule} organizationId={organizationId} isMobile={isMobile} today={today}
-        onClose={() => setAction(null)} onReload={reloadAll} onNavigate={go}
+        onClose={() => setAction(null)} onNavigate={go}
         onOpenAction={open} />
     </div>
   );

@@ -16,18 +16,20 @@ vi.mock("../../../../../api/accounts", () => ({ listAccounts: vi.fn(async () => 
 
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { clearDebtNotice } from "../../shared/debtNotice.jsx";
+import { zodValidator } from "@tanstack/zod-adapter";
+import { finclaRootSearchSchema } from "../../../../routing/finclaRootSearchSchema.js";
 import { DebtDetailScreen } from "../DebtDetailScreen.jsx";
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const ORG = "org-1";
 const TODAY = "2026-12-05";
 
-function mountRouter() {
-  const root = createRootRoute();
+function mountRouter(entry = "/debts/d1", { schema = false } = {}) {
+  const root = createRootRoute(schema ? { validateSearch: zodValidator(finclaRootSearchSchema) } : {});
   const list = createRoute({ getParentRoute: () => root, path: "/debts", component: () => <div data-testid="debt-list">Lista de dívidas</div> });
   const detail = createRoute({ getParentRoute: () => root, path: "/debts/$debtId", component: () => <DebtDetailScreen organizationId={ORG} debtId="d1" today={TODAY} /> });
   const other = createRoute({ getParentRoute: () => root, path: "/other", component: () => <div>Outra tela</div> });
-  const router = createRouter({ routeTree: root.addChildren([list, detail, other]), history: createMemoryHistory({ initialEntries: ["/debts/d1"] }) });
+  const router = createRouter({ routeTree: root.addChildren([list, detail, other]), history: createMemoryHistory({ initialEntries: [entry] }) });
   render(<RouterProvider router={router} />);
   return router;
 }
@@ -78,5 +80,12 @@ describe("aviso com Desfazer atravessa a troca real de rota (R-G13)", () => {
     expect(router.state.location.pathname).toBe("/debts");
     await act(async () => { await router.navigate({ to: "/other" }); });
     await waitFor(() => expect(screen.queryByText("Financiamento do carro arquivada.")).toBeNull());
+  });
+
+  it("a faixa de vencidas da Lista abre /debts/{id}?tab=schedule direto em Parcelas (SPEC 773), com o esquema real da raiz", async () => {
+    const router = mountRouter("/debts/d1?tab=schedule", { schema: true });
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    expect(screen.getByRole("tab", { name: "Parcelas" }).getAttribute("aria-selected")).toBe("true");
+    expect(router.state.location.search.tab).toBe("schedule");
   });
 });

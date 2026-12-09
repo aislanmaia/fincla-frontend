@@ -28,9 +28,9 @@ function Confirm({ title, isMobile, busy, onClose, children, error, onErrorActio
 }
 
 /** B6.4 Desfazer quitação (A45–A47): parcelas vencidas voltam “a confirmar”, nunca pagas (R-A8). */
-export function UndoSettlementDialog({ debt, organizationId, isMobile, notices, onReload, onClose }) {
+export function UndoSettlementDialog({ debt, organizationId, isMobile, notices, onClose }) {
   const cur = debt.currency;
-  const writer = useDebtWriter({ organizationId, debt, notices, onReload });
+  const writer = useDebtWriter({ organizationId, debt, notices });
   const s = debt.settlement;
   const list = s?.reopens_if_undone?.installments ?? [];
   const run = async () => {
@@ -53,8 +53,8 @@ export function UndoSettlementDialog({ debt, organizationId, isMobile, notices, 
 }
 
 /** B6.8 Arquivar (confirma) — volta à Lista. */
-export function ArchiveDialog({ debt, organizationId, isMobile, notices, onReload, onClose, onNavigate }) {
-  const writer = useDebtWriter({ organizationId, debt, notices, onReload });
+export function ArchiveDialog({ debt, organizationId, isMobile, notices, onClose, onNavigate }) {
+  const writer = useDebtWriter({ organizationId, debt, notices });
   const run = async () => {
     const r = await writer.run({ task: () => archiveDebt(organizationId, debt.id), notice: `${debt.name} arquivada.`, arrive: "/debts" });
     if (r.ok) { onClose(); onNavigate?.("/debts"); }
@@ -67,8 +67,8 @@ export function ArchiveDialog({ debt, organizationId, isMobile, notices, onReloa
 }
 
 /** B6.8 Excluir (confirma); 409 `DEBT_HAS_LINKED_PAYMENTS` vira o texto + botão “Arquivar”. */
-export function DeleteDialog({ debt, organizationId, isMobile, notices, onReload, onClose, onNavigate, onOpenAction }) {
-  const writer = useDebtWriter({ organizationId, debt, notices, onReload });
+export function DeleteDialog({ debt, organizationId, isMobile, notices, onClose, onNavigate, onOpenAction }) {
+  const writer = useDebtWriter({ organizationId, debt, notices });
   const run = async () => {
     const r = await writer.run({ task: () => deleteDebt(organizationId, debt.id), notice: `${debt.name} excluída.`, arrive: "/debts" });
     if (r.ok) { onClose(); onNavigate?.("/debts"); }
@@ -95,10 +95,10 @@ function SourceChips({ options, value, onChange }) {
 }
 
 /** B6.5 Informar saldo do banco (A50–A51). Nenhum chip → `source` não vai. */
-export function ObservedBalanceDialog({ debt, organizationId, isMobile, today, notices, onReload, onClose }) {
+export function ObservedBalanceDialog({ debt, organizationId, isMobile, today, notices, onClose }) {
   const cur = debt.currency;
   const key = useIdempotencyKey();
-  const writer = useDebtWriter({ organizationId, debt, notices, onReload });
+  const writer = useDebtWriter({ organizationId, debt, notices });
   const [text, setText] = useState("");
   const [date, setDate] = useState(today);
   const [source, setSource] = useState(null);
@@ -121,10 +121,10 @@ export function ObservedBalanceDialog({ debt, organizationId, isMobile, today, n
 }
 
 /** B6.6 Informar valor para quitar (A55–A56). */
-export function PayoffQuoteDialog({ debt, organizationId, isMobile, today, notices, onReload, onClose }) {
+export function PayoffQuoteDialog({ debt, organizationId, isMobile, today, notices, onClose }) {
   const cur = debt.currency;
   const key = useIdempotencyKey();
-  const writer = useDebtWriter({ organizationId, debt, notices, onReload });
+  const writer = useDebtWriter({ organizationId, debt, notices });
   const [text, setText] = useState("");
   const [date, setDate] = useState(today);
   const [source, setSource] = useState(null);
@@ -147,8 +147,8 @@ export function PayoffQuoteDialog({ debt, organizationId, isMobile, today, notic
 }
 
 /** B6.10 Editar dados (A71–A77): só os campos alterados vão no PATCH (R-A14). */
-export function EditDebtDialog({ debt, organizationId, isMobile, today, notices, onReload, onClose }) {
-  const writer = useDebtWriter({ organizationId, debt, notices, onReload });
+export function EditDebtDialog({ debt, organizationId, isMobile, today, notices, onClose }) {
+  const writer = useDebtWriter({ organizationId, debt, notices });
   const [name, setName] = useState(debt.name ?? "");
   const [who, setWho] = useState(debt.counterparty_name ?? "");
   const [accountId, setAccountId] = useState(debt.payment_account?.id ?? "");

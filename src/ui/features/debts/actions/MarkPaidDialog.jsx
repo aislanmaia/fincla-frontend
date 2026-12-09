@@ -22,10 +22,10 @@ export function openAmountCents(installment) {
  * B6.7 Marcar parcela como paga (A60–A62) + P18 (A63–A70) quando o valor passa do em aberto. Uma gravação (E16 com
  * `excess_application`), um Desfazer (`undo` = E17).
  */
-export function MarkPaidDialog({ debt, installment, organizationId, isMobile, today, notices, onReload, onClose, onOpenAction, schedule = null }) {
+export function MarkPaidDialog({ debt, installment, organizationId, isMobile, today, notices, onClose, onOpenAction, schedule = null }) {
   const cur = debt.currency;
   const key = useIdempotencyKey();
-  const writer = useDebtWriter({ organizationId, debt, notices, onReload });
+  const writer = useDebtWriter({ organizationId, debt, notices });
   const [paidOn, setPaidOn] = useState(today);
   const [accountId, setAccountId] = useState(debt.payment_account?.id ?? "");
   const [other, setOther] = useState(false);

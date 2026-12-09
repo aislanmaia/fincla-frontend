@@ -17,10 +17,10 @@ import { ActionShell, DialogFooter, ErrorLine, Field, MoneyField, Note, debtSubt
  * B6.1 Pagamento extra (A1–A14) com B6.2 De onde saiu (A20–A23) na mesma janela. `initial` = `{ amount, application }`
  * vindos do Simular (“Aplicar esta amortização”, data = hoje).
  */
-export function PrepaymentDialog({ debt, schedule, initial = null, organizationId, isMobile, today, notices, onReload, onClose, onOpenAction }) {
+export function PrepaymentDialog({ debt, schedule, initial = null, organizationId, isMobile, today, notices, onClose, onOpenAction }) {
   const cur = debt.currency;
   const key = useIdempotencyKey();
-  const writer = useDebtWriter({ organizationId, debt, notices, onReload });
+  const writer = useDebtWriter({ organizationId, debt, notices });
   const declared = detailMode(debt) === "declared";
   const [amountText, setAmountText] = useState(initial?.amount ?? "");
   const [date, setDate] = useState(today);

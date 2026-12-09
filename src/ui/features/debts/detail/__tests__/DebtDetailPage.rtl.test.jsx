@@ -265,8 +265,9 @@ describe("Parcelas: linha parcial (A61)", () => {
 
 describe("reload: true dos erros (R-G2)", () => {
   it("DEBT_OFFER_CHANGED: mostra a mensagem, refaz o E2 e a tela passa a mostrar a oferta nova", async () => {
-    const first = clone(family.detail_offer_pending);
-    const next = clone(family.detail_offer_pending);
+    // O id da dívida é o da rota (`debtId`): a notificação de escrita só atinge a leitura da MESMA dívida.
+    const first = { ...clone(family.detail_offer_pending), id: "d1" };
+    const next = { ...clone(family.detail_offer_pending), id: "d1" };
     next.implied_rate_offer.rate = { value: "0.0185", period: "month", basis: "effective" };
     api.getDebt.mockResolvedValueOnce(first).mockResolvedValue(next);
     api.completeDebtTerms.mockRejectedValue({ response: { status: 409, data: { detail: { error: "DEBT_OFFER_CHANGED", params: {} } } } });
