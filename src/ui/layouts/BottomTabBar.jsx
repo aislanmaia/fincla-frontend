@@ -1,6 +1,7 @@
 import React, { useState } from "react";
-import { ChevronRight, LogOut, Plus } from "lucide-react";
+import { ChevronRight, Download, LogOut, Plus } from "lucide-react";
 
+import { InstallSheet, useInstallSupport } from "../../pwa/InstallSheet.jsx";
 import { BottomSheet } from "../components/BottomSheet.jsx";
 import { useClientView } from "../features/clientView/clientViewContext.js";
 import { AccountAreaSwitcher } from "../features/consultant/AccountAreaSwitcher.jsx";
@@ -47,6 +48,11 @@ function MoreSheet({ page, user, hasPersonalArea, onNav, onClose }) {
   // Na visão do cliente o Perfil não existe (nem o do cliente, nem o atalho para o do consultor).
   const items = isClientView ? MORE_ITEMS.filter((i) => i.id !== "profile") : MORE_ITEMS;
   const go = (id) => { onClose(); onNav(id); };
+  const installSupport = useInstallSupport();
+  const canInstall = !isClientView && (installSupport === "prompt" || installSupport === "ios");
+  const [installOpen, setInstallOpen] = useState(false);
+  // A folha de instalar substitui a do Mais (uma só camada com foco preso); fechar volta ao app.
+  if (installOpen && canInstall) return <InstallSheet support={installSupport} onClose={onClose} />;
   return (
     <BottomSheet native title="Mais" testIdPrefix="more-sheet" trapFocus onClose={onClose}>
       <ul style={{ listStyle: "none", margin: "8px 0 0", padding: 0 }}>
@@ -60,6 +66,16 @@ function MoreSheet({ page, user, hasPersonalArea, onNav, onClose }) {
             </button>
           </li>
         ))}
+        {canInstall ? (
+          <li style={{ borderTop: `1px solid ${T.grayLight}` }}>
+            <button type="button" data-testid="more-install" onClick={() => setInstallOpen(true)}
+              style={{ ...G, display: "flex", alignItems: "center", gap: 12, width: "100%", minHeight: 52, padding: 0, border: "none", background: "none", cursor: "pointer", fontSize: 16, color: T.ink, textAlign: "left" }}>
+              <Download size={20} color={T.inkMid} aria-hidden="true" />
+              <span style={{ flex: 1 }}>Instalar o Fincla</span>
+              <ChevronRight size={16} color={T.inkLight} aria-hidden="true" />
+            </button>
+          </li>
+        ) : null}
       </ul>
       <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
         <AccountAreaSwitcher current="personal" user={user} hasPersonalArea={hasPersonalArea} onNavigate={onClose} />

@@ -1,9 +1,56 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
+import { VitePWA } from "vite-plugin-pwa";
+
+// Tokens: T.bg em src/ui/tokens.js (este arquivo roda em Node, sem importar o módulo de UI).
+const BRAND_BG = "#F8F7F5";
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    VitePWA({
+      // Registro explícito em src/main.jsx (nunca no admin). Sem script injetado.
+      injectRegister: false,
+      // "prompt": a versão nova só assume quando a pessoa toca em "Atualizar".
+      registerType: "prompt",
+      // SW próprio (src/pwa/sw.js): navegação só na rede + offline.html, sem index.html em cache.
+      strategies: "injectManifest",
+      srcDir: "src/pwa",
+      filename: "sw.js",
+      // Kill switch: trocar por `selfDestroying: true` e publicar desregistra o SW de todos os clientes.
+      selfDestroying: false,
+      devOptions: { enabled: false },
+      injectManifest: {
+        globPatterns: ["assets/**/*.{js,css,woff,woff2}", "icon-192.png", "icon-512.png", "icon-maskable-512.png", "icon-180.png", "offline.html"],
+        globIgnores: ["**/index.html"],
+        // finclaRouter-*.js (o app inteiro) passa de 4 MiB: o teto de 2 MiB do Workbox derrubaria o build.
+        // 5 MiB deixa folga curta de propósito — se o chunk crescer além disso o build avisa em vez de calar.
+        maximumFileSizeToCacheInBytes: 5 * 1024 * 1024,
+      },
+      manifest: {
+        name: "Fincla",
+        short_name: "Fincla",
+        description: "Fincla - Assistente Financeiro Inteligente. Controle suas finanças, acompanhe transações, cartões e metas em um só lugar.",
+        lang: "pt-BR",
+        start_url: "/",
+        scope: "/",
+        display: "standalone",
+        background_color: BRAND_BG,
+        theme_color: BRAND_BG,
+        icons: [
+          { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+          { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+          { src: "/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+        ],
+        shortcuts: [
+          { name: "Transações", short_name: "Transações", url: "/transactions", icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }] },
+          { name: "Cartões", short_name: "Cartões", url: "/cards", icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }] },
+          { name: "Planejar", short_name: "Planejar", url: "/planning", icons: [{ src: "/icon-192.png", sizes: "192x192", type: "image/png" }] },
+        ],
+      },
+    }),
+  ],
   test: {
     environment: "node",
     globals: false,
