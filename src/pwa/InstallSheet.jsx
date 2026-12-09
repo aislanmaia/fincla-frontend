@@ -36,7 +36,8 @@ function Steps({ browser }) {
       <ol style={{ listStyle: "none", margin: `${SPACE[8]}px 0 0`, padding: 0 }}>
         {step(1, <>Toque em Compartilhar <ShareIcon /> {browser ? "no menu do navegador" : "na barra do Safari"}</>)}
         {step(2, "Escolha “Adicionar à Tela de Início”")}
-        {step(3, "Toque em “Adicionar”")}
+        {step(3, "Se aparecer “Abrir como App Web”, deixe ligado")}
+        {step(4, "Toque em “Adicionar”")}
       </ol>
       <p style={{ ...G, fontSize: 14, lineHeight: 1.5, color: T.inkMid, margin: `${SPACE[12]}px 0 0` }}>
         Depois de instalar, abra o Fincla pela tela inicial e entre na sua conta uma vez.
