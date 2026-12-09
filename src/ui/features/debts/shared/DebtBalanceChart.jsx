@@ -36,14 +36,15 @@ const areaPath = (pts) => {
 };
 
 function Swatch({ color, forecast }) {
-  return <span data-swatch data-color={color} aria-hidden="true" style={{ display: "inline-block", width: SIZE.swatch, height: SIZE.swatch, borderRadius: RADIUS.swatch, background: color, opacity: forecast ? OPACITY.forecast : 1 }} />;
+  return <span data-swatch data-color={color} aria-hidden="true" style={{ display: "inline-block", width: SIZE.swatchMd, height: SIZE.swatchMd, borderRadius: RADIUS.swatch, background: color, opacity: forecast ? OPACITY.forecast : 1 }} />;
 }
 
 /**
  * Gráfico “Quanto falta do valor emprestado” (D11; Resumo e Simular). Área sólida até `forecastFrom` e previsto na mesma
  * cor com `OPACITY.forecast` (sem hachura). `series` = `[{ label, color, points: [{date, principal|value}], forecastFrom?, value? }]`
  * (os pontos são o `balance_series` do BE). Eixo Y arredondado para cima (“R$ 60 mil”, “R$ 30 mil”, “R$ 0”); eixo X “mmm/aa”
- * com “hoje” em negrito; `today` = `{ date, label }` desenha a marca. Legenda cor · nome · valor (das séries, ou `legend`
+ * com “hoje” em negrito (`TYPE.axisLabelActive`, minúsculas como na prancha); `today` = `{ date, label }` desenha a marca
+ * (`TYPE.bubble` 12/600, minúsculas). Legenda cor · nome · valor (das séries, ou `legend`
  * explícita, ex.: “já passou” / “previsto pelo contrato”). Sem pontos: não desenha nada.
  */
 export function DebtBalanceChart({ series = [], height, isMobile = false, today = null, legend = null, currency = null, ariaLabel }) {
@@ -117,7 +118,7 @@ export function DebtBalanceChart({ series = [], height, isMobile = false, today 
               <>
                 <span aria-hidden="true" style={{ position: "absolute", top: 0, bottom: 0, left: `${(todayFrac * 100).toFixed(2)}%`, width: BAR_TODAY_MARK.width, background: T.ink }} />
                 {today.label ? (
-                  <span style={{ ...TYPE.kpiLabel, color: T.ink, position: "absolute", top: 0, left: `${(todayFrac * 100).toFixed(2)}%`, transform: todayFrac > 0.6 ? "translateX(calc(-100% - 6px))" : "translateX(6px)", whiteSpace: "nowrap" }}>
+                  <span style={{ ...TYPE.bubble, color: T.ink, position: "absolute", top: 0, left: `${(todayFrac * 100).toFixed(2)}%`, transform: todayFrac > 0.6 ? "translateX(calc(-100% - 6px))" : "translateX(6px)", whiteSpace: "nowrap" }}>
                     {today.label}
                   </span>
                 ) : null}
@@ -130,7 +131,7 @@ export function DebtBalanceChart({ series = [], height, isMobile = false, today 
               <span
                 key={`${tick.frac}-${tick.text}`}
                 style={{
-                  ...(tick.strong ? { ...TYPE.tableHead, color: T.ink, whiteSpace: "nowrap" } : axisText),
+                  ...(tick.strong ? { ...TYPE.axisLabelActive, color: T.ink, whiteSpace: "nowrap" } : axisText),
                   position: "absolute",
                   top: 0,
                   left: `${(tick.frac * 100).toFixed(2)}%`,

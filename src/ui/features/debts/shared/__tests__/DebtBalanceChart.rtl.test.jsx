@@ -47,6 +47,12 @@ describe("DebtBalanceChart (D11)", () => {
     expect(screen.getByText("hoje · R$ 49.403,17")).toBeInTheDocument();
     const hoje = screen.getByText("hoje", { selector: "[data-axis-x] *" });
     expect(Number(hoje.style.fontWeight)).toBe(700);
+    // Prancha DetalheResumo: “hoje” do eixo 11/700 e a marca “hoje · R$ …” 12/600, os dois em minúsculas.
+    expect(hoje.style.fontSize).toBe("11px");
+    expect(hoje.style.textTransform).not.toBe("uppercase");
+    const mark = screen.getByText("hoje · R$ 49.403,17");
+    expect([mark.style.fontSize, mark.style.fontWeight]).toEqual(["12px", "600"]);
+    expect(mark.style.textTransform).not.toBe("uppercase");
     expect(screen.getByText("nov/25")).toBeInTheDocument();
     expect(screen.getByText("nov/29")).toBeInTheDocument();
   });
@@ -57,6 +63,8 @@ describe("DebtBalanceChart (D11)", () => {
     const items = screen.getAllByTestId("chart-legend-item");
     expect(items.map((i) => i.textContent)).toEqual(["Hoje R$ 49.403,17", "Com o extra R$ 48.295,03"]);
     expect(items[1].querySelector("[data-swatch]").getAttribute("data-color")).toBe(T.green);
+    // Prancha: quadradinho da legenda 10 × 10.
+    expect(items[1].querySelector("[data-swatch]").style.width).toBe(`${SIZE.swatchMd}px`);
   });
 
   it("legenda explícita (já passou / previsto pelo contrato): o previsto no tom claro", () => {
