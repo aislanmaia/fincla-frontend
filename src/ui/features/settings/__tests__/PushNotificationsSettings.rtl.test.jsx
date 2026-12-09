@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 let clientView = { isClientView: false };
 vi.mock("../../clientView/clientViewContext.js", async (orig) => ({ ...(await orig()), useClientView: () => clientView }));
 vi.mock("../../../../api/push", () => ({ getPushConfig: vi.fn() }));
-vi.mock("../../../../pwa/push.js", () => ({ getPushSupport: vi.fn(), getCurrentSubscription: vi.fn(), subscribe: vi.fn(), unsubscribe: vi.fn(), subscriptionMatchesKey: vi.fn(() => true) }));
+vi.mock("../../../../pwa/push.js", () => ({ getPushSupport: vi.fn(), getDeviceState: vi.fn(), subscribe: vi.fn(), unsubscribe: vi.fn(), subscriptionMatchesKey: vi.fn(() => true) }));
 let installSupport = "ios";
 vi.mock("../../../../pwa/InstallSheet.jsx", () => ({
   useInstallSupport: () => installSupport,
@@ -13,13 +13,13 @@ vi.mock("../../../../pwa/InstallSheet.jsx", () => ({
 }));
 
 import { getPushConfig } from "../../../../api/push";
-import { getCurrentSubscription, getPushSupport, subscribe, subscriptionMatchesKey, unsubscribe } from "../../../../pwa/push.js";
+import { getDeviceState, getPushSupport, subscribe, subscriptionMatchesKey, unsubscribe } from "../../../../pwa/push.js";
 import { PushNotificationsSettings } from "../PushNotificationsSettings.jsx";
 
-const setup = ({ enabled = true, support = "available", sub = null } = {}) => {
-  vi.mocked(getPushConfig).mockResolvedValue({ enabled, vapid_public_key: "K" });
+const setup = ({ enabled = true, support = "available", sub = null, serviceWorker = true, key = "K" } = {}) => {
+  vi.mocked(getPushConfig).mockResolvedValue({ enabled, vapid_public_key: key });
   vi.mocked(getPushSupport).mockReturnValue(support);
-  vi.mocked(getCurrentSubscription).mockResolvedValue(sub);
+  vi.mocked(getDeviceState).mockResolvedValue({ serviceWorker, subscription: sub });
 };
 
 beforeEach(() => { clientView = { isClientView: false }; installSupport = "ios"; vi.clearAllMocks(); vi.mocked(subscriptionMatchesKey).mockReturnValue(true); });
@@ -57,7 +57,7 @@ describe("PushNotificationsSettings", () => {
 
   it("starts on when this device is already subscribed, and turns off", async () => {
     setup({ sub: { endpoint: "e" } });
-    vi.mocked(unsubscribe).mockResolvedValue(true);
+    vi.mocked(unsubscribe).mockResolvedValue({ browser: true, backend: true, ok: true });
     render(<PushNotificationsSettings />);
     const sw = await screen.findByRole("switch");
     expect(sw).toHaveAttribute("aria-checked", "true");
@@ -65,14 +65,39 @@ describe("PushNotificationsSettings", () => {
     await waitFor(() => expect(sw).toHaveAttribute("aria-checked", "false"));
   });
 
-  it("keeps the switch on and says so when turning off fails", async () => {
+  it("re-reads the real state when turning off fails: still subscribed -> stays on with a message", async () => {
     setup({ sub: { endpoint: "e" } });
-    vi.mocked(unsubscribe).mockResolvedValue(false);
+    vi.mocked(unsubscribe).mockResolvedValue({ browser: false, backend: true, ok: false });
     render(<PushNotificationsSettings />);
     const sw = await screen.findByRole("switch");
     fireEvent.click(sw);
     expect(await screen.findByRole("status")).toHaveTextContent("Não foi possível desligar");
     expect(sw).toHaveAttribute("aria-checked", "true");
+  });
+
+  it("when only the backend call failed, the browser is already unsubscribed: shows off, no error", async () => {
+    setup({ sub: { endpoint: "e" } });
+    vi.mocked(unsubscribe).mockResolvedValue({ browser: true, backend: false, ok: false });
+    render(<PushNotificationsSettings />);
+    const sw = await screen.findByRole("switch");
+    vi.mocked(getDeviceState).mockResolvedValue({ serviceWorker: true, subscription: null });
+    fireEvent.click(sw);
+    await waitFor(() => expect(sw).toHaveAttribute("aria-checked", "false"));
+    expect(screen.queryByRole("status")).toBeNull();
+  });
+
+  it("says the browser does not receive notifications when there is no service worker", async () => {
+    setup({ serviceWorker: false });
+    render(<PushNotificationsSettings />);
+    expect(await screen.findByText("Este navegador não recebe notificações.")).toBeTruthy();
+    expect(screen.queryByRole("switch")).toBeNull();
+  });
+
+  it("is hidden when the backend is on but sends no VAPID key", async () => {
+    setup({ key: null });
+    const { container } = render(<PushNotificationsSettings />);
+    await waitFor(() => expect(getPushConfig).toHaveBeenCalled());
+    expect(container).toBeEmptyDOMElement();
   });
 
   it("goes to the blocked state when the person refuses the permission", async () => {

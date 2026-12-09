@@ -46,4 +46,20 @@ describe("useSession — push on logout", () => {
     expect(logout).toHaveBeenCalledOnce();
     expect(result.current.isAuthenticated).toBe(false);
   });
+
+  it("tears down push when the session expires (401) without Sair", async () => {
+    vi.mocked(teardownPushOnLogout).mockResolvedValue(undefined);
+    const { result } = await mount();
+    act(() => { window.dispatchEvent(new CustomEvent("fincla:auth-expired")); });
+    expect(teardownPushOnLogout).toHaveBeenCalledOnce();
+    expect(result.current.isAuthenticated).toBe(false);
+  });
+
+  it("tears down push BEFORE the token is removed when the bootstrap fails", async () => {
+    vi.mocked(teardownPushOnLogout).mockResolvedValue(undefined);
+    vi.mocked(getCurrentUser).mockRejectedValue(new Error("down"));
+    await mount();
+    expect(teardownPushOnLogout).toHaveBeenCalledOnce();
+    expect(vi.mocked(teardownPushOnLogout).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(logout).mock.invocationCallOrder[0]);
+  });
 });

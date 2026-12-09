@@ -22,6 +22,7 @@ import { clearAllPortfolioTrends } from "../consultant/portfolioTrendsStore.js";
 import { clearCopiloto } from "../consultant/copilotoStore.js";
 import { clearPostLoginRedirect } from "../../routing/postLoginRedirect.js";
 import { teardownPushOnLogout } from "../../../pwa/push.js";
+import { markSessionEnded, markSessionReady } from "../../../pwa/sessionSignal.js";
 import { clearDashboardCache } from "../dashboard/dashboardCache.js";
 
 const ACTIVE_ORG_KEY = "fincla_active_org_id";
@@ -108,6 +109,7 @@ export function useSession() {
     clearRequestMemory();
     // A escolha do cliente também: voltar a entrar nunca reabre o painel dele.
     setViewedClient(null);
+    markSessionEnded();
     setSession({
       ...EMPTY_SESSION,
       isBootstrapping: false,
@@ -157,9 +159,13 @@ export function useSession() {
 
       setSession(nextSession);
       // Avisa o PWA (startPwa) que há usuário logado: ele revincula o aparelho e atualiza o selo.
+      // Flag de módulo (o evento pode passar antes de o PWA carregar, no início a frio) + evento para quem já está ouvindo.
+      markSessionReady(user?.id);
       if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent("fincla:session-ready"));
       return nextSession;
     } catch (error) {
+      // Sessão que cai sem "Sair": o aparelho também deixa de receber os avisos desta conta (token ainda presente aqui).
+      teardownPushOnLogout().catch(() => {});
       logoutApi();
       persistActiveOrgId(null);
       resetSession({ error: formatSessionApiError(error) });
@@ -197,6 +203,8 @@ export function useSession() {
     bootstrap();
 
     const handleAuthExpired = () => {
+      // O interceptor já apagou o token: só o navegador e o selo (o backend limpa a assinatura no 410).
+      teardownPushOnLogout().catch(() => {});
       resetSession({
         error: "Sua sessao expirou. Entre novamente para continuar.",
       });

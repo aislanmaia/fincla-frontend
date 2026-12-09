@@ -3,7 +3,7 @@ import { Bell } from "lucide-react";
 
 import { getPushConfig } from "../../../api/push";
 import { InstallSheet, useInstallSupport } from "../../../pwa/InstallSheet.jsx";
-import { getCurrentSubscription, getPushSupport, subscribe, subscriptionMatchesKey, unsubscribe } from "../../../pwa/push.js";
+import { getDeviceState, getPushSupport, subscribe, subscriptionMatchesKey, unsubscribe } from "../../../pwa/push.js";
 import { Switch } from "../../components/Switch.jsx";
 import { useClientView } from "../clientView/clientViewContext.js";
 import { RADIUS, SPACE, T } from "../../tokens";
@@ -47,10 +47,13 @@ export function PushNotificationsSettings() {
       try {
         const loaded = await getPushConfig();
         if (!alive) return;
-        if (!loaded.enabled) return;
-        const current = getPushSupport();
-        const sub = current === "available" || current === "denied" ? await getCurrentSubscription() : null;
+        if (!loaded.enabled || !loaded.vapid_public_key) return;
+        let current = getPushSupport();
+        const device = current === "available" || current === "denied" ? await getDeviceState() : null;
         if (!alive) return;
+        // Sem service worker pronto (nem em 3 s) o navegador não recebe push.
+        if (device && !device.serviceWorker) current = "unsupported";
+        const sub = device?.subscription ?? null;
         setSupport(current);
         setSubscribed(Boolean(sub) && current === "available" && subscriptionMatchesKey(sub, loaded.vapid_public_key));
         setConfig(loaded);
@@ -77,9 +80,16 @@ export function PushNotificationsSettings() {
         setMessage(COPY.failOn);
       }
     } else {
-      const ok = await unsubscribe();
-      if (ok) setSubscribed(false);
-      else setMessage(COPY.failOff);
+      const result = await unsubscribe();
+      if (result.ok) {
+        setSubscribed(false);
+      } else {
+        // Mostra o estado real: se o navegador já largou a assinatura, está desligado (o backend limpa no 410).
+        const { subscription } = await getDeviceState();
+        const still = Boolean(subscription) && subscriptionMatchesKey(subscription, config.vapid_public_key);
+        setSubscribed(still);
+        if (still) setMessage(COPY.failOff);
+      }
     }
     setBusy(false);
   }, [busy, config]);
