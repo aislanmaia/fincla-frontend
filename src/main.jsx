@@ -24,5 +24,8 @@ if (isAdminHost) {
   startInstallPromptCapture();
   // Service worker + aviso de versão nova: só em build de produção (no `vite dev` não registra).
   // Com o kill switch (VITE_PWA_KILL_SWITCH=1, ver vite.config.ts) não registra: o sw.js publicado se autodestrói.
-  if (import.meta.env.PROD && import.meta.env.VITE_PWA_KILL_SWITCH !== "1") import("./pwa/startPwa.jsx").then(({ startPwa }) => startPwa());
+  if (import.meta.env.PROD && import.meta.env.VITE_PWA_KILL_SWITCH !== "1") import("./pwa/startPwa.jsx")
+      .then(({ startPwa }) => startPwa())
+      // Chunk do PWA não carregou (rede ruim, deploy no meio da sessão): o app segue sem SW nesta sessão.
+      .catch(() => {});
 }

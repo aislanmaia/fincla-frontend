@@ -14,6 +14,8 @@ const IOS_DEVICE = /iPhone|iPad|iPod/;
 const IOS_IN_APP = /FBAN|FBAV|Instagram|Line\/|GSA\//;
 /** Navegadores de iOS que NÃO são o Safari (têm o próprio menu de compartilhar). */
 const IOS_OTHER_BROWSER = /CriOS|FxiOS|EdgiOS|OPiOS/;
+/** O Safari de verdade traz "Version/x ... Safari/y"; webviews de apps (TikTok, LinkedIn, X...) não. */
+const IOS_SAFARI_TOKEN = /Version\/[\d.]+.*Safari\//;
 
 /** iPadOS 13+ se apresenta como Mac; a diferença para um Mac de verdade é a tela de toque. */
 export function isIos({ userAgent = "", maxTouchPoints = 0 } = {}) {
@@ -26,7 +28,7 @@ export function isIosInApp({ userAgent = "" } = {}) {
 }
 
 export function isIosSafari({ userAgent = "", maxTouchPoints = 0 } = {}) {
-  return isIos({ userAgent, maxTouchPoints }) && !IOS_IN_APP.test(userAgent) && !IOS_OTHER_BROWSER.test(userAgent);
+  return isIos({ userAgent, maxTouchPoints }) && !IOS_IN_APP.test(userAgent) && !IOS_OTHER_BROWSER.test(userAgent) && IOS_SAFARI_TOKEN.test(userAgent);
 }
 
 /** `displayModeStandalone`: resultado de `matchMedia('(display-mode: standalone)').matches`; `navStandalone`: `navigator.standalone` (iOS). */
@@ -46,7 +48,9 @@ export function getInstallSupport({ userAgent = "", maxTouchPoints = 0, displayM
   if (isStandalone({ displayModeStandalone, navStandalone })) return "standalone";
   if (isIos({ userAgent, maxTouchPoints })) {
     if (isIosInApp({ userAgent })) return "none";
-    return isIosSafari({ userAgent, maxTouchPoints }) ? "ios" : "ios-browser";
+    if (IOS_OTHER_BROWSER.test(userAgent)) return "ios-browser";
+    // Sem o token do Safari = webview de app (TikTok, LinkedIn...): não há "Adicionar à Tela de Início".
+    return isIosSafari({ userAgent, maxTouchPoints }) ? "ios" : "none";
   }
   return hasPrompt ? "prompt" : "none";
 }

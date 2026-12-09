@@ -29,6 +29,9 @@ describe("getInstallSupport", () => {
     expect(getInstallSupport({ userAgent: UA.iphoneInstagram, maxTouchPoints: 5 })).toBe("none");
     expect(getInstallSupport({ userAgent: UA.iphoneFacebook, maxTouchPoints: 5 })).toBe("none");
     expect(getInstallSupport({ userAgent: UA.iphoneGoogleApp, maxTouchPoints: 5 })).toBe("none");
+    // WKWebView de app sem marcador próprio conhecido (TikTok, LinkedIn): falta o token do Safari.
+    const tiktok = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148 musical_ly_35.1.0 JsSdk/2.0 NetType/WIFI Channel/App Store";
+    expect(getInstallSupport({ userAgent: tiktok, maxTouchPoints: 5 })).toBe("none");
   });
   it("iPadOS reports a Mac UA: touch points tell it apart", () => {
     expect(isIos({ userAgent: UA.ipadAsMac, maxTouchPoints: 5 })).toBe(true);

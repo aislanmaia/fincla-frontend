@@ -1,4 +1,4 @@
-import { defineConfig } from "vite";
+import { defineConfig, loadEnv } from "vite";
 import react from "@vitejs/plugin-react";
 import path from "path";
 import { VitePWA } from "vite-plugin-pwa";
@@ -6,12 +6,19 @@ import { VitePWA } from "vite-plugin-pwa";
 // Tokens: T.bg em src/ui/tokens.js (este arquivo roda em Node, sem importar o módulo de UI).
 const BRAND_BG = "#F8F7F5";
 
-// Kill switch do PWA: VITE_PWA_KILL_SWITCH=1 nas variáveis de build do Cloudflare Pages + novo deploy.
+// Kill switch do PWA: VITE_PWA_KILL_SWITCH=1 nas variáveis de build do Cloudflare Pages (ou .env.production) + novo deploy.
 // O sw.js publicado passa a se autodestruir (desregistra e limpa caches) e src/main.jsx para de registrar,
 // então o desregistro se mantém. Para religar: remover a variável e publicar de novo.
-const PWA_KILL_SWITCH = process.env.VITE_PWA_KILL_SWITCH === "1";
+// Lido via loadEnv para valer a mesma fonte que o import.meta.env do src/main.jsx (.env* + ambiente).
+function isPwaKillSwitchOn(mode: string) {
+  return loadEnv(mode, process.cwd(), "VITE_").VITE_PWA_KILL_SWITCH === "1";
+}
 
-export default defineConfig({
+// Identificador do build gravado no sw.js. Sem ele o sw.js sairia idêntico a cada deploy (o precache só tem
+// offline.html e ícones) e o navegador nunca acharia versão nova — o aviso "Atualizar" não apareceria.
+const BUILD_ID = process.env.CF_PAGES_COMMIT_SHA || Date.now().toString(36);
+
+export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
     VitePWA({
@@ -24,13 +31,20 @@ export default defineConfig({
       srcDir: "src/pwa",
       filename: "sw.js",
       // Kill switch: ver PWA_KILL_SWITCH no topo do arquivo.
-      selfDestroying: PWA_KILL_SWITCH,
+      selfDestroying: isPwaKillSwitchOn(mode),
       devOptions: { enabled: false },
       injectManifest: {
         // Só o essencial offline entra no precache (poucos KB). Os assets com hash vão por cache em runtime
         // (CacheFirst, ver src/pwa/sw.js) — nada de baixar vários MiB na primeira visita em dados móveis.
         globPatterns: ["offline.html"],
         globIgnores: ["**/index.html"],
+        // Amarra a revisão do offline.html ao build: todo deploy muda o sw.js e dispara o aviso de versão nova.
+        manifestTransforms: [
+          async (entries) => ({
+            manifest: entries.map((e) => (e.url === "offline.html" ? { ...e, revision: `${e.revision}-${BUILD_ID}` } : e)),
+            warnings: [],
+          }),
+        ],
       },
       manifest: {
         name: "Fincla",
@@ -106,4 +120,4 @@ export default defineConfig({
     port: 3000,
     host: true,
   },
-});
+}));
