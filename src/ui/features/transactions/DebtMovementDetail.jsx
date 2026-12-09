@@ -1,9 +1,10 @@
 import React from "react";
 import { X } from "lucide-react";
 
+import { BottomSheet } from "../../components/BottomSheet.jsx";
 import { MovementTag } from "../../components/MovementTag.jsx";
 import { SkelText } from "../../components/Skeleton.jsx";
-import { SPACE, T } from "../../tokens";
+import { RADIUS, SPACE, T } from "../../tokens";
 import { G, MONEY_SIZES, TYPE } from "../../typography";
 import { fmtValorDaLinha } from "./shared/transactionFormat.js";
 import { toFiniteNumber } from "../../../api/money";
@@ -125,5 +126,45 @@ export function DebtMovementDetail({ movement, isMobile = false, loading = false
       ) : null}
       <div style={{ ...TYPE.rowMeta, color: T.inkGhost }}>Só leitura aqui; editar ou desfazer é na dívida.</div>
     </div>
+  );
+}
+
+/** R-TX11: o texto da confirmação de excluir uma parcela de dívida (derivado, Q8). */
+export function installmentDeleteNotice(link) {
+  const total = link?.installments_total;
+  const of = total != null ? `${link.installment_number}/${total}` : `${link?.installment_number}ª`;
+  return `Esta é a parcela ${of} de ${link?.debt_name}. Excluir tira o pagamento da dívida: ela volta a ficar a pagar. Dá para desfazer.`;
+}
+
+/**
+ * Confirmação de excluir a transação de uma parcela (R-TX11). Mesmas props de `ConfirmActionModal`/`ConfirmActionInline`
+ * (`tx` traz `debtLink`), para a página trocar uma pela outra. `inline` = no lugar dos botões da linha aberta (celular);
+ * sem `inline`, numa folha. Diferente da confirmação comum, aqui dá para desfazer (a parcela fica “a confirmar” na dívida).
+ */
+export function DebtInstallmentDeleteConfirm({ tx, busy = false, onConfirm, onCancel, inline = false }) {
+  const body = (
+    <div role="alertdialog" aria-label="Excluir esta transação?" data-testid="debt-installment-delete-confirm"
+      style={{ ...G, display: "flex", flexDirection: "column", gap: SPACE[10], padding: inline ? SPACE[12] : SPACE[16],
+        borderRadius: RADIUS.panel, background: inline ? T.redLight : "transparent" }}>
+      <div style={{ ...TYPE.rowText, color: T.ink }}>{installmentDeleteNotice(tx?.debtLink)}</div>
+      <div style={{ display: "flex", gap: SPACE[8] }}>
+        <button type="button" onClick={onConfirm} disabled={busy}
+          style={{ ...G, ...TYPE.link, flex: 1, padding: SPACE[10], borderRadius: RADIUS.control, border: `1px solid ${T.red}`,
+            background: T.surface, color: T.red, cursor: busy ? "default" : "pointer" }}>
+          🗑 Excluir
+        </button>
+        <button type="button" onClick={onCancel} disabled={busy}
+          style={{ ...G, ...TYPE.link, flex: 1, padding: SPACE[10], borderRadius: RADIUS.control, border: `1px solid ${T.border}`,
+            background: T.surface, color: T.ink, cursor: busy ? "default" : "pointer" }}>
+          Cancelar
+        </button>
+      </div>
+    </div>
+  );
+  if (inline) return body;
+  return (
+    <BottomSheet title="Excluir esta transação?" trapFocus onClose={onCancel} dismissible={!busy}>
+      {body}
+    </BottomSheet>
   );
 }

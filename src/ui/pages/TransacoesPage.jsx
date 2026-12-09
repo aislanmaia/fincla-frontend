@@ -102,6 +102,11 @@ import { useHasMobileChrome, useMobileMenu, useMobileScroller, useMobileSelectio
 import { BulkActionsToolbar, RowCheckbox, SelectionCount, bulkButton } from "../features/selection/BulkSelection.jsx";
 import { BulkMoveDialog } from "../features/transactions/bulkMove/BulkMoveDialog.jsx";
 import { mergeTransferRows, transfersToRows } from "../features/transactions/transferRows.js";
+import { debtMovementsToRows, mergeDebtMovementRows } from "../features/transactions/debtMovementRows.js";
+import { DebtInstallmentDeleteConfirm, DebtMovementDetail } from "../features/transactions/DebtMovementDetail.jsx";
+import { TransactionsSummaryCardMobile, useCardCollapsed } from "../features/transactions/TransactionsSummaryCardMobile.jsx";
+import { listDebtMovements } from "../../api/debtMovements";
+import { BottomSheet } from "../components/BottomSheet.jsx";
 import { listTransfers } from "../../api/transfers";
 import { buildTransactionsSummaryQuery, isUuidString, transactionsDateRangeFor } from "../data/transactionsAdapter.js";
 import {
@@ -346,6 +351,11 @@ export function larguraColunaTags(txs, { visiveis = TAGS_VISIVEIS, tetoChip = TA
 }
 
 
+/** Linhas que não são transação: transferência do extrato de uma conta e movimentação de dívida. Só leitura, sem seleção. */
+const isLedgerOnlyRow = (t) => t?.kind === "transfer" || t?.kind === "debtMovement";
+/** A transação é a parcela de uma dívida (R-TX11): a exclusão tem confirmação própria. */
+const isDebtInstallment = (t) => t?.debtLink?.role === "installment";
+
 /** Subtotal do dia SEM transferências: elas não são receita nem despesa (#268). */
 /**
  * Subtotal do dia (sem transferências) POR MOEDA (#315). As linhas são cada uma na
@@ -357,7 +367,7 @@ export function larguraColunaTags(txs, { visiveis = TAGS_VISIVEIS, tetoChip = TA
 const subtotaisDoDia = (txs, fallback) => {
   const porMoeda = new Map();
   for (const t of txs) {
-    if (t.kind === "transfer") continue;
+    if (isLedgerOnlyRow(t)) continue;
     const moeda = t.currency || fallback || null;
     porMoeda.set(moeda, (porMoeda.get(moeda) ?? 0) + t.val);
   }
@@ -428,6 +438,8 @@ const DetailPanel = ({
   setConfirmInline,
   confirmInlineBusy = false,
   onConfirmInline,
+  /* Dívidas: “Ver {dívida} ›” e o selo abrem `/debts/{id}`. */
+  onOpenDebt,
 }) => {
   /* A sanfona CRESCE quando a pergunta entra — e perto do fim da lista ela
      cresce para fora da tela: a confirmação nasce escondida, com os botões
@@ -458,6 +470,9 @@ const DetailPanel = ({
 
   if (!tx) return null;
   if (tx.kind === "transfer") return <TransferDetail tx={tx} inline={inline} isMobileDetail={isMobileDetail} />;
+  if (tx.kind === "debtMovement") {
+    return <DebtMovementDetail movement={tx.movement} isMobile={isMobileDetail} onClose={onClose} onOpenDebt={onOpenDebt} />;
+  }
   const isReceita = tx.val > 0;
   const statusPresentation = transactionStatus(tx.status);
   const accountLabel = transactionAccountLabel(tx, accounts);
@@ -606,7 +621,11 @@ const DetailPanel = ({
           convidaria a responder duas vezes, e a resposta certa está aqui. */}
       {pedidoAberto ? (
         <div ref={confirmRef} style={{ padding: inline ? "10px 12px 12px" : "14px 20px" }}>
-          <ConfirmActionInline
+          {(() => {
+            const Confirm = confirmInline.kind === "delete" && isDebtInstallment(tx) ? DebtInstallmentDeleteConfirm : ConfirmActionInline;
+            return (
+          <Confirm
+            inline
             kind={confirmInline.kind}
             desc={tx.desc}
             tx={tx}
@@ -614,6 +633,8 @@ const DetailPanel = ({
             onConfirm={() => onConfirmInline?.(confirmInline)}
             onCancel={() => setConfirmInline?.(null)}
           />
+            );
+          })()}
         </div>
       ) : (
       <div style={ inline && isMobileDetail
@@ -720,6 +741,8 @@ function TransacoesPageBody({
 }) {
   const urlSearch = useSearch({ strict: false });
   const navigate = useNavigate();
+  /* O selo e o “Ver {dívida} ›” abrem a dívida. */
+  const openDebt = useCallback((debtId) => navigate({ to: "/debts/$debtId", params: { debtId } }), [navigate]);
   /* Calculado UMA vez, no primeiro layout — redimensionar a janela não pode
      disparar refetch. E só cresce: trocar para uma lista mais densa aumenta a
      página, mas voltar não encolhe o que já foi carregado. */
@@ -2203,6 +2226,10 @@ function TransacoesPageBody({
     ? transactionsData.summary.balance
     : totalReceita - totalDespesaBruto + totalEstorno;
   const filteredCount = canUseRemoteSummary ? transactionsData.total : filtered.length;
+  /* Soma da lista (R-TX3): com movimentações no mês, o servidor a calcula sobre o filtro inteiro (`list_sum`) — nunca
+     a soma das linhas visíveis. Sem `debt_movements`, o saldo, como sempre. `list_sum` nulo (sem conversão) = sem soma. */
+  const debtMovementsBlock = canUseRemoteSummary ? (transactionsData.summary?.debt_movements ?? null) : null;
+  const listSum = debtMovementsBlock ? debtMovementsBlock.list_sum : saldo;
 
   /* O resumo veio SEM total: a organização tem contas em mais de uma moeda e
      faltou cotação, então o backend não somou (#170). Os KPIs abaixo derivam uns
@@ -2304,7 +2331,7 @@ function TransacoesPageBody({
   /* Seleção em lote: "todos" = os lançamentos já carregados (como no cartão);
      transferências do extrato não entram. */
   const selectableLoadedIds = useMemo(
-    () => (selectionEnabled ? txList.filter((t) => t.kind !== "transfer").map((t) => String(t.id)) : []),
+    () => (selectionEnabled ? txList.filter((t) => !isLedgerOnlyRow(t)).map((t) => String(t.id)) : []),
     [selectionEnabled, txList],
   );
   const selectableLoadedSet = useMemo(() => new Set(selectableLoadedIds), [selectableLoadedIds]);
@@ -2342,15 +2369,62 @@ function TransacoesPageBody({
     setBulkSelected((cur) => (cur.every((id) => loaded.has(id)) ? cur : cur.filter((id) => loaded.has(id))));
   }, [txList]);
 
+  /* Dívidas (B7, R-TX5): as linhas de movimentação (E24) só existem quando o resumo traz `debt_movements`. O BE zera
+     esse bloco para filtro que não é período/conta, e então a lista é só de transações (custo como gasto comum, R-TX6).
+     A resposta é guardada com a chave do pedido: trocar de organização/período/conta com a resposta antiga ainda em
+     voo não deixa a linha da outra org aparecer. */
+  const debtMovementsSummary = debtMovementsBlock;
+  const debtMovementsRange = useMemo(
+    () => transactionsDateRangeFor(filter.period, filter.customFrom, filter.customTo),
+    [filter.period, filter.customFrom, filter.customTo],
+  );
+  const debtMovementsKey = debtMovementsSummary && organizationId
+    ? JSON.stringify([organizationId, debtMovementsRange.date_start, debtMovementsRange.date_end, effectiveAccountSel])
+    : null;
+  const [debtMovementsState, setDebtMovementsState] = useState({ key: null, items: [] });
+  useEffect(() => {
+    if (!debtMovementsKey) return undefined;
+    let cancelled = false;
+    const query = { dateStart: debtMovementsRange.date_start, dateEnd: debtMovementsRange.date_end };
+    /* E24 recebe UMA conta; com várias no filtro, uma chamada por conta (a movimentação tem uma conta só). */
+    const calls = effectiveAccountSel.length
+      ? effectiveAccountSel.map((accountId) => listDebtMovements(organizationId, { ...query, accountId }))
+      : [listDebtMovements(organizationId, query)];
+    Promise.all(calls)
+      .then((answers) => {
+        const byId = new Map();
+        for (const a of answers) for (const m of a?.items ?? []) byId.set(m.id, m);
+        if (!cancelled) setDebtMovementsState({ key: debtMovementsKey, items: [...byId.values()] });
+      })
+      .catch(() => {
+        if (!cancelled) setDebtMovementsState({ key: debtMovementsKey, items: [] });
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debtMovementsKey]);
+  const summaryCardRef = useRef(null);
+  const [summaryCardCollapsed, setSummaryCardCollapsed] = useCardCollapsed(summaryCardRef);
+  const debtMovementRows = useMemo(
+    () => (debtMovementsKey && debtMovementsState.key === debtMovementsKey
+      ? debtMovementsToRows(debtMovementsState.items, { dateStart: debtMovementsRange.date_start, dateEnd: debtMovementsRange.date_end })
+      : []),
+    [debtMovementsKey, debtMovementsState, debtMovementsRange],
+  );
+
   const displayedRows = useMemo(() => {
-    if (!transferRows.length || !sortedByDate) return transactionsWindow;
-    return mergeTransferRows(transactionsWindow, transferRows, {
+    if (!sortedByDate || (!transferRows.length && !debtMovementRows.length)) return transactionsWindow;
+    const mergeOptions = {
       hasMore: shouldUseRealData ? transactionsData.hasMore : visible < filtered.length,
       ascending: filter.sort?.[0]?.dir === "asc",
-    });
-  }, [transactionsWindow, transferRows, sortedByDate, shouldUseRealData, transactionsData.hasMore,
+    };
+    const withTransfers = mergeTransferRows(transactionsWindow, transferRows, mergeOptions);
+    return mergeDebtMovementRows(withTransfers, debtMovementRows, mergeOptions);
+  }, [transactionsWindow, transferRows, debtMovementRows, sortedByDate, shouldUseRealData, transactionsData.hasMore,
       visible, filtered.length, filter.sort]);
-  const shownTransferCount = displayedRows.length - transactionsWindow.length;
+  const shownMovementCount = displayedRows.filter((r) => r.kind === "debtMovement").length;
+  const shownTransferCount = displayedRows.length - transactionsWindow.length - shownMovementCount;
   /** Transferências existem no recorte mas a ordenação não é por data: avisa. */
   const transfersHiddenBySort = transferRows.length > 0 && !sortedByDate;
 
@@ -3796,7 +3870,7 @@ function TransacoesPageBody({
         totalUnfiltered={narrowedByMoreThanPeriod && effectiveAccountSel.length === 0 ? periodTotal.total : null}
         transfers={shownTransferCount}
         pending={filter.settlement === "todas" ? pendingCount : 0}
-        sum={canUseRemoteSummary || filtered.length ? saldo : null}
+        sum={canUseRemoteSummary || filtered.length ? listSum : null}
         fmt={fmtResumo}
         loading={tagFilterBlocked || listNeverLoaded}
         statusLabel={
@@ -4004,7 +4078,7 @@ function TransacoesPageBody({
                       className={settledFlashId === tx.id ? "fincla-tx-settled" : undefined}
                       style={{ flex: "none", width: selectionGutterPx, alignSelf: "stretch", display: "grid", placeItems: "center",
                         background: selected?.id === tx.id ? `${catColor(tx.cat, tx.categorySystemKey, tx.categoryColor)}08` : "transparent" }}>
-                      {tx.kind === "transfer" ? null : (
+                      {isLedgerOnlyRow(tx) ? null : (
                         <RowCheckbox aria-label={`Selecionar ${tx.desc}`} checked={bulkSelectedSet.has(String(tx.id))}
                           onChange={() => toggleBulk(String(tx.id))} />
                       )}
@@ -4022,10 +4096,11 @@ function TransacoesPageBody({
                     dateLabel={rotuloDeData(tx.date)}
                     /* Transferência (extrato de uma conta) não é transação: sem
                        editar/excluir/liquidar/duplicar — o toque só mostra o detalhe. */
-                    quickActions={tx.kind === "transfer" ? null : quickActions}
-                    onFilterByCategory={tx.kind === "transfer" ? undefined : filterByCategoryFromRow}
-                    onFilterByTag={tx.kind === "transfer" ? undefined : filterByTagFromRow}
-                    swipe={isMobile && tx.kind !== "transfer" ? swipeActions : null}
+                    quickActions={isLedgerOnlyRow(tx) ? null : quickActions}
+                    onFilterByCategory={isLedgerOnlyRow(tx) ? undefined : filterByCategoryFromRow}
+                    onFilterByTag={isLedgerOnlyRow(tx) ? undefined : filterByTagFromRow}
+                    swipe={isMobile && !isLedgerOnlyRow(tx) ? swipeActions : null}
+                    onOpenDebt={openDebt}
                     flash={settledFlashId === tx.id}
                     busy={rowBusyId != null && String(rowBusyId) === String(tx.id)}
                     /* A LISTA medida, não a viewport — a mesma régua de
@@ -4057,7 +4132,13 @@ function TransacoesPageBody({
                       numa coluna de 320 px que, em 1366×768, sobrava com 32 px
                       de área rolável — sem os botões Editar e Excluir à vista.
                       Mesmo padrão dos itens de fatura em Cartões. */}
-                  {selected?.id === tx.id && (
+                  {selected?.id === tx.id && isMobile && tx.kind === "debtMovement" && (
+                    /* Celular: a movimentação abre numa folha de baixo, não na sanfona (TX19). */
+                    <BottomSheet native title={tx.movement?.label} onClose={() => setSelected(null)} trapFocus>
+                      <DebtMovementDetail movement={tx.movement} isMobile onOpenDebt={openDebt} />
+                    </BottomSheet>
+                  )}
+                  {selected?.id === tx.id && !(isMobile && tx.kind === "debtMovement") && (
                     <div
                       ref={revealAccordion}
                       role="region"
@@ -4085,6 +4166,7 @@ function TransacoesPageBody({
                         setConfirmInline={setConfirmInline}
                         confirmInlineBusy={confirmInlineBusy}
                         onConfirmInline={responderConfirmInline}
+                        onOpenDebt={openDebt}
                         onRowLeave={startRowLeave}
                         onDuplicateTx={onDuplicateTx}
                         onFilterByCategory={filterByCategoryFromRow}
@@ -4353,6 +4435,8 @@ function TransacoesPageBody({
               compactLabels={viewportWidth < 1400}
               fmt={fmtResumo}
               currency={summaryCurrency}
+              debtPaydown={debtMovementsBlock?.paydown ?? null}
+              received={debtMovementsBlock?.received ?? null}
             />
           </div>
         )}
@@ -4462,6 +4546,24 @@ function TransacoesPageBody({
           />
         )}
       </div>
+
+      {/* Celular: o cartão de resumo (B7, opção A) vem logo abaixo do título, em todo mês, antes da busca. */}
+      {isMobile && (
+        <TransactionsSummaryCardMobile
+          resultado={saldo}
+          receita={totalReceita}
+          despesa={totalDespesaLiquido}
+          debtPaydown={debtMovementsBlock?.paydown ?? null}
+          received={debtMovementsBlock?.received ?? null}
+          dateStart={debtMovementsRange.date_start}
+          dateEnd={debtMovementsRange.date_end}
+          unknown={tagFilterBlocked || listNeverLoaded || resumoSemConversao}
+          fmt={fmtResumo}
+          cardRef={summaryCardRef}
+          collapsed={summaryCardCollapsed}
+          onCollapsedChange={setSummaryCardCollapsed}
+        />
+      )}
 
       {/* A faixa de cards de views salvas saiu: ela virou o chip da barra de
           comando (`savedViewsChip`). O formulário de salvar/atualizar continua
@@ -4589,8 +4691,10 @@ function TransacoesPageBody({
 
       {ajudaAberta && <ShortcutsModal onClose={() => setAjudaAberta(false)} />}
 
-      {confirmAcao && (
-        <ConfirmActionModal
+      {confirmAcao && (() => {
+        const ConfirmDialog = confirmAcao.kind === "delete" && isDebtInstallment(confirmAcao.tx) ? DebtInstallmentDeleteConfirm : ConfirmActionModal;
+        return (
+        <ConfirmDialog
           kind={confirmAcao.kind}
           desc={confirmAcao.tx.desc}
           /* O cartão da transação dentro do modal responde "qual delas?" sem a
@@ -4605,6 +4709,7 @@ function TransacoesPageBody({
             valorFormatado: fmtValorDaLinha(confirmAcao.tx.val, confirmAcao.tx.currency),
             parcela: confirmAcao.tx.parcela,
             currency: confirmAcao.tx.currency,
+            debtLink: confirmAcao.tx.debtLink,
           }}
           busy={deletingBusy}
           onCancel={() => setConfirmAcao(null)}
@@ -4640,7 +4745,8 @@ function TransacoesPageBody({
             startRowLeave(tx.id);
           }}
         />
-      )}
+        );
+      })()}
 
       {/* ── MOBILE FILTER BOTTOM SHEET ───────────────────────────────── */}
       {isMobile && (filtersOpen || sheetClosing) && (

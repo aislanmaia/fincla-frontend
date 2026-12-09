@@ -1,0 +1,271 @@
+/** @vitest-environment jsdom */
+import React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+
+/**
+ * Transações com dívidas (SPEC-telas B7). Os dados de resumo vêm do exemplo de contrato do backend
+ * (`transactions_debt.example.json`), depois do `unwrapMoney` que `getTransactionsSummary` faz; a lista e as
+ * movimentações (E24) são mockadas com os goldens da SPEC: dezembro (quitação −50.010,00, 8 linhas, soma −54.006,40)
+ * e novembro (entrada +20.000,00 + Mercado −350,00, soma 19.650,00).
+ */
+
+const navigateMock = vi.fn();
+vi.mock("@tanstack/react-router", () => ({
+  useNavigate: () => navigateMock,
+  useSearch: () => ({}),
+  useRouterState: (opts) =>
+    typeof opts?.select === "function"
+      ? opts.select({ location: { pathname: "/transactions", search: {} } })
+      : { location: { pathname: "/transactions", search: {} } },
+}));
+
+let summaryMock;
+let transactionsList;
+const removeTransactionMock = vi.fn().mockResolvedValue(undefined);
+const defaultTransactionsData = () => ({
+  isLoading: false, error: "", hasLoaded: true, summary: summaryMock, transactions: transactionsList,
+  total: transactionsList.length, hasMore: false, removeTransaction: removeTransactionMock, setTransactionSettled: vi.fn(),
+});
+const transactionsDataMock = vi.fn(defaultTransactionsData);
+vi.mock("../../features/transactions/useTransactionsData.js", () => ({
+  useTransactionsData: (...args) => transactionsDataMock(...args),
+}));
+vi.mock("../../features/tags/useCategoryTagsData.js", () => ({
+  useCategoryTagsData: () => ({ isLoading: false, categories: [] }),
+}));
+vi.mock("../../features/transactions/filters/useTransactionsTagCatalog.js", () => ({
+  useTransactionsTagCatalog: () => ({ rows: [], loading: false, error: "" }),
+}));
+vi.mock("../../features/transactions/useTransactionsFacetCounts.js", () => ({
+  useTransactionsFacetCounts: () => ({ counts: null, isLoading: false, total: null, buckets: null, optionCount: () => null, optionCountByLabel: () => null }),
+}));
+vi.mock("../../../api/balanceAdjustments", () => ({ listOrgBalanceAdjustments: vi.fn().mockResolvedValue([]) }));
+vi.mock("../../../api/accounts", () => ({ listAccounts: vi.fn().mockResolvedValue([{ id: "acc-1", name: "Conta principal", currency: "BRL" }]) }));
+vi.mock("../../../api/creditCards", async (importOriginal) => ({ ...(await importOriginal()), listCreditCards: vi.fn().mockResolvedValue([]) }));
+vi.mock("../../features/transactions/useNarrowestFilter.js", () => ({ useNarrowestFilter: () => ({ narrowest: null }) }));
+vi.mock("../../../api/transfers", () => ({ listTransfers: vi.fn().mockResolvedValue([]) }));
+vi.mock("../../../api/organizations", () => ({ getOrganization: vi.fn(() => Promise.resolve({ id: "org-test", base_currency: "BRL" })) }));
+const listDebtMovementsMock = vi.fn();
+vi.mock("../../../api/debtMovements", () => ({ listDebtMovements: (...a) => listDebtMovementsMock(...a) }));
+
+import { TransacoesPage } from "../TransacoesPage.jsx";
+import fixture from "../../../api/__fixtures__/transactions_debt.example.json";
+import { unwrapMoney } from "../../../api/money";
+
+const NB = " ";
+const money = (amount) => ({ amount, currency: "BRL" });
+const summaryOf = (raw) => ({ ...unwrapMoney(raw), currency: "BRL" });
+
+const settlement = {
+  id: "m-settle", kind: "settlement", label: "Abatimento de dívida", occurred_on: "2026-12-05",
+  signed_amount: money("-50010.00"), amount: money("50010.00"), principal_amount: money("49403.17"),
+  cost_amount: money("606.83"), interest_forgone: money("17434.68"),
+  account: { id: "acc-1", name: "Conta principal" },
+  debt: { id: "debt-car", name: "Financiamento do carro", status: "settled", product_type: "vehicle_loan" },
+  description: "Quitação do Financiamento do carro", reconciled: false, reversed: false,
+};
+const received = {
+  id: "m-in", kind: "disbursement", label: "Empréstimo recebido", occurred_on: "2026-11-05",
+  signed_amount: money("20000.00"), amount: money("20000.00"), principal_amount: money("20000.00"), cost_amount: null,
+  account: { id: "acc-1", name: "Conta principal" },
+  debt: { id: "debt-b", name: "Empréstimo Banco B", status: "active", product_type: "personal_loan" },
+  description: "Empréstimo Banco B", reconciled: false, reversed: false,
+};
+const tx = (id, date, desc, val, extra = {}) => ({
+  id, date, desc, cat: "Financiamentos e dívidas", val, method: "Pix", type: "expense", icon: "🏠", status: "confirmado",
+  rec: false, tags: [], settled: true, settleable: true, currency: "BRL", ...extra,
+});
+const decList = [
+  tx("t1", "20/12/2026", "Apartamento", -1992, { debtLink: { debt_id: "debt-apt", debt_name: "Financiamento do apartamento", role: "installment", installment_number: 34, installments_total: 240 } }),
+  tx("t2", "15/12/2026", "Mercado", -392),
+  tx("t3", "12/12/2026", "Farmácia", -250),
+  tx("t4", "10/12/2026", "Escola", -612.4),
+  tx("t5", "08/12/2026", "Padaria", -300),
+  tx("t6", "03/12/2026", "Transporte", -200),
+  tx("t7", "02/12/2026", "Lazer", -250),
+];
+const novList = [tx("n1", "12/11/2026", "Mercado", -350)];
+
+beforeEach(() => {
+  vi.stubGlobal("IntersectionObserver", class { observe() {} unobserve() {} disconnect() {} });
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-31T12:00:00"));
+  localStorage.clear();
+  listDebtMovementsMock.mockReset();
+  navigateMock.mockReset();
+  summaryMock = summaryOf(fixture.transactions_summary_with_debt_movements);
+  transactionsList = decList;
+  transactionsDataMock.mockImplementation(defaultTransactionsData);
+  Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 1440 });
+  Object.defineProperty(window, "innerHeight", { configurable: true, writable: true, value: 900 });
+});
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+const renderPage = (props = {}) =>
+  render(
+    <TransacoesPage onNav={vi.fn()} onNewTx={vi.fn()} onEditTx={vi.fn()} isMobile={false} dataMode="live"
+      organizationId="org-test" transactionsRefreshToken={0} onTransactionsInvalidate={vi.fn()} {...props} />,
+  );
+const rows = (c) => c.querySelectorAll("[data-tx-row]");
+const P21 = /não é (gasto|receita)/i;
+
+describe("dezembro: quitação, sem entrada", () => {
+  it("8 linhas (7 + a quitação), 4 números e soma da lista −R$ 54.006,40 vinda de list_sum", async () => {
+    listDebtMovementsMock.mockResolvedValue({ items: [settlement] });
+    const { container } = renderPage();
+    await waitFor(() => expect(rows(container).length).toBe(8));
+    // E24 com o mesmo período do resumo e sem conta (nenhuma filtrada)
+    expect(listDebtMovementsMock).toHaveBeenCalledWith("org-test", { dateStart: "2026-12-01", dateEnd: "2026-12-31" });
+    expect(container.querySelector('[data-spec="TX3"], [data-spec="TX4"], [data-spec="TX5"]')).not.toBeNull();
+    expect(container.querySelectorAll("[data-fig]").length).toBe(4);
+    expect(container.textContent).toContain("Abatimento de dívida");
+    expect(screen.getByTestId("transactions-list-header").textContent).toContain(`−R$${NB}54.006,40`);
+    expect(container.textContent).not.toMatch(P21);
+  });
+
+  it("a soma não depende das linhas visíveis: com a lista de 5 itens o número é o mesmo", async () => {
+    listDebtMovementsMock.mockResolvedValue({ items: [settlement] });
+    transactionsList = decList.slice(0, 5);
+    transactionsDataMock.mockImplementation(() => ({ ...defaultTransactionsData(), hasMore: true, total: 7 }));
+    renderPage();
+    await waitFor(() => expect(screen.getByTestId("transactions-list-header").textContent).toContain(`−R$${NB}54.006,40`));
+  });
+
+  it("a linha da quitação: etiqueta, selo, −R$ 50.010,00 e a divisão; sem caixa de seleção nem ações rápidas", async () => {
+    listDebtMovementsMock.mockResolvedValue({ items: [settlement] });
+    const { container } = renderPage();
+    await waitFor(() => expect(rows(container).length).toBe(8));
+    const row = container.querySelector('[data-tx-row="debt-movement:m-settle"]');
+    expect(row.querySelector('[data-spec="TX14"]').textContent).toBe("Abatimento de dívida");
+    expect(row.querySelector('[data-spec="TX13"]').textContent).toBe("Financiamento do carro · quitada");
+    expect(row.textContent).toContain(`−R$${NB}50.010,00`);
+    expect(row.textContent).toContain(`R$${NB}49.403,17 abateu a dívida · R$${NB}606,83 juros (gasto)`);
+    expect(screen.queryByLabelText(/Selecionar Quitação/)).toBeNull();
+    expect(screen.queryByLabelText(/Excluir Quitação/)).toBeNull();
+  });
+
+  it("abrir a quitação mostra o detalhe só de leitura; “Ver Financiamento do carro ›” vai para a dívida", async () => {
+    listDebtMovementsMock.mockResolvedValue({ items: [settlement] });
+    const { container } = renderPage();
+    await waitFor(() => expect(rows(container).length).toBe(8));
+    await userEvent.click(container.querySelector('[data-tx-row="debt-movement:m-settle"]'));
+    const detail = await screen.findByTestId("debt-movement-detail");
+    expect(within(detail).getByText("Só leitura aqui; editar ou desfazer é na dívida.")).toBeTruthy();
+    await userEvent.click(within(detail).getByText("Ver Financiamento do carro ›"));
+    expect(navigateMock).toHaveBeenCalledWith({ to: "/debts/$debtId", params: { debtId: "debt-car" } });
+  });
+});
+
+describe("novembro: empréstimo recebido", () => {
+  beforeEach(() => {
+    vi.setSystemTime(new Date("2026-11-30T12:00:00"));
+    summaryMock = summaryOf(fixture.transactions_summary_with_debt_received);
+    transactionsList = novList;
+  });
+
+  it("2 linhas, 4 números com Empréstimo recebido +R$ 20.000,00 e soma +R$ 19.650,00", async () => {
+    listDebtMovementsMock.mockResolvedValue({ items: [received] });
+    const { container } = renderPage();
+    await waitFor(() => expect(rows(container).length).toBe(2));
+    expect(listDebtMovementsMock).toHaveBeenCalledWith("org-test", { dateStart: "2026-11-01", dateEnd: "2026-11-30" });
+    const recebido = container.querySelector('[data-fig="recebido"]');
+    expect(recebido.textContent).toContain("Empréstimo recebido");
+    expect(recebido.textContent).toContain(`+R$${NB}20.000,00`);
+    expect(container.querySelector('[data-fig="abatimento"]')).toBeNull();
+    expect(screen.getByTestId("transactions-list-header").textContent).toContain(`+R$${NB}19.650,00`);
+    const row = container.querySelector('[data-tx-row="debt-movement:m-in"]');
+    expect(row.querySelector('[data-spec="TX14"]').textContent).toBe("Empréstimo recebido");
+    expect(row.textContent).not.toMatch(P21);
+  });
+});
+
+describe("troca de organização com resposta atrasada", () => {
+  it("a movimentação da organização antiga não aparece na nova", async () => {
+    let resolveOld;
+    listDebtMovementsMock.mockImplementation((org) =>
+      org === "org-old" ? new Promise((r) => { resolveOld = r; }) : Promise.resolve({ items: [] }));
+    const { container, rerender } = renderPage({ organizationId: "org-old" });
+    await waitFor(() => expect(listDebtMovementsMock).toHaveBeenCalledWith("org-old", expect.anything()));
+    rerender(
+      <TransacoesPage onNav={vi.fn()} onNewTx={vi.fn()} onEditTx={vi.fn()} isMobile={false} dataMode="live"
+        organizationId="org-new" transactionsRefreshToken={0} onTransactionsInvalidate={vi.fn()} />,
+    );
+    await waitFor(() => expect(listDebtMovementsMock).toHaveBeenCalledWith("org-new", expect.anything()));
+    resolveOld({ items: [settlement] });
+    await new Promise((r) => setTimeout(r, 0));
+    expect(container.querySelector('[data-tx-row="debt-movement:m-settle"]')).toBeNull();
+    expect(rows(container).length).toBe(7);
+  });
+});
+
+describe("mês sem dívida: igual a hoje", () => {
+  beforeEach(() => {
+    summaryMock = { total_income: 0, total_expenses: 5869.87, total_refunds: 0, balance: -5869.87, currency: "BRL", debt_movements: null };
+    transactionsList = decList.slice(1);
+  });
+
+  it("não chama E24, não tem etiqueta nem abatimento, e a soma é o saldo", async () => {
+    const { container } = renderPage();
+    await waitFor(() => expect(rows(container).length).toBe(6));
+    expect(listDebtMovementsMock).not.toHaveBeenCalled();
+    expect(container.querySelector('[data-spec="TX14"]')).toBeNull();
+    expect(container.querySelector("[data-layout]")).toBeNull();
+    expect(container.textContent).not.toContain("Abatimento de dívida");
+    expect(screen.getByTestId("transactions-list-header").textContent).toContain(`−R$${NB}5.869,87`);
+  });
+
+  it("com filtro que zera debt_movements a linha de custo vem como gasto comum, sem selo de movimentação", async () => {
+    transactionsList = [tx("c1", "05/12/2026", "Juros · Quitação · Financiamento do carro", -606.83,
+      { debtLink: { debt_id: "debt-car", debt_name: "Financiamento do carro", role: "movement_cost", installment_number: null, installments_total: 48 } })];
+    const { container } = renderPage();
+    await waitFor(() => expect(rows(container).length).toBe(1));
+    expect(container.querySelector("[data-spec]")?.getAttribute("data-spec")).not.toBe("TX13");
+    expect(container.querySelector('[data-spec="TX12"]')).toBeNull();
+    expect(container.querySelector('[data-spec="TX14"]')).toBeNull();
+    expect(container.textContent).toContain(`−R$${NB}606,83`);
+  });
+});
+
+describe("parcela de dívida", () => {
+  beforeEach(() => {
+    listDebtMovementsMock.mockResolvedValue({ items: [settlement] });
+  });
+
+  it("selo na linha; excluir pede a confirmação da parcela e confirma pela exclusão de sempre", async () => {
+    const { container } = renderPage();
+    await waitFor(() => expect(rows(container).length).toBe(8));
+    expect(container.querySelector('[data-tx-row="t1"] [data-spec="TX12"]').textContent).toBe("Financiamento do apartamento · 34/240");
+    await userEvent.click(screen.getByLabelText("Excluir Apartamento"));
+    const dialog = await screen.findByTestId("debt-installment-delete-confirm");
+    expect(dialog.textContent).toContain(
+      "Esta é a parcela 34/240 de Financiamento do apartamento. Excluir tira o pagamento da dívida: ela volta a ficar a pagar. Dá para desfazer.");
+    await userEvent.click(within(dialog).getByRole("button", { name: /Excluir/ }));
+    await waitFor(() => expect(removeTransactionMock).toHaveBeenCalledWith("t1"));
+  });
+
+  it("excluir uma transação comum continua com a confirmação de sempre", async () => {
+    const { container } = renderPage();
+    await waitFor(() => expect(rows(container).length).toBe(8));
+    await userEvent.click(screen.getByLabelText("Excluir Mercado"));
+    expect(screen.queryByTestId("debt-installment-delete-confirm")).toBeNull();
+    expect(await screen.findByText("Excluir esta transação?")).toBeTruthy();
+  });
+});
+
+describe("celular", () => {
+  it("o cartão de resumo mostra o mês e a linha de abatimento", async () => {
+    listDebtMovementsMock.mockResolvedValue({ items: [settlement] });
+    Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 390 });
+    const { container } = renderPage({ isMobile: true });
+    await waitFor(() => expect(container.querySelector('[data-spec="TX23"]')).not.toBeNull());
+    expect(container.querySelector('[data-spec="TX23"]').textContent).toContain("Resultado de dezembro");
+    expect(container.querySelector('[data-spec="TX24"]').textContent).toBe(`Abatimento de dívida−R$${NB}49.403,17`);
+    expect(container.querySelector('[data-spec="TX23"]').textContent).not.toMatch(P21);
+  });
+});
