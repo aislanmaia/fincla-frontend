@@ -218,7 +218,7 @@ describe("LoginPage password login announces the offer", () => {
     render(<LoginPage onLogin={onLogin} />);
     fill();
     await waitFor(() => expect(seen).toHaveBeenCalledTimes(1));
-    expect(seen.mock.calls[0][0].detail).toEqual({ userId: "u1", onboardingRequired: false });
+    expect(seen.mock.calls[0][0].detail).toEqual({ userId: "u1", email: "a@b.c", onboardingRequired: false });
     off();
   });
 

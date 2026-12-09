@@ -1,15 +1,13 @@
 import { WebAuthnAbortService } from "@simplewebauthn/browser";
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { SESSION_ENDED_EVENT, getSessionUserId, isSessionReady } from "../../../pwa/sessionSignal.js";
-import { BottomSheet } from "../../components/BottomSheet.jsx";
-import { useFocusTrap } from "../../components/useFocusTrap.js";
-import { RADIUS, SPACE, T } from "../../tokens";
-import { G, TYPE } from "../../typography";
-import { describeRegisterError, registerThisDevice, resumeRegistration } from "./passkeyActions.js";
-import { PasswordPrompt, usePasswordRequest } from "./PasskeyPasswordPrompt.jsx";
+import { GESTURE_LOST, REGISTER_ALREADY, TOO_MANY_ATTEMPTS, describeRegisterError, isApiError, isTooManyAttempts, registerThisDevice, resumeRegistration } from "./passkeyActions.js";
+import { PasskeyOfferSheet } from "./PasskeyOfferSheet.jsx";
+import { usePasswordRequest } from "./PasskeyPasswordPrompt.jsx";
+import { getOfferCopy } from "./passkeyOfferCopy.js";
 import { PASSKEY_OFFER_EVENT } from "./passkeyEvents.js";
-import { hasPlatformAuthenticator, passkeyMethodName, passkeyMethodPhrase, readPasskeyEnvironment } from "./passkeyPlatform.js";
+import { hasPlatformAuthenticator, isPasskeyCancel, readPasskeyEnvironment } from "./passkeyPlatform.js";
 
 const ROUTE_RECHECK_MS = 500;
 const WIDE_QUERY = "(min-width: 768px)";
@@ -19,6 +17,17 @@ export const offerDismissedKey = (userId) => `fincla_passkey_offer_dismissed:${u
 const BLOCKED_ROUTES = /^\/(checkout|oauth|onboarding|login)(\/|$)/;
 export const offerAllowedHere = (pathname) => !BLOCKED_ROUTES.test(pathname || "");
 
+export const NETWORK_ERROR = "Sem conexão ou erro no nosso sistema. Verifique a internet e tente de novo.";
+
+/** Texto da caixa vermelha: o do backend quando ele respondeu com um erro do pedido; senão "sem conexão ou erro no sistema". */
+function offerErrorMessage(error) {
+  if (error?.gestureLost) return GESTURE_LOST;
+  if (error?.name === "InvalidStateError") return REGISTER_ALREADY;
+  if (isTooManyAttempts(error)) return TOO_MANY_ATTEMPTS;
+  if (isApiError(error) && error.response.status < 500) return describeRegisterError(error) || NETWORK_ERROR;
+  return NETWORK_ERROR;
+}
+
 const isWide = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(WIDE_QUERY).matches;
 
 function readDismissed(userId) {
@@ -26,61 +35,6 @@ function readDismissed(userId) {
 }
 function writeDismissed(userId) {
   try { window.localStorage.setItem(offerDismissedKey(userId), "1"); } catch { /* sem armazenamento: o convite pode voltar */ }
-}
-
-/** Conteúdo comum da folha (celular) e do diálogo (computador). */
-function OfferBody({ method, phrase, busy, message, tapToContinue, onAccept, onDismiss, passwordRequest }) {
-  if (passwordRequest.prompt) {
-    return (
-      <div style={{ marginTop: SPACE[8] }}>
-        <PasswordPrompt key={passwordRequest.prompt.id} incorrect={passwordRequest.prompt.incorrect}
-          onSubmit={passwordRequest.submit} onCancel={passwordRequest.cancel} />
-      </div>
-    );
-  }
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: SPACE[16], marginTop: SPACE[8] }}>
-      <p style={{ ...G, fontSize: 16, lineHeight: 1.5, color: T.ink, margin: 0 }}>
-        Use {phrase} para entrar no Fincla sem digitar a senha.
-      </p>
-      {message && <p role="alert" style={{ ...G, ...TYPE.support, color: T.red, margin: 0 }}>{message}</p>}
-      <button type="button" onClick={onAccept} disabled={busy}
-        style={{ ...G, ...TYPE.buttonMobile, minHeight: 48, border: "none", borderRadius: RADIUS.chip, background: busy ? T.inkFaint : T.ink, color: T.surface, cursor: busy ? "not-allowed" : "pointer" }}>
-        {busy ? "Ativando…" : tapToContinue ? "Tocar para continuar" : `Ativar ${method}`}
-      </button>
-      <button type="button" onClick={onDismiss} disabled={busy}
-        style={{ ...G, ...TYPE.buttonMobile, minHeight: 48, border: "none", borderRadius: RADIUS.chip, background: "none", color: T.inkMid, cursor: "pointer" }}>
-        Agora não
-      </button>
-    </div>
-  );
-}
-
-const TITLE = "Entrar mais rápido da próxima vez?";
-
-/** Diálogo do computador. `dismissible` falso (ativando) = Esc e fundo não fecham. */
-function OfferDialog({ children, onClose, dismissible }) {
-  const ref = useRef(null);
-  const titleId = useId();
-  // Prende o Tab dentro e devolve o foco a quem o tinha ao abrir.
-  useFocusTrap(ref, true);
-  useEffect(() => {
-    ref.current?.querySelector("button")?.focus();
-  }, []);
-  useEffect(() => {
-    const onKey = (e) => { if (e.key === "Escape" && dismissible) onClose(); };
-    document.addEventListener("keydown", onKey);
-    return () => document.removeEventListener("keydown", onKey);
-  }, [onClose, dismissible]);
-  return (
-    <div role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={(e) => { if (e.target === e.currentTarget && dismissible) onClose(); }}
-      style={{ position: "fixed", inset: 0, background: T.scrimDeep, display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: SPACE[16] }}>
-      <div ref={ref} style={{ background: T.surface, borderRadius: RADIUS.modal, padding: SPACE[24], maxWidth: 420, width: "100%", boxSizing: "border-box" }}>
-        <h2 id={titleId} style={{ ...G, ...TYPE.drawerSubtitle, color: T.ink, margin: 0 }}>{TITLE}</h2>
-        {children}
-      </div>
-    </div>
-  );
 }
 
 /**
@@ -94,7 +48,9 @@ function OfferDialog({ children, onClose, dismissible }) {
  */
 export function PasskeyOffer() {
   const [userId, setUserId] = useState(null);
-  const [busy, setBusy] = useState(false);
+  // "invite" | "activating" | "error" | "success"
+  const [phase, setPhase] = useState("invite");
+  const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
   const [pending, setPending] = useState(null);
   const acceptGen = useRef(0);
@@ -114,7 +70,7 @@ export function PasskeyOffer() {
     let alive = true;
     const ready = (id) => isSessionReady() && getSessionUserId() === id && offerAllowedHere(window.location.pathname);
     const onOffer = async (event) => {
-      const { userId: id, onboardingRequired } = event.detail ?? {};
+      const { userId: id, onboardingRequired, email: userEmail } = event.detail ?? {};
       if (!id || onboardingRequired !== false || readDismissed(id) || !ready(id)) return;
       try {
         if (!(await hasPlatformAuthenticator())) return;
@@ -123,12 +79,14 @@ export function PasskeyOffer() {
         if (!alive || readDismissed(id) || !ready(id)) return;
         setMessage("");
         setPending(null);
+        setPhase("invite");
+        setEmail(userEmail ?? "");
         setUserId(id);
       } catch {
         /* sem convite: nunca atrapalha o login */
       }
     };
-    const onSessionEnded = () => { abortInFlight(); setUserId(null); setBusy(false); setMessage(""); setPending(null); };
+    const onSessionEnded = () => { abortInFlight(); setUserId(null); setPhase("invite"); setMessage(""); setPending(null); };
     window.addEventListener(PASSKEY_OFFER_EVENT, onOffer);
     window.addEventListener(SESSION_ENDED_EVENT, onSessionEnded);
     return () => {
@@ -145,7 +103,7 @@ export function PasskeyOffer() {
       if (isSessionReady() && getSessionUserId() === userId && offerAllowedHere(window.location.pathname)) return;
       abortInFlight();
       setUserId(null);
-      setBusy(false);
+      setPhase("invite");
       setPending(null);
     };
     const timer = window.setInterval(recheck, ROUTE_RECHECK_MS);
@@ -153,7 +111,8 @@ export function PasskeyOffer() {
     return () => { window.clearInterval(timer); window.removeEventListener("popstate", recheck); };
   }, [userId, abortInFlight]);
 
-  // Esc, fundo, "Fechar" e arrasto só fecham: voltam no próximo login por senha. Nada disso vale durante a ativação.
+  const busy = phase === "activating";
+  // Esc, fundo, ✕ e arrasto só fecham: voltam no próximo login por senha. Nada disso vale durante a ativação.
   const close = useCallback(() => { if (!busy) setUserId(null); }, [busy]);
   // Só o "Agora não" explícito é recusa permanente neste aparelho.
   const refuse = useCallback(() => {
@@ -165,27 +124,31 @@ export function PasskeyOffer() {
   const accept = useCallback(async () => {
     const gen = ++acceptGen.current;
     const isCurrent = () => acceptGen.current === gen;
-    setBusy(true);
+    setPhase("activating");
     setMessage("");
     try {
       await (pending ? resumeRegistration(pending, { isCurrent }) : registerThisDevice({ requestPassword, isCurrent }));
       if (!isCurrent()) return;
       writeDismissed(userId);
-      setBusy(false);
       setPending(null);
-      setUserId(null);
+      setPhase("success");
     } catch (error) {
       if (!isCurrent()) return;
-      // Já cadastrado ou falha: a mensagem fica no convite; cancelar o diálogo do sistema só volta ao estado normal.
       setPending(error?.pendingCeremony ?? null);
-      const text = describeRegisterError(error);
-      if (text) setMessage(text);
-      setBusy(false);
+      // Cancelou o sistema (ou a senha): volta ao convite, sem erro.
+      if (isPasskeyCancel(error) && !error?.gestureLost) {
+        setPhase("invite");
+        return;
+      }
+      setMessage(offerErrorMessage(error));
+      setPhase("error");
     }
   }, [pending, requestPassword, userId]);
 
   if (!userId) return null;
-  const body = <OfferBody method={passkeyMethodName(env)} phrase={passkeyMethodPhrase(env)} busy={busy} message={message} tapToContinue={Boolean(pending)} onAccept={accept} onDismiss={refuse} passwordRequest={passwordRequest} />;
-  if (wide) return <OfferDialog onClose={close} dismissible={!busy}>{body}</OfferDialog>;
-  return <BottomSheet native title={TITLE} closeLabel="Fechar" testIdPrefix="passkey-offer" trapFocus dismissible={!busy} onClose={close}>{body}</BottomSheet>;
+  return (
+    <PasskeyOfferSheet phase={phase} copy={getOfferCopy(env)} wide={wide} email={email} message={message}
+      retryLabel={pending ? "Tocar para continuar" : "Tentar de novo"} passwordRequest={passwordRequest}
+      onAccept={accept} onRefuse={refuse} onClose={close} onDone={close} />
+  );
 }
