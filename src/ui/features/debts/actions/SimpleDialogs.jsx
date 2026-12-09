@@ -34,7 +34,7 @@ export function UndoSettlementDialog({ debt, organizationId, isMobile, notices, 
   const s = debt.settlement;
   const list = s?.reopens_if_undone?.installments ?? [];
   const run = async () => {
-    const r = await writer.run({ task: () => undoDebtSettlement(organizationId, debt.id), notice: "Quitação desfeita." });
+    const r = await writer.run({ task: () => undoDebtSettlement(organizationId, debt.id), notice: "Quitação desfeita.", spec: "A46" });
     if (r.ok) onClose();
   };
   return (
@@ -105,7 +105,7 @@ export function ObservedBalanceDialog({ debt, organizationId, isMobile, today, n
   const value = moneyWire(text, cur);
   const run = async () => {
     const payload = { principal_outstanding: value, observed_on: date, ...(source ? { source } : null) };
-    const r = await writer.run({ task: () => recordObservedBalance(organizationId, debt.id, payload, { idempotencyKey: key }), notice: `Saldo de ${fmtMoney({ amount: value, currency: cur })} anotado.` });
+    const r = await writer.run({ task: () => recordObservedBalance(organizationId, debt.id, payload, { idempotencyKey: key }), notice: `Saldo de ${fmtMoney({ amount: value, currency: cur })} anotado.`, spec: "A51" });
     if (r.ok) onClose();
   };
   return (
@@ -131,7 +131,7 @@ export function PayoffQuoteDialog({ debt, organizationId, isMobile, today, notic
   const value = moneyWire(text, cur);
   const run = async () => {
     const payload = { amount: value, quoted_on: date, ...(source ? { source } : null) };
-    const r = await writer.run({ task: () => recordPayoffQuote(organizationId, debt.id, payload, { idempotencyKey: key }), notice: "Valor para quitar anotado." });
+    const r = await writer.run({ task: () => recordPayoffQuote(organizationId, debt.id, payload, { idempotencyKey: key }), notice: "Valor para quitar anotado.", spec: "A56" });
     if (r.ok) onClose();
   };
   return (
@@ -185,7 +185,7 @@ export function EditDebtDialog({ debt, organizationId, isMobile, today, notices,
         <SegmentedControl ariaLabel="Quando vencer" size={isMobile ? "mobile" : "desktop"} value={mode} onChange={setMode}
           options={[{ value: "auto", label: "Baixa sozinha" }, { value: "confirm", label: isMobile ? "Confirmo cada uma" : "Confirmo cada pagamento" }]} />
       </Field>
-      <div data-spec="A76" style={{ display: "contents" }}>
+      <div data-spec="A76" style={{ display: "flex", flexDirection: "column", gap: SPACE[14] }}>
         <Field label="Categoria">
           <Select aria-label="Categoria" value={categoryId} style={fieldStyle(isMobile)} onChange={(e) => setCategoryId(e.target.value)}>
             <option value="">Sem categoria</option>

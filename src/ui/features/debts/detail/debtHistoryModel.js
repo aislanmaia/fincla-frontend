@@ -51,7 +51,7 @@ export function eventText(event, debt) {
       const numbers = Array.isArray(p.to_confirm_numbers) ? p.to_confirm_numbers.map(ordinal) : [];
       const list = numbers.length > 1 ? `${numbers.slice(0, -1).join(", ")} e ${numbers[numbers.length - 1]}` : numbers[0];
       const detail = join(p.reverted_amount || amount ? `pagamento de ${fmtMoney(p.reverted_amount ?? amount, cur)} estornado` : null, list || seqs.length ? `${list ?? seqs.length} a confirmar` : null, by(event.recorded_by));
-      return { title: "Quitação desfeita", detail };
+      return { title: "Quitação desfeita", detail, undoneSettlement: true };
     }
     case "ARCHIVED":
       return { title: "Dívida arquivada", detail: by(event.recorded_by) ?? "" };

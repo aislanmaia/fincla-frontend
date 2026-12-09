@@ -129,6 +129,10 @@ describe("B3.6 declarado, B3.7 quitada, B3.8 indisponível", () => {
     expect(within(menu).getByRole("menuitem", { name: "Quitar" }).disabled).toBe(true);
     expect(within(menu).getByRole("menuitem", { name: "Editar dados" }).disabled).toBe(false);
     expect(within(menu).getAllByText("Indisponível enquanto a conta desta dívida não for refeita.")).toHaveLength(2);
+    expect(menu.querySelectorAll('[data-spec="D79"]')).toHaveLength(2);
+    // D80: os itens que continuam normais, e só eles
+    expect(Array.from(menu.querySelectorAll('[data-spec="D80"]')).map((n) => n.textContent)).toEqual(expect.arrayContaining(["Editar dados", "Informar saldo do banco", "Arquivar"]));
+    expect(menu.querySelectorAll('[data-spec="D80"]').length).toBe(5);
   });
 
   it("quitada: blocos do BE sem subtrair, menu reduzido (B6.0)", async () => {
@@ -139,6 +143,7 @@ describe("B3.6 declarado, B3.7 quitada, B3.8 indisponível", () => {
     api.getDebt.mockResolvedValue(d);
     renderScreen();
     await screen.findByRole("heading", { name: "Financiamento do carro" });
+    expect(spec("D70").textContent).toContain("Quitada");
     expect(spec("D71").textContent).toContain("Quitada em 05/12/2026");
     expect(spec("D71").textContent).toContain("R$ 50.010,00");
     expect(spec("D71").textContent).toContain("o Fincla estimava ≈ R$ 50.139; o banco pediu R$ 50.010,00");

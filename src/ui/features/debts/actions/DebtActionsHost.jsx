@@ -55,7 +55,9 @@ export function DebtActionsHost({ action, debt, schedule, organizationId, isMobi
       {kind === "observedBalance" ? <ObservedBalanceDialog {...common} /> : null}
       {kind === "payoffQuote" ? <PayoffQuoteDialog {...common} /> : null}
       {kind === "edit" ? <EditDebtDialog {...common} /> : null}
-      <UndoToast toast={notices.notice ? { id: notices.notice.id, label: notices.notice.text } : null} onUndo={notices.notice?.undo ? () => notices.undo() : undefined} ttlMs={null} variant="cards" isMobile={isMobile} />
+      <div data-spec={notices.notice?.spec}>
+        <UndoToast toast={notices.notice ? { id: notices.notice.id, label: notices.notice.text } : null} onUndo={notices.notice?.undo ? () => notices.undo() : undefined} ttlMs={null} variant="cards" isMobile={isMobile} />
+      </div>
     </>
   );
 }

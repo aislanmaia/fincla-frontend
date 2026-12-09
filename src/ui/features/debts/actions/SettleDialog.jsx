@@ -49,6 +49,7 @@ export function SettleDialog({ debt, organizationId, isMobile, today, notices, o
   const submit = async () => {
     const res = await writer.run({
       task: () => settleDebt(organizationId, debt.id, body, { idempotencyKey: key }),
+      spec: "A40",
       notice: (r) => { const d = r?.split?.principal_discount; return `${debt.name} quitado.${centsOf(d) > 0 ? ` ${DISCOUNT(d, cur)}` : ""}`; },
     });
     if (res.ok) { onClose(); onNavigate?.("/debts"); return; }
@@ -96,12 +97,14 @@ export function SettleDialog({ debt, organizationId, isMobile, today, notices, o
   }
   return (
     <ActionShell title="Quitar dívida" subtitle={debtSubtitle(debt)} isMobile={isMobile} wide busy={writer.pending} onClose={onClose} dataSpec="A30">
-      <MoneyField label="Valor pago" value={text} onChange={setValueText} currency={cur} isMobile={isMobile} placeholder="R$ —" hint={hint} />
-      <Field label="Data">
+      <MoneyField dataSpec={quote ? "A31" : est?.amount_if_open_paid && open.length ? "A33" : "A32"} label="Valor pago" value={text} onChange={setValueText} currency={cur} isMobile={isMobile} placeholder="R$ —" hint={hint} />
+      <Field label="Data" dataSpec="A34">
         <LocaleDatePicker value={date} onChange={setDate} max={today} locale={APP_UI_LOCALE} variant={isMobile ? "mobile" : "desktop"} ariaLabel="Data" />
       </Field>
-      <AccountPicker accounts={accounts.options} loading={accounts.status === "loading"} value={source} onChange={setSource} currency={cur} isMobile={isMobile} paidOn={date}
-        suggestName={debt.product_type === "mortgage" ? "FGTS" : ""} amountText={paid ? fmtMoney({ amount: paid, currency: cur }) : null} label="De onde saiu o dinheiro?" />
+      <div data-spec="A35">
+        <AccountPicker accounts={accounts.options} loading={accounts.status === "loading"} value={source} onChange={setSource} currency={cur} isMobile={isMobile} paidOn={date}
+          suggestName={debt.product_type === "mortgage" ? "FGTS" : ""} amountText={paid ? fmtMoney({ amount: paid, currency: cur }) : null} label="De onde saiu o dinheiro?" />
+      </div>
       <div data-spec="A36" style={{ display: "flex", flexDirection: "column", gap: SPACE[8] }}>
         <span style={{ ...TYPE.link, color: T.ink }}>{open.length ? `Parcelas lançadas e não pagas · ${open.length}` : "Parcelas lançadas e não pagas"}</span>
         {open.length === 0 ? <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{debt.next_installment ? `Nenhuma: a ${ordinal(debt.next_installment.number)} só vence em ${fmtDayMonth(debt.next_installment.due_date)}.` : "Nenhuma."}</span> : null}
@@ -116,7 +119,7 @@ export function SettleDialog({ debt, organizationId, isMobile, today, notices, o
         {open.length ? <Note>O Fincla não escolhe por você. “Já paguei” deixa a parcela paga; “entrou no valor da quitação” manda a parcela para a lixeira, com desfazer.</Note> : null}
       </div>
       <ErrorLine error={estimate.status === "error" ? { text: errorMessage(estimate.error?.cause, { currency: cur }).text } : null} />
-      <DialogFooter isMobile={isMobile} busy={false} onCancel={onClose} onConfirm={() => setStep(2)} disabled={!canContinue} confirmLabel="Continuar" />
+      <DialogFooter dataSpec="A38" isMobile={isMobile} busy={false} onCancel={onClose} onConfirm={() => setStep(2)} disabled={!canContinue} confirmLabel="Continuar" />
     </ActionShell>
   );
 }

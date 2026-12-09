@@ -49,6 +49,7 @@ export function MarkPaidDialog({ debt, installment, organizationId, isMobile, to
     const extra = override == null && excessCents > 0 ? { excess_application: excess.choice } : {};
     const result = await writer.run({
       task: () => payInstallment(organizationId, debt.id, installment.seq, { ...body, ...extra }, { idempotencyKey: key }),
+      spec: (r) => (r?.excess?.movement ? "A68" : "A62"),
       notice: (r) => (r?.excess?.movement ? `${ordinal(installment.number)} parcela paga e ${fmtMoney(r.excess.movement.amount, cur)} de pagamento extra registrados.` : `${ordinal(installment.number)} parcela marcada como paga.`),
       ctx: { context: excessCents > 0 ? "markPaidExcess" : undefined, openAmount: openMoney },
     });
@@ -74,7 +75,7 @@ export function MarkPaidDialog({ debt, installment, organizationId, isMobile, to
       </Field>
       {other ? (
         <>
-          <MoneyField label="Valor pago" value={text} onChange={setText} currency={cur} isMobile={isMobile} disabled={writer.pending} />
+          <MoneyField dataSpec="A61" label="Valor pago" value={text} onChange={setText} currency={cur} isMobile={isMobile} disabled={writer.pending} />
           {partial ? (
             <Note tone="amber"><strong style={TYPE.rowName}>Fica parcial.</strong><span>{`Faltam ${fmtMoney({ amount: wireFromCents(openCents - amountCents), currency: cur })} desta parcela, que continua devida e aparece como “parcial”.`}</span></Note>
           ) : null}
@@ -89,7 +90,7 @@ export function MarkPaidDialog({ debt, installment, organizationId, isMobile, to
       {excessCents > 0 ? <ExcessPrepaymentChoice debt={debt} installment={installment} excessCents={excessCents} excess={excess} isMobile={isMobile} disabled={writer.pending} nextDueDate={nextDueAfter(schedule, paidOn, debt.next_installment?.due_date)} /> : null}
       <span style={{ ...TYPE.rowText, color: T.inkMid }}>O valor sai do saldo da conta escolhida na data informada.</span>
       <ErrorLine error={err} onAction={onErrorAction} />
-      <DialogFooter isMobile={isMobile} busy={writer.pending} onCancel={onClose} onConfirm={() => submit()} disabled={!valid || unavailableExcess}
+      <DialogFooter isMobile={isMobile} busy={writer.pending} onCancel={onClose} onConfirm={() => submit()} disabled={!valid || unavailableExcess} dataSpec={excessCents > 0 ? "A67" : undefined}
         confirmLabel={excessCents > 0 ? "Marcar como paga e registrar extra" : "Marcar como paga"} />
     </ActionShell>
   );

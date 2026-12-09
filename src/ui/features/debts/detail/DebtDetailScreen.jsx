@@ -54,10 +54,10 @@ function MoreMenu({ debt, isMobile, onAction }) {
         <AnchoredMenu anchorRef={ref} onClose={() => setOpen(false)} width={300} scrim>
           <MenuSection title="Mais ações">
             {items.map((i) => (
-              <React.Fragment key={i.key}>
+              <div key={i.key} data-spec={detailMode(debt) === "unavailable" && !i.disabled ? "D80" : undefined}>
                 <MenuItem label={i.label} tone={i.tone} disabled={i.disabled} onSelect={() => pick(i.key)} />
-                {i.reason ? <span style={{ ...TYPE.rowMeta, color: T.inkLight, padding: `0 ${SPACE[14]}px` }}>{i.reason}</span> : null}
-              </React.Fragment>
+                {i.reason ? <span data-spec="D79" style={{ ...TYPE.rowMeta, color: T.inkLight, padding: `0 ${SPACE[14]}px` }}>{i.reason}</span> : null}
+              </div>
             ))}
           </MenuSection>
         </AnchoredMenu>
@@ -66,10 +66,10 @@ function MoreMenu({ debt, isMobile, onAction }) {
         <BottomSheet native title="Mais ações" ariaLabel="Mais ações" onClose={() => setOpen(false)}>
           <MenuSection title="" mobile>
             {items.map((i) => (
-              <React.Fragment key={i.key}>
+              <div key={i.key} data-spec={detailMode(debt) === "unavailable" && !i.disabled ? "D80" : undefined}>
                 <MenuItem mobile label={i.label} tone={i.tone} disabled={i.disabled} onSelect={() => pick(i.key)} />
-                {i.reason ? <span style={{ ...TYPE.rowMeta, color: T.inkLight, padding: `0 ${SPACE[14]}px` }}>{i.reason}</span> : null}
-              </React.Fragment>
+                {i.reason ? <span data-spec="D79" style={{ ...TYPE.rowMeta, color: T.inkLight, padding: `0 ${SPACE[14]}px` }}>{i.reason}</span> : null}
+              </div>
             ))}
           </MenuSection>
           <div style={{ padding: SPACE[16] }}><Btn variant="outGray" full size="xl" onClick={() => setOpen(false)}>Cancelar</Btn></div>
@@ -163,7 +163,7 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
       <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: SPACE[12] }}>
         <div style={{ display: "flex", flexDirection: "column", gap: SPACE[4], minWidth: 0 }}>
           {isMobile ? null : <h1 data-spec="D2" style={{ ...TYPE.emptyTitle, margin: 0, color: T.ink }}>{debt.name}</h1>}
-          <div data-spec={isMobile ? "D-M1" : "D3"} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE[8], ...TYPE.rowText, color: T.inkLight }}>
+          <div data-spec={isMobile ? "D-M1" : mode === "settled" ? "D70" : "D3"} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE[8], ...TYPE.rowText, color: T.inkLight }}>
             <span>{metaLine(debt, { isMobile })}</span>
             {tag ? <span style={{ ...TYPE.stateTag, ...tagTone, padding: `0 ${SPACE[8]}px`, borderRadius: RADIUS.pill }}>{tag}</span> : null}
             {mode === "declared" && !debt.rate ? <span style={{ ...TYPE.stateTag, color: T.inkMid, background: T.grayLight, padding: `0 ${SPACE[8]}px`, borderRadius: RADIUS.pill }}>sem taxa</span> : null}

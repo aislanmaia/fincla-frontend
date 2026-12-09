@@ -43,7 +43,7 @@ export function PendingStrips({ debt, onAction, onOpenParcelas, pending = false,
     <>
       {apps.map((a) => (
         <div key={a.movement_id} data-spec="D15">
-          <ConfirmPendingBanner kind="prepayment" application={a} currentInstallment={debt.installment_amount} nextDueDate={debt.next_installment?.due_date} currency={debt.currency} pending={pending} onResolve={(choice, application) => onAction?.("confirmApplication", { choice, application })} />
+          <div data-spec="A14"><ConfirmPendingBanner kind="prepayment" application={a} currentInstallment={debt.installment_amount} nextDueDate={debt.next_installment?.due_date} currency={debt.currency} pending={pending} onResolve={(choice, application) => onAction?.("confirmApplication", { choice, application })} /></div>
         </div>
       ))}
       {re.count ? (
@@ -346,7 +346,7 @@ export function TermsTab({ debt, schedule, events, today, onAction, onOpenTransa
         {events.status === "error" ? <BlockError text="Não foi possível carregar o histórico." onRetry={onRetryEvents} /> : events.status !== "ready" ? <SkelText sample="Dívida cadastrada por Ricardo Mendes" /> : (
           <div data-spec="D53" style={{ display: "flex", flexDirection: "column", gap: SPACE[14] }}>
             {hist.map((h) => (
-              <div key={h.key} data-spec={h.reversed ? "D54" : undefined} style={{ display: "flex", flexDirection: "column", gap: SPACE[2] }}>
+              <div key={h.key} data-spec={h.reversed ? "D54" : h.undoneSettlement ? "A47" : undefined} style={{ display: "flex", flexDirection: "column", gap: SPACE[2] }}>
                 <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{fmtDate(h.date)}</span>
                 <span style={{ ...TYPE.rowName, color: h.reversed ? T.inkLight : T.ink, textDecoration: h.reversed ? "line-through" : "none" }}>{h.title}</span>
                 {h.detail ? <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{h.detail}</span> : null}

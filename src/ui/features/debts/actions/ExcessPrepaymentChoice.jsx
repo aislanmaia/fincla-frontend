@@ -34,6 +34,8 @@ export function useExcess({ organizationId, debt, installment, excessCents, paid
   };
 }
 
+const SPECS = Object.freeze({ root: "A64", term: undefined, pay: undefined, unknown: "A65", unknownNote: undefined, warnings: "A66", error: "A70" });
+
 /** Caixa do excesso (A63) + pergunta do banco (A64/A65/A69). */
 export function ExcessPrepaymentChoice({ debt, installment, excessCents, excess, isMobile, disabled, nextDueDate = null }) {
   const cur = debt.currency;
@@ -43,10 +45,10 @@ export function ExcessPrepaymentChoice({ debt, installment, excessCents, excess,
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE[12] }}>
       <Note tone="blue" data-spec="A63"><strong style={{ ...TYPE.rowName, color: T.ink }}>{`Você pagou ${excessText} a mais.`}</strong>
         <span>{`A ${ordinal(installment.number)} fica paga (${open}) e os ${excessText} viram pagamento extra, que abate o valor emprestado. Não é gasto.`}</span></Note>
-      {excess.declared ? <Note tone="amber"><span>Sem a taxa, o Fincla não calcula as opções; fica “a confirmar”.</span></Note> : null}
+      {excess.declared ? <Note tone="amber" data-spec="A69"><span>Sem a taxa, o Fincla não calcula as opções; fica “a confirmar”.</span></Note> : null}
       {excess.unavailable ? null : (
         <PrepaymentOptions preview={excess.preview.data} status={excess.preview.status} choice={excess.rawChoice} onChoice={excess.setChoice} currency={cur}
-          disabled={disabled} locked={excess.declared} error={excess.error} onRetry={excess.preview.retry}
+          disabled={disabled} locked={excess.declared} specs={SPECS} error={excess.error} onRetry={excess.preview.retry}
 nextDueDate={nextDueDate} />
       )}
       {excess.unavailable ? <span style={{ ...TYPE.note, color: T.redDeep }}>Agora o Fincla não consegue calcular o extra desta dívida. Marque só a parcela ({open}) e registre o extra depois.</span> : null}

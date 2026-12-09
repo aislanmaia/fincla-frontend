@@ -45,6 +45,7 @@ export function PrepaymentDialog({ debt, schedule, initial = null, organizationI
   const submit = async () => {
     const res = await writer.run({
       task: () => registerPrepayment(organizationId, debt.id, { amount, occurred_on: date, application: choice === "unknown" ? null : choice, penalty, source: src }, { idempotencyKey: key }),
+      spec: (r) => (r?.account_created ? "A23" : "A13"),
       notice: (r) => (r?.account_created ? `Conta ${r.account_created.name} criada e pagamento extra registrado.` : `Pagamento extra de ${fmtMoney({ amount, currency: cur })} registrado.`),
     });
     if (res.ok) onClose();
@@ -55,22 +56,24 @@ export function PrepaymentDialog({ debt, schedule, initial = null, organizationI
   };
   return (
     <ActionShell title="Pagamento extra" subtitle={debtSubtitle(debt)} isMobile={isMobile} wide busy={writer.pending} onClose={onClose} dataSpec="A1">
-      <MoneyField label="Valor" value={amountText} onChange={setAmountText} currency={cur} isMobile={isMobile} disabled={writer.pending} />
-      <Field label="Data" hint={dueToday ? `junto com a ${ordinal(dueToday.number)} parcela` : null}>
+      <MoneyField dataSpec="A2" label="Valor" value={amountText} onChange={setAmountText} currency={cur} isMobile={isMobile} disabled={writer.pending} />
+      <Field dataSpec="A3" label="Data" hint={dueToday ? `junto com a ${ordinal(dueToday.number)} parcela` : null}>
         <LocaleDatePicker value={date} onChange={setDate} max={today} locale={APP_UI_LOCALE} variant={isMobile ? "mobile" : "desktop"} ariaLabel="Data" disabled={writer.pending} />
       </Field>
+      <div data-spec="A4">
       <AccountPicker accounts={accounts.options} loading={accounts.status === "loading"} value={source} onChange={setSource} currency={cur} isMobile={isMobile} paidOn={date}
         suggestName={debt.product_type === "mortgage" ? "FGTS" : ""} amountText={amount ? fmtMoney({ amount, currency: cur }) : null} label="De onde saiu o dinheiro" />
+      </div>
       {declared ? (
         <Note data-spec="A5">Sem a taxa, o Fincla não calcula o efeito do extra. Ele fica registrado e o que falta pagar vem do banco: anote o saldo depois.</Note>
       ) : (
         <PrepaymentOptions preview={preview.data} status={body ? preview.status : "idle"} choice={choice} onChoice={setChoice} currency={cur} baseline={baseline} error={previewError} onRetry={preview.retry}
           nextDueDate={nextDueAfter(schedule, date, debt.next_installment?.due_date)} />
       )}
-      <MoneyField label="Multa ou tarifa cobrada" ariaLabel="Multa ou tarifa cobrada" value={penaltyText} onChange={setPenaltyText} currency={cur} isMobile={isMobile} disabled={writer.pending} placeholder="R$ —" hint="opcional · em branco = não informada, nunca zero" />
+      <MoneyField dataSpec="A10" label="Multa ou tarifa cobrada" ariaLabel="Multa ou tarifa cobrada" value={penaltyText} onChange={setPenaltyText} currency={cur} isMobile={isMobile} disabled={writer.pending} placeholder="R$ —" hint="opcional · em branco = não informada, nunca zero" />
       <Note data-spec="A11">Não é gasto: aparece no extrato como “Abatimento de dívida”, fora do “Gastou”.</Note>
       <ErrorLine error={writer.error} onAction={onErrorAction} />
-      <DialogFooter isMobile={isMobile} busy={writer.pending} onCancel={onClose} onConfirm={submit} disabled={!valid} confirmLabel="Registrar pagamento extra" />
+      <DialogFooter dataSpec="A12" isMobile={isMobile} busy={writer.pending} onCancel={onClose} onConfirm={submit} disabled={!valid} confirmLabel="Registrar pagamento extra" />
     </ActionShell>
   );
 }

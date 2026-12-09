@@ -47,6 +47,86 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.clearAllMocks(); });
 
+const spec = (id) => document.querySelector(`[data-spec="${id}"]`);
+const specs = (ids) => ids.filter((id) => !spec(id));
+
+describe("data-spec por linha da SPEC (paridade medida por id)", () => {
+  it("Pagamento extra: A2, A3, A4, A5–A9 (A64 não), A10, A12 e o aviso A13", async () => {
+    api.registerPrepayment.mockResolvedValue({ ...clone(actions.prepayment_response), account_created: null });
+    host({ kind: "prepayment" });
+    type("Valor", "10.000,00");
+    await screen.findByText("R$ 7.276,18");
+    fireEvent.click(screen.getByRole("checkbox", { name: /Não sei o que escolhi/ }));
+    expect(specs(["A1", "A2", "A3", "A4", "A5", "A6", "A7", "A8", "A9", "A10", "A11", "A12"])).toEqual([]);
+    expect(spec("A64")).toBeNull();
+    click("Registrar pagamento extra");
+    await waitFor(() => expect(spec("A13")?.textContent).toContain("Pagamento extra de R$ 10.000,00 registrado."));
+  });
+  it("Pagamento extra com conta nova: o aviso é A23", async () => {
+    api.registerPrepayment.mockResolvedValue({ ...clone(actions.prepayment_response), account_created: { id: "n", name: "FGTS" } });
+    const d = debt();
+    d.product_type = "mortgage";
+    host({ kind: "prepayment" }, { debt: d });
+    type("Valor", "15.000,00");
+    await screen.findByText("R$ 7.276,18");
+    fireEvent.click(screen.getByRole("checkbox", { name: /Não sei o que escolhi/ }));
+    fireEvent.click(screen.getByRole("radio", { name: /De uma conta que ainda não está no Fincla/ }));
+    type("Saldo atual", "23.480,00");
+    click("Registrar pagamento extra");
+    await waitFor(() => expect(spec("A23")?.textContent).toContain("Conta FGTS criada"));
+    expect(spec("A13")).toBeNull();
+  });
+  it("Quitar: A30, A31 (com anotação), A34, A35, A36, A38, A39 e o aviso A40; A37 ausente", async () => {
+    api.settleDebt.mockResolvedValue(clone(actions.settle_response));
+    host({ kind: "settle" });
+    await screen.findByText("Nenhuma: a 13ª só vence em 10/12.");
+    expect(specs(["A30", "A31", "A34", "A35", "A36", "A38"])).toEqual([]);
+    expect(spec("A32")).toBeNull();
+    expect(spec("A37")).toBeNull();
+    click("Continuar");
+    await screen.findByText("Você pagou R$ 50.010,00 e deixou de pagar R$ 17.434,68 de juros.");
+    expect(spec("A39")).toBeTruthy();
+    click("Quitar dívida");
+    await waitFor(() => expect(spec("A40")?.textContent).toContain("quitado"));
+  });
+  it("Marcar paga: A60, A61, A62 (sem excesso) e A63–A67 + A68 (com excesso)", async () => {
+    api.payInstallment.mockResolvedValue(clone(actions.mark_paid_with_excess_response));
+    host({ kind: "markPaid", installment: row13() });
+    click("Paguei outro valor");
+    type("Valor pago", "2.500,00");
+    await screen.findByText("R$ 7.276,18");
+    expect(specs(["A60", "A61", "A63", "A64", "A65", "A66", "A67"])).toEqual([]);
+    fireEvent.click(await screen.findByRole("radio", { name: /Parcela menor, mesmo fim/ }));
+    click("Marcar como paga e registrar extra");
+    await waitFor(() => expect(spec("A68")?.textContent).toContain("de pagamento extra registrados"));
+  });
+  it("Marcar paga inteira: o aviso é A62", async () => {
+    api.payInstallment.mockResolvedValue(clone(actions.mark_paid_response));
+    host({ kind: "markPaid", installment: row13() });
+    click("Marcar como paga");
+    await waitFor(() => expect(spec("A62")?.textContent).toContain("13ª parcela marcada como paga."));
+  });
+  it("Editar dados: A71–A77", async () => {
+    host({ kind: "edit" });
+    await screen.findByRole("option", { name: "Transporte" });
+    expect(specs(["A71", "A72", "A73", "A74", "A75", "A76", "A77"])).toEqual([]);
+  });
+  it("Informar saldo e valor para quitar: avisos A51 e A56", async () => {
+    api.recordObservedBalance.mockResolvedValue({ ...debt(), undo: { method: "POST", path: "/x", body: {} } });
+    api.recordPayoffQuote.mockResolvedValue({ ...debt(), undo: { method: "POST", path: "/x", body: {} } });
+    host({ kind: "observedBalance" });
+    type("Quanto o banco diz que você deve", "6.620,00");
+    click("Salvar saldo");
+    await waitFor(() => expect(spec("A51")?.textContent).toContain("Saldo de R$ 6.620,00 anotado."));
+    cleanup();
+    host({ kind: "payoffQuote" });
+    type("Quanto o banco pediu para quitar", "50.010,00");
+    fireEvent.click(screen.getByRole("button", { name: "Atendimento" }));
+    click("Salvar valor");
+    await waitFor(() => expect(spec("A56")?.textContent).toContain("Valor para quitar anotado."));
+  });
+});
+
 describe("B6.7 Marcar paga", () => {
   it("parcela inteira: Idempotency-Key, aviso e Desfazer reenvia o undo como veio (A60–A62)", async () => {
     const res = clone(actions.mark_paid_response);
