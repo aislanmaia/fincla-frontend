@@ -5,6 +5,7 @@ import { clearRequestMemory } from "../../../../cards/model/hooks/requestKey.js"
 import { usePayoffScenario } from "../usePayoffScenario.js";
 import { usePrepaymentPreview } from "../usePrepaymentPreview.js";
 import { useSettlePreview } from "../useSettlePreview.js";
+import { usePreviewRequest } from "../usePreviewRequest.js";
 import { fail, hold, installHttp, ok } from "./debtHttpDouble.js";
 
 let http;
@@ -201,5 +202,22 @@ describe("useSettlePreview (E27)", () => {
     await act(async () => first.release(ok({ on: "2026-12-09" })));
     await tick(0);
     expect(result.current.data).toEqual({ on: "2026-12-10" });
+  });
+});
+
+describe("usePreviewRequest (o motor): pedido que ignora o cancelamento", () => {
+  it("a resposta de um corpo superado nunca entra na tela nem em 'previous', mesmo sem o signal ser respeitado", async () => {
+    const gates = {};
+    const request = (body) => new Promise((resolve) => { gates[body.v] = resolve; }); // ignora o signal de propósito
+    const { result, rerender } = renderHook(({ body }) => usePreviewRequest({ kind: "t", organizationId: "org-a", debtId: "d-1", body, request, delay: 0 }), { initialProps: { body: { v: "old" } } });
+    await tick(0);
+    rerender({ body: { v: "new" } });
+    await tick(0);
+    await act(async () => gates.old("dado-velho"));
+    await tick(0);
+    expect(result.current).toMatchObject({ status: "loading", data: null, previous: null });
+    await act(async () => gates.new("dado-novo"));
+    await tick(0);
+    expect(result.current).toMatchObject({ status: "ready", data: "dado-novo", previous: null });
   });
 });
