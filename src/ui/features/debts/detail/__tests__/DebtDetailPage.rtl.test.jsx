@@ -109,7 +109,7 @@ describe("B3.6 declarado, B3.7 quitada, B3.8 indisponível", () => {
     expect(spec("D60").textContent).toContain("soma das parcelas que faltam, como você informou");
     expect(spec("D7").textContent).toContain("—");
     expect(spec("D7").textContent).toContain("Sem a taxa, o Fincla não estima o desconto.");
-    expect(spec("D8").textContent).toContain("Falta do valor emprestado—");
+    expect(spec("D62").textContent).toContain("Falta do valor emprestado—");
     expect(spec("D63").textContent).toContain("11/24 · faltam 13 · a 12ª vence em 05/01/2027 · a última em");
     expect(await screen.findByText("3 de 6 informados")).toBeTruthy();
     expect(spec("D64").textContent).toContain("Taxa de juros —falta");

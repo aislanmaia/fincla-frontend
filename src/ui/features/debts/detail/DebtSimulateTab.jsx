@@ -31,9 +31,9 @@ function Locked({ isMobile, onAction }) {
   );
 }
 
-function ScenarioCard({ title, tag, summary, lines, installment, last, interest, warnings, selected, dim }) {
+function ScenarioCard({ spec, title, tag, summary, lines, installment, last, interest, warnings, selected, dim }) {
   return (
-    <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE[6], padding: SPACE[14], borderRadius: RADIUS.panel, background: selected ? T.surface : T.bg, border: selected ? `2px solid ${T.ink}` : `1px solid ${T.border}`, opacity: dim ? OPACITY.forecast : 1 }}>
+    <div data-spec={spec} style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE[6], padding: SPACE[14], borderRadius: RADIUS.panel, background: selected ? T.surface : T.bg, border: selected ? `2px solid ${T.ink}` : `1px solid ${T.border}`, opacity: dim ? OPACITY.forecast : 1 }}>
       <div style={{ display: "flex", justifyContent: "space-between", gap: SPACE[8], alignItems: "baseline" }}>
         <span style={{ ...TYPE.drawerSubtitle, color: T.ink }}>{title}</span>
         {tag ? <span style={{ ...TYPE.stateTag, color: T.inkMid }}>{tag}</span> : null}
@@ -97,7 +97,7 @@ export function DebtSimulateTab({ debt, schedule, organizationId, today, isMobil
     const s = alt ? comparison.alternative : comparison.base;
     const newInstallment = alt ? comparison.delta.new_installment : debt.installment_amount;
     return (
-      <ScenarioCard key={alt ? "alt" : "base"} title={alt ? "Com o extra" : "Hoje"} selected={alt} dim={dimmed}
+      <ScenarioCard key={alt ? "alt" : "base"} spec={alt ? "D39" : "D38"} title={alt ? "Com o extra" : "Hoje"} selected={alt} dim={dimmed}
         tag={alt && body?.extra_payments?.[0] ? `${fmtMoney({ amount: body.extra_payments[0].amount, currency: cur })}${body.extra_payments[0].on ? ` em ${fmtDate(body.extra_payments[0].on).slice(0, 5)}` : ""}` : null}
         lines={[["Termina em", fmtMonthYear(s.payoff_date)], [isMobile ? lbl.replace("Parcelas depois da", "Depois da").replace("Parcelas que faltam", "Faltam") : lbl, String(s.remaining_payments)]]}
         installment={fmtMoney(newInstallment, cur)} last={s.last_installment ? fmtMoney(s.last_installment, cur) : null} summary={isMobile ? "Juros a correr" : "Juros que ainda vão correr"} interest={fmtMoney(s.future_interest, cur)}
@@ -109,10 +109,10 @@ export function DebtSimulateTab({ debt, schedule, organizationId, today, isMobil
     <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "2fr 3fr", gap: SPACE[16], alignItems: "start" }}>
       <Card data-spec="D30" style={{ display: "flex", flexDirection: "column", gap: SPACE[12] }}>
         <h3 style={{ ...TYPE.cardTitle, margin: 0, color: T.ink }}>E se eu pagar um extra?</h3>
-        <MoneyField label="Valor extra" value={inputs.amount} onChange={(v) => set({ amount: v, settleOn: null })} currency={cur} isMobile={isMobile} disabled={unavailable} />
-        <Field label="Quando" hint={(schedule?.rows ?? []).some((r) => r.due_date === inputs.date) ? `junto com a ${ordinal((schedule.rows.find((r) => r.due_date === inputs.date)).number)} parcela` : null}>
+        <div data-spec="D31"><MoneyField label="Valor extra" value={inputs.amount} onChange={(v) => set({ amount: v, settleOn: null })} currency={cur} isMobile={isMobile} disabled={unavailable} /></div>
+        <div data-spec="D32"><Field label="Quando" hint={(schedule?.rows ?? []).some((r) => r.due_date === inputs.date) ? `junto com a ${ordinal((schedule.rows.find((r) => r.due_date === inputs.date)).number)} parcela` : null}>
           <LocaleDatePicker value={inputs.date} onChange={(d) => set({ date: d })} min={today} locale={APP_UI_LOCALE} variant={isMobile ? "mobile" : "desktop"} ariaLabel="Quando" disabled={unavailable} />
-        </Field>
+        </Field></div>
         {isMobile && !more ? <button type="button" style={linkBtn} onClick={() => setMore(true)}>Extra todo mês ou quitar numa data ›</button> : (
           <>
             <div data-spec="D33" style={{ display: "flex", flexDirection: "column", gap: SPACE[8] }}>

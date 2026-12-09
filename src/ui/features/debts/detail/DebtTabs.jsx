@@ -101,7 +101,7 @@ export function SummaryTab({ debt, schedule, today, isMobile, onAction, onOpenPa
           {status === "unavailable" && !unavailable ? null : null}
         </Card>
         <div style={{ display: "flex", flexDirection: "column", gap: SPACE[16] }}>
-          <Card data-spec="D12" style={{ display: "flex", flexDirection: "column", gap: SPACE[8] }}>
+          <Card data-spec={mode === "declared" ? "D65" : "D12"} style={{ display: "flex", flexDirection: "column", gap: SPACE[8] }}>
             <h3 style={kpi}>{next ? `Próxima parcela · ${ordinal(next.number)} · ${fmtDayMonth(next.due_date)}` : "Próxima parcela"}</h3>
             <span style={{ ...MONEY_SIZES.metric, color: T.ink }}>{next ? fmtMoney(next.amount, cur) : ABSENT}</span>
             {split && !unavailable ? (
@@ -210,7 +210,7 @@ export function ParcelasTab({ debt, schedule, today, isMobile, onAction, onOpenT
       {isMobile ? (
         <MobileRows items={items} cur={cur} today={today} sum={sum} declared={declared} onOpenTransaction={onOpenTransaction} onToggle={() => setExpanded((v) => !v)} expanded={expanded} onAction={onAction} />
       ) : (
-        <table aria-label={`Parcelas de ${debt.name}`} style={{ width: "100%", borderCollapse: "collapse" }}>
+        <table data-spec={declared ? "D66" : undefined} aria-label={`Parcelas de ${debt.name}`} style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead><tr data-spec="D21">{cols.map((c) => <th key={c} scope="col" style={{ ...TYPE.tableHead, color: T.inkLight, textAlign: "left", padding: `${SPACE[8]}px ${SPACE[6]}px` }}>{c}</th>)}<th aria-hidden="true" /></tr></thead>
           <tbody>
             {items.map((it, i) => {
