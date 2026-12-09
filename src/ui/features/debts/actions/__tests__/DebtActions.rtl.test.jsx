@@ -12,10 +12,12 @@ const api = vi.hoisted(() => ({
   updateDebt: vi.fn(), confirmPrepaymentApplication: vi.fn(), dismissInstallmentConfirmation: vi.fn(), completeDebtTerms: vi.fn(), reverseDebtMovement: vi.fn(), replayUndo: vi.fn(),
 }));
 vi.mock("../../../../../api/debts", async (orig) => ({ ...(await orig()), ...api }));
+vi.mock("../../../../../api/tags", () => ({ getCategoryCatalog: vi.fn(async () => ({ categories: [{ id: "cat-moradia", label: "Moradia" }, { id: "cat-transporte", label: "Transporte" }] })) }));
 vi.mock("../../../../../api/accounts", () => ({ listAccounts: vi.fn(async () => [{ id: "00000000-0000-4000-8000-000000000003", name: "Conta principal BRL", type: "checking", currency: "BRL", is_active: true, initial_date: "2020-01-01" }]) }));
 
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { DebtActionsHost } from "../DebtActionsHost.jsx";
+import { moneyInputText } from "../actionsCommon.jsx";
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const TODAY = "2026-12-15";
@@ -170,6 +172,17 @@ describe("B6.1 Pagamento extra e B6.2 De onde saiu", () => {
     expect(await screen.findByText("Pagamento extra de R$ 10.000,00 registrado.")).toBeTruthy();
   });
 
+  it("A5 “Sem o extra” vem da mesma resposta E29 das opções, nunca de installments.remaining do E2", async () => {
+    const d = debt();
+    d.installments = { ...d.installments, remaining: 36 };
+    host({ kind: "prepayment" }, { debt: d });
+    expect(screen.queryByText(/Sem o extra/)).toBeNull();
+    type("Valor", "10.000,00");
+    const line = await screen.findByText(/^Sem o extra:/);
+    expect(line.textContent).toMatch(/^Sem o extra: 35 parcelas de R\$ 1\.873,47 até nov\/2029/);
+    expect(line.textContent).not.toContain("36 parcelas");
+  });
+
   it("“Não sei” mostra A9 e grava application null; multa em branco nunca vira zero (R-A2, R-A4)", async () => {
     api.registerPrepayment.mockResolvedValue(clone(actions.prepayment_response));
     host({ kind: "prepayment" });
@@ -321,6 +334,21 @@ describe("B6.5/B6.6/B6.8/B6.10", () => {
     click("Salvar valor");
     await waitFor(() => expect(api.recordPayoffQuote.mock.calls[0][2]).toEqual({ amount: "50010.00", quoted_on: TODAY, source: "support" }));
     expect(await screen.findByText("Valor para quitar anotado.")).toBeTruthy();
+  });
+  it("valor do Quitar preenchido com a moeda da dívida (casas do registro), nunca vírgula fixa", () => {
+    expect(moneyInputText("50010.00", "BRL")).toBe("50.010,00");
+    expect(moneyInputText("50010.5", "USD")).toBe("50.010,50");
+    expect(moneyInputText("1234567", "JPY")).toBe("1.234.567");
+    expect(moneyInputText("abc", "BRL")).toBe("");
+  });
+  it("Editar dados: categoria do seletor de despesa vai em category_tag_id (A76, R-V6)", async () => {
+    api.updateDebt.mockResolvedValue({ ...debt(), undo: { method: "PATCH", path: "/v1/debts/x", body: {} } });
+    host({ kind: "edit" });
+    const select = await screen.findByLabelText("Categoria");
+    await screen.findByRole("option", { name: "Transporte" });
+    fireEvent.change(select, { target: { value: "cat-transporte" } });
+    click("Salvar");
+    await waitFor(() => expect(api.updateDebt).toHaveBeenCalledWith(ORG, debt().id, { category_tag_id: "cat-transporte" }));
   });
   it("Editar dados: só os campos alterados vão no PATCH; sem mudança o Salvar fica desabilitado (R-A14)", async () => {
     api.updateDebt.mockResolvedValue({ ...debt(), undo: { method: "PATCH", path: "/v1/debts/x", body: { name: "Carro" } } });

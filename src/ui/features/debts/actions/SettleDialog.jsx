@@ -13,7 +13,7 @@ import { usePayoffEstimate } from "../model/hooks/usePayoffEstimate.js";
 import { useSettlePreview } from "../model/hooks/useSettlePreview.js";
 import { detailMode } from "../detail/debtDetailModel.js";
 import { AccountPicker, sourceOf, useAccountsForDebt } from "./AccountPicker.jsx";
-import { ActionShell, DialogFooter, ErrorLine, Field, MoneyField, Note, centsOf, debtSubtitle, moneyWire, useDebtWriter, useIdempotencyKey } from "./actionsCommon.jsx";
+import { ActionShell, DialogFooter, ErrorLine, Field, MoneyField, Note, centsOf, debtSubtitle, moneyInputText, moneyWire, useDebtWriter, useIdempotencyKey } from "./actionsCommon.jsx";
 
 const DISCOUNT = (v, cur) => `O banco deu ${fmtMoney(v, cur)} de desconto sobre o valor emprestado.`;
 
@@ -33,7 +33,7 @@ export function SettleDialog({ debt, organizationId, isMobile, today, notices, o
   const est = estimate.data ?? null;
   const quote = est?.lender_quote ?? debt.position?.latest_lender_quote ?? null;
   const [valueText, setValueText] = useState(null);
-  const text = valueText ?? (quote?.amount ? formatPlain(quote.amount.amount) : "");
+  const text = valueText ?? (quote?.amount ? moneyInputText(quote.amount.amount, cur) : "");
   const [source, setSource] = useState(debt.payment_account?.id ? { kind: "account", accountId: debt.payment_account.id } : null);
   const [choices, setChoices] = useState({});
   const accounts = useAccountsForDebt({ organizationId, currency: cur, date });
@@ -119,9 +119,4 @@ export function SettleDialog({ debt, organizationId, isMobile, today, notices, o
       <DialogFooter isMobile={isMobile} busy={false} onCancel={onClose} onConfirm={() => setStep(2)} disabled={!canContinue} confirmLabel="Continuar" />
     </ActionShell>
   );
-}
-
-function formatPlain(amount) {
-  const [i, f = "00"] = String(amount).split(".");
-  return `${i.replace(/\B(?=(\d{3})+(?!\d))/g, ".")},${f.padEnd(2, "0")}`;
 }

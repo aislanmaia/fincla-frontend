@@ -188,7 +188,7 @@ const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
  * “Mostrar da {a}ª à {b}ª ({n} parcelas)”. ≤ 10 restantes → sem recolher. `expanded` mostra tudo (“Mostrar menos”).
  * Devolve `{ items: [{kind:'row'|'group'|'settled'|'collapsed', …}], collapsedCount }`.
  */
-export function collapseRows(schedule, { expanded = false, settledOn = null } = {}) {
+export function collapseRows(schedule, { expanded = false, settledOn = null, mobile = false, lastDiverges = false } = {}) {
   const rows = schedule?.rows ?? [];
   const items = [];
   const open = [];
@@ -201,14 +201,16 @@ export function collapseRows(schedule, { expanded = false, settledOn = null } = 
   }
   if (settledCount) items.push({ kind: "settled", count: settledCount, settledOn });
   const hide = !expanded && open.length > 10;
-  const head = hide ? 4 : open.length;
-  const tail = hide ? 2 : 0;
+  // Celular (DetalheCelular 3 e 7): a próxima + 2 e “Mostrar as outras N”; com a última diferente (P11) 2 no começo e 3 no fim
+  // e “Mostrar da 3ª à 97ª (95 parcelas)”. Computador (D25): a próxima + 3 e as 2 últimas.
+  const head = !hide ? open.length : mobile ? (lastDiverges ? 2 : 3) : 4;
+  const tail = !hide ? 0 : mobile ? (lastDiverges ? 3 : 0) : 2;
   open.slice(0, head).forEach((row, i) => items.push({ kind: "row", row, isNext: i === 0 }));
   let collapsedCount = 0;
   if (hide) {
     const mid = open.slice(head, open.length - tail);
     collapsedCount = mid.length;
-    items.push({ kind: "collapsed", count: mid.length, from: mid[0].number, to: mid[mid.length - 1].number, label: `Mostrar da ${ordinal(mid[0].number)} à ${ordinal(mid[mid.length - 1].number)} (${plural(mid.length, "parcela", "parcelas")})` });
+    items.push({ kind: "collapsed", count: mid.length, from: mid[0].number, to: mid[mid.length - 1].number, label: mobile && !lastDiverges ? `Mostrar as outras ${mid.length}` : `Mostrar da ${ordinal(mid[0].number)} à ${ordinal(mid[mid.length - 1].number)} (${plural(mid.length, "parcela", "parcelas")})` });
     open.slice(open.length - tail).forEach((row) => items.push({ kind: "row", row }));
   }
   return { items, collapsedCount };

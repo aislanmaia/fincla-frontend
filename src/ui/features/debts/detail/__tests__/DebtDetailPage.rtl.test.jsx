@@ -249,4 +249,34 @@ describe("B3.5 Termos e histórico e integração com o menu", () => {
     expect(spec("D-M5").textContent).toContain("a última em 10/11/2029");
     expect(spec("D-M2").textContent).toContain("R$ 67.444,68");
   });
+
+  it("celular, Parcelas: “Próximas” com “36 · R$ …”, 3 linhas, “Mostrar as outras 33”, “Pagas” com a contagem e “em 5 dias” (DetalheCelular 3)", async () => {
+    renderScreen({ isMobile: true });
+    await waitFor(() => expect(spec("D-M1")).toBeTruthy());
+    fireEvent.click(screen.getByRole("tab", { name: "Parcelas" }));
+    const next = within(await screen.findByRole("region", { name: "Próximas" }));
+    expect(next.getByText("36 · R$ 67.444,68")).toBeTruthy();
+    expect(next.getByText(/juros R\$ 884,32 · abate R\$ 989,15 · em 5 dias/)).toBeTruthy();
+    expect(next.getAllByText(/^\d+ª · \d{2}\/\d{2}\/\d{4}$/).map((n) => n.textContent.slice(0, 3))).toEqual(["13ª", "14ª", "15ª"]);
+    fireEvent.click(next.getByRole("button", { name: "Mostrar as outras 33" }));
+    expect(next.getAllByText(/^\d+ª · /).length).toBe(36);
+    const paid = within(screen.getByRole("region", { name: "Pagas" }));
+    expect(paid.getByText("12")).toBeTruthy();
+    expect(paid.getByText("1ª a 8ª · paga antes do Fincla")).toBeTruthy();
+  });
+  it("celular, última diferente (P11): 2 no começo, 3 no fim e “Mostrar da 3ª à …ª” (DetalheCelular 7)", async () => {
+    const sch = clone(family.schedule);
+    const rows = sch.rows.filter((r) => r.kind === "paid_before_group" || r.status === "paid");
+    const open = sch.rows.filter((r) => r.status === "projected");
+    const many = Array.from({ length: 100 }, (_, i) => ({ ...open[i % open.length], number: i + 1, seq: 1000 + i }));
+    sch.rows = [...rows, ...many];
+    sch.warnings = [{ code: "LAST_INSTALLMENT_DIVERGES", params: { last: { amount: "4698.21", currency: "BRL" } } }];
+    api.getDebtSchedule.mockResolvedValue(sch);
+    renderScreen({ isMobile: true });
+    await waitFor(() => expect(spec("D-M1")).toBeTruthy());
+    fireEvent.click(screen.getByRole("tab", { name: "Parcelas" }));
+    const next = within(await screen.findByRole("region", { name: "Próximas" }));
+    expect(next.getByRole("button", { name: "Mostrar da 3ª à 97ª (95 parcelas)" })).toBeTruthy();
+    expect(next.getAllByText(/^\d+ª · /).map((n) => n.textContent.split(" ")[0])).toEqual(["1ª", "2ª", "98ª", "99ª", "100ª"]);
+  });
 });

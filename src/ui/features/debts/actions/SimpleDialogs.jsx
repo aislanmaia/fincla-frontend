@@ -11,6 +11,7 @@ import { archiveDebt, deleteDebt, dismissInstallmentConfirmation, recordObserved
 import { ConfirmShell } from "../../cardHome/archive/ArchiveCardDialog.jsx";
 import { fmtDate, fmtMoney, ordinal } from "../model/debtFormat.js";
 import { errorMessage } from "../model/debtMessages.js";
+import { useCategoryTagsData } from "../../tags/useCategoryTagsData.js";
 import { useAccountsForDebt } from "./AccountPicker.jsx";
 import { ActionShell, DialogFooter, ErrorLine, Field, MoneyField, Note, debtSubtitle, fieldStyle, moneyWire, useDebtWriter, useIdempotencyKey } from "./actionsCommon.jsx";
 
@@ -153,6 +154,10 @@ export function EditDebtDialog({ debt, organizationId, isMobile, today, notices,
   const [accountId, setAccountId] = useState(debt.payment_account?.id ?? "");
   const [mode, setMode] = useState(debt.settlement_mode);
   const [notes, setNotes] = useState(debt.notes ?? "");
+  const [categoryId, setCategoryId] = useState(debt.category?.id ?? "");
+  // A76: o seletor de categoria de despesa que o formulário de transação usa (catálogo `GET /v1/tags/categories`).
+  const categories = useCategoryTagsData({ organizationId, transactionType: "expense" });
+  const categoryOptions = categories.categories.some((c) => c.id === debt.category?.id) || !debt.category ? categories.categories : [{ id: debt.category.id, labelPt: debt.category.name }, ...categories.categories];
   const accounts = useAccountsForDebt({ organizationId, currency: debt.currency, date: today });
   const list = accounts.options.length ? accounts.options : debt.payment_account ? [debt.payment_account] : [];
   const patch = {};
@@ -161,6 +166,7 @@ export function EditDebtDialog({ debt, organizationId, isMobile, today, notices,
   if (accountId && accountId !== (debt.payment_account?.id ?? "")) patch.payment_account_id = accountId;
   if (mode !== debt.settlement_mode) patch.settlement_mode = mode;
   if ((notes.trim() || null) !== (debt.notes ?? null)) patch.notes = notes.trim() || null;
+  if (categoryId !== (debt.category?.id ?? "")) patch.category_tag_id = categoryId || null;
   const nameOk = name.trim().length >= 1 && name.trim().length <= 120;
   const run = async () => {
     const r = await writer.run({ task: () => updateDebt(organizationId, debt.id, patch), notice: `Dados de ${patch.name ?? debt.name} salvos.`, ctx: { currency: debt.currency } });
@@ -168,20 +174,28 @@ export function EditDebtDialog({ debt, organizationId, isMobile, today, notices,
   };
   return (
     <ActionShell title="Editar dados" subtitle={debtSubtitle(debt)} isMobile={isMobile} busy={writer.pending} onClose={onClose} dataSpec="A71">
-      <Field label="Nome"><input aria-label="Nome" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} style={fieldStyle(isMobile)} /></Field>
-      <Field label="Com quem" hint="banco, financeira ou pessoa"><input aria-label="Com quem" value={who} onChange={(e) => setWho(e.target.value)} style={fieldStyle(isMobile)} /></Field>
-      <Field label="De onde sai a parcela" hint="vale para as próximas parcelas">
+      <Field label="Nome" dataSpec="A72"><input aria-label="Nome" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} style={fieldStyle(isMobile)} /></Field>
+      <Field label="Com quem" hint="banco, financeira ou pessoa" dataSpec="A73"><input aria-label="Com quem" value={who} onChange={(e) => setWho(e.target.value)} style={fieldStyle(isMobile)} /></Field>
+      <Field label="De onde sai a parcela" hint="vale para as próximas parcelas" dataSpec="A74">
         <Select aria-label="De onde sai a parcela" value={accountId} style={fieldStyle(isMobile)} onChange={(e) => setAccountId(e.target.value)}>
           {list.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </Select>
       </Field>
-      <Field label="Quando vencer">
+      <Field label="Quando vencer" dataSpec="A75">
         <SegmentedControl ariaLabel="Quando vencer" size={isMobile ? "mobile" : "desktop"} value={mode} onChange={setMode}
           options={[{ value: "auto", label: "Baixa sozinha" }, { value: "confirm", label: isMobile ? "Confirmo cada uma" : "Confirmo cada pagamento" }]} />
       </Field>
-      <Field label="Observações · opcional"><textarea aria-label="Observações" maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} style={{ ...fieldStyle(isMobile), height: "auto", minHeight: SPACE[28] * 3 }} /></Field>
+      <div data-spec="A76" style={{ display: "contents" }}>
+        <Field label="Categoria">
+          <Select aria-label="Categoria" value={categoryId} style={fieldStyle(isMobile)} onChange={(e) => setCategoryId(e.target.value)}>
+            <option value="">Sem categoria</option>
+            {categoryOptions.map((c) => <option key={c.id} value={c.id}>{c.labelPt}</option>)}
+          </Select>
+        </Field>
+        <Field label="Observações · opcional"><textarea aria-label="Observações" maxLength={2000} value={notes} onChange={(e) => setNotes(e.target.value)} style={{ ...fieldStyle(isMobile), height: "auto", minHeight: SPACE[28] * 3 }} /></Field>
+      </div>
       <ErrorLine error={writer.error} />
-      <DialogFooter isMobile={isMobile} busy={writer.pending} onCancel={onClose} onConfirm={run} disabled={!nameOk || Object.keys(patch).length === 0} confirmLabel="Salvar" />
+      <DialogFooter dataSpec="A77" isMobile={isMobile} busy={writer.pending} onCancel={onClose} onConfirm={run} disabled={!nameOk || Object.keys(patch).length === 0} confirmLabel="Salvar" />
     </ActionShell>
   );
 }

@@ -34,7 +34,10 @@ export function PrepaymentDialog({ debt, schedule, initial = null, organizationI
   const body = useMemo(() => (amount && Number(amount) > 0 && !declared ? { amount, occurred_on: date, source: src ?? { kind: "none" } } : null), [amount, date, declared, src]);
   const preview = usePrepaymentPreview({ organizationId, debtId: debt.id, body });
   const dueToday = (schedule?.rows ?? []).find((r) => r.kind !== "paid_before_group" && r.due_date === date);
-  const baseline = !declared && debt.installments ? `Sem o extra: ${debt.installments.remaining} parcelas de ${fmtMoney(debt.installment_amount, cur)} até ${fmtMonthYear(debt.last_due_date)} e ${fmtMoney(debt.future_interest, cur)} de juros pela frente.` : null;
+  // A5: a contagem "sem o extra" vem da MESMA resposta (E29) que as opções: o lado "como hoje" (parcela menor, mesmo fim)
+  // tem o mesmo número de parcelas e o mesmo fim da dívida sem o extra. Nunca de E2 (`installments.remaining`).
+  const asIs = preview.data?.options?.reduce_payment;
+  const baseline = !declared && body && asIs ? `Sem o extra: ${asIs.remaining_after} parcelas de ${fmtMoney(debt.installment_amount, cur)} até ${fmtMonthYear(asIs.payoff_date)} e ${fmtMoney(debt.future_interest, cur)} de juros pela frente.` : null;
   const valid = Boolean(amount && Number(amount) > 0 && date && date <= today && src && choice != null && (penaltyText.trim() === "" || penalty != null));
   const previewFail = preview.status === "error" ? errorMessage(preview.error?.cause, { currency: cur, calculationStatus: debt.calculation?.status }) : null;
   const previewError = previewFail && preview.error?.code === "PREPAYMENT_EXCEEDS_BALANCE" ? previewFail : previewFail ? { text: "Não foi possível calcular as opções agora.", retry: true } : null;

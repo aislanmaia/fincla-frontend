@@ -27,6 +27,18 @@ export function moneyWire(text, currency) {
   return n.toFixed(currencyInfo(currency).decimalPlaces ?? 2);
 }
 
+/**
+ * String decimal do fio (“50139.01”) → texto de campo de dinheiro, como o app escreve dinheiro (“50.139,01”): as duas
+ * convenções de moeda leem esse texto igual (`rewriteMoneyInputForCurrency`), e as casas vêm do registro da moeda.
+ */
+export function moneyInputText(amount, currency) {
+  const decimals = currencyInfo(currency).decimalPlaces ?? 2;
+  const [int, frac = ""] = String(amount ?? "").trim().split(".");
+  if (!/^-?\d+$/.test(int) || !/^\d*$/.test(frac)) return "";
+  const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return decimals > 0 ? `${grouped},${frac.padEnd(decimals, "0").slice(0, decimals)}` : grouped;
+}
+
 /** Número de centavos de um `{amount}`/string decimal (sem ponto flutuante). */
 export const centsOf = (m) => {
   const raw = m && typeof m === "object" ? m.amount : m;
@@ -39,9 +51,9 @@ export const wireFromCents = (c) => `${c < 0 ? "-" : ""}${Math.floor(Math.abs(c)
 
 export const fieldStyle = (isMobile) => ({ ...TYPE.input, boxSizing: "border-box", width: "100%", height: isMobile ? CONTROL_H.xl : CONTROL_H.lg, padding: `0 ${SPACE[12]}px`, borderRadius: isMobile ? RADIUS.chip : RADIUS.control, border: `1px solid ${T.border}`, background: T.surface, color: T.ink });
 
-export function Field({ label, hint = null, children }) {
+export function Field({ label, hint = null, children, dataSpec }) {
   return (
-    <label style={{ display: "flex", flexDirection: "column", gap: SPACE[6], ...TYPE.link, color: T.ink }}>
+    <label data-spec={dataSpec} style={{ display: "flex", flexDirection: "column", gap: SPACE[6], ...TYPE.link, color: T.ink }}>
       {label}
       {children}
       {hint ? <span style={{ ...TYPE.rowMeta, color: T.inkGhost, fontWeight: TYPE.rowMeta.fontWeight }}>{hint}</span> : null}
@@ -49,9 +61,9 @@ export function Field({ label, hint = null, children }) {
   );
 }
 
-export function MoneyField({ label, value, onChange, currency, isMobile, disabled, hint, placeholder, ariaLabel = label }) {
+export function MoneyField({ label, value, onChange, currency, isMobile, disabled, hint, placeholder, ariaLabel = label, dataSpec }) {
   return (
-    <Field label={label} hint={hint}>
+    <Field label={label} hint={hint} dataSpec={dataSpec}>
       <input aria-label={ariaLabel} inputMode="decimal" disabled={disabled} value={value} placeholder={placeholder ?? moneyInputPlaceholder(currency)} style={fieldStyle(isMobile)}
         onChange={(e) => onChange(e.target.value)} onBlur={(e) => onChange(reformatMoneyInputOnBlur(e.target.value, currency))} />
     </Field>
@@ -74,9 +86,9 @@ export function ErrorLine({ error, onAction }) {
 }
 
 /** Rodapé: “Cancelar” (computador) + ação principal. No celular só a ação, larga. */
-export function DialogFooter({ isMobile, busy, onCancel, confirmLabel, busyLabel = "Salvando…", disabled, onConfirm, tone = "dark", cancelLabel = "Cancelar" }) {
+export function DialogFooter({ isMobile, busy, onCancel, confirmLabel, busyLabel = "Salvando…", disabled, onConfirm, tone = "dark", cancelLabel = "Cancelar", dataSpec }) {
   return (
-    <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", justifyContent: "flex-end", gap: SPACE[8] }}>
+    <div data-spec={dataSpec} style={{ display: "flex", flexDirection: isMobile ? "column" : "row", justifyContent: "flex-end", gap: SPACE[8] }}>
       {isMobile ? null : <Btn variant="outGray" size="lg" disabled={busy} onClick={onCancel}>{cancelLabel}</Btn>}
       <Btn variant={tone === "red" ? "outRed" : "dark"} size={isMobile ? "xl" : "lg"} full={isMobile} disabled={disabled || busy} onClick={onConfirm}>{busy ? busyLabel : confirmLabel}</Btn>
     </div>

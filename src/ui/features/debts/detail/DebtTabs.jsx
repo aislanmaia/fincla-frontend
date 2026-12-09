@@ -182,8 +182,8 @@ export function ParcelasTab({ debt, schedule, today, isMobile, onAction, onOpenT
   const declared = mode === "declared";
   const unavailable = mode === "unavailable";
   const cur = debt.currency;
-  const { items } = collapseRows(schedule, { expanded, settledOn: debt.settlement?.settled_on ?? debt.settled_on });
   const warn = lastInstallmentWarning(schedule.warnings);
+  const { items } = collapseRows(schedule, { expanded, settledOn: debt.settlement?.settled_on ?? debt.settled_on, mobile: isMobile, lastDiverges: Boolean(warn) });
   const warnText = warn ? warningText(warn, { currency: cur }) : null;
   const sum = summaryRowText(schedule.summary_row, cur);
   const re = pendingInstallments(debt);
@@ -208,7 +208,7 @@ export function ParcelasTab({ debt, schedule, today, isMobile, onAction, onOpenT
       {unavailable ? <span data-spec="D78" style={{ ...TYPE.support, color: T.inkLight }}>Juros, abatimento e saldo ficam “—” até a conta ser refeita.</span> : null}
       {declared && isMobile ? <span style={{ ...TYPE.support, color: T.inkLight }}>Juros e abatimento ficam em “—” até a taxa entrar. <button type="button" style={linkBtn} onClick={() => onAction?.("completeTerms")}>Completar termos ›</button></span> : null}
       {isMobile ? (
-        <MobileRows items={items} cur={cur} today={today} sum={sum} declared={declared} onOpenTransaction={onOpenTransaction} onToggle={() => setExpanded((v) => !v)} expanded={expanded} onAction={onAction} />
+        <MobileRows debt={debt} items={items} cur={cur} today={today} sum={sum} declared={declared} onOpenTransaction={onOpenTransaction} onToggle={() => setExpanded((v) => !v)} expanded={expanded} onAction={onAction} />
       ) : (
         <table data-spec={declared ? "D66" : undefined} aria-label={`Parcelas de ${debt.name}`} style={{ width: "100%", borderCollapse: "collapse" }}>
           <thead><tr data-spec="D21">{cols.map((c) => <th key={c} scope="col" style={{ ...TYPE.tableHead, color: T.inkLight, textAlign: "left", padding: `${SPACE[8]}px ${SPACE[6]}px` }}>{c}</th>)}<th aria-hidden="true" /></tr></thead>
@@ -268,7 +268,7 @@ function RowActions({ row, isNext, onAction }) {
   return null;
 }
 
-function MobileRows({ items, cur, today, sum, declared, onOpenTransaction, onToggle, expanded, onAction }) {
+function MobileRows({ debt, items, cur, today, sum, declared, onOpenTransaction, onToggle, expanded, onAction }) {
   const open = items.filter((i) => i.kind === "row" && !["paid", "partially_paid"].includes(i.row.status));
   const paid = items.filter((i) => i.kind === "row" && ["paid", "partially_paid"].includes(i.row.status)).reverse();
   const group = items.find((i) => i.kind === "group");
@@ -278,16 +278,19 @@ function MobileRows({ items, cur, today, sum, declared, onOpenTransaction, onTog
     const c = rowCells(r, cur);
     const isPaid = ["paid", "partially_paid"].includes(r.status);
     const tx = r.transactions?.[0];
+    // A etiqueta da próxima é só “prevista”; a contagem (“em 5 dias”) vai para a linha de apoio (DetalheCelular 3).
+    const nextLabel = it.isNext ? installmentStatusLabel(r, { today, isNext: true }) ?? "" : "";
+    const inDays = /^prevista em /.test(nextLabel) ? nextLabel.replace(/^prevista /, "") : "";
     return (
       <div key={r.seq} data-spec={isPaid ? "D23" : "D24"} onClick={isPaid && tx ? () => onOpenTransaction?.(tx.id) : undefined}
         style={{ display: "flex", flexDirection: "column", gap: SPACE[2], padding: `${SPACE[10]}px ${SPACE[14]}px`, borderTop: `1px solid ${T.border}`, background: it.isNext ? T.blueLight : "transparent" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: SPACE[8] }}>
           <span style={{ ...TYPE.rowName, color: T.ink }}>{c.number} · {c.due}</span>
-          <StatusTag row={r} today={today} isNext={it.isNext} />
+          <StatusTag row={r} today={today} isNext={false} />
           <span style={{ ...MONEY_SIZES.row, color: T.ink }}>{c.payment}</span>
           {isPaid && tx ? <span style={{ color: T.inkGhost }}>›</span> : null}
         </div>
-        <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{declared ? "juros — · abate —" : `juros ${c.interest} · abate ${c.principal}`}</span>
+        <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{`${declared ? "juros — · abate —" : `juros ${c.interest} · abate ${c.principal}`}${inDays ? ` · ${inDays}` : ""}`}</span>
         {isPaid ? null : <RowActions row={r} isNext={it.isNext} onAction={onAction} />}
       </div>
     );
@@ -295,13 +298,13 @@ function MobileRows({ items, cur, today, sum, declared, onOpenTransaction, onTog
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE[12] }}>
       <section aria-label="Próximas" style={{ border: `1px solid ${T.border}`, borderRadius: RADIUS.card, overflow: "hidden", background: T.surface }}>
-        <div style={{ display: "flex", justifyContent: "space-between", padding: `${SPACE[12]}px ${SPACE[14]}px`, ...TYPE.cardTitleMobile, color: T.ink }}><span>Próximas</span><span data-spec="D26">{sum ? sum.payment : ""}</span></div>
+        <div style={{ display: "flex", justifyContent: "space-between", padding: `${SPACE[12]}px ${SPACE[14]}px`, ...TYPE.cardTitleMobile, color: T.ink }}><span>Próximas</span><span data-spec="D26" style={{ ...TYPE.rowName, color: T.ink }}>{[debt.installments?.remaining, sum?.payment].filter((x) => x != null && x !== "").join(" · ")}</span></div>
         {open.map(rowCard)}
-        {collapsed ? <button type="button" onClick={onToggle} style={{ ...linkBtn, padding: SPACE[14] }}>{`Mostrar as outras ${collapsed.count}`}</button> : null}
+        {collapsed ? <button type="button" onClick={onToggle} style={{ ...linkBtn, padding: SPACE[14] }}>{collapsed.label}</button> : null}
       </section>
       {paid.length || group ? (
         <section aria-label="Pagas" style={{ border: `1px solid ${T.border}`, borderRadius: RADIUS.card, overflow: "hidden", background: T.surface }}>
-          <div style={{ padding: `${SPACE[12]}px ${SPACE[14]}px`, ...TYPE.cardTitleMobile, color: T.ink }}>Pagas · {paid.length}</div>
+          <div style={{ display: "flex", justifyContent: "space-between", padding: `${SPACE[12]}px ${SPACE[14]}px`, ...TYPE.cardTitleMobile, color: T.ink }}><span>Pagas</span><span style={{ ...TYPE.rowName, color: T.ink }}>{debt.installments?.paid ?? paid.length}</span></div>
           {paid.map(rowCard)}
           {group ? <div data-spec="D22" style={{ ...TYPE.rowMeta, color: T.inkGhost, padding: SPACE[14], borderTop: `1px solid ${T.border}` }}>{groupRowText(group.row).numbers} · paga antes do Fincla</div> : null}
         </section>
