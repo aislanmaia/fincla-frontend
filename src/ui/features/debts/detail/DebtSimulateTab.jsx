@@ -179,7 +179,7 @@ function SimulatorBody({ debt, schedule, organizationId, today, isMobile = false
                 <span style={{ ...TYPE.kpiLabel, color: T.inkLight }}>{sentences.head}</span>
                 <span style={{ ...MONEY_SIZES.metric, color: T.ink }}>{sentences.value}</span>
                 <span style={{ ...TYPE.support, color: T.inkLight }}>{sentences.sub}</span>
-                <span style={{ ...TYPE.rowText, color: T.ink }}>{sentences.until}</span>
+                {sentences.until ? <span style={{ ...TYPE.rowText, color: T.ink }}>{sentences.until}</span> : null}
                 <span style={{ ...TYPE.rowText, color: T.ink }}>{sentences.forgone}</span>
               </Card>
             ) : (

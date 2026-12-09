@@ -6,6 +6,7 @@ import { MenuItem, MenuSection } from "../../../components/MenuSection.jsx";
 import { Btn } from "../../../components/primitives.jsx";
 import { SegmentedControl } from "../../../components/SegmentedControl.jsx";
 import { SkelBlock, SkelText } from "../../../components/Skeleton.jsx";
+import { MENU_WIDTH } from "../../cards/ui/CardSettingsSheet.jsx";
 import { useMobileMenu, useMobileTop } from "../../../layouts/mobileChrome.js";
 import { CONTROL_H, RADIUS, SPACE, T, TOUCH_TARGET } from "../../../tokens";
 import { TYPE } from "../../../typography";
@@ -51,7 +52,7 @@ function MoreMenu({ debt, onAction }) {
       <Btn ref={ref} variant="ghost" aria-label="Mais ações" aria-haspopup="menu" aria-expanded={open} data-spec="D5" onClick={() => setOpen((v) => !v)}
         style={{ minWidth: TOUCH_TARGET, minHeight: TOUCH_TARGET }}>⋯</Btn>
       {open ? (
-        <AnchoredMenu anchorRef={ref} onClose={() => setOpen(false)} width={300} scrim>
+        <AnchoredMenu anchorRef={ref} onClose={() => setOpen(false)} width={MENU_WIDTH} scrim>
           <MenuSection title="Mais ações">
             {items.map((i) => (
               <div key={i.key} data-spec={detailMode(debt) === "unavailable" && !i.disabled ? "D80" : undefined}>

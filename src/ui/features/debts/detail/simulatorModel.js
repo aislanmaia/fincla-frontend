@@ -49,7 +49,18 @@ export function resultSentences({ kind, objective, comparison, other, body, debt
   const saved = fmtMoney(d.interest_saved, cur);
   const zero = Number(d.interest_saved?.amount) === 0;
   if (kind === "settle") {
-    const last = (debt.next_installment?.number ?? 1) + comparison.alternative.remaining_payments - 1;
+    const paying = comparison.alternative.remaining_payments;
+    const last = (debt.next_installment?.number ?? 1) + paying - 1;
+    // R-D17: data antes do 1º vencimento → sem “depois de pagar a …” e sem a faixa “13ª a 12ª”.
+    if (paying === 0) {
+      return {
+        head: `Para quitar tudo em ${formatFull(body.settle_on)}`,
+        value: fmtEstimate(comparison.settlement_amount, { currency: cur }),
+        sub: "nesse dia, antes do próximo vencimento. O valor oficial vem do banco.",
+        until: null,
+        forgone: `Juros que deixa de pagar ${fmtEstimate(d.interest_saved, { currency: cur })}`,
+      };
+    }
     return {
       head: `Para quitar tudo em ${formatFull(body.settle_on)}`,
       value: fmtEstimate(comparison.settlement_amount, { currency: cur }),

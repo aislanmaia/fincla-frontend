@@ -67,6 +67,16 @@ describe("B3.4 Simular", () => {
     expect(screen.queryByRole("button", { name: "Aplicar esta amortização" })).toBeNull();
   });
 
+  it("quitar antes do próximo vencimento: sem “depois de pagar a …” e sem “(13ª a 12ª)” (R-D17)", async () => {
+    const res = clone(sim.payoff_scenarios_settle_on);
+    res.scenarios.reduce_term.alternative.remaining_payments = 0;
+    api.simulatePayoff.mockResolvedValue(res);
+    render(<DebtSimulateTab debt={debt()} schedule={clone(family.schedule)} organizationId="org-1" today={TODAY} onAction={vi.fn()} initial={{ settleOn: "2026-12-11" }} />);
+    expect(await screen.findByText("≈ R$ 35.068")).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/depois de pagar a|13ª a 12ª|Até lá/);
+    expect(screen.getByText(/antes do próximo vencimento/)).toBeTruthy();
+  });
+
   it("422 PREPAYMENT_EXCEEDS_BALANCE vira D48 com “Quitar” e o resultado some", async () => {
     const onAction = vi.fn();
     api.simulatePayoff.mockRejectedValue({ response: { status: 422, data: { detail: sim.errors[0] ? { error: "PREPAYMENT_EXCEEDS_BALANCE", params: sim.errors[0].params } : {} } } });

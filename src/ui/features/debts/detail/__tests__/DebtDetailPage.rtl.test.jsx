@@ -9,6 +9,7 @@ import actionsFx from "../../../../../api/__fixtures__/debt_actions.example.json
 const api = vi.hoisted(() => ({ getDebt: vi.fn(), getDebtSchedule: vi.fn(), listDebtEvents: vi.fn(), completeDebtTerms: vi.fn() }));
 vi.mock("../../../../../api/debts", async (orig) => ({ ...(await orig()), ...api }));
 
+import { clearCurrencyRegistry, setCurrencyRegistry } from "../../../../money/currencyRegistry.js";
 import { clearDebtNotice } from "../../shared/debtNotice.jsx";
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { DebtDetailScreen } from "../DebtDetailScreen.jsx";
@@ -27,7 +28,7 @@ beforeEach(() => {
   api.getDebtSchedule.mockResolvedValue(clone(family.schedule));
   api.listDebtEvents.mockResolvedValue(clone(family.events));
 });
-afterEach(() => { clearDebtNotice(); cleanup(); vi.clearAllMocks(); });
+afterEach(() => { clearCurrencyRegistry(); clearDebtNotice(); cleanup(); vi.clearAllMocks(); });
 
 describe("B3 detalhe calculado (desktop)", () => {
   it("mostra cabeçalho, total a pagar e a linha das parcelas com a última diferente (R-D2, P11)", async () => {
@@ -311,6 +312,7 @@ describe("B3.5 histórico: estornos", () => {
 
 describe("B3.5 Termos e histórico e integração com o menu", () => {
   it("Termos: frase do contrato, campos, histórico intercalado com parcelas pagas e evento desfeito riscado (D50–D54)", async () => {
+    setCurrencyRegistry([{ code: "BRL", name: "Real", symbol: "R$", decimal_places: 2, is_active: true }]);
     const ev = clone(family.events);
     ev.items[0].reversed = true;
     api.listDebtEvents.mockResolvedValue(ev);

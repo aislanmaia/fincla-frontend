@@ -20,6 +20,8 @@ import {
   amortizationLabel,
   localDateOf,
 } from "../model/debtFormat.js";
+import { currencyInfo } from "../../../money/currencyRegistry.js";
+import { centsOf, wireFromCents } from "../actions/actionsCommon.jsx";
 
 /** Modo de exibição do detalhe: a tela decide pelo `status`/`calculation.status`, nunca pela presença de campo (A4). */
 export function detailMode(debt) {
@@ -241,8 +243,10 @@ export const lastInstallmentWarning = (warnings = []) => warnings.find((w) => w?
 /** D16: contagem e total de “a confirmar” (parcelas que voltaram), do BE. */
 export function pendingInstallments(debt) {
   const items = debt.pending_confirmations?.installments ?? [];
-  const total = items.reduce((acc, i) => acc + Number(i.amount?.amount ?? 0), 0);
-  return { items, count: items.length, total: items.length ? { amount: total.toFixed(2), currency: debt.currency } : null };
+  // Soma em centavos inteiros; valor ausente nunca vira 0 (o total fica “não sei”, R-G1).
+  const cents = items.map((i) => centsOf(i.amount));
+  const sum = cents.reduce((acc, c) => acc + c, 0);
+  return { items, count: items.length, total: items.length && cents.every((c) => c != null) ? { amount: wireFromCents(sum), currency: debt.currency } : null };
 }
 
 /** Linha de uma parcela da tabela em texto (D23/D24): datas, valores e situação. */
@@ -293,7 +297,8 @@ export function termsFields(debt) {
 }
 
 function currencyName(code) {
-  return code === "BRL" ? "Real" : code === "USD" ? "Dólar" : code === "EUR" ? "Euro" : code ?? ABSENT;
+  // O nome vem do registro de moedas (`GET /v1/currencies`), nunca de uma lista fixa.
+  return code ? currencyInfo(code).name : ABSENT;
 }
 
 // ---------------------------------------------------------------- quitada (D70–D75, R-D22)
