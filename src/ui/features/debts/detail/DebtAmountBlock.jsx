@@ -5,7 +5,7 @@ import { CARD_PAD, SPACE, T } from "../../../tokens";
 import { MONEY_SIZES, TYPE } from "../../../typography";
 import { ABSENT, fmtEstimatedRate, remainingTotalText } from "../model/debtFormat.js";
 import { InstallmentProgress } from "../shared/InstallmentProgress.jsx";
-import { detailMode, detailRows, installmentsLine, payoffToday, progressLine, settledBlocks, totalNote } from "./debtDetailModel.js";
+import { detailMode, detailRows, wasSettled, installmentsLine, payoffToday, progressLine, settledBlocks, totalNote } from "./debtDetailModel.js";
 
 const label = (isMobile) => ({ ...(isMobile ? TYPE.kpiLabelMobile : TYPE.kpiLabel), color: T.inkLight, margin: 0 });
 const linkStyle = { ...TYPE.link, color: T.blue, background: "none", border: 0, padding: 0, cursor: "pointer", textAlign: "left" };
@@ -101,7 +101,8 @@ function SettledBlock({ debt, schedule = null, isMobile }) {
  */
 export function DebtAmountBlock({ debt, schedule = null, today, isMobile = false, onAction }) {
   const mode = detailMode(debt);
-  if (mode === "settled") return <SettledBlock debt={debt} schedule={schedule} isMobile={isMobile} />;
+  // Dívida que foi quitada mostra o bloco de quitada também depois de arquivada (o marcador e as ações de arquivada seguem à parte).
+  if (mode === "settled" || (mode === "archived" && wasSettled(debt) && debt.settlement)) return <SettledBlock debt={debt} schedule={schedule} isMobile={isMobile} />;
   const progress = progressLine(debt, today, { isMobile });
   const line = installmentsLine(debt, schedule);
   const pendingTag = (debt.pending_confirmations?.prepayment_applications?.length ?? 0) > 0;

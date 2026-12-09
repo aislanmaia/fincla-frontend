@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import family from "../../../../../api/__fixtures__/debt_family.example.json";
 import actionsFx from "../../../../../api/__fixtures__/debt_actions.example.json";
 
-const api = vi.hoisted(() => ({ getDebt: vi.fn(), getDebtSchedule: vi.fn(), listDebtEvents: vi.fn(), completeDebtTerms: vi.fn() }));
+const api = vi.hoisted(() => ({ getDebt: vi.fn(), getDebtSchedule: vi.fn(), listDebtEvents: vi.fn(), completeDebtTerms: vi.fn(), reverseDebtMovement: vi.fn() }));
 vi.mock("../../../../../api/debts", async (orig) => ({ ...(await orig()), ...api }));
 
 import { clearCurrencyRegistry, setCurrencyRegistry } from "../../../../money/currencyRegistry.js";
@@ -281,6 +281,20 @@ describe("reload: true dos erros (R-G2)", () => {
 });
 
 describe("dívida quitada e arquivada", () => {
+  it("quitada → arquivada mostra o bloco de quitada, sem “Se quitar hoje” nem “Total a pagar”, mantendo o menu de arquivada", async () => {
+    const d = clone(family.detail_calculated);
+    d.status = "archived";
+    d.settled_on = "2026-12-05";
+    d.settlement = { settled_on: "2026-12-05", paid: { amount: "50010.00", currency: "BRL" }, principal: { amount: "49403.17", currency: "BRL" }, cost: { amount: "606.83", currency: "BRL" }, interest_forgone: { amount: "17434.68", currency: "BRL" }, account: { id: "a", name: "Conta principal BRL" } };
+    api.getDebt.mockResolvedValue(d);
+    renderScreen();
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    expect(spec("D71").textContent).toContain("Quitada em 05/12/2026");
+    expect(document.body.textContent).not.toContain("Se quitar hoje");
+    expect(document.body.textContent).not.toContain("Total a pagar");
+    fireEvent.click(screen.getByRole("button", { name: "Mais ações" }));
+    expect(within(screen.getByRole("menu")).getByRole("menuitem", { name: "Desarquivar" })).toBeTruthy();
+  });
   it("o cartão de Detalhes não mostra “Juros que ainda vão correr” mesmo com future_interest diferente de zero", async () => {
     const d = clone(family.detail_calculated);
     d.status = "archived";
@@ -392,6 +406,16 @@ describe("B3.5 histórico: estornos", () => {
     const order = [...document.querySelectorAll('[data-spec="D53"] > div')].map((d) => d.textContent);
     expect(order.findIndex((t) => t.includes("Quitação desfeita"))).toBeLessThan(order.findIndex((t) => t.includes("Dívida quitada")));
     expect(document.querySelector('[data-spec="A47"]')).toBeTruthy();
+  });
+  it("Desfazer da linha agrupada manda o movement.id da movimentação (E21), mesmo depois de um E20", async () => {
+    const mv = (id) => ({ id, kind: "prepayment", account: { id: "a", name: "Conta principal BRL" } });
+    const mk = (id, seq, application, over = {}) => ({ ...clone(base()[0]), id, type: "PREPAYMENT_APPLIED", movement: mv("mov-77"), reversed: false, reversed_by_event_id: null, effective_date: "2026-12-05", recorded_at: "2026-12-05T12:00:00Z", sequence: seq, payload: { application }, amount: { amount: "1000.00", currency: "BRL" }, ...over });
+    const r = { ...clone(base()[0]), id: "r1", type: "EVENT_REVERSED", reversed: false, reversed_by_event_id: null, recorded_at: "2026-12-06T12:00:00Z", sequence: 6, payload: {}, amount: null };
+    const hist = await open([...base(), mk("x1", 5, null, { reversed: true, reversed_by_event_id: "r1" }), r, mk("x2", 7, "reduce_payment")]);
+    api.reverseDebtMovement.mockResolvedValue({ ...clone(actionsFx.prepayment_response), undo: null });
+    fireEvent.click(within(hist).getByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(api.reverseDebtMovement).toHaveBeenCalled());
+    expect(api.reverseDebtMovement.mock.calls[0].slice(0, 3)).toEqual([ORG, clone(family.detail_calculated).id, "mov-77"]);
   });
   it("paginação: estorno carregado sem a quitação original (outra página) NÃO some; nasce do estorno, sem valor", async () => {
     const items = base();
