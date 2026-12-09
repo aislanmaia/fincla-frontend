@@ -5,7 +5,6 @@ import { MovementTag } from "../../components/MovementTag.jsx";
 import { SkelText } from "../../components/Skeleton.jsx";
 import { SPACE, T } from "../../tokens";
 import { G, MONEY_SIZES, TYPE } from "../../typography";
-import { fmtSignedMoney } from "../debts/model/debtFormat.js";
 import { fmtValorDaLinha } from "./shared/transactionFormat.js";
 import { toFiniteNumber } from "../../../api/money";
 
@@ -99,7 +98,7 @@ export function DebtMovementDetail({ movement, isMobile = false, loading = false
       </div>
       <div style={{ display: "flex", alignItems: "center", gap: SPACE[10], flexWrap: "wrap" }}>
         <span style={{ ...MONEY_SIZES.metric, color: signed != null && signed >= 0 ? T.green : T.red }}>
-          {fmtSignedMoney(movement.signed_amount)}
+          {signed == null ? "—" : `${signed >= 0 ? "+" : "−"}${fmtValorDaLinha(Math.abs(signed), movement.signed_amount.currency)}`}
         </span>
         <MovementTag label={movement.label} />
       </div>
