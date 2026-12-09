@@ -179,14 +179,26 @@ describe("recorrência (CR6): obrigatória, erro não some, dispensadas", () => 
 const NONE_OF_THESE_NAME = "Não é nenhuma destas";
 
 describe("revisão sem saldo (CR7) e gravar (CR10)", () => {
-  async function toReview(extra = {}) {
+  async function toReview(extra = {}, mountProps = {}) {
     http = installCreateHttp(extra);
-    const { navigate } = mount();
+    const { navigate } = mount(mountProps);
     await reachInstallments(); await fillInstallments();
     fireEvent.click(await screen.findByRole("radio", { name: /Conta principal/ })); next();
     await screen.findByRole("heading", { name: "Confere?" });
     return { navigate };
   }
+
+  it("celular sem saldo: a linha “Juros” aparece com “—” (CR7)", async () => {
+    http = installCreateHttp();
+    mount({ isMobile: true });
+    pickType(/^Empréstimo/); next();
+    typeInto("Com quem", "Financeira Exemplo"); next(); next();
+    await screen.findByRole("heading", { name: "E as parcelas?" });
+    await fillInstallments();
+    fireEvent.click(await screen.findByRole("radio", { name: /Conta principal/ })); next();
+    expect(await screen.findByText("R$ 7.961,20")).toBeTruthy();
+    expect(screen.getByText("Juros").nextSibling.textContent).toBe("—");
+  });
 
   it("mostra os números como o E3 devolve e a nota do saldo", async () => {
     await toReview();

@@ -94,7 +94,7 @@ export function QuickReview({ state, preview, accountName, candidate, isMobile, 
       {offerBox}
       <Row label="Total a pagar" value={calc(totalNow)} strong />
       {withBalance ? <Row label={lentLabel} value={calc(lent)} strong /> : null}
-      {withBalance || !isMobile ? <Row label={withBalance ? interestLabel : "Juros e quanto falta do emprestado"} value={calc(interest)} strong /> : null}
+      <Row label={withBalance ? interestLabel : isMobile ? "Juros" : "Juros e quanto falta do emprestado"} value={withBalance || !isMobile ? calc(interest) : ABSENT} strong />
       {divergentLast ? (
         isMobile
           ? <Row label={`Última (${ordinal(remaining.count)})`} value={fmtMoney(offer.if_accepted.last_installment, currency)} />

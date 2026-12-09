@@ -58,7 +58,7 @@ describe("B5 passos e prévia", () => {
   it("“A partir de hoje”: 7 passos, prévia com o golden 67.444,68 e corpo de balance", async () => {
     http = install();
     mount();
-    expect(header()).toBe("Cadastro completo · passo 1 de 7");
+    await waitFor(() => expect(header()).toBe("Cadastro completo · passo 1 de 7"));
     await toPreview({ mode: "balance" });
     expect(await screen.findByText("R$ 67.444,68")).toBeTruthy();
     expect(screen.getByText("R$ 49.403,17")).toBeTruthy();
@@ -417,3 +417,22 @@ describe("Desfazer de completar termos atualiza um detalhe já montado", () => {
     await waitFor(() => expect(screen.getByTestId("mounted-detail").textContent).toBe("Empréstimo revertido"));
   });
 });
+
+describe("erro na busca filtrada de recorrências no completo", () => {
+  it("mostra o passo com a frase e “Tentar de novo”, sem escondê-lo, e o cadastro não grava sem escolha", async () => {
+    http = install({ over: [{ method: "GET", match: /adoption-candidates$/, reply: (c) => (c.params.installment_amount ? fail(500) : ok({ items: [] })) }] });
+    mount();
+    await throughRate({ mode: "balance" });
+    await fillInstallments({ mode: "balance" });
+    next();
+    await screen.findByRole("heading", { name: "Mais alguma coisa?" });
+    fireEvent.click(await screen.findByRole("radio", { name: /Conta principal/ }));
+    await waitFor(() => expect(header()).toMatch(/de 8$/));
+    next();
+    await screen.findByRole("heading", { name: "Essa parcela já está cadastrada como recorrência?" });
+    expect(screen.getByText("Não foi possível conferir as recorrências.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeTruthy();
+    expect(http.calls.some((c) => c.method === "POST" && c.path === "/debts")).toBe(false);
+  });
+});
+

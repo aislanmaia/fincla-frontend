@@ -104,7 +104,13 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
   });
   const matchedReady = filtered && matched.status === "ready";
   const candidates = filtered ? matched : all;
-  const hasCandidates = !terms && (matchedReady ? (matched.data?.items ?? []).length > 0 : all.status === "error" || (all.data?.items ?? []).length > 0);
+  // Mesma regra do rápido (R-CR6): carregando conta como “tem”; erro na busca filtrada nunca esconde o passo.
+  const allLoading = all.status === "loading" || all.status === "idle";
+  const allHas = all.status === "error" || (all.data?.items ?? []).length > 0;
+  const hasCandidates = !terms && (allLoading
+    ? true
+    : filtered && matched.status === "error" ? true
+    : matchedReady ? (matched.data?.items ?? []).length > 0 : allHas);
   const candidate = (matched.data?.items ?? []).find((c) => c.series_id === state.adoption) ?? null;
   useEffect(() => {
     if (state.adoption && matchedReady && !candidate) setState((s) => ({ ...s, adoption: undefined }));
