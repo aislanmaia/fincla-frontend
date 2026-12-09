@@ -12,7 +12,7 @@ import { Field, InfoBox, OptionList } from "./fields.jsx";
  * CR5 / CC6 (conta): “De onde sai a parcela?” com as contas ativas (sem saldo ao lado) e “Quando vencer”.
  * `accounts` vem de `useAccountsForPayment`; erro e vazio têm a frase da SPEC (B4 §5).
  */
-export function AccountStep({ accounts, accountId, onAccount, settlementMode, onSettlementMode, isMobile, error, onCreateAccount, dataSpec = "CR5" }) {
+export function AccountStep({ accounts, accountId, onAccount, settlementMode, onSettlementMode, isMobile, error, onCreateAccount, dataSpec = "CR5", confirmLabel = null }) {
   const { status, options, retry } = accounts;
   let list;
   if (status === "loading" || status === "idle") {
@@ -35,7 +35,7 @@ export function AccountStep({ accounts, accountId, onAccount, settlementMode, on
       {error ? <span role="alert" style={{ ...TYPE.support, color: T.redDeep }}>{error}</span> : null}
       <Field label="Quando vencer">
         <SegmentedControl ariaLabel="Quando vencer" size={isMobile ? "mobile" : "desktop"} value={settlementMode} onChange={onSettlementMode}
-          options={[{ value: "auto", label: "Baixa sozinha" }, { value: "confirm", label: isMobile ? "Confirmo cada uma" : "Confirmo cada pagamento" }]} />
+          options={[{ value: "auto", label: "Baixa sozinha" }, { value: "confirm", label: confirmLabel ?? (isMobile ? "Confirmo cada uma" : "Confirmo cada pagamento") }]} />
       </Field>
       <InfoBox>{isMobile ? "“Baixa sozinha”: no vencimento vira saída paga dessa conta." : "“Baixa sozinha”: no dia do vencimento a parcela vira saída paga dessa conta. Como as recorrências."}</InfoBox>
     </div>

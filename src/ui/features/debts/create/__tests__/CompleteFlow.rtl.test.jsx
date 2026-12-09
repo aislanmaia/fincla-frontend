@@ -354,3 +354,36 @@ describe("desfazer de completar termos", () => {
     await waitFor(() => expect(onUndone).toHaveBeenCalled());
   });
 });
+
+describe("R-CR5 e copy do completo", () => {
+  it("“Desde o começo” com 12 pagas: a recorrência para na véspera da PRÓXIMA parcela (13ª), não da 1ª do contrato", async () => {
+    const seguro = { ...fixtures.adoption_candidates.items[1], stops_on: null };
+    http = install({ preview: fixtures.preview_complete_mismatch, over: [{ method: "GET", match: /adoption-candidates$/, reply: (c) => ok({ items: c.params.installment_amount ? [seguro] : [] }) }] });
+    mount();
+    await throughRate({ mode: "contract" });
+    await fillInstallments({ mode: "contract" });
+    next();
+    await screen.findByRole("heading", { name: "Mais alguma coisa?" });
+    expect(screen.getByText("Confirmo cada uma")).toBeTruthy();
+    expect(screen.queryByText(/CET ao ano · opcional/)).toBeNull();
+    fireEvent.click(await screen.findByRole("radio", { name: /Conta principal/ }));
+    await waitFor(() => expect(header()).toMatch(/de 8$/));
+    next();
+    await screen.findByRole("heading", { name: "Essa parcela já está cadastrada como recorrência?" });
+    fireEvent.click(await screen.findByRole("radio", { name: new RegExp(seguro.description) }));
+    expect(await screen.findByText(/para em 09\/12\/2026/)).toBeTruthy();
+    const filtered = http.calls.filter((c) => /adoption-candidates$/.test(c.path) && c.params.installment_amount).at(-1);
+    expect(filtered.params.next_due_date).toBe("2026-12-10");
+  });
+
+  it("P11: subtítulo com “Price” e “R$ 10.000,00 em 100 parcelas”; totais vêm de `remaining`", async () => {
+    http = install({ preview: fixtures.preview_p11 });
+    mount();
+    await toPreview({ mode: "balance" });
+    expect(await screen.findByText(/Price · .*R\$ 10\.000,00 em 100 parcelas/)).toBeTruthy();
+    expect(screen.queryByText(/Tabela Price/)).toBeNull();
+    expect(screen.getByText("Falta do valor emprestado")).toBeTruthy();
+    expect(screen.getByText("Juros que ainda vão correr")).toBeTruthy();
+    expect(screen.getByText("R$ 122.299,19")).toBeTruthy();
+  });
+});

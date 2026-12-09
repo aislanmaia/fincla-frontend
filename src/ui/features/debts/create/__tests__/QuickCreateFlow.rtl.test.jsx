@@ -206,10 +206,15 @@ describe("revisão sem saldo (CR7) e gravar (CR10)", () => {
   });
 
   it("Cadastrar dívida: E4 com Idempotency-Key, vai ao detalhe e o Desfazer reenvia o undo como veio", async () => {
-    const { navigate } = await toReview();
+    const undo = { method: "POST", path: "/v1/debts/debt-new/revert-create", body: { reason: "undo" } };
+    const { navigate } = await toReview({ over: [
+      { method: "POST", match: /^\/debts$/, reply: () => ({ status: 201, data: { id: "debt-new", name: "Empréstimo pessoal", undo } }) },
+      { method: "POST", match: /\/debts\/debt-new\/revert-create$/, reply: () => ok({}) },
+    ] });
     await screen.findByText("R$ 7.961,20");
     fireEvent.click(screen.getByRole("button", { name: "Cadastrar dívida" }));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith("/debts/debt-new"));
+    expect(http.requests.find((r) => r.method === "POST" && r.path === "/debts").key).toBeTruthy();
     const post = http.calls.find((c) => c.method === "POST" && c.path === "/debts");
     expect(post.data).toEqual({
       entry_mode: "quick", name: "Empréstimo pessoal", product_type: "personal_loan", installment_amount: "612.40", remaining_installments: 13,
@@ -217,7 +222,9 @@ describe("revisão sem saldo (CR7) e gravar (CR10)", () => {
     });
     expect(await screen.findByText("Empréstimo pessoal cadastrado")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
-    await waitFor(() => expect(http.calls.some((c) => c.method === "DELETE" && c.path === "/debts/debt-new")).toBe(true));
+    await waitFor(() => expect(http.calls.some((c) => c.method === "POST" && c.path === "/debts/debt-new/revert-create")).toBe(true));
+    expect(http.calls.find((c) => c.path === "/debts/debt-new/revert-create").data).toEqual({ reason: "undo" });
+    expect(http.requests.find((r) => r.path === "/debts/debt-new/revert-create").key).toBeTruthy();
     await waitFor(() => expect(navigate).toHaveBeenLastCalledWith("/debts"));
   });
 

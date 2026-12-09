@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  SORT_FAMILY, SORT_RATE, activeCountText, aggregateText, closedLinkText, groupItems, isEmptyList, readSortPreference, recurrenceNotice, writeSortPreference,
+  SORT_FAMILY, SORT_RATE, activeCountText, familyBarParts, aggregateText, closedLinkText, groupItems, isEmptyList, readSortPreference, recurrenceNotice, writeSortPreference,
 } from "../listModel.js";
 import fixtures from "../../../../../api/__fixtures__/debt_family.example.json";
 
@@ -55,5 +55,14 @@ describe("contagens e Vazio (R-L, R-V)", () => {
   it("link das quitadas só com quitadas ou arquivadas (P1)", () => {
     expect(closedLinkText({ settled: 0, archived: 0 })).toBeNull();
     expect(closedLinkText({ settled: 1, archived: 1 })).toBe("Dívidas quitadas e arquivadas (2) ›");
+  });
+});
+
+describe("barra por família (R-L2)", () => {
+  const money = (a) => ({ total: { amount: a, currency: "BRL" } });
+  it("família com total 0 e cartões com 0 ficam fora; o resto em ordem decrescente", () => {
+    const groups = [{ family: "vehicle", remaining_total: money("67444.68") }, { family: "personal", remaining_total: money("0.00") }, { family: "home", remaining_total: money("284418.00") }];
+    const parts = familyBarParts(groups, { status: "ok", total: money("0.00") }, () => "x");
+    expect(parts.map((p) => p.key)).toEqual(["home", "vehicle"]);
   });
 });

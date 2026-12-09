@@ -18,7 +18,7 @@ import { AmountStep, CompleteTypeStep, DisbursementStep, FeesStep, InstallmentsS
 import { CompletePreview } from "./CompletePreview.jsx";
 import { CreateShell } from "./CreateShell.jsx";
 import {
-  COMPLETE_STEP_TITLES, completeCreateBody, completeInputsValid, completeName, completePreviewBody, completeSteps, createErrorText, dayOfMonth, firstPeriodWarning,
+  COMPLETE_STEP_TITLES, COMPLETE_STEP_TITLES_MOBILE, addMonthsKeepingDay, completeCreateBody, completeInputsValid, completeName, completePreviewBody, completeSteps, createErrorText, dayOfMonth, firstPeriodWarning,
   moneyWire, rangeFieldOf, readMoney, suggestedName, systemOptions, termsBody, validateCompleteStep,
 } from "./createModel.js";
 import { showDebtNotice } from "../shared/debtNotice.jsx";
@@ -91,11 +91,14 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
   const installment = typedContract.status === "ok" && typedContract.value > 0
     ? moneyWire(typedContract.value, currency)
     : previewData?.remaining?.remaining_total_display?.installment?.amount ?? null;
-  const dueDay = dayOfMonth(state.mode === "balance" ? state.nextDue : state.firstDue);
+  // R-CR5: a recorrência adotada para na véspera da PRÓXIMA parcela (não da 1ª do contrato).
+  const firstOpenRow = previewData?.schedule?.rows?.find((r) => r.kind !== "paid_before_group" && r.status !== "paid_before_fincla");
+  const nextInstallment = state.mode === "balance" ? state.nextDue : (firstOpenRow?.due_date ?? addMonthsKeepingDay(state.firstDue, Number(state.paidBeforeText) || 0));
+  const dueDay = dayOfMonth(nextInstallment);
   const filtered = !terms && installment != null && dueDay != null;
   const matched = useAdoptionCandidates({
     organizationId, includeDismissed: true,
-    ...(filtered ? { installmentAmount: installment, dueDay, currency, nextDueDate: state.mode === "balance" ? state.nextDue : state.firstDue } : {}),
+    ...(filtered ? { installmentAmount: installment, dueDay, currency, nextDueDate: nextInstallment } : {}),
     enabled: filtered,
   });
   const matchedReady = filtered && matched.status === "ready";
@@ -191,13 +194,13 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
   else if (current === "fees") {
     body = (
       <FeesStep state={state} patch={patch} errors={errors} isMobile={isMobile} currency={currency}
-        account={<AccountStep dataSpec="CC6-account" accounts={accounts} accountId={state.accountId} onAccount={(id) => patch({ accountId: id })} settlementMode={state.settlementMode}
+        account={<AccountStep dataSpec="CC6-account" confirmLabel="Confirmo cada uma" accounts={accounts} accountId={state.accountId} onAccount={(id) => patch({ accountId: id })} settlementMode={state.settlementMode}
           onSettlementMode={(m) => patch({ settlementMode: m })} isMobile={isMobile} error={errors.account} onCreateAccount={() => navigate("/accounts")} />} />
     );
   } else if (current === "adoption") {
     body = (
       <>
-        <AdoptionStep candidates={candidates} value={state.adoption} onChange={(v) => patch({ adoption: v })} nextDue={state.mode === "balance" ? state.nextDue : state.firstDue} isMobile={isMobile} />
+        <AdoptionStep candidates={candidates} value={state.adoption} onChange={(v) => patch({ adoption: v })} nextDue={nextInstallment} isMobile={isMobile} />
         {errors.adoption ? <span role="alert" style={{ ...TYPE.support, color: T.redDeep }}>{errors.adoption}</span> : null}
       </>
     );
@@ -216,7 +219,7 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
 
   return (
     <>
-      <CreateShell isMobile={isMobile} flowLabel={FLOW} step={index + 1} total={steps.length} question={COMPLETE_STEP_TITLES[current]} onBack={back} onClose={close}
+      <CreateShell isMobile={isMobile} flowLabel={FLOW} step={index + 1} total={steps.length} question={(isMobile ? COMPLETE_STEP_TITLES_MOBILE : COMPLETE_STEP_TITLES)[current]} onBack={back} onClose={close}
         primary={primary} wide={isPreview} busy={pending} error={isPreview ? saveError : null}>
         {body}
       </CreateShell>

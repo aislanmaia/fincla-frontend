@@ -4,7 +4,7 @@ import { Btn } from "../../../components/primitives.jsx";
 import { SPACE, T, CONTROL_H, RADIUS } from "../../../tokens.js";
 import { MONEY_SIZES, TYPE } from "../../../typography.js";
 import { SectionError } from "../../cardHome/HubTile.jsx";
-import { ABSENT, annualFromMonthly, fmtDate, fmtEstimatedRate, fmtMoney, fmtPercent, ordinal, productTypeLabel, remainingTotalText } from "../model/debtFormat.js";
+import { ABSENT, fmtDate, fmtEstimatedRate, fmtMoney, fmtPercent, ordinal, productTypeLabel, remainingTotalText } from "../model/debtFormat.js";
 import { NO_RATE_FOUND, adoptionStopText, hasBalance, moneyWire, quickTotals, readMoney } from "./createModel.js";
 import { InfoBox } from "./fields.jsx";
 
@@ -69,7 +69,7 @@ export function QuickReview({ state, preview, accountName, candidate, isMobile, 
   const offerBox = withBalance && data && !accepted ? (
     offer ? (
       <div data-spec="CR8-offer" style={{ background: T.blueLight, borderRadius: RADIUS.panel, padding: `${SPACE[12]}px ${SPACE[14]}px`, display: "flex", flexDirection: "column", gap: SPACE[6], alignItems: "flex-start" }}>
-        <span style={{ ...TYPE.drawerSubtitle, color: T.blueDeep }}>{`Pelos números, a taxa é ${fmtEstimatedRate(offer.rate)} ao mês (${fmtPercent(annualFromMonthly(offer.rate), 2)}% ao ano)`}</span>
+        <span style={{ ...TYPE.drawerSubtitle, color: T.blueDeep }}>{`Pelos números, a taxa é ${fmtEstimatedRate(offer.rate)} ao mês${offer.rate_annual ? ` (${fmtPercent(offer.rate_annual, 2)}% ao ano)` : ""}`}</span>
         <span style={{ ...TYPE.support, color: T.blueDeep }}>Taxa estimada pelo Fincla. Com ela, os juros aparecem; sem ela, ficam “—”.</span>
         <Btn variant="outGray" size="lg" style={{ color: T.blueDeep }} onClick={onUseRate}>Usar essa taxa</Btn>
       </div>
@@ -94,7 +94,7 @@ export function QuickReview({ state, preview, accountName, candidate, isMobile, 
       {offerBox}
       <Row label="Total a pagar" value={calc(totalNow)} strong />
       {withBalance ? <Row label={lentLabel} value={calc(lent)} strong /> : null}
-      <Row label={withBalance ? interestLabel : isMobile ? "Juros —" : "Juros e quanto falta do emprestado"} value={withBalance || !isMobile ? calc(interest) : ABSENT} strong />
+      {withBalance || !isMobile ? <Row label={withBalance ? interestLabel : "Juros e quanto falta do emprestado"} value={calc(interest)} strong /> : null}
       {divergentLast ? (
         isMobile
           ? <Row label={`Última (${ordinal(remaining.count)})`} value={fmtMoney(offer.if_accepted.last_installment, currency)} />

@@ -283,3 +283,37 @@ describe("B1 estados e linhas (A5, L16, L27, L30, L40–L46)", () => {
     expect(http.requests.find((r) => /restore-9$/.test(r.path)).key).toBeTruthy();
   });
 });
+
+describe("celular: linhas medidas", () => {
+  it("L-M1, L-M3, L-M10 e a folha L-M13 existem; a faixa de atraso e o L42 aparecem quando há atraso", async () => {
+    const overdue = { amount: agg("1873.47"), count: 1, items: [{ debt_id: "d-car", debt_name: "Financiamento do carro", amount: money("1873.47"), due_date: "2026-12-10", seq: 13 }] };
+    http = install({ list: withTotals({ overdue, due_this_month_counts: { paid: 1, due: 1, overdue: 1, to_confirm: 0 } }) });
+    mount({ isMobile: true });
+    await screen.findByText("Apartamento");
+    for (const id of ["L-M1", "L-M3", "L-M10", "L40", "L42", "L8"]) expect(document.querySelector(`[data-spec="${id}"]`), id).toBeTruthy();
+    fireEvent.click(document.querySelector('[data-spec="L-M10"]'));
+    await screen.findByText("Crediário da geladeira");
+    expect(document.querySelector('[data-spec="L-M13"]')).toBeTruthy();
+  });
+
+  it("fila no celular: “Anotar valor do banco” é um botão próprio (não dentro do botão da linha)", async () => {
+    window.localStorage.setItem("fincla.debts.listSort", "rate_desc");
+    const noRate = { ...fixtures.list, items: fixtures.list.items.map((i, n) => (n === 0 ? { ...i, id: "d-norate", rate: null } : i)) };
+    http = install({ list: noRate });
+    const { navigate } = mount({ isMobile: true });
+    const note = (await screen.findAllByRole("button", { name: "Anotar valor do banco" }))[0];
+    expect(note.closest('[data-spec="L-M11"]')).toBeNull();
+    fireEvent.click(note);
+    expect(navigate).toHaveBeenCalledWith("/debts/d-norate?action=record-balance");
+  });
+});
+
+describe("L47 no computador", () => {
+  it("o data-spec L47 está dentro da gaveta (no corpo que ela renderiza)", async () => {
+    http = install();
+    mount();
+    fireEvent.click(await screen.findByText("Dívidas quitadas e arquivadas (1) ›"));
+    await screen.findByText("Crediário da geladeira");
+    expect(screen.getByRole("dialog").querySelector('[data-spec="L47"]')).toBeTruthy();
+  });
+});

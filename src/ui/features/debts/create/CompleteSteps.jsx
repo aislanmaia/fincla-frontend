@@ -162,11 +162,11 @@ export function FeesStep({ state, patch, errors, isMobile, currency, account }) 
   return (
     <div data-spec="CC6" style={stack}>
       <span style={{ ...TYPE.support, color: T.inkGhost }}>Tudo opcional, menos a conta.</span>
-      <Field label="Tarifas por parcela · opcional" htmlFor="debt-fees" error={errors.fees}>
-        <MoneyField id="debt-fees" isMobile={isMobile} currency={currency} value={state.feesText} placeholder="R$ —" invalid={Boolean(errors.fees)} onChange={(v) => patch({ feesText: v })} />
+      <Field label="Tarifas por parcela" htmlFor="debt-fees" error={errors.fees}>
+        <MoneyField id="debt-fees" isMobile={isMobile} currency={currency} value={state.feesText} placeholder="opcional" invalid={Boolean(errors.fees)} onChange={(v) => patch({ feesText: v })} />
       </Field>
-      <Field label="CET ao ano · opcional" htmlFor="debt-cet" error={errors.cet} help="O CET do contrato inclui IOF e seguros; o Fincla guarda para comparar, não recalcula.">
-        <TextField id="debt-cet" isMobile={isMobile} inputMode="decimal" value={state.cetText} placeholder="31,2" invalid={Boolean(errors.cet)} onChange={(v) => patch({ cetText: v.replace(/[^\d.,]/g, "") })} />
+      <Field label="CET ao ano" htmlFor="debt-cet" error={errors.cet} help="O CET do contrato inclui IOF e seguros; o Fincla guarda para comparar, não recalcula.">
+        <TextField id="debt-cet" isMobile={isMobile} inputMode="decimal" value={state.cetText} placeholder="31,2%" invalid={Boolean(errors.cet)} onChange={(v) => patch({ cetText: v.replace(/[^\d.,]/g, "") })} />
       </Field>
       {account}
     </div>

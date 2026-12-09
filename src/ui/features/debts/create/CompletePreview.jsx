@@ -84,7 +84,9 @@ export function CompletePreview({ preview, state, name, currency, onUseContract,
   const delta = diverges ? null : lastInstallmentDelta(data.schedule.rows);
   const totals = data.schedule.totals;
   const remaining = data.remaining;
-  const subtitle = [name, amortizationLabel(state.amortization), fmtRate(rateWire(state), { style: "long" })].filter((p) => p && p !== ABSENT).join(" · ");
+  const lastNumber = [...data.schedule.rows].reverse().map((r) => (r.kind === "paid_before_group" ? r.to_number : r.number)).find((n) => n != null);
+  const p11Tail = diverges && totals?.principal && lastNumber ? `${fmtMoney(totals.principal, currency)} em ${lastNumber} parcelas` : null;
+  const subtitle = [name, amortizationLabel(state.amortization, { isMobile: true }), fmtRate(rateWire(state), { style: "long" }), p11Tail].filter((p) => p && p !== ABSENT).join(" · ");
   return (
     <div data-spec="CC8" style={{ display: "flex", flexDirection: "column", gap: SPACE[12] }}>
       <span style={{ ...TYPE.support, color: T.inkGhost }}>{subtitle}</span>
@@ -105,13 +107,7 @@ export function CompletePreview({ preview, state, name, currency, onUseContract,
       {diverges && divergeLines ? <InfoBox dataSpec="CC10" tone="amber" role="status">{divergeLines.join(" ")}</InfoBox> : null}
       <ScheduleTable rows={data.schedule.rows} currency={currency} diverges={diverges} />
       <div style={{ display: "flex", flexDirection: "column", gap: SPACE[6], borderTop: `1px solid ${T.grayLight}`, paddingTop: SPACE[10] }}>
-        {diverges ? (
-          <>
-            <Total dataSpec="CC10-total" label="Total a pagar" value={fmtMoney(totals.payment, currency)} />
-            <Total label="Valor emprestado" value={totals.principal ? fmtMoney(totals.principal, currency) : ABSENT} />
-            <Total label="Juros do contrato" value={totals.interest ? fmtMoney(totals.interest, currency) : ABSENT} />
-          </>
-        ) : (
+        {(
           <>
             <Total dataSpec="CC8-total" label="Total a pagar" value={remaining?.remaining_total ? fmtMoney(remaining.remaining_total, currency) : ABSENT} />
             <Total label="Falta do valor emprestado" value={remaining?.principal_outstanding ? fmtMoney(remaining.principal_outstanding, currency) : ABSENT} />

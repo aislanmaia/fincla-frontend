@@ -567,6 +567,8 @@ export function firstPeriodWarning(calculation) {
 
 export const hasWarning = (calculation, code) => (calculation?.warnings ?? []).find((w) => w.code === code) ?? null;
 
+export const COMPLETE_STEP_TITLES_MOBILE = Object.freeze({ ...COMPLETE_STEP_TITLES, adoption: QUICK_STEP_TITLES_MOBILE.adoption });
+
 export const INSUFFICIENT_DATA_TEXT = "Por enquanto o Fincla guarda os números que você informou; o cálculo dos juros chega em breve.";
 export const CAPABILITIES_ERROR = "Não foi possível carregar as opções de cálculo.";
 
