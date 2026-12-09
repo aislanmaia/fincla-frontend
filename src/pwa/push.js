@@ -1,5 +1,9 @@
 import { getPushBadge, getPushConfig, registerPushSubscription, removePushSubscription } from "../api/push";
 import { isIos, isStandalone } from "./platform.js";
+import { getSessionUserId } from "./sessionSignal.js";
+
+export const PUSH_OWNER_KEY = "fincla_push_owner";
+const READY_TIMEOUT_MS = 3000;
 
 /**
  * Avisos de fatura (Web Push). Tudo recebe o ambiente/dependências por argumento (com padrão real),
@@ -76,23 +80,32 @@ export function toSubscriptionPayload(subscription, userAgent = "") {
 const realDeps = () => ({
   env: readPushEnvironment(),
   api: { getPushConfig, registerPushSubscription, removePushSubscription, getPushBadge },
-  getRegistration: () => navigator.serviceWorker.ready,
+  getRegistration: () => Promise.race([
+    navigator.serviceWorker.ready,
+    new Promise((_, reject) => { setTimeout(() => reject(new Error("service worker not ready")), READY_TIMEOUT_MS); }),
+  ]),
   requestPermission: () => Notification.requestPermission(),
   setBadge: async (count) => {
     if (count > 0 && navigator.setAppBadge) await navigator.setAppBadge(count);
     else if (navigator.clearAppBadge) await navigator.clearAppBadge();
   },
   getToken: () => localStorage.getItem("auth_token"),
+  getUserId: getSessionUserId,
+  getOwner: () => localStorage.getItem(PUSH_OWNER_KEY),
+  setOwner: (id) => { if (id) localStorage.setItem(PUSH_OWNER_KEY, id); else localStorage.removeItem(PUSH_OWNER_KEY); },
 });
 
-/** A assinatura deste aparelho (ou null). Nunca lança. */
-export async function getCurrentSubscription(deps = realDeps()) {
+/**
+ * Estado deste aparelho: `{serviceWorker, subscription}`. `serviceWorker: false` quando não há SW pronto
+ * (nem em 3 s). Nunca lança.
+ */
+export async function getDeviceState(deps = realDeps()) {
   try {
-    if (getPushSupport(deps.env) === "unsupported") return null;
+    if (getPushSupport(deps.env) === "unsupported") return { serviceWorker: false, subscription: null };
     const registration = await deps.getRegistration();
-    return (await registration.pushManager.getSubscription()) ?? null;
+    return { serviceWorker: true, subscription: (await registration.pushManager.getSubscription()) ?? null };
   } catch {
-    return null;
+    return { serviceWorker: false, subscription: null };
   }
 }
 
@@ -123,6 +136,8 @@ export async function subscribe(config = null, deps = realDeps()) {
       applicationServerKey: urlBase64ToUint8Array(effective.vapid_public_key),
     });
     await deps.api.registerPushSubscription(toSubscriptionPayload(subscription, deps.env.userAgent ?? ""));
+    // Quem criou esta assinatura: o sync só a reaproveita para o MESMO usuário.
+    deps.setOwner(deps.getUserId());
     refreshBadge(deps).catch(() => {});
     return { status: "subscribed" };
   } catch {
@@ -130,36 +145,54 @@ export async function subscribe(config = null, deps = realDeps()) {
   }
 }
 
-/** Desliga os avisos neste aparelho. `token` opcional (logout). Nunca lança; `true` se não sobrou assinatura. */
-export async function unsubscribe(deps = realDeps(), { token } = {}) {
+/**
+ * Desliga os avisos neste aparelho. Nunca lança. Reporta navegador e backend separados:
+ * `{browser, backend, ok}` (`backend` é true quando não era preciso chamar: `skipBackend`).
+ * `token`: logout (o `localStorage` já pode estar limpo). `skipBackend`: sem token não há como autenticar o DELETE;
+ * o backend limpa a assinatura sozinho quando o push service responde 410.
+ */
+export async function unsubscribe(deps = realDeps(), { token, skipBackend = false } = {}) {
   try {
     const registration = await deps.getRegistration();
     const subscription = await registration.pushManager.getSubscription();
-    if (!subscription) return true;
-    let ok = true;
-    try {
-      await deps.api.removePushSubscription(subscription.endpoint, { token });
-    } catch {
-      ok = false;
+    if (!subscription) {
+      deps.setOwner(null);
+      return { browser: true, backend: true, ok: true };
     }
-    try {
-      await subscription.unsubscribe();
-    } catch {
-      ok = false;
+    let backend = true;
+    if (!skipBackend) {
+      try {
+        await deps.api.removePushSubscription(subscription.endpoint, { token });
+      } catch {
+        backend = false;
+      }
     }
-    return ok;
+    let browser = true;
+    try {
+      browser = (await subscription.unsubscribe()) !== false;
+    } catch {
+      browser = false;
+    }
+    if (browser) {
+      deps.setOwner(null);
+      Promise.resolve(deps.setBadge(0)).catch(() => {});
+    }
+    return { browser, backend, ok: browser && backend };
   } catch {
-    return false;
+    return { browser: false, backend: false, ok: false };
   }
 }
 
-/** Logout: sai da conta sem esperar. Lê o token já, porque o logout o apaga em seguida. Nunca lança. */
+/**
+ * Fim de sessão (Sair, token expirado, falha de bootstrap): o aparelho não pode continuar recebendo avisos da
+ * conta. Sem esperar, nunca lança. Lê o token já (o logout o apaga em seguida); sem token não chama o backend.
+ */
 export function teardownPushOnLogout(deps) {
   try {
     const d = deps ?? realDeps();
     if (getPushSupport(d.env) === "unsupported") return Promise.resolve();
     const token = d.getToken();
-    return Promise.all([unsubscribe(d, { token }), Promise.resolve(d.setBadge(0)).catch(() => {})]).then(() => undefined, () => undefined);
+    return Promise.all([unsubscribe(d, { token, skipBackend: !token }), Promise.resolve(d.setBadge(0)).catch(() => {})]).then(() => undefined, () => undefined);
   } catch {
     return Promise.resolve();
   }
@@ -171,21 +204,33 @@ async function refreshBadge(deps) {
 }
 
 /**
- * Ao abrir o app logado: se já há assinatura e permissão concedida, reenvia ao backend (vincula ao usuário
- * atual) e atualiza o selo. Sem assinatura ou com o backend desligado, não faz nada. Nunca lança.
+ * Ao abrir o app logado: reenvia ao backend a assinatura deste aparelho e atualiza o selo. Só reaproveita uma
+ * assinatura criada pelo MESMO usuário (`fincla_push_owner`); de outro (ou sem dono) é desassinada, nunca re-registrada.
+ * Sem assinatura ou com o backend desligado, limpa o selo. Nunca lança.
  */
 export async function syncOnStart(deps = realDeps()) {
   try {
-    if (getPushSupport(deps.env) !== "available" || deps.env.permission !== "granted") return false;
+    const userId = deps.getUserId();
+    if (!userId || getPushSupport(deps.env) !== "available" || deps.env.permission !== "granted") return false;
+    const clearBadge = () => Promise.resolve(deps.setBadge(0)).catch(() => {});
     const registration = await deps.getRegistration();
     const subscription = await registration.pushManager.getSubscription();
-    if (!subscription) return false;
+    if (!subscription) {
+      await clearBadge();
+      return false;
+    }
     const config = await deps.api.getPushConfig();
-    if (!config.enabled) return false;
+    if (!config.enabled) {
+      await clearBadge();
+      return false;
+    }
     // Chave VAPID trocada: sem toque não dá para reassinar. Remove a velha (backend + navegador); a pessoa religa na tela.
     if (!subscriptionMatchesKey(subscription, config.vapid_public_key)) {
-      await deps.api.removePushSubscription(subscription.endpoint).catch(() => {});
-      await subscription.unsubscribe().catch(() => {});
+      await unsubscribe(deps);
+      return false;
+    }
+    if (deps.getOwner() !== userId) {
+      await unsubscribe(deps);
       return false;
     }
     await deps.api.registerPushSubscription(toSubscriptionPayload(subscription, deps.env.userAgent ?? ""));

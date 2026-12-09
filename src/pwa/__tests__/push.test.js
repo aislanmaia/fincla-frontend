@@ -6,7 +6,7 @@ const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebK
 const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
 const full = { userAgent: ANDROID, hasServiceWorker: true, hasPushManager: true, hasNotification: true, permission: "default" };
 
-function makeDeps({ env = full, config = { enabled: true, vapid_public_key: "AQAB" }, existing = null, permission = "granted" } = {}) {
+function makeDeps({ owner = { value: "user-1" }, env = full, config = { enabled: true, vapid_public_key: "AQAB" }, existing = null, permission = "granted" } = {}) {
   const created = { options: { applicationServerKey: new Uint8Array([1, 0, 1]).buffer }, endpoint: "https://push.example/1", toJSON: () => ({ keys: { p256dh: "P", auth: "A" } }), unsubscribe: vi.fn().mockResolvedValue(true) };
   const pushManager = { getSubscription: vi.fn().mockResolvedValue(existing), subscribe: vi.fn().mockResolvedValue(created) };
   const api = {
@@ -15,7 +15,7 @@ function makeDeps({ env = full, config = { enabled: true, vapid_public_key: "AQA
     removePushSubscription: vi.fn().mockResolvedValue(undefined),
     getPushBadge: vi.fn().mockResolvedValue({ count: 2 }),
   };
-  return { env, api, pushManager, created, requestPermission: vi.fn().mockResolvedValue(permission), getRegistration: async () => ({ pushManager }), setBadge: vi.fn().mockResolvedValue(undefined), getToken: () => "tok" };
+  return { env, api, pushManager, created, requestPermission: vi.fn().mockResolvedValue(permission), getRegistration: async () => ({ pushManager }), setBadge: vi.fn().mockResolvedValue(undefined), getToken: () => "tok", getUserId: () => "user-1", owner, getOwner: () => owner.value, setOwner: vi.fn((id) => { owner.value = id; }) };
 }
 
 describe("getPushSupport", () => {
@@ -52,6 +52,11 @@ describe("subscribe", () => {
     expect(arg.userVisibleOnly).toBe(true);
     expect(Array.from(arg.applicationServerKey)).toEqual([1, 0, 1]);
     expect(d.api.registerPushSubscription).toHaveBeenCalledWith({ endpoint: "https://push.example/1", keys: { p256dh: "P", auth: "A" }, user_agent: ANDROID });
+  });
+  it("records the logged user as owner of the subscription", async () => {
+    const d = makeDeps({ owner: { value: null } });
+    await subscribe(null, d);
+    expect(d.owner.value).toBe("user-1");
   });
   it("returns denied and does not subscribe when the person refuses", async () => {
     const d = makeDeps({ permission: "denied" });
@@ -121,7 +126,7 @@ describe("unsubscribe", () => {
   it("deletes on the backend and unsubscribes the browser", async () => {
     const d = makeDeps();
     d.pushManager.getSubscription.mockResolvedValue(d.created);
-    expect(await unsubscribe(d, { token: "t" })).toBe(true);
+    expect(await unsubscribe(d, { token: "t" })).toEqual({ browser: true, backend: true, ok: true });
     expect(d.api.removePushSubscription).toHaveBeenCalledWith("https://push.example/1", { token: "t" });
     expect(d.created.unsubscribe).toHaveBeenCalled();
   });
@@ -129,12 +134,32 @@ describe("unsubscribe", () => {
     const d = makeDeps();
     d.pushManager.getSubscription.mockResolvedValue(d.created);
     d.api.removePushSubscription.mockRejectedValue(new Error("offline"));
-    expect(await unsubscribe(d)).toBe(false);
+    expect(await unsubscribe(d)).toEqual({ browser: true, backend: false, ok: false });
     expect(d.created.unsubscribe).toHaveBeenCalled();
+  });
+  it("reports browser and backend failures separately", async () => {
+    const d = makeDeps();
+    d.pushManager.getSubscription.mockResolvedValue(d.created);
+    d.created.unsubscribe.mockRejectedValue(new Error("x"));
+    expect(await unsubscribe(d)).toEqual({ browser: false, backend: true, ok: false });
+    expect(d.setBadge).not.toHaveBeenCalled();
+  });
+  it("clears the badge and the owner after a successful unsubscribe", async () => {
+    const d = makeDeps();
+    d.pushManager.getSubscription.mockResolvedValue(d.created);
+    await unsubscribe(d);
+    expect(d.setBadge).toHaveBeenCalledWith(0);
+    expect(d.owner.value).toBeNull();
+  });
+  it("skipBackend never calls the backend", async () => {
+    const d = makeDeps();
+    d.pushManager.getSubscription.mockResolvedValue(d.created);
+    expect(await unsubscribe(d, { skipBackend: true })).toEqual({ browser: true, backend: true, ok: true });
+    expect(d.api.removePushSubscription).not.toHaveBeenCalled();
   });
   it("is a no-op without subscription", async () => {
     const d = makeDeps();
-    expect(await unsubscribe(d)).toBe(true);
+    expect((await unsubscribe(d)).ok).toBe(true);
     expect(d.api.removePushSubscription).not.toHaveBeenCalled();
   });
 });
@@ -145,6 +170,15 @@ describe("teardownPushOnLogout", () => {
     d.pushManager.getSubscription.mockResolvedValue(d.created);
     await teardownPushOnLogout(d);
     expect(d.api.removePushSubscription).toHaveBeenCalledWith("https://push.example/1", { token: "tok" });
+    expect(d.setBadge).toHaveBeenCalledWith(0);
+  });
+  it("without a token (expired session) unsubscribes the browser but does not call the backend", async () => {
+    const d = makeDeps();
+    d.getToken = () => null;
+    d.pushManager.getSubscription.mockResolvedValue(d.created);
+    await teardownPushOnLogout(d);
+    expect(d.api.removePushSubscription).not.toHaveBeenCalled();
+    expect(d.created.unsubscribe).toHaveBeenCalled();
     expect(d.setBadge).toHaveBeenCalledWith(0);
   });
   it("never rejects, even if everything fails", async () => {
@@ -162,9 +196,10 @@ describe("teardownPushOnLogout", () => {
 
 describe("syncOnStart", () => {
   const granted = { ...full, permission: "granted" };
-  it("does not call the backend without a subscription", async () => {
+  it("clears the badge and does not call the backend without a subscription", async () => {
     const d = makeDeps({ env: granted });
     expect(await syncOnStart(d)).toBe(false);
+    expect(d.setBadge).toHaveBeenCalledWith(0);
     expect(d.api.getPushConfig).not.toHaveBeenCalled();
     expect(d.api.registerPushSubscription).not.toHaveBeenCalled();
   });
@@ -179,6 +214,7 @@ describe("syncOnStart", () => {
     expect(await syncOnStart(d)).toBe(false);
     expect(d.api.registerPushSubscription).not.toHaveBeenCalled();
     expect(d.api.getPushBadge).not.toHaveBeenCalled();
+    expect(d.setBadge).toHaveBeenCalledWith(0);
   });
   it("re-posts the subscription and updates the badge", async () => {
     const d = makeDeps({ env: granted });
@@ -191,9 +227,23 @@ describe("syncOnStart", () => {
     const d = makeDeps({ env: granted, config: { enabled: true, vapid_public_key: "-_8" } });
     d.pushManager.getSubscription.mockResolvedValue(d.created);
     expect(await syncOnStart(d)).toBe(false);
-    expect(d.api.removePushSubscription).toHaveBeenCalledWith("https://push.example/1");
+    expect(d.api.removePushSubscription).toHaveBeenCalledWith("https://push.example/1", { token: undefined });
     expect(d.created.unsubscribe).toHaveBeenCalled();
     expect(d.api.registerPushSubscription).not.toHaveBeenCalled();
+  });
+  it.each([["another user", "user-2"], ["no recorded owner", null]])("unsubscribes (does not re-post) a subscription with %s", async (_n, owner) => {
+    const d = makeDeps({ env: granted, owner: { value: owner } });
+    d.pushManager.getSubscription.mockResolvedValue(d.created);
+    expect(await syncOnStart(d)).toBe(false);
+    expect(d.created.unsubscribe).toHaveBeenCalled();
+    expect(d.api.registerPushSubscription).not.toHaveBeenCalled();
+    expect(d.owner.value).toBeNull();
+  });
+  it("does nothing without a logged user", async () => {
+    const d = makeDeps({ env: granted });
+    d.getUserId = () => null;
+    expect(await syncOnStart(d)).toBe(false);
+    expect(d.pushManager.getSubscription).not.toHaveBeenCalled();
   });
   it("swallows backend failures", async () => {
     const d = makeDeps({ env: granted });
