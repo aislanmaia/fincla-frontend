@@ -15,7 +15,7 @@ import { AccountStep } from "./AccountStep.jsx";
 import { AdoptionStep } from "./AdoptionStep.jsx";
 import { CreateShell } from "./CreateShell.jsx";
 import {
-  QUICK_STEP_TITLES, QUICK_STEP_TITLES_MOBILE, QUICK_TYPES, dayOfMonth, moneyWire, quickCreateBody, quickPreviewBody, quickSteps,
+  hasBalance, QUICK_STEP_TITLES, QUICK_STEP_TITLES_MOBILE, QUICK_TYPES, dayOfMonth, moneyWire, quickCreateBody, quickPreviewBody, quickSteps,
   quickTotals, readMoney, suggestedName, validateQuickStep,
 } from "./createModel.js";
 import { DateField, Field, InfoBox, MoneyField, OptionList, TextField } from "./fields.jsx";
@@ -23,6 +23,7 @@ import { QuickReview } from "./QuickReview.jsx";
 import { useSaveDebt } from "./useSaveDebt.js";
 
 const FLOW = "Cadastro rápido";
+const RATE_INPUTS = ["balanceText", "balanceDate", "dontKnowBalance", "installmentText", "remainingText", "nextDue"];
 
 const initialState = (today) => ({
   type: null, name: "", nameTouched: false, counterparty: "", balanceText: "", balanceDate: today, dontKnowBalance: false,
@@ -40,7 +41,12 @@ export function QuickCreateFlow({ organizationId, isMobile = false, navigate, ro
   const [stepKey, setStepKey] = useState("type");
   const [errors, setErrors] = useState({});
   const [leaving, setLeaving] = useState(false);
-  const patch = useCallback((changes) => { setState((s) => ({ ...s, ...changes })); setErrors({}); }, []);
+  // Mexeu no saldo, na parcela, no prazo ou no vencimento: a oferta de taxa era de outros números e cai (nunca vai sem saldo e sem oferta vigente).
+  const patch = useCallback((changes) => {
+    const stale = RATE_INPUTS.some((k) => k in changes);
+    setState((s) => ({ ...s, ...changes, ...(stale ? { useImpliedRate: false } : null) }));
+    setErrors({});
+  }, []);
   const withCurrency = useMemo(() => ({ ...state, currency }), [state, currency]);
 
   // Candidatas: sem filtro desde o passo 1 (decide 6 ou 7); com a parcela, o dia e a moeda, as que combinam (R-CR4, R-CR6).
@@ -77,6 +83,8 @@ export function QuickCreateFlow({ organizationId, isMobile = false, navigate, ro
     load: () => previewDebt(organizationId, previewBody),
   });
 
+  const offerNow = preview.status === "ready" && Boolean(preview.data?.implied_rate_offer);
+  const useRate = Boolean(state.useImpliedRate) && hasBalance(withCurrency) && offerNow;
   const { save, pending, error: saveError } = useSaveDebt({ organizationId, isMobile, navigate, router, currency });
 
   const dirty = state.type !== null;
@@ -96,7 +104,7 @@ export function QuickCreateFlow({ organizationId, isMobile = false, navigate, ro
   };
 
   const submit = async () => {
-    const body = { ...quickCreateBody({ ...withCurrency }) };
+    const body = { ...quickCreateBody({ ...withCurrency, useImpliedRate: useRate }) };
     const adopted = candidate;
     const noticeText = adopted ? `“${adopted.description}” agora é a dívida ${body.name}` : `${body.name} cadastrado`;
     await save(body, { noticeText });
@@ -180,7 +188,7 @@ export function QuickCreateFlow({ organizationId, isMobile = false, navigate, ro
     );
   } else {
     body = (
-      <QuickReview state={state} preview={preview} accountName={accountName} candidate={candidate} isMobile={isMobile} currency={currency}
+      <QuickReview state={{ ...state, useImpliedRate: useRate }} preview={preview} accountName={accountName} candidate={candidate} isMobile={isMobile} currency={currency}
         onGoTo={setStepKey} onUseRate={() => setState((s) => ({ ...s, useImpliedRate: true }))} onDropRate={() => setState((s) => ({ ...s, useImpliedRate: false }))} />
     );
   }

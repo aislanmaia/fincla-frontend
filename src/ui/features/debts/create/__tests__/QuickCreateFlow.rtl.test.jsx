@@ -334,3 +334,48 @@ describe("celular", () => {
     expect(screen.getByText("No app do banco: “saldo devedor” ou “valor para quitar”.")).toBeTruthy();
   });
 });
+
+describe("use_implied_rate só com saldo e oferta vigente (HIGH 3)", () => {
+  it("aceitou a taxa e depois marcou “Não sei”: o E4 sai com use_implied_rate=false e sem saldo", async () => {
+    http = installCreateHttp({ preview: QUICK_PREVIEW_OFFER });
+    mount();
+    pickType(/^Empréstimo/); next(); next();
+    typeInto("Saldo que o banco mostra", "49.403,17"); next();
+    await screen.findByRole("heading", { name: "E as parcelas?" });
+    typeInto("Valor da parcela", "1.873,47"); typeInto("Quantas faltam", "36"); typeDate("Próximo vencimento", "10/12/2026"); next();
+    fireEvent.click(await screen.findByRole("radio", { name: /Conta principal/ })); next();
+    fireEvent.click(await screen.findByRole("button", { name: "Usar essa taxa" }));
+    fireEvent.click(screen.getByText(/^Saldo em/).closest("button"));
+    await screen.findByRole("heading", { name: "Quanto falta pagar?" });
+    fireEvent.click(screen.getByRole("checkbox", { name: /Não sei/ }));
+    next(); next(); next();
+    await screen.findByRole("heading", { name: "Confere?" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cadastrar dívida" }).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Cadastrar dívida" }));
+    await waitFor(() => expect(http.calls.some((c) => c.method === "POST" && c.path === "/debts")).toBe(true));
+    const body = http.calls.find((c) => c.method === "POST" && c.path === "/debts").data;
+    expect(body.use_implied_rate).toBe(false);
+    expect(body).not.toHaveProperty("balance");
+  });
+
+  it("a prévia nova volta sem oferta: o aceite cai e o E4 não pede taxa implícita", async () => {
+    let offer = true;
+    http = installCreateHttp({ over: [{ method: "POST", match: /^\/debts\/preview$/, reply: () => ok(offer ? QUICK_PREVIEW_OFFER : { ...QUICK_PREVIEW_OFFER, implied_rate_offer: null }) }] });
+    mount();
+    pickType(/^Empréstimo/); next(); next();
+    typeInto("Saldo que o banco mostra", "49.403,17"); next();
+    await screen.findByRole("heading", { name: "E as parcelas?" });
+    typeInto("Valor da parcela", "1.873,47"); typeInto("Quantas faltam", "36"); typeDate("Próximo vencimento", "10/12/2026"); next();
+    fireEvent.click(await screen.findByRole("radio", { name: /Conta principal/ })); next();
+    fireEvent.click(await screen.findByRole("button", { name: "Usar essa taxa" }));
+    offer = false;
+    fireEvent.click(screen.getByText(/^Saldo em/).closest("button"));
+    await screen.findByRole("heading", { name: "Quanto falta pagar?" });
+    typeInto("Saldo que o banco mostra", "49.000,00"); next(); next(); next();
+    await screen.findByRole("heading", { name: "Confere?" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cadastrar dívida" }).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Cadastrar dívida" }));
+    await waitFor(() => expect(http.calls.some((c) => c.method === "POST" && c.path === "/debts")).toBe(true));
+    expect(http.calls.find((c) => c.method === "POST" && c.path === "/debts").data.use_implied_rate).toBe(false);
+  });
+});
