@@ -1,7 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { listPasskeys } from "../../../api/passkeys";
+import { SESSION_ENDED_EVENT, getSessionUserId, isSessionReady } from "../../../pwa/sessionSignal.js";
 import { BottomSheet } from "../../components/BottomSheet.jsx";
+import { useFocusTrap } from "../../components/useFocusTrap.js";
 import { RADIUS, SPACE, T } from "../../tokens";
 import { G, TYPE } from "../../typography";
 import { describeRegisterError, registerThisDevice } from "./passkeyActions.js";
@@ -10,6 +12,10 @@ import { hasPlatformAuthenticator, passkeyMethodName, passkeyMethodPhrase, readP
 
 const WIDE_QUERY = "(min-width: 768px)";
 export const offerDismissedKey = (userId) => `fincla_passkey_offer_dismissed:${userId}`;
+
+/** Telas em que um convite atrapalha: pagamento, consentimento OAuth, onboarding e login. */
+const BLOCKED_ROUTES = /^\/(checkout|oauth|onboarding|login)(\/|$)/;
+export const offerAllowedHere = (pathname) => !BLOCKED_ROUTES.test(pathname || "");
 
 const isWide = () => typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia(WIDE_QUERY).matches;
 
@@ -42,19 +48,25 @@ function OfferBody({ method, phrase, busy, message, onAccept, onDismiss }) {
 
 const TITLE = "Entrar mais rápido da próxima vez?";
 
-function OfferDialog({ children, onClose }) {
+/** Diálogo do computador. `dismissible` falso (ativando) = Esc e fundo não fecham. */
+function OfferDialog({ children, onClose, dismissible }) {
   const ref = useRef(null);
+  const titleId = useId();
+  // Prende o Tab dentro e devolve o foco a quem o tinha ao abrir.
+  useFocusTrap(ref, true);
   useEffect(() => {
     ref.current?.querySelector("button")?.focus();
-    const onKey = (e) => { if (e.key === "Escape") onClose(); };
+  }, []);
+  useEffect(() => {
+    const onKey = (e) => { if (e.key === "Escape" && dismissible) onClose(); };
     document.addEventListener("keydown", onKey);
     return () => document.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  }, [onClose, dismissible]);
   return (
-    <div role="dialog" aria-modal="true" aria-label={TITLE} onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
-      style={{ position: "fixed", inset: 0, background: "rgba(15,15,13,0.55)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: SPACE[16] }}>
+    <div role="dialog" aria-modal="true" aria-labelledby={titleId} onClick={(e) => { if (e.target === e.currentTarget && dismissible) onClose(); }}
+      style={{ position: "fixed", inset: 0, background: T.scrimDeep, display: "flex", alignItems: "center", justifyContent: "center", zIndex: 1000, padding: SPACE[16] }}>
       <div ref={ref} style={{ background: T.surface, borderRadius: RADIUS.modal, padding: SPACE[24], maxWidth: 420, width: "100%", boxSizing: "border-box" }}>
-        <h2 style={{ ...G, fontSize: 18, fontWeight: 800, color: T.ink, margin: 0 }}>{TITLE}</h2>
+        <h2 id={titleId} style={{ ...G, ...TYPE.drawerSubtitle, color: T.ink, margin: 0 }}>{TITLE}</h2>
         {children}
       </div>
     </div>
@@ -62,9 +74,12 @@ function OfferDialog({ children, onClose }) {
 }
 
 /**
- * Convite "Entrar mais rápido da próxima vez?", mostrado UMA vez depois de um login por SENHA.
- * Mora num root próprio (ver `mountPasskeyOffer`): ouve o aviso que o `useSession` dispara, então não depende de tela.
- * Só aparece com autenticador do aparelho, sem nenhuma passkey na conta e sem recusa anterior neste aparelho.
+ * Convite "Entrar mais rápido da próxima vez?", mostrado depois de um login por SENHA feito na TELA DE LOGIN.
+ * Mora num root próprio (ver `mountPasskeyOffer`) e ouve o aviso que o `LoginPage` dispara.
+ * Só abre se, na hora, a sessão estiver pronta (do mesmo usuário), com onboarding concluído e fora de
+ * checkout/oauth/onboarding/login; do contrário não mostra e não guarda para depois.
+ * Também exige autenticador do aparelho, nenhuma passkey na conta e nenhuma recusa ("Agora não") neste aparelho.
+ * Fecha sozinho quando a sessão acaba.
  */
 export function PasskeyOffer() {
   const [userId, setUserId] = useState(null);
@@ -75,45 +90,57 @@ export function PasskeyOffer() {
 
   useEffect(() => {
     let alive = true;
+    const ready = (id) => isSessionReady() && getSessionUserId() === id && offerAllowedHere(window.location.pathname);
     const onOffer = async (event) => {
-      const id = event.detail?.userId;
-      if (!id || readDismissed(id)) return;
+      const { userId: id, onboardingRequired } = event.detail ?? {};
+      if (!id || onboardingRequired !== false || readDismissed(id) || !ready(id)) return;
       try {
         if (!(await hasPlatformAuthenticator())) return;
         const existing = await listPasskeys();
-        if (!alive || existing.length > 0) return;
+        // A sessão pode ter acabado ou mudado de tela enquanto perguntávamos: confere de novo, sem fila.
+        if (!alive || existing.length > 0 || !ready(id)) return;
         setMessage("");
         setUserId(id);
       } catch {
         /* sem convite: nunca atrapalha o login */
       }
     };
+    const onSessionEnded = () => { setUserId(null); setBusy(false); setMessage(""); };
     window.addEventListener(PASSKEY_OFFER_EVENT, onOffer);
-    return () => { alive = false; window.removeEventListener(PASSKEY_OFFER_EVENT, onOffer); };
+    window.addEventListener(SESSION_ENDED_EVENT, onSessionEnded);
+    return () => {
+      alive = false;
+      window.removeEventListener(PASSKEY_OFFER_EVENT, onOffer);
+      window.removeEventListener(SESSION_ENDED_EVENT, onSessionEnded);
+    };
   }, []);
 
-  const close = useCallback(() => {
+  // Esc, fundo, "Fechar" e arrasto só fecham: voltam no próximo login por senha. Nada disso vale durante a ativação.
+  const close = useCallback(() => { if (!busy) setUserId(null); }, [busy]);
+  // Só o "Agora não" explícito é recusa permanente neste aparelho.
+  const refuse = useCallback(() => {
+    if (busy) return;
     if (userId) writeDismissed(userId);
     setUserId(null);
-  }, [userId]);
+  }, [busy, userId]);
 
   const accept = useCallback(async () => {
     setBusy(true);
     setMessage("");
     try {
       await registerThisDevice();
-      close();
+      setBusy(false);
+      setUserId(null);
     } catch (error) {
-      // Já cadastrado ou falha: a mensagem fica na folha; cancelar o diálogo do sistema só volta ao estado normal.
+      // Já cadastrado ou falha: a mensagem fica no convite; cancelar o diálogo do sistema só volta ao estado normal.
       const text = describeRegisterError(error);
       if (text) setMessage(text);
-    } finally {
       setBusy(false);
     }
-  }, [close]);
+  }, []);
 
   if (!userId) return null;
-  const body = <OfferBody method={passkeyMethodName(env)} phrase={passkeyMethodPhrase(env)} busy={busy} message={message} onAccept={accept} onDismiss={close} />;
-  if (wide) return <OfferDialog onClose={close}>{body}</OfferDialog>;
-  return <BottomSheet native title={TITLE} closeLabel="Fechar" testIdPrefix="passkey-offer" trapFocus onClose={close}>{body}</BottomSheet>;
+  const body = <OfferBody method={passkeyMethodName(env)} phrase={passkeyMethodPhrase(env)} busy={busy} message={message} onAccept={accept} onDismiss={refuse} />;
+  if (wide) return <OfferDialog onClose={close} dismissible={!busy}>{body}</OfferDialog>;
+  return <BottomSheet native title={TITLE} closeLabel="Fechar" testIdPrefix="passkey-offer" trapFocus dismissible={!busy} onClose={close}>{body}</BottomSheet>;
 }

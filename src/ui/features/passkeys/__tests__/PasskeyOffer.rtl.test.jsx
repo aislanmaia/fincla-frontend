@@ -10,20 +10,113 @@ import { listPasskeys } from "../../../../api/passkeys";
 import { registerThisDevice } from "../passkeyActions.js";
 import { PASSKEY_OFFER_EVENT } from "../passkeyEvents.js";
 import { hasPlatformAuthenticator } from "../passkeyPlatform.js";
+import { markSessionEnded, markSessionReady } from "../../../../pwa/sessionSignal.js";
 import { PasskeyOffer, offerDismissedKey } from "../PasskeyOffer.jsx";
 
-const offer = (userId = "u1") => act(async () => { window.dispatchEvent(new CustomEvent(PASSKEY_OFFER_EVENT, { detail: { userId } })); });
+/** Login por senha concluído: sessão pronta do usuário, onboarding feito, numa tela do app. */
+const offer = (userId = "u1", detail = {}) => act(async () => {
+  markSessionReady(userId);
+  window.dispatchEvent(new CustomEvent(PASSKEY_OFFER_EVENT, { detail: { userId, onboardingRequired: false, ...detail } }));
+});
 const TITLE = "Entrar mais rápido da próxima vez?";
+
+const setWide = (matches) => { window.matchMedia = vi.fn().mockReturnValue({ matches, addEventListener: vi.fn(), removeEventListener: vi.fn() }); };
 
 beforeEach(() => {
   vi.clearAllMocks();
   window.localStorage.clear();
+  window.history.pushState({}, "", "/dashboard");
+  setWide(true);
+  markSessionEnded();
   vi.mocked(hasPlatformAuthenticator).mockResolvedValue(true);
   vi.mocked(listPasskeys).mockResolvedValue([]);
 });
-afterEach(cleanup);
+afterEach(() => { cleanup(); delete window.matchMedia; });
 
 describe("PasskeyOffer", () => {
+  it("does not open when the session is not ready (and does not queue for later)", async () => {
+    render(<PasskeyOffer />);
+    await act(async () => { window.dispatchEvent(new CustomEvent(PASSKEY_OFFER_EVENT, { detail: { userId: "u1", onboardingRequired: false } })); });
+    expect(hasPlatformAuthenticator).not.toHaveBeenCalled();
+    markSessionReady("u1");
+    await act(async () => {});
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("does not open for someone else's session", async () => {
+    render(<PasskeyOffer />);
+    markSessionReady("other");
+    await act(async () => { window.dispatchEvent(new CustomEvent(PASSKEY_OFFER_EVENT, { detail: { userId: "u1", onboardingRequired: false } })); });
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("does not open while onboarding is pending", async () => {
+    render(<PasskeyOffer />);
+    await offer("u1", { onboardingRequired: true });
+    expect(hasPlatformAuthenticator).not.toHaveBeenCalled();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it.each(["/checkout/payment", "/checkout", "/oauth/consent", "/onboarding", "/login"])("does not open on %s", async (path) => {
+    window.history.pushState({}, "", path);
+    render(<PasskeyOffer />);
+    await offer();
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(listPasskeys).not.toHaveBeenCalled();
+  });
+
+  it("does not open if the route turned into checkout while the backend was being asked", async () => {
+    vi.mocked(listPasskeys).mockImplementation(async () => { window.history.pushState({}, "", "/checkout"); return []; });
+    render(<PasskeyOffer />);
+    await offer();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("closes by itself when the session ends, without recording a refusal", async () => {
+    render(<PasskeyOffer />);
+    await offer();
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    act(() => markSessionEnded());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(window.localStorage.getItem(offerDismissedKey("u1"))).toBeNull();
+  });
+
+  it("Esc and the backdrop only close (no permanent refusal); an explicit 'Agora não' refuses", async () => {
+    render(<PasskeyOffer />);
+    await offer();
+    fireEvent.keyDown(await screen.findByRole("dialog"), { key: "Escape" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(window.localStorage.getItem(offerDismissedKey("u1"))).toBeNull();
+
+    await offer();
+    const dialog = await screen.findByRole("dialog");
+    fireEvent.click(dialog);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(window.localStorage.getItem(offerDismissedKey("u1"))).toBeNull();
+
+    await offer();
+    fireEvent.click(await screen.findByRole("button", { name: "Agora não" }));
+    expect(window.localStorage.getItem(offerDismissedKey("u1"))).toBe("1");
+  });
+
+  it("while activating, Esc, backdrop and 'Agora não' do nothing; the dialog is labelled by its title", async () => {
+    let finish;
+    vi.mocked(registerThisDevice).mockReturnValue(new Promise((resolve) => { finish = resolve; }));
+    render(<PasskeyOffer />);
+    await offer();
+    const dialog = await screen.findByRole("dialog", { name: TITLE });
+    expect(dialog).toHaveAttribute("aria-labelledby");
+    fireEvent.click(screen.getByRole("button", { name: /^Ativar / }));
+    await waitFor(() => expect(registerThisDevice).toHaveBeenCalled());
+    fireEvent.keyDown(dialog, { key: "Escape" });
+    fireEvent.click(dialog);
+    expect(screen.getByRole("button", { name: "Agora não" })).toBeDisabled();
+    expect(screen.getByRole("dialog")).toBeTruthy();
+    await act(async () => { finish({ id: "p1" }); });
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(window.localStorage.getItem(offerDismissedKey("u1"))).toBeNull();
+  });
+
   it("shows once after a password login and 'Agora não' persists per user", async () => {
     render(<PasskeyOffer />);
     await offer();
@@ -92,10 +185,9 @@ describe("PasskeyOffer", () => {
   });
 
   it("uses a bottom sheet on narrow screens", async () => {
-    window.matchMedia = vi.fn().mockReturnValue({ matches: false, addEventListener: vi.fn(), removeEventListener: vi.fn() });
+    setWide(false);
     render(<PasskeyOffer />);
     await offer();
     expect(await screen.findByTestId("passkey-offer-backdrop")).toBeTruthy();
-    delete window.matchMedia;
   });
 });

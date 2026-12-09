@@ -10,9 +10,13 @@ export function markSessionReady(id) {
   userId = id ?? null;
 }
 
+/** Avisa quem precisa largar o que é da sessão que acabou (ex.: o convite de passkey). */
+export const SESSION_ENDED_EVENT = "fincla:session-ended";
+
 export function markSessionEnded() {
   ready = false;
   userId = null;
+  if (typeof window !== "undefined") window.dispatchEvent(new CustomEvent(SESSION_ENDED_EVENT));
 }
 
 export const isSessionReady = () => ready;
