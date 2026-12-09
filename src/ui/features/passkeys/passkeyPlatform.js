@@ -17,21 +17,21 @@ export function getPasskeyKind({ userAgent = "", maxTouchPoints = 0 } = {}) {
   return "generic";
 }
 
-const NAMES = { "face-id": "Face ID", fingerprint: "digital", "touch-id": "Touch ID", generic: "biometria" };
+const NAMES = { "face-id": "Face ID ou Touch ID", fingerprint: "digital", "touch-id": "biometria", generic: "biometria" };
 
-/** Nome do método para o aparelho: "Face ID", "digital", "Touch ID" ou "biometria". */
+/** Nome do método para o aparelho: "Face ID ou Touch ID", "digital" ou "biometria". */
 export function passkeyMethodName(env) {
   return NAMES[getPasskeyKind(env)];
 }
 
-const ARTICLES = { "face-id": "o", fingerprint: "a", "touch-id": "o", generic: "a" };
+const ARTICLES = { "face-id": "o", fingerprint: "a", "touch-id": "a", generic: "a" };
 
-/** "o Face ID", "a digital", "o Touch ID" ou "a biometria", para frases corridas. */
+/** "o Face ID ou Touch ID", "a digital" ou "a biometria", para frases corridas. */
 export function passkeyMethodPhrase(env) {
   return `${ARTICLES[getPasskeyKind(env)]} ${passkeyMethodName(env)}`;
 }
 
-/** Texto do botão de login: "Entrar com Face ID". */
+/** Texto do botão de login: "Entrar com Face ID ou Touch ID". */
 export function passkeyLoginLabel(env) {
   return `Entrar com ${passkeyMethodName(env)}`;
 }

@@ -47,7 +47,7 @@ const renderLogin = () => render(<LoginPage onLogin={vi.fn()} />);
 describe("LoginPage passkey button", () => {
   it("is labelled by platform and hidden without WebAuthn", () => {
     const { unmount } = renderLogin();
-    expect(screen.getByRole("button", { name: "Entrar com Face ID" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Entrar com Face ID ou Touch ID" })).toBeTruthy();
     unmount();
     delete window.PublicKeyCredential;
     renderLogin();
@@ -58,28 +58,87 @@ describe("LoginPage passkey button", () => {
     vi.mocked(startAuthentication).mockResolvedValue({ id: "cred" });
     vi.mocked(verifyLogin).mockResolvedValue({ token: "t" });
     renderLogin();
-    fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID" }));
+    fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID ou Touch ID" }));
     await waitFor(() => expect(loginEvents).toBe(1));
     expect(startAuthentication).toHaveBeenCalledWith({ optionsJSON: OPTIONS.options, useBrowserAutofill: false });
     expect(verifyLogin).toHaveBeenCalledWith({ challenge_id: "c1", credential: { id: "cred" } });
   });
 
   it("cancelling the system dialog is silent", async () => {
-    vi.mocked(startAuthentication).mockRejectedValue(cancel());
+    // The user saw the system dialog for a while and closed it: not a failure.
+    vi.mocked(startAuthentication).mockImplementation(() => new Promise((_, reject) => { setTimeout(() => reject(cancel()), 1700); }));
     renderLogin();
-    fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID" }));
+    fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID ou Touch ID" }));
     await waitFor(() => expect(startAuthentication).toHaveBeenCalled());
-    await waitFor(() => expect(screen.getByRole("button", { name: "Entrar com Face ID" })).not.toBeDisabled());
+    await waitFor(() => expect(screen.getByRole("button", { name: "Entrar com Face ID ou Touch ID" })).not.toBeDisabled(), { timeout: 4000 });
     expect(screen.queryByText(/biometria/)).toBeNull();
     expect(verifyLogin).not.toHaveBeenCalled();
     expect(loginEvents).toBe(0);
+  });
+
+  it("a NotAllowedError that arrives at once (expired tap) asks to tap again instead of staying silent", async () => {
+    vi.mocked(startAuthentication).mockRejectedValue(cancel());
+    renderLogin();
+    fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID ou Touch ID" }));
+    expect(await screen.findByText("Não deu para abrir a biometria. Toque de novo.")).toBeTruthy();
+  });
+
+  it("a NotAllowedError after a long network wait asks to tap again", async () => {
+    vi.mocked(getLoginOptions).mockImplementation(() => new Promise((resolve) => { setTimeout(() => resolve(OPTIONS), 2200); }));
+    vi.mocked(startAuthentication).mockImplementation(() => new Promise((_, reject) => { setTimeout(() => reject(cancel()), 1700); }));
+    renderLogin();
+    // The autofill prefetch also waits; click while it is still pending, so the button fetches on its own.
+    fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID ou Touch ID" }));
+    expect(await screen.findByText("Não deu para abrir a biometria. Toque de novo.", {}, { timeout: 6000 })).toBeTruthy();
+  }, 10000);
+
+  it("the button uses the options fetched in the background (no network wait at the tap) and asks for a quick fetch otherwise", async () => {
+    vi.mocked(startAuthentication).mockResolvedValue({ id: "cred" });
+    vi.mocked(verifyLogin).mockResolvedValue({ token: "t" });
+    renderLogin();
+    await waitFor(() => expect(getLoginOptions).toHaveBeenCalledTimes(1));
+    await act(async () => {});
+    fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID ou Touch ID" }));
+    await waitFor(() => expect(loginEvents).toBe(1));
+    expect(getLoginOptions).toHaveBeenCalledTimes(1);
+    expect(verifyLogin).toHaveBeenCalledWith({ challenge_id: "c1", credential: { id: "cred" } });
+  });
+
+  it("after a successful button login the autofill is not armed again", async () => {
+    vi.mocked(browserSupportsWebAuthnAutofill).mockResolvedValue(true);
+    vi.mocked(startAuthentication).mockImplementation(({ useBrowserAutofill }) => (useBrowserAutofill ? new Promise(() => {}) : Promise.resolve({ id: "cred" })));
+    vi.mocked(verifyLogin).mockResolvedValue({ token: "t" });
+    renderLogin();
+    await waitFor(() => expect(startAuthentication).toHaveBeenCalledTimes(1));
+    fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID ou Touch ID" }));
+    await waitFor(() => expect(loginEvents).toBe(1));
+    await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
+    expect(startAuthentication).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(startAuthentication).mock.calls.filter(([a]) => a.useBrowserAutofill)).toHaveLength(1);
+  });
+
+  it("password login is blocked (button and Enter) while the biometric ceremony runs", async () => {
+    const onLogin = vi.fn();
+    let finish;
+    vi.mocked(startAuthentication).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    vi.mocked(verifyLogin).mockResolvedValue({ token: "t" });
+    render(<LoginPage onLogin={onLogin} />);
+    await waitFor(() => expect(getLoginOptions).toHaveBeenCalled());
+    fireEvent.change(screen.getByPlaceholderText("seu@email.com"), { target: { value: "a@b.com" } });
+    fireEvent.change(screen.getByPlaceholderText("••••••••"), { target: { value: "x" } });
+    fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID ou Touch ID" }));
+    await waitFor(() => expect(startAuthentication).toHaveBeenCalled());
+    expect(screen.getByRole("button", { name: "Entrar na conta" })).toBeDisabled();
+    fireEvent.keyDown(screen.getByPlaceholderText("••••••••"), { key: "Enter" });
+    expect(onLogin).not.toHaveBeenCalled();
+    await act(async () => { finish({ id: "cred" }); });
   });
 
   it("shows the backend's message on a 401", async () => {
     vi.mocked(startAuthentication).mockResolvedValue({ id: "cred" });
     vi.mocked(verifyLogin).mockRejectedValue(httpError("Não foi possível entrar com a biometria. Tente de novo ou use sua senha."));
     renderLogin();
-    fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID" }));
+    fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID ou Touch ID" }));
     expect(await screen.findByText("Não foi possível entrar com a biometria. Tente de novo ou use sua senha.")).toBeTruthy();
     expect(loginEvents).toBe(0);
   });
@@ -87,7 +146,7 @@ describe("LoginPage passkey button", () => {
   it("falls back to a generic message for a non-HTTP failure", async () => {
     vi.mocked(startAuthentication).mockRejectedValue(Object.assign(new Error("x"), { name: "SecurityError" }));
     renderLogin();
-    fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID" }));
+    fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID ou Touch ID" }));
     expect(await screen.findByText(/Não foi possível entrar com a biometria/)).toBeTruthy();
   });
 });
@@ -96,7 +155,7 @@ describe("LoginPage 429", () => {
   it("shows the friendly wait message when the button hits the limit", async () => {
     vi.mocked(getLoginOptions).mockRejectedValue(tooMany());
     renderLogin();
-    fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID" }));
+    fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID ou Touch ID" }));
     expect(await screen.findByText(WAIT)).toBeTruthy();
   });
 });
@@ -170,7 +229,7 @@ describe("LoginPage password login announces the offer", () => {
     expect(await screen.findByText("Credenciais inválidas")).toBeTruthy();
     vi.mocked(startAuthentication).mockResolvedValue({ id: "cred" });
     vi.mocked(verifyLogin).mockResolvedValue({ token: "t" });
-    fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID" }));
+    fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID ou Touch ID" }));
     await waitFor(() => expect(loginEvents).toBe(1));
     expect(seen).not.toHaveBeenCalled();
     off();
@@ -185,12 +244,12 @@ describe("LoginPage autofill priority and renewal", () => {
       .mockImplementationOnce(() => new Promise((resolve) => { releaseAutofillOptions = () => resolve(OPTIONS); }))
       .mockResolvedValue(OPTIONS);
     let finishButton;
-    vi.mocked(startAuthentication).mockImplementation(() => new Promise((resolve) => { finishButton = resolve; }));
+    vi.mocked(startAuthentication).mockImplementation(() => new Promise((_, reject) => { finishButton = () => reject(Object.assign(new Error("closed"), { name: "AbortError" })); }));
     vi.mocked(verifyLogin).mockResolvedValue({ token: "t" });
     renderLogin();
     await waitFor(() => expect(getLoginOptions).toHaveBeenCalledTimes(1));
 
-    fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID" }));
+    fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID ou Touch ID" }));
     await waitFor(() => expect(startAuthentication).toHaveBeenCalledTimes(1));
     expect(startAuthentication).toHaveBeenLastCalledWith({ optionsJSON: OPTIONS.options, useBrowserAutofill: false });
 
@@ -199,7 +258,7 @@ describe("LoginPage autofill priority and renewal", () => {
     expect(startAuthentication).toHaveBeenCalledTimes(1);
 
     // Only after the button's ceremony ends is the autofill armed again.
-    await act(async () => { finishButton({ id: "cred" }); });
+    await act(async () => { finishButton(); });
     await waitFor(() => expect(startAuthentication).toHaveBeenCalledTimes(2));
     expect(startAuthentication).toHaveBeenLastCalledWith({ optionsJSON: OPTIONS.options, useBrowserAutofill: true });
   });
@@ -278,21 +337,55 @@ describe("LoginPage autofill priority and renewal", () => {
       vi.mocked(startAuthentication).mockReturnValue(new Promise(() => {}));
       renderLogin();
       await tick(0);
-      expect(screen.getByText(WAIT)).toBeTruthy();
+      expect(screen.queryByText(WAIT)).toBeNull(); // background failure is silent
       await tick(299_000);
       expect(getLoginOptions).toHaveBeenCalledTimes(1);
       await tick(1_000);
       expect(getLoginOptions).toHaveBeenCalledTimes(2);
     });
 
-    it("a 429 on the button also keeps the autofill quiet until the wait is over", async () => {
+    it("only a verify failure (after choosing a credential) is shown, and never over an existing error", async () => {
+      vi.mocked(browserSupportsWebAuthnAutofill).mockResolvedValue(true);
+      vi.mocked(startAuthentication).mockResolvedValue({ id: "cred" });
+      vi.mocked(verifyLogin).mockRejectedValue(httpError("Desafio expirado."));
+      render(<LoginPage onLogin={vi.fn()} initialError="Sua sessão expirou." />);
+      await tick(0);
+      expect(screen.getByText("Sua sessão expirou.")).toBeTruthy();
+      expect(screen.queryByText("Desafio expirado.")).toBeNull();
+    });
+
+    it("renews a stale armed challenge when the page becomes visible again", async () => {
       vi.mocked(browserSupportsWebAuthnAutofill).mockResolvedValue(true);
       vi.mocked(startAuthentication).mockReturnValue(new Promise(() => {}));
       renderLogin();
       await tick(0);
       expect(getLoginOptions).toHaveBeenCalledTimes(1);
+      // Timers asleep (background tab): only the visibility event can renew.
+      vi.setSystemTime(Date.now() + 5 * 60 * 1000);
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+      await tick(0);
+      expect(getLoginOptions).toHaveBeenCalledTimes(2);
+    });
+
+    it("does not renew on visibility while the challenge is still fresh", async () => {
+      vi.mocked(browserSupportsWebAuthnAutofill).mockResolvedValue(true);
+      vi.mocked(startAuthentication).mockReturnValue(new Promise(() => {}));
+      renderLogin();
+      await tick(0);
+      await act(async () => { document.dispatchEvent(new Event("visibilitychange")); });
+      await tick(0);
+      expect(getLoginOptions).toHaveBeenCalledTimes(1);
+    });
+
+    it("a 429 on the button also keeps the autofill quiet until the wait is over", async () => {
+      vi.mocked(browserSupportsWebAuthnAutofill).mockResolvedValue(true);
+      vi.mocked(startAuthentication).mockReturnValue(new Promise(() => {}));
+      vi.mocked(getLoginOptions).mockRejectedValueOnce(new Error("down"));
+      renderLogin();
+      await tick(0);
+      expect(getLoginOptions).toHaveBeenCalledTimes(1);
       vi.mocked(getLoginOptions).mockRejectedValueOnce(tooMany(90)).mockResolvedValue(OPTIONS);
-      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID" })); });
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID ou Touch ID" })); });
       await tick(0);
       expect(getLoginOptions).toHaveBeenCalledTimes(2);
       expect(screen.getByText(WAIT)).toBeTruthy();

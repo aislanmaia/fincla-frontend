@@ -55,11 +55,14 @@ const isRetryablePasskeyFailure = (error: unknown): boolean => {
 
 // Os dois pedidos de login são públicos: um 401 aqui é "não deu para entrar", nunca "sessão expirada".
 // Como o login por senha, repete só falhas transientes (a conexão fria do servidor logo ao abrir a tela).
-export const getLoginOptions = async (): Promise<PasskeyCeremony> =>
-  withTransientRetries(async () => {
+export const getLoginOptions = async ({ quick = false }: { quick?: boolean } = {}): Promise<PasskeyCeremony> => {
+  const request = async () => {
     const response = await apiClient.post<PasskeyCeremony>('/auth/passkeys/login/options', {}, { skipAuthExpired: true });
     return response.data;
-  }, isRetryablePasskeyFailure);
+  };
+  // `quick`: o clique do usuário espera esta resposta e o gesto some se demorar (iOS) — uma tentativa só.
+  return quick ? request() : withTransientRetries(request, isRetryablePasskeyFailure);
+};
 
 /** Mesmo corpo do `POST /auth/login`: guarda o token como o login por senha. */
 export const verifyLogin = async (payload: { challenge_id: string; credential: unknown }): Promise<LoginResponse> => {

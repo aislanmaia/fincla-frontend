@@ -11,10 +11,10 @@ const WINDOWS = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Ch
 afterEach(() => { vi.unstubAllGlobals(); delete window.PublicKeyCredential; });
 
 describe("passkey label by platform", () => {
-  it("iPhone -> Face ID", () => expect(passkeyLoginLabel({ userAgent: IPHONE })).toBe("Entrar com Face ID"));
-  it("iPad that poses as a Mac (touch screen) -> Face ID", () => expect(passkeyMethodName({ userAgent: MAC, maxTouchPoints: 5 })).toBe("Face ID"));
+  it("iPhone -> Face ID ou Touch ID", () => expect(passkeyLoginLabel({ userAgent: IPHONE })).toBe("Entrar com Face ID ou Touch ID"));
+  it("iPad that poses as a Mac (touch screen) -> Face ID ou Touch ID", () => expect(passkeyMethodName({ userAgent: MAC, maxTouchPoints: 5 })).toBe("Face ID ou Touch ID"));
   it("Android -> digital", () => expect(passkeyLoginLabel({ userAgent: ANDROID })).toBe("Entrar com digital"));
-  it("Mac -> Touch ID", () => expect(passkeyLoginLabel({ userAgent: MAC })).toBe("Entrar com Touch ID"));
+  it("Mac -> biometria", () => expect(passkeyLoginLabel({ userAgent: MAC })).toBe("Entrar com biometria"));
   it("everything else -> biometria", () => {
     expect(passkeyLoginLabel({ userAgent: WINDOWS })).toBe("Entrar com biometria");
     expect(passkeyLoginLabel({})).toBe("Entrar com biometria");

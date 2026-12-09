@@ -61,3 +61,12 @@ describe('getRegistrationOptions', () => {
     expect(post).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('getLoginOptions quick', () => {
+  it('makes a single attempt (the tap would expire during retries)', async () => {
+    post.mockRejectedValue(gatewayError());
+    await expect(getLoginOptions({ quick: true })).rejects.toBeTruthy();
+    expect(post).toHaveBeenCalledTimes(1);
+    expect(post.mock.calls[0][2]).toEqual({ skipAuthExpired: true });
+  });
+});

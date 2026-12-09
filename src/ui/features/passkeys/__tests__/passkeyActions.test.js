@@ -9,7 +9,7 @@ vi.mock("../../../../api/passkeys", () => ({
 
 import { startRegistration } from "@simplewebauthn/browser";
 import { getRegistrationOptions, verifyRegistration } from "../../../../api/passkeys";
-import { TOO_MANY_ATTEMPTS, describeLoginError, describeRegisterError, registerThisDevice, retryAfterSeconds } from "../passkeyActions.js";
+import { GESTURE_LOST, TOO_MANY_ATTEMPTS, describeLoginError, describeRegisterError, registerThisDevice, resumeRegistration, retryAfterSeconds } from "../passkeyActions.js";
 
 const http = (status, detail, headers = {}) => new AxiosError("x", "ERR_BAD_REQUEST", undefined, undefined, { status, data: { detail }, headers });
 const reauth = () => http(403, { code: "passkey_reauth_required", message: "Confirme sua senha atual para cadastrar uma biometria." });
@@ -82,5 +82,46 @@ describe("429 helpers", () => {
     expect(retryAfterSeconds(tooMany())).toBe(120);
     expect(retryAfterSeconds(http(429, { code: "too_many_attempts" }, { "retry-after": "45" }))).toBe(45);
     expect(retryAfterSeconds(http(429, {}))).toBeNull();
+  });
+});
+
+const notAllowed = () => Object.assign(new Error("x"), { name: "NotAllowedError" });
+
+describe("registration gesture and supersession", () => {
+  it("a NotAllowedError that comes back at once carries the options so the screen can offer 'Tocar para continuar'", async () => {
+    vi.mocked(getRegistrationOptions).mockResolvedValue(OPTIONS);
+    vi.mocked(startRegistration).mockRejectedValueOnce(notAllowed());
+    const error = await registerThisDevice().catch((e) => e);
+    expect(error.gestureLost).toBe(true);
+    expect(error.pendingCeremony).toBe(OPTIONS);
+    expect(describeRegisterError(error)).toBe(GESTURE_LOST);
+    // The fresh tap reuses the same options (no new network round trip) and finishes the registration.
+    vi.mocked(getRegistrationOptions).mockClear();
+    await resumeRegistration(error.pendingCeremony);
+    expect(getRegistrationOptions).not.toHaveBeenCalled();
+    expect(verifyRegistration).toHaveBeenCalledWith(expect.objectContaining({ challenge_id: "c1" }));
+  });
+
+  it("a slow NotAllowedError (the user looked at the dialog and closed it) stays a quiet cancel", async () => {
+    vi.mocked(getRegistrationOptions).mockResolvedValue(OPTIONS);
+    vi.mocked(startRegistration).mockImplementationOnce(() => new Promise((_, reject) => { setTimeout(() => reject(notAllowed()), 1700); }));
+    const error = await registerThisDevice().catch((e) => e);
+    expect(error.gestureLost).toBeUndefined();
+    expect(describeRegisterError(error)).toBeNull();
+  });
+
+  it("a superseded registration never reaches verify", async () => {
+    vi.mocked(getRegistrationOptions).mockResolvedValue(OPTIONS);
+    let current = true;
+    vi.mocked(startRegistration).mockImplementationOnce(async () => { current = false; return { id: "cred" }; });
+    const error = await registerThisDevice({ isCurrent: () => current }).catch((e) => e);
+    expect(error.name).toBe("AbortError");
+    expect(verifyRegistration).not.toHaveBeenCalled();
+  });
+
+  it("a registration superseded before the ceremony never opens it", async () => {
+    vi.mocked(getRegistrationOptions).mockResolvedValue(OPTIONS);
+    await registerThisDevice({ isCurrent: () => false }).catch(() => {});
+    expect(startRegistration).not.toHaveBeenCalled();
   });
 });

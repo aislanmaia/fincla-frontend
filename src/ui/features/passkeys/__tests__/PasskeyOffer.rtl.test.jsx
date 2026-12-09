@@ -3,11 +3,12 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../../api/passkeys", () => ({ listPasskeys: vi.fn() }));
-vi.mock("../passkeyActions.js", async (orig) => ({ ...(await orig()), registerThisDevice: vi.fn() }));
+vi.mock("../passkeyActions.js", async (orig) => ({ ...(await orig()), registerThisDevice: vi.fn(), resumeRegistration: vi.fn() }));
 vi.mock("../passkeyPlatform.js", async (orig) => ({ ...(await orig()), hasPlatformAuthenticator: vi.fn() }));
 
 import { listPasskeys } from "../../../../api/passkeys";
-import { registerThisDevice } from "../passkeyActions.js";
+import { WebAuthnAbortService } from "@simplewebauthn/browser";
+import { registerThisDevice, resumeRegistration } from "../passkeyActions.js";
 import { PASSKEY_OFFER_EVENT } from "../passkeyEvents.js";
 import { hasPlatformAuthenticator } from "../passkeyPlatform.js";
 import { markSessionEnded, markSessionReady } from "../../../../pwa/sessionSignal.js";
@@ -211,5 +212,48 @@ describe("PasskeyOffer", () => {
     window.history.pushState({}, "", "/checkout");
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), { timeout: 2000 });
     expect(window.localStorage.getItem(offerDismissedKey("u1"))).toBeNull();
+  });
+
+  it("ending the session aborts the system ceremony and the in-flight activation loses its turn", async () => {
+    const abort = vi.spyOn(WebAuthnAbortService, "cancelCeremony");
+    let isCurrentFn;
+    vi.mocked(registerThisDevice).mockImplementation(({ isCurrent }) => { isCurrentFn = isCurrent; return new Promise(() => {}); });
+    render(<PasskeyOffer />);
+    await offer();
+    fireEvent.click(await screen.findByRole("button", { name: /^Ativar / }));
+    await waitFor(() => expect(isCurrentFn).toBeTypeOf("function"));
+    expect(isCurrentFn()).toBe(true);
+    act(() => { markSessionEnded(); });
+    expect(abort).toHaveBeenCalled();
+    expect(isCurrentFn()).toBe(false);
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("a route change to /checkout aborts the ceremony too", async () => {
+    const abort = vi.spyOn(WebAuthnAbortService, "cancelCeremony");
+    let isCurrentFn;
+    vi.mocked(registerThisDevice).mockImplementation(({ isCurrent }) => { isCurrentFn = isCurrent; return new Promise(() => {}); });
+    render(<PasskeyOffer />);
+    await offer();
+    fireEvent.click(await screen.findByRole("button", { name: /^Ativar / }));
+    await waitFor(() => expect(isCurrentFn).toBeTypeOf("function"));
+    window.history.pushState({}, "", "/checkout");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), { timeout: 2000 });
+    expect(abort).toHaveBeenCalled();
+    expect(isCurrentFn()).toBe(false);
+  });
+
+  it("after an expired gesture shows 'Tocar para continuar' and resumes with the stored options", async () => {
+    const ceremony = { challenge_id: "c1", options: {} };
+    vi.mocked(registerThisDevice).mockRejectedValueOnce(Object.assign(new Error("x"), { name: "NotAllowedError", gestureLost: true, pendingCeremony: ceremony }));
+    vi.mocked(resumeRegistration).mockResolvedValue({ id: "p1" });
+    render(<PasskeyOffer />);
+    await offer();
+    fireEvent.click(await screen.findByRole("button", { name: /^Ativar / }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não deu para abrir a biometria. Toque de novo.");
+    fireEvent.click(screen.getByRole("button", { name: "Tocar para continuar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(resumeRegistration).toHaveBeenCalledWith(ceremony, expect.any(Object));
+    expect(registerThisDevice).toHaveBeenCalledTimes(1);
   });
 });

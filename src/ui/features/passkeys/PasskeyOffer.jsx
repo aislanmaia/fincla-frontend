@@ -1,3 +1,4 @@
+import { WebAuthnAbortService } from "@simplewebauthn/browser";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
 import { listPasskeys } from "../../../api/passkeys";
@@ -6,7 +7,7 @@ import { BottomSheet } from "../../components/BottomSheet.jsx";
 import { useFocusTrap } from "../../components/useFocusTrap.js";
 import { RADIUS, SPACE, T } from "../../tokens";
 import { G, TYPE } from "../../typography";
-import { describeRegisterError, registerThisDevice } from "./passkeyActions.js";
+import { describeRegisterError, registerThisDevice, resumeRegistration } from "./passkeyActions.js";
 import { PasswordPrompt, usePasswordRequest } from "./PasskeyPasswordPrompt.jsx";
 import { PASSKEY_OFFER_EVENT } from "./passkeyEvents.js";
 import { hasPlatformAuthenticator, passkeyMethodName, passkeyMethodPhrase, readPasskeyEnvironment } from "./passkeyPlatform.js";
@@ -29,7 +30,7 @@ function writeDismissed(userId) {
 }
 
 /** Conteúdo comum da folha (celular) e do diálogo (computador). */
-function OfferBody({ method, phrase, busy, message, onAccept, onDismiss, passwordRequest }) {
+function OfferBody({ method, phrase, busy, message, tapToContinue, onAccept, onDismiss, passwordRequest }) {
   if (passwordRequest.prompt) {
     return (
       <div style={{ marginTop: SPACE[8] }}>
@@ -46,7 +47,7 @@ function OfferBody({ method, phrase, busy, message, onAccept, onDismiss, passwor
       {message && <p role="alert" style={{ ...G, ...TYPE.support, color: T.red, margin: 0 }}>{message}</p>}
       <button type="button" onClick={onAccept} disabled={busy}
         style={{ ...G, ...TYPE.buttonMobile, minHeight: 48, border: "none", borderRadius: RADIUS.chip, background: busy ? T.inkFaint : T.ink, color: T.surface, cursor: busy ? "not-allowed" : "pointer" }}>
-        {busy ? "Ativando…" : `Ativar ${method}`}
+        {busy ? "Ativando…" : tapToContinue ? "Tocar para continuar" : `Ativar ${method}`}
       </button>
       <button type="button" onClick={onDismiss} disabled={busy}
         style={{ ...G, ...TYPE.buttonMobile, minHeight: 48, border: "none", borderRadius: RADIUS.chip, background: "none", color: T.inkMid, cursor: "pointer" }}>
@@ -95,10 +96,19 @@ export function PasskeyOffer() {
   const [userId, setUserId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const [pending, setPending] = useState(null);
+  const acceptGen = useRef(0);
   const passwordRequest = usePasswordRequest();
   const { request: requestPassword, cancel: cancelPassword } = passwordRequest;
   const wide = isWide();
   const env = readPasskeyEnvironment();
+
+  // Fechar por fim de sessão ou rota: a ativação em voo perde a vez (não chama o `verify` depois) e o sistema é abortado.
+  const abortInFlight = useCallback(() => {
+    acceptGen.current += 1;
+    cancelPassword();
+    WebAuthnAbortService.cancelCeremony();
+  }, [cancelPassword]);
 
   useEffect(() => {
     let alive = true;
@@ -112,12 +122,13 @@ export function PasskeyOffer() {
         // A sessão pode ter acabado ou mudado de tela enquanto perguntávamos: confere de novo, sem fila.
         if (!alive || existing.length > 0 || !ready(id)) return;
         setMessage("");
+        setPending(null);
         setUserId(id);
       } catch {
         /* sem convite: nunca atrapalha o login */
       }
     };
-    const onSessionEnded = () => { setUserId(null); setBusy(false); setMessage(""); cancelPassword(); };
+    const onSessionEnded = () => { abortInFlight(); setUserId(null); setBusy(false); setMessage(""); setPending(null); };
     window.addEventListener(PASSKEY_OFFER_EVENT, onOffer);
     window.addEventListener(SESSION_ENDED_EVENT, onSessionEnded);
     return () => {
@@ -125,21 +136,22 @@ export function PasskeyOffer() {
       window.removeEventListener(PASSKEY_OFFER_EVENT, onOffer);
       window.removeEventListener(SESSION_ENDED_EVENT, onSessionEnded);
     };
-  }, [cancelPassword]);
+  }, [abortInFlight]);
 
   // Um redirecionamento tardio (ex.: para /checkout) pode chegar com o convite já aberto: fecha sem recusa permanente.
   useEffect(() => {
     if (!userId) return undefined;
     const recheck = () => {
       if (isSessionReady() && getSessionUserId() === userId && offerAllowedHere(window.location.pathname)) return;
-      cancelPassword();
+      abortInFlight();
       setUserId(null);
       setBusy(false);
+      setPending(null);
     };
     const timer = window.setInterval(recheck, ROUTE_RECHECK_MS);
     window.addEventListener("popstate", recheck);
     return () => { window.clearInterval(timer); window.removeEventListener("popstate", recheck); };
-  }, [userId, cancelPassword]);
+  }, [userId, abortInFlight]);
 
   // Esc, fundo, "Fechar" e arrasto só fecham: voltam no próximo login por senha. Nada disso vale durante a ativação.
   const close = useCallback(() => { if (!busy) setUserId(null); }, [busy]);
@@ -151,22 +163,28 @@ export function PasskeyOffer() {
   }, [busy, userId]);
 
   const accept = useCallback(async () => {
+    const gen = ++acceptGen.current;
+    const isCurrent = () => acceptGen.current === gen;
     setBusy(true);
     setMessage("");
     try {
-      await registerThisDevice({ requestPassword });
+      await (pending ? resumeRegistration(pending, { isCurrent }) : registerThisDevice({ requestPassword, isCurrent }));
+      if (!isCurrent()) return;
       setBusy(false);
+      setPending(null);
       setUserId(null);
     } catch (error) {
+      if (!isCurrent()) return;
       // Já cadastrado ou falha: a mensagem fica no convite; cancelar o diálogo do sistema só volta ao estado normal.
+      setPending(error?.pendingCeremony ?? null);
       const text = describeRegisterError(error);
       if (text) setMessage(text);
       setBusy(false);
     }
-  }, [requestPassword]);
+  }, [pending, requestPassword]);
 
   if (!userId) return null;
-  const body = <OfferBody method={passkeyMethodName(env)} phrase={passkeyMethodPhrase(env)} busy={busy} message={message} onAccept={accept} onDismiss={refuse} passwordRequest={passwordRequest} />;
+  const body = <OfferBody method={passkeyMethodName(env)} phrase={passkeyMethodPhrase(env)} busy={busy} message={message} tapToContinue={Boolean(pending)} onAccept={accept} onDismiss={refuse} passwordRequest={passwordRequest} />;
   if (wide) return <OfferDialog onClose={close} dismissible={!busy}>{body}</OfferDialog>;
   return <BottomSheet native title={TITLE} closeLabel="Fechar" testIdPrefix="passkey-offer" trapFocus dismissible={!busy} onClose={close}>{body}</BottomSheet>;
 }

@@ -5,10 +5,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 let clientView = { isClientView: false };
 vi.mock("../../clientView/clientViewContext.js", async (orig) => ({ ...(await orig()), useClientView: () => clientView }));
 vi.mock("../../../../api/passkeys", () => ({ listPasskeys: vi.fn(), deletePasskey: vi.fn() }));
-vi.mock("../passkeyActions.js", async (orig) => ({ ...(await orig()), registerThisDevice: vi.fn() }));
+vi.mock("../passkeyActions.js", async (orig) => ({ ...(await orig()), registerThisDevice: vi.fn(), resumeRegistration: vi.fn() }));
 
 import { deletePasskey, listPasskeys } from "../../../../api/passkeys";
-import { registerThisDevice } from "../passkeyActions.js";
+import { registerThisDevice, resumeRegistration } from "../passkeyActions.js";
 import { PASSKEYS_CHANGED_EVENT } from "../passkeyEvents.js";
 import { PasskeySettings } from "../PasskeySettings.jsx";
 
@@ -125,5 +125,43 @@ describe("PasskeySettings", () => {
     window.dispatchEvent(new CustomEvent(PASSKEYS_CHANGED_EVENT));
     expect(await screen.findByText("Nenhum aparelho cadastrado ainda.")).toBeTruthy();
     expect(screen.queryByText("iPhone")).toBeNull();
+  });
+
+  it("offers 'Tocar para continuar' after an expired gesture and resumes with the stored options", async () => {
+    vi.mocked(listPasskeys).mockResolvedValue([]);
+    const ceremony = { challenge_id: "c1", options: {} };
+    vi.mocked(registerThisDevice).mockRejectedValueOnce(Object.assign(new Error("x"), { name: "NotAllowedError", gestureLost: true, pendingCeremony: ceremony }));
+    vi.mocked(resumeRegistration).mockResolvedValue({ id: "p9", name: "iPhone", created_at: "2026-12-09T12:00:00Z", last_used_at: null });
+    render(<PasskeySettings />);
+    fireEvent.click(await screen.findByRole("button", { name: "Ativar neste aparelho" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent("Não deu para abrir a biometria. Toque de novo.");
+    fireEvent.click(screen.getByRole("button", { name: "Tocar para continuar" }));
+    expect(await screen.findByText("iPhone")).toBeTruthy();
+    expect(resumeRegistration).toHaveBeenCalledWith(ceremony);
+    expect(registerThisDevice).toHaveBeenCalledTimes(1);
+  });
+
+  it("clears the load error after a successful activation", async () => {
+    vi.mocked(listPasskeys).mockRejectedValue(new Error("down"));
+    vi.mocked(registerThisDevice).mockResolvedValue({ id: "p9", name: "Android", created_at: "2026-12-09T12:00:00Z", last_used_at: null });
+    render(<PasskeySettings />);
+    expect(await screen.findByText("Não foi possível carregar seus aparelhos agora.")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Ativar neste aparelho" }));
+    await screen.findByText("Android");
+    expect(screen.queryByText("Não foi possível carregar seus aparelhos agora.")).toBeNull();
+  });
+
+  it("clears the load error after a successful removal", async () => {
+    vi.mocked(listPasskeys).mockResolvedValueOnce(ITEMS);
+    render(<PasskeySettings />);
+    await screen.findByText("iPhone");
+    // A later reread fails, then a removal succeeds.
+    vi.mocked(listPasskeys).mockRejectedValue(new Error("down"));
+    window.dispatchEvent(new CustomEvent(PASSKEYS_CHANGED_EVENT));
+    await screen.findByText("Não foi possível carregar seus aparelhos agora.");
+    vi.mocked(deletePasskey).mockResolvedValue();
+    fireEvent.click(screen.getByRole("button", { name: "Remover iPhone" }));
+    fireEvent.click(screen.getByRole("button", { name: "Remover aparelho" }));
+    await waitFor(() => expect(screen.queryByText("Não foi possível carregar seus aparelhos agora.")).toBeNull());
   });
 });

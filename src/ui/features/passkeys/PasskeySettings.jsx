@@ -7,7 +7,7 @@ import { useClientView } from "../clientView/clientViewContext.js";
 import { SectionCard, SectionHeader } from "../settings/SectionCard.jsx";
 import { RADIUS, SPACE, T } from "../../tokens";
 import { G, TYPE } from "../../typography";
-import { describeRegisterError, isApiError, registerThisDevice } from "./passkeyActions.js";
+import { describeRegisterError, isApiError, registerThisDevice, resumeRegistration } from "./passkeyActions.js";
 import { PASSKEYS_CHANGED_EVENT } from "./passkeyEvents.js";
 import { PasswordPrompt, usePasswordRequest } from "./PasskeyPasswordPrompt.jsx";
 import { hasWebAuthn } from "./passkeyPlatform.js";
@@ -21,6 +21,7 @@ const COPY = {
   loadFailed: "Não foi possível carregar seus aparelhos agora.",
   removeFailed: "Não foi possível remover agora. Tente de novo.",
   added: "Aparelho ativado.",
+  tapToContinue: "Tocar para continuar",
 };
 
 const note = { ...G, ...TYPE.support, color: T.inkMid, margin: 0 };
@@ -41,6 +42,8 @@ export function PasskeySettings() {
   const [busy, setBusy] = useState(false);
   const [confirmId, setConfirmId] = useState(null);
   const [message, setMessage] = useState({ text: "", kind: "info" });
+  // Opções já obtidas quando o sistema recusou por gesto expirado: "Tocar para continuar" retoma num toque novo.
+  const [pending, setPending] = useState(null);
   const passwordRequest = usePasswordRequest();
   const { request: requestPassword } = passwordRequest;
 
@@ -63,16 +66,19 @@ export function PasskeySettings() {
     setBusy(true);
     setMessage({ text: "", kind: "info" });
     try {
-      const created = await registerThisDevice({ requestPassword });
+      const created = pending ? await resumeRegistration(pending) : await registerThisDevice({ requestPassword });
+      setPending(null);
+      setLoadError(false);
       setItems((current) => [...(current ?? []), created]);
       setMessage({ text: COPY.added, kind: "info" });
     } catch (error) {
+      setPending(error?.pendingCeremony ?? null);
       const text = describeRegisterError(error);
       if (text) setMessage({ text, kind: "error" });
     } finally {
       setBusy(false);
     }
-  }, [busy, requestPassword]);
+  }, [busy, pending, requestPassword]);
 
   const remove = useCallback(async (id) => {
     if (busy) return;
@@ -81,6 +87,7 @@ export function PasskeySettings() {
     try {
       await deletePasskey(id);
       setItems((current) => (current ?? []).filter((item) => item.id !== id));
+      setLoadError(false);
       setConfirmId(null);
     } catch (error) {
       setMessage({ text: isApiError(error) ? handleApiError(error) : COPY.removeFailed, kind: "error" });
@@ -129,7 +136,7 @@ export function PasskeySettings() {
         )}
         {supported && !passwordRequest.prompt && (
           <button type="button" onClick={() => { void activate(); }} disabled={busy} style={{ ...outlineBtn, alignSelf: "flex-start", opacity: busy ? 0.6 : 1 }}>
-            Ativar neste aparelho
+            {pending ? COPY.tapToContinue : "Ativar neste aparelho"}
           </button>
         )}
         {message.text && <p role={message.kind === "error" ? "alert" : "status"} style={{ ...note, color: message.kind === "error" ? T.red : T.inkMid }}>{message.text}</p>}
