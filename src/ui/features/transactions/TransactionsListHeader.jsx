@@ -219,6 +219,7 @@ export function TransactionsListHeader({
                do desfazer. */
             <button
               type="button"
+              data-spec="TX11"
               onClick={onSumClick}
               aria-expanded={sumOpen}
               aria-label={`Resultado ${sum >= 0 ? "positivo" : "negativo"} de ${fmt(Math.abs(sum))}. Ver resumo do filtro.`}
@@ -250,7 +251,7 @@ export function TransactionsListHeader({
               <DisclosureChevron open={sumOpen} size={12} style={{ color: T.inkGhost }} />
             </button>
           ) : (
-        <span style={{ display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>
+        <span data-spec="TX10" style={{ display: "flex", alignItems: "center", gap: 6, whiteSpace: "nowrap" }}>
           soma
           <b
             style={{

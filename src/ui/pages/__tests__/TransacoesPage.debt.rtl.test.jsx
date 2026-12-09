@@ -55,7 +55,8 @@ vi.mock("../../features/debts/model/hooks/debtInvalidation.js", () => ({ notifyD
 
 import { TransacoesPage } from "../TransacoesPage.jsx";
 import fixture from "../../../api/__fixtures__/transactions_debt.example.json";
-import { unwrapMoney } from "../../../api/money";
+import { stampCurrency, unwrapMoney } from "../../../api/money";
+import { mapApiTransactionToUi } from "../../data/transactionsAdapter.js";
 
 const NB = " ";
 const money = (amount) => ({ amount, currency: "BRL" });
@@ -271,6 +272,43 @@ describe("parcela de dívida", () => {
     await userEvent.click(screen.getByLabelText("Excluir Mercado"));
     expect(screen.queryByTestId("debt-installment-delete-confirm")).toBeNull();
     expect(await screen.findByText("Excluir esta transação?")).toBeTruthy();
+  });
+});
+
+describe("caminho real do adaptador (debt_link do fio → linha)", () => {
+  /* Nada de debtLink escrito à mão: a linha sai do exemplo de contrato pelo mesmo caminho de `listTransactions`. */
+  const realRow = () => mapApiTransactionToUi(unwrapMoney(stampCurrency(fixture.transaction_with_debt_link, "value")));
+
+  it("o selo e a confirmação de exclusão da parcela aparecem a partir do debt_link do fio", async () => {
+    listDebtMovementsMock.mockResolvedValue({ items: [] });
+    const row = realRow();
+    transactionsList = [row];
+    const { container } = renderPage();
+    await waitFor(() => expect(rows(container).length).toBe(1));
+    expect(container.querySelector('[data-spec="TX12"]').textContent).toBe("Financiamento do carro · 13/48");
+    await userEvent.click(screen.getByLabelText(`Excluir ${row.desc}`));
+    const dialog = await screen.findByTestId("debt-installment-delete-confirm");
+    expect(dialog.textContent).toContain(
+      "Esta é a parcela 13/48 de Financiamento do carro. Excluir tira o pagamento da dívida: ela volta a ficar a pagar. Dá para desfazer.");
+    await userEvent.click(within(dialog).getByRole("button", { name: /Excluir/ }));
+    await waitFor(() => expect(notifyDebtChangedMock).toHaveBeenCalledWith("org-test", "bdd69c62-d5fd-4c28-b556-14cf6739e724"));
+  });
+});
+
+describe("cabeçalho da lista (TX10, TX11)", () => {
+  it("computador: a soma tem data-spec TX10 e vem de list_sum", async () => {
+    listDebtMovementsMock.mockResolvedValue({ items: [settlement] });
+    const { container } = renderPage();
+    await waitFor(() => expect(rows(container).length).toBe(8));
+    expect(screen.getByTestId("transactions-list-header").querySelector('[data-spec="TX10"]').textContent).toContain(`−R$${NB}54.006,40`);
+  });
+
+  it("celular: o ⌄ da soma (TX11) abre a folha de resumo de sempre quando o cartão está aberto", async () => {
+    listDebtMovementsMock.mockResolvedValue({ items: [settlement] });
+    Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 390 });
+    const { container } = renderPage({ isMobile: true });
+    await waitFor(() => expect(container.querySelector('[data-spec="TX11"]')).not.toBeNull());
+    expect(container.querySelector('[data-spec="TX11"]').textContent).toContain(`−R$${NB}54.006,40`);
   });
 });
 

@@ -89,25 +89,29 @@ export function TransactionsSummaryCardMobile({
   const text = (v) => (unknown || v == null ? ABSENT : signed(v, fmt));
   const colorOf = (v) => (unknown || v == null ? T.inkLight : toneOf(v));
 
-  if (collapsed) {
-    return (
+  /* Recolhido: a linha fixa (TX25) gruda no topo e o cartão inteiro continua montado, rolado para fora — é ele o
+     sentinela de `useCardCollapsed` e o destino do toque no ⌄ (a rolagem o traz de volta e o recolhimento se desfaz). */
+  const reveal = () => {
+    if (ref.current?.scrollIntoView) ref.current.scrollIntoView({ block: "start" });
+    else onCollapsedChange?.(false);
+  };
+  const bar = collapsed ? (
       <div data-spec="TX25" style={{ position: "sticky", top: 0, zIndex: 2, display: "flex", alignItems: "center", justifyContent: "space-between",
         gap: SPACE[10], background: T.surface, borderBottom: `1px solid ${T.border}`, padding: CARD_PAD.mobile }}>
         <span style={{ ...G, ...TYPE.kpiLabelMobile, color: T.inkLight }}>{resultLabel(dateStart, dateEnd, { short: true })}</span>
         <span style={{ display: "flex", alignItems: "center", gap: SPACE[8] }}>
           <span style={{ ...MONEY_SIZES.kpiMobile, color: colorOf(resultado), whiteSpace: "nowrap" }}>{text(resultado)}</span>
-          <button type="button" aria-label="Ver o resumo inteiro" aria-expanded={false} onClick={() => onCollapsedChange?.(false)}
+          <button type="button" aria-label="Ver o resumo inteiro" aria-expanded={false} onClick={reveal}
             style={{ width: SPACE[28] + SPACE[16], height: SPACE[28] + SPACE[16], display: "flex", alignItems: "center", justifyContent: "center",
               background: "none", border: "none", cursor: "pointer", color: T.inkMid }}>
             <ChevronDown size={16} />
           </button>
         </span>
       </div>
-    );
-  }
+  ) : null;
 
-  return (
-    <div ref={ref} data-spec="TX23" style={{ ...G, ...NUM, background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.card, padding: CARD_PAD.mobile }}>
+  const card = (
+    <div ref={ref} data-spec="TX23" aria-hidden={collapsed || undefined} style={{ ...G, ...NUM, background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.card, padding: CARD_PAD.mobile }}>
       <div style={{ ...TYPE.kpiLabelMobile, color: T.inkLight }}>{resultLabel(dateStart, dateEnd)}</div>
       <div data-spec="TX23-result" style={{ ...MONEY_SIZES.metric, color: colorOf(resultado) }}>{text(resultado)}</div>
       {/* Se não couberem lado a lado, a linha quebra ENTRE os dois pares, nunca dentro de um valor. */}
@@ -130,5 +134,11 @@ export function TransactionsSummaryCardMobile({
         <MovementLine spec="TX27" label="Empréstimo recebido" value={unknown ? ABSENT : `+${fmt(Math.abs(received))}`} />
       ) : null}
     </div>
+  );
+  return (
+    <>
+      {bar}
+      {card}
+    </>
   );
 }

@@ -3900,7 +3900,10 @@ function TransacoesPageBody({
           if (e?.currentTarget && alvo) flyToChip(e.currentTarget, alvo);
           filter.setSettlement("a-pagar");
         }}
-        onSumClick={isMobile ? () => setStatsExpanded((v) => !v) : undefined}
+        /* TX11: com o cartão de resumo recolhido (lista rolada), o ⌄ da soma o traz de volta; senão, a folha de hoje. */
+        onSumClick={isMobile ? () => (summaryCardCollapsed
+          ? summaryCardRef.current?.scrollIntoView?.({ block: "start" })
+          : setStatsExpanded((v) => !v)) : undefined}
         sumOpen={isMobile && statsExpanded}
         historyBusy={historyBusy}
         canUndo={filterHistory.canUndo}

@@ -78,13 +78,37 @@ describe("R-TX9: sem dado vira “—”, nunca R$ 0,00", () => {
 
 describe("TX25: recolhido ao rolar", () => {
   it("linha fixa “Resultado de dez” + valor + ⌄; o toque abre o cartão inteiro", () => {
-    const onChange = vi.fn();
-    const { container } = render(<TransactionsSummaryCardMobile {...dec} resultado={-4603.23} receita={0} despesa={4603.23} debtPaydown={49403.17} collapsed onCollapsedChange={onChange} />);
+    const { container } = render(<TransactionsSummaryCardMobile {...dec} resultado={-4603.23} receita={0} despesa={4603.23} debtPaydown={49403.17} collapsed />);
     const bar = container.querySelector('[data-spec="TX25"]');
     expect(bar.textContent).toBe(`Resultado de dez−R$${NB}4.603,23`);
-    expect(container.querySelector('[data-spec="TX24"]')).toBeNull(); // recolhido não mostra a linha de dívida
-    fireEvent.click(screen.getByLabelText("Ver o resumo inteiro"));
-    expect(onChange).toHaveBeenCalledWith(false);
+    // o cartão inteiro continua montado (é o sentinela), mas rolado para fora e escondido do leitor de tela
+    expect(container.querySelector('[data-spec="TX23"]').getAttribute("aria-hidden")).toBe("true");
+  });
+
+  it("com rolagem disponível, o ⌄ rola até o cartão inteiro", () => {
+    const scrollIntoView = vi.fn();
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = scrollIntoView;
+    try {
+      render(<TransactionsSummaryCardMobile {...dec} resultado={-1} receita={0} despesa={1} collapsed />);
+      fireEvent.click(screen.getByLabelText("Ver o resumo inteiro"));
+      expect(scrollIntoView).toHaveBeenCalledWith({ block: "start" });
+    } finally {
+      HTMLElement.prototype.scrollIntoView = original;
+    }
+  });
+
+  it("sem rolagem disponível no navegador, o ⌄ cai no controle direto da página", () => {
+    const original = HTMLElement.prototype.scrollIntoView;
+    HTMLElement.prototype.scrollIntoView = undefined;
+    const onChange = vi.fn();
+    try {
+      render(<TransactionsSummaryCardMobile {...dec} resultado={-1} receita={0} despesa={1} collapsed onCollapsedChange={onChange} />);
+      fireEvent.click(screen.getByLabelText("Ver o resumo inteiro"));
+      expect(onChange).toHaveBeenCalledWith(false);
+    } finally {
+      HTMLElement.prototype.scrollIntoView = original;
+    }
   });
 });
 
