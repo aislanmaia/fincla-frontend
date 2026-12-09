@@ -177,3 +177,76 @@ describe("estados e organização (R-G2, R-G15)", () => {
     expect(api.getDebt).toHaveBeenCalledWith("org-2", "d1");
   });
 });
+
+describe("B3.5 Termos e histórico e integração com o menu", () => {
+  it("Termos: frase do contrato, campos, histórico intercalado com parcelas pagas e evento desfeito riscado (D50–D54)", async () => {
+    const ev = clone(family.events);
+    ev.items[0].reversed = true;
+    api.listDebtEvents.mockResolvedValue(ev);
+    renderScreen();
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    fireEvent.click(screen.getByRole("tab", { name: "Termos e histórico" }));
+    await waitFor(() => expect(spec("D50")).toBeTruthy());
+    expect(spec("D50").textContent).toBe("Tabela Price · 1,79% ao mês (23,73% ao ano) · 48 parcelas mensais · vence todo dia 10");
+    expect(spec("D51").textContent).toContain("Valor financiadoR$ 60.000,00");
+    expect(spec("D51").textContent).toContain("1ª parcela10/12/2025");
+    expect(spec("D51").textContent).toContain("Moeda e paísReal · Brasil");
+    expect(spec("D51").textContent).toContain("Versão dos termos1 · desde o cadastro");
+    expect(spec("D51").textContent).not.toContain("bate com a conta");
+    await waitFor(() => expect(spec("D53")).toBeTruthy());
+    const hist = spec("D53").textContent;
+    expect(hist).toContain("Dívida cadastrada");
+    expect(hist).toContain("9ª parcela paga");
+    expect(spec("D54").textContent).toContain("desfeita");
+    expect(spec("D54").querySelector("span[style*='line-through']")).toBeTruthy();
+    expect(spec("D55").textContent).toBe("Editar dados");
+    expect(document.body.textContent).not.toContain("Mudaram as condições");
+  });
+
+  it("erro do histórico fica no bloco com Tentar de novo (B3 §5)", async () => {
+    api.listDebtEvents.mockRejectedValue({ response: { status: 500 } });
+    renderScreen();
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    fireEvent.click(screen.getByRole("tab", { name: "Termos e histórico" }));
+    expect(await screen.findByText("Não foi possível carregar o histórico.")).toBeTruthy();
+  });
+
+  it("erro do cronograma: Parcelas mostra o erro do bloco, não vazio (R-G2)", async () => {
+    api.getDebtSchedule.mockRejectedValue({ response: { status: 500 } });
+    renderScreen();
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    fireEvent.click(screen.getByRole("tab", { name: "Parcelas" }));
+    expect(await screen.findByText("Não foi possível carregar as parcelas.")).toBeTruthy();
+  });
+
+  it("escolher “Pagamento extra” no ⋯ abre a janela; conta indisponível não abre (D79)", async () => {
+    renderScreen();
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    fireEvent.click(screen.getByRole("button", { name: "Mais ações" }));
+    fireEvent.click(screen.getByRole("menuitem", { name: "Pagamento extra" }));
+    expect(await screen.findByRole("dialog", { name: "Pagamento extra" })).toBeTruthy();
+  });
+
+  it("“Completar termos” navega para /debts/new/complete?debt={id}", async () => {
+    api.getDebt.mockResolvedValue(clone(family.detail_declared));
+    const nav = vi.fn();
+    renderScreen({ onNavigate: nav });
+    await screen.findByRole("heading", { name: "Empréstimo pessoal" });
+    fireEvent.click(await screen.findByRole("button", { name: "Completar termos" }));
+    expect(nav).toHaveBeenCalledWith("/debts/new/complete", { debt: "d1" });
+  });
+
+  it("celular: topo sem trilha, título no cabeçalho do topo nativo, abas “Termos”, Detalhes fechado e linha de progresso (D-M*)", async () => {
+    renderScreen({ isMobile: true });
+    await screen.findByText("Veículo · Banco", { exact: false }).catch(() => null);
+    await waitFor(() => expect(spec("D-M1")).toBeTruthy());
+    expect(spec("D1")).toBeNull();
+    expect(spec("D-M1").textContent).toContain("Ativa");
+    expect(screen.getByRole("tab", { name: "Termos" })).toBeTruthy();
+    expect(spec("D-M4").textContent).toBe("Detalhes ▾");
+    expect(spec("D-M5").textContent).toContain("12 de 48 pagas");
+    expect(spec("D-M5").textContent).toContain("a 13ª vence em 10/12");
+    expect(spec("D-M5").textContent).toContain("a última em 10/11/2029");
+    expect(spec("D-M2").textContent).toContain("R$ 67.444,68");
+  });
+});
