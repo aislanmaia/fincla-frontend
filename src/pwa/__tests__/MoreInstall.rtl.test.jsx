@@ -110,4 +110,19 @@ describe("Mais: Instalar o Fincla", () => {
     act(() => { window.dispatchEvent(new Event("appinstalled")); });
     expect(screen.queryByText("Instalar o Fincla")).toBeNull();
   });
+
+  it("keeps the UI stable while the native dialog is open: the row only goes away after userChoice", async () => {
+    env({ ua: ANDROID });
+    let choose;
+    const event = new Event("beforeinstallprompt", { cancelable: true });
+    event.prompt = vi.fn().mockResolvedValue(undefined);
+    event.userChoice = new Promise((r) => { choose = r; });
+    act(() => { window.dispatchEvent(event); });
+    openMore();
+    fireEvent.click(screen.getByText("Instalar o Fincla"));
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Instalar" })); });
+    expect(event.prompt).toHaveBeenCalledTimes(1);
+    expect(screen.getByRole("dialog", { name: "Instalar o Fincla" })).toBeInTheDocument();
+    await act(async () => { choose({ outcome: "accepted" }); });
+  });
 });

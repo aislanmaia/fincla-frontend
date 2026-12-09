@@ -55,7 +55,7 @@ export function InstallSheet({ support, onClose }) {
         <div style={{ display: "flex", flexDirection: "column", gap: SPACE[16], marginTop: SPACE[8] }}>
           <p style={{ ...TEXT, margin: 0 }}>Abre direto da tela inicial, em tela cheia, sem a barra do navegador.</p>
           <button type="button" onClick={async () => { await promptInstall(); onClose(); }}
-            style={{ ...G, ...TYPE.buttonMobile, minHeight: 48, border: "none", borderRadius: RADIUS.chip, background: T.ink, color: "#fff", cursor: "pointer" }}>
+            style={{ ...G, ...TYPE.buttonMobile, minHeight: 48, border: "none", borderRadius: RADIUS.chip, background: T.ink, color: T.surface, cursor: "pointer" }}>
             Instalar
           </button>
         </div>

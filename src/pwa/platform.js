@@ -4,10 +4,16 @@
  */
 
 const IOS_DEVICE = /iPhone|iPad|iPod/;
-/** Webviews de apps (não instalam nada). */
-const IOS_IN_APP = /FBAN|FBAV|Instagram|Line\//;
+/**
+ * Limites conhecidos (heurística por userAgent, sem como ser exata):
+ * - SFSafariViewController aberto por WhatsApp/Telegram etc. se parece com o Safari, mas não tem
+ *   "Adicionar à Tela de Início" — o convite aparece e o passo falha.
+ * - iOS < 16.4: só o Safari instala; Chrome/Firefox/Edge do iOS antigo não têm o item no menu.
+ */
+/** Webviews de apps e o app do Google (GSA): não instalam nada. */
+const IOS_IN_APP = /FBAN|FBAV|Instagram|Line\/|GSA\//;
 /** Navegadores de iOS que NÃO são o Safari (têm o próprio menu de compartilhar). */
-const IOS_OTHER_BROWSER = /CriOS|FxiOS|EdgiOS|OPiOS|GSA\//;
+const IOS_OTHER_BROWSER = /CriOS|FxiOS|EdgiOS|OPiOS/;
 
 /** iPadOS 13+ se apresenta como Mac; a diferença para um Mac de verdade é a tela de toque. */
 export function isIos({ userAgent = "", maxTouchPoints = 0 } = {}) {

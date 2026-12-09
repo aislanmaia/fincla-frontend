@@ -24,7 +24,7 @@ export default defineConfig({
       injectManifest: {
         // Só o essencial offline entra no precache (poucos KB). Os assets com hash vão por cache em runtime
         // (CacheFirst, ver src/pwa/sw.js) — nada de baixar vários MiB na primeira visita em dados móveis.
-        globPatterns: ["icon-192.png", "icon-512.png", "icon-maskable-512.png", "offline.html"],
+        globPatterns: ["offline.html"],
         globIgnores: ["**/index.html"],
       },
       manifest: {

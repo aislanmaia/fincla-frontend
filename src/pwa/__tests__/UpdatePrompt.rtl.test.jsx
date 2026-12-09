@@ -3,19 +3,16 @@ import { act, cleanup, fireEvent, render, screen } from "@testing-library/react"
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { UpdatePrompt } from "../UpdatePrompt.jsx";
+import { createUpdateStore } from "../updateStore.js";
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
 afterEach(cleanup);
 
 function fakeStore(initial = false) {
-  let waiting = initial;
-  const listeners = new Set();
-  return {
-    subscribe: (l) => { listeners.add(l); return () => listeners.delete(l); },
-    getSnapshot: () => waiting,
-    apply: vi.fn(),
-    setWaiting(v) { waiting = v; listeners.forEach((l) => l()); },
-  };
+  const store = createUpdateStore();
+  store.apply = vi.fn();
+  if (initial) store.setWaiting(() => {});
+  return store;
 }
 
 describe("<UpdatePrompt>", () => {
@@ -34,7 +31,7 @@ describe("<UpdatePrompt>", () => {
   it("appears when the store flips to waiting", () => {
     const store = fakeStore(false);
     render(<UpdatePrompt store={store} />);
-    act(() => store.setWaiting(true));
+    act(() => store.setWaiting(() => {}));
     expect(screen.getByRole("status")).toBeInTheDocument();
   });
 
@@ -51,5 +48,21 @@ describe("<UpdatePrompt>", () => {
     fireEvent.click(screen.getByRole("button", { name: "Agora não" }));
     expect(screen.queryByRole("status")).toBeNull();
     expect(store.apply).not.toHaveBeenCalled();
+  });
+
+  it("a NEWER version after Agora não shows the bar again", () => {
+    const store = fakeStore(true);
+    render(<UpdatePrompt store={store} />);
+    fireEvent.click(screen.getByRole("button", { name: "Agora não" }));
+    expect(screen.queryByRole("status")).toBeNull();
+    act(() => store.setWaiting(() => {}));
+    expect(screen.getByRole("status")).toBeInTheDocument();
+  });
+
+  it("sits above the bottom bar (40) and below sheets (60)", () => {
+    render(<UpdatePrompt store={fakeStore(true)} />);
+    const z = Number(screen.getByRole("status").style.zIndex);
+    expect(z).toBeGreaterThan(40);
+    expect(z).toBeLessThan(60);
   });
 });

@@ -2,11 +2,13 @@ import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import "./ui/app-shell.css";
 import { startInstallPromptCapture } from "./pwa/installPrompt.js";
+import { stripInstallability } from "./pwa/stripInstallability.js";
 
 const isAdminHost = window.location.hostname === "admin.fincla.com" || import.meta.env.VITE_ADMIN_MODE === "true";
 const root = createRoot(document.getElementById("root"));
 
 if (isAdminHost) {
+  stripInstallability();
   import("./admin/AdminApp.jsx").then(({ AdminApp }) => {
     root.render(<StrictMode><AdminApp /></StrictMode>);
   });

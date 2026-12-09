@@ -1,8 +1,9 @@
 /sw.js
   Cache-Control: no-cache
-/registerSW.js
-  Cache-Control: no-cache
 /manifest.webmanifest
+  Cache-Control: no-cache
+# Cloudflare Pages serve /offline.html redirecionando (308) para /offline
+/offline
   Cache-Control: no-cache
 /offline.html
   Cache-Control: no-cache

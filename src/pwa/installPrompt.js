@@ -33,19 +33,22 @@ export function subscribeInstallPrompt(listener) {
   return () => listeners.delete(listener);
 }
 
-/** Abre o diálogo nativo. O evento só serve uma vez, então é descartado depois. */
+/**
+ * Abre o diálogo nativo. O evento só serve uma vez, então é descartado — mas só DEPOIS da escolha:
+ * notificar antes faria a linha "Instalar" sumir e a folha reanimar atrás do diálogo do navegador.
+ */
 export async function promptInstall() {
   const event = deferred;
   if (!event) return { outcome: "unavailable" };
-  deferred = null;
-  emit();
+  let outcome = "dismissed";
   try {
     await event.prompt();
-    const choice = await event.userChoice;
-    return { outcome: choice?.outcome ?? "dismissed" };
+    outcome = (await event.userChoice)?.outcome ?? "dismissed";
   } catch {
-    return { outcome: "dismissed" };
+    outcome = "dismissed";
   }
+  if (deferred === event) { deferred = null; emit(); }
+  return { outcome };
 }
 
 /** Só para testes. */

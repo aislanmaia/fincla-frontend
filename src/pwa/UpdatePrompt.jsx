@@ -5,6 +5,8 @@ import { RADIUS, SPACE, T } from "../ui/tokens";
 import { G, TYPE } from "../ui/typography";
 import { updateStore } from "./updateStore.js";
 
+/** Acima da barra de baixo (40), abaixo de qualquer folha/gaveta/modal (60+). */
+const Z_UPDATE_BAR = 50;
 const WIDE_QUERY = "(min-width: 768px)";
 const ENTER_CSS = `
 @keyframes fincla-pwa-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
@@ -32,12 +34,11 @@ const BTN = { ...G, ...TYPE.buttonMobile, minHeight: 44, minWidth: 44, padding: 
  * alimentado pelo registro do service worker.
  */
 export function UpdatePrompt({ store = updateStore }) {
-  const waiting = useSyncExternalStore(store.subscribe, store.getSnapshot, () => false);
-  const [dismissed, setDismissed] = useState(false);
+  // Versão do worker em espera (0/false = nenhum). "Agora não" vale só para a versão dispensada.
+  const waiting = useSyncExternalStore(store.subscribe, store.getSnapshot, () => 0);
+  const [dismissedFor, setDismissedFor] = useState(null);
   const wide = useIsWide();
-  // Uma versão nova chegando depois de dispensar volta a avisar.
-  useEffect(() => { if (!waiting) setDismissed(false); }, [waiting]);
-  if (!waiting || dismissed) return null;
+  if (!waiting || dismissedFor === waiting) return null;
 
   const position = wide
     ? { right: SPACE[16], bottom: SPACE[16], maxWidth: 380 }
@@ -47,14 +48,14 @@ export function UpdatePrompt({ store = updateStore }) {
     <>
       <style>{ENTER_CSS}</style>
       <div role="status" aria-live="polite" className="fincla-pwa-update" data-testid="update-prompt"
-        style={{ position: "fixed", zIndex: 60, boxSizing: "border-box", display: "flex", alignItems: "center", flexWrap: "wrap", gap: SPACE[8], padding: SPACE[12], background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.chip, boxShadow: "0 8px 24px rgba(0,0,0,0.14)", ...position }}>
+        style={{ position: "fixed", zIndex: Z_UPDATE_BAR, boxSizing: "border-box", display: "flex", alignItems: "center", flexWrap: "wrap", gap: SPACE[8], padding: SPACE[12], background: T.surface, border: `1px solid ${T.border}`, borderRadius: RADIUS.chip, boxShadow: "0 8px 24px rgba(0,0,0,0.14)", ...position }}>
         <span style={{ ...G, fontSize: 14, fontWeight: 600, color: T.ink, flex: "1 1 160px" }}>Nova versão do Fincla disponível</span>
-        <button type="button" aria-label="Agora não" onClick={() => setDismissed(true)}
+        <button type="button" aria-label="Agora não" onClick={() => setDismissedFor(waiting)}
           style={{ ...BTN, border: "none", background: "transparent", color: T.inkMid }}>
           Agora não
         </button>
         <button type="button" onClick={() => store.apply()}
-          style={{ ...BTN, border: "none", background: T.ink, color: "#fff" }}>
+          style={{ ...BTN, border: "none", background: T.ink, color: T.surface }}>
           Atualizar
         </button>
       </div>

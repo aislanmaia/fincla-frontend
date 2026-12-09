@@ -1,5 +1,6 @@
 /// <reference lib="webworker" />
 import { clientsClaim } from "workbox-core";
+import { isCacheableAssetResponse } from "./assetResponse.js";
 import { cleanupOutdatedCaches, matchPrecache, precacheAndRoute } from "workbox-precaching";
 import { ExpirationPlugin } from "workbox-expiration";
 import { registerRoute } from "workbox-routing";
@@ -23,7 +24,10 @@ registerRoute(
   ({ url, request }) => request.mode !== "navigate" && url.origin === self.location.origin && /^\/assets\/.+\.(?:js|css|woff2?)$/.test(url.pathname),
   new CacheFirst({
     cacheName: "fincla-assets-v1",
-    plugins: [new ExpirationPlugin({ maxEntries: 80, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true })],
+    plugins: [
+      { cacheWillUpdate: async ({ request, response }) => (isCacheableAssetResponse(response, new URL(request.url).pathname) ? response : null) },
+      new ExpirationPlugin({ maxEntries: 80, maxAgeSeconds: 30 * 24 * 60 * 60, purgeOnQuotaError: true }),
+    ],
   }),
 );
 
