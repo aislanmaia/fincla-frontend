@@ -1,15 +1,30 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { WebAuthnAbortService, browserSupportsWebAuthnAutofill } from "@simplewebauthn/browser";
 import {
   AlertTriangle,
   ChevronLeft,
   Eye,
   EyeOff,
+  Fingerprint,
   Loader2,
   Lock,
   Mail,
+  ScanFace,
 } from "lucide-react";
+import { handleApiError } from "../../../api/client";
 import { T } from "../../tokens";
 import { G } from "../../typography";
+import { isOnboardingRequired } from "./sessionState.js";
+import { PASSKEY_OFFER_EVENT } from "../passkeys/passkeyEvents.js";
+import { describeLoginError, dropLoginOptions, isApiError, isTooManyAttempts, loginWithPasskey, prefetchLoginOptions, retryAfterSeconds } from "../passkeys/passkeyActions.js";
+import { getPasskeyKind, hasWebAuthn, isPasskeyCancel, passkeyLoginLabel, readPasskeyEnvironment } from "../passkeys/passkeyPlatform.js";
+
+const AUTOFILL_RENEW_MS = 4 * 60 * 1000;
+/** Espera antes de rearmar o preenchimento após falhas seguidas: cresce até o teto, para não martelar o servidor. */
+const AUTOFILL_BACKOFF_MS = [10 * 1000, 30 * 1000, 60 * 1000];
+/** Sem `retry_after` no 429 do botão, assume esta pausa antes de voltar ao autofill. */
+const DEFAULT_COOLDOWN_MS = 60 * 1000;
+const PASSKEY_FAILED = "Não foi possível entrar com a biometria. Tente de novo ou use sua senha.";
 
 /* ─── LOGIN PAGE ────────────────────────────────────────────── */
 /* ─── LOGIN PAGE ────────────────────────────────────────────── */
@@ -26,6 +41,125 @@ export const LoginPage = ({
   const [loading,  setLoading]  = useState(false);
   const [error,    setError]    = useState(initialError);
   const [showSlowConnectHint, setShowSlowConnectHint] = useState(false);
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
+  // Falha da biometria: só a mensagem. `error` (senha/e-mail) é quem pinta os campos de vermelho.
+  const [passkeyError, setPasskeyError] = useState("");
+  const alive = useRef(true);
+  const passkeyEnv = readPasskeyEnvironment();
+  const passkeyAvailable = hasWebAuthn();
+
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
+
+  // Preenchimento automático: o navegador oferece a passkey no campo de e-mail e a promessa só resolve quando o
+  // usuário escolhe uma. O desafio vale 5 min no backend, então a espera é renovada a cada ~4 min e rearmada após falha.
+  // `autofillGen` dá a vez: o clique no botão (ou sair da tela) invalida qualquer autofill pendente, inclusive o que
+  // ainda espera as opções do backend — ele não abre a cerimônia depois.
+  const autofillGen = useRef(0);
+  const autofillTimer = useRef(null);
+  const buttonCeremony = useRef(false);
+  const autofillFailures = useRef(0);
+  const autofillBlockedUntil = useRef(0);
+  const autofillArmedAt = useRef(0);
+  const armAutofill = useCallback(() => {
+    window.clearTimeout(autofillTimer.current);
+    if (!alive.current || buttonCeremony.current) return;
+    // Depois de um 429 (do botão ou do próprio autofill) o servidor pediu calma: só rearma passado o prazo.
+    const cooldown = autofillBlockedUntil.current - Date.now();
+    if (cooldown > 0) {
+      autofillTimer.current = window.setTimeout(() => armAutofill(), cooldown);
+      return;
+    }
+    const gen = ++autofillGen.current;
+    const isCurrent = () => alive.current && autofillGen.current === gen;
+    const later = (ms, onFire) => { autofillTimer.current = window.setTimeout(() => { if (isCurrent()) { onFire?.(); armAutofill(); } }, ms); };
+    void (async () => {
+      try {
+        if (!(await browserSupportsWebAuthnAutofill()) || !isCurrent()) {
+          // Sem autofill: ainda assim busca as opções em segundo plano, para o botão não esperar a rede no toque.
+          if (isCurrent()) void prefetchLoginOptions().catch(() => {});
+          return;
+        }
+        // Esperou o ciclo inteiro sem falhar: o backoff recomeça do menor valor.
+        autofillArmedAt.current = Date.now();
+        later(AUTOFILL_RENEW_MS, () => { autofillFailures.current = 0; });
+        await loginWithPasskey({ useBrowserAutofill: true, isCurrent });
+      } catch (nextError) {
+        if (!isCurrent()) return;
+        autofillArmedAt.current = 0;
+        // Segundo plano é silencioso: falha de opções/rede só rearma (com espera crescente, respeitando o 429).
+        // Só o erro do `verify`, depois que o usuário escolheu uma credencial, aparece — e nunca sobre outro erro.
+        if (nextError?.stage === "verify" && !isPasskeyCancel(nextError) && isApiError(nextError)) {
+          const text = describeLoginError(nextError);
+          setPasskeyError(text);
+        }
+        window.clearTimeout(autofillTimer.current);
+        const step = AUTOFILL_BACKOFF_MS[Math.min(autofillFailures.current, AUTOFILL_BACKOFF_MS.length - 1)];
+        autofillFailures.current += 1;
+        const asked = isTooManyAttempts(nextError) ? (retryAfterSeconds(nextError) ?? 0) * 1000 : 0;
+        later(Math.max(step, asked));
+      }
+    })();
+  }, []);
+
+  const stopAutofill = useCallback(() => {
+    autofillGen.current += 1;
+    window.clearTimeout(autofillTimer.current);
+    WebAuthnAbortService.cancelCeremony();
+  }, []);
+
+  useEffect(() => {
+    if (view !== "login" || !passkeyAvailable) return undefined;
+    armAutofill();
+    return () => { stopAutofill(); dropLoginOptions(); };
+  }, [view, passkeyAvailable, armAutofill, stopAutofill]);
+
+  // Timers dormem com a aba/app em segundo plano: ao voltar (ou ao focar o e-mail) com o desafio armado há mais de
+  // ~4 min, renova na hora em vez de esperar um desafio vencido falhar.
+  useEffect(() => {
+    if (view !== "login" || !passkeyAvailable) return undefined;
+    const renewIfStale = () => {
+      const armedAt = autofillArmedAt.current;
+      if (armedAt && Date.now() - armedAt >= AUTOFILL_RENEW_MS && !buttonCeremony.current) armAutofill();
+    };
+    const onVisible = () => { if (document.visibilityState === "visible") renewIfStale(); };
+    const onFocus = (event) => { if (String(event.target?.autocomplete ?? "").includes("webauthn")) renewIfStale(); };
+    document.addEventListener("visibilitychange", onVisible);
+    document.addEventListener("focusin", onFocus);
+    return () => {
+      document.removeEventListener("visibilitychange", onVisible);
+      document.removeEventListener("focusin", onFocus);
+    };
+  }, [view, passkeyAvailable, armAutofill]);
+
+  const handlePasskeyLogin = async () => {
+    if (loading || passkeyBusy) return;
+    setError("");
+    setPasskeyError("");
+    setPasskeyBusy(true);
+    // O clique tem prioridade: o autofill pendente perde a vez e só volta quando esta cerimônia terminar.
+    buttonCeremony.current = true;
+    stopAutofill();
+    let succeeded = false;
+    try {
+      await loginWithPasskey();
+      succeeded = true;
+    } catch (nextError) {
+      // Usuário fechou o diálogo do sistema: volta ao normal, sem alarde.
+      const text = describeLoginError(nextError, PASSKEY_FAILED);
+      if (text) setPasskeyError(text);
+      if (isTooManyAttempts(nextError)) autofillBlockedUntil.current = Date.now() + (retryAfterSeconds(nextError) ?? DEFAULT_COOLDOWN_MS / 1000) * 1000;
+    } finally {
+      buttonCeremony.current = false;
+      if (alive.current) {
+        setPasskeyBusy(false);
+        // Entrou: a tela vai sair; não abre outra cerimônia/busca de opções por cima.
+        if (!succeeded) armAutofill();
+      }
+    }
+  };
 
   useEffect(() => {
     if (!loading || view !== "login") {
@@ -37,12 +171,18 @@ export const LoginPage = ({
   }, [loading, view]);
 
   const handleLogin = async () => {
+    if (passkeyBusy) return;
     if (!email || !password) { setError("Preencha e-mail e senha."); return; }
     setError("");
+    setPasskeyError("");
     setLoading(true);
 
     try {
-      await onLogin(email, password);
+      const session = await onLogin(email, password);
+      // Só ESTA tela (login por senha) convida a ativar a biometria; o convite confere sozinho se a sessão está pronta.
+      window.dispatchEvent(new CustomEvent(PASSKEY_OFFER_EVENT, {
+        detail: { userId: session?.user?.id ?? null, onboardingRequired: session ? isOnboardingRequired(session) : true },
+      }));
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Nao foi possivel entrar.");
     } finally {
@@ -72,7 +212,7 @@ export const LoginPage = ({
     return u.slice(0,2) + "•".repeat(Math.max(1, u.length-2)) + "@" + d;
   };
 
-  const Input = ({ type="text", value, onChange, placeholder, icon, right, disabled=false }) => (
+  const Input = ({ type="text", value, onChange, placeholder, icon, right, disabled=false, autoComplete }) => (
     <div style={{ position:"relative" }}>
       {icon && (
         <div style={{ position:"absolute", left:14, top:"50%", transform:"translateY(-50%)", pointerEvents:"none", opacity: disabled ? 0.45 : 1 }}>
@@ -81,8 +221,9 @@ export const LoginPage = ({
       )}
       <input
         type={type} value={value}
+        autoComplete={autoComplete}
         disabled={disabled}
-        onChange={e => { onChange(e.target.value); setError(""); }}
+        onChange={e => { onChange(e.target.value); setError(""); setPasskeyError(""); }}
         placeholder={placeholder}
         onKeyDown={e => {
           if (e.key !== "Enter") return;
@@ -265,6 +406,7 @@ export const LoginPage = ({
                 placeholder: "seu@email.com",
                 icon: <Mail size={15} color={T.inkMid} />,
                 disabled: loading,
+                autoComplete: passkeyAvailable ? "username webauthn" : "username",
               })}
             </div>
 
@@ -291,16 +433,16 @@ export const LoginPage = ({
               })}
             </div>
 
-            {error && (
+            {(error || passkeyError) && (
               <div style={{ ...G, fontSize:12, color:T.red, display:"flex", alignItems:"center", gap:6 }}>
-                <AlertTriangle size={13}/> {error}
+                <AlertTriangle size={13}/> {error || passkeyError}
               </div>
             )}
 
             <div style={{ marginTop:4 }}>
               {BtnPrimary({
                 onClick: () => { void handleLogin(); },
-                disabled: loading,
+                disabled: loading || passkeyBusy,
                 children: loading ? (
                   <>
                     <Loader2 size={16} style={{ animation: "spin 0.65s linear infinite" }} aria-hidden />
@@ -311,6 +453,16 @@ export const LoginPage = ({
                 ),
               })}
             </div>
+
+            {passkeyAvailable && (
+              <button type="button" onClick={() => { void handlePasskeyLogin(); }} disabled={loading || passkeyBusy}
+                style={{ ...G, width:"100%", minHeight:48, padding:"14px", background:T.surface, color:T.ink, border:`1.5px solid ${T.border}`, borderRadius:11, fontSize:14, fontWeight:700, cursor: loading || passkeyBusy ? "not-allowed" : "pointer", opacity: loading ? 0.5 : 1, display:"flex", alignItems:"center", justifyContent:"center", gap:10 }}>
+                {passkeyBusy ? (
+                  <Loader2 size={16} style={{ animation: "spin 0.65s linear infinite" }} aria-hidden />
+                ) : getPasskeyKind(passkeyEnv) === "face-id" ? <ScanFace size={18} aria-hidden /> : <Fingerprint size={18} aria-hidden />}
+                {passkeyLoginLabel(passkeyEnv)}
+              </button>
+            )}
 
             {loading && (
               <div

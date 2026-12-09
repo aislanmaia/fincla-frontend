@@ -20,6 +20,9 @@ if (isAdminHost) {
     root.render(<StrictMode><RouterProvider router={finclaRouter} /></StrictMode>);
   });
 
+  // Convite "Entrar com Face ID" depois do login por senha (root próprio; fora do admin).
+  import("./ui/features/passkeys/mountPasskeyOffer.jsx").then(({ mountPasskeyOffer }) => mountPasskeyOffer()).catch(() => {});
+
   // PWA (só app do usuário, nunca o admin). O convite de instalação é capturado já, antes de qualquer tela.
   startInstallPromptCapture();
   // Service worker + aviso de versão nova: só em build de produção (no `vite dev` não registra).

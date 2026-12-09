@@ -37,6 +37,8 @@ import { accessCheckoutPath, canSubscribeDuringCourtesy } from "../features/subs
 import { ConsultantSubscriptionPanel } from "../features/consultant/ConsultantSubscriptionPanel.jsx";
 import { SectionCard, SectionHeader } from "../features/settings/SectionCard.jsx";
 import { PushNotificationsSettings } from "../features/settings/PushNotificationsSettings.jsx";
+import { PasskeySettings } from "../features/passkeys/PasskeySettings.jsx";
+import { PASSKEYS_CHANGED_EVENT } from "../features/passkeys/passkeyEvents.js";
 import { ProfileTabs, profilePanelDomId, profileTabDomId } from "../features/settings/ProfileTabs.jsx";
 import { PageTitle } from "../components/primitives";
 import { CardEmptyWithCta } from "../features/shellExtras.jsx";
@@ -293,6 +295,8 @@ export function ConfiguracoesPage({
     setSenhaErr("");
     try {
       await apiChangePassword(senhaAtual, senhaNova);
+      // O servidor remove as biometrias ao trocar a senha: a lista do bloco "Entrar sem senha" precisa reler.
+      window.dispatchEvent(new CustomEvent(PASSKEYS_CHANGED_EVENT));
       setSenhaOk(true);
       setSenhaOpen(false);
       setSenhaAtual(""); setSenhaNova(""); setSenhaConf("");
@@ -355,6 +359,7 @@ export function ConfiguracoesPage({
           </div>
         </SectionCard>
 
+        <PasskeySettings />
         <PushNotificationsSettings />
       </div>
     );
@@ -381,6 +386,7 @@ export function ConfiguracoesPage({
                     style={{ ...G, width:"100%", padding:"10px 13px", border:`1.5px solid ${T.border}`, borderRadius:9, fontSize:13, color:T.ink, background:T.bg, outline:"none" }}/>
                 </div>
               ))}
+              <div style={{ ...G, fontSize:12, color:T.inkMid }}>Ao trocar a senha, as biometrias cadastradas são removidas e precisam ser ativadas de novo.</div>
               {senhaErr && (
                 <div style={{ ...G, fontSize:12, color:T.red, marginTop:4 }}>{senhaErr}</div>
               )}
