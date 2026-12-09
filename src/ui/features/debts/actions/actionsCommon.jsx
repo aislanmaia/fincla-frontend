@@ -89,11 +89,12 @@ export function ErrorLine({ error, onAction }) {
 }
 
 /** Rodapé: “Cancelar” (computador) + ação principal. No celular só a ação, larga. */
-export function DialogFooter({ isMobile, busy, onCancel, confirmLabel, busyLabel = "Salvando…", disabled, onConfirm, tone = "dark", cancelLabel = "Cancelar", dataSpec }) {
+export function DialogFooter({ isMobile, busy, onCancel, confirmLabel, busyLabel = "Salvando…", disabled, onConfirm, tone = "dark", cancelLabel = "Cancelar", dataSpec, keepCancelOnMobile = false }) {
   return (
     <div data-spec={dataSpec} style={{ display: "flex", flexDirection: isMobile ? "column" : "row", justifyContent: "flex-end", gap: SPACE[8] }}>
       {isMobile ? null : <Btn variant="outGray" size="lg" disabled={busy} onClick={onCancel}>{cancelLabel}</Btn>}
       <Btn variant={tone === "red" ? "outRed" : "dark"} size={isMobile ? "xl" : "lg"} full={isMobile} disabled={disabled || busy} onClick={onConfirm}>{busy ? busyLabel : confirmLabel}</Btn>
+      {isMobile && keepCancelOnMobile ? <Btn variant="outGray" size="xl" full disabled={busy} onClick={onCancel}>{cancelLabel}</Btn> : null}
     </div>
   );
 }

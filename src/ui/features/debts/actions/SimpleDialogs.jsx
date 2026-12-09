@@ -22,7 +22,7 @@ function Confirm({ title, isMobile, busy, onClose, children, error, onErrorActio
     <ConfirmShell title={title} isMobile={isMobile} busy={busy} onClose={onClose}>
       {children}
       <ErrorLine error={error} onAction={onErrorAction} />
-      <DialogFooter isMobile={isMobile} busy={busy} onCancel={onClose} cancelLabel={cancelLabel} onConfirm={onConfirm} confirmLabel={confirmLabel} busyLabel={busyLabel} tone={danger ? "red" : "dark"} />
+      <DialogFooter keepCancelOnMobile isMobile={isMobile} busy={busy} onCancel={onClose} cancelLabel={cancelLabel} onConfirm={onConfirm} confirmLabel={confirmLabel} busyLabel={busyLabel} tone={danger ? "red" : "dark"} />
     </ConfirmShell>
   );
 }

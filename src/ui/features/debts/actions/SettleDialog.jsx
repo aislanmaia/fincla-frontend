@@ -93,7 +93,7 @@ export function SettleDialog({ debt, organizationId, isMobile, today, notices, o
           </>
         )}
         <ErrorLine error={writer.error} />
-        <DialogFooter isMobile={isMobile} busy={writer.pending} onCancel={() => setStep(1)} cancelLabel="Voltar" onConfirm={submit} disabled={!split} confirmLabel="Quitar dívida" />
+        <DialogFooter keepCancelOnMobile isMobile={isMobile} busy={writer.pending} onCancel={() => setStep(1)} cancelLabel="Voltar" onConfirm={submit} disabled={!split} confirmLabel="Quitar dívida" />
       </ActionShell>
     );
   }

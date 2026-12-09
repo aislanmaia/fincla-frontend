@@ -33,7 +33,7 @@ function host(action, over = {}) {
   const onReload = vi.fn();
   const onNavigate = vi.fn();
   const onOpenAction = vi.fn();
-  render(<DebtActionsHost action={action} debt={over.debt ?? debt()} schedule={schedule()} organizationId={ORG} isMobile={false} today={TODAY} onClose={onClose} onReload={onReload} onNavigate={onNavigate} onOpenAction={onOpenAction} />);
+  render(<DebtActionsHost action={action} debt={over.debt ?? debt()} schedule={schedule()} organizationId={ORG} isMobile={over.mobile ?? false} today={TODAY} onClose={onClose} onReload={onReload} onNavigate={onNavigate} onOpenAction={onOpenAction} />);
   return { onClose, onReload, onNavigate, onOpenAction };
 }
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -240,6 +240,49 @@ describe("Desfazer do extra que nasceu em Marcar paga (P18)", () => {
     expect(await screen.findByText("Este pagamento extra foi registrado junto com uma parcela. Para desfazer, desfaça o pagamento da parcela.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull();
     await waitFor(() => expect(h.onClose).toHaveBeenCalled());
+  });
+});
+
+describe("celular: folhas com os botões de saída (revisão)", () => {
+  const mobile = (action, over = {}) => host(action, { ...over, mobile: true });
+  it("Quitar etapa 2 tem “Voltar” e volta à etapa 1", async () => {
+    mobile({ kind: "settle" });
+    await screen.findByText("Nenhuma: a 13ª só vence em 10/12.");
+    await waitFor(() => expect(screen.getByRole("button", { name: "Continuar" }).disabled).toBe(false));
+    click("Continuar");
+    await screen.findByText(/Você pagou R\$ 50\.010,00/);
+    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+    expect(await screen.findByRole("button", { name: "Continuar" })).toBeTruthy();
+  });
+  it("Desfazer quitação tem “Manter” e fecha sem gravar", async () => {
+    const d = clone(actions.settle_response.debt);
+    const h = mobile({ kind: "undoSettlement" }, { debt: d });
+    fireEvent.click(await screen.findByRole("button", { name: "Manter" }));
+    expect(h.onClose).toHaveBeenCalled();
+    expect(api.undoDebtSettlement).not.toHaveBeenCalled();
+  });
+  it("Arquivar e Excluir têm “Cancelar”", async () => {
+    mobile({ kind: "archive" });
+    expect(await screen.findByRole("button", { name: "Cancelar" })).toBeTruthy();
+    cleanup();
+    mobile({ kind: "delete" });
+    expect(await screen.findByRole("button", { name: "Cancelar" })).toBeTruthy();
+  });
+  it("as folhas de Pagamento extra, Marcar paga, Informar saldo, Informar valor e Editar abrem com o botão principal", async () => {
+    mobile({ kind: "prepayment" });
+    expect(await screen.findByRole("button", { name: "Registrar pagamento extra" })).toBeTruthy();
+    cleanup();
+    mobile({ kind: "markPaid", installment: row13() });
+    expect(await screen.findByRole("button", { name: "Marcar como paga" })).toBeTruthy();
+    cleanup();
+    mobile({ kind: "observedBalance" });
+    expect(await screen.findByRole("button", { name: "Salvar saldo" })).toBeTruthy();
+    cleanup();
+    mobile({ kind: "payoffQuote" });
+    expect(await screen.findByRole("button", { name: "Salvar valor" })).toBeTruthy();
+    cleanup();
+    mobile({ kind: "edit" });
+    expect(await screen.findByRole("button", { name: "Salvar" })).toBeTruthy();
   });
 });
 
