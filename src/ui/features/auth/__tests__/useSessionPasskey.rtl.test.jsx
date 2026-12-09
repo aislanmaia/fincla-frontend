@@ -45,14 +45,14 @@ describe("useSession — passkeys", () => {
     window.removeEventListener(PASSKEY_OFFER_EVENT, offers);
   });
 
-  it("a password login announces the offer with the user id", async () => {
+  it("the generic signIn (checkout, consent) never announces the offer: only the login screen does", async () => {
     const offers = vi.fn();
     window.addEventListener(PASSKEY_OFFER_EVENT, offers);
     vi.mocked(login).mockImplementation(async () => { vi.mocked(isAuthenticated).mockReturnValue(true); });
     const { result } = await mount();
     await act(async () => { await result.current.signIn("a@b.c", "pw"); });
-    expect(offers).toHaveBeenCalledTimes(1);
-    expect(offers.mock.calls[0][0].detail).toEqual({ userId: "u1" });
+    expect(result.current.isAuthenticated).toBe(true);
+    expect(offers).not.toHaveBeenCalled();
     window.removeEventListener(PASSKEY_OFFER_EVENT, offers);
   });
 });

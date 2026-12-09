@@ -11,8 +11,10 @@ import { isPasskeyCancel, passkeyDeviceName, readPasskeyEnvironment } from "./pa
  * automático do campo de e-mail (a promessa só resolve quando ele escolhe, ou rejeita se for cancelada).
  * Em sucesso o token já está guardado e a sessão é avisada, como no login por senha.
  */
-export async function loginWithPasskey({ useBrowserAutofill = false } = {}) {
+export async function loginWithPasskey({ useBrowserAutofill = false, isCurrent = null } = {}) {
   const { challenge_id, options } = await getLoginOptions();
+  // Outra cerimônia (o botão) tomou a vez enquanto as opções vinham: não abre a do autofill por cima.
+  if (isCurrent && !isCurrent()) throw Object.assign(new Error("superseded"), { name: "AbortError" });
   const credential = await startAuthentication({ optionsJSON: options, useBrowserAutofill });
   const result = await verifyLogin({ challenge_id, credential });
   window.dispatchEvent(new CustomEvent(PASSKEY_LOGIN_EVENT));

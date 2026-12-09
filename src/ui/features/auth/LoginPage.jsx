@@ -14,9 +14,13 @@ import {
 import { handleApiError } from "../../../api/client";
 import { T } from "../../tokens";
 import { G } from "../../typography";
+import { isOnboardingRequired } from "./sessionState.js";
+import { PASSKEY_OFFER_EVENT } from "../passkeys/passkeyEvents.js";
 import { isApiError, loginWithPasskey } from "../passkeys/passkeyActions.js";
 import { getPasskeyKind, hasWebAuthn, isPasskeyCancel, passkeyLoginLabel, readPasskeyEnvironment } from "../passkeys/passkeyPlatform.js";
 
+const AUTOFILL_RENEW_MS = 4 * 60 * 1000;
+const AUTOFILL_RETRY_MS = 10 * 1000;
 const PASSKEY_FAILED = "Não foi possível entrar com a biometria. Tente de novo ou use sua senha.";
 
 /* ─── LOGIN PAGE ────────────────────────────────────────────── */
@@ -45,39 +49,63 @@ export const LoginPage = ({
   }, []);
 
   // Preenchimento automático: o navegador oferece a passkey no campo de e-mail e a promessa só resolve quando o
-  // usuário escolhe uma. Cancelada ao sair da tela, ao trocar de view ou ao clicar no botão (que abre a própria cerimônia).
+  // usuário escolhe uma. O desafio vale 5 min no backend, então a espera é renovada a cada ~4 min e rearmada após falha.
+  // `autofillGen` dá a vez: o clique no botão (ou sair da tela) invalida qualquer autofill pendente, inclusive o que
+  // ainda espera as opções do backend — ele não abre a cerimônia depois.
+  const autofillGen = useRef(0);
+  const autofillTimer = useRef(null);
+  const buttonCeremony = useRef(false);
   const armAutofill = useCallback(() => {
-    if (!alive.current) return;
+    window.clearTimeout(autofillTimer.current);
+    if (!alive.current || buttonCeremony.current) return;
+    const gen = ++autofillGen.current;
+    const isCurrent = () => alive.current && autofillGen.current === gen;
+    const later = (ms) => { autofillTimer.current = window.setTimeout(() => { if (isCurrent()) armAutofill(); }, ms); };
     void (async () => {
       try {
-        if (!(await browserSupportsWebAuthnAutofill())) return;
-        if (!alive.current) return;
-        await loginWithPasskey({ useBrowserAutofill: true });
+        if (!(await browserSupportsWebAuthnAutofill()) || !isCurrent()) return;
+        later(AUTOFILL_RENEW_MS);
+        await loginWithPasskey({ useBrowserAutofill: true, isCurrent });
       } catch (nextError) {
-        // Cancelar ou fechar a tela não é erro; só uma resposta do backend (ex.: 401) merece mensagem.
-        if (!isPasskeyCancel(nextError) && isApiError(nextError) && alive.current) setError(handleApiError(nextError));
+        if (!isCurrent()) return;
+        // Cancelar não é erro; só uma resposta do backend (ex.: 401) merece mensagem. Qualquer falha rearma.
+        if (!isPasskeyCancel(nextError) && isApiError(nextError)) setError(handleApiError(nextError));
+        window.clearTimeout(autofillTimer.current);
+        later(AUTOFILL_RETRY_MS);
       }
     })();
+  }, []);
+
+  const stopAutofill = useCallback(() => {
+    autofillGen.current += 1;
+    window.clearTimeout(autofillTimer.current);
+    WebAuthnAbortService.cancelCeremony();
   }, []);
 
   useEffect(() => {
     if (view !== "login" || !passkeyAvailable) return undefined;
     armAutofill();
-    return () => { WebAuthnAbortService.cancelCeremony(); };
-  }, [view, passkeyAvailable, armAutofill]);
+    return stopAutofill;
+  }, [view, passkeyAvailable, armAutofill, stopAutofill]);
 
   const handlePasskeyLogin = async () => {
     if (loading || passkeyBusy) return;
     setError("");
     setPasskeyBusy(true);
+    // O clique tem prioridade: o autofill pendente perde a vez e só volta quando esta cerimônia terminar.
+    buttonCeremony.current = true;
+    stopAutofill();
     try {
       await loginWithPasskey();
     } catch (nextError) {
       // Usuário fechou o diálogo do sistema: volta ao normal, sem alarde.
       if (!isPasskeyCancel(nextError)) setError(isApiError(nextError) ? handleApiError(nextError) : PASSKEY_FAILED);
-      if (alive.current) armAutofill();
     } finally {
-      if (alive.current) setPasskeyBusy(false);
+      buttonCeremony.current = false;
+      if (alive.current) {
+        setPasskeyBusy(false);
+        armAutofill();
+      }
     }
   };
 
@@ -96,7 +124,11 @@ export const LoginPage = ({
     setLoading(true);
 
     try {
-      await onLogin(email, password);
+      const session = await onLogin(email, password);
+      // Só ESTA tela (login por senha) convida a ativar a biometria; o convite confere sozinho se a sessão está pronta.
+      window.dispatchEvent(new CustomEvent(PASSKEY_OFFER_EVENT, {
+        detail: { userId: session?.user?.id ?? null, onboardingRequired: session ? isOnboardingRequired(session) : true },
+      }));
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Nao foi possivel entrar.");
     } finally {
