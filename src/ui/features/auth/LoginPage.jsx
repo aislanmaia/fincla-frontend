@@ -181,7 +181,7 @@ export const LoginPage = ({
       const session = await onLogin(email, password);
       // Só ESTA tela (login por senha) convida a ativar a biometria; o convite confere sozinho se a sessão está pronta.
       window.dispatchEvent(new CustomEvent(PASSKEY_OFFER_EVENT, {
-        detail: { userId: session?.user?.id ?? null, onboardingRequired: session ? isOnboardingRequired(session) : true },
+        detail: { userId: session?.user?.id ?? null, email: session?.user?.email ?? email, onboardingRequired: session ? isOnboardingRequired(session) : true },
       }));
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Nao foi possivel entrar.");
