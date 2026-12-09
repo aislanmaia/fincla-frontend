@@ -1,0 +1,500 @@
+{
+  "transaction_with_debt_link": {
+    "id": 10,
+    "organization_id": "7862170a-a08e-4455-adb4-a1742ab0af6a",
+    "type": "expense",
+    "description": "Financiamento do carro",
+    "tags": {
+      "categoria": [
+        {
+          "id": "c5f4529e-9315-484c-8aa6-7a933483a1fb",
+          "name": "Financing & Debt",
+          "label": "Financing & Debt",
+          "tag_type": {
+            "id": "10000000-0000-0000-0000-000000000001",
+            "name": "categoria",
+            "description": "Categoria principal obrigatória da transação",
+            "is_required": true,
+            "max_per_transaction": 1
+          },
+          "color": "#B45309",
+          "is_default": true,
+          "is_active": true,
+          "organization_id": "7862170a-a08e-4455-adb4-a1742ab0af6a",
+          "sort_order": 110,
+          "is_onboarding_highlight": false,
+          "icon_key": "hand-coins",
+          "parent_category_tag_id": null,
+          "system_key": "financing_debt",
+          "custom_name": null,
+          "custom_icon_key": null,
+          "allowed_transaction_types": [
+            "expense"
+          ],
+          "is_fallback": false
+        }
+      ],
+      "detalhe": [
+        {
+          "id": "262ceeda-af9a-4d10-a1a9-a599c32e965b",
+          "name": "Installments",
+          "label": "Installments",
+          "tag_type": {
+            "id": "10000000-0000-0000-0000-000000000002",
+            "name": "detalhe",
+            "description": "Detalhamento opcional da transação",
+            "is_required": false,
+            "max_per_transaction": null
+          },
+          "color": null,
+          "is_default": true,
+          "is_active": true,
+          "organization_id": "7862170a-a08e-4455-adb4-a1742ab0af6a",
+          "sort_order": 0,
+          "is_onboarding_highlight": false,
+          "icon_key": "calendar-clock",
+          "parent_category_tag_id": "c5f4529e-9315-484c-8aa6-7a933483a1fb",
+          "system_key": "financing_installments",
+          "custom_name": null,
+          "custom_icon_key": null,
+          "allowed_transaction_types": null,
+          "is_fallback": false
+        }
+      ]
+    },
+    "value": {
+      "amount": "1873.47",
+      "currency": "BRL"
+    },
+    "payment_method": "bank_transfer",
+    "date": "2026-12-10T12:00:00",
+    "recurring": false,
+    "created_at": "2026-12-09T14:39:58.245995",
+    "updated_at": "2026-12-09T14:39:58.245995",
+    "credit_card_id": null,
+    "series_id": null,
+    "account_id": "a40ff107-8f3c-45e1-933b-ab4f7bc541d6",
+    "status": "paid",
+    "paid_at": "2026-12-10T12:00:00Z",
+    "installment_info": null,
+    "category": "Financing & Debt",
+    "refund_of_transaction_id": null,
+    "refunds_summary": null,
+    "refunds": null,
+    "invoice": null,
+    "debt_link": {
+      "debt_id": "bdd69c62-d5fd-4c28-b556-14cf6739e724",
+      "debt_name": "Financiamento do carro",
+      "role": "installment",
+      "installment_number": 13,
+      "installments_total": 48,
+      "part": 1,
+      "origin": "marked_paid",
+      "debt_status": "active"
+    }
+  },
+  "transactions_summary_with_debt_movements": {
+    "total_transactions": 7,
+    "total_value": {
+      "amount": "4603.23",
+      "currency": "BRL"
+    },
+    "total_income": {
+      "amount": "0.00",
+      "currency": "BRL"
+    },
+    "total_expenses": {
+      "amount": "4603.23",
+      "currency": "BRL"
+    },
+    "total_refunds": {
+      "amount": "0.00",
+      "currency": "BRL"
+    },
+    "balance": {
+      "amount": "-4603.23",
+      "currency": "BRL"
+    },
+    "average_transaction": {
+      "amount": "575.40",
+      "currency": "BRL"
+    },
+    "period": {
+      "start_date": "2026-12-01",
+      "end_date": "2026-12-31"
+    },
+    "filters_applied": {
+      "organization_id": "ec8628b7-2e2f-402f-b29d-403134c89c53",
+      "type": null,
+      "category": null,
+      "payment_methods": null,
+      "date_start": "2026-12-01",
+      "date_end": "2026-12-31",
+      "recurring": null,
+      "tag_id": null,
+      "credit_card_id": null,
+      "invoice_id": null,
+      "account_id": null
+    },
+    "recurring_in_period": {
+      "total_expense": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "total_income": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "period": {
+        "start_date": "2026-12-01",
+        "end_date": "2026-12-31"
+      },
+      "series_count_expense": 0,
+      "series_count_income": 0
+    },
+    "income_count": 0,
+    "expense_count": 7,
+    "refund_count": 0,
+    "largest_income": null,
+    "largest_expense": {
+      "description": "Apartamento",
+      "value": {
+        "amount": "1992.00",
+        "currency": "BRL"
+      },
+      "date": "2026-12-20"
+    },
+    "unsettled_count": 0,
+    "unsettled_expenses": {
+      "amount": "0.00",
+      "currency": "BRL"
+    },
+    "unsettled_income": {
+      "amount": "0.00",
+      "currency": "BRL"
+    },
+    "unsettled_refunds": {
+      "amount": "0.00",
+      "currency": "BRL"
+    },
+    "settled_balance": {
+      "amount": "-4603.23",
+      "currency": "BRL"
+    },
+    "by_currency": [
+      {
+        "amount": "4603.23",
+        "currency": "BRL"
+      }
+    ],
+    "result_by_currency": [
+      {
+        "currency": "BRL",
+        "total_transactions": 7,
+        "total_income": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "total_expenses": {
+          "amount": "4603.23",
+          "currency": "BRL"
+        },
+        "total_refunds": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "balance": {
+          "amount": "-4603.23",
+          "currency": "BRL"
+        }
+      }
+    ],
+    "consolidation": {
+      "target_currency": "BRL",
+      "rates": [],
+      "unavailable": null
+    },
+    "breakdown": null,
+    "balance_statement": null,
+    "debt_movements": {
+      "paydown": {
+        "amount": "49403.17",
+        "currency": "BRL"
+      },
+      "received": null,
+      "paydown_by_currency": [
+        {
+          "amount": "49403.17",
+          "currency": "BRL"
+        }
+      ],
+      "received_by_currency": [],
+      "count": 1,
+      "list_sum": {
+        "amount": "-54006.40",
+        "currency": "BRL"
+      },
+      "list_sum_by_currency": [
+        {
+          "amount": "-54006.40",
+          "currency": "BRL"
+        }
+      ]
+    }
+  },
+  "transactions_summary_with_debt_received": {
+    "total_transactions": 1,
+    "total_value": {
+      "amount": "350.00",
+      "currency": "BRL"
+    },
+    "total_income": {
+      "amount": "0.00",
+      "currency": "BRL"
+    },
+    "total_expenses": {
+      "amount": "350.00",
+      "currency": "BRL"
+    },
+    "total_refunds": {
+      "amount": "0.00",
+      "currency": "BRL"
+    },
+    "balance": {
+      "amount": "-350.00",
+      "currency": "BRL"
+    },
+    "average_transaction": {
+      "amount": "350.00",
+      "currency": "BRL"
+    },
+    "period": {
+      "start_date": "2026-11-01",
+      "end_date": "2026-11-30"
+    },
+    "filters_applied": {
+      "organization_id": "2f6d986b-8bb9-4dd2-af5b-beeff382935f",
+      "type": null,
+      "category": null,
+      "payment_methods": null,
+      "date_start": "2026-11-01",
+      "date_end": "2026-11-30",
+      "recurring": null,
+      "tag_id": null,
+      "credit_card_id": null,
+      "invoice_id": null,
+      "account_id": null
+    },
+    "recurring_in_period": {
+      "total_expense": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "total_income": {
+        "amount": "0.00",
+        "currency": "BRL"
+      },
+      "period": {
+        "start_date": "2026-11-01",
+        "end_date": "2026-11-30"
+      },
+      "series_count_expense": 0,
+      "series_count_income": 0
+    },
+    "income_count": 0,
+    "expense_count": 1,
+    "refund_count": 0,
+    "largest_income": null,
+    "largest_expense": {
+      "description": "Mercado",
+      "value": {
+        "amount": "350.00",
+        "currency": "BRL"
+      },
+      "date": "2026-11-12"
+    },
+    "unsettled_count": 0,
+    "unsettled_expenses": {
+      "amount": "0.00",
+      "currency": "BRL"
+    },
+    "unsettled_income": {
+      "amount": "0.00",
+      "currency": "BRL"
+    },
+    "unsettled_refunds": {
+      "amount": "0.00",
+      "currency": "BRL"
+    },
+    "settled_balance": {
+      "amount": "-350.00",
+      "currency": "BRL"
+    },
+    "by_currency": [
+      {
+        "amount": "350.00",
+        "currency": "BRL"
+      }
+    ],
+    "result_by_currency": [
+      {
+        "currency": "BRL",
+        "total_transactions": 1,
+        "total_income": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "total_expenses": {
+          "amount": "350.00",
+          "currency": "BRL"
+        },
+        "total_refunds": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "balance": {
+          "amount": "-350.00",
+          "currency": "BRL"
+        }
+      }
+    ],
+    "consolidation": {
+      "target_currency": "BRL",
+      "rates": [],
+      "unavailable": null
+    },
+    "breakdown": null,
+    "balance_statement": null,
+    "debt_movements": {
+      "paydown": null,
+      "received": {
+        "amount": "20000.00",
+        "currency": "BRL"
+      },
+      "paydown_by_currency": [],
+      "received_by_currency": [
+        {
+          "amount": "20000.00",
+          "currency": "BRL"
+        }
+      ],
+      "count": 1,
+      "list_sum": {
+        "amount": "19650.00",
+        "currency": "BRL"
+      },
+      "list_sum_by_currency": [
+        {
+          "amount": "19650.00",
+          "currency": "BRL"
+        }
+      ]
+    }
+  },
+  "transactions_filtered_with_cost_row": {
+    "data": [
+      {
+        "id": 8,
+        "organization_id": "ec8628b7-2e2f-402f-b29d-403134c89c53",
+        "type": "expense",
+        "description": "Juros · Quitação · Financiamento do carro",
+        "tags": {
+          "categoria": [
+            {
+              "id": "bc199ab5-055a-483b-b022-568326eeb63e",
+              "name": "Financing & Debt",
+              "label": "Financiamentos e dívidas",
+              "tag_type": {
+                "id": "10000000-0000-0000-0000-000000000001",
+                "name": "categoria",
+                "description": "Categoria principal obrigatória da transação",
+                "is_required": true,
+                "max_per_transaction": 1
+              },
+              "color": "#B45309",
+              "is_default": true,
+              "is_active": true,
+              "organization_id": "ec8628b7-2e2f-402f-b29d-403134c89c53",
+              "sort_order": 110,
+              "is_onboarding_highlight": false,
+              "icon_key": "hand-coins",
+              "parent_category_tag_id": null,
+              "system_key": "financing_debt",
+              "custom_name": null,
+              "custom_icon_key": null,
+              "allowed_transaction_types": [
+                "expense"
+              ],
+              "is_fallback": false
+            }
+          ],
+          "detalhe": [
+            {
+              "id": "0f93f3b0-7682-413d-81e1-2685cdf71d18",
+              "name": "Interest",
+              "label": "Juros",
+              "tag_type": {
+                "id": "10000000-0000-0000-0000-000000000002",
+                "name": "detalhe",
+                "description": "Detalhamento opcional da transação",
+                "is_required": false,
+                "max_per_transaction": null
+              },
+              "color": null,
+              "is_default": true,
+              "is_active": true,
+              "organization_id": "ec8628b7-2e2f-402f-b29d-403134c89c53",
+              "sort_order": 1,
+              "is_onboarding_highlight": false,
+              "icon_key": "percent",
+              "parent_category_tag_id": "bc199ab5-055a-483b-b022-568326eeb63e",
+              "system_key": "financing_interest",
+              "custom_name": null,
+              "custom_icon_key": null,
+              "allowed_transaction_types": null,
+              "is_fallback": false
+            }
+          ]
+        },
+        "value": {
+          "amount": "606.83",
+          "currency": "BRL"
+        },
+        "payment_method": "bank_transfer",
+        "date": "2026-12-05T12:00:00",
+        "recurring": false,
+        "created_at": "2026-12-09T14:39:56.811164",
+        "updated_at": "2026-12-09T14:39:56.811164",
+        "credit_card_id": null,
+        "series_id": null,
+        "account_id": "26bb10c4-b3b4-4e21-9c3c-193f9fcb198a",
+        "status": "paid",
+        "paid_at": "2026-12-05T12:00:00Z",
+        "installment_info": null,
+        "category": "Financing & Debt",
+        "refund_of_transaction_id": null,
+        "refunds_summary": null,
+        "refunds": null,
+        "invoice": null,
+        "debt_link": {
+          "debt_id": "6d54a333-559e-412c-a755-92b597a6371e",
+          "debt_name": "Financiamento do carro",
+          "role": "movement_cost",
+          "installment_number": null,
+          "installments_total": 48,
+          "part": null,
+          "origin": null,
+          "debt_status": "settled"
+        }
+      }
+    ],
+    "pagination": {
+      "page": 1,
+      "limit": 20,
+      "total": 1,
+      "pages": 1,
+      "has_next": false,
+      "has_prev": false
+    }
+  }
+}

@@ -184,5 +184,30 @@
     "available": true,
     "reason": null,
     "message": null
+  },
+  "debt_movements": {
+    "paydown": {
+      "amount": "1100.00",
+      "currency": "BRL"
+    },
+    "received": null,
+    "paydown_by_currency": [
+      {
+        "amount": "1100.00",
+        "currency": "BRL"
+      }
+    ],
+    "received_by_currency": [],
+    "count": 1,
+    "list_sum": {
+      "amount": "11114.54",
+      "currency": "BRL"
+    },
+    "list_sum_by_currency": [
+      {
+        "amount": "11114.54",
+        "currency": "BRL"
+      }
+    ]
   }
 }
