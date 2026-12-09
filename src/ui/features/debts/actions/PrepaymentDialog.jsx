@@ -11,7 +11,7 @@ import { errorMessage } from "../model/debtMessages.js";
 import { detailMode } from "../detail/debtDetailModel.js";
 import { AccountPicker, sourceOf, useAccountsForDebt } from "./AccountPicker.jsx";
 import { PrepaymentOptions } from "./PrepaymentOptions.jsx";
-import { ActionShell, DialogFooter, ErrorLine, Field, MoneyField, Note, debtSubtitle, moneyWire, nextDueAfter, useDebtWriter, useIdempotencyKey } from "./actionsCommon.jsx";
+import { ActionShell, DialogFooter, ErrorLine, Field, MoneyField, Note, debtSubtitle, moneyWire, nextDueAfter, useDebtWriter, useIdempotencyKey, moneyBlankPlaceholder } from "./actionsCommon.jsx";
 
 /**
  * B6.1 Pagamento extra (A1–A14) com B6.2 De onde saiu (A20–A23) na mesma janela. `initial` = `{ amount, application }`
@@ -55,7 +55,7 @@ export function PrepaymentDialog({ debt, schedule, initial = null, organizationI
     if (a.kind === "simulate") { onClose(); onOpenAction?.("goSimulate", { amount: amountText }); }
   };
   return (
-    <ActionShell title="Pagamento extra" subtitle={debtSubtitle(debt)} isMobile={isMobile} wide busy={writer.pending} onClose={onClose} dataSpec="A1">
+    <ActionShell title="Pagamento extra" subtitle={debtSubtitle(debt)} isMobile={isMobile} wide busy={writer.pending} onClose={onClose} titleSpec="A1">
       <MoneyField dataSpec="A2" label="Valor" value={amountText} onChange={setAmountText} currency={cur} isMobile={isMobile} disabled={writer.pending} />
       <Field dataSpec="A3" label="Data" hint={dueToday ? `junto com a ${ordinal(dueToday.number)} parcela` : null}>
         <LocaleDatePicker value={date} onChange={setDate} max={today} locale={APP_UI_LOCALE} variant={isMobile ? "mobile" : "desktop"} ariaLabel="Data" disabled={writer.pending} />
@@ -70,7 +70,7 @@ export function PrepaymentDialog({ debt, schedule, initial = null, organizationI
         <PrepaymentOptions preview={preview.data} status={body ? preview.status : "idle"} choice={choice} onChoice={setChoice} currency={cur} baseline={baseline} error={previewError} onRetry={preview.retry}
           nextDueDate={nextDueAfter(schedule, date, debt.next_installment?.due_date)} />
       )}
-      <MoneyField dataSpec="A10" label="Multa ou tarifa cobrada" ariaLabel="Multa ou tarifa cobrada" value={penaltyText} onChange={setPenaltyText} currency={cur} isMobile={isMobile} disabled={writer.pending} placeholder="R$ —" hint="opcional · em branco = não informada, nunca zero" />
+      <MoneyField dataSpec="A10" label="Multa ou tarifa cobrada" ariaLabel="Multa ou tarifa cobrada" value={penaltyText} onChange={setPenaltyText} currency={cur} isMobile={isMobile} disabled={writer.pending} placeholder={moneyBlankPlaceholder(cur)} hint="opcional · em branco = não informada, nunca zero" />
       <Note data-spec="A11">Não é gasto: aparece no extrato como “Abatimento de dívida”, fora do “Gastou”.</Note>
       <ErrorLine error={writer.error} onAction={onErrorAction} />
       <DialogFooter dataSpec="A12" isMobile={isMobile} busy={writer.pending} onCancel={onClose} onConfirm={submit} disabled={!valid} confirmLabel="Registrar pagamento extra" />

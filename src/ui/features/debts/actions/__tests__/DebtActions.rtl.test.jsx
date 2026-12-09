@@ -62,6 +62,26 @@ describe("data-spec por linha da SPEC (paridade medida por id)", () => {
     click("Registrar pagamento extra");
     await waitFor(() => expect(spec("A13")?.textContent).toContain("Pagamento extra de R$ 10.000,00 registrado."));
   });
+  it("A1, A30 e A60 ficam no título (<h2>, com caixa), não no wrapper sem caixa; A39 no diálogo", async () => {
+    host({ kind: "prepayment" });
+    expect(spec("A1").tagName).toBe("H2");
+    expect(spec("A1").textContent).toBe("Pagamento extra");
+    cleanup();
+    host({ kind: "settle" });
+    expect(spec("A30").tagName).toBe("H2");
+    cleanup();
+    host({ kind: "markPaid", installment: row13() });
+    expect(spec("A60").tagName).toBe("H2");
+    cleanup();
+    expect(spec("A60")).toBeNull();
+  });
+  it("placeholder do campo em branco usa o símbolo da moeda da dívida (Quitar e multa)", async () => {
+    const d = debt();
+    d.currency = "USD";
+    d.position.latest_lender_quote = null;
+    host({ kind: "settle" }, { debt: d });
+    expect(screen.getByLabelText("Valor pago").getAttribute("placeholder")).toBe("US$ —");
+  });
   it("Pagamento extra com conta nova: o aviso é A23", async () => {
     api.registerPrepayment.mockResolvedValue({ ...clone(actions.prepayment_response), account_created: { id: "n", name: "FGTS" } });
     const d = debt();

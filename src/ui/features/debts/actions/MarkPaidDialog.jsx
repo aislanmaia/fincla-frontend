@@ -63,7 +63,7 @@ export function MarkPaidDialog({ debt, installment, organizationId, isMobile, to
   const err = writer.error ?? excess.error;
   const unavailableExcess = excessCents > 0 && excess.unavailable;
   return (
-    <ActionShell title={isMobile ? "Marcar como paga" : "Marcar parcela como paga"} subtitle={context} isMobile={isMobile} busy={writer.pending} onClose={onClose} dataSpec="A60">
+    <ActionShell title={isMobile ? "Marcar como paga" : "Marcar parcela como paga"} subtitle={context} isMobile={isMobile} busy={writer.pending} onClose={onClose} titleSpec="A60">
       <Field label="Data do pagamento">
         <LocaleDatePicker value={paidOn} onChange={setPaidOn} max={today} locale={APP_UI_LOCALE} variant={isMobile ? "mobile" : "desktop"} ariaLabel="Data do pagamento" disabled={writer.pending} />
       </Field>

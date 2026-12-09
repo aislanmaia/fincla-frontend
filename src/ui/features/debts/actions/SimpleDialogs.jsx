@@ -173,7 +173,7 @@ export function EditDebtDialog({ debt, organizationId, isMobile, today, notices,
     if (r.ok) onClose();
   };
   return (
-    <ActionShell title="Editar dados" subtitle={debtSubtitle(debt)} isMobile={isMobile} busy={writer.pending} onClose={onClose} dataSpec="A71">
+    <ActionShell title="Editar dados" subtitle={debtSubtitle(debt)} isMobile={isMobile} busy={writer.pending} onClose={onClose} titleSpec="A71">
       <Field label="Nome" dataSpec="A72"><input aria-label="Nome" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} style={fieldStyle(isMobile)} /></Field>
       <Field label="Com quem" hint="banco, financeira ou pessoa" dataSpec="A73"><input aria-label="Com quem" value={who} onChange={(e) => setWho(e.target.value)} style={fieldStyle(isMobile)} /></Field>
       <Field label="De onde sai a parcela" hint="vale para as próximas parcelas" dataSpec="A74">

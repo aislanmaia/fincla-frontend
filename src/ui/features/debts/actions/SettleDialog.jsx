@@ -13,7 +13,7 @@ import { usePayoffEstimate } from "../model/hooks/usePayoffEstimate.js";
 import { useSettlePreview } from "../model/hooks/useSettlePreview.js";
 import { detailMode } from "../detail/debtDetailModel.js";
 import { AccountPicker, sourceOf, useAccountsForDebt } from "./AccountPicker.jsx";
-import { ActionShell, DialogFooter, ErrorLine, Field, MoneyField, Note, centsOf, debtSubtitle, moneyInputText, moneyWire, useDebtWriter, useIdempotencyKey } from "./actionsCommon.jsx";
+import { ActionShell, DialogFooter, ErrorLine, Field, MoneyField, Note, centsOf, debtSubtitle, moneyInputText, moneyWire, useDebtWriter, useIdempotencyKey, moneyBlankPlaceholder } from "./actionsCommon.jsx";
 
 const DISCOUNT = (v, cur) => `O banco deu ${fmtMoney(v, cur)} de desconto sobre o valor emprestado.`;
 
@@ -96,8 +96,8 @@ export function SettleDialog({ debt, organizationId, isMobile, today, notices, o
     );
   }
   return (
-    <ActionShell title="Quitar dívida" subtitle={debtSubtitle(debt)} isMobile={isMobile} wide busy={writer.pending} onClose={onClose} dataSpec="A30">
-      <MoneyField dataSpec={quote ? "A31" : est?.amount_if_open_paid && open.length ? "A33" : "A32"} label="Valor pago" value={text} onChange={setValueText} currency={cur} isMobile={isMobile} placeholder="R$ —" hint={hint} />
+    <ActionShell title="Quitar dívida" subtitle={debtSubtitle(debt)} isMobile={isMobile} wide busy={writer.pending} onClose={onClose} titleSpec="A30">
+      <MoneyField dataSpec={quote ? "A31" : est?.amount_if_open_paid && open.length ? "A33" : "A32"} label="Valor pago" value={text} onChange={setValueText} currency={cur} isMobile={isMobile} placeholder={moneyBlankPlaceholder(cur)} hint={hint} />
       <Field label="Data" dataSpec="A34">
         <LocaleDatePicker value={date} onChange={setDate} max={today} locale={APP_UI_LOCALE} variant={isMobile ? "mobile" : "desktop"} ariaLabel="Data" />
       </Field>

@@ -1,4 +1,4 @@
-import React, { useCallback, useRef } from "react";
+import React, { useCallback, useLayoutEffect, useRef } from "react";
 
 import { Btn } from "../../../components/primitives.jsx";
 import { currencyInfo } from "../../../money/currencyRegistry.js";
@@ -38,6 +38,9 @@ export function moneyInputText(amount, currency) {
   const grouped = int.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
   return decimals > 0 ? `${grouped},${frac.padEnd(decimals, "0").slice(0, decimals)}` : grouped;
 }
+
+/** Placeholder “vazio” de dinheiro na moeda da dívida (“R$ —”, “US$ —”): o símbolo vem do registro, nunca fixo. */
+export const moneyBlankPlaceholder = (currency) => `${currencyInfo(currency || "BRL").symbol} —`;
 
 /** Número de centavos de um `{amount}`/string decimal (sem ponto flutuante). */
 export const centsOf = (m) => {
@@ -96,10 +99,21 @@ export function DialogFooter({ isMobile, busy, onCancel, confirmLabel, busyLabel
 }
 
 /** Casca B6: título, subtítulo “{nome} · {credor}” (no computador; no celular a folha mostra o dela). */
-export function ActionShell({ title, subtitle, isMobile, wide = false, busy, onClose, children, dataSpec }) {
+export function ActionShell({ title, subtitle, isMobile, wide = false, busy, onClose, children, dataSpec, titleSpec }) {
+  // A casca compartilhada não aceita atributos: o id da linha “Título” (A1, A30, A60, A71) vai no <h2> e o da linha “Janela”
+  // (A39, A50, A55) no próprio diálogo/folha, os dois elementos com caixa.
+  const marker = useRef(null);
+  useLayoutEffect(() => {
+    const dialog = marker.current?.closest('[role="dialog"]');
+    const heading = dialog?.querySelector("h2");
+    const undo = [];
+    if (dialog && dataSpec) { dialog.setAttribute("data-spec", dataSpec); undo.push(() => dialog.removeAttribute("data-spec")); }
+    if (heading && titleSpec) { heading.setAttribute("data-spec", titleSpec); undo.push(() => heading.removeAttribute("data-spec")); }
+    return () => undo.forEach((f) => f());
+  }, [dataSpec, titleSpec, title]);
   return (
     <ActionDialogShell title={title} subtitle={subtitle} isMobile={isMobile} wide={wide} busy={busy} onClose={onClose}>
-      <div data-spec={dataSpec} style={{ display: "contents" }}>
+      <div ref={marker} style={{ display: "contents" }}>
         {isMobile || !subtitle ? null : <div style={{ ...TYPE.support, color: T.inkGhost, marginTop: -SPACE[8] }}>{subtitle}</div>}
         {children}
       </div>
