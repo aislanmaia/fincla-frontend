@@ -7,10 +7,12 @@ import {
   resetPassword as resetPasswordWithTokenRequest,
 } from "../../api/auth";
 import { handleApiError } from "../../api/client";
+import { isTransientLoginFailure, withTransientRetries } from "../../api/loginResilience";
 import { getMyOrganizations } from "../../api/organizations";
 
 export async function getCurrentUser() {
-  return getMyProfile();
+  // Absorve soluços curtos (rede móvel, cold start) antes de o app mostrar a tela de reconexão.
+  return withTransientRetries(() => getMyProfile(), isTransientLoginFailure);
 }
 
 export {
