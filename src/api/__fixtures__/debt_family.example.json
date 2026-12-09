@@ -1,0 +1,17 @@
+{
+  "list": null,
+  "list_empty": null,
+  "detail_calculated": null,
+  "detail_declared": null,
+  "detail_offer_pending": null,
+  "detail_unavailable": null,
+  "preview_complete_mismatch": null,
+  "preview_complete_from_today": null,
+  "preview_p11": null,
+  "preview_unsupported": null,
+  "schedule": null,
+  "events": null,
+  "adoption_candidates": null,
+  "capabilities": null,
+  "errors": null
+}
