@@ -222,7 +222,7 @@ export function TransactionsListHeader({
               data-spec="TX11"
               onClick={onSumClick}
               aria-expanded={sumOpen}
-              aria-label={`Resultado ${sum >= 0 ? "positivo" : "negativo"} de ${fmt(Math.abs(sum))}. Ver resumo do filtro.`}
+              aria-label={`Soma da lista ${sum >= 0 ? "positiva" : "negativa"} de ${fmt(Math.abs(sum))}. Ver resumo do filtro.`}
               style={{
                 ...G,
                 display: "inline-flex",

@@ -83,7 +83,7 @@ export const QuickAction = ({ label, text, tone, onClick, showText = true, child
  * Selo da dívida (TX12/TX13): “Financiamento do carro · 13/48”. `T.amberInk` sobre `T.amberLight`, 11/600, altura de 20
  * (a linha do texto + `SPACE[2]` em cima e embaixo). Com `onOpenDebt` é link para a dívida (B7 §6); o clique não abre a linha.
  */
-const DebtBadge = ({ label, debtId, spec, onOpenDebt = null, block = false }) => {
+export const DebtBadge = ({ label, debtId, spec, onOpenDebt = null, block = false }) => {
   const style = {
     ...G,
     ...TYPE.captionStrong,
@@ -379,7 +379,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
           cursor:readOnly ? "default" : "pointer", position:"relative",
           transform: swipeOpen ? `translateX(-${SWIPE_WIDTH}px)` : "translateX(0)",
           transition:"transform 0.22s cubic-bezier(0.32,0.72,0,1)" }}>
-        <div style={{ width:28, height:28, borderRadius:8, background:avatarBg,
+        <div data-spec={isMovement ? "TX17" : undefined} style={{ width:28, height:28, borderRadius:8, background:avatarBg,
           display:"flex", alignItems:"center", justifyContent:"center", fontSize:13 }}>
           {tx.icon}
         </div>
@@ -423,7 +423,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
             </div>
           )}
         </div>
-        <div style={{ ...G, fontFamily:"'Geist Mono',monospace", fontSize:12.5, fontWeight:700,
+        <div data-spec={isMovement && isReceita ? "TX16" : undefined} style={{ ...G, fontFamily:"'Geist Mono',monospace", fontSize:12.5, fontWeight:700,
           whiteSpace:"nowrap", display:"flex", alignItems:"center", gap:5,
           color: isTransfer ? T.blue : isRefund ? T.green : (isReceita ? T.green : T.ink) }}>
           {/* §28: o indicador ocupa o LUGAR DO VALOR porque é justamente o
@@ -502,7 +502,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
         </div>
       )}
 
-      <div style={{ width:iconPx, height:iconPx, borderRadius: dense ? 7 : 9,
+      <div data-spec={isMovement ? "TX17" : undefined} style={{ width:iconPx, height:iconPx, borderRadius: dense ? 7 : 9,
         background:avatarBg, display:"flex", alignItems:"center", justifyContent:"center",
         fontSize: dense ? 11 : 14, color: isRefund ? T.green : undefined,
         fontWeight: isRefund ? 700 : undefined }}>
@@ -738,7 +738,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
       {/* O valor é a âncora das ações: `position: relative` aqui é o que
           permite ancorá-las em `right: 100%` — a borda esquerda do valor —,
           seja qual for a largura das colunas. */}
-      <div style={{ ...G, fontFamily:"'Geist Mono',monospace",
+      <div data-spec={isMovement && isReceita ? "TX16" : undefined} style={{ ...G, fontFamily:"'Geist Mono',monospace",
         fontSize: dense ? 12 : 13.5, fontWeight:700, textAlign:"right",
         color: isTransfer ? T.blue : isRefund ? T.green : (isReceita ? T.green : T.ink),
         /* Com a divisão da quitação (TX15) embaixo: coluna alinhada à direita, e a frase, mais larga que a célula,

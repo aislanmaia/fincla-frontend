@@ -35,8 +35,8 @@ export const STRIP_THRESHOLDS = Object.freeze({
 /* O que a caixa gasta fora das figuras: borda de 1 px dos dois lados + padding de 14 dos dois lados + o chevron (24) e o
    recuo dele (12). `DIVIDER_PX` = paddingRight + marginRight + borda do `divider`. */
 const BOX_PX = 2 + 28 + 24 + 12;
-const DIVIDER_PX = 14 + 14 + 1;
-const LABEL_GAP_PX = 7;
+const DIVIDER_PX = divider.paddingRight + divider.marginRight + 1;
+const LABEL_GAP_PX = SPACE[6];
 const LABEL_TRACKING = "0.08em";
 
 /* A caixa da faixa, o botão ⌄ e o texto do detalhe: os mesmos nos dois layouts. */
@@ -134,6 +134,9 @@ export function TransactionsStats({
   /** Dívidas (B7): `debt_movements.paydown` → 4º número; `debt_movements.received` → “Empréstimo recebido”. `null` = não existe no mês. */
   debtPaydown = null,
   received = null,
+  /** O número existe no mês mesmo sem total (`*_by_currency` presente e total `null`): aparece como “—”, nunca some nem vira 0. */
+  showDebtPaydown = undefined,
+  showReceived = undefined,
 }) {
   const animPrefix = `${currencyInfo(currency || "BRL").symbol}\u00a0`;
   /* A faixa mede o PRÓPRIO box e escolhe o layout a partir dele.
@@ -160,17 +163,31 @@ export function TransactionsStats({
   }, []);
   /* Dívidas: o que o conteúdo pede. Um medidor invisível (só existe com 4 ou 5 números) diz a largura natural de cada
      rótulo e de cada valor; os modos abaixo somam o que cada um precisa. Sem layout (jsdom) tudo mede 0 e só os limiares valem. */
-  const nFig = 3 + (debtPaydown != null ? 1 : 0) + (received != null ? 1 : 0);
+  const hasPaydown = showDebtPaydown ?? debtPaydown != null;
+  const hasReceived = showReceived ?? received != null;
+  const nFig = 3 + (hasPaydown ? 1 : 0) + (hasReceived ? 1 : 0);
   const comDividas = nFig > 3;
   const medidorRef = useRef(null);
   const [medidas, setMedidas] = useState(null);
   const medidaChave = `${nFig}|${receita}|${despesa}|${resultado}|${debtPaydown}|${received}|${unknown}|${currency}`;
+  /* Mede de novo quando os valores mudam, quando a janela muda e quando a fonte termina de carregar: com a fonte de
+     reserva as larguras saem outras, e o layout escolhido sobre elas ficaria errado até a próxima mudança. */
   useLayoutEffect(() => {
     const el = medidorRef.current;
-    if (!comDividas || !el) return;
+    if (!comDividas || !el) return undefined;
+    let vivo = true;
     const read = (kind) =>
       [...el.querySelectorAll(`[data-measure="${kind}"]`)].map((n) => n.offsetWidth || 0);
-    setMedidas({ label: read("label"), value: read("value") });
+    const medir = () => {
+      if (vivo) setMedidas({ label: read("label"), labelMin: read("labelMin"), value: read("value") });
+    };
+    medir();
+    window.addEventListener("resize", medir);
+    document.fonts?.ready?.then(medir);
+    return () => {
+      vivo = false;
+      window.removeEventListener("resize", medir);
+    };
   }, [comDividas, medidaChave]);
   const empilhado = stacked || (larguraMedida > 0 && larguraMedida < 560);
   const rotulosCurtos = compactLabels || (larguraMedida > 0 && larguraMedida < 652);
@@ -191,28 +208,35 @@ export function TransactionsStats({
     { key: "receitas", label: "Receitas", color: values[0].color, sinal: values[0].sinal, valor: values[0].valor },
     { key: "despesas", label: "Despesas", color: values[1].color, sinal: values[1].sinal, valor: values[1].valor },
     { key: "resultado", label: "Resultado", color: values[2].color, sinal: values[2].sinal, valor: values[2].valor },
-    ...(debtPaydown != null
-      ? [{ key: "abatimento", label: "Abatimento de dívida", color: T.inkMid, sinal: "−", valor: Math.abs(debtPaydown) }]
+    ...(hasPaydown
+      ? [{ key: "abatimento", label: "Abatimento de dívida", color: T.inkMid, sinal: "−", valor: debtPaydown == null ? null : Math.abs(debtPaydown) }]
       : []),
-    ...(received != null
-      ? [{ key: "recebido", label: "Empréstimo recebido", color: T.inkMid, sinal: "+", valor: Math.abs(received), spec: "TX28" }]
+    ...(hasReceived
+      ? [{ key: "recebido", label: "Empréstimo recebido", color: T.inkMid, sinal: "+", valor: received == null ? null : Math.abs(received), spec: "TX28" }]
       : []),
   ];
+  /* O que a grade DESENHA: cada coluna vale `minmax(min-content, 1fr)` — iguais quando há folga, e nunca menores que o
+     conteúdo. Então k colunas pedem a SOMA do item mais largo de cada coluna, mais os divisores entre elas e a caixa.
+     Com o rótulo ao lado o item pede o texto inteiro; com o rótulo em cima ele pode quebrar, e pede só a maior palavra
+     (`labelMin`) ou o valor, o que for maior. */
   const needs = (() => {
     if (!medidas || medidas.label.length !== figs.length) return {};
-    const L = medidas.label;
-    const V = medidas.value;
-    const beside = figs.map((_, i) => L[i] + LABEL_GAP_PX + V[i]);
-    const top = figs.map((_, i) => Math.max(L[i], V[i]));
-    const rowOf = (arr, from, to) => arr.slice(from, to).reduce((a, b) => a + b, 0) + DIVIDER_PX * Math.max(0, to - from - 1);
-    const widest = (arr, size) => {
-      let max = 0;
-      for (let i = 0; i < arr.length; i += size) max = Math.max(max, rowOf(arr, i, Math.min(arr.length, i + size)));
-      return max + BOX_PX;
+    const { label: L, labelMin: LM, value: V } = medidas;
+    const columns = (k, itemNeed) => {
+      let sum = 0;
+      for (let j = 0; j < k; j += 1) {
+        let widest = 0;
+        for (let i = j; i < figs.length; i += k) widest = Math.max(widest, itemNeed[i]);
+        sum += widest;
+      }
+      return sum + (k - 1) * DIVIDER_PX + BOX_PX;
     };
-    return nFig >= 5
-      ? { row: rowOf(top, 0, figs.length) + BOX_PX, grid3: widest(top, 3) }
-      : { row: rowOf(beside, 0, figs.length) + BOX_PX, grid2: widest(beside, 2) };
+    if (nFig >= 5) {
+      const top = figs.map((_, i) => Math.max(LM[i] ?? 0, V[i]));
+      return { row: columns(5, top), grid3: columns(3, top) };
+    }
+    const beside = figs.map((_, i) => L[i] + LABEL_GAP_PX + V[i]);
+    return { row: columns(4, beside), grid2: columns(2, beside) };
   })();
   const modo = comDividas ? stripLayoutMode(nFig, larguraMedida, needs) : null;
 
@@ -366,7 +390,6 @@ export function TransactionsStats({
   if (comDividas) {
     const lay = LAYOUT[modo];
     const perRow = lay.cols ?? figs.length;
-    const text = (f) => (unknown ? "—" : null);
     return (
       <div
         ref={caixaRef}
@@ -375,18 +398,20 @@ export function TransactionsStats({
         style={{
           position: "relative",
           display: "grid",
-          gridTemplateColumns: `repeat(${perRow}, minmax(0, 1fr)) auto`,
+          gridTemplateColumns: `repeat(${perRow}, minmax(min-content, 1fr)) auto`,
           rowGap: SPACE[8],
           alignItems: "start",
           ...BOX_STYLE,
         }}
       >
-        {/* Medidor invisível: a largura natural de cada rótulo e de cada valor, sem quebra. */}
-        <div ref={medidorRef} aria-hidden="true" style={{ position: "absolute", visibility: "hidden", pointerEvents: "none", whiteSpace: "nowrap" }}>
+        {/* Medidor invisível: a largura natural de cada rótulo e de cada valor, sem quebra. Largura e altura zero com
+            `overflow: hidden`: as larguras medidas continuam as naturais, mas ele não alarga a área rolável da página. */}
+        <div ref={medidorRef} aria-hidden="true" style={{ position: "absolute", top: 0, left: 0, width: 0, height: 0, overflow: "hidden", visibility: "hidden", pointerEvents: "none", whiteSpace: "nowrap" }}>
           {figs.map((f) => (
             <span key={f.key} style={{ display: "inline-block" }}>
               <span data-measure="label" style={{ ...TYPE.tableHead, ...G, letterSpacing: LABEL_TRACKING, display: "inline-block", whiteSpace: "nowrap" }}>{f.label}</span>
-              <span data-measure="value" style={{ ...VALUE_STYLE, display: "inline-block" }}>{unknown ? "—" : `${f.sinal}${animPrefix}${fmt(f.valor).replace(/^\D+/, "")}`}</span>
+              <span data-measure="labelMin" style={{ ...TYPE.tableHead, ...G, letterSpacing: LABEL_TRACKING, display: "inline-block", whiteSpace: "normal", width: "min-content" /* tokens-ok: medidor invisível da maior palavra do rótulo */ }}>{f.label}</span>
+              <span data-measure="value" style={{ ...VALUE_STYLE, display: "inline-block" }}>{unknown || f.valor == null ? "—" : `${f.sinal}${animPrefix}${fmt(f.valor).replace(/^\D+/, "")}`}</span>
             </span>
           ))}
         </div>
@@ -398,6 +423,10 @@ export function TransactionsStats({
               data-spec={f.spec}
               data-fig={f.key}
               style={{
+                /* Posição EXPLÍCITA: cada figura na sua linha e coluna; o ⌄ fica na coluna extra da 1ª linha e nenhuma
+                   figura cai nela (com 5 números em 2 colunas, a 5ª vai para a linha 3). */
+                gridRow: Math.floor(i / perRow) + 1,
+                gridColumn: (i % perRow) + 1,
                 display: "flex",
                 flexDirection: lay.top ? "column" : "row",
                 alignItems: lay.top ? "flex-start" : "baseline",
@@ -414,15 +443,17 @@ export function TransactionsStats({
                   ...TYPE.tableHead,
                   letterSpacing: LABEL_TRACKING,
                   color: T.inkGhost,
-                  /* O rótulo QUEBRA linha; nunca some nem vira abreviação. */
+                  /* O rótulo QUEBRA linha quando está em cima; nunca some nem vira abreviação. Ao lado ele não quebra: o
+                     modo só vale quando o texto inteiro cabe. */
                   minWidth: 0,
                   overflowWrap: "break-word",
+                  whiteSpace: lay.top ? "normal" : "nowrap",
                 }}
               >
                 {f.label}
               </span>
-              <span data-spec="TX2" style={{ ...VALUE_STYLE, color: unknown ? T.inkLight : f.color }}>
-                {text(f) ?? (
+              <span data-spec="TX2" style={{ ...VALUE_STYLE, color: unknown || f.valor == null ? T.inkLight : f.color }}>
+                {unknown || f.valor == null ? "—" : (
                   <>
                     {f.sinal}
                     <AnimNum value={f.valor} prefix={animPrefix} />

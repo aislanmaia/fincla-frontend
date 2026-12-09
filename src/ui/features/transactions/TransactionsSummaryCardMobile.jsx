@@ -67,6 +67,10 @@ function MovementLine({ spec, label, value }) {
   );
 }
 
+/** Altura da linha fixa recolhida (TX25): o alvo de toque de 44 do ⌄ mais a borda de baixo. */
+export const COLLAPSED_BAR_PX = SPACE[28] + SPACE[16] + 1;
+
+
 /**
  * @param {object} p
  * @param {number} p.resultado  Receitas − Despesas (não inclui abatimento nem empréstimo, R-TX4).
@@ -81,7 +85,8 @@ function MovementLine({ spec, label, value }) {
  * @param {{current: HTMLElement|null}} [p.cardRef]  Ref do cartão aberto, a mesma que alimenta `useCardCollapsed`.
  */
 export function TransactionsSummaryCardMobile({
-  resultado, receita, despesa, debtPaydown = null, received = null, dateStart, dateEnd, unknown = false, fmt,
+  resultado, receita, despesa, debtPaydown = null, received = null, showDebtPaydown = undefined, showReceived = undefined,
+  dateStart, dateEnd, unknown = false, fmt,
   collapsed = false, onCollapsedChange, cardRef,
 }) {
   const innerRef = useRef(null);
@@ -95,9 +100,12 @@ export function TransactionsSummaryCardMobile({
     if (ref.current?.scrollIntoView) ref.current.scrollIntoView({ block: "start" });
     else onCollapsedChange?.(false);
   };
+  /* A linha fixa mora num invólucro de ALTURA ZERO que gruda no topo: ela se desenha por cima da lista sem entrar no
+     fluxo. Se entrasse, empurraria o cartão inteiro para baixo, ele voltaria à tela e o recolhimento se desfaria sozinho. */
   const bar = collapsed ? (
-      <div data-spec="TX25" style={{ position: "sticky", top: 0, zIndex: 2, display: "flex", alignItems: "center", justifyContent: "space-between",
-        gap: SPACE[10], background: T.surface, borderBottom: `1px solid ${T.border}`, padding: CARD_PAD.mobile }}>
+    <div style={{ position: "sticky", top: 0, zIndex: 4 /* acima do cabeçalho da lista (3): se os dois colarem no mesmo topo, a linha fixa fica por cima */, height: 0 /* tokens-ok: invólucro sem altura, a linha fixa não ocupa o fluxo */ }}>
+      <div data-spec="TX25" style={{ position: "absolute", left: 0, right: 0, display: "flex", alignItems: "center", justifyContent: "space-between",
+        gap: SPACE[10], boxSizing: "border-box", height: COLLAPSED_BAR_PX, background: T.surface, borderBottom: `1px solid ${T.border}`, padding: `0 ${SPACE[16]}px` }}>
         <span style={{ ...G, ...TYPE.kpiLabelMobile, color: T.inkLight }}>{resultLabel(dateStart, dateEnd, { short: true })}</span>
         <span style={{ display: "flex", alignItems: "center", gap: SPACE[8] }}>
           <span style={{ ...MONEY_SIZES.kpiMobile, color: colorOf(resultado), whiteSpace: "nowrap" }}>{text(resultado)}</span>
@@ -108,6 +116,7 @@ export function TransactionsSummaryCardMobile({
           </button>
         </span>
       </div>
+    </div>
   ) : null;
 
   const card = (
@@ -127,11 +136,12 @@ export function TransactionsSummaryCardMobile({
           </span>
         </span>
       </div>
-      {debtPaydown != null ? (
-        <MovementLine spec="TX24" label="Abatimento de dívida" value={unknown ? ABSENT : `−${fmt(Math.abs(debtPaydown))}`} />
+      {/* Total ausente com a linha existindo (`*_by_currency` sem total): “—”, nunca R$ 0,00 e nunca some (R-TX2/R-TX12). */}
+      {showDebtPaydown ?? debtPaydown != null ? (
+        <MovementLine spec="TX24" label="Abatimento de dívida" value={unknown || debtPaydown == null ? ABSENT : `−${fmt(Math.abs(debtPaydown))}`} />
       ) : null}
-      {received != null ? (
-        <MovementLine spec="TX27" label="Empréstimo recebido" value={unknown ? ABSENT : `+${fmt(Math.abs(received))}`} />
+      {showReceived ?? received != null ? (
+        <MovementLine spec="TX27" label="Empréstimo recebido" value={unknown || received == null ? ABSENT : `+${fmt(Math.abs(received))}`} />
       ) : null}
     </div>
   );

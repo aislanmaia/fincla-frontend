@@ -50,6 +50,12 @@ vi.mock("../../../api/organizations", () => ({ getOrganization: vi.fn(() => Prom
 const listDebtMovementsMock = vi.fn();
 vi.mock("../../../api/debtMovements", () => ({ listDebtMovements: (...a) => listDebtMovementsMock(...a) }));
 
+let sortOverride = null;
+vi.mock("../../features/transactions/filters/search/sortModel.js", async (importOriginal) => {
+  const original = await importOriginal();
+  return { ...original, get DEFAULT_SORT() { return sortOverride ?? original.DEFAULT_SORT; } };
+});
+
 const notifyDebtChangedMock = vi.fn();
 vi.mock("../../features/debts/model/hooks/debtInvalidation.js", () => ({ notifyDebtChanged: (...a) => notifyDebtChangedMock(...a) }));
 
@@ -100,6 +106,7 @@ beforeEach(() => {
   listDebtMovementsMock.mockReset();
   navigateMock.mockReset();
   notifyDebtChangedMock.mockReset();
+  sortOverride = null;
   removeTransactionMock.mockClear();
   summaryMock = summaryOf(fixture.transactions_summary_with_debt_movements);
   transactionsList = decList;
@@ -292,6 +299,154 @@ describe("caminho real do adaptador (debt_link do fio → linha)", () => {
       "Esta é a parcela 13/48 de Financiamento do carro. Excluir tira o pagamento da dívida: ela volta a ficar a pagar. Dá para desfazer.");
     await userEvent.click(within(dialog).getByRole("button", { name: /Excluir/ }));
     await waitFor(() => expect(notifyDebtChangedMock).toHaveBeenCalledWith("org-test", "bdd69c62-d5fd-4c28-b556-14cf6739e724"));
+  });
+});
+
+describe("contagem do cabeçalho (inclui as movimentações)", () => {
+  it("dezembro: 7 transações + 1 movimentação = 8 transações, também no celular", async () => {
+    listDebtMovementsMock.mockResolvedValue({ items: [settlement] });
+    const { container, unmount } = renderPage();
+    await waitFor(() => expect(rows(container).length).toBe(8));
+    expect(screen.getByTestId("transactions-list-header").textContent).toMatch(/^8transações/);
+    unmount();
+    Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 390 });
+    const phone = renderPage({ isMobile: true });
+    await waitFor(() => expect(phone.container.querySelector('[data-spec="TX11"]')).not.toBeNull());
+    await waitFor(() => expect(screen.getByTestId("transactions-list-header").textContent).toMatch(/^8transações/));
+  });
+  it("novembro: 1 transação + 1 movimentação = 2 transações", async () => {
+    vi.setSystemTime(new Date("2026-11-30T12:00:00"));
+    summaryMock = summaryOf(fixture.transactions_summary_with_debt_received);
+    transactionsList = novList;
+    listDebtMovementsMock.mockResolvedValue({ items: [received] });
+    const { container } = renderPage();
+    await waitFor(() => expect(rows(container).length).toBe(2));
+    expect(screen.getByTestId("transactions-list-header").textContent).toMatch(/^2transações/);
+  });
+});
+
+describe("faixa de números na sua própria linha", () => {
+  it("com 4 números o espaço da faixa ocupa a linha toda (sem largura máxima nem recuo à direita)", async () => {
+    listDebtMovementsMock.mockResolvedValue({ items: [settlement] });
+    const { container } = renderPage();
+    await waitFor(() => expect(rows(container).length).toBe(8));
+    const slot = screen.getByTestId("transactions-stats-slot");
+    expect(slot.style.flex).toBe("1 1 100%");
+    expect(slot.style.maxWidth).toBe("");
+    // o título e a faixa são irmãos na linha do título, e a faixa quebra para baixo (flex-wrap + 100%)
+    const row = screen.getByTestId("transactions-title-row");
+    expect(row.style.flexWrap).toBe("wrap");
+    expect(slot.parentElement).toBe(row);
+  });
+  it("mês sem dívida: o espaço de sempre (420 px, até 900)", async () => {
+    summaryMock = { total_income: 0, total_expenses: 5869.87, total_refunds: 0, balance: -5869.87, currency: "BRL", debt_movements: null };
+    transactionsList = decList.slice(1);
+    const { container } = renderPage();
+    await waitFor(() => expect(rows(container).length).toBe(6));
+    const slot = screen.getByTestId("transactions-stats-slot");
+    expect(slot.style.flex).toBe("1 1 420px");
+    expect(slot.style.maxWidth).toBe("900px");
+  });
+});
+
+describe("duas moedas: total nulo mas detalhe por moeda", () => {
+  it("as figuras ficam à vista como “—”; a soma da lista nula esconde a soma de sempre", async () => {
+    summaryMock = {
+      ...summaryOf(fixture.transactions_summary_with_debt_movements),
+    };
+    summaryMock.debt_movements = {
+      paydown: null, received: null, count: 1, list_sum: null,
+      paydown_by_currency: [{ amount: "49403.17", currency: "BRL" }, { amount: "1000.00", currency: "USD" }],
+      received_by_currency: [{ amount: "20000.00", currency: "BRL" }, { amount: "500.00", currency: "USD" }],
+      list_sum_by_currency: [],
+    };
+    listDebtMovementsMock.mockResolvedValue({ items: [settlement] });
+    const { container } = renderPage();
+    await waitFor(() => expect(rows(container).length).toBe(8));
+    const values = (n) => container.querySelector(`[data-fig="${n}"] [data-spec="TX2"]`).textContent;
+    expect(values("abatimento")).toBe("—");
+    expect(values("recebido")).toBe("—");
+    expect(container.querySelector('[data-fig="abatimento"]').textContent).not.toMatch(/0,00/);
+  });
+  it("celular: o cartão mantém as duas linhas como “—”", async () => {
+    summaryMock = summaryOf(fixture.transactions_summary_with_debt_movements);
+    summaryMock.debt_movements = {
+      paydown: null, received: null, count: 1, list_sum: null,
+      paydown_by_currency: [{ amount: "1.00", currency: "BRL" }, { amount: "1.00", currency: "USD" }],
+      received_by_currency: [{ amount: "2.00", currency: "BRL" }, { amount: "2.00", currency: "USD" }],
+      list_sum_by_currency: [],
+    };
+    listDebtMovementsMock.mockResolvedValue({ items: [settlement] });
+    Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 390 });
+    const { container } = renderPage({ isMobile: true });
+    await waitFor(() => expect(container.querySelector('[data-spec="TX24"]')).not.toBeNull());
+    expect(container.querySelector('[data-spec="TX24"]').textContent).toBe("Abatimento de dívida—");
+    expect(container.querySelector('[data-spec="TX27"]').textContent).toBe("Empréstimo recebido—");
+  });
+});
+
+describe("ordenação fora da data", () => {
+  it("avisa que as movimentações aparecem na ordenação por data, e não as mistura", async () => {
+    sortOverride = [{ field: "amount", dir: "desc" }];
+    listDebtMovementsMock.mockResolvedValue({ items: [settlement] });
+    const { container } = renderPage();
+    await waitFor(() => expect(rows(container).length).toBe(7));
+    expect(screen.getByTestId("debt-movements-sort-note").textContent).toBe("Movimentações de dívida aparecem na ordenação por data.");
+    expect(container.querySelector('[data-tx-row="debt-movement:m-settle"]')).toBeNull();
+  });
+  it("na ordenação por data o aviso não existe", async () => {
+    listDebtMovementsMock.mockResolvedValue({ items: [settlement] });
+    const { container } = renderPage();
+    await waitFor(() => expect(rows(container).length).toBe(8));
+    expect(screen.queryByTestId("debt-movements-sort-note")).toBeNull();
+  });
+});
+
+describe("falha na leitura das movimentações (E24)", () => {
+  it("mostra o aviso na lista; “Tentar de novo” refaz a chamada e, vindo a resposta, a linha aparece", async () => {
+    listDebtMovementsMock.mockRejectedValueOnce(new Error("boom")).mockResolvedValue({ items: [settlement] });
+    const { container } = renderPage();
+    const alert = await screen.findByTestId("debt-movements-error");
+    expect(alert.textContent).toContain("Não foi possível carregar as movimentações de dívida.");
+    expect(rows(container).length).toBe(7);
+    await userEvent.click(within(alert).getByRole("button", { name: "Tentar de novo" }));
+    await waitFor(() => expect(rows(container).length).toBe(8));
+    expect(screen.queryByTestId("debt-movements-error")).toBeNull();
+    expect(listDebtMovementsMock).toHaveBeenCalledTimes(2);
+  });
+  it("só chama E24 com as duas datas do período", async () => {
+    // período sem fim (ex.: personalizado incompleto) → nenhuma chamada
+    localStorage.clear();
+    listDebtMovementsMock.mockResolvedValue({ items: [] });
+    const { container } = renderPage();
+    await waitFor(() => expect(rows(container).length).toBeGreaterThan(0));
+    for (const [, query] of listDebtMovementsMock.mock.calls) {
+      expect(query.dateStart).toBeTruthy();
+      expect(query.dateEnd).toBeTruthy();
+    }
+  });
+});
+
+describe("detalhe da transação (parcela e custo)", () => {
+  it("parcela: o painel mostra o selo como link para a dívida", async () => {
+    listDebtMovementsMock.mockResolvedValue({ items: [settlement] });
+    const { container } = renderPage();
+    await waitFor(() => expect(rows(container).length).toBe(8));
+    await userEvent.click(container.querySelector('[data-tx-row="t1"]'));
+    // dois selos: o da linha e o do painel (campo “Dívida”)
+    await waitFor(() => expect(screen.getAllByRole("button", { name: "Ver Financiamento do apartamento · 34/240" }).length).toBe(2));
+    await userEvent.click(screen.getAllByRole("button", { name: "Ver Financiamento do apartamento · 34/240" })[1]);
+    expect(navigateMock).toHaveBeenCalledWith({ to: "/debts/$debtId", params: { debtId: "debt-apt" } });
+  });
+  it("custo de movimentação: o painel mostra “Ver {dívida} ›”", async () => {
+    summaryMock = { total_income: 0, total_expenses: 606.83, total_refunds: 0, balance: -606.83, currency: "BRL", debt_movements: null };
+    transactionsList = [tx("c1", "05/12/2026", "Juros · Quitação · Financiamento do carro", -606.83,
+      { debtLink: { debt_id: "debt-car", debt_name: "Financiamento do carro", role: "movement_cost", installment_number: null, installments_total: 48 } })];
+    const { container } = renderPage();
+    await waitFor(() => expect(rows(container).length).toBe(1));
+    await userEvent.click(container.querySelector('[data-tx-row="c1"]'));
+    await userEvent.click(await screen.findByText("Ver Financiamento do carro ›"));
+    expect(navigateMock).toHaveBeenCalledWith({ to: "/debts/$debtId", params: { debtId: "debt-car" } });
   });
 });
 

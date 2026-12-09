@@ -12,11 +12,11 @@ import { fmtValorDaLinha } from "../shared/transactionFormat.js";
 
 const NB = " ";
 let stripWidth = 0;
-let measure = { label: 0, value: 0 };
+let measure = { label: 0, labelMin: 0, value: 0 };
 
 beforeEach(() => {
   stripWidth = 0;
-  measure = { label: 0, value: 0 };
+  measure = { label: 0, labelMin: 0, value: 0 };
   vi.stubGlobal(
     "ResizeObserver",
     class {
@@ -146,33 +146,37 @@ describe("5 números: limiares medidos (TX29, TX30)", () => {
 });
 
 describe("R-TX8: a faixa usa o MAIOR entre o limiar e a largura que o conteúdo pede", () => {
-  /* Conta à mão: cada figura em cima pede max(rótulo, valor); a linha soma as 5 mais 4 divisores de 29 px
-     (14 + 14 + 1) mais a caixa (2 de borda + 28 de padding + 24 do botão + 12 do recuo = 66).
-     Dezembro: rótulos 100, valores 100 → 500 + 116 + 66 = 682 ≤ 752 → em linha.
-     Perto de um milhão: valores 120 → 600 + 116 + 66 = 782 > 752 → 3 + 2, em 1024 px de tela. */
+  /* Conta à mão. Cada coluna vale `minmax(min-content, 1fr)`: k colunas pedem a SOMA do item mais largo de cada coluna
+     + (k − 1) divisores de 29 px (14 + 14 + 1) + a caixa (2 de borda + 28 de padding + 24 do botão + 12 do recuo = 66).
+     5 números (rótulo em cima, cada um pede max(maior palavra, valor)): dezembro com valores de 100 → 5 × 100 + 116 + 66
+     = 682 ≤ 752 → em linha. Perto de um milhão, valores de 120 → 600 + 116 + 66 = 782 > 752 → 3 + 2, em 1024 px de tela. */
   it("dezembro em 752 px cabe em linha", () => {
-    measure = { label: 100, value: 100 };
+    measure = { label: 100, labelMin: 60, value: 100 };
     expect(drawAt(752, both).layout).toBe("row-top");
   });
   it("valores perto de um milhão em 752 px empurram para 3 + 2", () => {
-    measure = { label: 100, value: 120 };
+    measure = { label: 100, labelMin: 60, value: 120 };
     expect(drawAt(752, both).layout).toBe("grid3-top");
   });
-  it("e a mesma faixa com mais folga (782 px) volta para a linha", () => {
-    measure = { label: 100, value: 120 };
+  it("e a mesma faixa com mais folga (782 px) volta para a linha; 781 ainda não", () => {
+    measure = { label: 100, labelMin: 60, value: 120 };
+    expect(drawAt(781, both).layout).toBe("grid3-top");
+    cleanup();
     expect(drawAt(782, both).layout).toBe("row-top");
   });
-  it("com 4 números, rótulo ao lado: a linha pede 4 × (rótulo + 7 + valor) + 3 divisores + caixa", () => {
-    /* 4 × (100 + 7 + 100) = 828 + 87 + 66 = 981 > 880 → a linha só vale a partir de 981 px. */
-    measure = { label: 100, value: 100 };
+  it("com 4 números, rótulo ao lado: a linha pede 4 × (rótulo + 6 + valor) + 3 divisores + caixa", () => {
+    /* cada item = 100 + 6 + 100 = 206; 4 × 206 + 87 + 66 = 977 > 880 → a linha só vale a partir de 977 px. */
+    measure = { label: 100, labelMin: 60, value: 100 };
     expect(drawAt(900, dez).layout).toBe("grid2-beside");
     cleanup();
-    expect(drawAt(981, dez).layout).toBe("row-beside");
+    expect(drawAt(976, dez).layout).toBe("grid2-beside");
+    cleanup();
+    expect(drawAt(977, dez).layout).toBe("row-beside");
   });
   it("a função pura confirma os limiares publicados", () => {
     expect(STRIP_THRESHOLDS).toEqual({ four: { row: 880, grid2Beside: 520 }, five: { row: 730, grid3: 420 } });
-    expect(stripLayoutMode(5, 752, { row: 806 })).toBe("grid3-top");
-    expect(stripLayoutMode(5, 752, { row: 726 })).toBe("row-top");
+    expect(stripLayoutMode(5, 752, { row: 782 })).toBe("grid3-top");
+    expect(stripLayoutMode(5, 752, { row: 682 })).toBe("row-top");
     expect(stripLayoutMode(4, 0)).toBe("row-beside");
   });
 });
@@ -199,6 +203,35 @@ describe("estados", () => {
     const { container } = drawAt(1168, { ...both, unknown: true });
     const values = [...container.querySelectorAll('[data-spec="TX2"]')].map((v) => v.textContent);
     expect(values).toEqual(["—", "—", "—", "—", "—"]);
+  });
+});
+
+describe("duas moedas: total nulo, figura à vista como “—”", () => {
+  it("showDebtPaydown/showReceived com total nulo: as duas figuras aparecem como “—”, nunca zero", () => {
+    const { container } = drawAt(1168, { ...base, debtPaydown: null, received: null, showDebtPaydown: true, showReceived: true });
+    const figs = [...container.querySelectorAll("[data-fig]")].map((f) => f.getAttribute("data-fig"));
+    expect(figs).toEqual(["receitas", "despesas", "resultado", "abatimento", "recebido"]);
+    const values = [...container.querySelectorAll('[data-spec="TX2"]')].map((v) => v.textContent);
+    expect(values.slice(3)).toEqual(["—", "—"]);
+  });
+  it("sem a flag e sem total, a figura some (mês sem dívida)", () => {
+    const { container } = drawAt(1168, { ...base, debtPaydown: null, received: null });
+    expect(container.querySelector('[data-fig="abatimento"]')).toBeNull();
+  });
+});
+
+describe("posição na grade (2 colunas)", () => {
+  const cell = (c, k) => c.querySelector(`[data-fig="${k}"]`);
+  it("5 números em 2 colunas: a 5ª vai para a linha 3; o ⌄ não ocupa figura", () => {
+    const { container } = drawAt(419, both);
+    expect(container.querySelector("[data-layout]").getAttribute("data-layout")).toBe("grid2-top");
+    const pos = ["receitas", "despesas", "resultado", "abatimento", "recebido"].map((k) => [cell(container, k).style.gridRow, cell(container, k).style.gridColumn]);
+    expect(pos).toEqual([["1", "1"], ["1", "2"], ["2", "1"], ["2", "2"], ["3", "1"]]);
+  });
+  it("4 números em 2 colunas: 2 × 2", () => {
+    const { container } = drawAt(700, dez);
+    const pos = ["receitas", "despesas", "resultado", "abatimento"].map((k) => [cell(container, k).style.gridRow, cell(container, k).style.gridColumn]);
+    expect(pos).toEqual([["1", "1"], ["1", "2"], ["2", "1"], ["2", "2"]]);
   });
 });
 

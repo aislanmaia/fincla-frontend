@@ -76,6 +76,14 @@ describe("R-TX9: sem dado vira “—”, nunca R$ 0,00", () => {
   });
 });
 
+describe("duas moedas: total nulo, linha à vista como “—”", () => {
+  it("showDebtPaydown/showReceived sem total mostram as duas linhas com “—”", () => {
+    const { container } = render(<TransactionsSummaryCardMobile {...dec} resultado={-1} receita={0} despesa={1} debtPaydown={null} received={null} showDebtPaydown showReceived />);
+    expect(container.querySelector('[data-spec="TX24"]').textContent).toBe("Abatimento de dívida—");
+    expect(container.querySelector('[data-spec="TX27"]').textContent).toBe("Empréstimo recebido—");
+  });
+});
+
 describe("TX25: recolhido ao rolar", () => {
   it("linha fixa “Resultado de dez” + valor + ⌄; o toque abre o cartão inteiro", () => {
     const { container } = render(<TransactionsSummaryCardMobile {...dec} resultado={-4603.23} receita={0} despesa={4603.23} debtPaydown={49403.17} collapsed />);

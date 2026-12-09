@@ -19,7 +19,11 @@ import { toFiniteNumber } from "../../../api/money";
  *           onRetry?: () => void, onClose?: () => void, onOpenDebt?: (debtId: string) => void }} props
  */
 
-const money = (value) => fmtValorDaLinha(toFiniteNumber(value), value?.currency);
+/* Ausência nunca vira zero (R-G1): valor nulo ou ilegível é “—”. */
+const money = (value) => {
+  const n = toFiniteNumber(value);
+  return n == null ? "—" : fmtValorDaLinha(n, value?.currency);
+};
 
 /** Título: a quitação e o empréstimo trazem o `description` do BE; o pagamento extra é “Pagamento extra do {nome}” (TX20). */
 export const movementTitle = (movement) =>
