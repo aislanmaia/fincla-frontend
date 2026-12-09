@@ -63,8 +63,8 @@ function PayoffColumn({ debt, mode, isMobile, onAction }) {
 }
 
 /** Quitada (D70–D74): dois blocos + detalhes + frase. */
-function SettledBlock({ debt, isMobile }) {
-  const s = settledBlocks(debt);
+function SettledBlock({ debt, schedule = null, isMobile }) {
+  const s = settledBlocks(debt, schedule);
   if (!s) return null;
   return (
     <Card data-spec="D71" style={{ padding: isMobile ? CARD_PAD.mainMobile : CARD_PAD.main, display: "flex", flexDirection: "column", gap: SPACE[20] }}>
@@ -101,7 +101,7 @@ function SettledBlock({ debt, isMobile }) {
  */
 export function DebtAmountBlock({ debt, schedule = null, today, isMobile = false, onAction }) {
   const mode = detailMode(debt);
-  if (mode === "settled") return <SettledBlock debt={debt} isMobile={isMobile} />;
+  if (mode === "settled") return <SettledBlock debt={debt} schedule={schedule} isMobile={isMobile} />;
   const progress = progressLine(debt, today, { isMobile });
   const line = installmentsLine(debt, schedule);
   const pendingTag = (debt.pending_confirmations?.prepayment_applications?.length ?? 0) > 0;

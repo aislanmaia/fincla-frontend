@@ -298,24 +298,28 @@ function currencyName(code) {
 
 // ---------------------------------------------------------------- quitada (D70–D75, R-D22)
 
-/** D71–D73 do BE (`settlement`): nada é subtraído aqui. */
-export function settledBlocks(debt) {
+/**
+ * D71–D73 do BE (`settlement`): nada é subtraído aqui. “quitadas juntas” = linhas do cronograma em `settled` (null enquanto o
+ * cronograma não chegou). A linha “dos R$ X que faltavam pagar, com os juros” (D72) não tem campo no contrato: o restante da dívida
+ * já é 0,00 depois de quitar e `settlement` não traz o valor de antes. Fica de fora até o BE expor esse número.
+ */
+export function settledBlocks(debt, schedule = null) {
   const s = debt.settlement;
   if (!s) return null;
   const cur = debt.currency;
   const estimate = s.estimate_at_the_time ? fmtEstimate(s.estimate_at_the_time, { currency: cur }) : null;
-  const total = debt.remaining_total ?? null;
+  const settledTogether = schedule ? (schedule.rows ?? []).filter((r) => r.status === "settled").length : null;
   return {
     onDate: `Quitada em ${fmtDate(s.settled_on)}`,
     paid: fmtMoney(s.paid, cur),
     paidNote: `você pagou para quitar${s.account?.name ? ` · saiu da ${s.account.name}` : ""}`,
     estimateNote: estimate ? `o Fincla estimava ${estimate}; o banco pediu ${fmtMoney(s.paid, cur)}` : null,
     forgone: fmtMoney(s.interest_forgone, cur),
-    forgoneNote: total ? `dos ${fmtMoney(total, cur)} que faltavam pagar, com os juros` : null,
+    forgoneNote: null,
     rows: [
       { key: "principal", label: "Abateu a dívida", value: fmtMoney(s.principal, cur) },
       { key: "cost", label: "Juros do período", value: fmtMoney(s.cost, cur) },
-      { key: "installments", label: "Parcelas", value: `${debt.installments?.paid ?? ABSENT} pagas · ${debt.installments?.remaining ?? ABSENT} quitadas juntas` },
+      { key: "installments", label: "Parcelas", value: `${debt.installments?.paid ?? ABSENT} pagas · ${settledTogether ?? ABSENT} quitadas juntas` },
     ],
     sentence: `Nada a pagar. As parcelas deixaram de ser lançadas em ${fmtDate(s.settled_on)}.`,
   };

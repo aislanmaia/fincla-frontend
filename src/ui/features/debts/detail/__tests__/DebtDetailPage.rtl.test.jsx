@@ -4,6 +4,7 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import family from "../../../../../api/__fixtures__/debt_family.example.json";
+import actionsFx from "../../../../../api/__fixtures__/debt_actions.example.json";
 
 const api = vi.hoisted(() => ({ getDebt: vi.fn(), getDebtSchedule: vi.fn(), listDebtEvents: vi.fn() }));
 vi.mock("../../../../../api/debts", async (orig) => ({ ...(await orig()), ...api }));
@@ -138,6 +139,19 @@ describe("B3.6 declarado, B3.7 quitada, B3.8 indisponível", () => {
     expect(menu.querySelectorAll('[data-spec="D80"]').length).toBe(5);
   });
 
+  it("quitada com a forma real do BE (settle_response.debt: restante 0,00): sem “R$ 0,00” nem “0 quitadas juntas”; as quitadas juntas vêm do cronograma", async () => {
+    api.getDebt.mockResolvedValue(clone(actionsFx.settle_response.debt));
+    const sch = clone(family.schedule);
+    sch.rows = sch.rows.map((r) => (r.status === "projected" ? { ...r, status: "settled" } : r));
+    api.getDebtSchedule.mockResolvedValue(sch);
+    renderScreen();
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    expect(spec("D71").textContent).toContain("R$ 50.010,00");
+    expect(spec("D72").textContent).toContain("R$ 17.434,68");
+    expect(spec("D72").textContent).not.toContain("R$ 0,00");
+    await waitFor(() => expect(spec("D73").textContent).toContain("12 pagas · 36 quitadas juntas"));
+    for (const id of ["D71", "D72", "D73", "D74"]) expect(spec(id).textContent).not.toMatch(/R\$ 0,00|0 quitadas/);
+  });
   it("quitada: blocos do BE sem subtrair, menu reduzido (B6.0)", async () => {
     const d = clone(family.detail_calculated);
     d.status = "settled";
