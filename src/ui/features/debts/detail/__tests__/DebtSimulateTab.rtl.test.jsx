@@ -10,6 +10,7 @@ const api = vi.hoisted(() => ({ simulatePayoff: vi.fn() }));
 vi.mock("../../../../../api/debts", async (orig) => ({ ...(await orig()), ...api }));
 
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
+import { notifyDebtChanged } from "../../model/hooks/debtInvalidation.js";
 import { DebtSimulateTab } from "../DebtSimulateTab.jsx";
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -165,5 +166,17 @@ describe("B3.4 Simular", () => {
     expect(screen.getByText("Dívida quitada: nada a simular.")).toBeTruthy();
     rerender(<DebtSimulateTab debt={clone(family.detail_declared)} {...props} />);
     expect(screen.getByText("Para simular, o Fincla precisa da taxa e do sistema de amortização")).toBeTruthy();
+  });
+
+  it("uma escrita da dívida (notifyDebtChanged) refaz o cálculo em tela; de outra dívida ou organização, não (B6)", async () => {
+    mount();
+    typeExtra("10.000,00");
+    await has("Você economiza R$ 7.276,18");
+    expect(api.simulatePayoff).toHaveBeenCalledTimes(1);
+    act(() => notifyDebtChanged("org-2", debt().id));
+    act(() => notifyDebtChanged("org-1", "outra-divida"));
+    expect(api.simulatePayoff).toHaveBeenCalledTimes(1);
+    act(() => notifyDebtChanged("org-1", debt().id));
+    await waitFor(() => expect(api.simulatePayoff).toHaveBeenCalledTimes(2));
   });
 });

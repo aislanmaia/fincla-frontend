@@ -8,6 +8,7 @@ import { OPACITY, RADIUS, SPACE, T } from "../../../tokens";
 import { MONEY_SIZES, TYPE } from "../../../typography";
 import { fmtDate, fmtMoney, fmtMonthYear, fmtRate, amortizationLabel, ordinal } from "../model/debtFormat.js";
 import { errorMessage, warningText } from "../model/debtMessages.js";
+import { useRefetchOnDebtChange } from "../model/hooks/debtInvalidation.js";
 import { usePayoffScenario } from "../model/hooks/usePayoffScenario.js";
 import { DebtBalanceChart } from "../shared/DebtBalanceChart.jsx";
 import { Field, MoneyField } from "../actions/actionsCommon.jsx";
@@ -71,6 +72,8 @@ function SimulatorBody({ debt, schedule, organizationId, today, isMobile = false
   const problem = inputProblem(inputs, cur, today);
   const body = useMemo(() => (mode === "calculated" && !problem ? scenarioBody(inputs, cur) : null), [mode, problem, inputs, cur]);
   const run = usePayoffScenario({ organizationId, debtId: debt.id, body, enabled: mode === "calculated" });
+  // Uma escrita (extra, quitação, saldo…) muda a dívida: o resultado em tela é de antes dela, então refaz o cálculo.
+  useRefetchOnDebtChange({ organizationId, debtId: debt.id, reload: run.retry, enabled: mode === "calculated" });
   const set = (patch) => setInputs((i) => ({ ...i, ...patch }));
 
   const unavailable = mode === "unavailable";
