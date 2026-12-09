@@ -65,7 +65,7 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
   const accounts = useAccountsForPayment({ organizationId, card: { id: "debt", currency } });
 
   const inputsValid = completeInputsValid(withCurrency, today);
-  const previewWanted = inputsValid && (stepKey === "installments" || stepKey === "preview" || stepKey === "fees");
+  const previewWanted = inputsValid && ["installments", "fees", "adoption", "disbursement", "preview"].includes(stepKey);
   const previewBody = useMemo(() => (previewWanted ? completePreviewBody(withCurrency) : null), [previewWanted, withCurrency]);
   const preview = useKeyedResource({
     key: previewBody ? debtRequestKey("preview", organizationId, JSON.stringify(previewBody)) : null,
@@ -134,6 +134,12 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
   const blocked = current === "preview" && (preview.status !== "ready" || (mismatch && state.paymentSource !== "contract"));
 
   const submit = async () => {
+    // O passo de recorrência existe e a escolha não foi feita (corrida): volta a pedi-la, nunca grava sem ela (adoção silenciosa = contagem dobrada).
+    if (!terms && steps.includes("adoption") && state.adoption === undefined) {
+      setStepKey("adoption");
+      setErrors({ adoption: validateCompleteStep("adoption", withCurrency, today).adoption });
+      return;
+    }
     if (terms) {
       const body = termsBody(withCurrency);
       const out = await termsAction.run(() => completeDebtTerms(organizationId, terms.debt.id, body), (error) => createErrorText(errorMessage(error, { currency }).text));
@@ -145,7 +151,7 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
       navigate(path);
       return;
     }
-    const body = completeCreateBody(withCurrency, today);
+    const body = completeCreateBody({ ...withCurrency, adoption: steps.includes("adoption") ? state.adoption : undefined }, today);
     const noticeText = candidate ? `“${candidate.description}” agora é a dívida ${name}` : `${name} cadastrado`;
     await save(body, { noticeText });
   };

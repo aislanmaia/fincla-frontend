@@ -214,3 +214,44 @@ describe("completar termos (E10)", () => {
     expect(call.data).toMatchObject({ source: "contract_terms", opening_mode: "balance", balance: "49403.17" });
   });
 });
+
+describe("recorrência candidata no completo (R-CR6)", () => {
+  const seguro = fixtures.adoption_candidates.items[1];
+  // Sem filtro o BE só acha pela categoria; com parcela e dia, acha a recorrência certa (R-A4).
+  const onlyWhenFiltered = (items) => ({ method: "GET", match: /adoption-candidates$/, reply: (c) => ok({ items: c.params.installment_amount ? items : [] }) });
+
+  it("candidata só por valor e dia: o passo aparece, a prévia carrega e a adoção vai no E4", async () => {
+    http = install({ over: [onlyWhenFiltered([seguro])] });
+    mount();
+    await throughRate({ mode: "balance" });
+    await fillInstallments({ mode: "balance" });
+    next();
+    await screen.findByRole("heading", { name: "Mais alguma coisa?" });
+    fireEvent.click(await screen.findByRole("radio", { name: /Conta principal/ }));
+    await waitFor(() => expect(header()).toMatch(/de 8$/));
+    next();
+    await screen.findByRole("heading", { name: "Essa parcela já está cadastrada como recorrência?" });
+    fireEvent.click(await screen.findByRole("radio", { name: new RegExp(seguro.description) }));
+    next();
+    await screen.findByRole("heading", { name: "Prévia das parcelas" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cadastrar dívida" }).disabled).toBe(false), { timeout: 3000 });
+    fireEvent.click(screen.getByRole("button", { name: "Cadastrar dívida" }));
+    await waitFor(() => expect(http.calls.some((c) => c.method === "POST" && c.path === "/debts")).toBe(true));
+    expect(http.calls.find((c) => c.method === "POST" && c.path === "/debts").data.adopt_series_id).toBe(seguro.series_id);
+  });
+
+  it("o passo existe e a escolha não foi feita: o cadastro não segue sem ela (nada some em silêncio)", async () => {
+    http = install({ over: [onlyWhenFiltered([seguro])] });
+    mount();
+    await throughRate({ mode: "balance" });
+    await fillInstallments({ mode: "balance" });
+    next();
+    await screen.findByRole("heading", { name: "Mais alguma coisa?" });
+    fireEvent.click(await screen.findByRole("radio", { name: /Conta principal/ }));
+    await waitFor(() => expect(header()).toMatch(/de 8$/));
+    next();
+    await screen.findByRole("heading", { name: "Essa parcela já está cadastrada como recorrência?" });
+    expect(screen.getByRole("button", { name: "Continuar" }).disabled).toBe(true);
+    expect(http.calls.some((c) => c.method === "POST" && c.path === "/debts")).toBe(false);
+  });
+});
