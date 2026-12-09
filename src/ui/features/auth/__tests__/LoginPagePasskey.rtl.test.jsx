@@ -19,6 +19,8 @@ import { LoginPage } from "../LoginPage.jsx";
 const OPTIONS = { challenge_id: "c1", options: { challenge: "abc" } };
 const cancel = () => Object.assign(new Error("cancelled"), { name: "NotAllowedError" });
 const httpError = (message) => new AxiosError("401", "ERR_BAD_REQUEST", undefined, undefined, { status: 401, data: { detail: { code: "unauthenticated", message } } });
+const tooMany = (retryAfter = 120) => new AxiosError("429", "ERR_BAD_REQUEST", undefined, undefined, { status: 429, data: { detail: { code: "too_many_attempts", message: "x", retry_after: retryAfter } } });
+const WAIT = "Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo.";
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15 Version/17.0 Mobile/15E148 Safari/604.1";
 
 let loginEvents;
@@ -87,6 +89,15 @@ describe("LoginPage passkey button", () => {
     renderLogin();
     fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID" }));
     expect(await screen.findByText(/Não foi possível entrar com a biometria/)).toBeTruthy();
+  });
+});
+
+describe("LoginPage 429", () => {
+  it("shows the friendly wait message when the button hits the limit", async () => {
+    vi.mocked(getLoginOptions).mockRejectedValue(tooMany());
+    renderLogin();
+    fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID" }));
+    expect(await screen.findByText(WAIT)).toBeTruthy();
   });
 });
 
@@ -237,6 +248,58 @@ describe("LoginPage autofill priority and renewal", () => {
       await tick(10 * 1000);
       expect(getLoginOptions).toHaveBeenCalledTimes(2);
       expect(startAuthentication).toHaveBeenCalledTimes(1);
+    });
+
+    it("backs off 10s, 30s, then 60s (cap) between failed autofill re-arms", async () => {
+      vi.mocked(browserSupportsWebAuthnAutofill).mockResolvedValue(true);
+      vi.mocked(getLoginOptions).mockRejectedValue(new Error("down"));
+      renderLogin();
+      await tick(0);
+      expect(getLoginOptions).toHaveBeenCalledTimes(1);
+      await tick(9_999);
+      expect(getLoginOptions).toHaveBeenCalledTimes(1);
+      await tick(1);
+      expect(getLoginOptions).toHaveBeenCalledTimes(2);
+      await tick(29_999);
+      expect(getLoginOptions).toHaveBeenCalledTimes(2);
+      await tick(1);
+      expect(getLoginOptions).toHaveBeenCalledTimes(3);
+      await tick(59_999);
+      expect(getLoginOptions).toHaveBeenCalledTimes(3);
+      await tick(1);
+      expect(getLoginOptions).toHaveBeenCalledTimes(4);
+      await tick(60_000);
+      expect(getLoginOptions).toHaveBeenCalledTimes(5);
+    });
+
+    it("after a 429 the autofill waits for retry_after instead of re-arming every 10 s", async () => {
+      vi.mocked(browserSupportsWebAuthnAutofill).mockResolvedValue(true);
+      vi.mocked(getLoginOptions).mockRejectedValueOnce(tooMany(300)).mockResolvedValue(OPTIONS);
+      vi.mocked(startAuthentication).mockReturnValue(new Promise(() => {}));
+      renderLogin();
+      await tick(0);
+      expect(screen.getByText(WAIT)).toBeTruthy();
+      await tick(299_000);
+      expect(getLoginOptions).toHaveBeenCalledTimes(1);
+      await tick(1_000);
+      expect(getLoginOptions).toHaveBeenCalledTimes(2);
+    });
+
+    it("a 429 on the button also keeps the autofill quiet until the wait is over", async () => {
+      vi.mocked(browserSupportsWebAuthnAutofill).mockResolvedValue(true);
+      vi.mocked(startAuthentication).mockReturnValue(new Promise(() => {}));
+      renderLogin();
+      await tick(0);
+      expect(getLoginOptions).toHaveBeenCalledTimes(1);
+      vi.mocked(getLoginOptions).mockRejectedValueOnce(tooMany(90)).mockResolvedValue(OPTIONS);
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID" })); });
+      await tick(0);
+      expect(getLoginOptions).toHaveBeenCalledTimes(2);
+      expect(screen.getByText(WAIT)).toBeTruthy();
+      await tick(80_000);
+      expect(getLoginOptions).toHaveBeenCalledTimes(2);
+      await tick(10_000);
+      expect(getLoginOptions).toHaveBeenCalledTimes(3);
     });
   });
 });

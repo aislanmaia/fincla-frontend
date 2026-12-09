@@ -21,9 +21,52 @@ export async function loginWithPasskey({ useBrowserAutofill = false, isCurrent =
   return result;
 }
 
-/** Cadastra este aparelho para a conta logada. */
-export async function registerThisDevice() {
-  const { challenge_id, options } = await getRegistrationOptions();
+const errorDetail = (error) => (axios.isAxiosError(error) ? error.response?.data?.detail : undefined);
+
+/** 403 do cadastro: a sessão é antiga e o backend quer a senha atual. */
+export const isReauthRequired = (error) =>
+  axios.isAxiosError(error) && error.response?.status === 403 && errorDetail(error)?.code === "passkey_reauth_required";
+
+/** 429 do backend (limite de tentativas de biometria). */
+export const isTooManyAttempts = (error) =>
+  axios.isAxiosError(error) && (error.response?.status === 429 || errorDetail(error)?.code === "too_many_attempts");
+
+/** Segundos de espera pedidos pelo backend (corpo ou cabeçalho Retry-After); `null` se não vieram. */
+export function retryAfterSeconds(error) {
+  if (!axios.isAxiosError(error)) return null;
+  const raw = errorDetail(error)?.retry_after ?? error.response?.headers?.["retry-after"];
+  const seconds = Number(raw);
+  return Number.isFinite(seconds) && seconds > 0 ? seconds : null;
+}
+
+export const TOO_MANY_ATTEMPTS = "Muitas tentativas seguidas. Aguarde alguns minutos e tente de novo.";
+export const WRONG_PASSWORD = "Senha incorreta";
+
+/**
+ * Cadastra este aparelho para a conta logada. Se o backend pedir a senha (sessão antiga), chama
+ * `requestPassword({ incorrect })` — que devolve a senha, ou `null` se o usuário desistir — e repete
+ * com ela até acertar, desistir ou o backend limitar as tentativas (429).
+ */
+export async function registerThisDevice({ requestPassword = null } = {}) {
+  let ceremony;
+  try {
+    ceremony = await getRegistrationOptions();
+  } catch (error) {
+    if (!isReauthRequired(error) || !requestPassword) throw error;
+    let incorrect = false;
+    for (;;) {
+      const password = await requestPassword({ incorrect });
+      if (password == null) throw Object.assign(new Error("password prompt cancelled"), { name: "AbortError" });
+      try {
+        ceremony = await getRegistrationOptions(password);
+        break;
+      } catch (retryError) {
+        if (!isReauthRequired(retryError)) throw retryError;
+        incorrect = true;
+      }
+    }
+  }
+  const { challenge_id, options } = ceremony;
   const credential = await startRegistration({ optionsJSON: options });
   return verifyRegistration({ challenge_id, credential, name: passkeyDeviceName(readPasskeyEnvironment()) });
 }
@@ -38,5 +81,13 @@ export const REGISTER_FAILED = "Não foi possível ativar agora. Tente de novo."
 export function describeRegisterError(error) {
   if (error?.name === "InvalidStateError") return REGISTER_ALREADY;
   if (isPasskeyCancel(error)) return null;
+  if (isTooManyAttempts(error)) return TOO_MANY_ATTEMPTS;
   return isApiError(error) ? handleApiError(error) : REGISTER_FAILED;
+}
+
+/** Mensagem para uma falha do login por biometria (botão ou preenchimento); `null` = cancelou, sem alarde. */
+export function describeLoginError(error, fallback) {
+  if (isPasskeyCancel(error)) return null;
+  if (isTooManyAttempts(error)) return TOO_MANY_ATTEMPTS;
+  return isApiError(error) ? handleApiError(error) : fallback;
 }

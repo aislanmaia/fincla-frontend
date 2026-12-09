@@ -16,11 +16,14 @@ import { T } from "../../tokens";
 import { G } from "../../typography";
 import { isOnboardingRequired } from "./sessionState.js";
 import { PASSKEY_OFFER_EVENT } from "../passkeys/passkeyEvents.js";
-import { isApiError, loginWithPasskey } from "../passkeys/passkeyActions.js";
+import { describeLoginError, isApiError, isTooManyAttempts, loginWithPasskey, retryAfterSeconds } from "../passkeys/passkeyActions.js";
 import { getPasskeyKind, hasWebAuthn, isPasskeyCancel, passkeyLoginLabel, readPasskeyEnvironment } from "../passkeys/passkeyPlatform.js";
 
 const AUTOFILL_RENEW_MS = 4 * 60 * 1000;
-const AUTOFILL_RETRY_MS = 10 * 1000;
+/** Espera antes de rearmar o preenchimento após falhas seguidas: cresce até o teto, para não martelar o servidor. */
+const AUTOFILL_BACKOFF_MS = [10 * 1000, 30 * 1000, 60 * 1000];
+/** Sem `retry_after` no 429 do botão, assume esta pausa antes de voltar ao autofill. */
+const DEFAULT_COOLDOWN_MS = 60 * 1000;
 const PASSKEY_FAILED = "Não foi possível entrar com a biometria. Tente de novo ou use sua senha.";
 
 /* ─── LOGIN PAGE ────────────────────────────────────────────── */
@@ -55,23 +58,35 @@ export const LoginPage = ({
   const autofillGen = useRef(0);
   const autofillTimer = useRef(null);
   const buttonCeremony = useRef(false);
+  const autofillFailures = useRef(0);
+  const autofillBlockedUntil = useRef(0);
   const armAutofill = useCallback(() => {
     window.clearTimeout(autofillTimer.current);
     if (!alive.current || buttonCeremony.current) return;
+    // Depois de um 429 (do botão ou do próprio autofill) o servidor pediu calma: só rearma passado o prazo.
+    const cooldown = autofillBlockedUntil.current - Date.now();
+    if (cooldown > 0) {
+      autofillTimer.current = window.setTimeout(() => armAutofill(), cooldown);
+      return;
+    }
     const gen = ++autofillGen.current;
     const isCurrent = () => alive.current && autofillGen.current === gen;
-    const later = (ms) => { autofillTimer.current = window.setTimeout(() => { if (isCurrent()) armAutofill(); }, ms); };
+    const later = (ms, onFire) => { autofillTimer.current = window.setTimeout(() => { if (isCurrent()) { onFire?.(); armAutofill(); } }, ms); };
     void (async () => {
       try {
         if (!(await browserSupportsWebAuthnAutofill()) || !isCurrent()) return;
-        later(AUTOFILL_RENEW_MS);
+        // Esperou o ciclo inteiro sem falhar: o backoff recomeça do menor valor.
+        later(AUTOFILL_RENEW_MS, () => { autofillFailures.current = 0; });
         await loginWithPasskey({ useBrowserAutofill: true, isCurrent });
       } catch (nextError) {
         if (!isCurrent()) return;
-        // Cancelar não é erro; só uma resposta do backend (ex.: 401) merece mensagem. Qualquer falha rearma.
-        if (!isPasskeyCancel(nextError) && isApiError(nextError)) setError(handleApiError(nextError));
+        // Cancelar não é erro; só uma resposta do backend (ex.: 401, 429) merece mensagem. Qualquer falha rearma, com espera crescente.
+        if (!isPasskeyCancel(nextError) && isApiError(nextError)) setError(describeLoginError(nextError));
         window.clearTimeout(autofillTimer.current);
-        later(AUTOFILL_RETRY_MS);
+        const step = AUTOFILL_BACKOFF_MS[Math.min(autofillFailures.current, AUTOFILL_BACKOFF_MS.length - 1)];
+        autofillFailures.current += 1;
+        const asked = isTooManyAttempts(nextError) ? (retryAfterSeconds(nextError) ?? 0) * 1000 : 0;
+        later(Math.max(step, asked));
       }
     })();
   }, []);
@@ -99,7 +114,9 @@ export const LoginPage = ({
       await loginWithPasskey();
     } catch (nextError) {
       // Usuário fechou o diálogo do sistema: volta ao normal, sem alarde.
-      if (!isPasskeyCancel(nextError)) setError(isApiError(nextError) ? handleApiError(nextError) : PASSKEY_FAILED);
+      const text = describeLoginError(nextError, PASSKEY_FAILED);
+      if (text) setError(text);
+      if (isTooManyAttempts(nextError)) autofillBlockedUntil.current = Date.now() + (retryAfterSeconds(nextError) ?? DEFAULT_COOLDOWN_MS / 1000) * 1000;
     } finally {
       buttonCeremony.current = false;
       if (alive.current) {

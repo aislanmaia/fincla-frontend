@@ -9,6 +9,7 @@ vi.mock("../passkeyActions.js", async (orig) => ({ ...(await orig()), registerTh
 
 import { deletePasskey, listPasskeys } from "../../../../api/passkeys";
 import { registerThisDevice } from "../passkeyActions.js";
+import { PASSKEYS_CHANGED_EVENT } from "../passkeyEvents.js";
 import { PasskeySettings } from "../PasskeySettings.jsx";
 
 const ITEMS = [
@@ -83,5 +84,46 @@ describe("PasskeySettings", () => {
     const { container } = render(<PasskeySettings />);
     expect(container).toBeEmptyDOMElement();
     expect(listPasskeys).not.toHaveBeenCalled();
+  });
+
+  it("asks for the password when registration requires it and continues after it is sent", async () => {
+    vi.mocked(listPasskeys).mockResolvedValue([]);
+    vi.mocked(registerThisDevice).mockImplementation(async ({ requestPassword }) => {
+      expect(await requestPassword({ incorrect: false })).toBe("s3nha");
+      return { id: "p9", name: "Android", created_at: "2026-12-09T12:00:00Z", last_used_at: null };
+    });
+    render(<PasskeySettings />);
+    fireEvent.click(await screen.findByRole("button", { name: "Ativar neste aparelho" }));
+    fireEvent.change(await screen.findByLabelText("Senha atual"), { target: { value: "s3nha" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    expect(await screen.findByText("Android")).toBeTruthy();
+    expect(screen.queryByLabelText("Senha atual")).toBeNull();
+  });
+
+  it("shows 'Senha incorreta' on a wrong password and quietly aborts on Cancelar", async () => {
+    vi.mocked(listPasskeys).mockResolvedValue([]);
+    vi.mocked(registerThisDevice).mockImplementation(async ({ requestPassword }) => {
+      await requestPassword({ incorrect: false });
+      const second = await requestPassword({ incorrect: true });
+      if (second == null) throw Object.assign(new Error("cancelled"), { name: "AbortError" });
+    });
+    render(<PasskeySettings />);
+    fireEvent.click(await screen.findByRole("button", { name: "Ativar neste aparelho" }));
+    fireEvent.change(await screen.findByLabelText("Senha atual"), { target: { value: "errada" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    expect(await screen.findByText("Senha incorreta")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    await waitFor(() => expect(screen.queryByLabelText("Senha atual")).toBeNull());
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByRole("button", { name: "Ativar neste aparelho" })).toBeTruthy();
+  });
+
+  it("rereads the list when the server may have changed it (password change)", async () => {
+    render(<PasskeySettings />);
+    await screen.findByText("iPhone");
+    vi.mocked(listPasskeys).mockResolvedValue([]);
+    window.dispatchEvent(new CustomEvent(PASSKEYS_CHANGED_EVENT));
+    expect(await screen.findByText("Nenhum aparelho cadastrado ainda.")).toBeTruthy();
+    expect(screen.queryByText("iPhone")).toBeNull();
   });
 });

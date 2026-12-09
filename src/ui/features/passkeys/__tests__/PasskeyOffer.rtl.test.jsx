@@ -190,4 +190,26 @@ describe("PasskeyOffer", () => {
     await offer();
     expect(await screen.findByTestId("passkey-offer-backdrop")).toBeTruthy();
   });
+
+  it("asks for the password inline when registration requires it", async () => {
+    vi.mocked(registerThisDevice).mockImplementation(async ({ requestPassword }) => {
+      expect(await requestPassword({ incorrect: false })).toBe("s3nha");
+      return { id: "p1" };
+    });
+    render(<PasskeyOffer />);
+    await offer();
+    fireEvent.click(await screen.findByRole("button", { name: /^Ativar / }));
+    fireEvent.change(await screen.findByLabelText("Senha atual"), { target: { value: "s3nha" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar" }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  });
+
+  it("closes (without a permanent refusal) if the route becomes /checkout after it opened", async () => {
+    render(<PasskeyOffer />);
+    await offer();
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    window.history.pushState({}, "", "/checkout");
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull(), { timeout: 2000 });
+    expect(window.localStorage.getItem(offerDismissedKey("u1"))).toBeNull();
+  });
 });

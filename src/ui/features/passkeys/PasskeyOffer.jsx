@@ -7,9 +7,11 @@ import { useFocusTrap } from "../../components/useFocusTrap.js";
 import { RADIUS, SPACE, T } from "../../tokens";
 import { G, TYPE } from "../../typography";
 import { describeRegisterError, registerThisDevice } from "./passkeyActions.js";
+import { PasswordPrompt, usePasswordRequest } from "./PasskeyPasswordPrompt.jsx";
 import { PASSKEY_OFFER_EVENT } from "./passkeyEvents.js";
 import { hasPlatformAuthenticator, passkeyMethodName, passkeyMethodPhrase, readPasskeyEnvironment } from "./passkeyPlatform.js";
 
+const ROUTE_RECHECK_MS = 500;
 const WIDE_QUERY = "(min-width: 768px)";
 export const offerDismissedKey = (userId) => `fincla_passkey_offer_dismissed:${userId}`;
 
@@ -27,7 +29,15 @@ function writeDismissed(userId) {
 }
 
 /** Conteúdo comum da folha (celular) e do diálogo (computador). */
-function OfferBody({ method, phrase, busy, message, onAccept, onDismiss }) {
+function OfferBody({ method, phrase, busy, message, onAccept, onDismiss, passwordRequest }) {
+  if (passwordRequest.prompt) {
+    return (
+      <div style={{ marginTop: SPACE[8] }}>
+        <PasswordPrompt key={passwordRequest.prompt.id} incorrect={passwordRequest.prompt.incorrect}
+          onSubmit={passwordRequest.submit} onCancel={passwordRequest.cancel} />
+      </div>
+    );
+  }
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE[16], marginTop: SPACE[8] }}>
       <p style={{ ...G, fontSize: 16, lineHeight: 1.5, color: T.ink, margin: 0 }}>
@@ -85,6 +95,8 @@ export function PasskeyOffer() {
   const [userId, setUserId] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+  const passwordRequest = usePasswordRequest();
+  const { request: requestPassword, cancel: cancelPassword } = passwordRequest;
   const wide = isWide();
   const env = readPasskeyEnvironment();
 
@@ -105,7 +117,7 @@ export function PasskeyOffer() {
         /* sem convite: nunca atrapalha o login */
       }
     };
-    const onSessionEnded = () => { setUserId(null); setBusy(false); setMessage(""); };
+    const onSessionEnded = () => { setUserId(null); setBusy(false); setMessage(""); cancelPassword(); };
     window.addEventListener(PASSKEY_OFFER_EVENT, onOffer);
     window.addEventListener(SESSION_ENDED_EVENT, onSessionEnded);
     return () => {
@@ -113,7 +125,21 @@ export function PasskeyOffer() {
       window.removeEventListener(PASSKEY_OFFER_EVENT, onOffer);
       window.removeEventListener(SESSION_ENDED_EVENT, onSessionEnded);
     };
-  }, []);
+  }, [cancelPassword]);
+
+  // Um redirecionamento tardio (ex.: para /checkout) pode chegar com o convite já aberto: fecha sem recusa permanente.
+  useEffect(() => {
+    if (!userId) return undefined;
+    const recheck = () => {
+      if (isSessionReady() && getSessionUserId() === userId && offerAllowedHere(window.location.pathname)) return;
+      cancelPassword();
+      setUserId(null);
+      setBusy(false);
+    };
+    const timer = window.setInterval(recheck, ROUTE_RECHECK_MS);
+    window.addEventListener("popstate", recheck);
+    return () => { window.clearInterval(timer); window.removeEventListener("popstate", recheck); };
+  }, [userId, cancelPassword]);
 
   // Esc, fundo, "Fechar" e arrasto só fecham: voltam no próximo login por senha. Nada disso vale durante a ativação.
   const close = useCallback(() => { if (!busy) setUserId(null); }, [busy]);
@@ -128,7 +154,7 @@ export function PasskeyOffer() {
     setBusy(true);
     setMessage("");
     try {
-      await registerThisDevice();
+      await registerThisDevice({ requestPassword });
       setBusy(false);
       setUserId(null);
     } catch (error) {
@@ -137,10 +163,10 @@ export function PasskeyOffer() {
       if (text) setMessage(text);
       setBusy(false);
     }
-  }, []);
+  }, [requestPassword]);
 
   if (!userId) return null;
-  const body = <OfferBody method={passkeyMethodName(env)} phrase={passkeyMethodPhrase(env)} busy={busy} message={message} onAccept={accept} onDismiss={refuse} />;
+  const body = <OfferBody method={passkeyMethodName(env)} phrase={passkeyMethodPhrase(env)} busy={busy} message={message} onAccept={accept} onDismiss={refuse} passwordRequest={passwordRequest} />;
   if (wide) return <OfferDialog onClose={close} dismissible={!busy}>{body}</OfferDialog>;
   return <BottomSheet native title={TITLE} closeLabel="Fechar" testIdPrefix="passkey-offer" trapFocus dismissible={!busy} onClose={close}>{body}</BottomSheet>;
 }

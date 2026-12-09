@@ -8,6 +8,8 @@ import { SectionCard, SectionHeader } from "../settings/SectionCard.jsx";
 import { RADIUS, SPACE, T } from "../../tokens";
 import { G, TYPE } from "../../typography";
 import { describeRegisterError, isApiError, registerThisDevice } from "./passkeyActions.js";
+import { PASSKEYS_CHANGED_EVENT } from "./passkeyEvents.js";
+import { PasswordPrompt, usePasswordRequest } from "./PasskeyPasswordPrompt.jsx";
 import { hasWebAuthn } from "./passkeyPlatform.js";
 
 const COPY = {
@@ -39,14 +41,21 @@ export function PasskeySettings() {
   const [busy, setBusy] = useState(false);
   const [confirmId, setConfirmId] = useState(null);
   const [message, setMessage] = useState({ text: "", kind: "info" });
+  const passwordRequest = usePasswordRequest();
+  const { request: requestPassword } = passwordRequest;
 
+  // Relê a lista na abertura e sempre que o servidor pode tê-la mudado (ex.: troca de senha remove as biometrias).
   useEffect(() => {
     if (isClientView) return undefined;
     let alive = true;
-    listPasskeys()
-      .then((list) => { if (alive) setItems(list); })
-      .catch(() => { if (alive) setLoadError(true); });
-    return () => { alive = false; };
+    const load = () => {
+      listPasskeys()
+        .then((list) => { if (alive) { setItems(list); setLoadError(false); } })
+        .catch(() => { if (alive) setLoadError(true); });
+    };
+    load();
+    window.addEventListener(PASSKEYS_CHANGED_EVENT, load);
+    return () => { alive = false; window.removeEventListener(PASSKEYS_CHANGED_EVENT, load); };
   }, [isClientView]);
 
   const activate = useCallback(async () => {
@@ -54,7 +63,7 @@ export function PasskeySettings() {
     setBusy(true);
     setMessage({ text: "", kind: "info" });
     try {
-      const created = await registerThisDevice();
+      const created = await registerThisDevice({ requestPassword });
       setItems((current) => [...(current ?? []), created]);
       setMessage({ text: COPY.added, kind: "info" });
     } catch (error) {
@@ -63,7 +72,7 @@ export function PasskeySettings() {
     } finally {
       setBusy(false);
     }
-  }, [busy]);
+  }, [busy, requestPassword]);
 
   const remove = useCallback(async (id) => {
     if (busy) return;
@@ -114,7 +123,11 @@ export function PasskeySettings() {
             ))}
           </ul>
         )}
-        {supported && (
+        {passwordRequest.prompt && (
+          <PasswordPrompt key={passwordRequest.prompt.id} incorrect={passwordRequest.prompt.incorrect}
+            onSubmit={passwordRequest.submit} onCancel={passwordRequest.cancel} />
+        )}
+        {supported && !passwordRequest.prompt && (
           <button type="button" onClick={() => { void activate(); }} disabled={busy} style={{ ...outlineBtn, alignSelf: "flex-start", opacity: busy ? 0.6 : 1 }}>
             Ativar neste aparelho
           </button>

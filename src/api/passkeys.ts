@@ -1,5 +1,6 @@
 // api/passkeys.ts — entrar com Face ID / digital (WebAuthn). Contrato: /auth/passkeys/*.
 import apiClient from './client';
+import axios from 'axios';
 import { isTransientLoginFailure, withTransientRetries } from './loginResilience';
 import type { LoginResponse } from './types';
 
@@ -16,8 +17,14 @@ export interface PasskeyCeremony {
   options: any;
 }
 
-export const getRegistrationOptions = async (): Promise<PasskeyCeremony> => {
-  const response = await apiClient.post<PasskeyCeremony>('/auth/passkeys/registration/options');
+/**
+ * Sem senha na primeira tentativa; se a sessão tem mais de 10 min o backend responde 403
+ * `passkey_reauth_required` e o pedido se repete com `currentPassword`.
+ */
+export const getRegistrationOptions = async (currentPassword?: string): Promise<PasskeyCeremony> => {
+  const response = currentPassword === undefined
+    ? await apiClient.post<PasskeyCeremony>('/auth/passkeys/registration/options')
+    : await apiClient.post<PasskeyCeremony>('/auth/passkeys/registration/options', { current_password: currentPassword });
   return response.data;
 };
 
@@ -39,13 +46,20 @@ export const deletePasskey = async (id: string): Promise<void> => {
   await apiClient.delete(`/auth/passkeys/${encodeURIComponent(id)}`);
 };
 
+/** 429 / 403 são respostas do backend ("espere", "confirme a senha"): repetir só piora. */
+const isRetryablePasskeyFailure = (error: unknown): boolean => {
+  const status = axios.isAxiosError(error) ? error.response?.status : undefined;
+  if (status === 429 || status === 403) return false;
+  return isTransientLoginFailure(error);
+};
+
 // Os dois pedidos de login são públicos: um 401 aqui é "não deu para entrar", nunca "sessão expirada".
 // Como o login por senha, repete só falhas transientes (a conexão fria do servidor logo ao abrir a tela).
 export const getLoginOptions = async (): Promise<PasskeyCeremony> =>
   withTransientRetries(async () => {
     const response = await apiClient.post<PasskeyCeremony>('/auth/passkeys/login/options', {}, { skipAuthExpired: true });
     return response.data;
-  }, isTransientLoginFailure);
+  }, isRetryablePasskeyFailure);
 
 /** Mesmo corpo do `POST /auth/login`: guarda o token como o login por senha. */
 export const verifyLogin = async (payload: { challenge_id: string; credential: unknown }): Promise<LoginResponse> => {
