@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   debtBadgeLabel,
+  debtMovementsRequest,
   debtMovementsToRows,
   mergeDebtMovementRows,
   movementBadgeLabel,
@@ -110,5 +111,27 @@ describe("mergeDebtMovementRows", () => {
   it("lista paginada: a movimentação mais antiga que a última linha carregada espera a próxima página", () => {
     const merged = mergeDebtMovementRows([tx("a", "2026-12-20")], [mov], { hasMore: true });
     expect(merged.map((r) => r.id)).toEqual(["a"]);
+  });
+});
+
+describe("debtMovementsRequest (E24 só com o período inteiro)", () => {
+  const range = { date_start: "2026-12-01", date_end: "2026-12-31" };
+  it("período completo, sem conta: um pedido", () => {
+    const r = debtMovementsRequest("org-1", range, []);
+    expect(r.queries).toEqual([{ dateStart: "2026-12-01", dateEnd: "2026-12-31" }]);
+    expect(r.key).toContain("org-1");
+  });
+  it("várias contas: um pedido por conta", () => {
+    expect(debtMovementsRequest("org-1", range, ["a", "b"]).queries.map((q) => q.accountId)).toEqual(["a", "b"]);
+  });
+  it("sem date_end (ou sem date_start, ou sem organização): nenhum pedido", () => {
+    expect(debtMovementsRequest("org-1", { date_start: "2026-12-01" }, [])).toBeNull();
+    expect(debtMovementsRequest("org-1", { date_start: "2026-12-01", date_end: "" }, [])).toBeNull();
+    expect(debtMovementsRequest("org-1", { date_end: "2026-12-31" }, [])).toBeNull();
+    expect(debtMovementsRequest("", range, [])).toBeNull();
+  });
+  it("a chave muda com organização, período e conta", () => {
+    const k = (o, r, a) => debtMovementsRequest(o, r, a).key;
+    expect(new Set([k("o1", range, []), k("o2", range, []), k("o1", { ...range, date_end: "2026-12-30" }, []), k("o1", range, ["a"])]).size).toBe(4);
   });
 });

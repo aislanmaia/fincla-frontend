@@ -152,11 +152,14 @@ export function TransactionsStats({
      volta a pintar por cima do vizinho, mesmo fora da escada. */
   const caixaRef = useRef(null);
   const [larguraMedida, setLarguraMedida] = useState(0);
+  /* A faixa com Dívidas compara com os limiares da SPEC pela largura da CAIXA inteira (com borda), não pela interna. */
+  const [larguraCaixa, setLarguraCaixa] = useState(0);
   useEffect(() => {
     const el = caixaRef.current;
     if (!el || typeof ResizeObserver === "undefined") return undefined;
     const ro = new ResizeObserver(([entry]) => {
       setLarguraMedida(Math.round(entry.target.clientWidth));
+      setLarguraCaixa(Math.round(entry.target.offsetWidth));
     });
     ro.observe(el);
     return () => ro.disconnect();
@@ -217,8 +220,8 @@ export function TransactionsStats({
   ];
   /* O que a grade DESENHA: cada coluna vale `minmax(min-content, 1fr)` — iguais quando há folga, e nunca menores que o
      conteúdo. Então k colunas pedem a SOMA do item mais largo de cada coluna, mais os divisores entre elas e a caixa.
-     Com o rótulo ao lado o item pede o texto inteiro; com o rótulo em cima ele pode quebrar, e pede só a maior palavra
-     (`labelMin`) ou o valor, o que for maior. */
+     Com o rótulo ao lado, ou em cima numa linha só, o item pede o texto inteiro; em grade com o rótulo em cima ele pode
+     quebrar, e pede só a maior palavra (`labelMin`) ou o valor, o que for maior. */
   const needs = (() => {
     if (!medidas || medidas.label.length !== figs.length) return {};
     const { label: L, labelMin: LM, value: V } = medidas;
@@ -232,13 +235,15 @@ export function TransactionsStats({
       return sum + (k - 1) * DIVIDER_PX + BOX_PX;
     };
     if (nFig >= 5) {
-      const top = figs.map((_, i) => Math.max(LM[i] ?? 0, V[i]));
-      return { row: columns(5, top), grid3: columns(3, top) };
+      /* Em linha o rótulo não quebra (a prancha mede com `white-space: nowrap`): pede o texto inteiro. Em 3 + 2 ele pode quebrar. */
+      const inline = figs.map((_, i) => Math.max(L[i], V[i]));
+      const wrapped = figs.map((_, i) => Math.max(LM[i] ?? 0, V[i]));
+      return { row: columns(5, inline), grid3: columns(3, wrapped) };
     }
     const beside = figs.map((_, i) => L[i] + LABEL_GAP_PX + V[i]);
     return { row: columns(4, beside), grid2: columns(2, beside) };
   })();
-  const modo = comDividas ? stripLayoutMode(nFig, larguraMedida, needs) : null;
+  const modo = comDividas ? stripLayoutMode(nFig, larguraCaixa, needs) : null;
 
   /* `receita` vem do summary remoto (o filtro INTEIRO), enquanto `countReceita`
      conta só as linhas carregadas. Dividir um pelo outro dava uma "média" que
@@ -447,7 +452,7 @@ export function TransactionsStats({
                      modo só vale quando o texto inteiro cabe. */
                   minWidth: 0,
                   overflowWrap: "break-word",
-                  whiteSpace: lay.top ? "normal" : "nowrap",
+                  whiteSpace: lay.top && modo !== "row-top" ? "normal" : "nowrap",
                 }}
               >
                 {f.label}

@@ -102,8 +102,8 @@ import { useHasMobileChrome, useMobileMenu, useMobileScroller, useMobileSelectio
 import { BulkActionsToolbar, RowCheckbox, SelectionCount, bulkButton } from "../features/selection/BulkSelection.jsx";
 import { BulkMoveDialog } from "../features/transactions/bulkMove/BulkMoveDialog.jsx";
 import { mergeTransferRows, transfersToRows } from "../features/transactions/transferRows.js";
-import { debtBadgeLabel, debtMovementsToRows, mergeDebtMovementRows } from "../features/transactions/debtMovementRows.js";
-import { DebtInstallmentDeleteConfirm, DebtMovementDetail } from "../features/transactions/DebtMovementDetail.jsx";
+import { debtBadgeLabel, debtMovementsRequest, debtMovementsToRows, mergeDebtMovementRows } from "../features/transactions/debtMovementRows.js";
+import { DebtInstallmentDeleteConfirm, DebtMovementDetail, movementTitle } from "../features/transactions/DebtMovementDetail.jsx";
 import { TransactionsSummaryCardMobile, useCardCollapsed } from "../features/transactions/TransactionsSummaryCardMobile.jsx";
 import { listDebtMovements } from "../../api/debtMovements";
 import { notifyDebtChanged } from "../features/debts/model/hooks/debtInvalidation.js";
@@ -2401,19 +2401,18 @@ function TransacoesPageBody({
     () => transactionsDateRangeFor(filter.period, filter.customFrom, filter.customTo),
     [filter.period, filter.customFrom, filter.customTo],
   );
-  const debtMovementsKey = debtMovementsSummary && organizationId && debtMovementsRange.date_start && debtMovementsRange.date_end
-    ? JSON.stringify([organizationId, debtMovementsRange.date_start, debtMovementsRange.date_end, effectiveAccountSel])
-    : null;
+  const debtMovementsReq = useMemo(
+    () => (debtMovementsSummary ? debtMovementsRequest(organizationId, debtMovementsRange, effectiveAccountSel) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [debtMovementsSummary != null, organizationId, debtMovementsRange, JSON.stringify(effectiveAccountSel)],
+  );
+  const debtMovementsKey = debtMovementsReq?.key ?? null;
   const [debtMovementsState, setDebtMovementsState] = useState({ key: null, items: [], failed: false });
   const [debtMovementsRetry, setDebtMovementsRetry] = useState(0);
   useEffect(() => {
     if (!debtMovementsKey) return undefined;
     let cancelled = false;
-    const query = { dateStart: debtMovementsRange.date_start, dateEnd: debtMovementsRange.date_end };
-    /* E24 recebe UMA conta; com várias no filtro, uma chamada por conta (a movimentação tem uma conta só). */
-    const calls = effectiveAccountSel.length
-      ? effectiveAccountSel.map((accountId) => listDebtMovements(organizationId, { ...query, accountId }))
-      : [listDebtMovements(organizationId, query)];
+    const calls = debtMovementsReq.queries.map((query) => listDebtMovements(organizationId, query));
     Promise.all(calls)
       .then((answers) => {
         const byId = new Map();
@@ -2448,6 +2447,10 @@ function TransacoesPageBody({
     return mergeDebtMovementRows(withTransfers, debtMovementRows, mergeOptions);
   }, [transactionsWindow, transferRows, debtMovementRows, sortedByDate, shouldUseRealData, transactionsData.hasMore,
       visible, filtered.length, filter.sort]);
+  /* A contagem do cabeçalho = as movimentações que a lista de fato tem (TX22: a sem conta não aparece, e a soma do
+     servidor também a deixa de fora). Enquanto o E24 não respondeu, vale a contagem do resumo. */
+  const debtMovementsLoaded = Boolean(debtMovementsKey && debtMovementsState.key === debtMovementsKey);
+  const debtMovementsCount = debtMovementsLoaded ? debtMovementRows.length : (debtMovementsBlock?.count ?? 0);
   const shownMovementCount = displayedRows.filter((r) => r.kind === "debtMovement").length;
   const shownTransferCount = displayedRows.length - transactionsWindow.length - shownMovementCount;
   /** Transferências existem no recorte mas a ordenação não é por data: avisa. */
@@ -3895,7 +3898,7 @@ function TransacoesPageBody({
               ? [...new Set([...bulkSelected, ...selectableLoadedIds])]
               : bulkSelected.filter((id) => !selectableLoadedSet.has(id)))} />
         ) : null}
-        total={filteredCount + (debtMovementsBlock?.count ?? 0)}
+        total={filteredCount + debtMovementsCount}
         /* Com recorte de conta, o "de N" seria o total da ORGANIZAÇÃO — outra
            grandeza, que confunde no extrato de uma conta. */
         totalUnfiltered={narrowedByMoreThanPeriod && effectiveAccountSel.length === 0 ? periodTotal.total : null}
@@ -4183,8 +4186,9 @@ function TransacoesPageBody({
                       Mesmo padrão dos itens de fatura em Cartões. */}
                   {selected?.id === tx.id && isMobile && tx.kind === "debtMovement" && (
                     /* Celular: a movimentação abre numa folha de baixo, não na sanfona (TX19). */
-                    <BottomSheet native title="" ariaLabel={tx.movement?.label} onClose={() => setSelected(null)} trapFocus>
-                      <DebtMovementDetail movement={tx.movement} isMobile onOpenDebt={openDebt} />
+                    <BottomSheet native title={movementTitle(tx.movement)} onClose={() => setSelected(null)} trapFocus>
+                      {/* O título já é o da folha; o detalhe não o repete. */}
+                      <DebtMovementDetail movement={tx.movement} isMobile hideTitle onOpenDebt={openDebt} />
                     </BottomSheet>
                   )}
                   {selected?.id === tx.id && !(isMobile && tx.kind === "debtMovement") && (
@@ -4604,6 +4608,7 @@ function TransacoesPageBody({
       {/* Celular: o cartão de resumo (B7, opção A) vem logo abaixo do título, em todo mês, antes da busca. */}
       {isMobile && (
         <TransactionsSummaryCardMobile
+          pageGap={14}
           resultado={saldo}
           receita={totalReceita}
           despesa={totalDespesaLiquido}

@@ -314,6 +314,14 @@ describe("contagem do cabeçalho (inclui as movimentações)", () => {
     await waitFor(() => expect(phone.container.querySelector('[data-spec="TX11"]')).not.toBeNull());
     await waitFor(() => expect(screen.getByTestId("transactions-list-header").textContent).toMatch(/^8transações/));
   });
+  it("TX22: a movimentação sem conta não aparece e não entra na contagem (count do resumo = 2, linhas = 1)", async () => {
+    summaryMock.debt_movements = { ...summaryMock.debt_movements, count: 2 };
+    listDebtMovementsMock.mockResolvedValue({ items: [settlement, { ...received, id: "m-noacc", account: null }] });
+    const { container } = renderPage();
+    await waitFor(() => expect(rows(container).length).toBe(8));
+    expect(container.querySelector('[data-tx-row="debt-movement:m-noacc"]')).toBeNull();
+    expect(screen.getByTestId("transactions-list-header").textContent).toMatch(/^8transações/);
+  });
   it("novembro: 1 transação + 1 movimentação = 2 transações", async () => {
     vi.setSystemTime(new Date("2026-11-30T12:00:00"));
     summaryMock = summaryOf(fixture.transactions_summary_with_debt_received);
@@ -464,6 +472,20 @@ describe("cabeçalho da lista (TX10, TX11)", () => {
     const { container } = renderPage({ isMobile: true });
     await waitFor(() => expect(container.querySelector('[data-spec="TX11"]')).not.toBeNull());
     expect(container.querySelector('[data-spec="TX11"]').textContent).toContain(`−R$${NB}54.006,40`);
+  });
+});
+
+describe("celular: folha da movimentação", () => {
+  it("o título aparece uma vez só (na folha), sem h2 vazio", async () => {
+    listDebtMovementsMock.mockResolvedValue({ items: [settlement] });
+    Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 390 });
+    const { container } = renderPage({ isMobile: true });
+    await waitFor(() => expect(rows(container).length).toBe(8));
+    await userEvent.click(container.querySelector('[data-tx-row="debt-movement:m-settle"]'));
+    const dialog = await screen.findByRole("dialog");
+    const headings = [...dialog.querySelectorAll("h2")];
+    expect(headings.every((h) => h.textContent.trim() !== "")).toBe(true);
+    expect(within(dialog).getAllByText("Quitação do Financiamento do carro").length).toBe(1);
   });
 });
 

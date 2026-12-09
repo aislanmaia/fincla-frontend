@@ -101,3 +101,19 @@ export function debtMovementsToRows(movements, { dateStart, dateEnd } = {}) {
 export function mergeDebtMovementRows(rows, movementRows, options = {}) {
   return mergeTransferRows(rows, movementRows, options);
 }
+
+/**
+ * Pedidos do E24 para o período e as contas do filtro. `null` quando não dá para perguntar: sem organização, ou sem as
+ * DUAS datas do período (o E24 exige o intervalo inteiro). O E24 recebe UMA conta, então com várias há um pedido por
+ * conta (a movimentação tem uma conta só). `key` identifica o pedido para descartar respostas atrasadas de outro filtro.
+ */
+export function debtMovementsRequest(organizationId, range, accountIds = []) {
+  const dateStart = range?.date_start;
+  const dateEnd = range?.date_end;
+  if (!organizationId || !dateStart || !dateEnd) return null;
+  const query = { dateStart, dateEnd };
+  return {
+    key: JSON.stringify([organizationId, dateStart, dateEnd, accountIds]),
+    queries: accountIds.length ? accountIds.map((accountId) => ({ ...query, accountId })) : [query],
+  };
+}

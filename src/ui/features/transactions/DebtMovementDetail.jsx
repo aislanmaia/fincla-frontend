@@ -29,7 +29,7 @@ const money = (value) => {
 export const movementTitle = (movement) =>
   movement.kind === "prepayment" ? `Pagamento extra do ${movement.debt?.name ?? ""}` : movement.description;
 
-export function DebtMovementDetail({ movement, isMobile = false, loading = false, error = false, onRetry, onClose, onOpenDebt }) {
+export function DebtMovementDetail({ movement, isMobile = false, loading = false, error = false, onRetry, onClose, onOpenDebt, hideTitle = false }) {
   const frame = { ...G, display: "flex", flexDirection: "column", gap: SPACE[10], padding: isMobile ? SPACE[12] : SPACE[16] };
 
   if (error) {
@@ -91,7 +91,7 @@ export function DebtMovementDetail({ movement, isMobile = false, loading = false
     <div data-spec={spec} data-testid="debt-movement-detail" style={frame}>
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: SPACE[10] }}>
         <div style={{ minWidth: 0 }}>
-          <div style={{ ...(isMobile ? TYPE.sheetTitle : TYPE.drawerTitle), color: T.ink }}>{movementTitle(movement)}</div>
+          {hideTitle ? null : <div style={{ ...(isMobile ? TYPE.sheetTitle : TYPE.drawerTitle), color: T.ink }}>{movementTitle(movement)}</div>}
           <div style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{[dateLabel, accountName].filter(Boolean).join(" · ")}</div>
         </div>
         {onClose ? (

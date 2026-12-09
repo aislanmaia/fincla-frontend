@@ -84,6 +84,15 @@ describe("duas moedas: total nulo, linha à vista como “—”", () => {
   });
 });
 
+describe("TX25 recolhido não soma altura", () => {
+  it("o invólucro de altura zero devolve o gap da coluna (marginBottom negativo)", () => {
+    const { container } = render(<TransactionsSummaryCardMobile {...dec} resultado={-1} receita={0} despesa={1} collapsed pageGap={14} />);
+    const wrapper = container.querySelector('[data-spec="TX25"]').parentElement;
+    expect(wrapper.style.height).toBe("0px");
+    expect(wrapper.style.marginBottom).toBe("-14px");
+  });
+});
+
 describe("TX25: recolhido ao rolar", () => {
   it("linha fixa “Resultado de dez” + valor + ⌄; o toque abre o cartão inteiro", () => {
     const { container } = render(<TransactionsSummaryCardMobile {...dec} resultado={-4603.23} receita={0} despesa={4603.23} debtPaydown={49403.17} collapsed />);

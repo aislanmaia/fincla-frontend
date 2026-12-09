@@ -12,10 +12,12 @@ import { fmtValorDaLinha } from "../shared/transactionFormat.js";
 
 const NB = " ";
 let stripWidth = 0;
+let borderPx = 0; // a diferença entre a largura da caixa (offsetWidth) e a interna (clientWidth)
 let measure = { label: 0, labelMin: 0, value: 0 };
 
 beforeEach(() => {
   stripWidth = 0;
+  borderPx = 0;
   measure = { label: 0, labelMin: 0, value: 0 };
   vi.stubGlobal(
     "ResizeObserver",
@@ -27,13 +29,19 @@ beforeEach(() => {
   );
   Object.defineProperty(HTMLElement.prototype, "clientWidth", {
     configurable: true,
-    get() { return this.hasAttribute("data-layout") || this.hasAttribute("data-spec") ? stripWidth : 0; },
+    get() { return this.hasAttribute("data-layout") || this.hasAttribute("data-spec") ? stripWidth - borderPx : 0; },
   });
   Object.defineProperty(HTMLElement.prototype, "offsetWidth", {
     configurable: true,
     get() {
       const kind = this.getAttribute("data-measure");
-      return kind ? measure[kind] : 0;
+      if (kind) {
+        const v = measure[kind];
+        if (!Array.isArray(v)) return v;
+        const same = [...this.closest("[data-layout]").querySelectorAll(`[data-measure="${kind}"]`)];
+        return v[same.indexOf(this)] ?? 0;
+      }
+      return this.hasAttribute("data-layout") ? stripWidth : 0;
     },
   });
 });
@@ -123,6 +131,19 @@ describe("4 números: limiares medidos (TX3–TX5)", () => {
   });
 });
 
+describe("limiares pela largura da caixa, com a borda", () => {
+  it("com a borda de 2 px, 880 de caixa já é a linha e 879 ainda não (clientWidth seria 878 e 877)", () => {
+    borderPx = 2;
+    expect(drawAt(880, dez).layout).toBe("row-beside");
+    cleanup();
+    expect(drawAt(879, dez).layout).toBe("grid2-beside");
+    cleanup();
+    expect(drawAt(730, both).layout).toBe("row-top");
+    cleanup();
+    expect(drawAt(729, both).layout).toBe("grid3-top");
+  });
+});
+
 describe("5 números: limiares medidos (TX29, TX30)", () => {
   it.each([
     [1168, "row-top", "TX29"],
@@ -146,23 +167,28 @@ describe("5 números: limiares medidos (TX29, TX30)", () => {
 });
 
 describe("R-TX8: a faixa usa o MAIOR entre o limiar e a largura que o conteúdo pede", () => {
-  /* Conta à mão. Cada coluna vale `minmax(min-content, 1fr)`: k colunas pedem a SOMA do item mais largo de cada coluna
-     + (k − 1) divisores de 29 px (14 + 14 + 1) + a caixa (2 de borda + 28 de padding + 24 do botão + 12 do recuo = 66).
-     5 números (rótulo em cima, cada um pede max(maior palavra, valor)): dezembro com valores de 100 → 5 × 100 + 116 + 66
-     = 682 ≤ 752 → em linha. Perto de um milhão, valores de 120 → 600 + 116 + 66 = 782 > 752 → 3 + 2, em 1024 px de tela. */
-  it("dezembro em 752 px cabe em linha", () => {
-    measure = { label: 100, labelMin: 60, value: 100 };
+  /* Medidas reais, no Chrome com Geist carregado (px): rótulos 60 / 65 / 72 / 146 / 149, valores de dezembro 62 / 94 / 94 /
+     101 / 101 e de perto de um milhão 62 / 109 / 109 / 109 / 109 (“R$ 999.999,99”, a largura da prancha). Em linha o
+     rótulo não quebra, então cada coluna pede max(rótulo, valor): dezembro 62 + 94 + 94 + 146 + 149 = 545, e perto de um
+     milhão 62 + 109 + 109 + 146 + 149 = 575; mais 4 divisores de 29 (14 + 14 + 1) e a caixa de 66 (2 de borda + 28 de
+     padding + 24 do botão + 12 do recuo): 727 e 757. Em 752 px (1024 de tela) dezembro cabe em linha e perto de um
+     milhão vai para 3 + 2. */
+  const GEIST = { label: [60, 65, 72, 146, 149], labelMin: [60, 65, 72, 80, 82] };
+  const dezValues = [62, 94, 94, 101, 101];
+  const milValues = [62, 109, 109, 109, 109];
+  it("dezembro com 5 números em 752 px (1024 de tela) fica em linha: 727 ≤ 752", () => {
+    measure = { ...GEIST, value: dezValues };
     expect(drawAt(752, both).layout).toBe("row-top");
   });
   it("valores perto de um milhão em 752 px empurram para 3 + 2", () => {
-    measure = { label: 100, labelMin: 60, value: 120 };
+    measure = { ...GEIST, value: milValues };
     expect(drawAt(752, both).layout).toBe("grid3-top");
   });
-  it("e a mesma faixa com mais folga (782 px) volta para a linha; 781 ainda não", () => {
-    measure = { label: 100, labelMin: 60, value: 120 };
-    expect(drawAt(781, both).layout).toBe("grid3-top");
+  it("e com 757 px a linha volta; 756 ainda não", () => {
+    measure = { ...GEIST, value: milValues };
+    expect(drawAt(756, both).layout).toBe("grid3-top");
     cleanup();
-    expect(drawAt(782, both).layout).toBe("row-top");
+    expect(drawAt(757, both).layout).toBe("row-top");
   });
   it("com 4 números, rótulo ao lado: a linha pede 4 × (rótulo + 6 + valor) + 3 divisores + caixa", () => {
     /* cada item = 100 + 6 + 100 = 206; 4 × 206 + 87 + 66 = 977 > 880 → a linha só vale a partir de 977 px. */
@@ -175,8 +201,8 @@ describe("R-TX8: a faixa usa o MAIOR entre o limiar e a largura que o conteúdo 
   });
   it("a função pura confirma os limiares publicados", () => {
     expect(STRIP_THRESHOLDS).toEqual({ four: { row: 880, grid2Beside: 520 }, five: { row: 730, grid3: 420 } });
-    expect(stripLayoutMode(5, 752, { row: 782 })).toBe("grid3-top");
-    expect(stripLayoutMode(5, 752, { row: 682 })).toBe("row-top");
+    expect(stripLayoutMode(5, 752, { row: 806 })).toBe("grid3-top");
+    expect(stripLayoutMode(5, 752, { row: 726 })).toBe("row-top");
     expect(stripLayoutMode(4, 0)).toBe("row-beside");
   });
 });

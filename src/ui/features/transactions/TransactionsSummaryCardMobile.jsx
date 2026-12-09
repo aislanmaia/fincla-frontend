@@ -81,12 +81,13 @@ export const COLLAPSED_BAR_PX = SPACE[28] + SPACE[16] + 1;
  * @param {string} p.dateStart / p.dateEnd  Período (YYYY-MM-DD) para o rótulo.
  * @param {boolean} [p.unknown]
  * @param {(v:number)=>string} p.fmt  Formatador da página (valor absoluto, com a moeda do resumo).
+ * @param {number} [p.pageGap]  O `gap` da coluna onde o cartão mora (o invólucro da linha fixa devolve esse espaço).
  * @param {boolean} [p.collapsed] / [p.onCollapsedChange]  Controlado pela página (ver `useCardCollapsed`).
  * @param {{current: HTMLElement|null}} [p.cardRef]  Ref do cartão aberto, a mesma que alimenta `useCardCollapsed`.
  */
 export function TransactionsSummaryCardMobile({
   resultado, receita, despesa, debtPaydown = null, received = null, showDebtPaydown = undefined, showReceived = undefined,
-  dateStart, dateEnd, unknown = false, fmt,
+  dateStart, dateEnd, unknown = false, fmt, pageGap = 0,
   collapsed = false, onCollapsedChange, cardRef,
 }) {
   const innerRef = useRef(null);
@@ -103,7 +104,7 @@ export function TransactionsSummaryCardMobile({
   /* A linha fixa mora num invólucro de ALTURA ZERO que gruda no topo: ela se desenha por cima da lista sem entrar no
      fluxo. Se entrasse, empurraria o cartão inteiro para baixo, ele voltaria à tela e o recolhimento se desfaria sozinho. */
   const bar = collapsed ? (
-    <div style={{ position: "sticky", top: 0, zIndex: 4 /* acima do cabeçalho da lista (3): se os dois colarem no mesmo topo, a linha fixa fica por cima */, height: 0 /* tokens-ok: invólucro sem altura, a linha fixa não ocupa o fluxo */ }}>
+    <div style={{ position: "sticky", top: 0, zIndex: 4 /* acima do cabeçalho da lista (3): se os dois colarem no mesmo topo, a linha fixa fica por cima */, height: 0, marginBottom: -pageGap /* o invólucro é um item a mais na coluna da página: o `gap` dele é devolvido, e recolher não soma altura */ /* tokens-ok: invólucro sem altura, a linha fixa não ocupa o fluxo */ }}>
       <div data-spec="TX25" style={{ position: "absolute", left: 0, right: 0, display: "flex", alignItems: "center", justifyContent: "space-between",
         gap: SPACE[10], boxSizing: "border-box", height: COLLAPSED_BAR_PX, background: T.surface, borderBottom: `1px solid ${T.border}`, padding: `0 ${SPACE[16]}px` }}>
         <span style={{ ...G, ...TYPE.kpiLabelMobile, color: T.inkLight }}>{resultLabel(dateStart, dateEnd, { short: true })}</span>
