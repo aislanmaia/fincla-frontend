@@ -1,12 +1,16 @@
 import React, { useEffect, useState, useSyncExternalStore } from "react";
 
-import { BOTTOM_BAR_HEIGHT } from "../ui/layouts/BottomTabBar.jsx";
 import { RADIUS, SPACE, T } from "../ui/tokens";
 import { G, TYPE } from "../ui/typography";
 import { updateStore } from "./updateStore.js";
 
-/** Acima da barra de baixo (40), abaixo de qualquer folha/gaveta/modal (60+). */
-const Z_UPDATE_BAR = 50;
+/** Acima da barra de baixo (40), abaixo de diálogos (50) e folhas/gavetas (60). */
+const Z_UPDATE_BAR = 45;
+/**
+ * Altura da barra de baixo (BOTTOM_BAR_HEIGHT em BottomTabBar.jsx). Copiada para o chunk do PWA não puxar
+ * o BottomTabBar inteiro; um teste garante que as duas continuam iguais.
+ */
+export const PWA_BOTTOM_BAR_HEIGHT = 76;
 const WIDE_QUERY = "(min-width: 768px)";
 const ENTER_CSS = `
 @keyframes fincla-pwa-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
@@ -42,7 +46,7 @@ export function UpdatePrompt({ store = updateStore }) {
 
   const position = wide
     ? { right: SPACE[16], bottom: SPACE[16], maxWidth: 380 }
-    : { left: SPACE[12], right: SPACE[12], bottom: `calc(${BOTTOM_BAR_HEIGHT}px + env(safe-area-inset-bottom, 0px) + ${SPACE[8]}px)` };
+    : { left: SPACE[12], right: SPACE[12], bottom: `calc(${PWA_BOTTOM_BAR_HEIGHT}px + env(safe-area-inset-bottom, 0px) + ${SPACE[8]}px)` };
 
   return (
     <>

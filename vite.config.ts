@@ -6,6 +6,11 @@ import { VitePWA } from "vite-plugin-pwa";
 // Tokens: T.bg em src/ui/tokens.js (este arquivo roda em Node, sem importar o módulo de UI).
 const BRAND_BG = "#F8F7F5";
 
+// Kill switch do PWA: VITE_PWA_KILL_SWITCH=1 nas variáveis de build do Cloudflare Pages + novo deploy.
+// O sw.js publicado passa a se autodestruir (desregistra e limpa caches) e src/main.jsx para de registrar,
+// então o desregistro se mantém. Para religar: remover a variável e publicar de novo.
+const PWA_KILL_SWITCH = process.env.VITE_PWA_KILL_SWITCH === "1";
+
 export default defineConfig({
   plugins: [
     react(),
@@ -18,8 +23,8 @@ export default defineConfig({
       strategies: "injectManifest",
       srcDir: "src/pwa",
       filename: "sw.js",
-      // Kill switch: trocar por `selfDestroying: true` e publicar desregistra o SW de todos os clientes.
-      selfDestroying: false,
+      // Kill switch: ver PWA_KILL_SWITCH no topo do arquivo.
+      selfDestroying: PWA_KILL_SWITCH,
       devOptions: { enabled: false },
       injectManifest: {
         // Só o essencial offline entra no precache (poucos KB). Os assets com hash vão por cache em runtime

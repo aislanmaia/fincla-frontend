@@ -23,5 +23,6 @@ if (isAdminHost) {
   // PWA (só app do usuário, nunca o admin). O convite de instalação é capturado já, antes de qualquer tela.
   startInstallPromptCapture();
   // Service worker + aviso de versão nova: só em build de produção (no `vite dev` não registra).
-  if (import.meta.env.PROD) import("./pwa/startPwa.jsx").then(({ startPwa }) => startPwa());
+  // Com o kill switch (VITE_PWA_KILL_SWITCH=1, ver vite.config.ts) não registra: o sw.js publicado se autodestrói.
+  if (import.meta.env.PROD && import.meta.env.VITE_PWA_KILL_SWITCH !== "1") import("./pwa/startPwa.jsx").then(({ startPwa }) => startPwa());
 }

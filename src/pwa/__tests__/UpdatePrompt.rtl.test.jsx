@@ -2,7 +2,8 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { UpdatePrompt } from "../UpdatePrompt.jsx";
+import { BOTTOM_BAR_HEIGHT } from "../../ui/layouts/BottomTabBar.jsx";
+import { PWA_BOTTOM_BAR_HEIGHT, UpdatePrompt } from "../UpdatePrompt.jsx";
 import { createUpdateStore } from "../updateStore.js";
 
 vi.mock("@tanstack/react-router", () => ({ useNavigate: () => vi.fn() }));
@@ -64,5 +65,11 @@ describe("<UpdatePrompt>", () => {
     const z = Number(screen.getByRole("status").style.zIndex);
     expect(z).toBeGreaterThan(40);
     expect(z).toBeLessThan(60);
+  });
+});
+
+describe("PWA_BOTTOM_BAR_HEIGHT", () => {
+  it("matches the real bottom bar height", () => {
+    expect(PWA_BOTTOM_BAR_HEIGHT).toBe(BOTTOM_BAR_HEIGHT);
   });
 });
