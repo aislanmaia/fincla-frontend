@@ -83,9 +83,7 @@ describe("corpos E3/E4 do rápido", () => {
   });
   it("com saldo manda balance e balance_as_of; use_implied_rate acompanha o aceite", () => {
     const body = quickBody({ ...base, balanceText: "49.403,17", useImpliedRate: true });
-    expect(body.balance).toBe("49403.17");
-    expect(body.balance_as_of).toBe("2026-12-05");
-    expect(body.use_implied_rate).toBe(true);
+    expect(body).toEqual({ entry_mode: "quick", name: "Empréstimo pessoal", product_type: "personal_loan", installment_amount: "612.40", remaining_installments: 13, next_due_date: "2027-01-05", use_implied_rate: true, balance: "49403.17", balance_as_of: "2026-12-05" });
   });
   it("gravar leva conta, modo de baixa, credor e a recorrência adotada", () => {
     const body = quickCreateBody({ ...base, counterparty: "Financeira Exemplo", settlementMode: "confirm", adoption: "s1" });

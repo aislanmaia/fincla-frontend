@@ -50,7 +50,11 @@ const SORT_OPTIONS = [{ value: SORT_FAMILY, label: "Tipo" }, { value: SORT_RATE,
  */
 export function DebtsListPage({ isMobile = false, organizationId, navigate: navigateProp = null, today = localToday() }) {
   const router = useRouter({ warn: false });
-  const go = useCallback((path) => { if (navigateProp) navigateProp(path); else router?.navigate({ to: path }); }, [navigateProp, router]);
+  const go = useCallback((path) => {
+    if (navigateProp) { navigateProp(path); return; }
+    const [to, query] = path.split("?");
+    router?.navigate(query ? { to, search: Object.fromEntries(new URLSearchParams(query)) } : { to });
+  }, [navigateProp, router]);
   const rootRef = useRef(null);
   const width = useContentWidth(rootRef);
   const compact = !isMobile && width < COMPACT_BELOW;
@@ -74,6 +78,7 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
   const openQuick = () => { setMenu(false); go("/debts/new/quick"); };
   const openComplete = () => { setMenu(false); go("/debts/new/complete"); };
   const openCards = () => go("/cards");
+  const noteValue = (id) => go(`/debts/${id}?action=record-balance`);
 
   const unarchive = async (item) => {
     try {
@@ -139,7 +144,7 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
           </div>
         )}
         {rank
-          ? (isMobile ? <MobileRank items={items} onOpen={openDebt} onNoteValue={openDebt} /> : <RankTable items={items} onOpen={openDebt} onNoteValue={openDebt} />)
+          ? (isMobile ? <MobileRank items={items} onOpen={openDebt} onNoteValue={noteValue} /> : <RankTable items={items} onOpen={openDebt} onNoteValue={noteValue} />)
           : (isMobile ? <MobileGroups groups={groups} items={items} onOpen={openDebt} /> : groups.map((g) => <FamilyGroup key={g.family} group={g} items={items} compact={compact} onOpen={openDebt} />))}
         {isMobile ? <MobileCards cards={cards} onOpenCards={openCards} /> : <CardsBlock cards={cards} onOpenCards={openCards} onRetry={list.reload} rank={rank} />}
       </>

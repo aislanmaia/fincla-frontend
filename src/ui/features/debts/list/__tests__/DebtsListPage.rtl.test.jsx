@@ -45,6 +45,15 @@ describe("B1 lista", () => {
     expect(window.localStorage.getItem("fincla.debts.listSort")).toBe("rate_desc");
   });
 
+  it("“Anotar valor do banco” (fila Mais cara primeiro) vai para /debts/{id}?action=record-balance", async () => {
+    window.localStorage.setItem("fincla.debts.listSort", "rate_desc");
+    const noRate = { ...fixtures.list, items: fixtures.list.items.map((i, n) => (n === 0 ? { ...i, id: "d-norate", rate: null } : i)) };
+    http = install({ list: noRate });
+    const { navigate } = mount();
+    fireEvent.click((await screen.findAllByRole("button", { name: "Anotar valor do banco" }))[0]);
+    expect(navigate).toHaveBeenCalledWith("/debts/d-norate?action=record-balance");
+  });
+
   it("a linha abre a dívida", async () => {
     http = install();
     const { navigate } = mount();
