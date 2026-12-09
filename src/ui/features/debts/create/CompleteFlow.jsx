@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 
-import { completeDebtTerms, getFinancialCapabilities, previewDebt, replayUndo } from "../../../../api/debts";
+import { completeDebtTerms, getFinancialCapabilities, newUndoKey, previewDebt, replayUndo } from "../../../../api/debts";
 import { Btn } from "../../../components/primitives.jsx";
 import { useOrganizationBaseCurrency } from "../../../money/useOrganizationBaseCurrency.js";
 import { SPACE, T } from "../../../tokens.js";
@@ -19,7 +19,7 @@ import { CompletePreview } from "./CompletePreview.jsx";
 import { CreateShell } from "./CreateShell.jsx";
 import {
   COMPLETE_STEP_TITLES, completeCreateBody, completeInputsValid, completeName, completePreviewBody, completeSteps, createErrorText, dayOfMonth, firstPeriodWarning,
-  moneyWire, readMoney, suggestedName, systemOptions, termsBody, validateCompleteStep,
+  moneyWire, rangeFieldOf, readMoney, suggestedName, systemOptions, termsBody, validateCompleteStep,
 } from "./createModel.js";
 import { showDebtNotice } from "./debtNotice.jsx";
 import { useSaveDebt } from "./useSaveDebt.js";
@@ -45,14 +45,21 @@ const BALANCE_FIELDS = { balanceText: "", remainingText: "", nextDue: "" };
  * Cadastro completo (B5) e, com `terms`, “completar termos” do detalhe (E10): a mesma máquina de passos.
  * Entrada por modo (R-CC1), sistemas de E9, aviso P12 só com o código do BE, prévia com “não bate” que trava o cadastro (R-CC5).
  */
-export function CompleteFlow({ organizationId, isMobile = false, navigate, router = null, today = localToday(), terms = null }) {
+export function CompleteFlow({ organizationId, isMobile = false, navigate, router = null, today = localToday(), terms = null, onClose = null, onSaved = null, onUndone = null }) {
   const base = useOrganizationBaseCurrency(organizationId);
   const currency = terms?.debt?.currency ?? base.currency ?? "BRL";
   const [state, setState] = useState(() => initialState(today, terms?.debt ?? null));
   const [stepKey, setStepKey] = useState(terms ? "amount" : "type");
   const [errors, setErrors] = useState({});
   const [leaving, setLeaving] = useState(false);
-  const patch = useCallback((changes) => { setState((s) => ({ ...s, ...changes })); setErrors({}); }, []);
+  // Erro de faixa da prévia (taxa ou prazo fora do limite): fica no campo e o passo não segue até a pessoa mexer nele.
+  const [range, setRange] = useState(null);
+  const patch = useCallback((changes) => {
+    setState((s) => ({ ...s, ...changes }));
+    setErrors({});
+    if (["rateText", "ratePeriod", "rateBasis"].some((k) => k in changes)) setRange((r) => (r?.field === "rate" ? null : r));
+    if (["numberText", "remainingText"].some((k) => k in changes)) setRange((r) => (r?.field === "term" ? null : r));
+  }, []);
   const withCurrency = useMemo(() => ({ ...state, currency }), [state, currency]);
 
   const capabilities = useKeyedResource({
@@ -72,6 +79,13 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
     load: () => previewDebt(organizationId, previewBody),
   });
   const previewData = preview.status === "ready" ? preview.data : null;
+  useEffect(() => {
+    if (preview.status !== "error") return;
+    const field = rangeFieldOf(preview.error);
+    if (!field) return;
+    setRange({ field, text: errorMessage(preview.error.cause ?? preview.error, { currency }).text });
+    setStepKey(field === "rate" ? "rate" : "installments");
+  }, [preview.status, preview.error, currency]);
 
   const typedContract = readMoney(state.contractPaymentText, currency);
   const installment = typedContract.status === "ok" && typedContract.value > 0
@@ -110,15 +124,21 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
 
   const dirty = terms ? true : state.type !== null;
   const close = useCallback(() => {
+    if (onClose) { onClose(); return; }
     if (terms) { navigate(`/debts/${terms.debt.id}`); return; }
     if (dirty) setLeaving(true); else navigate("/debts");
-  }, [dirty, navigate, terms]);
+  }, [dirty, navigate, terms, onClose]);
   const back = useCallback(() => { if (index <= 0) close(); else setStepKey(steps[index - 1]); }, [index, steps, close]);
 
   const chooseType = (type) => setState((s) => ({ ...s, type, name: s.name && s.name !== suggestedName(s.type) ? s.name : suggestedName(type), amortization: null }));
   const chooseMode = (mode) => { if (mode === state.mode) return; patch({ mode, ...(mode === "contract" ? BALANCE_FIELDS : CONTRACT_FIELDS) }); };
 
+  const rangeErrors = range ? (range.field === "rate" ? { rate: range.text } : { [state.mode === "balance" ? "remaining" : "number"]: range.text }) : {};
+  const shownErrors = { ...errors, ...rangeErrors };
+  const rangeBlocks = (current === "rate" && range?.field === "rate") || (current === "installments" && range?.field === "term");
+
   const next = () => {
+    if (rangeBlocks) return;
     const found = validateCompleteStep(current, withCurrency, today);
     if (Object.keys(found).length) { setErrors(found); return; }
     setErrors({});
@@ -131,7 +151,7 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
 
   const name = completeName(withCurrency);
   const mismatch = previewData?.payment_check && previewData.payment_check.matches === false;
-  const blocked = current === "preview" && (preview.status !== "ready" || (mismatch && state.paymentSource !== "contract"));
+  const blocked = current === "preview" && (preview.status === "loading" || preview.status === "idle" || (mismatch && state.paymentSource !== "contract"));
 
   const submit = async () => {
     // O passo de recorrência existe e a escolha não foi feita (corrida): volta a pedi-la, nunca grava sem ela (adoção silenciosa = contagem dobrada).
@@ -144,10 +164,13 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
       const body = termsBody(withCurrency);
       const out = await termsAction.run(() => completeDebtTerms(organizationId, terms.debt.id, body), (error) => createErrorText(errorMessage(error, { currency }).text));
       if (!out.ok) return;
-      afterWrite(organizationId, []);
-      const undo = out.value?.undo ? { run: async () => { await replayUndo(organizationId, out.value.undo); afterWrite(organizationId, []); } } : null;
+      afterWrite(organizationId, [terms.reload]);
+      const undoKey = newUndoKey();
+      const undo = out.value?.undo ? { run: async () => { await replayUndo(organizationId, out.value.undo, { idempotencyKey: undoKey }); afterWrite(organizationId, [terms.reload]); } } : null;
       const path = `/debts/${terms.debt.id}`;
-      showDebtNotice({ id: `terms:${terms.debt.id}`, text: "Dados da dívida completados.", undo, isMobile, onUndone: () => navigate(path), router, arrivePath: path });
+      // Quem embute o fluxo (o detalhe) refaz a leitura em onSaved/onUndone; sem isso, a rota leva ao detalhe, que lê de novo (a memória da organização foi esquecida).
+      showDebtNotice({ id: `terms:${terms.debt.id}`, text: "Dados da dívida completados.", undo, isMobile, onUndone: () => { onUndone?.(); navigate(path); }, router, arrivePath: path });
+      onSaved?.({ id: terms.debt.id });
       navigate(path);
       return;
     }
@@ -162,9 +185,9 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
   let body;
   if (current === "type") body = <CompleteTypeStep state={state} onType={chooseType} error={errors.type} />;
   else if (current === "amount") body = <AmountStep state={state} patch={(c) => (c.mode ? chooseMode(c.mode) : patch(c))} errors={errors} isMobile={isMobile} currency={currency} today={today} />;
-  else if (current === "rate") body = <RateStep state={state} patch={patch} errors={errors} isMobile={isMobile} currency={currency} />;
+  else if (current === "rate") body = <RateStep state={state} patch={patch} errors={shownErrors} isMobile={isMobile} currency={currency} />;
   else if (current === "system") body = <SystemStep capabilities={capabilities} state={state} patch={patch} error={errors.system} />;
-  else if (current === "installments") body = <InstallmentsStep state={state} patch={patch} errors={errors} isMobile={isMobile} currency={currency} firstPeriod={firstPeriod} />;
+  else if (current === "installments") body = <InstallmentsStep state={state} patch={patch} errors={shownErrors} isMobile={isMobile} currency={currency} firstPeriod={firstPeriod} />;
   else if (current === "fees") {
     body = (
       <FeesStep state={state} patch={patch} errors={errors} isMobile={isMobile} currency={currency}
@@ -189,7 +212,7 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
   const isPreview = current === "preview";
   const primary = isPreview
     ? { label: pending ? (terms ? "Salvando…" : "Cadastrando…") : (terms ? "Salvar" : "Cadastrar dívida"), onClick: submit, disabled: pending || blocked }
-    : { label: "Continuar", onClick: next, disabled: (current === "adoption" && state.adoption === undefined) || (current === "system" && capabilities.status === "error") };
+    : { label: "Continuar", onClick: next, disabled: rangeBlocks || (current === "adoption" && state.adoption === undefined) || (current === "system" && capabilities.status === "error") };
 
   return (
     <>

@@ -569,3 +569,21 @@ export const hasWarning = (calculation, code) => (calculation?.warnings ?? []).f
 
 export const INSUFFICIENT_DATA_TEXT = "Por enquanto o Fincla guarda os números que você informou; o cálculo dos juros chega em breve.";
 export const CAPABILITIES_ERROR = "Não foi possível carregar as opções de cálculo.";
+
+// ---------------------------------------------------------------- erros de faixa da prévia (B5 §6, B4 §5)
+
+/**
+ * Qual campo a prévia recusou por faixa: `"rate"` (`RATE_OUT_OF_RANGE`, ou `DEBT_TERMS_INVALID` do campo `rate`) ou `"term"`
+ * (`TERM_OUT_OF_RANGE`, ou o campo `number_of_payments` / `remaining_installments`); `null` para qualquer outro erro
+ * (esses NÃO travam o cadastro). O texto vem de `debtMessages.errorMessage`, nunca daqui.
+ */
+export function rangeFieldOf(error) {
+  const raw = error?.cause ?? error;
+  const detail = raw?.response?.data?.detail ?? raw?.detail ?? raw;
+  const code = detail?.error ?? null;
+  const params = detail?.params ?? {};
+  const engine = params.engine_code ?? null;
+  if (code === "RATE_OUT_OF_RANGE" || engine === "RATE_OUT_OF_RANGE" || (code === "DEBT_TERMS_INVALID" && params.field === "rate")) return "rate";
+  if (code === "TERM_OUT_OF_RANGE" || engine === "TERM_OUT_OF_RANGE" || (code === "DEBT_TERMS_INVALID" && ["number_of_payments", "remaining_installments"].includes(params.field))) return "term";
+  return null;
+}

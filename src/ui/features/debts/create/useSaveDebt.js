@@ -1,6 +1,6 @@
 import { useCallback, useRef } from "react";
 
-import { createDebt, replayUndo } from "../../../../api/debts";
+import { createDebt, newUndoKey, replayUndo } from "../../../../api/debts";
 import { afterWrite, useAction } from "../../cards/model/hooks/useUndoNotice.js";
 import { errorMessage } from "../model/debtMessages.js";
 import { createErrorText } from "./createModel.js";
@@ -28,8 +28,9 @@ export function useSaveDebt({ organizationId, isMobile, navigate, router = null,
     if (!out.ok) return out;
     const debt = out.value;
     afterWrite(organizationId, []);
+    const undoKey = newUndoKey(); // nasce com o aviso e vale para todo toque (toque duplo não repete o efeito)
     const undo = debt?.undo
-      ? { run: async () => { await replayUndo(organizationId, debt.undo); afterWrite(organizationId, []); } }
+      ? { run: async () => { await replayUndo(organizationId, debt.undo, { idempotencyKey: undoKey }); afterWrite(organizationId, []); } }
       : null;
     const path = `/debts/${debt.id}`;
     showDebtNotice({ id: `created:${debt.id}`, text: noticeText, undo, isMobile, onUndone: () => navigate("/debts"), router, arrivePath: path });

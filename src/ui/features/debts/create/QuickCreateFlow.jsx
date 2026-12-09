@@ -10,12 +10,13 @@ import { ConfirmShell } from "../../cardHome/archive/ArchiveCardDialog.jsx";
 import { useKeyedResource } from "../../cards/model/hooks/requestKey.js";
 import { useAccountsForPayment } from "../../cards/model/hooks/useAccountsForPayment.js";
 import { debtRequestKey, fmtDate, fmtMoney, localToday } from "../model/debtFormat.js";
+import { errorMessage } from "../model/debtMessages.js";
 import { useAdoptionCandidates } from "../model/hooks/useAdoptionCandidates.js";
 import { AccountStep } from "./AccountStep.jsx";
 import { AdoptionStep } from "./AdoptionStep.jsx";
 import { CreateShell } from "./CreateShell.jsx";
 import {
-  hasBalance, QUICK_STEP_TITLES, QUICK_STEP_TITLES_MOBILE, QUICK_TYPES, dayOfMonth, moneyWire, quickCreateBody, quickPreviewBody, quickSteps,
+  hasBalance, QUICK_STEP_TITLES, QUICK_STEP_TITLES_MOBILE, QUICK_TYPES, dayOfMonth, moneyWire, quickCreateBody, rangeFieldOf, quickPreviewBody, quickSteps,
   quickTotals, readMoney, suggestedName, validateQuickStep,
 } from "./createModel.js";
 import { DateField, Field, InfoBox, MoneyField, OptionList, TextField } from "./fields.jsx";
@@ -38,12 +39,14 @@ export function QuickCreateFlow({ organizationId, isMobile = false, navigate, ro
   const base = useOrganizationBaseCurrency(organizationId);
   const currency = base.currency ?? "BRL";
   const [state, setState] = useState(() => initialState(today));
+  const [range, setRange] = useState(null); // prazo fora da faixa recusado pela prévia: fica no campo e o passo não segue
   const [stepKey, setStepKey] = useState("type");
   const [errors, setErrors] = useState({});
   const [leaving, setLeaving] = useState(false);
   // Mexeu no saldo, na parcela, no prazo ou no vencimento: a oferta de taxa era de outros números e cai (nunca vai sem saldo e sem oferta vigente).
   const patch = useCallback((changes) => {
     const stale = RATE_INPUTS.some((k) => k in changes);
+    if ("remainingText" in changes) setRange(null);
     setState((s) => ({ ...s, ...changes, ...(stale ? { useImpliedRate: false } : null) }));
     setErrors({});
   }, []);
@@ -87,6 +90,11 @@ export function QuickCreateFlow({ organizationId, isMobile = false, navigate, ro
     load: () => previewDebt(organizationId, previewBody),
   });
 
+  useEffect(() => {
+    if (preview.status !== "error" || rangeFieldOf(preview.error) !== "term") return;
+    setRange({ text: errorMessage(preview.error.cause ?? preview.error, { currency }).text });
+    setStepKey("installments");
+  }, [preview.status, preview.error, currency]);
   const offerNow = preview.status === "ready" && Boolean(preview.data?.implied_rate_offer);
   const useRate = Boolean(state.useImpliedRate) && hasBalance(withCurrency) && offerNow;
   const { save, pending, error: saveError } = useSaveDebt({ organizationId, isMobile, navigate, router, currency });
@@ -101,6 +109,7 @@ export function QuickCreateFlow({ organizationId, isMobile = false, navigate, ro
   };
 
   const next = () => {
+    if (range && current === "installments") return;
     const found = validateQuickStep(current, withCurrency);
     if (Object.keys(found).length) { setErrors(found); return; }
     setErrors({});
@@ -167,8 +176,8 @@ export function QuickCreateFlow({ organizationId, isMobile = false, navigate, ro
         <Field label="Valor da parcela" htmlFor="debt-installment" error={errors.installment}>
           <MoneyField id="debt-installment" isMobile={isMobile} currency={currency} value={state.installmentText} placeholder="R$ 612,40" invalid={Boolean(errors.installment)} onChange={(v) => patch({ installmentText: v })} />
         </Field>
-        <Field label="Quantas faltam" htmlFor="debt-remaining" error={errors.remaining}>
-          <TextField id="debt-remaining" isMobile={isMobile} inputMode="numeric" maxLength={3} value={state.remainingText} placeholder="13" invalid={Boolean(errors.remaining)} onChange={(v) => patch({ remainingText: v.replace(/\D/g, "") })} />
+        <Field label="Quantas faltam" htmlFor="debt-remaining" error={errors.remaining ?? range?.text}>
+          <TextField id="debt-remaining" isMobile={isMobile} inputMode="numeric" maxLength={3} value={state.remainingText} placeholder="13" invalid={Boolean(errors.remaining ?? range)} onChange={(v) => patch({ remainingText: v.replace(/\D/g, "") })} />
         </Field>
         <Field label="Total de parcelas do contrato · opcional" htmlFor="debt-total" error={errors.total} help="Com o total, o Fincla mostra “11/24”.">
           <TextField id="debt-total" isMobile={isMobile} inputMode="numeric" maxLength={3} value={state.totalText} placeholder="24" invalid={Boolean(errors.total)} onChange={(v) => patch({ totalText: v.replace(/\D/g, "") })} />
@@ -205,7 +214,7 @@ export function QuickCreateFlow({ organizationId, isMobile = false, navigate, ro
 
   const primary = isReview
     ? { label: pending ? "Cadastrando…" : "Cadastrar dívida", onClick: submit, disabled: pending }
-    : { label: "Continuar", onClick: next, disabled: current === "adoption" && state.adoption === undefined };
+    : { label: "Continuar", onClick: next, disabled: (current === "adoption" && state.adoption === undefined) || (current === "installments" && Boolean(range)) };
 
   return (
     <>

@@ -1,7 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 
-import { replayUndo, unarchiveDebt } from "../../../../api/debts";
+import { newUndoKey, replayUndo, unarchiveDebt } from "../../../../api/debts";
 import { SegmentedControl } from "../../../components/SegmentedControl.jsx";
 import { SPACE, T, TOUCH_TARGET } from "../../../tokens.js";
 import { TYPE } from "../../../typography.js";
@@ -83,9 +83,10 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
     try {
       const out = await unarchiveDebt(organizationId, item.id);
       afterWrite(organizationId, [list.reload, closed.reload]);
+      const undoKey = newUndoKey();
       showDebtNotice({
         id: `unarchive:${item.id}`, text: `${item.name} voltou para a lista.`, isMobile, router, arrivePath: "/debts",
-        undo: out?.undo ? { run: async () => { await replayUndo(organizationId, out.undo); afterWrite(organizationId, [list.reload, closed.reload]); } } : null,
+        undo: out?.undo ? { run: async () => { await replayUndo(organizationId, out.undo, { idempotencyKey: undoKey }); afterWrite(organizationId, [list.reload, closed.reload]); } } : null,
       });
       return { ok: true };
     } catch (error) {

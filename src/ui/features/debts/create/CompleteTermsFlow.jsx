@@ -12,5 +12,5 @@ export function CompleteTermsFlow({ organizationId, debtId, ...rest }) {
   const debt = useDebt({ organizationId, debtId });
   if (debt.status === "error") return <SectionError message="Não foi possível carregar a dívida." onRetry={debt.reload} />;
   if (debt.status !== "ready") return <div role="status" aria-busy="true" aria-label="Carregando dívida" />;
-  return <CompleteFlow organizationId={organizationId} terms={{ debt: debt.data }} {...rest} />;
+  return <CompleteFlow organizationId={organizationId} terms={{ debt: debt.data, reload: debt.reload }} {...rest} />;
 }
