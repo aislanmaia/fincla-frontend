@@ -255,3 +255,17 @@ describe("PAYMENT_MISMATCH com dinheiro faltando", () => {
   });
 });
 
+describe("DEBT_FIELD_INVALID (E22 settled_on)", () => {
+  it("payment_after: mensagem inline, sem reload nem notFound", () => {
+    const msg = errorMessage(err("DEBT_FIELD_INVALID", { field: "settled_on", reason: "payment_after" }), BRL);
+    expect(msg.text).toBe("Há um pagamento registrado depois dessa data. Escolha uma data igual ou posterior a ele.");
+    expect(msg.reload).toBeUndefined();
+    expect(msg.notFound).toBeUndefined();
+  });
+  it("outro campo ou motivo cai no texto genérico", () => {
+    for (const params of [{ field: "settled_on", reason: "future" }, { field: "name", reason: "payment_after" }, {}]) {
+      expect(errorMessage(err("DEBT_FIELD_INVALID", params), BRL).text).toBe(GENERIC_SAVE_ERROR);
+    }
+  });
+});
+

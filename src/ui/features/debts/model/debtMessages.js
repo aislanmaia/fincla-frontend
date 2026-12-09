@@ -199,6 +199,10 @@ const ERRORS = {
   PREPAYMENT_EXCEEDS_BALANCE: exceedsBalance,
   ...ENGINE_ERRORS,
   DEBT_TERMS_INVALID: termsInvalidByField,
+  DEBT_FIELD_INVALID: (p) =>
+    p.field === "settled_on" && p.reason === "payment_after"
+      ? { text: "Há um pagamento registrado depois dessa data. Escolha uma data igual ou posterior a ele." }
+      : null,
   // Inline, nunca a página de “não encontrada” (que é só da dívida): a tela continua onde está.
   DEBT_INSTALLMENT_NOT_FOUND: () => ({ text: "Essa parcela não existe mais." }),
   DEBT_PAYMENT_NOT_FOUND: () => ({ text: "Esse pagamento já foi desfeito ou não existe mais." }),
