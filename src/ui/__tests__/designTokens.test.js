@@ -171,6 +171,7 @@ describe("escalas numéricas", () => {
       dialogWide: 560,
       parcelChart: { h: 210, hMobile: 120, barPct: 72, barMax: 160, barWMax: 112, top: 30 },
       miniChart: { w: 54, h: 22, bar: 6 },
+      debtChart: { h: 220, hMobile: 140 },
     });
   });
 
@@ -228,6 +229,7 @@ describe("TYPE: estilos tipográficos por papel (E3)", () => {
       rowTextSheet: { ...FONT, fontSize: 15, fontWeight: 400, lineHeight: 1.5 },
       rowMeta: { ...FONT, fontSize: 12, fontWeight: 400, lineHeight: 1.5 },
       support: { ...FONT, fontSize: 13, fontWeight: 400, lineHeight: 1.5 },
+      supportStrong: { ...FONT, fontSize: 13, fontWeight: 700, lineHeight: 1.5 },
       note: { ...FONT, fontSize: 12, fontWeight: 400, lineHeight: 1.5 },
       link: { ...FONT, fontSize: 13, fontWeight: 600, lineHeight: 1.5 },
       verdict: { ...FONT, fontSize: 11, fontWeight: 700, lineHeight: 1.5, letterSpacing: "0.02em" },
