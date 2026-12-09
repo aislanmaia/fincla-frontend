@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { clearDebtNotice } from "../../create/debtNotice.jsx";
 import { fail, installHttp, ok } from "../../model/hooks/__tests__/debtHttpDouble.js";
-import fixtures from "../../create/__tests__/fixtures/debtFamily.d2b.json";
+import fixtures from "../../../../../api/__fixtures__/debt_family.example.json";
 import { DebtsListPage } from "../DebtsListPage.jsx";
 
 let http;

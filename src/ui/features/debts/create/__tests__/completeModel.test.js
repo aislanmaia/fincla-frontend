@@ -3,7 +3,7 @@ import {
   completeBody, completeCreateBody, completeSteps, firstPeriodWarning, lastInstallmentDelta, needsDisbursement, previewRows, rateConversion, rateWire,
   systemOptions, termsBody, validateCompleteStep,
 } from "../createModel.js";
-import fixtures from "./fixtures/debtFamily.d2b.json";
+import fixtures from "../../../../../api/__fixtures__/debt_family.example.json";
 
 const TODAY = "2026-12-05";
 const contract = {

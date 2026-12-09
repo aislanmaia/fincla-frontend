@@ -6,18 +6,13 @@ import { CompleteCreateFlow } from "../features/debts/create/CompleteCreateFlow.
 import { CompleteTermsFlow } from "../features/debts/create/CompleteTermsFlow.jsx";
 import { QuickCreateFlow } from "../features/debts/create/QuickCreateFlow.jsx";
 
+/** `?debt={id}` (completar termos): vem do search da rota. */
+const useTermsDebtId = (router, override) => override ?? (router?.state?.location?.search?.debt ? String(router.state.location.search.debt) : null);
+
 /**
  * Cadastros de dívida (`/debts/new/quick` e `/debts/new/complete`). Computador: janela sobre a lista; celular: página.
  * `navigate(path)` vem de quem monta (testes) ou do roteador.
  */
-/** `?debt={id}` (completar termos): do roteador ou, sem ele, da URL. */
-function useTermsDebtId(router, override) {
-  if (override) return override;
-  const fromRouter = router?.state?.location?.search?.debt;
-  if (fromRouter) return String(fromRouter);
-  return typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("debt");
-}
-
 export function DebtCreatePage({ isMobile = false, organizationId, mode, navigate: navigateProp = null, debtId = null }) {
   const router = useRouter({ warn: false });
   const navigate = React.useCallback((path) => {

@@ -1,5 +1,5 @@
 import { fail, installHttp, ok } from "../../model/hooks/__tests__/debtHttpDouble.js";
-import fixtures from "./fixtures/debtFamily.d2b.json";
+import fixtures from "../../../../../api/__fixtures__/debt_family.example.json";
 
 export { fail, ok, installHttp, fixtures };
 

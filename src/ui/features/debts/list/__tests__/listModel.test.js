@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   SORT_FAMILY, SORT_RATE, activeCountText, aggregateText, closedLinkText, groupItems, isEmptyList, readSortPreference, recurrenceNotice, writeSortPreference,
 } from "../listModel.js";
-import fixtures from "../../create/__tests__/fixtures/debtFamily.d2b.json";
+import fixtures from "../../../../../api/__fixtures__/debt_family.example.json";
 
 const store = () => { const m = new Map(); return { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => m.set(k, v) }; };
 
