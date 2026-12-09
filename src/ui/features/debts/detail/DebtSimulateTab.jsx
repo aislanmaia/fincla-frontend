@@ -47,7 +47,17 @@ function ScenarioCard({ spec, title, tag, summary, lines, installment, last, int
 }
 
 /** Aba Simular (B3.4 D30–D48). Nada grava; “Aplicar” abre o Pagamento extra (B6.1) pré-preenchido, com data = hoje. */
-export function DebtSimulateTab({ debt, schedule, organizationId, today, isMobile = false, onAction, initial = null }) {
+export function DebtSimulateTab(props) {
+  // O modo muda sem remontar (desarquivar, desfazer quitação): cada modo é um componente, então nenhum hook fica depois de um return.
+  const { debt, isMobile = false, onAction } = props;
+  const mode = detailMode(debt);
+  if (mode === "settled") return <span data-spec="D75" style={{ ...TYPE.support, color: T.inkLight }}>Dívida quitada: nada a simular.</span>;
+  if (mode === "archived") return <span data-spec="D75" style={{ ...TYPE.support, color: T.inkLight }}>Dívida arquivada: nada a simular.</span>;
+  if (mode === "declared") return <Locked isMobile={isMobile} onAction={onAction} />;
+  return <SimulatorBody {...props} />;
+}
+
+function SimulatorBody({ debt, schedule, organizationId, today, isMobile = false, onAction, initial = null }) {
   const cur = debt.currency;
   const mode = detailMode(debt);
   const [inputs, setInputs] = useState({ ...EMPTY, date: today, monthlyFrom: today });
@@ -63,8 +73,6 @@ export function DebtSimulateTab({ debt, schedule, organizationId, today, isMobil
   const run = usePayoffScenario({ organizationId, debtId: debt.id, body, enabled: mode === "calculated" });
   const set = (patch) => setInputs((i) => ({ ...i, ...patch }));
 
-  if (mode === "settled" || mode === "archived") return <span data-spec="D75" style={{ ...TYPE.support, color: T.inkLight }}>Dívida quitada: nada a simular.</span>;
-  if (mode === "declared") return <Locked isMobile={isMobile} onAction={onAction} />;
   const unavailable = mode === "unavailable";
 
   const data = run.data ?? run.previous ?? null;

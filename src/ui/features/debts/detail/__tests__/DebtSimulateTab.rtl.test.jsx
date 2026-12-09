@@ -141,4 +141,19 @@ describe("B3.4 Simular", () => {
     expect(msg.closest("div").textContent).toContain("Com o extra");
     expect(msg.closest("div").textContent).not.toContain("Hoje");
   });
+
+  it("trocar o modo sem remontar (desarquivar, desfazer quitação) não quebra os hooks; arquivada não diz “quitada”", () => {
+    const props = { schedule: clone(family.schedule), organizationId: "org-1", today: TODAY, isMobile: false, onAction: vi.fn() };
+    const { rerender } = render(<DebtSimulateTab debt={debt()} {...props} />);
+    expect(screen.getByText("Digite um valor extra para ver quanto economiza.")).toBeTruthy();
+    rerender(<DebtSimulateTab debt={debt({ status: "archived" })} {...props} />);
+    expect(screen.getByText("Dívida arquivada: nada a simular.")).toBeTruthy();
+    expect(screen.queryByText(/quitada/)).toBeNull();
+    rerender(<DebtSimulateTab debt={debt()} {...props} />);
+    expect(screen.getByText("Digite um valor extra para ver quanto economiza.")).toBeTruthy();
+    rerender(<DebtSimulateTab debt={debt({ status: "settled" })} {...props} />);
+    expect(screen.getByText("Dívida quitada: nada a simular.")).toBeTruthy();
+    rerender(<DebtSimulateTab debt={clone(family.detail_declared)} {...props} />);
+    expect(screen.getByText("Para simular, o Fincla precisa da taxa e do sistema de amortização")).toBeTruthy();
+  });
 });
