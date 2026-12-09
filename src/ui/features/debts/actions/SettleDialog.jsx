@@ -45,6 +45,15 @@ export function SettleDialog({ debt, organizationId, isMobile, today, notices, o
   const preview = useSettlePreview({ organizationId, debtId: debt.id, body, enabled: step === 2 });
   const canContinue = Boolean(paid && Number(paid) > 0 && date && date <= today && src && allChosen && estimate.status === "ready");
   useEffect(() => { setChoices({}); }, [date]);
+  // E27 recusou por parcelas abertas diferentes (DEBT_SETTLE_OPEN_INSTALLMENTS_MISMATCH): igual ao E22, refaz o E25 e volta ao passo 1.
+  const [stale, setStale] = useState(null);
+  const previewCode = preview.status === "error" ? preview.error?.code : null;
+  useEffect(() => {
+    if (previewCode !== "DEBT_SETTLE_OPEN_INSTALLMENTS_MISMATCH") return;
+    setStale(errorMessage({ response: { status: 409, data: { detail: { error: previewCode } } } }, { currency: cur }).text);
+    setStep(1);
+    estimate.retry?.();
+  }, [previewCode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const submit = async () => {
     const res = await writer.run({
@@ -120,8 +129,8 @@ export function SettleDialog({ debt, organizationId, isMobile, today, notices, o
         ))}
         {open.length ? <Note>O Fincla não escolhe por você. “Já paguei” deixa a parcela paga; “entrou no valor da quitação” manda a parcela para a lixeira, com desfazer.</Note> : null}
       </div>
-      <ErrorLine error={estimate.status === "error" ? { text: errorMessage(estimate.error?.cause, { currency: cur }).text } : writer.error} />
-      <DialogFooter dataSpec="A38" isMobile={isMobile} busy={false} onCancel={onClose} onConfirm={() => setStep(2)} disabled={!canContinue} confirmLabel="Continuar" />
+      <ErrorLine error={estimate.status === "error" ? { text: errorMessage(estimate.error?.cause, { currency: cur }).text } : writer.error ?? (stale ? { text: stale } : null)} />
+      <DialogFooter dataSpec="A38" isMobile={isMobile} busy={false} onCancel={onClose} onConfirm={() => { setStale(null); setStep(2); }} disabled={!canContinue} confirmLabel="Continuar" />
     </ActionShell>
   );
 }

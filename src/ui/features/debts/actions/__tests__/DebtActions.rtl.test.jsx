@@ -167,6 +167,19 @@ describe("Quitar: erros e estados (revisão)", () => {
     click("Continuar");
     expect(await screen.findByText(PAY_AFTER)).toBeTruthy();
   });
+  it("MISMATCH vindo da PRÉVIA (E27): refaz o E25, volta ao passo 1 e mostra a mensagem", async () => {
+    const est = { calculation: {}, on: TODAY, amount: { amount: "50139.01", currency: "BRL" }, amount_if_open_paid: null, open_installments: [], lender_quote: null };
+    api.getPayoffEstimate.mockResolvedValue(est);
+    api.previewSettlement.mockRejectedValue(err("DEBT_SETTLE_OPEN_INSTALLMENTS_MISMATCH", {}));
+    host({ kind: "settle" });
+    await screen.findByText("Nenhuma: a 13ª só vence em 10/12.");
+    const before = api.getPayoffEstimate.mock.calls.length;
+    click("Continuar");
+    await waitFor(() => expect(api.getPayoffEstimate.mock.calls.length).toBeGreaterThan(before));
+    expect(await screen.findByRole("button", { name: "Continuar" })).toBeTruthy();
+    expect(screen.queryByText("Confirmar quitação")).toBeNull();
+    expect(screen.getByText(/mudou|Confira/i)).toBeTruthy();
+  });
   it("não deixa continuar enquanto a estimativa (E25) carrega", async () => {
     let release;
     api.getPayoffEstimate.mockReturnValue(new Promise((r) => { release = r; }));
