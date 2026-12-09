@@ -40,3 +40,31 @@ export const getPushBadge = async (): Promise<{ count: number }> => {
   const count = Number(response.data?.count);
   return { count: Number.isFinite(count) && count > 0 ? Math.floor(count) : 0 };
 };
+
+export type PushNotificationType = 'invoice' | 'recurring_due' | 'budget' | 'goal' | 'weekly_summary' | 'idle';
+export type PushPreferences = Record<PushNotificationType, boolean>;
+
+const PUSH_TYPES: PushNotificationType[] = ['invoice', 'recurring_due', 'budget', 'goal', 'weekly_summary', 'idle'];
+
+/** Qualquer chave ausente ou não booleana no corpo vira erro: a tela não mostra interruptores inventados. */
+const parsePreferences = (data: Partial<PushPreferences> | undefined): PushPreferences => {
+  const result = {} as PushPreferences;
+  for (const key of PUSH_TYPES) {
+    const value = data?.[key];
+    if (typeof value !== 'boolean') throw new Error(`Invalid push preferences: ${key}`);
+    result[key] = value;
+  }
+  return result;
+};
+
+/** Escolha por tipo de aviso (vale para todos os aparelhos). Tudo ligado por padrão. */
+export const getPushPreferences = async (): Promise<PushPreferences> => {
+  const response = await apiClient.get<Partial<PushPreferences>>('/push/preferences');
+  return parsePreferences(response.data);
+};
+
+/** Aceita objeto parcial; devolve o objeto completo. */
+export const updatePushPreferences = async (patch: Partial<PushPreferences>): Promise<PushPreferences> => {
+  const response = await apiClient.put<Partial<PushPreferences>>('/push/preferences', patch);
+  return parsePreferences(response.data);
+};
