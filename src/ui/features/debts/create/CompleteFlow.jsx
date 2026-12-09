@@ -21,6 +21,7 @@ import {
   COMPLETE_STEP_TITLES, COMPLETE_STEP_TITLES_MOBILE, addMonthsKeepingDay, completeCreateBody, completeInputsValid, completeName, completePreviewBody, completeSteps, createErrorText, dayOfMonth, firstPeriodWarning,
   moneyWire, rangeFieldOf, readMoney, suggestedName, systemOptions, termsBody, validateCompleteStep,
 } from "./createModel.js";
+import { notifyDebtChanged } from "../model/hooks/debtInvalidation.js";
 import { showDebtNotice } from "../shared/debtNotice.jsx";
 import { useSaveDebt } from "./useSaveDebt.js";
 import { warningLines } from "../model/debtMessages.js";
@@ -120,7 +121,7 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
     if (suggested) setState((s) => (s.amortization ? s : { ...s, amortization: suggested.key }));
   }, [current, state.amortization, state.type, capabilities.status, capabilities.data]);
 
-  const { save, pending: savingNew, error: saveNewError } = useSaveDebt({ organizationId, isMobile, navigate, router, currency });
+  const { save, pending: savingNew, error: saveNewError } = useSaveDebt({ organizationId, isMobile, navigate, router, currency, dataSpec: "CC11" });
   const termsAction = useAction();
   const pending = savingNew || termsAction.pending;
   const saveError = terms ? termsAction.error : saveNewError;
@@ -168,11 +169,12 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
       const out = await termsAction.run(() => completeDebtTerms(organizationId, terms.debt.id, body), (error) => createErrorText(errorMessage(error, { currency }).text));
       if (!out.ok) return;
       afterWrite(organizationId, [terms.reload]);
+      notifyDebtChanged(organizationId, terms.debt.id);
       const undoKey = newUndoKey();
       const undo = out.value?.undo ? { run: async () => { await replayUndo(organizationId, out.value.undo, { idempotencyKey: undoKey }); afterWrite(organizationId, [terms.reload]); } } : null;
       const path = `/debts/${terms.debt.id}`;
       // Quem embute o fluxo (o detalhe) refaz a leitura em onSaved/onUndone; sem isso, a rota leva ao detalhe, que lê de novo (a memória da organização foi esquecida).
-      showDebtNotice({ id: `terms:${terms.debt.id}`, text: "Dados da dívida completados.", undo, isMobile, onUndone: () => { onUndone?.(); navigate(path); }, router, arrivePath: path });
+      showDebtNotice({ id: `terms:${terms.debt.id}`, text: "Dados da dívida completados.", undo, isMobile, organizationId, debtId: terms.debt.id, onUndone: () => { onUndone?.(); navigate(path); }, router, arrivePath: path });
       onSaved?.({ id: terms.debt.id });
       navigate(path);
       return;

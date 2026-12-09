@@ -14,7 +14,7 @@ const newKey = () => (globalThis.crypto?.randomUUID ? globalThis.crypto.randomUU
  * reenvia o `undo` do BE sem mexer nele, R-G13) e leva ao detalhe da dívida nova.
  * `navigate(path)` é de quem chama; `router` deixa o aviso sair na próxima mudança de rota.
  */
-export function useSaveDebt({ organizationId, isMobile, navigate, router = null, currency = "BRL" }) {
+export function useSaveDebt({ organizationId, isMobile, navigate, router = null, currency = "BRL", dataSpec = "CR10" }) {
   const action = useAction();
   const keyRef = useRef({ body: null, key: null });
 
@@ -33,7 +33,7 @@ export function useSaveDebt({ organizationId, isMobile, navigate, router = null,
       ? { run: async () => { await replayUndo(organizationId, debt.undo, { idempotencyKey: undoKey }); afterWrite(organizationId, []); } }
       : null;
     const path = `/debts/${debt.id}`;
-    showDebtNotice({ id: `created:${debt.id}`, text: noticeText, undo, isMobile, onUndone: () => navigate("/debts"), router, arrivePath: path });
+    showDebtNotice({ id: `created:${debt.id}`, text: noticeText, undo, isMobile, dataSpec, organizationId, debtId: debt.id, onUndone: () => navigate("/debts"), router, arrivePath: path });
     navigate(path);
     return out;
   }, [action, organizationId, isMobile, navigate, router, currency]);

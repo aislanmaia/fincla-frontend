@@ -6,6 +6,7 @@ import { SegmentedControl } from "../../../components/SegmentedControl.jsx";
 import { SPACE, T, TOUCH_TARGET } from "../../../tokens.js";
 import { TYPE } from "../../../typography.js";
 import { afterWrite } from "../../cards/model/hooks/useUndoNotice.js";
+import { notifyDebtChanged, useRefetchOnDebtChange } from "../model/hooks/debtInvalidation.js";
 import { showDebtNotice } from "../shared/debtNotice.jsx";
 import { errorMessage } from "../model/debtMessages.js";
 import { localToday } from "../model/debtFormat.js";
@@ -69,6 +70,8 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
   const [drawer, setDrawer] = useState(false);
   const [menu, setMenu] = useState(false);
   const closed = useDebts({ organizationId, status: "closed", enabled: drawer });
+  useRefetchOnDebtChange({ organizationId, reload: list.reload });
+  useRefetchOnDebtChange({ organizationId, reload: closed.reload, enabled: drawer });
   const closedLink = closedLinkText(data?.closed_counts);
   const closedCount = (data?.closed_counts?.settled ?? 0) + (data?.closed_counts?.archived ?? 0);
 
@@ -84,9 +87,10 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
     try {
       const out = await unarchiveDebt(organizationId, item.id);
       afterWrite(organizationId, [list.reload, closed.reload]);
+      notifyDebtChanged(organizationId, item.id);
       const undoKey = newUndoKey();
       showDebtNotice({
-        id: `unarchive:${item.id}`, text: `${item.name} voltou para a lista.`, isMobile, router, arrivePath: "/debts",
+        id: `unarchive:${item.id}`, text: `${item.name} voltou para a lista.`, isMobile, organizationId, debtId: item.id, router, arrivePath: "/debts",
         undo: out?.undo ? { run: async () => { await replayUndo(organizationId, out.undo, { idempotencyKey: undoKey }); afterWrite(organizationId, [list.reload, closed.reload]); } } : null,
       });
       return { ok: true };

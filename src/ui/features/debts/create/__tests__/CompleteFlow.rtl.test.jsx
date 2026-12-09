@@ -3,6 +3,7 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
+import { useDebt } from "../../model/hooks/useDebt.js";
 import { CompleteFlow } from "../CompleteFlow.jsx";
 import { CompleteTermsFlow } from "../CompleteTermsFlow.jsx";
 import { clearDebtNotice } from "../../shared/debtNotice.jsx";
@@ -238,6 +239,8 @@ describe("recorrência candidata no completo (R-CR6)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cadastrar dívida" }));
     await waitFor(() => expect(http.calls.some((c) => c.method === "POST" && c.path === "/debts")).toBe(true));
     expect(http.calls.find((c) => c.method === "POST" && c.path === "/debts").data.adopt_series_id).toBe(seguro.series_id);
+    await screen.findByText(/cadastrado|agora é a dívida/);
+    expect(document.querySelector('[data-spec="CC11"]')).toBeTruthy();
   });
 
   it("o passo existe e a escolha não foi feita: o cadastro não segue sem ela (nada some em silêncio)", async () => {
@@ -385,5 +388,32 @@ describe("R-CR5 e copy do completo", () => {
     expect(screen.getByText("Falta do valor emprestado")).toBeTruthy();
     expect(screen.getByText("Juros que ainda vão correr")).toBeTruthy();
     expect(screen.getByText("R$ 122.299,19")).toBeTruthy();
+  });
+});
+
+describe("Desfazer de completar termos atualiza um detalhe já montado", () => {
+  it("o hook de leitura da dívida refaz o pedido depois do Desfazer", async () => {
+    let name = "Empréstimo antigo";
+    const undo = { method: "POST", path: "/v1/debts/d1/revert-xyz", body: { restore: true } };
+    http = install({ over: [
+      { method: "GET", match: /^\/debts\/d1$/, reply: () => ok({ id: "d1", name, product_type: "personal_loan", currency: "BRL" }) },
+      { method: "POST", match: /\/debts\/d1\/complete-terms$/, reply: () => { name = "Empréstimo completo"; return ok({ id: "d1", undo }); } },
+      { method: "POST", match: /\/debts\/d1\/revert-xyz$/, reply: () => { name = "Empréstimo revertido"; return ok({ id: "d1" }); } },
+    ] });
+    function Detail() { const d = useDebt({ organizationId: "org-1", debtId: "d1" }); return <span data-testid="mounted-detail">{d.data?.name ?? "..."}</span>; }
+    render(<><Detail /><CompleteTermsFlow organizationId="org-1" debtId="d1" isMobile={false} navigate={vi.fn()} today={TODAY} /></>);
+    await screen.findByRole("heading", { name: "Quanto você pegou?" });
+    radio(/^A partir de hoje/); typeInto("Saldo de hoje", "49.403,17"); next();
+    typeInto("Taxa de juros", "1,79"); next();
+    await screen.findByRole("radio", { name: /Tabela Price/ });
+    fireEvent.click(screen.getByRole("radio", { name: /Tabela Price/ })); next();
+    await fillInstallments({ mode: "balance" }); next();
+    await screen.findByRole("heading", { name: "Prévia das parcelas" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" }).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await screen.findByText("Dados da dívida completados.");
+    await waitFor(() => expect(screen.getByTestId("mounted-detail").textContent).toBe("Empréstimo completo"));
+    fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(screen.getByTestId("mounted-detail").textContent).toBe("Empréstimo revertido"));
   });
 });

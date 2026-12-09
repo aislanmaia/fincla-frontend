@@ -221,6 +221,7 @@ describe("revisão sem saldo (CR7) e gravar (CR10)", () => {
       next_due_date: "2027-01-05", use_implied_rate: false, payment_account_id: "acc1", settlement_mode: "auto", counterparty_name: "Financeira Exemplo", currency: "BRL",
     });
     expect(await screen.findByText("Empréstimo pessoal cadastrado")).toBeTruthy();
+    expect(document.querySelector('[data-spec="CR10"]')).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
     await waitFor(() => expect(http.calls.some((c) => c.method === "POST" && c.path === "/debts/debt-new/revert-create")).toBe(true));
     expect(http.calls.find((c) => c.path === "/debts/debt-new/revert-create").data).toEqual({ reason: "undo" });
