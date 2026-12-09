@@ -1,0 +1,216 @@
+// @vitest-environment jsdom
+import React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
+import { CompleteFlow } from "../CompleteFlow.jsx";
+import { CompleteTermsFlow } from "../CompleteTermsFlow.jsx";
+import { clearDebtNotice } from "../debtNotice.jsx";
+import { ACCOUNT, CREATED, fail, fixtures, installCreateHttp, ok } from "./createHarness.js";
+
+let http;
+beforeEach(() => clearRequestMemory());
+afterEach(() => { cleanup(); clearDebtNotice(); http?.uninstall(); http = null; clearRequestMemory(); });
+
+const TODAY = "2026-12-05";
+const caps = { method: "GET", match: /\/financial\/capabilities$/, reply: () => ok(fixtures.capabilities) };
+const install = ({ preview = fixtures.preview_complete_from_today, over = [], ...rest } = {}) =>
+  installCreateHttp({ preview: undefined, over: [caps, { method: "POST", match: /^\/debts\/preview$/, reply: (c) => ok(typeof preview === "function" ? preview(c.data) : preview) }, ...over], ...rest });
+const mount = (props = {}) => {
+  const navigate = vi.fn();
+  render(<CompleteFlow organizationId="org-1" isMobile={false} navigate={navigate} today={TODAY} {...props} />);
+  return { navigate };
+};
+const header = () => within(screen.getByRole("dialog")).getByText(/^Cadastro completo · passo/).textContent;
+const next = () => fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+const typeInto = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+const radio = (name) => fireEvent.click(screen.getByRole("radio", { name }));
+
+async function throughRate({ mode = "balance" } = {}) {
+  radio(/^Financiamento de veículo/); next();
+  await screen.findByRole("heading", { name: "Quanto você pegou?" });
+  if (mode === "balance") { radio(/^A partir de hoje/); typeInto("Saldo de hoje", "49.403,17"); } else { radio(/^Desde o começo/); typeInto("Valor financiado", "60.000,00"); }
+  next();
+  await screen.findByRole("heading", { name: "Qual a taxa de juros?" });
+  typeInto("Taxa de juros", "1,79"); next();
+  await screen.findByRole("heading", { name: "Como as parcelas são calculadas?" });
+  await screen.findByRole("radio", { name: /Tabela Price/ });
+  next();
+  await screen.findByRole("heading", { name: "E as parcelas?" });
+}
+async function fillInstallments({ mode = "balance", paid = "12", firstDue = "10/12/2025", contractPayment = "" } = {}) {
+  if (mode === "balance") { typeInto("Quantas faltam", "36"); typeInto("Próximo vencimento", "10/12/2026"); } else {
+    typeInto("Data do contrato", "05/11/2025"); typeInto("1ª parcela", firstDue); typeInto("Número de parcelas", "48"); typeInto("Quantas você já pagou?", paid);
+  }
+  if (contractPayment) typeInto(/Parcela do contrato/, contractPayment);
+}
+async function toPreview(opts = {}) {
+  await throughRate(opts);
+  await fillInstallments(opts);
+  next();
+  await screen.findByRole("heading", { name: "Mais alguma coisa?" });
+  fireEvent.click(await screen.findByRole("radio", { name: /Conta principal/ }));
+  next();
+}
+
+describe("B5 passos e prévia", () => {
+  it("“A partir de hoje”: 7 passos, prévia com o golden 67.444,68 e corpo de balance", async () => {
+    http = install();
+    mount();
+    expect(header()).toBe("Cadastro completo · passo 1 de 7");
+    await toPreview({ mode: "balance" });
+    expect(await screen.findByText("R$ 67.444,68")).toBeTruthy();
+    expect(screen.getByText("R$ 49.403,17")).toBeTruthy();
+    const previewCall = [...http.calls].reverse().find((c) => /preview$/.test(c.path));
+    expect(previewCall.data).toMatchObject({ entry_mode: "complete", opening_mode: "balance", balance: "49403.17", remaining_installments: 36, next_due_date: "2026-12-10", amortization: "price" });
+    expect(previewCall.data.rate).toEqual({ value: "0.0179", period: "month", basis: "effective" });
+  });
+
+  it("conversão da taxa aparece enquanto digita (= 23,73% ao ano)", async () => {
+    http = install();
+    mount();
+    radio(/^Financiamento de veículo/); next();
+    radio(/^A partir de hoje/); typeInto("Saldo de hoje", "100,00"); next();
+    await screen.findByRole("heading", { name: "Qual a taxa de juros?" });
+    typeInto("Taxa de juros", "1,79");
+    expect(screen.getByText("= 23,73% ao ano")).toBeTruthy();
+  });
+
+  it("0 pagas com 1ª parcela futura: passo “O dinheiro caiu na conta?” (8 passos), escolha obrigatória", async () => {
+    http = install({ preview: fixtures.preview_complete_from_today });
+    mount();
+    await throughRate({ mode: "contract" });
+    await fillInstallments({ mode: "contract", paid: "0", firstDue: "10/01/2027" });
+    next();
+    await screen.findByRole("heading", { name: "Mais alguma coisa?" });
+    expect(header()).toMatch(/passo 6 de 8$/);
+    fireEvent.click(await screen.findByRole("radio", { name: /Conta principal/ })); next();
+    await screen.findByRole("heading", { name: "O dinheiro caiu na sua conta?" });
+    expect(header()).toMatch(/passo 7 de 8$/);
+    next();
+    expect(await screen.findByText("Escolha se o dinheiro caiu na conta.")).toBeTruthy();
+    radio(/^Não, foi direto/);
+    expect(screen.getByText(/Só a dívida nasce/)).toBeTruthy();
+  });
+
+  it("capacidades falhando: frase, Tentar de novo e sem Continuar", async () => {
+    http = installCreateHttp({ over: [{ method: "GET", match: /\/financial\/capabilities$/, reply: () => fail(500) }] });
+    mount();
+    radio(/^Financiamento de veículo/); next();
+    radio(/^A partir de hoje/); typeInto("Saldo de hoje", "100,00"); next();
+    typeInto("Taxa de juros", "1,79"); next();
+    expect(await screen.findByText("Não foi possível carregar as opções de cálculo.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Continuar" }).disabled).toBe(true);
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeTruthy();
+  });
+});
+
+describe("não bate / P11 / P12 / sem dados", () => {
+  const goPreviewWithContractPayment = async () => {
+    await throughRate({ mode: "contract" });
+    await fillInstallments({ mode: "contract", contractPayment: "1.875,60" });
+    next();
+    await screen.findByRole("heading", { name: "Mais alguma coisa?" });
+    fireEvent.click(await screen.findByRole("radio", { name: /Conta principal/ })); next();
+    await screen.findByRole("heading", { name: "Prévia das parcelas" });
+  };
+
+  it("CC9 trava “Cadastrar dívida” até escolher; “Usar a do contrato” destrava e vai no corpo", async () => {
+    http = install({ preview: fixtures.preview_complete_mismatch });
+    mount();
+    await goPreviewWithContractPayment();
+    expect(await screen.findByText(/A parcela do contrato \(R\$ 1\.875,60\) é R\$ 2,13 maior que a calculada/)).toBeTruthy();
+    expect(screen.getByText("Enquanto não escolher, o botão de cadastrar espera.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cadastrar dívida" }).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "Usar a do contrato" }));
+    await waitFor(() => expect(screen.getByRole("button", { name: "Cadastrar dívida" }).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Cadastrar dívida" }));
+    await waitFor(() => expect(http.calls.some((c) => c.method === "POST" && c.path === "/debts")).toBe(true));
+    const created = http.calls.find((c) => c.method === "POST" && c.path === "/debts");
+    expect(created.data).toMatchObject({ payment_source: "contract", contract_payment_amount: "1875.60", payment_account_id: ACCOUNT.id });
+  });
+
+  it("“Corrigir a taxa” volta ao passo da taxa", async () => {
+    http = install({ preview: fixtures.preview_complete_mismatch });
+    mount();
+    await goPreviewWithContractPayment();
+    fireEvent.click(await screen.findByRole("button", { name: "Corrigir a taxa" }));
+    expect(await screen.findByRole("heading", { name: "Qual a taxa de juros?" })).toBeTruthy();
+  });
+
+  it("selo verde quando a parcela bate", async () => {
+    const matches = { ...fixtures.preview_complete_mismatch, payment_check: { ...fixtures.preview_complete_mismatch.payment_check, informed: { amount: "1873.47", currency: "BRL" }, difference: { amount: "0.00", currency: "BRL" }, matches: true } };
+    http = install({ preview: matches });
+    mount();
+    await goPreviewWithContractPayment();
+    expect(await screen.findByText("A parcela do contrato bate com a calculada: R$ 1.873,47.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cadastrar dívida" }).disabled).toBe(false);
+  });
+
+  it("P11: o aviso da última parcela só aparece com LAST_INSTALLMENT_DIVERGES", async () => {
+    http = install({ preview: fixtures.preview_p11 });
+    mount();
+    await toPreview({ mode: "balance" });
+    expect(await screen.findByText(/A última parcela fica em R\$ 4\.698,21/)).toBeTruthy();
+    cleanup(); http.uninstall(); clearRequestMemory();
+    http = install({ preview: fixtures.preview_complete_from_today });
+    mount();
+    await toPreview({ mode: "balance" });
+    await screen.findByText("R$ 67.444,68");
+    expect(screen.queryByText(/A última parcela fica em/)).toBeNull();
+  });
+
+  it("P12: caixa âmbar só com o código do BE e sem parcela do contrato digitada", async () => {
+    const withWarning = { ...fixtures.preview_complete_from_today, calculation: { ...fixtures.preview_complete_from_today.calculation, warnings: [{ code: "FIRST_PERIOD_NOT_ONE_MONTH", params: { days: 35 } }] } };
+    http = install({ preview: withWarning });
+    mount();
+    await throughRate({ mode: "balance" });
+    await fillInstallments({ mode: "balance" });
+    expect(await screen.findByText(/O 1º vencimento tem 35 dias/)).toBeTruthy();
+    expect(screen.getByText("Parcela calculada pelo Fincla: R$ 1.873,47 por mês")).toBeTruthy();
+    typeInto(/Parcela do contrato/, "1.873,47");
+    await waitFor(() => expect(screen.queryByText(/O 1º vencimento tem 35 dias/)).toBeNull());
+  });
+
+  it("sem o código do BE não há caixa P12", async () => {
+    http = install({ preview: fixtures.preview_complete_from_today });
+    mount();
+    await throughRate({ mode: "balance" });
+    await fillInstallments({ mode: "balance" });
+    await waitFor(() => expect(http.calls.some((c) => /preview$/.test(c.path))).toBe(true));
+    expect(screen.queryByText(/O 1º vencimento tem/)).toBeNull();
+  });
+
+  it("INSUFFICIENT_DATA: frase fixa e ainda cadastra", async () => {
+    http = install({ preview: fixtures.preview_unsupported });
+    mount();
+    await toPreview({ mode: "balance" });
+    expect(await screen.findByText("Por enquanto o Fincla guarda os números que você informou; o cálculo dos juros chega em breve.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cadastrar dívida" }).disabled).toBe(false);
+  });
+});
+
+describe("completar termos (E10)", () => {
+  it("abre sobre a dívida existente e grava source=contract_terms em complete-terms", async () => {
+    http = install({ over: [
+      { method: "GET", match: /^\/debts\/d1$/, reply: () => ok({ id: "d1", name: "Empréstimo pessoal", product_type: "personal_loan", currency: "BRL" }) },
+      { method: "POST", match: /\/debts\/d1\/complete-terms$/, reply: () => ok({ id: "d1", undo: { method: "POST", path: "/v1/debts/d1/undo", body: null } }) },
+    ] });
+    const navigate = vi.fn();
+    render(<CompleteTermsFlow organizationId="org-1" debtId="d1" isMobile={false} navigate={navigate} today={TODAY} />);
+    await screen.findByRole("heading", { name: "Quanto você pegou?" });
+    expect(within(screen.getByRole("dialog")).getByText(/passo 1 de 5$/)).toBeTruthy();
+    radio(/^A partir de hoje/); typeInto("Saldo de hoje", "49.403,17"); next();
+    typeInto("Taxa de juros", "1,79"); next();
+    await screen.findByRole("radio", { name: /Tabela Price/ });
+    fireEvent.click(screen.getByRole("radio", { name: /Tabela Price/ })); next();
+    await fillInstallments({ mode: "balance" });
+    next();
+    await screen.findByRole("heading", { name: "Prévia das parcelas" });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Salvar" }).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    await waitFor(() => expect(navigate).toHaveBeenCalledWith("/debts/d1"));
+    const call = http.calls.find((c) => /complete-terms$/.test(c.path));
+    expect(call.data).toMatchObject({ source: "contract_terms", opening_mode: "balance", balance: "49403.17" });
+  });
+});

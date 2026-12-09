@@ -96,6 +96,7 @@ describe("B1 lista", () => {
     fireEvent.click(await screen.findByText("Dívidas quitadas e arquivadas (1) ›"));
     fireEvent.click(await screen.findByRole("button", { name: /Desarquivar/ }));
     expect(await screen.findByText("Consórcio antigo voltou para a lista.")).toBeTruthy();
+    expect(http.calls.find((c) => /d-arq\/unarchive$/.test(c.path)).params.organization_id).toBe("org-1");
     fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
     await waitFor(() => expect(http.calls.some((c) => c.method === "POST" && /d-arq\/archive$/.test(c.path))).toBe(true));
   });
