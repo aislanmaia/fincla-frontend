@@ -1,16 +1,17 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { act, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { clearRequestMemory } from "../../../../cards/model/hooks/requestKey.js";
 import { useDebts } from "../useDebts.js";
 import { useDebt } from "../useDebt.js";
 import { useDebtSchedule } from "../useDebtSchedule.js";
 import { useDebtEvents } from "../useDebtEvents.js";
+import { notifyDebtChanged } from "../debtInvalidation.js";
 import { fail, hold, installHttp, ok } from "./debtHttpDouble.js";
 
 let http;
 beforeEach(() => clearRequestMemory());
-afterEach(() => { http?.uninstall(); http = null; clearRequestMemory(); });
+afterEach(() => { cleanup(); http?.uninstall(); http = null; clearRequestMemory(); });
 
 const list = (tag) => ({ items: [{ id: `debt-${tag}`, description: `Dívida ${tag}` }], families: [], totals: {} });
 
@@ -77,6 +78,22 @@ describe("useDebt (E3) e useDebtSchedule (E6)", () => {
     const { result } = renderHook(() => useDebt({ organizationId: "org-a", debtId: "d-1" }));
     await waitFor(() => expect(result.current.status).toBe("ready"));
     expect(result.current.data).toEqual({ id: "d-1", org: "org-a" });
+  });
+
+  it("R-G15: trocar de organização nunca mostra a dívida da outra e descarta a resposta atrasada", async () => {
+    const slowB = hold();
+    http = installHttp([{ match: /^\/debts\/d-1$/, reply: (c) => (c.params.organization_id === "org-a" ? ok({ id: "d-1", org: "org-a" }) : slowB.reply()) }]);
+    const seen = [];
+    const { result, rerender } = renderHook(({ org }) => { const r = useDebt({ organizationId: org, debtId: "d-1" }); seen.push(r.data?.org ?? null); return r; }, { initialProps: { org: "org-a" } });
+    await waitFor(() => expect(result.current.data?.org).toBe("org-a"));
+    seen.length = 0;
+    rerender({ org: "org-b" });
+    await act(async () => {});
+    expect(result.current).toMatchObject({ status: "loading", data: null });
+    expect(seen).not.toContain("org-a");
+    await act(async () => slowB.release(ok({ id: "d-1", org: "org-b" })));
+    await waitFor(() => expect(result.current.data?.org).toBe("org-b"));
+    expect(http.calls.map((c) => c.params.organization_id)).toEqual(["org-a", "org-b"]);
   });
 
   it("404 é notFound (a tela mostra 'não encontrada'), sem dado", async () => {
@@ -155,3 +172,56 @@ describe("useDebtEvents (E7)", () => {
     expect(result.current.hasMore).toBe(true);
   });
 });
+
+describe("notifyDebtChanged: atualização entre instâncias (só da mesma organização)", () => {
+  const detail = (c) => ok({ id: "d-1", org: c.params.organization_id, n: http.calls.length });
+  const countOf = (re) => http.count(re);
+
+  it("useDebt refaz o pedido quando a dívida (ou a organização inteira) muda; nunca para outra organização ou outra dívida", async () => {
+    http = installHttp([{ match: /^\/debts\/d-1$/, reply: detail }]);
+    const { result } = renderHook(() => useDebt({ organizationId: "org-a", debtId: "d-1" }));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(countOf(/^\/debts\/d-1$/)).toBe(1);
+
+    await act(async () => notifyDebtChanged("org-b", "d-1"));
+    await act(async () => notifyDebtChanged("org-a", "d-2"));
+    expect(countOf(/^\/debts\/d-1$/)).toBe(1);
+
+    await act(async () => notifyDebtChanged("org-a", "d-1"));
+    await waitFor(() => expect(countOf(/^\/debts\/d-1$/)).toBe(2));
+    await act(async () => notifyDebtChanged("org-a"));
+    await waitFor(() => expect(countOf(/^\/debts\/d-1$/)).toBe(3));
+    expect(result.current.status).toBe("ready");
+    expect(result.current.data.org).toBe("org-a");
+  });
+
+  it("useDebts (lista) refaz em qualquer mudança da própria organização, não na de outra", async () => {
+    http = installHttp([{ match: /^\/debts$/, reply: (c) => ok(list(c.params.organization_id)) }]);
+    const { result } = renderHook(() => useDebts({ organizationId: "org-a" }));
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    await act(async () => notifyDebtChanged("org-b"));
+    expect(countOf(/^\/debts$/)).toBe(1);
+    await act(async () => notifyDebtChanged("org-a", "qualquer-d"));
+    await waitFor(() => expect(countOf(/^\/debts$/)).toBe(2));
+  });
+
+  it("cronograma e histórico da dívida também refazem; depois de desmontar, nada mais é pedido", async () => {
+    http = installHttp([
+      { match: /^\/debts\/d-1\/schedule$/, reply: () => ok({ rows: [] }) },
+      { match: /^\/debts\/d-1\/events$/, reply: () => ok({ items: [], next_before_sequence: null }) },
+    ]);
+    const schedule = renderHook(() => useDebtSchedule({ organizationId: "org-a", debtId: "d-1" }));
+    const events = renderHook(() => useDebtEvents({ organizationId: "org-a", debtId: "d-1" }));
+    await waitFor(() => expect(schedule.result.current.status).toBe("ready"));
+    await waitFor(() => expect(events.result.current.status).toBe("ready"));
+    await act(async () => notifyDebtChanged("org-a", "d-1"));
+    await waitFor(() => expect(countOf(/schedule$/)).toBe(2));
+    await waitFor(() => expect(countOf(/events$/)).toBe(2));
+    schedule.unmount();
+    events.unmount();
+    await act(async () => notifyDebtChanged("org-a", "d-1"));
+    expect(countOf(/schedule$/)).toBe(2);
+    expect(countOf(/events$/)).toBe(2);
+  });
+});
+

@@ -1,8 +1,9 @@
 import { useCallback } from "react";
 import { useKeyedResource } from "../../../cards/model/hooks/requestKey.js";
 import { afterWrite, useAction } from "../../../cards/model/hooks/useUndoNotice.js";
-import { dismissAdoptionCandidates, listAdoptionCandidates, replayUndo, undismissAdoptionCandidates } from "../../../../../api/debts";
+import { dismissAdoptionCandidates, listAdoptionCandidates, newUndoKey, replayUndo, undismissAdoptionCandidates } from "../../../../../api/debts";
 import { debtRequestKey } from "../debtFormat.js";
+import { useRefetchOnDebtChange } from "./debtInvalidation.js";
 import { errorMessage } from "../debtMessages.js";
 
 const present = (v) => v !== undefined && v !== null && v !== "";
@@ -25,13 +26,16 @@ export function useAdoptionCandidates({ organizationId, installmentAmount, dueDa
   const resource = useKeyedResource({ key, load: () => listAdoptionCandidates(organizationId, query), enabled });
   const action = useAction();
   const { reload } = resource;
+  useRefetchOnDebtChange({ organizationId, reload, enabled: enabled && complete });
 
   const write = useCallback(async (request, seriesIds) => {
     const out = await action.run(() => request(organizationId, seriesIds), (error) => errorMessage(error).text);
     if (!out.ok) return out;
     afterWrite(organizationId, [reload]);
-    const undo = out.value?.undo
-      ? { run: async () => { const value = await replayUndo(organizationId, out.value.undo); afterWrite(organizationId, [reload]); return value; } }
+    // A chave nasce com o Desfazer e vale para todo toque nele: toque duplo ou retry reenviam a MESMA chave.
+    const undoKey = out.value?.undo ? newUndoKey() : null;
+    const undo = undoKey
+      ? { run: async () => { const value = await replayUndo(organizationId, out.value.undo, { idempotencyKey: undoKey }); afterWrite(organizationId, [reload]); return value; } }
       : null;
     return { ...out, undo };
   }, [action, organizationId, reload]);

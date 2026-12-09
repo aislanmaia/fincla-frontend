@@ -52,7 +52,12 @@ const WARNINGS = {
     const calculated = centsOf(p.calculated);
     if (informed == null || calculated == null) return null;
     const diff = Math.abs(informed - calculated);
-    const first = `A parcela do contrato (${money(p.informed, ctx)}) é ${money((diff / 100).toFixed(2), ctx)} ${informed >= calculated ? "maior" : "menor"} que a calculada (${money(p.calculated, ctx)}).`;
+    const informedText = money(p.informed, ctx);
+    const calculatedText = money(p.calculated, ctx);
+    const diffText = money((diff / 100).toFixed(2), ctx);
+    // Sem moeda (ou valor ilegível) não há frase possível: nada de “(null)” na tela.
+    if (informedText == null || calculatedText == null || diffText == null) return null;
+    const first = `A parcela do contrato (${informedText}) é ${diffText} ${informed >= calculated ? "maior" : "menor"} que a calculada (${calculatedText}).`;
     const implied = rateFraction(p.implied_rate);
     if (implied == null || !Number.isFinite(Number(implied))) return [first];
     return [
@@ -169,6 +174,18 @@ const ENGINE_ERRORS = {
   IMPLIED_RATE_NOT_FOUND: () => ({ text: "Com esses números o Fincla não achou uma taxa. Confira o saldo e a parcela." }),
 };
 
+/** `DEBT_TERMS_INVALID` sem `engine_code`: o texto vem do campo recusado (`params.field`). */
+const RATE_CEILING_PERCENT = 20;
+const termsInvalidByField = (p) => {
+  if (p.field === "number_of_payments") return ENGINE_ERRORS.TERM_OUT_OF_RANGE(p);
+  if (p.field === "rate") {
+    if (p.max != null) return ENGINE_ERRORS.RATE_OUT_OF_RANGE(p);
+    const min = percentUpTo2(p.min);
+    return p.min != null && min ? { text: `Confira a taxa: de ${min}% a ${RATE_CEILING_PERCENT}% ao mês.` } : null;
+  }
+  return null;
+};
+
 const exceedsBalance = (p, ctx) => {
   const max = money(p.max, ctx);
   const on = fmtDayMonth(p.on);
@@ -181,6 +198,15 @@ const exceedsBalance = (p, ctx) => {
 const ERRORS = {
   PREPAYMENT_EXCEEDS_BALANCE: exceedsBalance,
   ...ENGINE_ERRORS,
+  DEBT_TERMS_INVALID: termsInvalidByField,
+  DEBT_FIELD_INVALID: (p) =>
+    p.field === "settled_on" && p.reason === "payment_after"
+      ? { text: "Há um pagamento registrado depois dessa data. Escolha uma data igual ou posterior a ele." }
+      : null,
+  // Inline, nunca a página de “não encontrada” (que é só da dívida): a tela continua onde está.
+  DEBT_INSTALLMENT_NOT_FOUND: () => ({ text: "Essa parcela não existe mais." }),
+  DEBT_PAYMENT_NOT_FOUND: () => ({ text: "Esse pagamento já foi desfeito ou não existe mais." }),
+  SERIES_NOT_FOUND: () => ({ text: "Essa recorrência não existe mais." }),
   DEBT_HAS_LINKED_PAYMENTS: () => ({ text: "Esta dívida tem pagamentos registrados. Para tirá-la da lista, arquive." }),
   DEBT_DIRECTION_NOT_AVAILABLE: () => ({ text: GENERIC_SAVE_ERROR }), // não alcançável pela tela (P2)
   DEBT_MOVEMENT_DATE_IN_FUTURE: (p) => ({
@@ -246,7 +272,7 @@ export function errorMessage(error, ctx = {}) {
   const code = detail?.error ?? null;
   const params = detail?.params ?? {};
   if (status === 403 || code === "ACCESS_DENIED") return { text: GENERIC_SAVE_ERROR, forbidden: true };
-  if (status === 404 || code === "DEBT_NOT_FOUND") return { text: GENERIC_SAVE_ERROR, notFound: true };
+  if (code === "DEBT_NOT_FOUND" || (status === 404 && !code)) return { text: GENERIC_SAVE_ERROR, notFound: true };
   const byEngine = params.engine_code && ENGINE_ERRORS[params.engine_code] ? ENGINE_ERRORS[params.engine_code](params, ctx) : null;
   if (byEngine) return byEngine;
   const byCode = code && ERRORS[code] ? ERRORS[code](params, ctx) : null;

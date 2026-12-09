@@ -253,7 +253,7 @@ export interface DebtDetail extends DebtListItem {
   settlement: DebtSettlement | null;
   notes: string | null;
   updated_by: Author | null;
-  undo?: Undo;
+  undo?: Undo | null;
 }
 
 /** Resposta de escrita em `/debts/{id}` que devolve a dívida inteira (E5, E10–E14, E18, E20, E21). */
@@ -270,7 +270,8 @@ export interface ScheduleTransaction {
 }
 
 export interface ScheduleRow {
-  kind?: undefined;
+  /** O BE manda `"installment"` em toda linha normal; o grupo "pagas antes" manda `"paid_before_group"`. */
+  kind: 'installment';
   seq: number;
   number: number;
   terms_version: number;
@@ -738,7 +739,8 @@ export interface ScenarioSummary {
   total_to_pay: Money;
   future_interest: Money;
   future_fees: Money | null;
-  last_installment: Money;
+  /** `null` nos exemplos do BE (os 6 resumos do E26). */
+  last_installment: Money | null;
   balance_series: BalancePoint[];
 }
 
