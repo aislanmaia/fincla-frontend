@@ -2,11 +2,9 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-vi.mock("../../../../api/passkeys", () => ({ listPasskeys: vi.fn() }));
 vi.mock("../passkeyActions.js", async (orig) => ({ ...(await orig()), registerThisDevice: vi.fn(), resumeRegistration: vi.fn() }));
 vi.mock("../passkeyPlatform.js", async (orig) => ({ ...(await orig()), hasPlatformAuthenticator: vi.fn() }));
 
-import { listPasskeys } from "../../../../api/passkeys";
 import { WebAuthnAbortService } from "@simplewebauthn/browser";
 import { registerThisDevice, resumeRegistration } from "../passkeyActions.js";
 import { PASSKEY_OFFER_EVENT } from "../passkeyEvents.js";
@@ -30,7 +28,6 @@ beforeEach(() => {
   setWide(true);
   markSessionEnded();
   vi.mocked(hasPlatformAuthenticator).mockResolvedValue(true);
-  vi.mocked(listPasskeys).mockResolvedValue([]);
 });
 afterEach(() => { cleanup(); delete window.matchMedia; });
 
@@ -63,11 +60,11 @@ describe("PasskeyOffer", () => {
     render(<PasskeyOffer />);
     await offer();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(listPasskeys).not.toHaveBeenCalled();
+    expect(hasPlatformAuthenticator).not.toHaveBeenCalled();
   });
 
   it("does not open if the route turned into checkout while the backend was being asked", async () => {
-    vi.mocked(listPasskeys).mockImplementation(async () => { window.history.pushState({}, "", "/checkout"); return []; });
+    vi.mocked(hasPlatformAuthenticator).mockImplementation(async () => { window.history.pushState({}, "", "/checkout"); return true; });
     render(<PasskeyOffer />);
     await offer();
     expect(screen.queryByRole("dialog")).toBeNull();
@@ -115,7 +112,8 @@ describe("PasskeyOffer", () => {
     expect(screen.getByRole("dialog")).toBeTruthy();
     await act(async () => { finish({ id: "p1" }); });
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
-    expect(window.localStorage.getItem(offerDismissedKey("u1"))).toBeNull();
+    // Activated on this device: remembered (not offered again), same flag as a refusal.
+    expect(window.localStorage.getItem(offerDismissedKey("u1"))).toBe("1");
   });
 
   it("shows once after a password login and 'Agora não' persists per user", async () => {
@@ -127,38 +125,48 @@ describe("PasskeyOffer", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     expect(window.localStorage.getItem(offerDismissedKey("u1"))).toBe("1");
 
-    listPasskeys.mockClear();
+    hasPlatformAuthenticator.mockClear();
     await offer();
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(listPasskeys).not.toHaveBeenCalled();
+    expect(hasPlatformAuthenticator).not.toHaveBeenCalled();
 
     // another user on the same device is still offered
     await offer("u2");
     expect(await screen.findByRole("dialog")).toBeTruthy();
   });
 
-  it("does not show when the account already has a passkey", async () => {
-    vi.mocked(listPasskeys).mockResolvedValue([{ id: "p1" }]);
+  it("offers this device even if the account already has passkeys on other devices (once per device)", async () => {
+    // The account's passkey list is irrelevant: only this device's local flag counts.
     render(<PasskeyOffer />);
     await offer();
-    await waitFor(() => expect(listPasskeys).toHaveBeenCalled());
+    expect(await screen.findByRole("dialog", { name: TITLE })).toBeTruthy();
+  });
+
+  it("activating records this device, so the offer does not come back", async () => {
+    vi.mocked(registerThisDevice).mockResolvedValue({ id: "p1" });
+    render(<PasskeyOffer />);
+    await offer();
+    fireEvent.click(await screen.findByRole("button", { name: /^Ativar / }));
+    await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    expect(window.localStorage.getItem(offerDismissedKey("u1"))).toBe("1");
+    await offer();
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 
-  it("does not show without a platform authenticator (and does not ask the backend)", async () => {
+  it("a failed activation does not record the device", async () => {
+    vi.mocked(registerThisDevice).mockRejectedValueOnce(Object.assign(new Error("x"), { name: "InvalidStateError" }));
+    render(<PasskeyOffer />);
+    await offer();
+    fireEvent.click(await screen.findByRole("button", { name: /^Ativar / }));
+    await screen.findByRole("alert");
+    expect(window.localStorage.getItem(offerDismissedKey("u1"))).toBeNull();
+  });
+
+  it("does not show without a platform authenticator", async () => {
     vi.mocked(hasPlatformAuthenticator).mockResolvedValue(false);
     render(<PasskeyOffer />);
     await offer();
     await waitFor(() => expect(hasPlatformAuthenticator).toHaveBeenCalled());
-    expect(listPasskeys).not.toHaveBeenCalled();
-    expect(screen.queryByRole("dialog")).toBeNull();
-  });
-
-  it("does not show when listing fails", async () => {
-    vi.mocked(listPasskeys).mockRejectedValue(new Error("x"));
-    render(<PasskeyOffer />);
-    await offer();
-    await waitFor(() => expect(listPasskeys).toHaveBeenCalled());
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 

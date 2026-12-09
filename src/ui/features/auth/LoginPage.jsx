@@ -42,6 +42,8 @@ export const LoginPage = ({
   const [error,    setError]    = useState(initialError);
   const [showSlowConnectHint, setShowSlowConnectHint] = useState(false);
   const [passkeyBusy, setPasskeyBusy] = useState(false);
+  // Falha da biometria: só a mensagem. `error` (senha/e-mail) é quem pinta os campos de vermelho.
+  const [passkeyError, setPasskeyError] = useState("");
   const alive = useRef(true);
   const passkeyEnv = readPasskeyEnvironment();
   const passkeyAvailable = hasWebAuthn();
@@ -91,7 +93,7 @@ export const LoginPage = ({
         // Só o erro do `verify`, depois que o usuário escolheu uma credencial, aparece — e nunca sobre outro erro.
         if (nextError?.stage === "verify" && !isPasskeyCancel(nextError) && isApiError(nextError)) {
           const text = describeLoginError(nextError);
-          setError((current) => current || text);
+          setPasskeyError(text);
         }
         window.clearTimeout(autofillTimer.current);
         const step = AUTOFILL_BACKOFF_MS[Math.min(autofillFailures.current, AUTOFILL_BACKOFF_MS.length - 1)];
@@ -135,6 +137,7 @@ export const LoginPage = ({
   const handlePasskeyLogin = async () => {
     if (loading || passkeyBusy) return;
     setError("");
+    setPasskeyError("");
     setPasskeyBusy(true);
     // O clique tem prioridade: o autofill pendente perde a vez e só volta quando esta cerimônia terminar.
     buttonCeremony.current = true;
@@ -146,7 +149,7 @@ export const LoginPage = ({
     } catch (nextError) {
       // Usuário fechou o diálogo do sistema: volta ao normal, sem alarde.
       const text = describeLoginError(nextError, PASSKEY_FAILED);
-      if (text) setError(text);
+      if (text) setPasskeyError(text);
       if (isTooManyAttempts(nextError)) autofillBlockedUntil.current = Date.now() + (retryAfterSeconds(nextError) ?? DEFAULT_COOLDOWN_MS / 1000) * 1000;
     } finally {
       buttonCeremony.current = false;
@@ -171,6 +174,7 @@ export const LoginPage = ({
     if (passkeyBusy) return;
     if (!email || !password) { setError("Preencha e-mail e senha."); return; }
     setError("");
+    setPasskeyError("");
     setLoading(true);
 
     try {
@@ -219,7 +223,7 @@ export const LoginPage = ({
         type={type} value={value}
         autoComplete={autoComplete}
         disabled={disabled}
-        onChange={e => { onChange(e.target.value); setError(""); }}
+        onChange={e => { onChange(e.target.value); setError(""); setPasskeyError(""); }}
         placeholder={placeholder}
         onKeyDown={e => {
           if (e.key !== "Enter") return;
@@ -429,9 +433,9 @@ export const LoginPage = ({
               })}
             </div>
 
-            {error && (
+            {(error || passkeyError) && (
               <div style={{ ...G, fontSize:12, color:T.red, display:"flex", alignItems:"center", gap:6 }}>
-                <AlertTriangle size={13}/> {error}
+                <AlertTriangle size={13}/> {error || passkeyError}
               </div>
             )}
 

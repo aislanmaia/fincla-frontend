@@ -27,8 +27,10 @@ const COPY = {
 const note = { ...G, ...TYPE.support, color: T.inkMid, margin: 0 };
 const outlineBtn = { ...G, ...TYPE.buttonSm, minHeight: 44, padding: `0 ${SPACE[16]}px`, background: "none", color: T.ink, border: `1px solid ${T.border}`, borderRadius: RADIUS.chip, cursor: "pointer" };
 
-const fmtDate = (iso) => new Date(iso).toLocaleDateString("pt-BR");
-const fmtDay = (iso) => new Date(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
+/** O backend manda UTC; sem designador de fuso (formato antigo) também é UTC, nunca hora local. */
+export const parseUtc = (iso) => new Date(/(Z|[+-]\d\d:?\d\d)$/i.test(iso) ? iso : `${iso}Z`);
+const fmtDate = (iso) => parseUtc(iso).toLocaleDateString("pt-BR");
+const fmtDay = (iso) => parseUtc(iso).toLocaleDateString("pt-BR", { day: "2-digit", month: "2-digit" });
 
 /**
  * Bloco "Entrar sem senha" do Perfil (aba Conta): lista os aparelhos cadastrados, remove (com confirmação) e

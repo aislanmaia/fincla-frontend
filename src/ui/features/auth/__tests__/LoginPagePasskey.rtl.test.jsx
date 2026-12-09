@@ -76,6 +76,17 @@ describe("LoginPage passkey button", () => {
     expect(loginEvents).toBe(0);
   });
 
+  it("a biometric failure shows only the message, without painting the fields red", async () => {
+    vi.mocked(startAuthentication).mockResolvedValue({ id: "cred" });
+    vi.mocked(verifyLogin).mockRejectedValue(httpError("Não foi possível entrar com a biometria."));
+    renderLogin();
+    const fields = [screen.getByPlaceholderText("seu@email.com"), screen.getByPlaceholderText("••••••••")];
+    const before = fields.map((f) => f.style.border);
+    fireEvent.click(screen.getByRole("button", { name: "Entrar com Face ID ou Touch ID" }));
+    await screen.findByText("Não foi possível entrar com a biometria.");
+    expect(fields.map((f) => f.style.border)).toEqual(before);
+  });
+
   it("a NotAllowedError that arrives at once (expired tap) asks to tap again instead of staying silent", async () => {
     vi.mocked(startAuthentication).mockRejectedValue(cancel());
     renderLogin();

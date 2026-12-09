@@ -1,7 +1,6 @@
 import { WebAuthnAbortService } from "@simplewebauthn/browser";
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 
-import { listPasskeys } from "../../../api/passkeys";
 import { SESSION_ENDED_EVENT, getSessionUserId, isSessionReady } from "../../../pwa/sessionSignal.js";
 import { BottomSheet } from "../../components/BottomSheet.jsx";
 import { useFocusTrap } from "../../components/useFocusTrap.js";
@@ -89,7 +88,8 @@ function OfferDialog({ children, onClose, dismissible }) {
  * Mora num root próprio (ver `mountPasskeyOffer`) e ouve o aviso que o `LoginPage` dispara.
  * Só abre se, na hora, a sessão estiver pronta (do mesmo usuário), com onboarding concluído e fora de
  * checkout/oauth/onboarding/login; do contrário não mostra e não guarda para depois.
- * Também exige autenticador do aparelho, nenhuma passkey na conta e nenhuma recusa ("Agora não") neste aparelho.
+ * Também exige autenticador do aparelho e que ESTE aparelho ainda não tenha ativado nem recusado (flag local por usuário,
+ * gravada ao ativar com sucesso ou no "Agora não"); passkeys de outros aparelhos da conta não contam.
  * Fecha sozinho quando a sessão acaba.
  */
 export function PasskeyOffer() {
@@ -118,9 +118,9 @@ export function PasskeyOffer() {
       if (!id || onboardingRequired !== false || readDismissed(id) || !ready(id)) return;
       try {
         if (!(await hasPlatformAuthenticator())) return;
-        const existing = await listPasskeys();
         // A sessão pode ter acabado ou mudado de tela enquanto perguntávamos: confere de novo, sem fila.
-        if (!alive || existing.length > 0 || !ready(id)) return;
+        // Não olha as passkeys da conta: o convite é uma vez por APARELHO (ativou ou recusou aqui).
+        if (!alive || readDismissed(id) || !ready(id)) return;
         setMessage("");
         setPending(null);
         setUserId(id);
@@ -170,6 +170,7 @@ export function PasskeyOffer() {
     try {
       await (pending ? resumeRegistration(pending, { isCurrent }) : registerThisDevice({ requestPassword, isCurrent }));
       if (!isCurrent()) return;
+      writeDismissed(userId);
       setBusy(false);
       setPending(null);
       setUserId(null);
@@ -181,7 +182,7 @@ export function PasskeyOffer() {
       if (text) setMessage(text);
       setBusy(false);
     }
-  }, [pending, requestPassword]);
+  }, [pending, requestPassword, userId]);
 
   if (!userId) return null;
   const body = <OfferBody method={passkeyMethodName(env)} phrase={passkeyMethodPhrase(env)} busy={busy} message={message} tapToContinue={Boolean(pending)} onAccept={accept} onDismiss={refuse} passwordRequest={passwordRequest} />;

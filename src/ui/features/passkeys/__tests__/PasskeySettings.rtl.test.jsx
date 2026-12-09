@@ -164,4 +164,18 @@ describe("PasskeySettings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Remover aparelho" }));
     await waitFor(() => expect(screen.queryByText("Não foi possível carregar seus aparelhos agora.")).toBeNull());
   });
+
+  it("reads dates without a time zone as UTC (night in Fortaleza stays on the same day)", async () => {
+    const previous = process.env.TZ;
+    process.env.TZ = "America/Fortaleza";
+    try {
+      vi.mocked(listPasskeys).mockResolvedValue([
+        { id: "p1", name: "iPhone", created_at: "2026-12-10T01:30:00", last_used_at: "2026-12-10T01:30:00+00:00" },
+      ]);
+      render(<PasskeySettings />);
+      expect(await screen.findByText(/Cadastrado em 09\/12\/2026 · Último uso 09\/12/)).toBeTruthy();
+    } finally {
+      if (previous === undefined) delete process.env.TZ; else process.env.TZ = previous;
+    }
+  });
 });
