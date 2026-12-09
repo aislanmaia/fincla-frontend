@@ -16,6 +16,7 @@ import { Sidebar } from "./layouts/Sidebar.jsx";
 import { Topbar } from "./layouts/Topbar.jsx";
 import { MobileTopBar } from "./layouts/MobileTopBar.jsx";
 import { BottomTabBar } from "./layouts/BottomTabBar.jsx";
+import { useClearDebtNoticeOnOrganizationChange } from "./features/debts/shared/debtNotice.jsx";
 import { MobileChromeContext, resolveMobileTop, useMobileChromeStore } from "./layouts/mobileChrome.js";
 import { mobileTopConfig, mobileTopMode } from "./layouts/mobileRoutes.js";
 import { useEdgeSwipeBack } from "./layouts/useEdgeSwipeBack.js";
@@ -140,6 +141,7 @@ export default function App() {
   // A conta EM EXIBIÇÃO (a do cliente escolhido nesta aba, senão a pessoal): a única fonte de organização, papel e
   // renda para as telas, o drawer de lançamento e os primeiros passos.
   const account = useClientViewState({ session, pathname, navigate });
+  useClearDebtNoticeOnOrganizationChange(account.organizationId);
   const { isClientView, scopeKey } = account;
   /** Cliente escolhido e ainda não aberto (ou com erro, ou sem acesso): nada grava. */
   const writeBlocked = isClientView && account.status !== "ready";

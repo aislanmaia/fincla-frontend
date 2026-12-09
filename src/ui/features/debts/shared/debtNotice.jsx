@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { createRoot } from "react-dom/client";
 
 import { newUndoKey, replayUndo } from "../../../../api/debts";
@@ -40,6 +40,18 @@ export function clearDebtNotice() {
 }
 
 /**
+ * Um aviso nunca atravessa a troca de organização (R-G15). O `App` chama este hook com a organização ativa; quando ela
+ * muda, o aviso sai (o Desfazer dele é da organização anterior). O fim da sessão limpa pelo `resetSession`.
+ */
+export function useClearDebtNoticeOnOrganizationChange(organizationId) {
+  const previous = useRef(organizationId);
+  useEffect(() => {
+    if (previous.current !== organizationId) clearDebtNotice();
+    previous.current = organizationId;
+  }, [organizationId]);
+}
+
+/**
  * `undo`: `{ run }` (o que reenvia o `undo` do BE) ou `null`. Também aceita o `undo` cru do BE (`{ method, path, body }`)
  * com `organizationId`: o aviso cria UMA chave de idempotência (`newUndoKey`) quando nasce e a reusa em todo toque em
  * "Desfazer" (toque duplo ou nova tentativa), então o efeito não se repete (R-G13). `onUndone()` roda depois de desfeito.
@@ -51,7 +63,21 @@ export function showDebtNotice({ id, text, undo = null, isMobile = false, onUndo
   stopRouter?.();
   stopRouter = null;
   const toast = { id, label: text };
-  const failed = () => render({ id: `${id}:undo-failed`, label: SAVE_FAILED_NOTICE }, undefined, isMobile, dataSpec);
+  // A próxima navegação (para fora de `arrivePath`) tira o aviso, e também o de erro que o substitui.
+  const watchRouter = () => {
+    stopRouter?.();
+    stopRouter = null;
+    if (router?.subscribe && arrivePath) {
+      stopRouter = router.subscribe("onResolved", () => {
+        const path = router.state?.location?.pathname;
+        if (path && path !== arrivePath) clearDebtNotice();
+      });
+    }
+  };
+  const failed = () => {
+    render({ id: `${id}:undo-failed`, label: SAVE_FAILED_NOTICE }, undefined, isMobile, dataSpec);
+    watchRouter();
+  };
   const undoKey = undo && !undo.run && undo.path ? newUndoKey() : null;
   const run = undo?.run
     ? () => undo.run()
@@ -69,10 +95,5 @@ export function showDebtNotice({ id, text, undo = null, isMobile = false, onUndo
       }
     : undefined;
   render(toast, onUndo, isMobile, dataSpec);
-  if (router?.subscribe && arrivePath) {
-    stopRouter = router.subscribe("onResolved", () => {
-      const path = router.state?.location?.pathname;
-      if (path && path !== arrivePath) clearDebtNotice();
-    });
-  }
+  watchRouter();
 }

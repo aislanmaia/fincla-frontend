@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { forgetOrganization } from "../../../cards/model/hooks/requestKey.js";
 
 /**
  * Atualização entre instâncias das leituras de Dívidas. Uma escrita que não navega (ou um Desfazer feito no aviso, que
@@ -11,6 +12,8 @@ const listeners = new Set();
 /** Avisa que dados de Dívidas da organização mudaram (da dívida `debtId`, se informada). */
 export function notifyDebtChanged(organizationId, debtId = null) {
   if (!organizationId) return;
+  // Antes dos assinantes: uma tela montada depois nunca revê a memória de antes da mudança (os montados recarregam no lugar).
+  forgetOrganization(organizationId);
   for (const listener of [...listeners]) listener(organizationId, debtId);
 }
 
