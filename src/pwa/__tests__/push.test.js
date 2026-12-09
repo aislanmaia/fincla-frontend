@@ -1,13 +1,13 @@
 import { describe, expect, it, vi } from "vitest";
 
-import { createSyncThrottle, getPushSupport, subscribe, syncOnStart, teardownPushOnLogout, unsubscribe, urlBase64ToUint8Array } from "../push.js";
+import { createSyncThrottle, getPushSupport, subscribe, subscriptionMatchesKey, syncOnStart, teardownPushOnLogout, unsubscribe, urlBase64ToUint8Array } from "../push.js";
 
 const IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Mobile/15E148 Safari/604.1";
 const ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Mobile Safari/537.36";
 const full = { userAgent: ANDROID, hasServiceWorker: true, hasPushManager: true, hasNotification: true, permission: "default" };
 
 function makeDeps({ env = full, config = { enabled: true, vapid_public_key: "AQAB" }, existing = null, permission = "granted" } = {}) {
-  const created = { endpoint: "https://push.example/1", toJSON: () => ({ keys: { p256dh: "P", auth: "A" } }), unsubscribe: vi.fn().mockResolvedValue(true) };
+  const created = { options: { applicationServerKey: new Uint8Array([1, 0, 1]).buffer }, endpoint: "https://push.example/1", toJSON: () => ({ keys: { p256dh: "P", auth: "A" } }), unsubscribe: vi.fn().mockResolvedValue(true) };
   const pushManager = { getSubscription: vi.fn().mockResolvedValue(existing), subscribe: vi.fn().mockResolvedValue(created) };
   const api = {
     getPushConfig: vi.fn().mockResolvedValue(config),
@@ -46,7 +46,7 @@ describe("urlBase64ToUint8Array", () => {
 describe("subscribe", () => {
   it("asks permission, subscribes with the converted key and posts to the backend", async () => {
     const d = makeDeps();
-    expect(await subscribe(d)).toEqual({ status: "subscribed" });
+    expect(await subscribe(null, d)).toEqual({ status: "subscribed" });
     expect(d.requestPermission).toHaveBeenCalledOnce();
     const arg = d.pushManager.subscribe.mock.calls[0][0];
     expect(arg.userVisibleOnly).toBe(true);
@@ -55,24 +55,65 @@ describe("subscribe", () => {
   });
   it("returns denied and does not subscribe when the person refuses", async () => {
     const d = makeDeps({ permission: "denied" });
-    expect(await subscribe(d)).toEqual({ status: "denied" });
+    expect(await subscribe(null, d)).toEqual({ status: "denied" });
     expect(d.pushManager.subscribe).not.toHaveBeenCalled();
     expect(d.api.registerPushSubscription).not.toHaveBeenCalled();
   });
   it("does not register when the prompt is dismissed", async () => {
     const d = makeDeps({ permission: "default" });
-    expect(await subscribe(d)).toEqual({ status: "dismissed" });
+    expect(await subscribe(null, d)).toEqual({ status: "dismissed" });
     expect(d.api.registerPushSubscription).not.toHaveBeenCalled();
   });
-  it("does not even ask the permission when the backend is off", async () => {
+  it("reports disabled (after the prompt) when the fetched config says the backend is off", async () => {
     const d = makeDeps({ config: { enabled: false, vapid_public_key: null } });
-    expect(await subscribe(d)).toEqual({ status: "disabled" });
-    expect(d.requestPermission).not.toHaveBeenCalled();
+    expect(await subscribe(null, d)).toEqual({ status: "disabled" });
+    expect(d.pushManager.subscribe).not.toHaveBeenCalled();
   });
   it("reports error instead of throwing when the backend fails", async () => {
     const d = makeDeps();
     d.api.registerPushSubscription.mockRejectedValue(new Error("boom"));
-    expect(await subscribe(d)).toEqual({ status: "error" });
+    expect(await subscribe(null, d)).toEqual({ status: "error" });
+  });
+});
+
+describe("subscribe — ordering and config", () => {
+  it("asks for permission BEFORE any network call when no config is passed", async () => {
+    const d = makeDeps();
+    await subscribe(null, d);
+    expect(d.requestPermission.mock.invocationCallOrder[0]).toBeLessThan(d.api.getPushConfig.mock.invocationCallOrder[0]);
+  });
+  it("uses the config passed in and never fetches /config", async () => {
+    const d = makeDeps();
+    expect(await subscribe({ enabled: true, vapid_public_key: "AQAB" }, d)).toEqual({ status: "subscribed" });
+    expect(d.api.getPushConfig).not.toHaveBeenCalled();
+  });
+  it("does not prompt when the passed config says disabled", async () => {
+    const d = makeDeps();
+    expect(await subscribe({ enabled: false, vapid_public_key: null }, d)).toEqual({ status: "disabled" });
+    expect(d.requestPermission).not.toHaveBeenCalled();
+  });
+  it("reuses an existing subscription made with the current key", async () => {
+    const d = makeDeps();
+    d.pushManager.getSubscription.mockResolvedValue(d.created);
+    await subscribe(null, d);
+    expect(d.pushManager.subscribe).not.toHaveBeenCalled();
+    expect(d.created.unsubscribe).not.toHaveBeenCalled();
+  });
+  it("drops an existing subscription made with another VAPID key and subscribes again", async () => {
+    const d = makeDeps({ config: { enabled: true, vapid_public_key: "-_8" } });
+    d.pushManager.getSubscription.mockResolvedValue(d.created);
+    expect(await subscribe(null, d)).toEqual({ status: "subscribed" });
+    expect(d.created.unsubscribe).toHaveBeenCalled();
+    expect(d.pushManager.subscribe).toHaveBeenCalled();
+  });
+});
+
+describe("subscriptionMatchesKey", () => {
+  it("compares the bytes; unknown key counts as a match", () => {
+    expect(subscriptionMatchesKey({ options: { applicationServerKey: new Uint8Array([1, 0, 1]).buffer } }, "AQAB")).toBe(true);
+    expect(subscriptionMatchesKey({ options: { applicationServerKey: new Uint8Array([1, 0, 2]).buffer } }, "AQAB")).toBe(false);
+    expect(subscriptionMatchesKey({ options: { applicationServerKey: new Uint8Array([1]).buffer } }, "AQAB")).toBe(false);
+    expect(subscriptionMatchesKey({ options: {} }, "AQAB")).toBe(true);
   });
 });
 
@@ -145,6 +186,14 @@ describe("syncOnStart", () => {
     expect(await syncOnStart(d)).toBe(true);
     expect(d.api.registerPushSubscription).toHaveBeenCalledOnce();
     expect(d.setBadge).toHaveBeenCalledWith(2);
+  });
+  it("removes a subscription made with an old VAPID key (backend + browser) and does not re-post", async () => {
+    const d = makeDeps({ env: granted, config: { enabled: true, vapid_public_key: "-_8" } });
+    d.pushManager.getSubscription.mockResolvedValue(d.created);
+    expect(await syncOnStart(d)).toBe(false);
+    expect(d.api.removePushSubscription).toHaveBeenCalledWith("https://push.example/1");
+    expect(d.created.unsubscribe).toHaveBeenCalled();
+    expect(d.api.registerPushSubscription).not.toHaveBeenCalled();
   });
   it("swallows backend failures", async () => {
     const d = makeDeps({ env: granted });

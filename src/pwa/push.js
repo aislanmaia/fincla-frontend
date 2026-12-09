@@ -40,6 +40,18 @@ export function urlBase64ToUint8Array(value) {
   return out;
 }
 
+/**
+ * A assinatura foi feita com a chave VAPID atual? Sem `options.applicationServerKey` (navegador não informa)
+ * não há como comparar: tratamos como igual para não derrubar assinaturas boas.
+ */
+export function subscriptionMatchesKey(subscription, vapidPublicKey) {
+  const current = subscription?.options?.applicationServerKey;
+  if (!current || !vapidPublicKey) return true;
+  const view = ArrayBuffer.isView(current) ? new Uint8Array(current.buffer, current.byteOffset, current.byteLength) : new Uint8Array(current);
+  const b = urlBase64ToUint8Array(vapidPublicKey);
+  return view.length === b.length && view.every((v, i) => v === b[i]);
+}
+
 function bufferToBase64Url(buffer) {
   if (!buffer) return "";
   let bin = "";
@@ -85,24 +97,31 @@ export async function getCurrentSubscription(deps = realDeps()) {
 }
 
 /**
- * Liga os avisos neste aparelho. Chamar SÓ a partir de um toque (a permissão exige gesto).
- * Resultado: `{status: "subscribed"}` | `{status: "denied"}` | `{status: "unsupported"|"disabled"|"error"}`.
+ * Liga os avisos neste aparelho. Chamar SÓ a partir de um toque (a permissão exige gesto), então NENHUMA
+ * chamada de rede vem antes de `requestPermission()`: passe a `config` já buscada; sem ela, buscamos depois da permissão.
+ * Resultado: `{status: "subscribed"}` | `{status: "denied"|"dismissed"}` | `{status: "unsupported"|"disabled"|"error"}`.
  */
-export async function subscribe(deps = realDeps()) {
+export async function subscribe(config = null, deps = realDeps()) {
   try {
     const support = getPushSupport(deps.env);
     if (support === "denied") return { status: "denied" };
     if (support !== "available") return { status: "unsupported" };
-    const config = await deps.api.getPushConfig();
-    if (!config.enabled || !config.vapid_public_key) return { status: "disabled" };
+    if (config && (!config.enabled || !config.vapid_public_key)) return { status: "disabled" };
     const permission = await deps.requestPermission();
     if (permission !== "granted") return { status: permission === "denied" ? "denied" : "dismissed" };
+    const effective = config ?? (await deps.api.getPushConfig());
+    if (!effective.enabled || !effective.vapid_public_key) return { status: "disabled" };
     const registration = await deps.getRegistration();
-    const existing = await registration.pushManager.getSubscription();
-    const subscription = existing ?? (await registration.pushManager.subscribe({
+    let subscription = await registration.pushManager.getSubscription();
+    // Chave VAPID trocada no servidor: a assinatura velha não recebe mais nada; refaz.
+    if (subscription && !subscriptionMatchesKey(subscription, effective.vapid_public_key)) {
+      await subscription.unsubscribe();
+      subscription = null;
+    }
+    subscription ??= await registration.pushManager.subscribe({
       userVisibleOnly: true,
-      applicationServerKey: urlBase64ToUint8Array(config.vapid_public_key),
-    }));
+      applicationServerKey: urlBase64ToUint8Array(effective.vapid_public_key),
+    });
     await deps.api.registerPushSubscription(toSubscriptionPayload(subscription, deps.env.userAgent ?? ""));
     refreshBadge(deps).catch(() => {});
     return { status: "subscribed" };
@@ -163,6 +182,12 @@ export async function syncOnStart(deps = realDeps()) {
     if (!subscription) return false;
     const config = await deps.api.getPushConfig();
     if (!config.enabled) return false;
+    // Chave VAPID trocada: sem toque não dá para reassinar. Remove a velha (backend + navegador); a pessoa religa na tela.
+    if (!subscriptionMatchesKey(subscription, config.vapid_public_key)) {
+      await deps.api.removePushSubscription(subscription.endpoint).catch(() => {});
+      await subscription.unsubscribe().catch(() => {});
+      return false;
+    }
     await deps.api.registerPushSubscription(toSubscriptionPayload(subscription, deps.env.userAgent ?? ""));
     await refreshBadge(deps);
     return true;
