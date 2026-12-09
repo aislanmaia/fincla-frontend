@@ -17,6 +17,8 @@ import { parse } from "@babel/parser";
 const CARDS_PATHS = ["cards", "cardHome", "cardDetail", "cardTransactions", "cardCommitments"].map((d) => `src/ui/features/${d}/**`);
 const DEBTS_PATHS = ["src/ui/features/debts/**", "src/ui/components/StepProgress.jsx", "src/ui/components/MovementTag.jsx"];
 export const DEFAULT_PATHS = ["src/ui/features/dashboard/**", "src/ui/pages/DashboardPage.jsx", ...CARDS_PATHS, ...DEBTS_PATHS];
+// Caminhos padrão que podem ainda não existir (pasta/arquivo de épico em construção): pulados em silêncio.
+const OPTIONAL_DEFAULTS = new Set([...CARDS_PATHS, ...DEBTS_PATHS]);
 
 const TYPE_PROPS = new Set(["fontSize", "fontWeight", "lineHeight", "letterSpacing"]);
 const SPACE_PROP = /^(padding|margin)([A-Z]\w*)?$|^(gap|rowGap|columnGap)$/;
@@ -467,7 +469,7 @@ export function run(argv, { cwd = process.cwd(), index } = {}) {
   const findings = [];
   const errors = [];
   // Pasta de Cartões que ainda não existe (antes das telas) não é erro na varredura padrão; caminho pedido explicitamente é.
-  for (const f of useDefaults ? missing.filter((m) => !CARDS_PATHS.includes(m)) : missing) errors.push(`${f}: caminho não encontrado`);
+  for (const f of useDefaults ? missing.filter((m) => !OPTIONAL_DEFAULTS.has(m)) : missing) errors.push(`${f}: caminho não encontrado`);
   for (const f of files) {
     const rel = toPosix(path.relative(cwd, f));
     try {
