@@ -3,10 +3,11 @@ import { Bell } from "lucide-react";
 
 import { getPushConfig } from "../../../api/push";
 import { InstallSheet, useInstallSupport } from "../../../pwa/InstallSheet.jsx";
-import { getCurrentSubscription, getPushSupport, subscribe, unsubscribe } from "../../../pwa/push.js";
+import { getCurrentSubscription, getPushSupport, subscribe, subscriptionMatchesKey, unsubscribe } from "../../../pwa/push.js";
 import { Switch } from "../../components/Switch.jsx";
 import { useClientView } from "../clientView/clientViewContext.js";
 import { RADIUS, SPACE, T } from "../../tokens";
+import { SectionCard, SectionHeader } from "./SectionCard.jsx";
 import { G, TYPE } from "../../typography";
 
 const COPY = {
@@ -14,6 +15,7 @@ const COPY = {
   sub: "Lembrete 3 dias antes, no dia do vencimento e se a fatura atrasar.",
   device: "Vale para este aparelho.",
   denied: "As notificações estão bloqueadas para o Fincla neste aparelho. Libere nas configurações do navegador.",
+  iosWebview: "Abra o Fincla no Safari para instalar e receber avisos.",
   iosInstall: "No iPhone, os avisos funcionam com o Fincla instalado na tela inicial.",
   unsupported: "Este navegador não recebe notificações.",
   on: "Avisos ligados neste aparelho",
@@ -31,7 +33,7 @@ export function PushNotificationsSettings() {
   const { isClientView } = useClientView();
   const installSupport = useInstallSupport();
   const [ready, setReady] = useState(false);
-  const [backendOn, setBackendOn] = useState(false);
+  const [config, setConfig] = useState(null);
   const [support, setSupport] = useState("unsupported");
   const [subscribed, setSubscribed] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -43,15 +45,15 @@ export function PushNotificationsSettings() {
     let alive = true;
     (async () => {
       try {
-        const config = await getPushConfig();
+        const loaded = await getPushConfig();
         if (!alive) return;
-        if (!config.enabled) return;
+        if (!loaded.enabled) return;
         const current = getPushSupport();
         const sub = current === "available" || current === "denied" ? await getCurrentSubscription() : null;
         if (!alive) return;
         setSupport(current);
-        setSubscribed(Boolean(sub) && current === "available");
-        setBackendOn(true);
+        setSubscribed(Boolean(sub) && current === "available" && subscriptionMatchesKey(sub, loaded.vapid_public_key));
+        setConfig(loaded);
         setReady(true);
       } catch {
         /* sem configuração, sem bloco */
@@ -65,7 +67,7 @@ export function PushNotificationsSettings() {
     setBusy(true);
     setMessage("");
     if (next) {
-      const result = await subscribe();
+      const result = await subscribe(config);
       if (result.status === "subscribed") {
         setSubscribed(true);
         setMessage(COPY.on);
@@ -80,9 +82,9 @@ export function PushNotificationsSettings() {
       else setMessage(COPY.failOff);
     }
     setBusy(false);
-  }, [busy]);
+  }, [busy, config]);
 
-  if (isClientView || !ready || !backendOn) return null;
+  if (isClientView || !ready || !config) return null;
 
   let control = null;
   let extra = null;
@@ -90,7 +92,8 @@ export function PushNotificationsSettings() {
     control = <Switch checked={subscribed && support === "available"} onChange={toggle} ariaLabel={COPY.title} disabled={support === "denied" || busy} />;
     if (support === "denied") extra = <p style={note}>{COPY.denied}</p>;
   } else if (support === "ios-needs-install") {
-    extra = (
+    // "none" no iOS = webview de app (Instagram, WhatsApp...): não há "Adicionar à Tela de Início" lá.
+    extra = installSupport === "none" ? <p style={note}>{COPY.iosWebview}</p> : (
       <>
         <p style={note}>{COPY.iosInstall}</p>
         <button type="button" onClick={() => setSheetOpen(true)}
@@ -104,13 +107,8 @@ export function PushNotificationsSettings() {
   }
 
   return (
-    <div data-testid="push-settings" style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: 16, overflow: "hidden", width: "100%" }}>
-      <div style={{ padding: "20px 24px 14px", borderBottom: `1px solid ${T.border}`, display: "flex", alignItems: "center", gap: 12 }}>
-        <div style={{ width: 36, height: 36, borderRadius: 10, background: T.blueLight, display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}>
-          <Bell size={16} color={T.blue} />
-        </div>
-        <h2 style={{ ...G, fontSize: 16, fontWeight: 800, color: T.ink, margin: 0 }}>Notificações</h2>
-      </div>
+    <SectionCard>
+      <SectionHeader icon={<Bell size={16} color={T.blue} />} title="Notificações" />
       <div style={{ padding: "16px 24px", display: "flex", flexDirection: "column", gap: SPACE[12] }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[16] }}>
           <div>
@@ -124,6 +122,6 @@ export function PushNotificationsSettings() {
         {message && <p role="status" style={note}>{message}</p>}
       </div>
       {sheetOpen && <InstallSheet support={installSupport === "ios-browser" ? "ios-browser" : "ios"} onClose={() => setSheetOpen(false)} />}
-    </div>
+    </SectionCard>
   );
 }

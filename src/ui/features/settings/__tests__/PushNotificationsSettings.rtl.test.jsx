@@ -5,14 +5,15 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 let clientView = { isClientView: false };
 vi.mock("../../clientView/clientViewContext.js", async (orig) => ({ ...(await orig()), useClientView: () => clientView }));
 vi.mock("../../../../api/push", () => ({ getPushConfig: vi.fn() }));
-vi.mock("../../../../pwa/push.js", () => ({ getPushSupport: vi.fn(), getCurrentSubscription: vi.fn(), subscribe: vi.fn(), unsubscribe: vi.fn() }));
+vi.mock("../../../../pwa/push.js", () => ({ getPushSupport: vi.fn(), getCurrentSubscription: vi.fn(), subscribe: vi.fn(), unsubscribe: vi.fn(), subscriptionMatchesKey: vi.fn(() => true) }));
+let installSupport = "ios";
 vi.mock("../../../../pwa/InstallSheet.jsx", () => ({
-  useInstallSupport: () => "ios",
+  useInstallSupport: () => installSupport,
   InstallSheet: ({ onClose }) => <div data-testid="install-sheet"><button onClick={onClose}>fechar</button></div>,
 }));
 
 import { getPushConfig } from "../../../../api/push";
-import { getCurrentSubscription, getPushSupport, subscribe, unsubscribe } from "../../../../pwa/push.js";
+import { getCurrentSubscription, getPushSupport, subscribe, subscriptionMatchesKey, unsubscribe } from "../../../../pwa/push.js";
 import { PushNotificationsSettings } from "../PushNotificationsSettings.jsx";
 
 const setup = ({ enabled = true, support = "available", sub = null } = {}) => {
@@ -21,7 +22,7 @@ const setup = ({ enabled = true, support = "available", sub = null } = {}) => {
   vi.mocked(getCurrentSubscription).mockResolvedValue(sub);
 };
 
-beforeEach(() => { clientView = { isClientView: false }; vi.clearAllMocks(); });
+beforeEach(() => { clientView = { isClientView: false }; installSupport = "ios"; vi.clearAllMocks(); vi.mocked(subscriptionMatchesKey).mockReturnValue(true); });
 afterEach(cleanup);
 
 describe("PushNotificationsSettings", () => {
@@ -50,6 +51,7 @@ describe("PushNotificationsSettings", () => {
     expect(screen.getByText("Vale para este aparelho.")).toBeTruthy();
     fireEvent.click(sw);
     await waitFor(() => expect(sw).toHaveAttribute("aria-checked", "true"));
+    expect(subscribe).toHaveBeenCalledWith({ enabled: true, vapid_public_key: "K" });
     expect(screen.getByRole("status")).toHaveTextContent("Avisos ligados neste aparelho");
   });
 
@@ -107,6 +109,21 @@ describe("PushNotificationsSettings", () => {
     expect(screen.queryByRole("switch")).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Como instalar" }));
     expect(screen.getByTestId("install-sheet")).toBeTruthy();
+  });
+
+  it("tells iOS app webviews to open Safari instead of offering the install sheet", async () => {
+    installSupport = "none";
+    setup({ support: "ios-needs-install" });
+    render(<PushNotificationsSettings />);
+    expect(await screen.findByText("Abra o Fincla no Safari para instalar e receber avisos.")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "Como instalar" })).toBeNull();
+  });
+
+  it("shows off when the existing subscription was made with an old VAPID key", async () => {
+    setup({ sub: { endpoint: "e" } });
+    vi.mocked(subscriptionMatchesKey).mockReturnValue(false);
+    render(<PushNotificationsSettings />);
+    expect(await screen.findByRole("switch")).toHaveAttribute("aria-checked", "false");
   });
 
   it("says the browser does not receive notifications when unsupported", async () => {
