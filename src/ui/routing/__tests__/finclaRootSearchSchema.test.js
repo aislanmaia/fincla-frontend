@@ -27,6 +27,11 @@ describe("finclaRootSearchSchema", () => {
     expect(parseFinclaRootSearch({}).debt).toBeUndefined();
     for (const bad of [123, ["a"], { x: 1 }, ""]) expect(parseFinclaRootSearch({ debt: bad }).debt).toBeUndefined();
   });
+  it("action aceita só record-balance (Dívidas) e os dois fluxos de e-mail; qualquer outro valor some", () => {
+    expect(parseFinclaRootSearch({ action: "record-balance" }).action).toBe("record-balance");
+    expect(parseFinclaRootSearch({ action: " record-balance " }).action).toBe("record-balance");
+    for (const bad of ["record_balance", "Record-Balance", "settle", "", 1]) expect(parseFinclaRootSearch({ action: bad }).action).toBeUndefined();
+  });
   it("remove chaves fora da allowlist", () => {
     const out = parseFinclaRootSearch({
       invite_token: "abc",
