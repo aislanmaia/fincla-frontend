@@ -32,7 +32,7 @@ describe('push API client', () => {
     await removePushSubscription('e');
     expect(apiClient.delete).toHaveBeenLastCalledWith('/push/subscriptions', { data: { endpoint: 'e' } });
     await removePushSubscription('e', { token: 't' });
-    expect(apiClient.delete).toHaveBeenLastCalledWith('/push/subscriptions', { data: { endpoint: 'e' }, headers: { Authorization: 'Bearer t' } });
+    expect(apiClient.delete).toHaveBeenLastCalledWith('/push/subscriptions', { data: { endpoint: 'e' }, headers: { Authorization: 'Bearer t' }, skipAuthExpired: true });
   });
 
   it('getPushBadge clamps to a non negative integer', async () => {

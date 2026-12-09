@@ -30,7 +30,7 @@ export const registerPushSubscription = async (payload: PushSubscriptionPayload)
 export const removePushSubscription = async (endpoint: string, options: { token?: string | null } = {}): Promise<void> => {
   await apiClient.delete('/push/subscriptions', {
     data: { endpoint },
-    ...(options.token ? { headers: { Authorization: `Bearer ${options.token}` } } : {}),
+    ...(options.token ? { headers: { Authorization: `Bearer ${options.token}` }, skipAuthExpired: true } : {}),
   });
 };
 
