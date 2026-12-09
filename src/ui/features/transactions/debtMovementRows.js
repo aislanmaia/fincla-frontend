@@ -1,5 +1,5 @@
 import { toFiniteNumber } from "../../../api/money";
-import { fmtMoney } from "../debts/model/debtFormat.js";
+import { fmtValorDaLinha } from "./shared/transactionFormat.js";
 import { mergeTransferRows } from "./transferRows.js";
 
 /**
@@ -44,12 +44,11 @@ export function debtMovementIcon(productType) {
  */
 export function settlementSplitLine(movement) {
   if (movement?.kind !== "settlement") return null;
-  const principal = fmtMoney(movement.principal_amount);
-  if (principal === "—") return null;
-  const cost = movement.cost_amount ? fmtMoney(movement.cost_amount) : null;
-  return cost && cost !== "—"
-    ? `${principal} abateu a dívida · ${cost} juros (gasto)`
-    : `${principal} abateu a dívida`;
+  const principal = toFiniteNumber(movement.principal_amount);
+  if (principal == null) return null;
+  const cost = toFiniteNumber(movement.cost_amount);
+  const first = `${fmtValorDaLinha(principal, movement.principal_amount.currency)} abateu a dívida`;
+  return cost == null ? first : `${first} · ${fmtValorDaLinha(cost, movement.cost_amount.currency)} juros (gasto)`;
 }
 
 /**

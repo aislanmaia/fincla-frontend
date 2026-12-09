@@ -1,8 +1,10 @@
 import React, { memo } from "react";
 import { ChevronRight, ChevronDown } from "lucide-react";
-import { T } from "../../../tokens";
-import { G } from "../../../typography";
+import { RADIUS, SPACE, T } from "../../../tokens";
+import { G, TYPE } from "../../../typography";
 import { Tip } from "../../../components/Tip.jsx";
+import { MovementTag } from "../../../components/MovementTag.jsx";
+import { debtBadgeLabel, settlementSplitLine } from "../debtMovementRows.js";
 import { SWIPE_WIDTH } from "../useSwipeActions.js";
 import { catBg, catColor, fmtValorDaLinha } from "./transactionFormat.js";
 import { settlementCopy } from "../settlementCopy.js";
@@ -78,6 +80,36 @@ export const QuickAction = ({ label, text, tone, onClick, showText = true, child
 );
 
 /**
+ * Selo da dívida (TX12/TX13): “Financiamento do carro · 13/48”. `T.amberInk` sobre `T.amberLight`, 11/600, altura de 20
+ * (a linha do texto + `SPACE[2]` em cima e embaixo). Com `onOpenDebt` é link para a dívida (B7 §6); o clique não abre a linha.
+ */
+const DebtBadge = ({ label, debtId, spec, onOpenDebt = null, block = false }) => {
+  const style = {
+    ...G,
+    ...TYPE.captionStrong,
+    display: block ? "block" : "inline-block",
+    flex: "none",
+    boxSizing: "border-box",
+    maxWidth: "100%",
+    padding: `${SPACE[2]}px ${SPACE[6]}px`,
+    borderRadius: RADIUS.sm,
+    background: T.amberLight,
+    color: T.amberInk,
+    border: "none",
+    whiteSpace: "nowrap",
+    overflow: "hidden",
+    textOverflow: "ellipsis",
+  };
+  return onOpenDebt && debtId ? (
+    <button type="button" data-spec={spec} aria-label={`Ver ${label}`}
+      onClick={(e) => { e.stopPropagation(); onOpenDebt(debtId); }}
+      style={{ ...style, cursor: "pointer" }}>{label}</button>
+  ) : (
+    <span data-spec={spec} style={style}>{label}</span>
+  );
+};
+
+/**
  * Uma linha da lista, na grade do artefato.
  *
  * Colunas (desktop): data · ícone · descrição/método · categoria · [conta] ·
@@ -108,6 +140,8 @@ export const QuickAction = ({ label, text, tone, onClick, showText = true, child
 export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
   rowHeight = 48, showDate = true, dateLabel = "", quickActions = null,
   readOnly = false, displayValue = null,
+  /* Dívidas (B7): o selo é link para a dívida quando a página passa isto. */
+  onOpenDebt = null,
   onFilterByCategory = null, onFilterByTag = null, wide = false, xwide = false,
   /* Largura da coluna de tags, em px, IGUAL para todas as linhas da página.
      Zero = ninguém tem tag e a coluna não existe. */
@@ -141,13 +175,18 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
   busy = false,
   born = false }) => {
   const isRefund   = tx.type === "refund";
-  const isReceita  = tx.type === "income" || isRefund;
+  /* Movimentação de dívida (TX13/TX14/TX16): "Empréstimo recebido" entra na conta (+, verde); o abatimento sai (−). */
+  const isMovement = tx.kind === "debtMovement";
+  const isReceita  = tx.type === "income" || isRefund || (isMovement && tx.val > 0);
+  const debtBadge  = tx.debtBadge ?? debtBadgeLabel(tx.debtLink);
+  const debtBadgeId = tx.debtId ?? tx.debtLink?.debt_id ?? null;
+  const splitLine  = isMovement && !isMobile ? settlementSplitLine(tx.movement) : null;
   /* Transferência no extrato de uma conta (#268): o sinal vem do VALOR (entrou +,
      saiu −) e a cor é neutra — nem verde de receita nem tinta de despesa, porque ela
      não é nenhuma das duas. */
   const isTransfer  = tx.type === "transfer";
   const transferIn  = isTransfer && tx.val > 0;
-  const kindLabel   = isTransfer ? (transferIn ? "transferência recebida" : "transferência enviada") : (isReceita ? "receita" : "despesa");
+  const kindLabel   = isTransfer ? (transferIn ? "transferência recebida" : "transferência enviada") : isMovement ? String(tx.movementKind ?? tx.cat).toLowerCase() : (isReceita ? "receita" : "despesa");
   const hasParcela = !!tx.parcela && !isRefund;
   const isCredito  = tx.paymentMethodKey === "credito" || tx.method === "Crédito";
   const hasRefundsLinked = tx.refundsSummary && tx.refundsSummary.count > 0;
@@ -164,6 +203,14 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
 
   const iconPx = dense ? 22 : rowHeight <= 50 ? 28 : 30;
   const accountLabel = tx.accountLabel || tx.contaLabel || "";
+
+  const movementTag = isMovement ? (
+    <span data-spec="TX14" style={{ display: "inline-flex", minWidth: 0, maxWidth: "100%", flex: "none" }}>
+      <MovementTag label={tx.movementKind ?? tx.cat} />
+    </span>
+  ) : null;
+  /* Movimentação não tem método de pagamento: sem ele, a linha de baixo não pode abrir com " · ". */
+  const metaText = isMovement ? [methodLine, accountLabel].filter(Boolean).join(" · ") : null;
 
 
   /* A grade nasce das medições do artefato. As colunas de conta e de rótulo da
@@ -347,12 +394,18 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
               <span style={{ fontFamily:"'Geist Mono',monospace", color:T.inkLight,
                 flex:"none" }}>{dateLabel.top}</span>
             )}
-            <span style={{ fontWeight:600, color:catCol, flex:"none" }}>{tx.cat}</span>
+            {movementTag ?? <span style={{ fontWeight:600, color:catCol, flex:"none" }}>{tx.cat}</span>}
             <span style={{ overflow:"hidden", textOverflow:"ellipsis" }}>
-              {methodLine}
-              {accountLabel ? ` · ${accountLabel}` : ""}
+              {isMovement ? metaText : methodLine}
+              {!isMovement && accountLabel ? ` · ${accountLabel}` : ""}
             </span>
           </div>
+          {/* Selo da dívida: linha própria no celular (TX12/TX13). */}
+          {debtBadge && (
+            <div style={{ display:"flex", paddingTop:SPACE[2], minWidth:0 }}>
+              <DebtBadge label={debtBadge} debtId={debtBadgeId} spec={isMovement ? "TX13" : "TX12"} onOpenDebt={onOpenDebt} />
+            </div>
+          )}
           {/* TAGS em linha própria, por vírgula, SEM chip e SEM clique.
               Sem chip porque numa lista mista — parte com tag, parte sem — um
               chip no lugar do método faria a mesma posição carregar dois
@@ -482,7 +535,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
               mesmo clique-para-filtrar —, só menor e sem a moldura de hover,
               que a esta altura já disputaria espaço com o próprio texto. */}
           {catNaLinhaDeMeta && (
-            onFilterByCategory ? (
+            movementTag ? movementTag : onFilterByCategory ? (
               <button
                 type="button"
                 onClick={(e) => { e.stopPropagation(); onFilterByCategory(tx, e); }}
@@ -501,9 +554,12 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
             )
           )}
           <span style={{ overflow:"hidden", textOverflow:"ellipsis" }}>
-            {methodLine}
-            {accountLabel ? ` · ${accountLabel}` : ""}
+            {isMovement ? metaText : methodLine}
+            {!isMovement && accountLabel ? ` · ${accountLabel}` : ""}
           </span>
+          {debtBadge && (
+            <DebtBadge label={debtBadge} debtId={debtBadgeId} spec={isMovement ? "TX13" : "TX12"} onOpenDebt={onOpenDebt} />
+          )}
           {hasParcela && (
             <Tip label={`${tx.parcela.atual}ª de ${tx.parcela.total} parcelas · ${readOnly ? shownValue : fmtValorDaLinha(tx.parcela.valParcela, tx.currency)}/mês`}>
               <span style={{ ...G, fontFamily:"'Geist Mono',monospace", color:T.blue,
@@ -544,7 +600,7 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
           metadados, acima. */}
       {!catNaLinhaDeMeta && (
       <div style={{ minWidth:0, display:"flex", justifyContent:"flex-start" }}>
-        {onFilterByCategory ? (
+        {movementTag ? movementTag : onFilterByCategory ? (
           <Tip label={`Filtrar por ${tx.cat}`}>
             <button
               type="button"
@@ -684,12 +740,19 @@ export const TxRow = memo(({ tx, isMobile, isSelected, onSelect, coveringAnchor,
           seja qual for a largura das colunas. */}
       <div style={{ ...G, fontFamily:"'Geist Mono',monospace",
         fontSize: dense ? 12 : 13.5, fontWeight:700, textAlign:"right",
-        color: isTransfer ? T.blue : isRefund ? T.green : (isReceita ? T.green : T.ink) }}>
+        color: isTransfer ? T.blue : isRefund ? T.green : (isReceita ? T.green : T.ink),
+        /* Com a divisão da quitação (TX15) embaixo: coluna alinhada à direita, e a frase, mais larga que a célula,
+           invade o vão (à esquerda) em vez de empurrar a grade. */
+        ...(splitLine ? { display:"flex", flexDirection:"column", alignItems:"flex-end" } : null) }}>
         {/* §28: mesmo lugar que a linha do toque usa — o valor é o número que
             a ação vai mudar, então é nele que o "aguarde" pertence. */}
         {busy
           ? <span className="fincla-spin" aria-hidden="true" />
           : <>{valuePrefix}{shownValue}</>}
+        {splitLine && (
+          <span data-spec="TX15" style={{ ...G, ...TYPE.rowMeta, color:T.inkGhost,
+            whiteSpace:"nowrap", width:"max-content" }}>{splitLine}</span>
+        )}
       </div>
 
       {/* Situação: anel vazado, não ampulheta. O lançamento não está
