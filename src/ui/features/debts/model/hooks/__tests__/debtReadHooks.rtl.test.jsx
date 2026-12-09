@@ -79,6 +79,22 @@ describe("useDebt (E3) e useDebtSchedule (E6)", () => {
     expect(result.current.data).toEqual({ id: "d-1", org: "org-a" });
   });
 
+  it("R-G15: trocar de organização nunca mostra a dívida da outra e descarta a resposta atrasada", async () => {
+    const slowB = hold();
+    http = installHttp([{ match: /^\/debts\/d-1$/, reply: (c) => (c.params.organization_id === "org-a" ? ok({ id: "d-1", org: "org-a" }) : slowB.reply()) }]);
+    const seen = [];
+    const { result, rerender } = renderHook(({ org }) => { const r = useDebt({ organizationId: org, debtId: "d-1" }); seen.push(r.data?.org ?? null); return r; }, { initialProps: { org: "org-a" } });
+    await waitFor(() => expect(result.current.data?.org).toBe("org-a"));
+    seen.length = 0;
+    rerender({ org: "org-b" });
+    await act(async () => {});
+    expect(result.current).toMatchObject({ status: "loading", data: null });
+    expect(seen).not.toContain("org-a");
+    await act(async () => slowB.release(ok({ id: "d-1", org: "org-b" })));
+    await waitFor(() => expect(result.current.data?.org).toBe("org-b"));
+    expect(http.calls.map((c) => c.params.organization_id)).toEqual(["org-a", "org-b"]);
+  });
+
   it("404 é notFound (a tela mostra 'não encontrada'), sem dado", async () => {
     http = installHttp([{ match: /^\/debts\/d-x$/, reply: () => fail(404, { error: "DEBT_NOT_FOUND", params: {} }) }]);
     const { result } = renderHook(() => useDebt({ organizationId: "org-a", debtId: "d-x" }));

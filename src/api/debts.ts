@@ -11,7 +11,7 @@
  * estimativa (E25) aceitam `signal` para o `AbortController` dos hooks (debounce de 400 ms, B3 §5).
  */
 import apiClient from './client';
-import { IDEMPOTENCY_KEY_HEADER } from './idempotency';
+import { IDEMPOTENCY_KEY_HEADER, newIdempotencyKey } from './idempotency';
 import type {
   AdoptionCandidatesQuery,
   AdoptionCandidatesResponse,
@@ -423,25 +423,38 @@ export interface UndoRequest {
   url: string;
   data: Record<string, unknown> | undefined;
   params: { organization_id: string } | undefined;
+  /** Só em POST com corpo (o Desfazer que cria algo, como "desfazer a dispensa"): `Idempotency-Key`. */
+  headers?: Record<string, string>;
 }
+
+/** Chave de um Desfazer: crie UMA vez quando o aviso/Desfazer nasce e reuse no retry e no toque duplo. */
+export const newUndoKey = (): string => newIdempotencyKey();
 
 /**
  * O `undo{method, path, body}` de toda gravação vira o pedido que o Desfazer reenvia, sem interpretar nada (R-G13).
  * O caminho do BE começa em `/v1` (o `apiClient` já o tem). Quando o caminho não traz `organization_id`, vai o da tela.
+ * POST com corpo leva `Idempotency-Key` (`idempotencyKey`), para o toque duplo não repetir o efeito.
  */
-export function undoToRequest(undo: Undo, organizationId: string): UndoRequest {
+export function undoToRequest(undo: Undo, organizationId: string, idempotencyKey?: string): UndoRequest {
   const url = String(undo.path).replace(/^\/v1(?=\/)/, '');
   const hasOrg = /[?&]organization_id=/.test(url);
-  return {
+  const request: UndoRequest = {
     method: undo.method,
     url,
     data: undo.body ?? undefined,
     params: hasOrg ? undefined : { organization_id: organizationId },
   };
+  if (undo.method === 'POST' && undo.body != null) {
+    request.headers = { [IDEMPOTENCY_KEY_HEADER]: idempotencyKey ?? newUndoKey() };
+  }
+  return request;
 }
 
-/** Reenvia o `undo` de uma gravação (o "Desfazer" do aviso). */
-export const replayUndo = async <T = unknown>(organizationId: string, undo: Undo): Promise<T> => {
-  const response = await apiClient.request<T>(undoToRequest(undo, organizationId));
+/**
+ * Reenvia o `undo` de uma gravação (o "Desfazer" do aviso). Passe a mesma `idempotencyKey` em toda tentativa do mesmo
+ * Desfazer (criada por `newUndoKey()` quando o aviso nasce); sem ela, cada chamada leva uma chave nova.
+ */
+export const replayUndo = async <T = unknown>(organizationId: string, undo: Undo, options?: WriteOptions): Promise<T> => {
+  const response = await apiClient.request<T>(undoToRequest(undo, organizationId, options?.idempotencyKey));
   return response.data;
 };

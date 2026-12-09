@@ -1,7 +1,7 @@
 import { useCallback } from "react";
 import { useKeyedResource } from "../../../cards/model/hooks/requestKey.js";
 import { afterWrite, useAction } from "../../../cards/model/hooks/useUndoNotice.js";
-import { dismissAdoptionCandidates, listAdoptionCandidates, replayUndo, undismissAdoptionCandidates } from "../../../../../api/debts";
+import { dismissAdoptionCandidates, listAdoptionCandidates, newUndoKey, replayUndo, undismissAdoptionCandidates } from "../../../../../api/debts";
 import { debtRequestKey } from "../debtFormat.js";
 import { errorMessage } from "../debtMessages.js";
 
@@ -30,8 +30,10 @@ export function useAdoptionCandidates({ organizationId, installmentAmount, dueDa
     const out = await action.run(() => request(organizationId, seriesIds), (error) => errorMessage(error).text);
     if (!out.ok) return out;
     afterWrite(organizationId, [reload]);
-    const undo = out.value?.undo
-      ? { run: async () => { const value = await replayUndo(organizationId, out.value.undo); afterWrite(organizationId, [reload]); return value; } }
+    // A chave nasce com o Desfazer e vale para todo toque nele: toque duplo ou retry reenviam a MESMA chave.
+    const undoKey = out.value?.undo ? newUndoKey() : null;
+    const undo = undoKey
+      ? { run: async () => { const value = await replayUndo(organizationId, out.value.undo, { idempotencyKey: undoKey }); afterWrite(organizationId, [reload]); return value; } }
       : null;
     return { ...out, undo };
   }, [action, organizationId, reload]);

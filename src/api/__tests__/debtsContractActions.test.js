@@ -1,6 +1,6 @@
 /**
- * Contrato das ações de Dívidas (E16, E19, E22, E23, E29, E24): `debt_actions.example.json`, cópia byte a byte de
- * `fincla-api/docs/contracts/debt_actions.example.json` (commit 433376f2 do D3b). As chaves lidas pelos tipos estão em
+ * Contrato das ações de Dívidas (E16, E19, E22, E23, E29, E24): `debt_actions.example.json`, cópia de
+ * `fincla-api/docs/contracts/debt_actions.example.json` (commit 433376f2 do D3b); a igualdade byte a byte foi conferida com `cmp` contra a worktree do BE na hora da cópia, estes testes só leem o arquivo. As chaves lidas pelos tipos estão em
  * `debtsContractKeys.ts` (tsc); aqui as funções puras do modelo leem os valores que as telas usam.
  */
 import { readFileSync } from "node:fs";
@@ -22,7 +22,7 @@ const warningsOf = (obj) => [
 ];
 
 describe("fixture debt_actions (cópia do BE)", () => {
-  it("é o arquivo do BE, sem reformatar: JSON válido com as chaves de SPEC-backend §7.4", () => {
+  it("o arquivo é JSON válido e traz exatamente as chaves de SPEC-backend §7.4", () => {
     const raw = readFileSync(path.resolve(__dirname, "../__fixtures__/debt_actions.example.json"), "utf8");
     expect(JSON.parse(raw)).toEqual(actions);
     expect(Object.keys(actions).sort()).toEqual(ACTION_KEYS);
