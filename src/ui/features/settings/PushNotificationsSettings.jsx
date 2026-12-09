@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bell } from "lucide-react";
 
-import { getPushConfig } from "../../../api/push";
+import { getPushConfig, getPushPreferences, updatePushPreferences } from "../../../api/push";
 import { InstallSheet, useInstallSupport } from "../../../pwa/InstallSheet.jsx";
 import { getDeviceState, getPushSupport, subscribe, subscriptionMatchesKey, unsubscribe } from "../../../pwa/push.js";
 import { Switch } from "../../components/Switch.jsx";
@@ -11,9 +11,13 @@ import { SectionCard, SectionHeader } from "./SectionCard.jsx";
 import { G, TYPE } from "../../typography";
 
 const COPY = {
-  title: "Avisos de fatura",
-  sub: "Lembrete 3 dias antes, no dia do vencimento e se a fatura atrasar.",
+  title: "Avisos neste aparelho",
+  sub: "Liga as notificações do Fincla neste computador ou celular.",
   device: "Vale para este aparelho.",
+  typesTitle: "O que avisar",
+  typesSub: "Vale para todos os seus aparelhos.",
+  typesFooter: "Chegam às 9h, no máximo 2 por dia.",
+  failPref: "Não foi possível salvar essa escolha agora. Tente de novo.",
   denied: "As notificações estão bloqueadas para o Fincla neste aparelho. Libere nas configurações do navegador.",
   iosWebview: "Abra o Fincla no Safari para instalar e receber avisos.",
   iosInstall: "No iPhone, os avisos funcionam com o Fincla instalado na tela inicial.",
@@ -22,6 +26,17 @@ const COPY = {
   failOn: "Não foi possível ligar os avisos agora. Tente de novo.",
   failOff: "Não foi possível desligar os avisos agora. Tente de novo.",
 };
+
+export const ANA_ICON = "/push-icons/ana-192.png";
+
+const TYPES = [
+  { key: "invoice", name: "Faturas", when: "3 dias antes, no dia do vencimento e se atrasar." },
+  { key: "recurring_due", name: "Contas do dia", when: "Quando uma conta fixa vence hoje e ainda não foi paga." },
+  { key: "budget", name: "Orçamentos", when: "Ao chegar em 80% e ao estourar." },
+  { key: "goal", name: "Metas", when: "7 dias antes do prazo e quando você atingir." },
+  { key: "weekly_summary", name: "Resumo da semana", when: "Aos domingos: quanto gastou e a maior categoria." },
+  { key: "idle", name: "Lembrete de registrar", when: "Depois de 3 dias sem lançamentos, no máximo 1 vez por semana." },
+];
 
 const note = { ...G, ...TYPE.support, color: T.inkMid, margin: 0 };
 
@@ -39,6 +54,9 @@ export function PushNotificationsSettings() {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [prefs, setPrefs] = useState(null);
+  const [prefMessage, setPrefMessage] = useState("");
+  const [savingKeys, setSavingKeys] = useState({});
 
   useEffect(() => {
     if (isClientView) return undefined;
@@ -58,6 +76,8 @@ export function PushNotificationsSettings() {
         setSubscribed(Boolean(sub) && current === "available" && subscriptionMatchesKey(sub, loaded.vapid_public_key));
         setConfig(loaded);
         setReady(true);
+        // Backend antigo (404) ou falha: sem lista, nada de interruptores inventados.
+        getPushPreferences().then((p) => { if (alive) setPrefs(p); }).catch(() => {});
       } catch {
         /* sem configuração, sem bloco */
       }
@@ -94,6 +114,21 @@ export function PushNotificationsSettings() {
     setBusy(false);
   }, [busy, config]);
 
+  const togglePref = useCallback(async (key, next) => {
+    if (savingKeys[key]) return;
+    setSavingKeys((s) => ({ ...s, [key]: true }));
+    setPrefMessage("");
+    setPrefs((p) => ({ ...p, [key]: next }));
+    try {
+      const saved = await updatePushPreferences({ [key]: next });
+      setPrefs(saved);
+    } catch {
+      setPrefs((p) => ({ ...p, [key]: !next }));
+      setPrefMessage(COPY.failPref);
+    }
+    setSavingKeys((s) => ({ ...s, [key]: false }));
+  }, [savingKeys]);
+
   if (isClientView || !ready || !config) return null;
 
   let control = null;
@@ -120,8 +155,9 @@ export function PushNotificationsSettings() {
     <SectionCard>
       <SectionHeader icon={<Bell size={16} color={T.blue} />} title="Notificações" />
       <div style={{ padding: "16px 24px", display: "flex", flexDirection: "column", gap: SPACE[12] }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[16] }}>
-          <div>
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12] }}>
+          <img src={ANA_ICON} alt="" width={40} height={40} style={{ width: 40, height: 40, borderRadius: "50%", flex: "none", objectFit: "cover" }} />
+          <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ ...G, ...TYPE.rowName, color: T.ink }}>{COPY.title}</div>
             <div style={{ ...G, ...TYPE.support, color: T.inkMid }}>{COPY.sub}</div>
           </div>
@@ -131,6 +167,25 @@ export function PushNotificationsSettings() {
         {control && <p style={{ ...note, color: T.inkLight }}>{COPY.device}</p>}
         {message && <p role="status" style={note}>{message}</p>}
       </div>
+      {prefs && (
+        <div style={{ borderTop: `1px solid ${T.border}` }}>
+          <div style={{ padding: "14px 24px 4px" }}>
+            <h3 style={{ ...G, ...TYPE.rowName, fontWeight: 700, color: T.ink, margin: 0 }}>{COPY.typesTitle}</h3>
+            <p style={{ ...note, color: T.inkMid }}>{COPY.typesSub}</p>
+          </div>
+          {TYPES.map((t) => (
+            <div key={t.key} style={{ padding: "12px 24px", display: "flex", alignItems: "center", gap: SPACE[16], borderTop: `1px solid ${T.border}` }}>
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div style={{ ...G, ...TYPE.rowName, color: T.ink }}>{t.name}</div>
+                <div style={{ ...G, ...TYPE.support, color: T.inkMid }}>{t.when}</div>
+              </div>
+              <Switch checked={prefs[t.key]} onChange={(next) => togglePref(t.key, next)} ariaLabel={t.name} disabled={Boolean(savingKeys[t.key])} />
+            </div>
+          ))}
+          {prefMessage && <p role="alert" style={{ ...note, padding: "0 24px 8px" }}>{prefMessage}</p>}
+          <p style={{ ...note, padding: "12px 24px 16px", borderTop: `1px solid ${T.border}` }}>{COPY.typesFooter}</p>
+        </div>
+      )}
       {sheetOpen && <InstallSheet support={installSupport === "ios-browser" ? "ios-browser" : "ios"} onClose={() => setSheetOpen(false)} />}
     </SectionCard>
   );
