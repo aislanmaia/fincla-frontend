@@ -1,6 +1,7 @@
 /// <reference lib="webworker" />
 import { clientsClaim } from "workbox-core";
 import { isCacheableAssetResponse } from "./assetResponse.js";
+import { buildNotification, resolveNotificationUrl } from "./pushPayload.js";
 import { cleanupOutdatedCaches, matchPrecache, precacheAndRoute } from "workbox-precaching";
 import { ExpirationPlugin } from "workbox-expiration";
 import { registerRoute } from "workbox-routing";
@@ -46,5 +47,48 @@ registerRoute(
 self.addEventListener("message", (event) => {
   if (event.data?.type === "SKIP_WAITING") self.skipWaiting();
 });
+
+/* Push de fatura: mostra a notificação e acerta o selo do ícone. */
+self.addEventListener("push", (event) => {
+  let raw = null;
+  try {
+    raw = event.data ? event.data.text() : null;
+  } catch {
+    raw = null;
+  }
+  const { title, options, badge } = buildNotification(raw);
+  const setBadge = async () => {
+    if (badge === null) return;
+    try {
+      if (badge > 0 && self.navigator?.setAppBadge) await self.navigator.setAppBadge(badge);
+      else if (self.navigator?.clearAppBadge) await self.navigator.clearAppBadge();
+    } catch {
+      /* selo é cortesia */
+    }
+  };
+  event.waitUntil(Promise.all([self.registration.showNotification(title, options), setBadge()]));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const url = resolveNotificationUrl(event.notification.data?.url, self.location.origin);
+  event.waitUntil(
+    (async () => {
+      const windows = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+      const open = windows.find((w) => new URL(w.url).origin === self.location.origin);
+      if (open) {
+        try {
+          const navigated = await open.navigate(url);
+          await (navigated ?? open).focus();
+          return;
+        } catch {
+          /* cai para openWindow */
+        }
+      }
+      await self.clients.openWindow(url);
+    })(),
+  );
+});
+
 // Só assume as abas depois que a pessoa aceitou a atualização (skipWaiting acima).
 clientsClaim();
