@@ -7,6 +7,7 @@ export const AUTH_ROUTE_SEGMENTS = [
   "recurring",
   "accounts",
   "cards",
+  "debts",
   "reports",
   "profile",
 ];

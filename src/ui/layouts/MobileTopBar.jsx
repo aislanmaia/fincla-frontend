@@ -71,7 +71,8 @@ function SpecMenuButton({ spec }) {
  * Topo do celular (final-topo-celular): a barra de 44 px colada no topo da tela (abaixo só da área segura que o aparelho informar, 0 no navegador).
  * - tela principal: a barra só aparece ao rolar (o título grande de 34 px é o da própria tela), com o título
  *   de 17 px centralizado, fundo translúcido e linha fina; tocar nela volta ao topo;
- * - tela de dentro: barra desde o início, "‹ <tela de cima>" (44×44), título no centro e "⋯" com as ações;
+ * - tela de dentro: barra desde o início, "‹ <tela de cima>" (44×44), título no centro e "⋯" com as ações; com `largeTitle`
+ *   (D-M1 de Dívidas) o título só aparece na barra depois de rolar (antes, é o título grande da própria tela);
  * - seleção: "Cancelar · N selecionados · Concluir".
  * Nunca tem "+" nem avatar (estão na barra de baixo).
  */
@@ -86,12 +87,13 @@ const TITLE_STYLE = { ...G, fontSize: 17, fontWeight: 600, color: T.ink, whiteSp
  * Título do cartão no topo: o nome é a peça elástica (reticências) e o final ("••4821") nunca encolhe, então se algo corta é o nome e
  * os ÚLTIMOS dígitos ficam. A mesma regra da carteira. `last4` ausente = título comum.
  */
-function CardTopTitle({ title, last4, swatch }) {
+function CardTopTitle({ title, last4, swatch, hidden = false }) {
   const suffix = last4 ? ` ••${last4}` : null;
   const name = suffix && title.endsWith(suffix) ? title.slice(0, -suffix.length) : title;
   const tail = suffix && title.endsWith(suffix) ? suffix.trim() : null;
   return (
-    <span style={{ display: "inline-flex", alignItems: "baseline", justifySelf: "center", minWidth: 0, maxWidth: "100%", gap: SPACE[4] }}>
+    <span data-testid="top-bar-title" aria-hidden={hidden ? "true" : undefined}
+      style={{ display: "inline-flex", alignItems: "baseline", justifySelf: "center", minWidth: 0, maxWidth: "100%", gap: SPACE[4], visibility: hidden ? "hidden" : "visible" }}>
       {swatch ? <span data-testid="top-bar-swatch" aria-hidden="true" style={{ alignSelf: "center", width: SIZE.swatchMd, height: SIZE.swatchMd, marginRight: SPACE[4], borderRadius: SPACE[2], background: swatch, flex: "none" }} /> : null}
       <b style={{ ...TITLE_STYLE, flex: "0 1 auto", minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>{name}</b>
       {tail ? <b style={{ ...TITLE_STYLE, flex: "none" }}>{tail}</b> : null}
@@ -133,7 +135,8 @@ export function MobileTopBar({ config, scrollEl, menuActions = null, selection =
           <ChevronLeft size={22} aria-hidden="true" />
           {config.back.label}
         </button>
-        <CardTopTitle title={config.title} last4={config.titleLast4} swatch={config.swatch} />
+        {/* D-M1 (`largeTitle`): o nome é o título grande da própria tela; só sobe para a barra depois de rolar. */}
+        <CardTopTitle title={config.title} last4={config.titleLast4} swatch={config.swatch} hidden={Boolean(config.largeTitle) && !scrolled} />
         {hasMenu ? (menuEl ?? <MenuButton actions={menuActions} width={config.menuWidth ?? undefined} />) : <span />}
       </>
     );
