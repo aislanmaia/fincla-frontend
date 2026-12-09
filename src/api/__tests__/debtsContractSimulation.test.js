@@ -1,6 +1,6 @@
 /**
- * Contrato do simulador de Dívidas (E25, E26): `debt_simulation.example.json`, cópia byte a byte de
- * `fincla-api/docs/contracts/debt_simulation.example.json` (commit 9d2d1b09 do D4). Chaves lidas pelos tipos: `debtsContractKeys.ts`.
+ * Contrato do simulador de Dívidas (E25, E26): `debt_simulation.example.json`, cópia de
+ * `fincla-api/docs/contracts/debt_simulation.example.json` (commit 9d2d1b09 do D4); a igualdade byte a byte foi conferida com `cmp` contra a worktree do BE na hora da cópia, estes testes só leem o arquivo. Chaves lidas pelos tipos: `debtsContractKeys.ts`.
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -13,7 +13,7 @@ const SCENARIO_KEYS = ["payoff_estimate", "payoff_scenarios", "payoff_scenarios_
 const comparisons = (r) => Object.values(r.scenarios).filter(Boolean);
 
 describe("fixture debt_simulation (cópia do BE)", () => {
-  it("é o arquivo do BE, sem reformatar, com as chaves de SPEC-backend §7.4", () => {
+  it("o arquivo é JSON válido e traz exatamente as chaves de SPEC-backend §7.4", () => {
     const raw = readFileSync(path.resolve(__dirname, "../__fixtures__/debt_simulation.example.json"), "utf8");
     expect(JSON.parse(raw)).toEqual(sim);
     expect(Object.keys(sim).sort()).toEqual([...SCENARIO_KEYS].sort());
@@ -48,6 +48,13 @@ describe("fixture debt_simulation (cópia do BE)", () => {
       expect(c.alternative.balance_series[0]).toMatchObject({ date: expect.any(String), principal: { amount: expect.any(String) } });
       expect(fmtMoney(c.alternative.total_to_pay)).toMatch(/^R\$ /);
     }
+  });
+
+  it("E26: last_installment é null nos 6 resumos do exemplo (o tipo aceita null; a tela não formata sem checar)", () => {
+    const summaries = ["payoff_scenarios", "payoff_scenarios_settle_on"].flatMap((k) => comparisons(sim[k]).flatMap((c) => [c.base, c.alternative]));
+    expect(summaries).toHaveLength(8 - 2);
+    for (const summary of summaries) expect(summary.last_installment).toBeNull();
+    expect(fmtMoney(summaries[0].last_installment)).toBe("—");
   });
 
   it("E26 com settle_on: settlement_amount traz o valor da quitação naquela data", () => {
