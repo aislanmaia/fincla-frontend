@@ -37,3 +37,36 @@ describe("<MobileTopBar> optional props (swatch, menuWidth)", () => {
     expect("menuWidth" in plain).toBe(false);
   });
 });
+
+describe("<MobileTopBar> disabled menu items (D79)", () => {
+  const onRun = vi.fn();
+  const items = [
+    { key: "ok", label: "Editar", onRun },
+    { key: "off", label: "Pagamento extra", onRun, disabled: true, reason: "Indisponível enquanto a conta desta dívida não for refeita." },
+    { key: "off2", label: "Quitar", onRun, disabled: true },
+  ];
+  it("a disabled item is greyed, not clickable, and shows the reason as a second line", () => {
+    onRun.mockClear();
+    render(<MobileTopBar config={inner} scrollEl={null} menuActions={items} />);
+    openMenu();
+    const off = screen.getByRole("menuitem", { name: /Pagamento extra/ });
+    expect(off).toBeDisabled();
+    expect(off).toHaveAttribute("aria-disabled", "true");
+    expect(off.textContent).toContain("Indisponível enquanto a conta desta dívida não for refeita.");
+    fireEvent.click(off);
+    expect(onRun).not.toHaveBeenCalled();
+    expect(screen.getByRole("menu")).toBeInTheDocument();
+    expect(screen.getByRole("menuitem", { name: "Quitar" })).toBeDisabled();
+  });
+  it("an enabled item still runs and closes the menu; no reason line without disabled", () => {
+    onRun.mockClear();
+    render(<MobileTopBar config={inner} scrollEl={null} menuActions={[{ ...items[0], reason: "ignored" }, items[1]]} />);
+    openMenu();
+    const ok = screen.getByRole("menuitem", { name: "Editar" });
+    expect(ok).not.toBeDisabled();
+    expect(ok.textContent).toBe("Editar");
+    fireEvent.click(ok);
+    expect(onRun).toHaveBeenCalledTimes(1);
+    expect(screen.queryByRole("menu")).toBeNull();
+  });
+});

@@ -22,6 +22,11 @@ describe("finclaRootSearchSchema", () => {
     // `budget` abre o novo orçamento em /planning/budgets (com fc_category = a categoria).
     expect(parseFinclaRootSearch({ new: "budget", fc_category: "t1" })).toMatchObject({ new: "budget", fc_category: "t1" });
   });
+  it("keeps the optional debt id (Completar termos: /debts/new/complete?debt=)", () => {
+    expect(parseFinclaRootSearch({ debt: " 7c1f0c52-0a5e-4a53-9b53-1f1d8f1a0001 " }).debt).toBe("7c1f0c52-0a5e-4a53-9b53-1f1d8f1a0001");
+    expect(parseFinclaRootSearch({}).debt).toBeUndefined();
+    for (const bad of [123, ["a"], { x: 1 }, ""]) expect(parseFinclaRootSearch({ debt: bad }).debt).toBeUndefined();
+  });
   it("remove chaves fora da allowlist", () => {
     const out = parseFinclaRootSearch({
       invite_token: "abc",

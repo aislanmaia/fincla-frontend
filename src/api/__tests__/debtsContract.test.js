@@ -1,11 +1,7 @@
 /**
- * O contrato de Dívidas (SPEC-backend.md §4), preso ao exemplo do backend.
- *
- * - `debt_family.example.json` é cópia byte a byte de `fincla-api/docs/contracts/debt_family.example.json` (D2a cria as
- *   chaves com `null`; D2b preenche). Enquanto uma chave for `null`, o teste dela só confere que a chave existe; quando
- *   o D2b preencher, a mesma chave passa a ser lida pelas funções puras da tela (nada a mudar aqui).
- * - `debt_actions` (D3b) e `debt_simulation` (D4) ainda não existem: o cliente deles é conferido pelos caminhos,
- *   parâmetros e corpos de §4 (abaixo), e o teste de contrato entra quando as fixtures forem publicadas.
+ * O contrato de Dívidas (SPEC-backend.md §4), preso aos exemplos do backend (`src/api/__fixtures__/`, cópias byte a byte
+ * de `fincla-api/docs/contracts/`): `debt_family` (D2b, aqui), `debt_actions` (D3b, `debtsContractActions.test.js`) e
+ * `debt_simulation` (D4, `debtsContractSimulation.test.js`). As chaves lidas pelos tipos ficam em `debtsContractKeys.ts` (tsc).
  */
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -193,9 +189,8 @@ const FAMILY_KEYS = [
   "preview_complete_mismatch", "preview_complete_from_today", "preview_p11", "preview_unsupported",
   "schedule", "events", "adoption_candidates", "capabilities", "errors",
 ];
-const filled = (key) => familia[key] != null;
-/** Chave ainda `null` no BE (D2a criou, D2b preenche): o teste aparece como PULADO, nunca como verde vazio. */
-const whenFilled = (key) => it.skipIf(!filled(key));
+/** Toda chave do exemplo está preenchida desde o D2b: chave `null` aqui é regressão do BE, não "pendente". */
+const whenFilled = () => it;
 
 describe("fixture debt_family (cópia do BE)", () => {
   it("é cópia byte a byte de fincla-api/docs/contracts/debt_family.example.json (chaves de SPEC-backend §7.4)", () => {
@@ -204,7 +199,7 @@ describe("fixture debt_family (cópia do BE)", () => {
     expect(Object.keys(familia).sort()).toEqual([...FAMILY_KEYS].sort());
   });
 
-  whenFilled("list")("list: cada item tem família traduzível, cor e total legível (R-G9, R-G18) [pendente enquanto a chave for null]", () => {
+  whenFilled("list")("list: cada item tem família traduzível, cor e total legível (R-G9, R-G18)", () => {
     for (const item of familia.list.items) {
       expect(familyLabel(item.family)).not.toBe("");
       expect(familyColor(item.family)).toMatch(/^#/);
@@ -212,29 +207,67 @@ describe("fixture debt_family (cópia do BE)", () => {
     }
   });
 
-  whenFilled("list_empty")("list_empty: totals null (Vazio), sem cartões [pendente enquanto a chave for null]", () => {
+  whenFilled("list_empty")("list_empty: totals null (Vazio), sem cartões", () => {
     expect(familia.list_empty.totals).toBeNull();
     expect(familia.list_empty.items).toEqual([]);
   });
 
-  whenFilled("detail_unavailable")("detail_unavailable: status 'unavailable' lido como conta indisponível com total “{n} × R$ {parcela}” [pendente enquanto a chave for null]", () => {
+  whenFilled("detail_unavailable")("detail_unavailable: status 'unavailable' lido como conta indisponível com total “{n} × R$ {parcela}”", () => {
     const d = familia.detail_unavailable;
     expect(isCalculationUnavailable(d)).toBe(true);
     expect(remainingTotalText(d)).toMatch(/^\d+ × /);
   });
 
-  whenFilled("detail_calculated")("detail_calculated: dinheiro do fio sai formatado (R-G3) e o tipo tem nome (R-G10) [pendente enquanto a chave for null]", () => {
+  whenFilled("detail_calculated")("detail_calculated: dinheiro do fio sai formatado (R-G3) e o tipo tem nome (R-G10)", () => {
     const d = familia.detail_calculated;
     expect(fmtMoney(d.remaining_total)).toMatch(/^R\$ /);
     expect(productTypeLabel(d.product_type)).not.toBe("");
   });
 
   for (const key of ["preview_complete_mismatch", "preview_p11"]) {
-    whenFilled(key)(`${key}: todo aviso tem texto (A4.1) [pendente enquanto a chave for null]`, () => {
+    whenFilled(key)(`${key}: todo aviso tem texto (A4.1)`, () => {
       for (const w of familia[key].calculation.warnings) expect(warningText(w, { currency: "BRL" })).toBeTruthy();
     });
   }
-  whenFilled("errors")("errors: todo erro tem texto (C-Erros) [pendente enquanto a chave for null]", () => {
+  whenFilled("errors")("errors: todo erro tem texto (C-Erros)", () => {
     for (const e of familia.errors) expect(errorMessage(e).text).toBeTruthy();
+  });
+
+  it("nenhuma chave do exemplo é null (o D2b preencheu todas)", () => {
+    for (const key of FAMILY_KEYS) expect(familia[key], key).not.toBeNull();
+  });
+
+  it("detalhe calculado: cotação do banco com origem, evento e desconto; estimativa de hoje com a cotação dentro", () => {
+    const { position } = familia.detail_calculated;
+    const q = position.latest_lender_quote;
+    expect(fmtMoney(q.amount)).toBe("R$ 50.010,00");
+    expect(q.quoted_on).toBe("2026-12-05");
+    expect(q.source).toBe("support");
+    expect(q.event_id).toBeTruthy();
+    expect(fmtMoney(q.discount)).toBe("R$ 17.434,68");
+    expect(position.payoff_today.lender_quote.event_id).toBe(q.event_id);
+  });
+
+  it("detalhe declarado: sem posição do motor, tudo null e nunca zero (R-G1)", () => {
+    const d = familia.detail_declared;
+    expect(d.calculation_mode).toBe("declared");
+    expect(d.position).toMatchObject({ principal_not_due: null, payoff_today: null, latest_lender_quote: null, next_installment_split: null });
+    expect(remainingTotalText(d)).not.toMatch(/NaN|undefined/);
+  });
+
+  it("detalhe com oferta de taxa pendente lê a oferta (R-C6)", () => {
+    const d = familia.detail_offer_pending;
+    expect(d.implied_rate_offer.rate.value).toBeTruthy();
+    expect(remainingTotalText(d)).toMatch(/^\d+ × /);
+  });
+
+  it("cronograma e histórico: linhas com status e dinheiro; histórico pagina por next_before_sequence", () => {
+    for (const row of familia.schedule.rows) {
+      if (row.kind === "paid_before_group") expect(fmtMoney(row.payment)).toMatch(/^R\$ /);
+      else { expect(row.status).toBeTruthy(); expect(fmtMoney(row.payment)).toMatch(/^R\$ /); }
+    }
+    expect(familia.schedule.balance_series[0]).toMatchObject({ date: expect.any(String), principal: { amount: expect.any(String) } });
+    expect(familia.events.items.length).toBeGreaterThan(0);
+    expect(familia.events.next_before_sequence === null || Number.isInteger(familia.events.next_before_sequence)).toBe(true);
   });
 });
