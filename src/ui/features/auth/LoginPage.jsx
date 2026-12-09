@@ -1,15 +1,23 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { WebAuthnAbortService, browserSupportsWebAuthnAutofill } from "@simplewebauthn/browser";
 import {
   AlertTriangle,
   ChevronLeft,
   Eye,
   EyeOff,
+  Fingerprint,
   Loader2,
   Lock,
   Mail,
+  ScanFace,
 } from "lucide-react";
+import { handleApiError } from "../../../api/client";
 import { T } from "../../tokens";
 import { G } from "../../typography";
+import { isApiError, loginWithPasskey } from "../passkeys/passkeyActions.js";
+import { getPasskeyKind, hasWebAuthn, isPasskeyCancel, passkeyLoginLabel, readPasskeyEnvironment } from "../passkeys/passkeyPlatform.js";
+
+const PASSKEY_FAILED = "Não foi possível entrar com a biometria. Tente de novo ou use sua senha.";
 
 /* ─── LOGIN PAGE ────────────────────────────────────────────── */
 /* ─── LOGIN PAGE ────────────────────────────────────────────── */
@@ -26,6 +34,52 @@ export const LoginPage = ({
   const [loading,  setLoading]  = useState(false);
   const [error,    setError]    = useState(initialError);
   const [showSlowConnectHint, setShowSlowConnectHint] = useState(false);
+  const [passkeyBusy, setPasskeyBusy] = useState(false);
+  const alive = useRef(true);
+  const passkeyEnv = readPasskeyEnvironment();
+  const passkeyAvailable = hasWebAuthn();
+
+  useEffect(() => {
+    alive.current = true;
+    return () => { alive.current = false; };
+  }, []);
+
+  // Preenchimento automático: o navegador oferece a passkey no campo de e-mail e a promessa só resolve quando o
+  // usuário escolhe uma. Cancelada ao sair da tela, ao trocar de view ou ao clicar no botão (que abre a própria cerimônia).
+  const armAutofill = useCallback(() => {
+    if (!alive.current) return;
+    void (async () => {
+      try {
+        if (!(await browserSupportsWebAuthnAutofill())) return;
+        if (!alive.current) return;
+        await loginWithPasskey({ useBrowserAutofill: true });
+      } catch (nextError) {
+        // Cancelar ou fechar a tela não é erro; só uma resposta do backend (ex.: 401) merece mensagem.
+        if (!isPasskeyCancel(nextError) && isApiError(nextError) && alive.current) setError(handleApiError(nextError));
+      }
+    })();
+  }, []);
+
+  useEffect(() => {
+    if (view !== "login" || !passkeyAvailable) return undefined;
+    armAutofill();
+    return () => { WebAuthnAbortService.cancelCeremony(); };
+  }, [view, passkeyAvailable, armAutofill]);
+
+  const handlePasskeyLogin = async () => {
+    if (loading || passkeyBusy) return;
+    setError("");
+    setPasskeyBusy(true);
+    try {
+      await loginWithPasskey();
+    } catch (nextError) {
+      // Usuário fechou o diálogo do sistema: volta ao normal, sem alarde.
+      if (!isPasskeyCancel(nextError)) setError(isApiError(nextError) ? handleApiError(nextError) : PASSKEY_FAILED);
+      if (alive.current) armAutofill();
+    } finally {
+      if (alive.current) setPasskeyBusy(false);
+    }
+  };
 
   useEffect(() => {
     if (!loading || view !== "login") {
@@ -72,7 +126,7 @@ export const LoginPage = ({
     return u.slice(0,2) + "•".repeat(Math.max(1, u.length-2)) + "@" + d;
   };
 
-  const Input = ({ type="text", value, onChange, placeholder, icon, right, disabled=false }) => (
+  const Input = ({ type="text", value, onChange, placeholder, icon, right, disabled=false, autoComplete }) => (
     <div style={{ position:"relative" }}>
       {icon && (
         <div style={{ position:"absolute", left:14, top:"50%", transform:"translateY(-50%)", pointerEvents:"none", opacity: disabled ? 0.45 : 1 }}>
@@ -81,6 +135,7 @@ export const LoginPage = ({
       )}
       <input
         type={type} value={value}
+        autoComplete={autoComplete}
         disabled={disabled}
         onChange={e => { onChange(e.target.value); setError(""); }}
         placeholder={placeholder}
@@ -265,6 +320,7 @@ export const LoginPage = ({
                 placeholder: "seu@email.com",
                 icon: <Mail size={15} color={T.inkMid} />,
                 disabled: loading,
+                autoComplete: passkeyAvailable ? "username webauthn" : "username",
               })}
             </div>
 
@@ -311,6 +367,16 @@ export const LoginPage = ({
                 ),
               })}
             </div>
+
+            {passkeyAvailable && (
+              <button type="button" onClick={() => { void handlePasskeyLogin(); }} disabled={loading || passkeyBusy}
+                style={{ ...G, width:"100%", minHeight:48, padding:"14px", background:T.surface, color:T.ink, border:`1.5px solid ${T.border}`, borderRadius:11, fontSize:14, fontWeight:700, cursor: loading || passkeyBusy ? "not-allowed" : "pointer", opacity: loading ? 0.5 : 1, display:"flex", alignItems:"center", justifyContent:"center", gap:10 }}>
+                {passkeyBusy ? (
+                  <Loader2 size={16} style={{ animation: "spin 0.65s linear infinite" }} aria-hidden />
+                ) : getPasskeyKind(passkeyEnv) === "face-id" ? <ScanFace size={18} aria-hidden /> : <Fingerprint size={18} aria-hidden />}
+                {passkeyLoginLabel(passkeyEnv)}
+              </button>
+            )}
 
             {loading && (
               <div

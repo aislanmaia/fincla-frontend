@@ -24,6 +24,7 @@ import { clearPostLoginRedirect } from "../../routing/postLoginRedirect.js";
 import { teardownPushOnLogout } from "../../../pwa/push.js";
 import { markSessionEnded, markSessionReady } from "../../../pwa/sessionSignal.js";
 import { clearDashboardCache } from "../dashboard/dashboardCache.js";
+import { PASSKEY_LOGIN_EVENT, PASSKEY_OFFER_EVENT } from "../passkeys/passkeyEvents.js";
 
 const ACTIVE_ORG_KEY = "fincla_active_org_id";
 
@@ -210,9 +211,14 @@ export function useSession() {
       });
     };
 
+    // Login por passkey (feito na tela de login): o token já está guardado, o resto é o mesmo do login por senha.
+    const handlePasskeyLogin = () => { void bootstrap(); };
+
     window.addEventListener("fincla:auth-expired", handleAuthExpired);
+    window.addEventListener(PASSKEY_LOGIN_EVENT, handlePasskeyLogin);
     return () => {
       window.removeEventListener("fincla:auth-expired", handleAuthExpired);
+      window.removeEventListener(PASSKEY_LOGIN_EVENT, handlePasskeyLogin);
     };
   }, [bootstrap, resetSession]);
 
@@ -248,6 +254,8 @@ export function useSession() {
           throw new Error("Nao foi possivel carregar sua sessao.");
         }
 
+        // Só o login por senha convida a ativar a biometria (quem entrou por passkey já usa).
+        window.dispatchEvent(new CustomEvent(PASSKEY_OFFER_EVENT, { detail: { userId: nextSession.user?.id ?? null } }));
         return nextSession;
       } catch (error) {
         const message = formatSessionApiError(error);
