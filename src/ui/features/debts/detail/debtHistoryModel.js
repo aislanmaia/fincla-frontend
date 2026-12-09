@@ -47,7 +47,8 @@ export function eventText(event, debt, { original = null, schedule = null } = {}
     }
     case "EVENT_REVERSED": {
       // O valor vem da quitação estornada; os números das parcelas, do cronograma (`to_confirm_seqs` = `seq` da linha).
-      const paid = original?.amount ?? original?.payload?.paid ?? p.reverted_amount ?? amount;
+      // Sem o original carregado (outra página), o valor fica de fora: nada é inventado.
+      const paid = original ? original.amount ?? original.payload?.paid ?? null : null;
       const seqs = Array.isArray(p.to_confirm_seqs) ? p.to_confirm_seqs : [];
       const byNumber = new Map((schedule?.rows ?? []).filter((r) => r.seq != null).map((r) => [r.seq, r.number ?? r.seq]));
       const numbers = seqs.map((q) => byNumber.get(q) ?? q).map(ordinal);
@@ -71,19 +72,47 @@ export function eventText(event, debt, { original = null, schedule = null } = {}
 export function historyItems(events, schedule, debt) {
   const out = [];
   const all = events ?? [];
+  const reversedDay = (ev) => (ev ? localDateOf(ev.recorded_at) ?? ev.effective_date ?? null : null);
+  const bySeq = (x, y) => (x.sequence ?? 0) - (y.sequence ?? 0);
+  const reverserOf = (e) => (e.reversed ? all.find((x) => x.id === e.reversed_by_event_id) ?? null : null);
+
+  // UM PAGAMENTO, UMA LINHA: os `PREPAYMENT_APPLIED` da mesma movimentação (E20 troca a escolha, desfazer do E20, restauração R-V5)
+  // são um extra só. A linha mostra a escolha do último evento vivo; sem nenhum vivo o extra foi desfeito.
+  const groups = new Map();
   for (const e of all) {
-    // “Quitação desfeita” só quando o evento estornado é a quitação; qualquer outro estorno não ganha linha própria (o original aparece riscado).
-    if (e.type === "EVENT_REVERSED" && all.find((t) => t.reversed_by_event_id === e.id)?.type !== "SETTLED") continue;
-    const original = e.type === "EVENT_REVERSED" ? all.find((t) => t.reversed_by_event_id === e.id) : null;
+    if (e.type !== "PREPAYMENT_APPLIED") continue;
+    const key = e.movement?.id ?? `event:${e.id}`;
+    groups.set(key, [...(groups.get(key) ?? []), e]);
+  }
+  const grouped = new Set();
+  for (const [key, list] of groups) {
+    list.sort(bySeq);
+    list.forEach((e) => grouped.add(e.id));
+    const first = list[0];
+    const live = list.filter((e) => !e.reversed);
+    const shown = live.at(-1) ?? list.at(-1);
+    const text = eventText(shown, debt);
+    if (!text) continue;
+    const undone = live.length === 0;
+    const lastReversal = undone ? list.map(reverserOf).filter(Boolean).sort((x, y) => String(reversedDay(x)).localeCompare(String(reversedDay(y)))).at(-1) : null;
+    out.push({ key: `m:${key}`, date: first.effective_date, order: first.sequence ?? 0, ...text, reversed: undone, reversedOn: undone ? reversedDay(lastReversal) : null, eventId: shown.id });
+  }
+
+  for (const e of all) {
+    if (grouped.has(e.id)) continue;
+    let original = null;
+    if (e.type === "EVENT_REVERSED") {
+      original = all.find((t) => t.reversed_by_event_id === e.id) ?? null;
+      // “Quitação desfeita” só quando o estornado é a quitação. Com o original numa página ainda não carregada, a linha nasce do
+      // próprio estorno quando ele tem a marca de quitação desfeita (parcelas a confirmar); qualquer outro estorno não ganha linha.
+      const settlementShaped = Array.isArray(e.payload?.to_confirm_seqs) || Array.isArray(e.payload?.to_confirm_numbers);
+      if (original ? original.type !== "SETTLED" : !settlementShaped) continue;
+    }
     const text = eventText(e, debt, { original, schedule });
     if (!text) continue;
     // O BE copia `effective_date` do original no estorno: o dia do estorno é a data LOCAL de `recorded_at` do evento que estornou.
-    const reverser = e.reversed ? all.find((x) => x.id === e.reversed_by_event_id) : null;
-    const reversedDay = (ev) => (ev ? localDateOf(ev.recorded_at) ?? ev.effective_date ?? null : null);
-    // E20 (confirmar a escolha do banco) troca só a escolha: o extra original não é “desfeito”.
-    const choiceChanged = e.type === "PREPAYMENT_APPLIED" && e.reversed && all.some((x) => x.type === "PREPAYMENT_APPLIED" && x.id !== e.id && !x.reversed && x.movement?.id != null && x.movement.id === e.movement?.id);
     const date = e.type === "EVENT_REVERSED" ? reversedDay(e) ?? e.effective_date : e.effective_date;
-    out.push({ key: `e:${e.id}`, date, order: e.sequence ?? 0, ...text, reversed: Boolean(e.reversed) && !choiceChanged, reversedOn: choiceChanged ? null : reversedDay(reverser), eventId: e.id });
+    out.push({ key: `e:${e.id}`, date, order: e.sequence ?? 0, ...text, reversed: Boolean(e.reversed), reversedOn: reversedDay(reverserOf(e)), eventId: e.id });
   }
   for (const row of schedule?.rows ?? []) {
     if (row.kind === "paid_before_group") continue;

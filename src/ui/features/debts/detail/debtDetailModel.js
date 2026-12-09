@@ -110,6 +110,9 @@ export function payoffToday(debt) {
   };
 }
 
+/** A dívida foi quitada: status `settled` ou, arquivada depois, `settled_on` preenchido. */
+export const wasSettled = (debt) => debt?.status === "settled" || debt?.settled_on != null || debt?.settlement?.settled_on != null;
+
 /** D8/D62/D68/D77: linhas de “Detalhes”. `label`/`value` + apoio opcional (R-D25, R-D21). */
 export function detailRows(debt) {
   const cur = debt.currency;
@@ -129,8 +132,8 @@ export function detailRows(debt) {
   } else {
     rows.push({ key: "principal", label: "Falta do valor emprestado", value: mode === "calculated" ? fmtMoney(debt.principal_outstanding, cur) : ABSENT });
   }
-  // Dívida quitada nunca mostra juros a correr/corridos, mesmo que o BE mande valor diferente de zero.
-  if (mode !== "settled") rows.push({ key: "interest", label: "Juros que ainda vão correr", value: mode === "calculated" ? fmtMoney(debt.future_interest, cur) : fmtMoney(debt.future_interest, cur) });
+  // Dívida que foi quitada (também a arquivada, com `settled_on`) nunca mostra juros a correr, mesmo que o BE mande valor diferente de zero.
+  if (!wasSettled(debt)) rows.push({ key: "interest", label: "Juros que ainda vão correr", value: mode === "calculated" ? fmtMoney(debt.future_interest, cur) : fmtMoney(debt.future_interest, cur) });
   rows.push({ key: "installments", label: "Parcelas", value: installmentsSummary(debt.installments) });
   return rows;
 }

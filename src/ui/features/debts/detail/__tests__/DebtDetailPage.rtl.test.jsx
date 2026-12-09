@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import family from "../../../../../api/__fixtures__/debt_family.example.json";
 import actionsFx from "../../../../../api/__fixtures__/debt_actions.example.json";
 
-const api = vi.hoisted(() => ({ getDebt: vi.fn(), getDebtSchedule: vi.fn(), listDebtEvents: vi.fn(), completeDebtTerms: vi.fn() }));
+const api = vi.hoisted(() => ({ getDebt: vi.fn(), getDebtSchedule: vi.fn(), listDebtEvents: vi.fn(), completeDebtTerms: vi.fn(), reverseDebtMovement: vi.fn() }));
 vi.mock("../../../../../api/debts", async (orig) => ({ ...(await orig()), ...api }));
 
 import { clearCurrencyRegistry, setCurrencyRegistry } from "../../../../money/currencyRegistry.js";
@@ -280,6 +280,40 @@ describe("reload: true dos erros (R-G2)", () => {
   });
 });
 
+describe("dívida quitada e arquivada", () => {
+  it("quitada → arquivada mostra o bloco de quitada, sem “Se quitar hoje” nem “Total a pagar”, mantendo o menu de arquivada", async () => {
+    const d = clone(family.detail_calculated);
+    d.status = "archived";
+    d.settled_on = "2026-12-05";
+    d.settlement = { settled_on: "2026-12-05", paid: { amount: "50010.00", currency: "BRL" }, principal: { amount: "49403.17", currency: "BRL" }, cost: { amount: "606.83", currency: "BRL" }, interest_forgone: { amount: "17434.68", currency: "BRL" }, account: { id: "a", name: "Conta principal BRL" } };
+    api.getDebt.mockResolvedValue(d);
+    renderScreen();
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    expect(spec("D71").textContent).toContain("Quitada em 05/12/2026");
+    expect(document.body.textContent).not.toContain("Se quitar hoje");
+    expect(document.body.textContent).not.toContain("Total a pagar");
+    fireEvent.click(screen.getByRole("button", { name: "Mais ações" }));
+    expect(within(screen.getByRole("menu")).getByRole("menuitem", { name: "Desarquivar" })).toBeTruthy();
+  });
+  it("o cartão de Detalhes não mostra “Juros que ainda vão correr” mesmo com future_interest diferente de zero", async () => {
+    const d = clone(family.detail_calculated);
+    d.status = "archived";
+    d.settled_on = "2026-12-05";
+    d.future_interest = { amount: "321.00", currency: "BRL" };
+    api.getDebt.mockResolvedValue(d);
+    renderScreen();
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    expect(document.body.textContent).not.toContain("Juros que ainda vão correr");
+    expect(document.body.textContent).not.toContain("R$ 321,00");
+    cleanup();
+    const live = clone(family.detail_calculated);
+    api.getDebt.mockResolvedValue(live);
+    renderScreen();
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    expect(document.body.textContent).toContain("Juros que ainda vão correr");
+  });
+});
+
 describe("B3.5 histórico: estornos", () => {
   const open = async (events) => {
     api.listDebtEvents.mockResolvedValue({ ...clone(family.events), items: events });
@@ -313,18 +347,83 @@ describe("B3.5 histórico: estornos", () => {
     expect(hist).toContain("desfeita em 08/12/2026");
     expect(hist).toContain("pagamento de R$ 50.010,00 estornado · 13ª e 14ª a confirmar · por Camila");
   });
-  it("E20 (confirmar a escolha do banco): o extra original NÃO fica riscado nem “desfeita”; só a escolha mudou", async () => {
+  describe("um pagamento, uma linha (extras agrupados por movimentação)", () => {
+    const mov = (id) => ({ id, kind: "prepayment", account: { id: "a", name: "Conta principal BRL" } });
+    const app = (id, movId, seq, application, over = {}) => ({ ...clone(base()[0]), id, type: "PREPAYMENT_APPLIED", movement: mov(movId), reversed: false, reversed_by_event_id: null, effective_date: "2026-12-05", recorded_at: "2026-12-05T12:00:00Z", sequence: seq, payload: { application }, amount: { amount: "1000.00", currency: "BRL" }, ...over });
+    const rev = (id, seq, at) => ({ ...clone(base()[0]), id, type: "EVENT_REVERSED", reversed: false, reversed_by_event_id: null, effective_date: "2026-12-05", recorded_at: at, sequence: seq, payload: {}, amount: null });
+    const rows = (hist) => [...hist.querySelectorAll("div")].map((d) => d.textContent).filter((t) => t.includes("Pagamento extra de"));
+    it("E20 simples: uma linha só, com a escolha nova e sem risco", async () => {
+      const a1 = app("x1", "m1", 5, null, { reversed: true, reversed_by_event_id: "r1" });
+      const items = [...base(), a1, rev("r1", 6, "2026-12-06T12:00:00Z"), app("x2", "m1", 7, "reduce_payment")];
+      const hist = await open(items);
+      expect(rows(hist).filter((t) => t.startsWith("05/12/2026"))).toHaveLength(1);
+      expect(hist.textContent).toContain("parcela menor");
+      expect(hist.textContent).not.toContain("a confirmar");
+      expect(hist.textContent).not.toContain("desfeita");
+    });
+    it("E20 e depois E21: uma linha, riscada, com o dia local do estorno que deixou sem evento vivo", async () => {
+      const items = [...base(),
+        app("x1", "m1", 5, null, { reversed: true, reversed_by_event_id: "r1" }), rev("r1", 6, "2026-12-06T12:00:00Z"),
+        app("x2", "m1", 7, "reduce_payment", { reversed: true, reversed_by_event_id: "r2" }), rev("r2", 8, "2026-12-08T12:00:00Z")];
+      const hist = await open(items);
+      expect(document.querySelectorAll('[data-spec="D54"]')).toHaveLength(1);
+      expect(spec("D54").textContent).toContain("desfeita em 08/12/2026");
+      expect(spec("D54").querySelector("span[style*='line-through']")).toBeTruthy();
+      expect(hist.textContent.match(/Pagamento extra de/g)).toHaveLength(1);
+    });
+    it("desfazer o E20: volta a valer a escolha anterior, ainda uma linha e viva", async () => {
+      const items = [...base(),
+        app("x1", "m1", 5, null), app("x2", "m1", 6, "reduce_payment", { reversed: true, reversed_by_event_id: "r2" }), rev("r2", 7, "2026-12-07T12:00:00Z")];
+      const hist = await open(items);
+      expect(hist.textContent.match(/Pagamento extra de/g)).toHaveLength(1);
+      expect(hist.textContent).toContain("termina antes · a confirmar");
+      expect(document.querySelector('[data-spec="D54"]')).toBeNull();
+    });
+    it("parcela com excesso apagada e restaurada: o extra aparece uma vez só", async () => {
+      const items = [...base(),
+        app("x1", "m1", 5, "reduce_payment", { reversed: true, reversed_by_event_id: "r1" }), rev("r1", 6, "2026-12-06T12:00:00Z"),
+        app("x2", "m1", 7, "reduce_payment")];
+      const hist = await open(items);
+      expect(hist.textContent.match(/Pagamento extra de/g)).toHaveLength(1);
+      expect(document.querySelector('[data-spec="D54"]')).toBeNull();
+    });
+    it("desfazer e refazer (duas movimentações): duas linhas, a primeira riscada", async () => {
+      const items = [...base(),
+        app("x1", "m1", 5, "reduce_payment", { reversed: true, reversed_by_event_id: "r1" }), rev("r1", 6, "2026-12-06T12:00:00Z"),
+        app("x2", "m2", 7, "reduce_payment", { effective_date: "2026-12-07" })];
+      const hist = await open(items);
+      expect(hist.textContent.match(/Pagamento extra de/g)).toHaveLength(2);
+      expect(document.querySelectorAll('[data-spec="D54"]')).toHaveLength(1);
+    });
+  });
+  it("A47: a linha “Quitação desfeita” mostra e ordena pelo dia local de recorded_at do estorno (não o effective_date copiado)", async () => {
     const items = base();
-    const mov = { id: "mov-9", kind: "prepayment", account: { id: "a", name: "Conta principal BRL" } };
-    const orig = { ...clone(items[0]), id: "ext-1", type: "PREPAYMENT_APPLIED", movement: mov, reversed: true, reversed_by_event_id: "rev-3", effective_date: "2026-12-05", sequence: 5, payload: { application: null }, amount: { amount: "1000.00", currency: "BRL" } };
-    items.push(orig);
-    items.push(reversal(orig, { id: "rev-3" }));
-    items.push({ ...clone(orig), id: "ext-2", reversed: false, reversed_by_event_id: null, sequence: 6, payload: { application: "reduce_payment" } });
+    items.push({ ...clone(items[0]), id: "settled-1", type: "SETTLED", reversed: true, reversed_by_event_id: "rev-2", effective_date: "2026-12-05", recorded_at: "2026-12-05T12:00:00Z", sequence: 7, payload: {}, amount: { amount: "50010.00", currency: "BRL" } });
+    items.push({ ...clone(items[0]), id: "rev-2", type: "EVENT_REVERSED", reversed: false, reversed_by_event_id: null, effective_date: "2026-12-05", recorded_at: "2026-12-09T15:00:00Z", sequence: 8, payload: {}, amount: null });
+    await open(items);
+    const undone = [...document.querySelectorAll('[data-spec="D53"] > div')].find((d) => d.textContent.includes("Quitação desfeita"));
+    expect(undone.textContent.startsWith("09/12/2026")).toBe(true);
+    const order = [...document.querySelectorAll('[data-spec="D53"] > div')].map((d) => d.textContent);
+    expect(order.findIndex((t) => t.includes("Quitação desfeita"))).toBeLessThan(order.findIndex((t) => t.includes("Dívida quitada")));
+    expect(document.querySelector('[data-spec="A47"]')).toBeTruthy();
+  });
+  it("Desfazer da linha agrupada manda o movement.id da movimentação (E21), mesmo depois de um E20", async () => {
+    const mv = (id) => ({ id, kind: "prepayment", account: { id: "a", name: "Conta principal BRL" } });
+    const mk = (id, seq, application, over = {}) => ({ ...clone(base()[0]), id, type: "PREPAYMENT_APPLIED", movement: mv("mov-77"), reversed: false, reversed_by_event_id: null, effective_date: "2026-12-05", recorded_at: "2026-12-05T12:00:00Z", sequence: seq, payload: { application }, amount: { amount: "1000.00", currency: "BRL" }, ...over });
+    const r = { ...clone(base()[0]), id: "r1", type: "EVENT_REVERSED", reversed: false, reversed_by_event_id: null, recorded_at: "2026-12-06T12:00:00Z", sequence: 6, payload: {}, amount: null };
+    const hist = await open([...base(), mk("x1", 5, null, { reversed: true, reversed_by_event_id: "r1" }), r, mk("x2", 7, "reduce_payment")]);
+    api.reverseDebtMovement.mockResolvedValue({ ...clone(actionsFx.prepayment_response), undo: null });
+    fireEvent.click(within(hist).getByRole("button", { name: "Desfazer" }));
+    await waitFor(() => expect(api.reverseDebtMovement).toHaveBeenCalled());
+    expect(api.reverseDebtMovement.mock.calls[0].slice(0, 3)).toEqual([ORG, clone(family.detail_calculated).id, "mov-77"]);
+  });
+  it("paginação: estorno carregado sem a quitação original (outra página) NÃO some; nasce do estorno, sem valor", async () => {
+    const items = base();
+    items.push({ ...clone(items[0]), id: "rev-9", type: "EVENT_REVERSED", reversed: false, reversed_by_event_id: null, effective_date: "2026-12-05", recorded_at: "2026-12-08T15:00:00Z", sequence: 8, payload: { to_confirm_seqs: [13, 14] }, amount: null, recorded_by: { name: "Camila" } });
     const hist = (await open(items)).textContent;
-    expect(hist).not.toContain("desfeita");
-    expect(document.querySelector('[data-spec="D54"]')).toBeNull();
-    expect(hist).toContain("termina antes · a confirmar");
-    expect(hist).toContain("parcela menor");
+    expect(hist).toContain("Quitação desfeita");
+    expect(hist).toContain("13ª e 14ª a confirmar · por Camila");
+    expect(hist).not.toContain("pagamento de");
   });
 });
 
