@@ -3,7 +3,7 @@ import { cleanup, render, screen } from "@testing-library/react";
 import React, { useRef } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { MobileChromeContext, resolveMobileTop, useMobileChromeStore, useMobileScroller, useMobileTop } from "../mobileChrome.js";
+import { MobileChromeContext, resolveMobileTop, useMobileChromeStore, useMobileMenu, useMobileScroller, useMobileTop } from "../mobileChrome.js";
 
 afterEach(cleanup);
 
@@ -67,6 +67,19 @@ describe("mobile chrome registration", () => {
     chromeRef.top.action.run();
     expect(chromeRef.top.back.label).toBe("");
     expect(calls).toEqual(["b2", "a2"]);
+  });
+
+  it("useMobileMenu carries disabled/reason and re-registers when they change", () => {
+    let chromeRef;
+    function Screen({ off }) { useMobileMenu([{ key: "x", label: "Quitar", onRun: vi.fn(), disabled: off, reason: off ? "Indisponível" : undefined }]); return null; }
+    function Host5({ off }) {
+      const chrome = useMobileChromeStore(); chromeRef = chrome;
+      return <MobileChromeContext.Provider value={chrome.api}><Screen off={off} /></MobileChromeContext.Provider>;
+    }
+    const { rerender } = render(<Host5 off={false} />);
+    expect(chromeRef.menu[0].disabled).toBeFalsy();
+    rerender(<Host5 off />);
+    expect(chromeRef.menu[0]).toMatchObject({ disabled: true, reason: "Indisponível" });
   });
 
   it("useMobileScroller registers the element the screen scrolls in, and clears on unmount", () => {

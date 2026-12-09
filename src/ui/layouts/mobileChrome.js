@@ -4,7 +4,7 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
  * O que uma tela pode pedir ao topo e à barra de baixo do celular:
  * - `selection`: modo de seleção ("Cancelar · N selecionados · Concluir" no topo e as ações da
  *   seleção no lugar da barra de baixo): `{ count, onCancel, onDone, actions }`;
- * - `menu`: as ações do "⋯" de uma tela de dentro: `[{ key, label, onRun }]`;
+ * - `menu`: as ações do "⋯" de uma tela de dentro: `[{ key, label, onRun, danger?, disabled?, reason? }]` (`disabled` apaga o item e `reason` vira a segunda linha);
  * - `top`: o título do centro, o "voltar" e a ação da direita da tela (`{ title, back: { label, run }, action: { label, to | run } }`), que valem mais que os da rota;
  * - `scroller`: o elemento em que a tela rola (a lista), no lugar do `main` do shell.
  * A tela registra com os hooks abaixo e o registro some quando ela sai.
@@ -51,7 +51,7 @@ export function useMobileMenu(actions) {
   const setMenu = ctx?.setMenu;
   const latest = useRef(actions);
   latest.current = actions;
-  const key = (actions ?? []).map((a) => `${a.key}:${a.label}`).join("|");
+  const key = (actions ?? []).map((a) => `${a.key}:${a.label}:${a.disabled ? 1 : 0}:${a.reason ?? ""}`).join("|");
   useEffect(() => {
     if (!setMenu) return undefined;
     if (!key) { setMenu(null); return undefined; }

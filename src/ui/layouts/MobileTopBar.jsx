@@ -37,9 +37,11 @@ function MenuButton({ actions, width = 220 }) {
       {open ? (
         <AnchoredMenu anchorRef={buttonRef} id={menuId} onClose={close} width={width} style={{ borderRadius: 12, boxShadow: "0 8px 24px rgba(0,0,0,0.14)", padding: 4 }}>
           {actions.map((a) => (
-            <button key={a.key} type="button" role="menuitem" onClick={(e) => { e.stopPropagation(); setOpen(false); a.onRun(); }}
-              style={{ ...G, display: "block", flexShrink: 0, width: "100%", minHeight: 44, padding: "0 12px", border: 0, background: "transparent", textAlign: "left", cursor: "pointer", fontSize: 15, color: a.danger ? T.red : T.ink }}>
+            <button key={a.key} type="button" role="menuitem" disabled={a.disabled ? true : undefined} aria-disabled={a.disabled ? true : undefined}
+              onClick={(e) => { e.stopPropagation(); if (a.disabled) return; setOpen(false); a.onRun(); }}
+              style={{ ...G, display: "block", flexShrink: 0, width: "100%", minHeight: 44, padding: a.disabled && a.reason ? "8px 12px" : "0 12px", border: 0, background: "transparent", textAlign: "left", cursor: a.disabled ? "default" : "pointer", fontSize: 15, color: a.disabled ? T.inkGhost : a.danger ? T.red : T.ink }}>
               {a.label}
+              {a.disabled && a.reason ? <span style={{ display: "block", fontSize: 12, lineHeight: "16px", marginTop: 2, color: T.inkGhost }}>{a.reason}</span> : null}
             </button>
           ))}
         </AnchoredMenu>
