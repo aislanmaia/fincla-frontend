@@ -272,6 +272,21 @@ describe("B6.1 Pagamento extra e B6.2 De onde saiu", () => {
     expect(await screen.findByText("Pagamento extra de R$ 10.000,00 registrado.")).toBeTruthy();
   });
 
+  it("dívida declarada: E19 devolve outcome null e a tela registra sem bloco de resultado nem “R$ 0,00” (application null)", async () => {
+    const res = { ...clone(actions.prepayment_response), outcome: null, account_created: null };
+    api.registerPrepayment.mockResolvedValue(res);
+    const d = clone(family.detail_declared);
+    d.payment_account = { id: ACC, name: "Conta principal BRL" };
+    const h = host({ kind: "prepayment" }, { debt: d });
+    expect(screen.getByText(/Sem a taxa, o Fincla não calcula o efeito do extra/)).toBeTruthy();
+    type("Valor", "500,00");
+    click("Registrar pagamento extra");
+    await waitFor(() => expect(api.registerPrepayment).toHaveBeenCalled());
+    expect(api.registerPrepayment.mock.calls[0][2]).toMatchObject({ amount: "500.00", application: null });
+    expect(await screen.findByText("Pagamento extra de R$ 500,00 registrado.")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("R$ 0,00");
+    expect(h.onClose).toHaveBeenCalled();
+  });
   it("A5 “Sem o extra” vem da mesma resposta E29 das opções, nunca de installments.remaining do E2", async () => {
     const d = debt();
     d.installments = { ...d.installments, remaining: 36 };

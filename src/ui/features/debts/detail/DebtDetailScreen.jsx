@@ -1,13 +1,12 @@
-import React, { useCallback, useMemo, useRef, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useRouter } from "@tanstack/react-router";
 
 import { AnchoredMenu } from "../../../components/AnchoredMenu.jsx";
-import { BottomSheet } from "../../../components/BottomSheet.jsx";
 import { MenuItem, MenuSection } from "../../../components/MenuSection.jsx";
 import { Btn } from "../../../components/primitives.jsx";
 import { SegmentedControl } from "../../../components/SegmentedControl.jsx";
 import { SkelBlock, SkelText } from "../../../components/Skeleton.jsx";
-import { useMobileTop } from "../../../layouts/mobileChrome.js";
+import { useMobileMenu, useMobileTop } from "../../../layouts/mobileChrome.js";
 import { CONTROL_H, RADIUS, SPACE, T, TOUCH_TARGET } from "../../../tokens";
 import { TYPE } from "../../../typography";
 import { useUrlChoice } from "../../../routing/useUrlChoice.js";
@@ -23,6 +22,7 @@ import { detailMode, metaLine, statusTag } from "./debtDetailModel.js";
 
 const TABS = [["summary", "Resumo"], ["schedule", "Parcelas"], ["simulate", "Simular"], ["terms", "Termos e histórico"]];
 const TAB_KEYS = TABS.map(([k]) => k);
+const DEEP_RECORD_BALANCE = "record-balance";
 
 /** B6.0: itens do ⋯ por estado da dívida. `disabled` + motivo D79 em “conta indisponível”. */
 export function menuItems(debt) {
@@ -41,7 +41,7 @@ export function menuItems(debt) {
   ].map((i) => ({ ...i, reason: i.disabled ? av.reason : null }));
 }
 
-function MoreMenu({ debt, isMobile, onAction }) {
+function MoreMenu({ debt, onAction }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
   const items = menuItems(debt);
@@ -50,7 +50,7 @@ function MoreMenu({ debt, isMobile, onAction }) {
     <>
       <Btn ref={ref} variant="ghost" aria-label="Mais ações" aria-haspopup="menu" aria-expanded={open} data-spec="D5" onClick={() => setOpen((v) => !v)}
         style={{ minWidth: TOUCH_TARGET, minHeight: TOUCH_TARGET }}>⋯</Btn>
-      {open && !isMobile ? (
+      {open ? (
         <AnchoredMenu anchorRef={ref} onClose={() => setOpen(false)} width={300} scrim>
           <MenuSection title="Mais ações">
             {items.map((i) => (
@@ -61,19 +61,6 @@ function MoreMenu({ debt, isMobile, onAction }) {
             ))}
           </MenuSection>
         </AnchoredMenu>
-      ) : null}
-      {open && isMobile ? (
-        <BottomSheet native title="Mais ações" ariaLabel="Mais ações" onClose={() => setOpen(false)}>
-          <MenuSection title="" mobile>
-            {items.map((i) => (
-              <div key={i.key} data-spec={detailMode(debt) === "unavailable" && !i.disabled ? "D80" : undefined}>
-                <MenuItem mobile label={i.label} tone={i.tone} disabled={i.disabled} onSelect={() => pick(i.key)} />
-                {i.reason ? <span data-spec="D79" style={{ ...TYPE.rowMeta, color: T.inkLight, padding: `0 ${SPACE[14]}px` }}>{i.reason}</span> : null}
-              </div>
-            ))}
-          </MenuSection>
-          <div style={{ padding: SPACE[16] }}><Btn variant="outGray" full size="xl" onClick={() => setOpen(false)}>Cancelar</Btn></div>
-        </BottomSheet>
       ) : null}
     </>
   );
@@ -125,6 +112,15 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
     if (kind === "goSimulate") { setSimInitial(params); setTab("simulate"); return; }
     setAction({ kind, ...params });
   }, [go, debtId]);
+  // ⋯ do topo do celular (B6.0): as mesmas ações do computador; “Pagamento extra” e “Quitar” desabilitados com o motivo D79.
+  useMobileMenu(isMobile && debt ? menuItems(debt).map((i) => ({ key: i.key, label: i.label, danger: i.tone === "danger", disabled: Boolean(i.disabled), reason: i.reason ?? undefined, onRun: () => open(i.key) })) : []);
+  // Atalho da Lista (L35 “Anotar valor do banco”): `/debts/{id}?action=record-balance` abre B6.6 ao carregar e limpa o parâmetro.
+  const [deepAction, setDeepAction] = useUrlChoice("action", [DEEP_RECORD_BALANCE]);
+  useEffect(() => {
+    if (!deepAction || !debt) return;
+    if (deepAction === DEEP_RECORD_BALANCE && detailMode(debt) !== "archived" && detailMode(debt) !== "settled") setAction({ kind: "payoffQuote" });
+    setDeepAction(null);
+  }, [deepAction, debt, setDeepAction]);
 
   if (debtRes.status === "error") {
     if (debtRes.error?.notFound) return <div data-page="debtDetail-notFound" style={{ padding: SPACE[24], ...TYPE.rowText }}>Dívida não encontrada. <button type="button" onClick={back} style={{ ...TYPE.rowText, color: T.blue, background: "none", border: 0, cursor: "pointer" }}>Dívidas</button></div>;
@@ -170,7 +166,7 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
           </div>
           {isMobile ? null : <span data-spec="D4" style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{author}</span>}
         </div>
-        {<MoreMenu debt={debt} isMobile={isMobile} onAction={open} />}
+        {isMobile ? null : <MoreMenu debt={debt} onAction={open} />}
       </header>
       {mode === "unavailable" ? (
         <div data-spec="D76" style={{ background: T.amberLight, color: T.amberInk, borderRadius: RADIUS.panel, padding: `${SPACE[12]}px ${SPACE[16]}px`, display: "flex", flexDirection: "column", gap: SPACE[2] }}>

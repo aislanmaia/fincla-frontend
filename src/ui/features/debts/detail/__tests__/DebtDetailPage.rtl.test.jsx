@@ -10,6 +10,8 @@ vi.mock("../../../../../api/debts", async (orig) => ({ ...(await orig()), ...api
 
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { DebtDetailScreen } from "../DebtDetailScreen.jsx";
+import { MobileChromeContext } from "../../../../layouts/mobileChrome.js";
+import { useUrlChoice } from "../../../../routing/useUrlChoice.js";
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const TODAY = "2026-12-05";
@@ -283,5 +285,24 @@ describe("B3.5 Termos e histórico e integração com o menu", () => {
     const next = within(await screen.findByRole("region", { name: "Próximas" }));
     expect(next.getByRole("button", { name: "Mostrar da 3ª à 97ª (95 parcelas)" })).toBeTruthy();
     expect(next.getAllByText(/^\d+ª · /).map((n) => n.textContent.split(" ")[0])).toEqual(["1ª", "2ª", "98ª", "99ª", "100ª"]);
+  });
+
+  it("celular: o ⋯ vem do topo (useMobileMenu), com Pagamento extra e Quitar desabilitados e o motivo D79", async () => {
+    api.getDebt.mockResolvedValue(clone(family.detail_unavailable));
+    const setMenu = vi.fn();
+    render(<MobileChromeContext.Provider value={{ setMenu, setTop: vi.fn(), setSelection: vi.fn(), setScroller: vi.fn() }}><DebtDetailScreen organizationId={ORG} debtId="d1" today={TODAY} isMobile /></MobileChromeContext.Provider>);
+    await waitFor(() => expect(setMenu.mock.calls.some(([m]) => Array.isArray(m) && m.length === 7)).toBe(true));
+    const items = setMenu.mock.calls.map(([m]) => m).filter((m) => Array.isArray(m) && m.length === 7).at(-1);
+    expect(items.map((i) => i.label)).toEqual(["Pagamento extra", "Quitar", "Informar saldo do banco", "Informar valor para quitar", "Editar dados", "Arquivar", "Excluir"]);
+    expect(items.filter((i) => i.disabled).map((i) => i.label)).toEqual(["Pagamento extra", "Quitar"]);
+    expect(items[0].reason).toBe("Indisponível enquanto a conta desta dívida não for refeita.");
+    expect(items.at(-1).danger).toBe(true);
+    expect(screen.queryByRole("button", { name: "Mais ações" })).toBeNull();
+  });
+  it("atalho da Lista: ?action=record-balance abre “Informar valor para quitar” ao carregar e limpa o parâmetro (L35)", async () => {
+    const Seed = () => { const [, set] = useUrlChoice("action", ["record-balance"]); React.useEffect(() => { set("record-balance"); }, []); return null; };
+    render(<><Seed /><DebtDetailScreen organizationId={ORG} debtId="d1" today={TODAY} /></>);
+    expect(await screen.findByRole("dialog", { name: "Informar valor para quitar" })).toBeTruthy();
+    expect(spec("A55")).toBeTruthy();
   });
 });
