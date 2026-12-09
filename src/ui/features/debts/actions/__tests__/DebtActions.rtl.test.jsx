@@ -15,6 +15,7 @@ vi.mock("../../../../../api/debts", async (orig) => ({ ...(await orig()), ...api
 vi.mock("../../../../../api/tags", () => ({ getCategoryCatalog: vi.fn(async () => ({ categories: [{ id: "cat-moradia", label: "Moradia" }, { id: "cat-transporte", label: "Transporte" }] })) }));
 vi.mock("../../../../../api/accounts", () => ({ listAccounts: vi.fn(async () => [{ id: "00000000-0000-4000-8000-000000000003", name: "Conta principal BRL", type: "checking", currency: "BRL", is_active: true, initial_date: "2020-01-01" }]) }));
 
+import { clearDebtNotice } from "../../shared/debtNotice.jsx";
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { DebtActionsHost } from "../DebtActionsHost.jsx";
 import { moneyInputText } from "../actionsCommon.jsx";
@@ -45,7 +46,7 @@ beforeEach(() => {
   api.getPayoffEstimate.mockResolvedValue({ calculation: {}, on: TODAY, amount: { amount: "50139.01", currency: "BRL" }, amount_if_open_paid: null, open_installments: [], lender_quote: null });
   api.previewSettlement.mockResolvedValue(clone(actions.settle_preview));
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { clearDebtNotice(); cleanup(); vi.clearAllMocks(); });
 
 const spec = (id) => document.querySelector(`[data-spec="${id}"]`);
 const specs = (ids) => ids.filter((id) => !spec(id));
@@ -164,7 +165,7 @@ describe("B6.7 Marcar paga", () => {
     expect(h.onClose).toHaveBeenCalled();
     api.replayUndo.mockResolvedValue({});
     fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
-    await waitFor(() => expect(api.replayUndo).toHaveBeenCalledWith(ORG, res.undo));
+    await waitFor(() => expect(api.replayUndo).toHaveBeenCalledWith(ORG, res.undo, { idempotencyKey: expect.stringMatching(/^[A-Za-z0-9._:-]{8,}$/) }));
   });
 
   it("outro valor menor vira parcial com o que falta (R-A9)", async () => {
@@ -427,7 +428,7 @@ describe("B6.3 Quitar e B6.4 Desfazer quitação", () => {
     expect(await screen.findByText("Quitação desfeita.")).toBeTruthy();
     api.replayUndo.mockResolvedValue({});
     fireEvent.click(screen.getByRole("button", { name: "Desfazer" }));
-    await waitFor(() => expect(api.replayUndo).toHaveBeenCalledWith(ORG, actions.settle_undo_response.undo));
+    await waitFor(() => expect(api.replayUndo).toHaveBeenCalledWith(ORG, actions.settle_undo_response.undo, { idempotencyKey: expect.any(String) }));
   });
 });
 

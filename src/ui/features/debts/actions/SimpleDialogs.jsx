@@ -56,7 +56,7 @@ export function UndoSettlementDialog({ debt, organizationId, isMobile, notices, 
 export function ArchiveDialog({ debt, organizationId, isMobile, notices, onReload, onClose, onNavigate }) {
   const writer = useDebtWriter({ organizationId, debt, notices, onReload });
   const run = async () => {
-    const r = await writer.run({ task: () => archiveDebt(organizationId, debt.id), notice: `${debt.name} arquivada.` });
+    const r = await writer.run({ task: () => archiveDebt(organizationId, debt.id), notice: `${debt.name} arquivada.`, arrive: "/debts" });
     if (r.ok) { onClose(); onNavigate?.("/debts"); }
   };
   return (
@@ -70,7 +70,7 @@ export function ArchiveDialog({ debt, organizationId, isMobile, notices, onReloa
 export function DeleteDialog({ debt, organizationId, isMobile, notices, onReload, onClose, onNavigate, onOpenAction }) {
   const writer = useDebtWriter({ organizationId, debt, notices, onReload });
   const run = async () => {
-    const r = await writer.run({ task: () => deleteDebt(organizationId, debt.id), notice: `${debt.name} excluída.` });
+    const r = await writer.run({ task: () => deleteDebt(organizationId, debt.id), notice: `${debt.name} excluída.`, arrive: "/debts" });
     if (r.ok) { onClose(); onNavigate?.("/debts"); }
   };
   const error = writer.error?.text === errorMessage({ detail: { error: "DEBT_HAS_LINKED_PAYMENTS" } }).text ? { ...writer.error, action: { kind: "archive", label: "Arquivar" } } : writer.error;

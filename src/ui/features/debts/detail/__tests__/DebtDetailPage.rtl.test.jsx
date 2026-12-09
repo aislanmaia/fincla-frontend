@@ -8,6 +8,7 @@ import family from "../../../../../api/__fixtures__/debt_family.example.json";
 const api = vi.hoisted(() => ({ getDebt: vi.fn(), getDebtSchedule: vi.fn(), listDebtEvents: vi.fn() }));
 vi.mock("../../../../../api/debts", async (orig) => ({ ...(await orig()), ...api }));
 
+import { clearDebtNotice } from "../../shared/debtNotice.jsx";
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { DebtDetailScreen } from "../DebtDetailScreen.jsx";
 import { MobileChromeContext } from "../../../../layouts/mobileChrome.js";
@@ -25,7 +26,7 @@ beforeEach(() => {
   api.getDebtSchedule.mockResolvedValue(clone(family.schedule));
   api.listDebtEvents.mockResolvedValue(clone(family.events));
 });
-afterEach(() => { cleanup(); vi.clearAllMocks(); });
+afterEach(() => { clearDebtNotice(); cleanup(); vi.clearAllMocks(); });
 
 describe("B3 detalhe calculado (desktop)", () => {
   it("mostra cabeçalho, total a pagar e a linha das parcelas com a última diferente (R-D2, P11)", async () => {

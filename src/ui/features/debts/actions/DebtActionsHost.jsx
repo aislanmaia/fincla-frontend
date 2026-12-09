@@ -1,8 +1,7 @@
 import React, { useEffect, useRef } from "react";
 
-import { UndoToast } from "../../transactions/UndoToast.jsx";
 import { completeDebtTerms, confirmPrepaymentApplication, dismissInstallmentConfirmation, reverseDebtMovement, unarchiveDebt } from "../../../../api/debts";
-import { useUndoNotice } from "../../cards/model/hooks/useUndoNotice.js";
+import { useDebtNotices } from "./useDebtNotices.js";
 import { fmtPercent, ordinal } from "../model/debtFormat.js";
 import { MarkPaidDialog } from "./MarkPaidDialog.jsx";
 import { PrepaymentDialog } from "./PrepaymentDialog.jsx";
@@ -40,7 +39,7 @@ function useImmediate({ action, debt, organizationId, notices, onReload, onClose
  * `{ kind, … }` ou `null`. Depois de gravar, recarrega detalhe, cronograma e histórico (`onReload`) e esquece a memória da org.
  */
 export function DebtActionsHost({ action, debt, schedule, organizationId, isMobile, today, onClose, onReload, onNavigate, onOpenAction }) {
-  const notices = useUndoNotice();
+  const notices = useDebtNotices({ organizationId, isMobile, onReload });
   useImmediate({ action, debt, organizationId, notices, onReload, onClose });
   const common = { debt, organizationId, isMobile, today, notices, onReload, onClose, onNavigate, onOpenAction, schedule };
   const kind = action?.kind;
@@ -55,9 +54,6 @@ export function DebtActionsHost({ action, debt, schedule, organizationId, isMobi
       {kind === "observedBalance" ? <ObservedBalanceDialog {...common} /> : null}
       {kind === "payoffQuote" ? <PayoffQuoteDialog {...common} /> : null}
       {kind === "edit" ? <EditDebtDialog {...common} /> : null}
-      <div data-spec={notices.notice?.spec}>
-        <UndoToast toast={notices.notice ? { id: notices.notice.id, label: notices.notice.text } : null} onUndo={notices.notice?.undo ? () => notices.undo() : undefined} ttlMs={null} variant="cards" isMobile={isMobile} />
-      </div>
     </>
   );
 }

@@ -135,7 +135,7 @@ export const debtSubtitle = (debt) => [debt.name, debt.counterparty_name].filter
  */
 export function useDebtWriter({ organizationId, debt, notices, onReload }) {
   const action = useAction();
-  const run = useCallback(async ({ task, notice, spec, noticeFor, ctx = {} }) => {
+  const run = useCallback(async ({ task, notice, spec, noticeFor, arrive = null, ctx = {} }) => {
     notices.leave("mutation-started");
     const result = await action.run(task, (e) => errorMessage(e, { currency: debt?.currency, calculationStatus: debt?.calculation?.status, ...ctx }));
     if (!result.ok) return result;
@@ -146,7 +146,8 @@ export function useDebtWriter({ organizationId, debt, notices, onReload }) {
       id: `debt:${debt?.id}:${Date.now()}`,
       text: text ?? noticeFor,
       spec: typeof spec === "function" ? spec(result.value) : spec,
-      undo: undo ? { run: async () => { await replayUndo(organizationId, undo); afterWrite(organizationId, [onReload]); } } : null,
+      undo: undo ?? null,
+      arrive,
     });
     return result;
   }, [action.run, organizationId, debt?.id, debt?.currency, debt?.calculation?.status, notices, onReload]);

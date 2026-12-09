@@ -50,6 +50,7 @@ export function SettleDialog({ debt, organizationId, isMobile, today, notices, o
     const res = await writer.run({
       task: () => settleDebt(organizationId, debt.id, body, { idempotencyKey: key }),
       spec: "A40",
+      arrive: "/debts",
       notice: (r) => { const d = r?.split?.principal_discount; return `${debt.name} quitado.${centsOf(d) > 0 ? ` ${DISCOUNT(d, cur)}` : ""}`; },
     });
     if (res.ok) { onClose(); onNavigate?.("/debts"); return; }
