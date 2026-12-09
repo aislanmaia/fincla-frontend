@@ -1,0 +1,179 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import React from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import family from "./fixtures/debt_family.example.json";
+
+const api = vi.hoisted(() => ({ getDebt: vi.fn(), getDebtSchedule: vi.fn(), listDebtEvents: vi.fn() }));
+vi.mock("../../../../../api/debts", async (orig) => ({ ...(await orig()), ...api }));
+
+import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
+import { DebtDetailScreen } from "../DebtDetailScreen.jsx";
+
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const TODAY = "2026-12-05";
+const ORG = "org-1";
+const renderScreen = (props = {}) => render(<DebtDetailScreen organizationId={ORG} debtId="d1" today={TODAY} {...props} />);
+const spec = (id) => document.querySelector(`[data-spec="${id}"]`);
+
+beforeEach(() => {
+  clearRequestMemory();
+  api.getDebt.mockResolvedValue(clone(family.detail_calculated));
+  api.getDebtSchedule.mockResolvedValue(clone(family.schedule));
+  api.listDebtEvents.mockResolvedValue(clone(family.events));
+});
+afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+describe("B3 detalhe calculado (desktop)", () => {
+  it("mostra cabeçalho, total a pagar e a linha das parcelas com a última diferente (R-D2, P11)", async () => {
+    renderScreen();
+    expect(await screen.findByRole("heading", { name: "Financiamento do carro" })).toBeTruthy();
+    expect(spec("D3").textContent).toContain("Veículo");
+    expect(spec("D3").textContent).toContain("Ativa");
+    expect(spec("D4").textContent).toMatch(/^Cadastrada por .* · consultor · \d{2}\/\d{2}\/\d{4}$/);
+    const total = spec("D6");
+    expect(total.textContent).toContain("R$ 67.444,68");
+    await waitFor(() => expect(total.textContent).toContain("36 parcelas de R$ 1.873,47 · a última de R$ 1.873,23"));
+    expect(total.textContent).toContain("com os juros, pelas parcelas do contrato");
+  });
+
+  it("“Se quitar hoje”: anotação do dia vira valor exato sem ≈; sem anotação, estimativa (R-D3, R-A12)", async () => {
+    renderScreen();
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    expect(spec("D7").textContent).toContain("R$ 50.010,00");
+    expect(spec("D7").textContent).toContain("desconto de R$ 17.434,68 nos juros · valor do banco de 05/12");
+    expect(spec("D7").textContent).toContain("o Fincla estimava ≈ R$ 50.139");
+    cleanup();
+    const d = clone(family.detail_calculated);
+    d.position.payoff_today.lender_quote = null;
+    api.getDebt.mockResolvedValue(d);
+    renderScreen();
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    expect(spec("D7").textContent).toContain("≈ R$ 50.139");
+    expect(spec("D7").textContent).toContain("desconto de ≈ R$ 17.306 nos juros");
+    expect(spec("D7").textContent).toContain("pelo contrato, em 05/12 · o valor oficial vem do banco");
+  });
+
+  it("Detalhes abre no computador com as 3 linhas e a linha do saldo do banco", async () => {
+    renderScreen();
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    const det = spec("D8").textContent;
+    expect(det).toContain("Detalhes ▴");
+    expect(det).toContain("R$ 18.041,51");
+    expect(det).toContain("12 pagas · 36 restantes");
+    expect(det).toContain("do banco, 05/12");
+    expect(det).toContain("diferença R$ 0,00");
+  });
+
+  it("progresso em barra acima de 24 parcelas, com a linha de datas (R-D5)", async () => {
+    renderScreen();
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    expect(spec("D9").textContent).toContain("12/48 · faltam 36 · a 13ª vence em 10/12 · a última em 10/11/2029");
+    expect(spec("D9").querySelector('[data-mode="bar"]')).toBeTruthy();
+  });
+
+  it("Parcelas: linha antes do Fincla, próxima, recolhidas e total consistentes (R-D6, R-D10)", async () => {
+    renderScreen();
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    fireEvent.click(screen.getByRole("tab", { name: "Parcelas" }));
+    await waitFor(() => expect(spec("D22")).toBeTruthy());
+    expect(spec("D22").textContent).toContain("1ª a 8ª");
+    expect(spec("D22").textContent).toContain("dez/25 a jul/26");
+    expect(spec("D22").textContent).toContain("paga antes do Fincla");
+    expect(spec("D24").textContent).toContain("prevista em 5 dias");
+    expect(spec("D25").textContent).toContain("Mostrar da 17ª à 46ª (30 parcelas)");
+    const total = spec("D26").textContent;
+    expect(total).toContain("13ª a 48ª");
+    expect(total).toContain("R$ 18.041,51");
+    expect(total).toContain("R$ 49.403,17");
+    expect(total).toContain("R$ 67.444,68");
+  });
+
+  it("menu ⋯ de dívida ativa na ordem da SPEC (B6.0)", async () => {
+    renderScreen();
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    fireEvent.click(screen.getByRole("button", { name: "Mais ações" }));
+    const labels = within(screen.getByRole("menu")).getAllByRole("menuitem").map((b) => b.textContent);
+    expect(labels).toEqual(["Pagamento extra", "Quitar", "Informar saldo do banco", "Informar valor para quitar", "Editar dados", "Arquivar", "Excluir"]);
+  });
+});
+
+describe("B3.6 declarado, B3.7 quitada, B3.8 indisponível", () => {
+  it("declarado: números informados, “—” onde falta a taxa, cartão “Falta pouco”", async () => {
+    api.getDebt.mockResolvedValue(clone(family.detail_declared));
+    renderScreen();
+    await screen.findByRole("heading", { name: "Empréstimo pessoal" });
+    expect(spec("D60").textContent).toContain("R$ 7.961,20");
+    expect(spec("D60").textContent).toContain("13 parcelas de R$ 612,40");
+    expect(spec("D60").textContent).toContain("soma das parcelas que faltam, como você informou");
+    expect(spec("D7").textContent).toContain("—");
+    expect(spec("D7").textContent).toContain("Sem a taxa, o Fincla não estima o desconto.");
+    expect(spec("D8").textContent).toContain("Falta do valor emprestado—");
+    expect(spec("D63").textContent).toContain("11/24 · faltam 13 · a 12ª vence em 05/01/2027 · a última em");
+    expect(await screen.findByText("3 de 6 informados")).toBeTruthy();
+    expect(spec("D64").textContent).toContain("Taxa de juros —falta");
+  });
+
+  it("conta indisponível: faixa D76, “36 × R$ 1.873,47”, juros e se quitar hoje “—”, extra e quitar desabilitados com D79", async () => {
+    api.getDebt.mockResolvedValue(clone(family.detail_unavailable));
+    renderScreen();
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    expect(spec("D76").textContent).toContain("O Fincla não conseguiu refazer a conta desta dívida agora.");
+    expect(spec("D6").textContent).toContain("36 × R$ 1.873,47");
+    expect(spec("D7").textContent).not.toMatch(/R\$ \d/);
+    expect(spec("D8").textContent).toContain("Juros que ainda vão correr—");
+    fireEvent.click(screen.getByRole("button", { name: "Mais ações" }));
+    const menu = screen.getByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: "Pagamento extra" }).disabled).toBe(true);
+    expect(within(menu).getByRole("menuitem", { name: "Quitar" }).disabled).toBe(true);
+    expect(within(menu).getByRole("menuitem", { name: "Editar dados" }).disabled).toBe(false);
+    expect(within(menu).getAllByText("Indisponível enquanto a conta desta dívida não for refeita.")).toHaveLength(2);
+  });
+
+  it("quitada: blocos do BE sem subtrair, menu reduzido (B6.0)", async () => {
+    const d = clone(family.detail_calculated);
+    d.status = "settled";
+    d.settled_on = "2026-12-05";
+    d.settlement = { settled_on: "2026-12-05", paid: { amount: "50010.00", currency: "BRL" }, principal: { amount: "49403.17", currency: "BRL" }, cost: { amount: "606.83", currency: "BRL" }, interest_forgone: { amount: "17434.68", currency: "BRL" }, estimate_at_the_time: { amount: "50139.01", currency: "BRL" }, account: { id: "a", name: "Conta principal" }, movement_id: "m", event_id: "e", reopens_if_undone: { installments: [], total: null } };
+    api.getDebt.mockResolvedValue(d);
+    renderScreen();
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    expect(spec("D71").textContent).toContain("Quitada em 05/12/2026");
+    expect(spec("D71").textContent).toContain("R$ 50.010,00");
+    expect(spec("D71").textContent).toContain("o Fincla estimava ≈ R$ 50.139; o banco pediu R$ 50.010,00");
+    expect(spec("D72").textContent).toContain("R$ 17.434,68");
+    expect(spec("D73").textContent).toContain("Juros do períodoR$ 606,83");
+    expect(spec("D74").textContent).toBe("Nada a pagar. As parcelas deixaram de ser lançadas em 05/12/2026.");
+    fireEvent.click(screen.getByRole("button", { name: "Mais ações" }));
+    expect(within(screen.getByRole("menu")).getAllByRole("menuitem").map((b) => b.textContent)).toEqual(["Desfazer quitação", "Editar dados", "Arquivar", "Excluir"]);
+  });
+});
+
+describe("estados e organização (R-G2, R-G15)", () => {
+  it("erro do detalhe nunca vira vazio: mensagem + Tentar de novo", async () => {
+    api.getDebt.mockRejectedValue({ response: { status: 500 } });
+    renderScreen();
+    expect(await screen.findByText("Não foi possível carregar esta dívida.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Tentar de novo" })).toBeTruthy();
+  });
+
+  it("404 vira “não encontrada” com link para Dívidas", async () => {
+    api.getDebt.mockRejectedValue({ response: { status: 404 } });
+    renderScreen();
+    expect(await screen.findByText(/Dívida não encontrada/)).toBeTruthy();
+  });
+
+  it("a organização entra no pedido e a resposta atrasada da org anterior é descartada", async () => {
+    let late;
+    api.getDebt.mockImplementationOnce(() => new Promise((r) => { late = r; }));
+    const { rerender } = renderScreen();
+    api.getDebt.mockResolvedValueOnce({ ...clone(family.detail_calculated), name: "Da org 2" });
+    rerender(<DebtDetailScreen organizationId="org-2" debtId="d1" today={TODAY} />);
+    expect(await screen.findByRole("heading", { name: "Da org 2" })).toBeTruthy();
+    late(clone(family.detail_calculated));
+    await new Promise((r) => setTimeout(r, 20));
+    expect(screen.queryByRole("heading", { name: "Financiamento do carro" })).toBeNull();
+    expect(api.getDebt).toHaveBeenCalledWith("org-2", "d1");
+  });
+});

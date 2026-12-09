@@ -1,0 +1,190 @@
+import React, { useCallback, useMemo, useRef, useState } from "react";
+import { useRouter } from "@tanstack/react-router";
+
+import { AnchoredMenu } from "../../../components/AnchoredMenu.jsx";
+import { BottomSheet } from "../../../components/BottomSheet.jsx";
+import { MenuItem, MenuSection } from "../../../components/MenuSection.jsx";
+import { Btn } from "../../../components/primitives.jsx";
+import { SegmentedControl } from "../../../components/SegmentedControl.jsx";
+import { SkelBlock, SkelText } from "../../../components/Skeleton.jsx";
+import { useMobileTop } from "../../../layouts/mobileChrome.js";
+import { CONTROL_H, RADIUS, SPACE, T, TOUCH_TARGET } from "../../../tokens";
+import { TYPE } from "../../../typography";
+import { useUrlChoice } from "../../../routing/useUrlChoice.js";
+import { actionAvailability, authorshipLine, localToday } from "../model/debtFormat.js";
+import { useDebt } from "../model/hooks/useDebt.js";
+import { useDebtEvents } from "../model/hooks/useDebtEvents.js";
+import { useDebtSchedule } from "../model/hooks/useDebtSchedule.js";
+import { DebtActionsHost } from "../actions/DebtActionsHost.jsx";
+import { DebtAmountBlock } from "./DebtAmountBlock.jsx";
+import { BlockError, ParcelasTab, SummaryTab, TermsTab } from "./DebtTabs.jsx";
+import { DebtSimulateTab } from "./DebtSimulateTab.jsx";
+import { detailMode, metaLine, statusTag } from "./debtDetailModel.js";
+
+const TABS = [["summary", "Resumo"], ["schedule", "Parcelas"], ["simulate", "Simular"], ["terms", "Termos e histórico"]];
+const TAB_KEYS = TABS.map(([k]) => k);
+
+/** B6.0: itens do ⋯ por estado da dívida. `disabled` + motivo D79 em “conta indisponível”. */
+export function menuItems(debt) {
+  const av = actionAvailability(debt);
+  const mode = detailMode(debt);
+  if (mode === "archived") return [{ key: "unarchive", label: "Desarquivar" }, { key: "delete", label: "Excluir", tone: "danger" }];
+  if (mode === "settled") return [{ key: "undoSettlement", label: "Desfazer quitação" }, { key: "edit", label: "Editar dados" }, { key: "archive", label: "Arquivar" }, { key: "delete", label: "Excluir", tone: "danger" }];
+  return [
+    { key: "prepayment", label: "Pagamento extra", disabled: !av.prepayment },
+    { key: "settle", label: "Quitar", disabled: !av.settle },
+    { key: "observedBalance", label: "Informar saldo do banco" },
+    { key: "payoffQuote", label: "Informar valor para quitar" },
+    { key: "edit", label: "Editar dados" },
+    { key: "archive", label: "Arquivar" },
+    { key: "delete", label: "Excluir", tone: "danger" },
+  ].map((i) => ({ ...i, reason: i.disabled ? av.reason : null }));
+}
+
+function MoreMenu({ debt, isMobile, onAction }) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+  const items = menuItems(debt);
+  const pick = (key) => { setOpen(false); onAction(key); };
+  return (
+    <>
+      <Btn ref={ref} variant="ghost" aria-label="Mais ações" aria-haspopup="menu" aria-expanded={open} data-spec="D5" onClick={() => setOpen((v) => !v)}
+        style={{ minWidth: TOUCH_TARGET, minHeight: TOUCH_TARGET }}>⋯</Btn>
+      {open && !isMobile ? (
+        <AnchoredMenu anchorRef={ref} onClose={() => setOpen(false)} width={300} scrim>
+          <MenuSection title="Mais ações">
+            {items.map((i) => (
+              <React.Fragment key={i.key}>
+                <MenuItem label={i.label} tone={i.tone} disabled={i.disabled} onSelect={() => pick(i.key)} />
+                {i.reason ? <span style={{ ...TYPE.rowMeta, color: T.inkLight, padding: `0 ${SPACE[14]}px` }}>{i.reason}</span> : null}
+              </React.Fragment>
+            ))}
+          </MenuSection>
+        </AnchoredMenu>
+      ) : null}
+      {open && isMobile ? (
+        <BottomSheet native title="Mais ações" ariaLabel="Mais ações" onClose={() => setOpen(false)}>
+          <MenuSection title="" mobile>
+            {items.map((i) => (
+              <React.Fragment key={i.key}>
+                <MenuItem mobile label={i.label} tone={i.tone} disabled={i.disabled} onSelect={() => pick(i.key)} />
+                {i.reason ? <span style={{ ...TYPE.rowMeta, color: T.inkLight, padding: `0 ${SPACE[14]}px` }}>{i.reason}</span> : null}
+              </React.Fragment>
+            ))}
+          </MenuSection>
+          <div style={{ padding: SPACE[16] }}><Btn variant="outGray" full size="xl" onClick={() => setOpen(false)}>Cancelar</Btn></div>
+        </BottomSheet>
+      ) : null}
+    </>
+  );
+}
+
+function Tabs({ tab, onChange, isMobile }) {
+  if (isMobile) {
+    return (
+      <div data-spec="D-M6">
+        <SegmentedControl size="mobile" role="tablist" ariaLabel="Seções da dívida" value={tab} onChange={onChange}
+          options={TABS.map(([value, label]) => ({ value, label: value === "terms" ? "Termos" : label }))} />
+      </div>
+    );
+  }
+  return (
+    <div data-spec="D10" role="tablist" aria-label="Seções da dívida" style={{ display: "flex", gap: SPACE[24], borderBottom: `1px solid ${T.border}`, height: CONTROL_H.md }}>
+      {TABS.map(([value, label]) => {
+        const active = value === tab;
+        return (
+          <button key={value} type="button" role="tab" aria-selected={active} onClick={() => onChange(value)}
+            style={{ ...TYPE.tab, fontWeight: active ? TYPE.cardTitle.fontWeight : TYPE.tab.fontWeight, color: active ? T.ink : T.inkLight, background: "none", border: 0, borderBottom: `2px solid ${active ? T.ink : "transparent"}`, cursor: "pointer", padding: 0 }}>{label}</button>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Detalhe da dívida (B3 + ⋯ de B6.0). `organizationId` na chave de todo pedido (R-G15). Erro de bloco nunca vira vazio (R-G2).
+ */
+export function DebtDetailScreen({ organizationId, debtId, isMobile = false, today: todayProp = null, onNavigate = null }) {
+  const router = useRouter({ warn: false });
+  const go = onNavigate ?? ((to, search) => router?.navigate?.(search ? { to, search } : { to }));
+  const today = todayProp ?? localToday();
+  const debtRes = useDebt({ organizationId, debtId });
+  const [tabUrl, setTab] = useUrlChoice("tab", ["schedule", "simulate", "terms"]);
+  const tab = tabUrl ?? "summary";
+  const scheduleRes = useDebtSchedule({ organizationId, debtId, enabled: Boolean(debtRes.data) });
+  const events = useDebtEvents({ organizationId, debtId, enabled: tab === "terms" });
+  const [action, setAction] = useState(null);
+  const debt = debtRes.data;
+
+  const reloadAll = useCallback(() => { debtRes.reload?.(); scheduleRes.reload?.(); events.reload?.(); }, [debtRes.reload, scheduleRes.reload, events.reload]);
+  const back = useCallback(() => go("/debts"), [go]);
+  useMobileTop({ title: debt?.name ?? "", back: { label: "Dívidas", run: back } });
+  const open = useCallback((kind, params = {}) => {
+    if (kind === "completeTerms") { go("/debts/new/complete", { debt: debtId }); return; }
+    setAction({ kind, ...params });
+  }, [go, debtId]);
+
+  if (debtRes.status === "error") {
+    if (debtRes.error?.notFound) return <div data-page="debtDetail-notFound" style={{ padding: SPACE[24], ...TYPE.rowText }}>Dívida não encontrada. <button type="button" onClick={back} style={{ ...TYPE.rowText, color: T.blue, background: "none", border: 0, cursor: "pointer" }}>Dívidas</button></div>;
+    if (debtRes.error?.forbidden) return <div data-page="debtDetail-forbidden" style={{ padding: SPACE[24], ...TYPE.rowText }}>Você não tem acesso a esta dívida.</div>;
+    return <div style={{ padding: SPACE[24] }}><BlockError text="Não foi possível carregar esta dívida." onRetry={debtRes.retry} /></div>;
+  }
+  if (!debt) {
+    return (
+      <div data-testid="debt-detail-loading" style={{ padding: isMobile ? SPACE[16] : SPACE[24], display: "flex", flexDirection: "column", gap: SPACE[16] }}>
+        <SkelText sample="Dívidas › Financiamento do carro" />
+        <SkelBlock height={CONTROL_H.cta} />
+        <SkelBlock height={SPACE[28] * 6} />
+      </div>
+    );
+  }
+  const mode = detailMode(debt);
+  const schedule = scheduleRes.data ?? null;
+  const tag = statusTag(debt);
+  const tagTone = debt.status === "active" ? { color: T.greenDeep, background: T.greenLight } : { color: T.inkMid, background: T.grayLight };
+  const author = authorshipLine(debt);
+  const body = {
+    summary: <SummaryTab debt={debt} schedule={scheduleRes.status === "error" ? null : schedule} today={today} isMobile={isMobile} onAction={open} onOpenParcelas={() => setTab("schedule")} pending={false} onAcceptRate={() => open("acceptRate")} />,
+    schedule: <ParcelasTab debt={debt} schedule={schedule} today={today} isMobile={isMobile} mode={mode} error={scheduleRes.status === "error"} onRetry={scheduleRes.retry} onAction={open} onOpenTransaction={(id) => go("/transactions", { id })} />,
+    simulate: <DebtSimulateTab debt={debt} schedule={schedule} organizationId={organizationId} today={today} isMobile={isMobile} onAction={open} />,
+    terms: <TermsTab debt={debt} schedule={schedule} events={events} today={today} isMobile={isMobile} onAction={open} onRetryEvents={events.retry} onOpenTransaction={(id) => go("/transactions", { id })} />,
+  }[tab];
+
+  return (
+    <div data-page="debtDetail" data-debt-id={debtId} style={{ display: "flex", flexDirection: "column", gap: SPACE[16], padding: isMobile ? SPACE[16] : SPACE[24] }}>
+      {isMobile ? null : (
+        <nav data-spec="D1" aria-label="Trilha" style={{ ...TYPE.rowText, color: T.inkLight }}>
+          <button type="button" onClick={back} style={{ ...TYPE.rowText, color: T.blue, background: "none", border: 0, padding: 0, cursor: "pointer" }}>Dívidas</button>
+          {" › "}<span style={{ ...TYPE.drawerSubtitle, color: T.ink }}>{debt.name}</span>
+        </nav>
+      )}
+      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: SPACE[12] }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: SPACE[4], minWidth: 0 }}>
+          {isMobile ? null : <h1 data-spec="D2" style={{ ...TYPE.emptyTitle, margin: 0, color: T.ink }}>{debt.name}</h1>}
+          <div data-spec={isMobile ? "D-M1" : "D3"} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE[8], ...TYPE.rowText, color: T.inkLight }}>
+            <span>{metaLine(debt, { isMobile })}</span>
+            {tag ? <span style={{ ...TYPE.stateTag, ...tagTone, padding: `0 ${SPACE[8]}px`, borderRadius: RADIUS.pill }}>{tag}</span> : null}
+            {mode === "declared" && !debt.rate ? <span style={{ ...TYPE.stateTag, color: T.inkMid, background: T.grayLight, padding: `0 ${SPACE[8]}px`, borderRadius: RADIUS.pill }}>sem taxa</span> : null}
+          </div>
+          {isMobile ? null : <span data-spec="D4" style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{author}</span>}
+        </div>
+        {<MoreMenu debt={debt} isMobile={isMobile} onAction={open} />}
+      </header>
+      {mode === "unavailable" ? (
+        <div data-spec="D76" style={{ background: T.amberLight, color: T.amberInk, borderRadius: RADIUS.panel, padding: `${SPACE[12]}px ${SPACE[16]}px`, display: "flex", flexDirection: "column", gap: SPACE[2] }}>
+          <span style={TYPE.rowName}>O Fincla não conseguiu refazer a conta desta dívida agora.</span>
+          <span style={TYPE.support}>Os valores abaixo vêm das parcelas. Juros e “se quitar hoje” voltam quando a conta for refeita.</span>
+        </div>
+      ) : null}
+      <DebtAmountBlock debt={debt} schedule={schedule} today={today} isMobile={isMobile} onAction={open} />
+      <Tabs tab={tab} onChange={(v) => setTab(v === "summary" ? null : v)} isMobile={isMobile} />
+      <div role="tabpanel" aria-label={TABS.find(([k]) => k === tab)?.[1]}>{body}</div>
+      <DebtActionsHost
+        action={action} debt={debt} schedule={schedule} organizationId={organizationId} isMobile={isMobile} today={today}
+        onClose={() => setAction(null)} onReload={reloadAll} onNavigate={go}
+        onOpenAction={open} />
+    </div>
+  );
+}
+
+export { TAB_KEYS };
