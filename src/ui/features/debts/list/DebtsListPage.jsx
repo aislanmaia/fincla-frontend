@@ -160,9 +160,11 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
   const header = (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12] }}>
       {title}
-      {isMobile
-        ? (data && !empty ? <MobileMoreMenuButton sort={sort} onSort={changeSort} onQuick={openQuick} onComplete={openComplete} shortcuts={shortcuts} /> : null)
-        : <CreateMenuButton onQuick={openQuick} onComplete={openComplete} />}
+      {empty
+        ? null
+        : isMobile
+          ? (data ? <MobileMoreMenuButton sort={sort} onSort={changeSort} onQuick={openQuick} onComplete={openComplete} shortcuts={shortcuts} /> : null)
+          : <CreateMenuButton onQuick={openQuick} onComplete={openComplete} />}
     </div>
   );
 
@@ -174,9 +176,13 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
   } else if (empty) {
     body = (
       <>
-        <DebtsEmptyState candidates={candidates} isMobile={isMobile} onQuick={openQuick} onComplete={openComplete}
-          onSeeCandidates={openQuick} onDismissCandidates={dismissCandidates} />
-        {isMobile ? <MobileCards cards={data.card_commitments} onOpenCards={openCards} onRetry={list.reload} /> : <CardsBlock cards={data.card_commitments} onOpenCards={openCards} onRetry={list.reload} />}
+        <DebtsEmptyState candidates={candidates} isMobile={isMobile} closedLabel={closedLink} onQuick={openQuick} onComplete={openComplete}
+          onOpenClosed={() => setDrawer(true)} onSeeCandidates={openQuick} onDismissCandidates={dismissCandidates} />
+        {isMobile
+          ? <MobileCards cards={data.card_commitments} onOpenCards={openCards} onRetry={list.reload} />
+          : (data.card_commitments
+              ? <div style={{ width: "100%", maxWidth: 720, alignSelf: "center" }}><CardsBlock cards={data.card_commitments} onOpenCards={openCards} onRetry={list.reload} /></div>
+              : null)}
       </>
     );
   } else {
@@ -216,10 +222,10 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
 
   // O scroll da página pertence ao `data-fincla-main-scroll` do shell (como em DebtDetailScreen): um `.fincla-scroll` + `overflowY: "auto"` aninhado sem overflow próprio aplica `overscroll-behavior: contain` e trava a rolagem por toque em cima dos cartões no celular.
   return (
-    <div ref={rootRef} data-page="debts" style={{ display: "flex", flexDirection: "column", gap: isMobile ? SPACE[12] : SPACE[16], minWidth: 0 }}>
+    <div ref={rootRef} data-page="debts" style={{ display: "flex", flexDirection: "column", gap: isMobile ? SPACE[12] : SPACE[16], minWidth: 0, ...(isMobile && empty ? { flex: "1 0 auto" } : null) }}>
       {header}
       {body}
-      {closedLink ? (
+      {!empty && closedLink ? (
         <button type="button" data-spec={isMobile ? "L-M10" : "L26"} onClick={() => setDrawer(true)}
           style={{ ...TYPE.tab, alignSelf: "flex-start", minHeight: TOUCH_TARGET, border: 0, background: "transparent", color: T.inkLight, cursor: "pointer", textDecoration: "none", padding: 0 }}>{closedLink}</button>
       ) : null}

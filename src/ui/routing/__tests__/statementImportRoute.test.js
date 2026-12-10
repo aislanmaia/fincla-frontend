@@ -52,12 +52,16 @@ describe("fillsAvailableHeight (área de soltar ocupa a altura que sobra)", asyn
     expect(fillsAvailableHeight("/accounts/abc/reconcile", false)).toBe(true);
     expect(fillsAvailableHeight("/accounts/abc/reconcile/", false)).toBe(true);
   });
-  it("a tela inicial de Cartões ocupa a altura que sobra só no celular (o vazio prende o CTA na base)", () => {
+  it("Cartões e Dívidas iniciais ocupam a altura que sobra só no celular (o vazio prende o CTA na base)", () => {
     expect(fillsAvailableHeight("/cards", true)).toBe(true);
     expect(fillsAvailableHeight("/cards/", true)).toBe(true);
     expect(fillsAvailableHeight("/cards", false)).toBe(false);
     expect(fillsAvailableHeight("/cards/abc/invoices/2026/12", true)).toBe(false);
     expect(fillsAvailableHeight("/cards/abc/extrato", true)).toBe(false);
+    expect(fillsAvailableHeight("/debts", true)).toBe(true);
+    expect(fillsAvailableHeight("/debts/", true)).toBe(true);
+    expect(fillsAvailableHeight("/debts", false)).toBe(false);
+    expect(fillsAvailableHeight("/debts/abc", true)).toBe(false);
   });
   it("nunca no celular, nem dentro de uma conciliação, nem em outra tela", () => {
     expect(fillsAvailableHeight("/accounts/abc/reconcile", true)).toBe(false);

@@ -113,14 +113,42 @@ describe("B1 lista", () => {
 });
 
 describe("B2 vazio", () => {
-  it("sem dívida ativa: convite e dois caminhos; sem aviso sem candidatas; nada de Simular", async () => {
-    http = install({ list: fixtures.list_empty });
+  it("computador sem dívida ativa: ilustração, convite, prévias, dois caminhos sem botão duplicado no topo e gaveta das quitadas", async () => {
+    const emptyWithClosed = { ...fixtures.list_empty, closed_counts: { settled: 1, archived: 0 } };
+    http = install({ list: emptyWithClosed });
     const { navigate } = mount();
     expect(await screen.findByText("Cadastre sua primeira dívida")).toBeTruthy();
+    expect(screen.getByRole("img", { name: "Contrato de parcelas" })).toBeTruthy();
+    expect(screen.getByText("O QUE APARECE AQUI DEPOIS")).toBeTruthy();
+    expect(screen.getByText("Parcelas e vencimentos")).toBeTruthy();
+    expect(screen.getByText("Saldo e juros correndo")).toBeTruthy();
+    expect(screen.getByText("Quanto economiza ao quitar")).toBeTruthy();
+    expect(screen.queryByRole("button", { name: "+ Cadastrar dívida" })).toBeNull();
     expect(screen.queryByText(/Encontramos/)).toBeNull();
     expect(document.body.textContent).not.toMatch(/Simular empréstimo novo/);
-    fireEvent.click(screen.getByText("Cadastro rápido"));
+    fireEvent.click(screen.getByRole("button", { name: /Cadastro completo/ }));
+    expect(navigate).toHaveBeenCalledWith("/debts/new/complete");
+    fireEvent.click(screen.getByRole("button", { name: /Cadastro rápido/ }));
     expect(navigate).toHaveBeenCalledWith("/debts/new/quick");
+    fireEvent.click(screen.getByText("Dívidas quitadas e arquivadas (1) ›"));
+    expect(await screen.findByText("Crediário da geladeira")).toBeTruthy();
+  });
+
+  it("celular sem dívida ativa: 3 prévias sem rótulo superior, CTAs após as prévias e sem scroll aninhado", async () => {
+    http = install({ list: fixtures.list_empty });
+    mount({ isMobile: true });
+    expect(await screen.findByText("Cadastre sua primeira dívida")).toBeTruthy();
+    expect(screen.queryByText("O QUE APARECE AQUI DEPOIS")).toBeNull();
+    expect(screen.getByText("Parcelas e vencimentos")).toBeTruthy();
+    expect(screen.getByText("Saldo e juros correndo")).toBeTruthy();
+    expect(screen.getByText("Quanto economiza ao quitar")).toBeTruthy();
+    const emptyBlock = document.querySelector('[data-block="empty"]');
+    const previews = emptyBlock.querySelector('[data-part="previews"]');
+    const cta = emptyBlock.querySelector('[data-part="cta"]');
+    expect(previews.compareDocumentPosition(cta) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const page = document.querySelector('[data-page="debts"]');
+    expect(page.style.flex).toBe("1 0 auto");
+    expect(page.style.overflowY).not.toMatch(/auto|scroll/);
   });
 
   it("com candidatas: aviso com n e “Agora não” esconde com Desfazer", async () => {
