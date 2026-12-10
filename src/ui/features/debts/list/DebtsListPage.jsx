@@ -3,7 +3,7 @@ import { useRouter } from "@tanstack/react-router";
 
 import { newUndoKey, replayUndo, unarchiveDebt } from "../../../../api/debts";
 import { SegmentedControl } from "../../../components/SegmentedControl.jsx";
-import { useMobileMenu } from "../../../layouts/mobileChrome.js";
+import { useMobileMenu, useMobileTop } from "../../../layouts/mobileChrome.js";
 import { SPACE, T, TOUCH_TARGET } from "../../../tokens.js";
 import { TYPE } from "../../../typography.js";
 import { afterWrite } from "../../cards/model/hooks/useUndoNotice.js";
@@ -14,13 +14,13 @@ import { localToday } from "../model/debtFormat.js";
 import { useAdoptionCandidates } from "../model/hooks/useAdoptionCandidates.js";
 import { useDebts } from "../model/hooks/useDebts.js";
 import { ClosedDebtsPanel } from "./ClosedDebtsPanel.jsx";
-import { CreateMenuButton, MobileCreateMenuButton, MobileMoreMenuButton, MobileSortMenuButton } from "./CreateMenu.jsx";
+import { CreateMenuButton, MENU_W, MobileCreateMenuButton, MobileMoreMenuButton, MobileSortMenuButton } from "./CreateMenu.jsx";
 import { DebtsEmptyState } from "./DebtsEmptyState.jsx";
 import { CardsBlock, FamilyGroup, ListError, ListSkeleton, OverdueStrip, RankTable } from "./ListBlocks.jsx";
 import { ListSummary } from "./ListSummary.jsx";
 import { MobileCards, MobileGroups, MobileRank } from "./MobileBlocks.jsx";
 import {
-  SORT_FAMILY, SORT_RATE, activeCountText, closedLinkText, isEmptyList, readSortPreference, writeSortPreference,
+  SORT_FAMILY, SORT_RATE, activeCountText, closedLinkText, excludedWarning, isEmptyList, readSortPreference, writeSortPreference,
 } from "./listModel.js";
 
 const COMPACT_BELOW = 960;
@@ -78,16 +78,60 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
   const openDebt = (id) => go(`/debts/${id}`);
   const openQuick = () => go("/debts/new/quick");
   const openComplete = () => go("/debts/new/complete");
-
-  useMobileMenu(isMobile && data && !empty ? [
-    { key: "quick", label: "Cadastro rápido", onRun: openQuick },
-    { key: "complete", label: "Cadastro completo", onRun: openComplete },
-    { key: "sort-family", label: "Tipo", divider: true, sectionLabel: "Ordenar por", checked: sort === SORT_FAMILY, onRun: () => changeSort(SORT_FAMILY) },
-    { key: "sort-rate", label: "Mais cara primeiro", checked: sort === SORT_RATE, onRun: () => changeSort(SORT_RATE) },
-  ] : []);
   const openCards = () => go("/cards");
   const openInstallments = (id) => go(`/debts/${id}?tab=schedule`);
   const noteValue = (id) => go(`/debts/${id}?action=record-balance`);
+
+  const shortcuts = [];
+  const overdue = data?.totals?.overdue;
+  const oldestOverdue = overdue?.count
+    ? ([...(overdue.items ?? [])].sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)))[0] ?? overdue.items?.[0])
+    : null;
+  if (overdue?.count && oldestOverdue?.debt_id) {
+    shortcuts.push({
+      key: "overdue",
+      label: overdue.count === 1 ? "Ver parcela atrasada" : `Ver parcelas atrasadas (${overdue.count})`,
+      tone: "danger",
+      onRun: () => openInstallments(oldestOverdue.debt_id),
+    });
+  }
+  const missingRate = excludedWarning(data?.totals);
+  if (missingRate?.first?.debt_id) {
+    shortcuts.push({
+      key: "missing-rate",
+      label: missingRate.count === 1 ? `Completar taxa · ${missingRate.first.name}` : `Completar taxa (${missingRate.count} dívidas)`,
+      onRun: () => noteValue(missingRate.first.debt_id),
+    });
+  }
+  if (closedCount > 0) {
+    shortcuts.push({
+      key: "closed",
+      label: `Quitadas e arquivadas (${closedCount})`,
+      onRun: () => setDrawer(true),
+    });
+  }
+  if (Number(data?.card_commitments?.total?.total?.amount) > 0) {
+    shortcuts.push({
+      key: "cards",
+      label: "Ver faturas e parcelas em Cartões",
+      onRun: openCards,
+    });
+  }
+
+  useMobileTop(isMobile ? { menuWidth: MENU_W } : null);
+  useMobileMenu(isMobile && data && !empty ? [
+    { key: "quick", label: "Cadastro rápido", onRun: openQuick },
+    { key: "complete", label: "Cadastro completo", onRun: openComplete },
+    ...shortcuts.map((s, index) => ({
+      key: s.key,
+      label: s.label,
+      danger: s.tone === "danger",
+      onRun: s.onRun,
+      ...(index === 0 ? { divider: true, sectionLabel: "Atalhos" } : {}),
+    })),
+    { key: "sort-family", label: "Tipo", divider: true, sectionLabel: "Ordenar por", checked: sort === SORT_FAMILY, onRun: () => changeSort(SORT_FAMILY) },
+    { key: "sort-rate", label: "Mais cara primeiro", checked: sort === SORT_RATE, onRun: () => changeSort(SORT_RATE) },
+  ] : []);
 
   const unarchive = async (item) => {
     try {
@@ -117,7 +161,7 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12] }}>
       {title}
       {isMobile
-        ? (data && !empty ? <MobileMoreMenuButton sort={sort} onSort={changeSort} onQuick={openQuick} onComplete={openComplete} /> : null)
+        ? (data && !empty ? <MobileMoreMenuButton sort={sort} onSort={changeSort} onQuick={openQuick} onComplete={openComplete} shortcuts={shortcuts} /> : null)
         : <CreateMenuButton onQuick={openQuick} onComplete={openComplete} />}
     </div>
   );

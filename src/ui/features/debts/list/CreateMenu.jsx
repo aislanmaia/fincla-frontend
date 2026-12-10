@@ -8,7 +8,7 @@ import { RADIUS, SPACE, T, TOUCH_TARGET } from "../../../tokens.js";
 import { TYPE } from "../../../typography.js";
 import { SORT_FAMILY, SORT_RATE } from "./listModel.js";
 
-const MENU_W = 300;
+export const MENU_W = 300;
 const SORT_MENU_W = 220;
 const POPOVER_STYLE = {
   borderRadius: RADIUS.panel,
@@ -112,6 +112,42 @@ function SortMenuOption({ label, selected, onSelect }) {
   );
 }
 
+function ShortcutMenuOption({ label, tone = "default", onSelect }) {
+  const [hover, setHover] = useState(false);
+  const danger = tone === "danger";
+  return (
+    <button
+      type="button"
+      role="menuitem"
+      onClick={onSelect}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      style={{
+        ...TYPE.rowText,
+        width: "100%",
+        boxSizing: "border-box",
+        minHeight: TOUCH_TARGET,
+        padding: `${SPACE[8]}px ${SPACE[12]}px`,
+        border: "none",
+        borderRadius: RADIUS.option,
+        background: hover ? T.surfaceHov : "transparent",
+        color: danger ? T.redDeep : T.ink,
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: SPACE[12],
+        textAlign: "left",
+        cursor: "pointer",
+      }}
+    >
+      <span style={{ flex: 1, minWidth: 0, whiteSpace: "normal" }}>{label}</span>
+      <span aria-hidden="true" style={{ flex: "none", display: "inline-flex", alignItems: "center", color: danger ? T.redDeep : T.inkFaint }}>
+        <ChevronRight size={16} strokeWidth={2} aria-hidden="true" />
+      </span>
+    </button>
+  );
+}
+
 /** Seletor de ordem ancorado em “Ordenar por Tipo ▾” no celular. */
 export function MobileSortMenuButton({ sort, onSort }) {
   const [open, setOpen] = useState(false);
@@ -151,12 +187,14 @@ export function MobileCreateMenuButton({ onQuick, onComplete }) {
   );
 }
 
-/** Menu ancorado no ⋯ do topo da lista no celular (L-M12): Cadastrar e Ordenar por, concêntrico ao design system. */
-export function MobileMoreMenuButton({ sort, onSort, onQuick, onComplete }) {
+/** Menu ancorado no ⋯ do topo da lista no celular (L-M12): Cadastrar, Atalhos contextuais e Ordenar por, concêntrico ao design system. */
+export function MobileMoreMenuButton({ sort, onSort, onQuick, onComplete, shortcuts = [] }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
+  const shortcutsHeadingId = useId();
   const sortHeadingId = useId();
   const pickSort = (value) => { setOpen(false); onSort(value); };
+  const runShortcut = (fn) => { setOpen(false); fn(); };
   return (
     <>
       <button ref={ref} type="button" aria-label="Mais ações de dívidas" aria-haspopup="menu" aria-expanded={open} onClick={() => setOpen((v) => !v)}
@@ -169,6 +207,17 @@ export function MobileMoreMenuButton({ sort, onSort, onQuick, onComplete }) {
           <div data-spec="L-M12" style={{ display: "flex", flexDirection: "column", gap: SPACE[2] }}>
             <CreateMenuOption title="Cadastro rápido" hint="parcela, quantas faltam e o vencimento" onSelect={() => { setOpen(false); onQuick(); }} />
             <CreateMenuOption title="Cadastro completo" hint="valor, taxa e sistema: o Fincla calcula os juros" onSelect={() => { setOpen(false); onComplete(); }} />
+            {shortcuts.length > 0 ? (
+              <>
+                <div role="separator" style={{ borderTop: `1px solid ${T.grayLight}`, margin: `${SPACE[4]}px ${SPACE[8]}px` }} />
+                <div role="group" aria-labelledby={shortcutsHeadingId} style={{ display: "flex", flexDirection: "column", gap: SPACE[2] }}>
+                  <div id={shortcutsHeadingId} style={{ ...TYPE.kpiLabelMobile, color: T.inkGhost, padding: `${SPACE[4]}px ${SPACE[12]}px ${SPACE[2]}px` }}>Atalhos</div>
+                  {shortcuts.map((s) => (
+                    <ShortcutMenuOption key={s.key} label={s.label} tone={s.tone} onSelect={() => runShortcut(s.onRun)} />
+                  ))}
+                </div>
+              </>
+            ) : null}
             <div role="separator" style={{ borderTop: `1px solid ${T.grayLight}`, margin: `${SPACE[4]}px ${SPACE[8]}px` }} />
             <div role="group" aria-labelledby={sortHeadingId} style={{ display: "flex", flexDirection: "column", gap: SPACE[2] }}>
               <div id={sortHeadingId} style={{ ...TYPE.kpiLabelMobile, color: T.inkGhost, padding: `${SPACE[4]}px ${SPACE[12]}px ${SPACE[2]}px` }}>Ordenar por</div>

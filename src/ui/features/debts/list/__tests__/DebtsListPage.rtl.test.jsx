@@ -135,8 +135,12 @@ describe("B2 vazio", () => {
   });
 });
 
+const money = (amount, currency = "BRL") => ({ amount, currency });
+const agg = (amount, currency = "BRL") => ({ total: money(amount, currency), by_currency: [money(amount, currency)], consolidation: { target_currency: currency, rates: [], unavailable: null } });
+const withTotals = (extra, rest = {}) => ({ ...fixtures.list, ...rest, totals: { ...fixtures.list.totals, ...extra } });
+
 describe("celular", () => {
-  it("⋯ abre o menu ancorado com Cadastrar e Ordenar por, sem gaveta, sem Simular e sem Cancelar", async () => {
+  it("⋯ abre o menu ancorado com Cadastrar, Atalhos contextuais e Ordenar por, sem gaveta, sem Simular e sem Cancelar", async () => {
     http = install();
     mount({ isMobile: true });
     await screen.findByText("Apartamento");
@@ -146,17 +150,34 @@ describe("celular", () => {
     expect(within(menu).queryByText("Cadastrar dívida")).toBeNull();
     expect(within(menu).getByRole("menuitem", { name: /Cadastro rápido/ })).toBeTruthy();
     expect(within(menu).getByRole("menuitem", { name: /Cadastro completo/ })).toBeTruthy();
+    expect(within(menu).getByText("Atalhos")).toBeTruthy();
+    expect(within(menu).getByRole("menuitem", { name: "Completar taxa · Empréstimo pessoal" })).toBeTruthy();
+    expect(within(menu).getByRole("menuitem", { name: "Quitadas e arquivadas (1)" })).toBeTruthy();
+    expect(within(menu).getByRole("menuitem", { name: "Ver faturas e parcelas em Cartões" })).toBeTruthy();
+    expect(within(menu).queryByRole("menuitem", { name: /atrasada/i })).toBeNull();
     expect(within(menu).getByText("Ordenar por")).toBeTruthy();
     expect(within(menu).getByRole("menuitemradio", { name: "Tipo" })).toBeTruthy();
     expect(within(menu).getByRole("menuitemradio", { name: "Mais cara primeiro" })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/Simular empréstimo novo/);
     expect(within(menu).queryByText("Cancelar")).toBeNull();
+
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Quitadas e arquivadas (1)" }));
+    expect(screen.queryByRole("menu", { name: "Mais ações de dívidas" })).toBeNull();
+    await waitFor(() => expect(document.querySelector('[data-spec="L-M13"]')).toBeTruthy());
+    expect(await screen.findByText("Crediário da geladeira")).toBeTruthy();
+  });
+
+  it("⋯ mostra atalho de parcela atrasada e navega para a aba Parcelas", async () => {
+    const overdue = { amount: agg("1873.47"), count: 1, items: [{ debt_id: "d-car", debt_name: "Financiamento do carro", amount: money("1873.47"), due_date: "2026-12-10", seq: 13 }] };
+    http = install({ list: withTotals({ overdue }) });
+    const { navigate } = mount({ isMobile: true });
+    await screen.findByText("Apartamento");
+    fireEvent.click(screen.getByRole("button", { name: "Mais ações de dívidas" }));
+    const menu = screen.getByRole("menu", { name: "Mais ações de dívidas" });
+    fireEvent.click(within(menu).getByRole("menuitem", { name: "Ver parcela atrasada" }));
+    expect(navigate).toHaveBeenCalledWith("/debts/d-car?tab=schedule");
   });
 });
-
-const money = (amount, currency = "BRL") => ({ amount, currency });
-const agg = (amount, currency = "BRL") => ({ total: money(amount, currency), by_currency: [money(amount, currency)], consolidation: { target_currency: currency, rates: [], unavailable: null } });
-const withTotals = (extra, rest = {}) => ({ ...fixtures.list, ...rest, totals: { ...fixtures.list.totals, ...extra } });
 
 describe("B1 estados e linhas (A5, L16, L27, L30, L40–L46)", () => {
   it("L40/L41: faixa de atraso e quarto cartão; a faixa abre o detalhe na aba Parcelas", async () => {
