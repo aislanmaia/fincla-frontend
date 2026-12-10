@@ -306,6 +306,17 @@ describe("celular: linhas medidas", () => {
     fireEvent.click(note);
     expect(navigate).toHaveBeenCalledWith("/debts/d-norate?action=record-balance");
   });
+
+  it("não cria container de rolagem aninhado que prenda o toque em cima dos cartões", async () => {
+    http = install();
+    mount({ isMobile: true });
+    await screen.findByText("Apartamento");
+    const page = document.querySelector('[data-page="debts"]');
+    expect(page).toBeTruthy();
+    expect(page.classList.contains("fincla-scroll")).toBe(false);
+    expect(page.style.overflowY).not.toMatch(/auto|scroll/);
+    expect(page.style.height).not.toBe("100%");
+  });
 });
 
 describe("L47 no computador", () => {
