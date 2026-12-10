@@ -678,4 +678,12 @@ describe("B6.5/B6.6/B6.8/B6.10", () => {
     await waitFor(() => expect(api.unarchiveDebt).toHaveBeenCalled());
     expect(await screen.findByText("Financiamento do carro voltou para a lista.")).toBeTruthy();
   });
+  it("acceptRate envia offer_rate como string decimal de implied_rate_offer.rate.value (E10, D67)", async () => {
+    const d = clone(family.detail_offer_pending);
+    api.completeDebtTerms.mockResolvedValue({ ...d, calculation_mode: "calculated" });
+    host({ kind: "acceptRate" }, { debt: d });
+    await waitFor(() => expect(api.completeDebtTerms).toHaveBeenCalledWith(ORG, d.id, { source: "implied_rate", offer_rate: d.implied_rate_offer.rate.value }));
+    expect(typeof api.completeDebtTerms.mock.calls[0][2].offer_rate).toBe("string");
+    expect(await screen.findByText("Usando a taxa estimada de 1,79% ao mês.")).toBeTruthy();
+  });
 });

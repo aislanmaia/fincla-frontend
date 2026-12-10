@@ -512,7 +512,7 @@ export interface FinancialCapabilitiesResponse {
 // ---------------------------------------------------------------- E10 completar termos
 
 export type CompleteTermsBody =
-  | { source: 'implied_rate'; offer_rate: Rate }
+  | { source: 'implied_rate'; offer_rate: string }
   | ({ source: 'contract_terms' } & Pick<
       DebtCreateBody,
       | 'opening_mode'

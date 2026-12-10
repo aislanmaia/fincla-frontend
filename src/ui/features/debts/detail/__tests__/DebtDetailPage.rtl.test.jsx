@@ -273,7 +273,9 @@ describe("reload: true dos erros (R-G2)", () => {
     api.completeDebtTerms.mockRejectedValue({ response: { status: 409, data: { detail: { error: "DEBT_OFFER_CHANGED", params: {} } } } });
     renderScreen();
     const link = await screen.findByRole("button", { name: /usar a taxa estimada \(≈ 1,79%\)/ });
+    expect(link.getAttribute("data-spec")).toBe("D67");
     fireEvent.click(link);
+    expect(api.completeDebtTerms).toHaveBeenCalledWith(expect.any(String), "d1", { source: "implied_rate", offer_rate: "0.0179" });
     expect(await screen.findByText("A taxa estimada mudou. Confira de novo.")).toBeTruthy();
     expect(await screen.findByRole("button", { name: /usar a taxa estimada \(≈ 1,85%\)/ })).toBeTruthy();
     expect(api.getDebt).toHaveBeenCalledTimes(2);

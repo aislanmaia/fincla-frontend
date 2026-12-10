@@ -89,7 +89,7 @@ describe("cliente: escritas (E4, E5, E10–E23, E28)", () => {
     expect(apiClient.patch).toHaveBeenLastCalledWith(`/debts/${DEBT}`, { name: "Financiamento do carro" }, P);
   });
   it("E10 completar termos; E11 saldo; E12 valor para quitar; E13 estornar evento", async () => {
-    const offer = { source: "implied_rate", offer_rate: { value: "0.0179", period: "month", basis: "effective" } };
+    const offer = { source: "implied_rate", offer_rate: "0.0179" };
     await api.completeDebtTerms(ORG, DEBT, offer);
     expect(apiClient.post).toHaveBeenLastCalledWith(`/debts/${DEBT}/complete-terms`, offer, P);
     await api.recordObservedBalance(ORG, DEBT, { principal_outstanding: "6620.00", observed_on: "2026-12-05", source: "bank_app" }, KEY);
