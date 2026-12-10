@@ -21,6 +21,41 @@ const BUILD_ID = process.env.CF_PAGES_COMMIT_SHA || Date.now().toString(36);
 export default defineConfig(({ mode }) => ({
   plugins: [
     react(),
+    {
+      name: "fincla-dev-no-store",
+      configureServer(server) {
+        if (process.env.VITE_DEV_NO_STORE !== "1") return;
+        server.middlewares.use((req, res, next) => {
+          const url = req.url ?? "";
+          if (!url.startsWith("/node_modules/.vite/deps/")) {
+            const origSetHeader = res.setHeader.bind(res);
+            res.setHeader = ((name: string, value: number | string | readonly string[]) => {
+              if (typeof name === "string" && name.toLowerCase() === "cache-control") {
+                return origSetHeader(name, "private, no-store");
+              }
+              return origSetHeader(name, value);
+            }) as typeof res.setHeader;
+            const origWriteHead = res.writeHead.bind(res);
+            res.writeHead = ((statusCode: number, ...rest: unknown[]) => {
+              const last = rest[rest.length - 1];
+              if (last && typeof last === "object" && !Array.isArray(last)) {
+                const hdrs = { ...(last as Record<string, unknown>) };
+                for (const k of Object.keys(hdrs)) {
+                  if (k.toLowerCase() === "cache-control") delete hdrs[k];
+                }
+                hdrs["Cache-Control"] = "private, no-store";
+                rest[rest.length - 1] = hdrs;
+              } else {
+                origSetHeader("Cache-Control", "private, no-store");
+              }
+              return (origWriteHead as (...args: unknown[]) => typeof res)(statusCode, ...rest);
+            }) as typeof res.writeHead;
+            origSetHeader("Cache-Control", "private, no-store");
+          }
+          next();
+        });
+      },
+    },
     VitePWA({
       // Registro explícito em src/main.jsx (nunca no admin). Sem script injetado.
       injectRegister: false,
