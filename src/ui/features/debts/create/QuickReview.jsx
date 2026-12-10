@@ -9,15 +9,34 @@ import { NO_RATE_FOUND, adoptionStopText, hasBalance, moneyWire, quickTotals, re
 import { InfoBox } from "./fields.jsx";
 
 const CALCULATING = "Calculando…";
+const mobilePanelStyle = {
+  background: T.surface,
+  border: `1px solid ${T.border}`,
+  borderRadius: RADIUS.panel,
+  padding: `${SPACE[4]}px ${SPACE[16]}px`,
+  display: "flex",
+  flexDirection: "column",
+};
 
-function Row({ label, value, onPress, dataSpec, strong = false }) {
+function Row({ label, value, onPress, dataSpec, strong = false, divider = false, isMobile = false }) {
   const body = (
     <>
-      <span style={{ ...TYPE.rowText, color: T.inkLight }}>{label}</span>
-      <span style={{ ...(strong ? MONEY_SIZES.row : TYPE.rowName), color: T.ink, textAlign: "right", minWidth: 0 }}>{value}</span>
+      <span style={{ ...TYPE.rowText, color: T.inkLight, minWidth: 0 }}>{label}</span>
+      <span style={{ ...(strong ? MONEY_SIZES.row : TYPE.rowName), color: T.ink, textAlign: "right", minWidth: 0, whiteSpace: "nowrap", flex: "none" }}>{value}</span>
     </>
   );
-  const style = { display: "flex", alignItems: "baseline", justifyContent: "space-between", gap: SPACE[12], width: "100%", padding: `${SPACE[8]}px 0`, border: 0, background: "transparent", textAlign: "left" };
+  const style = {
+    display: "flex",
+    alignItems: "baseline",
+    justifyContent: "space-between",
+    gap: SPACE[12],
+    width: "100%",
+    padding: isMobile ? `${SPACE[10]}px 0` : `${SPACE[8]}px 0`,
+    border: 0,
+    ...(isMobile ? { borderTop: divider ? `1px solid ${T.grayLight}` : "none" } : null),
+    background: "transparent",
+    textAlign: "left",
+  };
   return onPress ? <button type="button" data-spec={dataSpec} onClick={onPress} style={{ ...style, cursor: "pointer" }}>{body}</button> : <div data-spec={dataSpec} style={style}>{body}</div>;
 }
 
@@ -50,20 +69,20 @@ export function QuickReview({ state, preview, accountName, candidate, isMobile, 
   const interestLabel = isMobile ? "Juros a correr" : "Juros que ainda vão correr";
   const lentLabel = isMobile ? "Falta do emprestado" : "Falta do valor emprestado";
 
-  const rows = [];
+  const topSpec = [];
   if (isMobile) {
-    rows.push(<Row key="debt" dataSpec="CR7" label="Dívida" value={name} onPress={() => onGoTo("name")} />);
-    if (who) rows.push(<Row key="who" label="Com quem" value={who} onPress={() => onGoTo("name")} />);
+    topSpec.push({ key: "debt", dataSpec: "CR7", label: "Dívida", value: name, onPress: () => onGoTo("name") });
+    if (who) topSpec.push({ key: "who", label: "Com quem", value: who, onPress: () => onGoTo("name") });
   } else {
-    rows.push(<Row key="debt" dataSpec="CR7" label="Dívida" value={who ? `${name} · ${who}` : name} onPress={() => onGoTo("name")} />);
+    topSpec.push({ key: "debt", dataSpec: "CR7", label: "Dívida", value: who ? `${name} · ${who}` : name, onPress: () => onGoTo("name") });
   }
-  if (withBalance) rows.push(<Row key="bal" dataSpec="CR8" label={`Saldo em ${fmtDate(state.balanceDate)}`} value={lent} onPress={() => onGoTo("balance")} strong />);
-  else if (!isMobile) rows.push(<Row key="type" label="Tipo" value={typeLabel} onPress={() => onGoTo("type")} />);
+  if (withBalance) topSpec.push({ key: "bal", dataSpec: "CR8", label: `Saldo em ${fmtDate(state.balanceDate)}`, value: lent, onPress: () => onGoTo("balance"), strong: true });
+  else if (!isMobile) topSpec.push({ key: "type", label: "Tipo", value: typeLabel, onPress: () => onGoTo("type") });
   if (isMobile) {
-    rows.push(<Row key="inst" label="Parcelas" value={local ? `${local.count} × ${fmtMoney(local.installment, currency)}` : ABSENT} onPress={() => onGoTo("installments")} />);
-    rows.push(<Row key="next" label="Próxima" value={fmtDate(state.nextDue)} onPress={() => onGoTo("installments")} />);
+    topSpec.push({ key: "inst", label: "Parcelas", value: local ? `${local.count} × ${fmtMoney(local.installment, currency)}` : ABSENT, onPress: () => onGoTo("installments") });
+    topSpec.push({ key: "next", label: "Próxima", value: fmtDate(state.nextDue), onPress: () => onGoTo("installments") });
   } else {
-    rows.push(<Row key="inst" label="Parcelas" value={installmentLine} onPress={() => onGoTo("installments")} />);
+    topSpec.push({ key: "inst", label: "Parcelas", value: installmentLine, onPress: () => onGoTo("installments") });
   }
 
   const offerBox = withBalance && data && !accepted ? (
@@ -86,22 +105,36 @@ export function QuickReview({ state, preview, accountName, candidate, isMobile, 
   ) : null;
 
   const divergentLast = accepted && offer.if_accepted.last_installment && offer.if_accepted.installment && offer.if_accepted.last_installment.amount !== offer.if_accepted.installment.amount && remaining?.count > 1;
+  const bottomSpec = [
+    { key: "total", label: "Total a pagar", value: calc(totalNow), strong: true },
+    ...(withBalance ? [{ key: "lent", label: lentLabel, value: calc(lent), strong: true }] : []),
+    { key: "int", label: withBalance ? interestLabel : isMobile ? "Juros" : "Juros e quanto falta do emprestado", value: withBalance || !isMobile ? calc(interest) : ABSENT, strong: true },
+    ...(divergentLast && isMobile ? [{ key: "last", label: `Última (${ordinal(remaining.count)})`, value: fmtMoney(offer.if_accepted.last_installment, currency) }] : []),
+    { key: "acct", label: "Sai de", value: `${accountName ?? ABSENT} · ${settle}`, onPress: () => onGoTo("account") },
+    ...(candidate ? [{ key: "adopt", label: isMobile ? "Recorrência para em" : "Recorrência", value: isMobile ? fmtDate(candidate.stops_on) : adoptionStopText(candidate, state.nextDue), onPress: () => onGoTo("adoption") }] : []),
+  ];
+
+  const renderRow = (r, idx) => <Row key={r.key} dataSpec={r.dataSpec} label={r.label} value={r.value} onPress={r.onPress} strong={r.strong} isMobile={isMobile} divider={idx > 0} />;
+  const topRows = topSpec.map(renderRow);
+  const bottomRows = bottomSpec.map(renderRow);
 
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: SPACE[4] }}>
-      {rows}
+    <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? SPACE[12] : SPACE[4] }}>
+      {isMobile ? <div style={mobilePanelStyle}>{topRows}</div> : topRows}
       {acceptedBand}
       {offerBox}
-      <Row label="Total a pagar" value={calc(totalNow)} strong />
-      {withBalance ? <Row label={lentLabel} value={calc(lent)} strong /> : null}
-      <Row label={withBalance ? interestLabel : isMobile ? "Juros" : "Juros e quanto falta do emprestado"} value={withBalance || !isMobile ? calc(interest) : ABSENT} strong />
-      {divergentLast ? (
-        isMobile
-          ? <Row label={`Última (${ordinal(remaining.count)})`} value={fmtMoney(offer.if_accepted.last_installment, currency)} />
-          : <span style={{ ...TYPE.support, color: T.inkGhost }}>{`${remaining.count - 1} × ${fmtMoney(offer.if_accepted.installment, currency)} e a ${ordinal(remaining.count)} de ${fmtMoney(offer.if_accepted.last_installment, currency)}: os centavos que sobram do arredondamento caem na última, como no contrato.`}</span>
-      ) : null}
-      <Row label={isMobile ? "Sai de" : "Sai de"} value={`${accountName ?? ABSENT} · ${settle}`} onPress={() => onGoTo("account")} />
-      {candidate ? <Row label={isMobile ? "Recorrência para em" : "Recorrência"} value={isMobile ? fmtDate(candidate.stops_on) : adoptionStopText(candidate, state.nextDue)} onPress={() => onGoTo("adoption")} /> : null}
+      {isMobile ? <div style={mobilePanelStyle}>{bottomRows}</div> : (
+        <>
+          <Row label="Total a pagar" value={calc(totalNow)} strong />
+          {withBalance ? <Row label={lentLabel} value={calc(lent)} strong /> : null}
+          <Row label={withBalance ? interestLabel : "Juros e quanto falta do emprestado"} value={calc(interest)} strong />
+          {divergentLast ? (
+            <span style={{ ...TYPE.support, color: T.inkGhost }}>{`${remaining.count - 1} × ${fmtMoney(offer.if_accepted.installment, currency)} e a ${ordinal(remaining.count)} de ${fmtMoney(offer.if_accepted.last_installment, currency)}: os centavos que sobram do arredondamento caem na última, como no contrato.`}</span>
+          ) : null}
+          <Row label="Sai de" value={`${accountName ?? ABSENT} · ${settle}`} onPress={() => onGoTo("account")} />
+          {candidate ? <Row label="Recorrência" value={adoptionStopText(candidate, state.nextDue)} onPress={() => onGoTo("adoption")} /> : null}
+        </>
+      )}
       {preview.status === "error" ? <SectionError message="Não foi possível calcular agora." onRetry={preview.retry} compact /> : null}
       {!withBalance ? <span style={{ ...TYPE.support, color: T.inkGhost }}>{isMobile ? "Sem saldo, a taxa fica para depois, no detalhe da dívida." : "Sem saldo, não dá para saber a taxa. Dá para completar depois, no detalhe da dívida."}</span> : null}
     </div>

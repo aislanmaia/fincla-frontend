@@ -6,7 +6,7 @@ import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { QuickCreateFlow } from "../QuickCreateFlow.jsx";
 import { clearDebtNotice } from "../../shared/debtNotice.jsx";
 import { hold } from "../../model/hooks/__tests__/debtHttpDouble.js";
-import { QUICK_PREVIEW_DECLARED, QUICK_PREVIEW_OFFER, installCreateHttp, fail, ok, fixtures } from "./createHarness.js";
+import { ACCOUNT, QUICK_PREVIEW_DECLARED, QUICK_PREVIEW_OFFER, installCreateHttp, fail, ok, fixtures } from "./createHarness.js";
 
 let http;
 beforeEach(() => clearRequestMemory());
@@ -435,5 +435,41 @@ describe("recorrência obrigatória nunca some nem é pulada (R-CR6, MEDIUM 4)",
     fireEvent.click(screen.getByRole("button", { name: "Cadastrar dívida" }));
     await screen.findByRole("heading", { name: "Essa parcela já está cadastrada como recorrência?" });
     expect(http.calls.some((c) => c.method === "POST" && c.path === "/debts")).toBe(false);
+  });
+});
+
+describe("UX no celular: calendário vazio, placeholders Ex.:, conta única e rodapé", () => {
+  const toInstallmentsMobile = async () => {
+    pickType(/^Empréstimo/); next();
+    typeInto("Com quem", "Financeira Exemplo"); next(); next();
+    await screen.findByRole("heading", { name: "E as parcelas?" });
+  };
+
+  it("passo 4 no celular inicia Próximo vencimento vazio sem erro, usa Ex.: nos placeholders e mantém rodapé sem sticky", async () => {
+    http = installCreateHttp();
+    mount({ isMobile: true });
+    await toInstallmentsMobile();
+    const dueInput = screen.getByLabelText("Próximo vencimento");
+    expect(dueInput.value).toBe("");
+    expect(dueInput.getAttribute("placeholder")).toBe("dd/mm/aaaa");
+    fireEvent.focus(dueInput);
+    fireEvent.blur(dueInput);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(screen.getByLabelText("Valor da parcela").getAttribute("placeholder")).toBe("Ex.: R$ 612,40");
+    expect(screen.getByLabelText("Quantas faltam").getAttribute("placeholder")).toBe("Ex.: 13");
+    expect(screen.getByLabelText("Total de parcelas do contrato · opcional").getAttribute("placeholder")).toBe("Ex.: 24");
+    expect(document.querySelector('[data-spec="create-footer"]').style.position).not.toBe("sticky");
+  });
+
+  it("passo 5 pré-seleciona conta única e avança ao clicar Continuar", async () => {
+    http = installCreateHttp({ accounts: [ACCOUNT] });
+    mount({ isMobile: true });
+    await toInstallmentsMobile();
+    await fillInstallments();
+    await waitFor(() => expect(document.querySelector('[data-spec="CR5"] [data-radio-indicator="checked"]')).toBeTruthy());
+    next();
+    await screen.findByRole("heading", { name: "Confere?" });
+    expect(await screen.findByText("R$ 7.961,20")).toBeTruthy();
+    expect(screen.getByText("Conta principal · baixa sozinha")).toBeTruthy();
   });
 });

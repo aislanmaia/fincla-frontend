@@ -202,7 +202,7 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
   else if (current === "fees") {
     body = (
       <FeesStep state={state} patch={patch} errors={errors} isMobile={isMobile} currency={currency}
-        account={<AccountStep dataSpec="CC6-account" confirmLabel="Confirmo cada uma" accounts={accounts} accountId={state.accountId} onAccount={(id) => patch({ accountId: id })} settlementMode={state.settlementMode}
+        account={<AccountStep dataSpec="CC6-account" label="De onde sai a parcela" confirmLabel="Confirmo cada uma" accounts={accounts} accountId={state.accountId} onAccount={(id) => patch({ accountId: id })} settlementMode={state.settlementMode}
           onSettlementMode={(m) => patch({ settlementMode: m })} isMobile={isMobile} error={errors.account} onCreateAccount={() => navigate("/accounts")} />} />
     );
   } else if (current === "adoption") {
@@ -216,7 +216,7 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
     body = <DisbursementStep state={state} patch={patch} errors={errors} accounts={accounts} isMobile={isMobile} currency={currency} today={today}
       debtLine={`${name} · ${fmtMoney(moneyWire(readMoney(state.principalText, currency).value ?? 0, currency), currency)} · contratado hoje`} />;
   } else {
-    body = <CompletePreview preview={preview} state={withCurrency} name={name} currency={currency}
+    body = <CompletePreview preview={preview} state={withCurrency} name={name} currency={currency} isMobile={isMobile}
       onUseContract={() => patch({ paymentSource: "contract" })} onFixRate={() => { patch({ paymentSource: null }); setStepKey("rate"); }} />;
   }
 

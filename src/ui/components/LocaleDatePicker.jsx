@@ -76,6 +76,10 @@ function parseYmd(s) {
   return dt;
 }
 
+function formatExpandDraft(ymd, locale) {
+  return parseYmd(ymd) ? formatYmdToLocaleDisplay(ymd, locale) : "";
+}
+
 function ymdFromParts(y, m, d) {
   return `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
@@ -116,7 +120,7 @@ export function LocaleDatePicker({
   const buttonRef = useRef(null);
   const inputRef = useRef(null);
   const [popoverPos, setPopoverPos] = useState({ top: 0, left: 0, width: 280 });
-  const [draft, setDraft] = useState(() => formatYmdToLocaleDisplay(value, locale));
+  const [draft, setDraft] = useState(() => (popoverMode === "expand" ? formatExpandDraft(value, locale) : formatYmdToLocaleDisplay(value, locale)));
   const [draftError, setDraftError] = useState(null);
   const dateErrId = useId();
 
@@ -131,9 +135,9 @@ export function LocaleDatePicker({
   );
 
   useEffect(() => {
-    setDraft(formatYmdToLocaleDisplay(value, locale));
+    setDraft(popoverMode === "expand" ? formatExpandDraft(value, locale) : formatYmdToLocaleDisplay(value, locale));
     setDraftError(null);
-  }, [value, locale]);
+  }, [value, locale, popoverMode]);
 
   const formatParseError = useCallback((status) => {
     if (status === "invalid_date") return messages.dateInvalid;
@@ -290,7 +294,7 @@ export function LocaleDatePicker({
       setDraft(formatYmdToLocaleDisplay(res.ymd, locale));
       setDraftError(null);
     } else {
-      setDraft(formatYmdToLocaleDisplay(value, locale));
+      setDraft(popoverMode === "expand" ? formatExpandDraft(value, locale) : formatYmdToLocaleDisplay(value, locale));
       if (res.status === "invalid_date" || res.status === "out_of_range" || res.status === "invalid_format") {
         setDraftError(formatParseError(res.status));
       } else {
@@ -324,6 +328,14 @@ export function LocaleDatePicker({
     if (!el || document.activeElement !== el) return;
     selectAllInInput();
   }, [open, popoverMode, selectAllInInput]);
+
+  useEffect(() => {
+    if (!open || popoverMode !== "expand") return undefined;
+    const timer = setTimeout(() => {
+      wrapRef.current?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+    }, 240);
+    return () => clearTimeout(timer);
+  }, [open, popoverMode]);
 
   const handleExpandInputFocus = () => {
     if (disabled) return;

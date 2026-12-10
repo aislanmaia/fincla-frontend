@@ -436,3 +436,54 @@ describe("erro na busca filtrada de recorrências no completo", () => {
   });
 });
 
+describe("UX no celular: conta única, indicadores de opção, prévia empilhada e rodapé", () => {
+  it("passo 6 exibe rótulo 'De onde sai a parcela', indicadores com 2 contas e pré-seleciona com 1 conta", async () => {
+    http = install();
+    mount();
+    await throughRate({ mode: "balance" });
+    await fillInstallments({ mode: "balance" });
+    next();
+    await screen.findByRole("heading", { name: "Mais alguma coisa?" });
+    expect(screen.getByText("De onde sai a parcela")).toBeTruthy();
+    const accountBlock = document.querySelector('[data-spec="CC6-account"]');
+    expect(accountBlock.querySelectorAll('[data-radio-indicator="unchecked"]')).toHaveLength(2);
+    next();
+    expect(screen.getByText("Escolha de onde sai a parcela.")).toBeTruthy();
+
+    cleanup(); http.uninstall(); clearRequestMemory();
+    http = install({ accounts: [ACCOUNT] });
+    mount();
+    await throughRate({ mode: "balance" });
+    await fillInstallments({ mode: "balance" });
+    next();
+    await screen.findByRole("heading", { name: "Mais alguma coisa?" });
+    await waitFor(() => expect(document.querySelector('[data-spec="CC6-account"] [data-radio-indicator="checked"]')).toBeTruthy());
+    next();
+    await screen.findByRole("heading", { name: "Prévia das parcelas" });
+  });
+
+  it("prévia no celular (passo 7): lista empilhada, 3 totais e rodapé fora de position:sticky", async () => {
+    http = install({ accounts: [ACCOUNT] });
+    mount({ isMobile: true });
+    await throughRate({ mode: "balance" });
+    await fillInstallments({ mode: "balance" });
+    next();
+    await screen.findByRole("heading", { name: "Mais alguma coisa?" });
+    await waitFor(() => expect(document.querySelector('[data-spec="CC6-account"] [data-radio-indicator="checked"]')).toBeTruthy());
+    next();
+    await screen.findByRole("heading", { name: "Prévia das parcelas" });
+    const list = await waitFor(() => {
+      const el = document.querySelector('[data-spec="CC8-table"]');
+      expect(el?.getAttribute("role")).toBe("list");
+      return el;
+    });
+    expect(within(list).getAllByRole("listitem").length).toBeGreaterThan(0);
+    expect(list.textContent).toMatch(/juros .+ · abate .+/);
+    expect(screen.getByText("Total a pagar")).toBeTruthy();
+    expect(screen.getByText("Falta do valor emprestado")).toBeTruthy();
+    expect(screen.getByText("Juros que ainda vão correr")).toBeTruthy();
+    expect(screen.getByText("R$ 67.444,68")).toBeTruthy();
+    expect(document.querySelector('[data-spec="create-footer"]').style.position).not.toBe("sticky");
+  });
+});
+

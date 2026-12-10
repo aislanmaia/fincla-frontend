@@ -36,13 +36,13 @@ export function CreateShell({ isMobile, flowLabel, step, total, question, onBack
 
   if (isMobile) {
     return (
-      <section data-testid="create-flow" aria-label={question} style={{ display: "flex", flexDirection: "column", gap: SPACE[16], padding: `${SPACE[8]}px ${SPACE[16]}px ${SPACE[24]}px`, minHeight: "100%", boxSizing: "border-box" }}>
+      <section data-testid="create-flow" aria-label={question} style={{ display: "flex", flexDirection: "column", gap: SPACE[16], padding: `${SPACE[4]}px 0 ${SPACE[16]}px`, minHeight: "100%", boxSizing: "border-box" }}>
         <span style={{ ...TYPE.support, color: T.inkGhost }}>{header}</span>
         {progress}
         <h1 style={{ ...TYPE.largeTitle, margin: 0, color: T.ink }}>{question}</h1>
         {children}
         {error ? <div role="alert" style={{ ...TYPE.note, color: T.redDeep }}>{error}</div> : null}
-        <div style={{ position: "sticky", bottom: 0, paddingTop: SPACE[8], background: T.bg, marginTop: "auto" }}>{footer}</div>
+        <div data-spec="create-footer" style={{ paddingTop: SPACE[8], marginTop: "auto" }}>{footer}</div>
       </section>
     );
   }

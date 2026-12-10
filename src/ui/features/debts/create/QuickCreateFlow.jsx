@@ -146,10 +146,10 @@ export function QuickCreateFlow({ organizationId, isMobile = false, navigate, ro
     body = (
       <div data-spec="CR2" style={{ display: "flex", flexDirection: "column", gap: SPACE[16] }}>
         <Field label="Nome" htmlFor="debt-name" error={errors.name}>
-          <TextField id="debt-name" autoFocus isMobile={isMobile} value={state.name} placeholder="Empréstimo pessoal" invalid={Boolean(errors.name)} onChange={(v) => patch({ name: v, nameTouched: true })} />
+          <TextField id="debt-name" autoFocus isMobile={isMobile} value={state.name} placeholder="Ex.: Empréstimo pessoal" invalid={Boolean(errors.name)} onChange={(v) => patch({ name: v, nameTouched: true })} />
         </Field>
         <Field label={isMobile ? "Com quem" : "Com quem · banco, financeira ou pessoa"} help={isMobile ? "banco, financeira ou pessoa" : null} htmlFor="debt-who">
-          <TextField id="debt-who" isMobile={isMobile} value={state.counterparty} placeholder="Financeira Exemplo" onChange={(v) => patch({ counterparty: v })} />
+          <TextField id="debt-who" isMobile={isMobile} value={state.counterparty} placeholder="Ex.: Banco Itaú" onChange={(v) => patch({ counterparty: v })} />
         </Field>
       </div>
     );
@@ -174,13 +174,13 @@ export function QuickCreateFlow({ organizationId, isMobile = false, navigate, ro
     body = (
       <div data-spec="CR4" style={{ display: "flex", flexDirection: "column", gap: SPACE[16] }}>
         <Field label="Valor da parcela" htmlFor="debt-installment" error={errors.installment}>
-          <MoneyField id="debt-installment" isMobile={isMobile} currency={currency} value={state.installmentText} placeholder="R$ 612,40" invalid={Boolean(errors.installment)} onChange={(v) => patch({ installmentText: v })} />
+          <MoneyField id="debt-installment" isMobile={isMobile} currency={currency} value={state.installmentText} placeholder="Ex.: R$ 612,40" invalid={Boolean(errors.installment)} onChange={(v) => patch({ installmentText: v })} />
         </Field>
         <Field label="Quantas faltam" htmlFor="debt-remaining" error={errors.remaining ?? range?.text}>
-          <TextField id="debt-remaining" isMobile={isMobile} inputMode="numeric" maxLength={3} value={state.remainingText} placeholder="13" invalid={Boolean(errors.remaining ?? range)} onChange={(v) => patch({ remainingText: v.replace(/\D/g, "") })} />
+          <TextField id="debt-remaining" isMobile={isMobile} inputMode="numeric" maxLength={3} value={state.remainingText} placeholder="Ex.: 13" invalid={Boolean(errors.remaining ?? range)} onChange={(v) => patch({ remainingText: v.replace(/\D/g, "") })} />
         </Field>
         <Field label="Total de parcelas do contrato · opcional" htmlFor="debt-total" error={errors.total} help="Com o total, o Fincla mostra “11/24”.">
-          <TextField id="debt-total" isMobile={isMobile} inputMode="numeric" maxLength={3} value={state.totalText} placeholder="24" invalid={Boolean(errors.total)} onChange={(v) => patch({ totalText: v.replace(/\D/g, "") })} />
+          <TextField id="debt-total" isMobile={isMobile} inputMode="numeric" maxLength={3} value={state.totalText} placeholder="Ex.: 24" invalid={Boolean(errors.total)} onChange={(v) => patch({ totalText: v.replace(/\D/g, "") })} />
         </Field>
         <Field label="Próximo vencimento" htmlFor="debt-next-due" error={errors.nextDue}>
           <DateField id="debt-next-due" ariaLabel="Próximo vencimento" isMobile={isMobile} value={state.nextDue} onChange={(v) => patch({ nextDue: v })} />

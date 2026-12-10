@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect, useRef } from "react";
 
 import { Btn } from "../../../components/primitives.jsx";
 import { SkelBlock } from "../../../components/Skeleton.jsx";
@@ -12,8 +12,16 @@ import { Field, InfoBox, OptionList } from "./fields.jsx";
  * CR5 / CC6 (conta): “De onde sai a parcela?” com as contas ativas (sem saldo ao lado) e “Quando vencer”.
  * `accounts` vem de `useAccountsForPayment`; erro e vazio têm a frase da SPEC (B4 §5).
  */
-export function AccountStep({ accounts, accountId, onAccount, settlementMode, onSettlementMode, isMobile, error, onCreateAccount, dataSpec = "CR5", confirmLabel = null }) {
+export function AccountStep({ accounts, accountId, onAccount, settlementMode, onSettlementMode, isMobile, error, onCreateAccount, dataSpec = "CR5", confirmLabel = null, label = null }) {
   const { status, options, retry } = accounts;
+  const onAccountRef = useRef(onAccount);
+  onAccountRef.current = onAccount;
+  useEffect(() => {
+    if (status === "ready" && options.length === 1 && !accountId) {
+      onAccountRef.current?.(options[0].id);
+    }
+  }, [status, options, accountId]);
+
   let list;
   if (status === "loading" || status === "idle") {
     list = <div aria-busy="true" style={{ display: "flex", flexDirection: "column", gap: SPACE[8] }}><SkelBlock height={SPACE[24] * 2} /><SkelBlock height={SPACE[24] * 2} /></div>;
@@ -31,8 +39,14 @@ export function AccountStep({ accounts, accountId, onAccount, settlementMode, on
   }
   return (
     <div data-spec={dataSpec} style={{ display: "flex", flexDirection: "column", gap: SPACE[16] }}>
-      {list}
-      {error ? <span role="alert" style={{ ...TYPE.support, color: T.redDeep }}>{error}</span> : null}
+      {label ? (
+        <Field label={label} error={error}>{list}</Field>
+      ) : (
+        <>
+          {list}
+          {error ? <span role="alert" style={{ ...TYPE.support, color: T.redDeep }}>{error}</span> : null}
+        </>
+      )}
       <Field label="Quando vencer">
         <SegmentedControl ariaLabel="Quando vencer" size={isMobile ? "mobile" : "desktop"} value={settlementMode} onChange={onSettlementMode}
           options={[{ value: "auto", label: "Baixa sozinha" }, { value: "confirm", label: confirmLabel ?? (isMobile ? "Confirmo cada uma" : "Confirmo cada pagamento") }]} />

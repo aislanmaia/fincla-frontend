@@ -34,13 +34,13 @@ export function AmountStep({ state, patch, errors, isMobile, currency, today }) 
       {errors.mode ? <span role="alert" style={{ ...TYPE.support, color: T.redDeep }}>{errors.mode}</span> : null}
       {state.mode === "contract" ? (
         <Field label="Valor financiado" htmlFor="debt-principal" error={errors.principal} help="Só o que o banco emprestou, sem a entrada.">
-          <MoneyField id="debt-principal" isMobile={isMobile} currency={currency} value={state.principalText} placeholder="R$ 60.000,00" invalid={Boolean(errors.principal)} onChange={(v) => patch({ principalText: v })} />
+          <MoneyField id="debt-principal" isMobile={isMobile} currency={currency} value={state.principalText} placeholder="Ex.: R$ 60.000,00" invalid={Boolean(errors.principal)} onChange={(v) => patch({ principalText: v })} />
         </Field>
       ) : null}
       {state.mode === "balance" ? (
         <>
           <Field label="Saldo de hoje" htmlFor="debt-balance" error={errors.balance}>
-            <MoneyField id="debt-balance" isMobile={isMobile} currency={currency} value={state.balanceText} placeholder="R$ 49.403,17" invalid={Boolean(errors.balance)} onChange={(v) => patch({ balanceText: v })} />
+            <MoneyField id="debt-balance" isMobile={isMobile} currency={currency} value={state.balanceText} placeholder="Ex.: R$ 49.403,17" invalid={Boolean(errors.balance)} onChange={(v) => patch({ balanceText: v })} />
           </Field>
           <Field label="Em que data?" htmlFor="debt-balance-date" error={errors.balanceDate}>
             <DateField id="debt-balance-date" ariaLabel="Data do saldo" isMobile={isMobile} value={state.balanceDate} max={today} onChange={(v) => patch({ balanceDate: v })} />
@@ -59,7 +59,7 @@ export function RateStep({ state, patch, errors, isMobile, currency }) {
     <div data-spec="CC3" style={stack}>
       <Field label="Taxa de juros" htmlFor="debt-rate" error={errors.rate}>
         <div style={{ display: "flex", gap: SPACE[8] }}>
-          <div style={{ flex: 1 }}><TextField id="debt-rate" autoFocus isMobile={isMobile} inputMode="decimal" value={state.rateText} placeholder="1,79" invalid={Boolean(errors.rate)} onChange={(v) => patch({ rateText: v.replace(/[^\d.,]/g, "") })} /></div>
+          <div style={{ flex: 1 }}><TextField id="debt-rate" autoFocus isMobile={isMobile} inputMode="decimal" value={state.rateText} placeholder="Ex.: 1,79" invalid={Boolean(errors.rate)} onChange={(v) => patch({ rateText: v.replace(/[^\d.,]/g, "") })} /></div>
           <Select aria-label="Período da taxa" value={state.ratePeriod} onChange={(e) => patch({ ratePeriod: e.target.value })}>
             <option value="month">% ao mês</option>
             <option value="year">% ao ano</option>
@@ -122,7 +122,7 @@ export function InstallmentsStep({ state, patch, errors, isMobile, currency, fir
       {state.mode === "balance" ? (
         <>
           <Field label="Quantas faltam" htmlFor="debt-remaining" error={errors.remaining}>
-            <TextField id="debt-remaining" isMobile={isMobile} inputMode="numeric" maxLength={3} value={state.remainingText} placeholder="36" invalid={Boolean(errors.remaining)} onChange={(v) => patch({ remainingText: digits(v) })} />
+            <TextField id="debt-remaining" isMobile={isMobile} inputMode="numeric" maxLength={3} value={state.remainingText} placeholder="Ex.: 36" invalid={Boolean(errors.remaining)} onChange={(v) => patch({ remainingText: digits(v) })} />
           </Field>
           <Field label="Próximo vencimento" htmlFor="debt-next-due" error={errors.nextDue}>
             <DateField id="debt-next-due" ariaLabel="Próximo vencimento" isMobile={isMobile} value={state.nextDue} onChange={(v) => patch({ nextDue: v })} />
@@ -137,15 +137,15 @@ export function InstallmentsStep({ state, patch, errors, isMobile, currency, fir
             <DateField id="debt-first-due" ariaLabel="1ª parcela" isMobile={isMobile} value={state.firstDue} onChange={(v) => patch({ firstDue: v })} />
           </Field>
           <Field label="Número de parcelas" htmlFor="debt-number" error={errors.number}>
-            <TextField id="debt-number" isMobile={isMobile} inputMode="numeric" maxLength={3} value={state.numberText} placeholder="48" invalid={Boolean(errors.number)} onChange={(v) => patch({ numberText: digits(v) })} />
+            <TextField id="debt-number" isMobile={isMobile} inputMode="numeric" maxLength={3} value={state.numberText} placeholder="Ex.: 48" invalid={Boolean(errors.number)} onChange={(v) => patch({ numberText: digits(v) })} />
           </Field>
           <Field label="Quantas você já pagou?" htmlFor="debt-paid-before" error={errors.paidBefore} help="As já pagas ficam como “pagas antes do Fincla”, sem valores.">
-            <TextField id="debt-paid-before" isMobile={isMobile} inputMode="numeric" maxLength={3} value={state.paidBeforeText} placeholder="12" invalid={Boolean(errors.paidBefore)} onChange={(v) => patch({ paidBeforeText: digits(v) })} />
+            <TextField id="debt-paid-before" isMobile={isMobile} inputMode="numeric" maxLength={3} value={state.paidBeforeText} placeholder="Ex.: 12" invalid={Boolean(errors.paidBefore)} onChange={(v) => patch({ paidBeforeText: digits(v) })} />
           </Field>
         </>
       )}
       <Field label="Parcela do contrato · opcional, para conferir" htmlFor="debt-contract-payment" error={errors.contractPayment}>
-        <MoneyField id="debt-contract-payment" isMobile={isMobile} currency={currency} value={state.contractPaymentText} placeholder="R$ 1.873,47" invalid={Boolean(errors.contractPayment)} onChange={(v) => patch({ contractPaymentText: v, paymentSource: null })} />
+        <MoneyField id="debt-contract-payment" isMobile={isMobile} currency={currency} value={state.contractPaymentText} placeholder="Ex.: R$ 1.873,47" invalid={Boolean(errors.contractPayment)} onChange={(v) => patch({ contractPaymentText: v, paymentSource: null })} />
       </Field>
       {firstPeriod ? (
         <>
@@ -163,10 +163,10 @@ export function FeesStep({ state, patch, errors, isMobile, currency, account }) 
     <div data-spec="CC6" style={stack}>
       <span style={{ ...TYPE.support, color: T.inkGhost }}>Tudo opcional, menos a conta.</span>
       <Field label="Tarifas por parcela" htmlFor="debt-fees" error={errors.fees}>
-        <MoneyField id="debt-fees" isMobile={isMobile} currency={currency} value={state.feesText} placeholder="opcional" invalid={Boolean(errors.fees)} onChange={(v) => patch({ feesText: v })} />
+        <MoneyField id="debt-fees" isMobile={isMobile} currency={currency} value={state.feesText} placeholder="Opcional" invalid={Boolean(errors.fees)} onChange={(v) => patch({ feesText: v })} />
       </Field>
       <Field label="CET ao ano" htmlFor="debt-cet" error={errors.cet} help="O CET do contrato inclui IOF e seguros; o Fincla guarda para comparar, não recalcula.">
-        <TextField id="debt-cet" isMobile={isMobile} inputMode="decimal" value={state.cetText} placeholder="31,2%" invalid={Boolean(errors.cet)} onChange={(v) => patch({ cetText: v.replace(/[^\d.,]/g, "") })} />
+        <TextField id="debt-cet" isMobile={isMobile} inputMode="decimal" value={state.cetText} placeholder="Ex.: 31,2%" invalid={Boolean(errors.cet)} onChange={(v) => patch({ cetText: v.replace(/[^\d.,]/g, "") })} />
       </Field>
       {account}
     </div>
