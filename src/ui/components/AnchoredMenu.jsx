@@ -119,7 +119,7 @@ export function AnchoredMenu({ anchorRef, onClose, width, align = "right", scrim
           onKeyDown={onMenuKeyDown}
           onFocus={() => { focusInsideRef.current = true; }}
           onBlur={(e) => { if (!menuRef.current?.contains(e.relatedTarget)) focusInsideRef.current = false; }}
-          style={{ position: "absolute", pointerEvents: "auto", width, boxSizing: "border-box", overflowY: "auto", overscrollBehavior: "contain",
+          style={{ position: "absolute", pointerEvents: "auto", width, boxSizing: "border-box", overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain",
             background: T.surface, border: `1px solid ${T.border}`, ...style,
             ...(pos ? { left: pos.left, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxHeight, maxWidth: pos.maxWidth } : { left: 0, top: 0, visibility: "hidden" }) }}>
           {children}

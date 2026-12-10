@@ -143,8 +143,9 @@ describe("celular", () => {
     fireEvent.click(screen.getByRole("button", { name: "Mais ações de dívidas" }));
     const menu = screen.getByRole("menu", { name: "Mais ações de dívidas" });
     expect(screen.queryByRole("dialog")).toBeNull();
-    expect(within(menu).getByText("Cadastrar dívida")).toBeTruthy();
+    expect(within(menu).queryByText("Cadastrar dívida")).toBeNull();
     expect(within(menu).getByRole("menuitem", { name: /Cadastro rápido/ })).toBeTruthy();
+    expect(within(menu).getByRole("menuitem", { name: /Cadastro completo/ })).toBeTruthy();
     expect(within(menu).getByText("Ordenar por")).toBeTruthy();
     expect(within(menu).getByRole("menuitemradio", { name: "Tipo" })).toBeTruthy();
     expect(within(menu).getByRole("menuitemradio", { name: "Mais cara primeiro" })).toBeTruthy();
@@ -269,6 +270,7 @@ describe("B1 estados e linhas (A5, L16, L27, L30, L40–L46)", () => {
     fireEvent.click(screen.getByRole("button", { name: "+ Cadastrar dívida" }));
     const createMenu = screen.getByRole("menu", { name: "Cadastrar dívida" });
     expect(screen.queryByRole("dialog")).toBeNull();
+    expect(within(createMenu).queryByText("Cadastrar dívida")).toBeNull();
     expect(within(createMenu).getByRole("menuitem", { name: /Cadastro rápido/ })).toBeTruthy();
     expect(within(createMenu).getByRole("menuitem", { name: /Cadastro completo/ })).toBeTruthy();
     expect(within(createMenu).queryByText("Ordenar por")).toBeNull();

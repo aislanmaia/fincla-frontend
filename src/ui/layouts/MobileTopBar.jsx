@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useId, useRef, useState } from "react";
-import { ChevronLeft } from "lucide-react";
+import { Check, ChevronLeft } from "lucide-react";
 
 import { RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../tokens";
 import { G, TYPE } from "../typography";
@@ -35,14 +35,39 @@ function MenuButton({ actions, width = 220 }) {
         <svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" /></svg>
       </button>
       {open ? (
-        <AnchoredMenu anchorRef={buttonRef} id={menuId} onClose={close} width={width} style={{ borderRadius: RADIUS.chip, boxShadow: "0 8px 24px rgba(0,0,0,0.14)", padding: SPACE[4] }}>
+        <AnchoredMenu anchorRef={buttonRef} id={menuId} onClose={close} width={width} style={{ borderRadius: RADIUS.panel, boxShadow: T.panel, padding: SPACE[6], display: "flex", flexDirection: "column", gap: SPACE[2] }}>
           {actions.map((a) => (
-            <button key={a.key} type="button" role="menuitem" disabled={a.disabled ? true : undefined} aria-disabled={a.disabled ? true : undefined}
-              onClick={(e) => { e.stopPropagation(); if (a.disabled) return; setOpen(false); a.onRun(); }}
-              style={{ ...TYPE.rowTextSheet, display: "block", flexShrink: 0, width: "100%", minHeight: TOUCH_TARGET, padding: a.disabled && a.reason ? `${SPACE[8]}px ${SPACE[12]}px` : `0 ${SPACE[12]}px`, border: 0, background: "transparent", textAlign: "left", cursor: a.disabled ? "default" : "pointer", color: a.disabled ? T.inkGhost : a.danger ? T.red : T.ink }}>
-              {a.label}
-              {a.disabled && a.reason ? <span style={{ ...TYPE.rowMeta, display: "block", marginTop: SPACE[2], color: T.inkGhost }}>{a.reason}</span> : null}
-            </button>
+            <React.Fragment key={a.key}>
+              {a.divider ? <div role="separator" style={{ borderTop: `1px solid ${T.grayLight}`, margin: `${SPACE[4]}px ${SPACE[8]}px` }} /> : null}
+              {a.sectionLabel ? <div style={{ ...TYPE.kpiLabelMobile, color: T.inkGhost, padding: `${SPACE[4]}px ${SPACE[12]}px ${SPACE[2]}px` }}>{a.sectionLabel}</div> : null}
+              <button type="button" role="menuitem" disabled={a.disabled ? true : undefined} aria-disabled={a.disabled ? true : undefined}
+                onClick={(e) => { e.stopPropagation(); if (a.disabled) return; setOpen(false); a.onRun(); }}
+                style={{
+                  ...TYPE.rowTextSheet,
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: SPACE[8],
+                  flexShrink: 0,
+                  width: "100%",
+                  boxSizing: "border-box",
+                  minHeight: TOUCH_TARGET,
+                  padding: a.disabled && a.reason ? `${SPACE[8]}px ${SPACE[12]}px` : `0 ${SPACE[12]}px`,
+                  border: 0,
+                  borderRadius: RADIUS.option,
+                  background: a.checked ? T.blueLight : "transparent",
+                  textAlign: "left",
+                  cursor: a.disabled ? "default" : "pointer",
+                  fontWeight: a.checked ? TYPE.rowName.fontWeight : TYPE.rowTextSheet.fontWeight,
+                  color: a.disabled ? T.inkGhost : a.danger ? T.red : a.checked ? T.blueDeep : T.ink,
+                }}>
+                <span style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+                  <span>{a.label}</span>
+                  {a.disabled && a.reason ? <span style={{ ...TYPE.rowMeta, display: "block", marginTop: SPACE[2], color: T.inkGhost }}>{a.reason}</span> : null}
+                </span>
+                {a.checked ? <Check size={16} strokeWidth={2.4} color={T.blue} aria-hidden="true" style={{ flex: "none" }} /> : null}
+              </button>
+            </React.Fragment>
           ))}
         </AnchoredMenu>
       ) : null}

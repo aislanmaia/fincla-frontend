@@ -74,7 +74,7 @@ export function MenuItem({ label, badge = null, onSelect, tone = "default", mobi
         opacity: disabled ? 0.48 : 1,
       }}
     >
-      <span style={{ minWidth: 0 }}>{label}</span>
+      <span style={{ flex: 1, minWidth: 0 }}>{label}</span>
       {badge !== null && badge !== undefined && badge !== "" ? <Badge>{badge}</Badge> : null}
     </button>
   );

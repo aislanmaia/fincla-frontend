@@ -82,8 +82,8 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
   useMobileMenu(isMobile && data && !empty ? [
     { key: "quick", label: "Cadastro rápido", onRun: openQuick },
     { key: "complete", label: "Cadastro completo", onRun: openComplete },
-    { key: "sort-family", label: sort === SORT_FAMILY ? "Ordenar por tipo ✓" : "Ordenar por tipo", onRun: () => changeSort(SORT_FAMILY) },
-    { key: "sort-rate", label: sort === SORT_RATE ? "Mais cara primeiro ✓" : "Mais cara primeiro", onRun: () => changeSort(SORT_RATE) },
+    { key: "sort-family", label: "Tipo", divider: true, sectionLabel: "Ordenar por", checked: sort === SORT_FAMILY, onRun: () => changeSort(SORT_FAMILY) },
+    { key: "sort-rate", label: "Mais cara primeiro", checked: sort === SORT_RATE, onRun: () => changeSort(SORT_RATE) },
   ] : []);
   const openCards = () => go("/cards");
   const openInstallments = (id) => go(`/debts/${id}?tab=schedule`);
