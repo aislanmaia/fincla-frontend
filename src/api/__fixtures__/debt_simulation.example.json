@@ -90,7 +90,10 @@
             "currency": "BRL"
           },
           "future_fees": null,
-          "last_installment": null,
+          "last_installment": {
+            "amount": "1873.23",
+            "currency": "BRL"
+          },
           "balance_series": [
             {
               "date": "2027-01-10",
@@ -351,7 +354,10 @@
             "currency": "BRL"
           },
           "future_fees": null,
-          "last_installment": null,
+          "last_installment": {
+            "amount": "1458.28",
+            "currency": "BRL"
+          },
           "balance_series": [
             {
               "date": "2027-01-10",
@@ -566,7 +572,10 @@
             "currency": "BRL"
           },
           "future_fees": null,
-          "last_installment": null,
+          "last_installment": {
+            "amount": "1873.23",
+            "currency": "BRL"
+          },
           "balance_series": [
             {
               "date": "2027-01-10",
@@ -827,7 +836,10 @@
             "currency": "BRL"
           },
           "future_fees": null,
-          "last_installment": null,
+          "last_installment": {
+            "amount": "1486.37",
+            "currency": "BRL"
+          },
           "balance_series": [
             {
               "date": "2027-01-10",
@@ -1139,7 +1151,10 @@
             "currency": "BRL"
           },
           "future_fees": null,
-          "last_installment": null,
+          "last_installment": {
+            "amount": "1873.23",
+            "currency": "BRL"
+          },
           "balance_series": [
             {
               "date": "2026-12-10",
@@ -1407,7 +1422,10 @@
             "currency": "BRL"
           },
           "future_fees": null,
-          "last_installment": null,
+          "last_installment": {
+            "amount": "1873.47",
+            "currency": "BRL"
+          },
           "balance_series": [
             {
               "date": "2026-12-10",

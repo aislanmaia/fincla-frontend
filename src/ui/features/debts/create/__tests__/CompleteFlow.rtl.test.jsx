@@ -387,7 +387,7 @@ describe("R-CR5 e copy do completo", () => {
     expect(screen.queryByText(/Tabela Price/)).toBeNull();
     expect(screen.getByText("Falta do valor emprestado")).toBeTruthy();
     expect(screen.getByText("Juros que ainda vão correr")).toBeTruthy();
-    expect(screen.getByText("R$ 122.299,19")).toBeTruthy();
+    expect(screen.getByText("R$ 123.499,20")).toBeTruthy();
   });
 });
 

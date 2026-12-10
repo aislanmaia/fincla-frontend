@@ -50,11 +50,11 @@ describe("fixture debt_simulation (cópia do BE)", () => {
     }
   });
 
-  it("E26: last_installment é null nos 6 resumos do exemplo (o tipo aceita null; a tela não formata sem checar)", () => {
+  it("E26: last_installment vem preenchido nos 6 resumos do exemplo e fmtMoney(null) devolve —", () => {
     const summaries = ["payoff_scenarios", "payoff_scenarios_settle_on"].flatMap((k) => comparisons(sim[k]).flatMap((c) => [c.base, c.alternative]));
     expect(summaries).toHaveLength(8 - 2);
-    for (const summary of summaries) expect(summary.last_installment).toBeNull();
-    expect(fmtMoney(summaries[0].last_installment)).toBe("—");
+    for (const summary of summaries) expect(fmtMoney(summary.last_installment)).toMatch(/^R\$ /);
+    expect(fmtMoney(null)).toBe("—");
   });
 
   it("E26 com settle_on: settlement_amount traz o valor da quitação naquela data", () => {

@@ -12,7 +12,8 @@ import { errorMessage, isKnownWarning, warningText } from "../../ui/features/deb
 
 const ACTION_KEYS = [
   "errors", "mark_paid_response", "mark_paid_with_excess_response", "movements", "movements_received",
-  "prepayment_preview", "prepayment_response", "settle_preview", "settle_response", "settle_undo_response",
+  "prepayment_declared_response", "prepayment_preview", "prepayment_response", "settle_preview",
+  "settle_response", "settle_undo_response",
 ];
 
 const warningsOf = (obj) => [

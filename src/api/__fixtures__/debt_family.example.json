@@ -952,11 +952,7 @@
     "adopted_series": null,
     "settlement": null,
     "notes": null,
-    "updated_by": {
-      "user_id": "00000000-0000-4000-8000-000000000009",
-      "name": "consultor.golden@test.com",
-      "role": "consultant"
-    },
+    "updated_by": null,
     "undo": null
   },
   "detail_declared": {
@@ -1136,11 +1132,7 @@
     },
     "settlement": null,
     "notes": null,
-    "updated_by": {
-      "user_id": "00000000-0000-4000-8000-000000000007",
-      "name": "golden.owner@test.com",
-      "role": "owner"
-    },
+    "updated_by": null,
     "undo": null
   },
   "detail_offer_pending": {
@@ -1355,11 +1347,7 @@
     "adopted_series": null,
     "settlement": null,
     "notes": null,
-    "updated_by": {
-      "user_id": "00000000-0000-4000-8000-000000000007",
-      "name": "golden.owner@test.com",
-      "role": "owner"
-    },
+    "updated_by": null,
     "undo": null
   },
   "preview_complete_mismatch": {
@@ -6696,20 +6684,20 @@
       }
     },
     "remaining": {
-      "count": 99,
+      "count": 100,
       "remaining_total": {
-        "amount": "122299.19",
+        "amount": "123499.20",
         "currency": "BRL"
       },
       "remaining_total_display": {
-        "count": 99,
+        "count": 100,
         "installment": {
           "amount": "1200.01",
           "currency": "BRL"
         }
       },
       "future_interest": {
-        "amount": "112299.20",
+        "amount": "113499.20",
         "currency": "BRL"
       },
       "principal_outstanding": {
@@ -8559,7 +8547,11 @@
       "period": "month",
       "basis": "effective"
     },
-    "rate_annual": null,
+    "rate_annual": {
+      "value": "0.2373",
+      "period": "year",
+      "basis": "effective"
+    },
     "rate_source": "contract",
     "installment_amount": {
       "amount": "1873.47",
@@ -8723,11 +8715,7 @@
     "adopted_series": null,
     "settlement": null,
     "notes": null,
-    "updated_by": {
-      "user_id": "00000000-0000-4000-8000-000000000009",
-      "name": "consultor.golden@test.com",
-      "role": "consultant"
-    },
+    "updated_by": null,
     "undo": null
   }
 }
