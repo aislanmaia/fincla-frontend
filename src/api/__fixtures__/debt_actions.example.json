@@ -254,11 +254,7 @@
       "adopted_series": null,
       "settlement": null,
       "notes": null,
-      "updated_by": {
-        "user_id": null,
-        "name": "<name>",
-        "role": "owner"
-      },
+      "updated_by": null,
       "undo": null
     },
     "warnings": [],
@@ -587,11 +583,7 @@
       "adopted_series": null,
       "settlement": null,
       "notes": null,
-      "updated_by": {
-        "user_id": null,
-        "name": "<name>",
-        "role": "owner"
-      },
+      "updated_by": null,
       "undo": null
     },
     "warnings": [
@@ -922,11 +914,7 @@
       "adopted_series": null,
       "settlement": null,
       "notes": null,
-      "updated_by": {
-        "user_id": null,
-        "name": "<name>",
-        "role": "owner"
-      },
+      "updated_by": null,
       "undo": null
     },
     "warnings": [
@@ -1141,11 +1129,7 @@
       "adopted_series": null,
       "settlement": null,
       "notes": null,
-      "updated_by": {
-        "user_id": null,
-        "name": "<name>",
-        "role": "owner"
-      },
+      "updated_by": null,
       "undo": null
     },
     "warnings": [],
