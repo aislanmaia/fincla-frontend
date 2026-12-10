@@ -3,6 +3,7 @@ import { useRouter } from "@tanstack/react-router";
 
 import { newUndoKey, replayUndo, unarchiveDebt } from "../../../../api/debts";
 import { SegmentedControl } from "../../../components/SegmentedControl.jsx";
+import { useMobileMenu } from "../../../layouts/mobileChrome.js";
 import { SPACE, T, TOUCH_TARGET } from "../../../tokens.js";
 import { TYPE } from "../../../typography.js";
 import { afterWrite } from "../../cards/model/hooks/useUndoNotice.js";
@@ -13,7 +14,7 @@ import { localToday } from "../model/debtFormat.js";
 import { useAdoptionCandidates } from "../model/hooks/useAdoptionCandidates.js";
 import { useDebts } from "../model/hooks/useDebts.js";
 import { ClosedDebtsPanel } from "./ClosedDebtsPanel.jsx";
-import { CreateMenuButton, MobileMenuSheet } from "./CreateMenu.jsx";
+import { CreateMenuButton, MobileCreateMenuButton, MobileMoreMenuButton, MobileSortMenuButton } from "./CreateMenu.jsx";
 import { DebtsEmptyState } from "./DebtsEmptyState.jsx";
 import { CardsBlock, FamilyGroup, ListError, ListSkeleton, OverdueStrip, RankTable } from "./ListBlocks.jsx";
 import { ListSummary } from "./ListSummary.jsx";
@@ -68,17 +69,22 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
 
   const candidates = useAdoptionCandidates({ organizationId, enabled: empty });
   const [drawer, setDrawer] = useState(false);
-  const [menu, setMenu] = useState(false);
   const closed = useDebts({ organizationId, status: "closed", enabled: drawer });
   useRefetchOnDebtChange({ organizationId, reload: list.reload });
   useRefetchOnDebtChange({ organizationId, reload: closed.reload, enabled: drawer });
   const closedLink = closedLinkText(data?.closed_counts);
   const closedCount = (data?.closed_counts?.settled ?? 0) + (data?.closed_counts?.archived ?? 0);
 
-
   const openDebt = (id) => go(`/debts/${id}`);
-  const openQuick = () => { setMenu(false); go("/debts/new/quick"); };
-  const openComplete = () => { setMenu(false); go("/debts/new/complete"); };
+  const openQuick = () => go("/debts/new/quick");
+  const openComplete = () => go("/debts/new/complete");
+
+  useMobileMenu(isMobile && data && !empty ? [
+    { key: "quick", label: "Cadastro rápido", onRun: openQuick },
+    { key: "complete", label: "Cadastro completo", onRun: openComplete },
+    { key: "sort-family", label: sort === SORT_FAMILY ? "Ordenar por tipo ✓" : "Ordenar por tipo", onRun: () => changeSort(SORT_FAMILY) },
+    { key: "sort-rate", label: sort === SORT_RATE ? "Mais cara primeiro ✓" : "Mais cara primeiro", onRun: () => changeSort(SORT_RATE) },
+  ] : []);
   const openCards = () => go("/cards");
   const openInstallments = (id) => go(`/debts/${id}?tab=schedule`);
   const noteValue = (id) => go(`/debts/${id}?action=record-balance`);
@@ -110,10 +116,9 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
   const header = (
     <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12] }}>
       {title}
-      {isMobile ? (
-        <button type="button" aria-label="Mais ações de dívidas" aria-haspopup="menu" onClick={() => setMenu(true)}
-          style={{ ...TYPE.cardTitle, width: TOUCH_TARGET, height: TOUCH_TARGET, border: 0, background: "transparent", color: T.ink, cursor: "pointer" }}>⋯</button>
-      ) : <CreateMenuButton onQuick={openQuick} onComplete={openComplete} />}
+      {isMobile
+        ? (data && !empty ? <MobileMoreMenuButton sort={sort} onSort={changeSort} onQuick={openQuick} onComplete={openComplete} /> : null)
+        : <CreateMenuButton onQuick={openQuick} onComplete={openComplete} />}
     </div>
   );
 
@@ -141,10 +146,8 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
         <OverdueStrip overdue={data.totals?.overdue} onOpen={openInstallments} />
         {isMobile ? (
           <div data-spec="L-M5" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], minHeight: TOUCH_TARGET }}>
-            <button type="button" aria-haspopup="menu" onClick={() => setMenu(true)} style={{ ...TYPE.support, color: T.inkLight, border: 0, background: "transparent", padding: 0, minHeight: TOUCH_TARGET, cursor: "pointer" }}>
-              {"Ordenar por "}<strong style={{ ...TYPE.supportStrong, color: T.ink }}>{`${SORT_OPTIONS.find((o) => o.value === sort)?.label} ▾`}</strong>
-            </button>
-            <button type="button" aria-haspopup="menu" onClick={() => setMenu(true)} style={{ ...TYPE.rowName, color: T.blue, border: 0, background: "transparent", padding: 0, minHeight: TOUCH_TARGET, cursor: "pointer" }}>+ Cadastrar dívida</button>
+            <MobileSortMenuButton sort={sort} onSort={changeSort} />
+            <MobileCreateMenuButton onQuick={openQuick} onComplete={openComplete} />
           </div>
         ) : (
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[12], marginTop: SPACE[8] }}>
@@ -177,7 +180,6 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
           style={{ ...TYPE.tab, alignSelf: "flex-start", minHeight: TOUCH_TARGET, border: 0, background: "transparent", color: T.inkLight, cursor: "pointer", textDecoration: "none", padding: 0 }}>{closedLink}</button>
       ) : null}
       {drawer ? <ClosedDebtsPanel resource={closed} count={closedCount} isMobile={isMobile} onOpen={(id) => { setDrawer(false); openDebt(id); }} onUnarchive={unarchive} onRetry={closed.reload} onClose={() => setDrawer(false)} /> : null}
-      {menu ? <MobileMenuSheet sort={sort} onSort={(v) => { changeSort(v); setMenu(false); }} onQuick={openQuick} onComplete={openComplete} onClose={() => setMenu(false)} /> : null}
     </div>
   );
 }

@@ -136,14 +136,20 @@ describe("B2 vazio", () => {
 });
 
 describe("celular", () => {
-  it("⋯ abre a folha com Cadastrar e Ordenar por, sem Simular", async () => {
+  it("⋯ abre o menu ancorado com Cadastrar e Ordenar por, sem gaveta, sem Simular e sem Cancelar", async () => {
     http = install();
     mount({ isMobile: true });
     await screen.findByText("Apartamento");
     fireEvent.click(screen.getByRole("button", { name: "Mais ações de dívidas" }));
-    expect((await screen.findAllByText("Ordenar por")).length).toBeGreaterThan(1);
-    expect(screen.getByText("Cadastro rápido")).toBeTruthy();
+    const menu = screen.getByRole("menu", { name: "Mais ações de dívidas" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(within(menu).getByText("Cadastrar dívida")).toBeTruthy();
+    expect(within(menu).getByRole("menuitem", { name: /Cadastro rápido/ })).toBeTruthy();
+    expect(within(menu).getByText("Ordenar por")).toBeTruthy();
+    expect(within(menu).getByRole("menuitemradio", { name: "Tipo" })).toBeTruthy();
+    expect(within(menu).getByRole("menuitemradio", { name: "Mais cara primeiro" })).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/Simular empréstimo novo/);
+    expect(within(menu).queryByText("Cancelar")).toBeNull();
   });
 });
 
@@ -242,14 +248,33 @@ describe("B1 estados e linhas (A5, L16, L27, L30, L40–L46)", () => {
     expect(await screen.findByText("Mostrando 3 dívidas.")).toBeTruthy();
   });
 
-  it("L-M5 no celular: “Ordenar por Tipo ▾” e “+ Cadastrar dívida” abrem a folha do ⋯", async () => {
+  it("L-M5 no celular: “Ordenar por Tipo ▾” e “+ Cadastrar dívida” abrem menus próprios ancorados (sem gaveta)", async () => {
     http = install();
-    mount({ isMobile: true });
+    const { navigate } = mount({ isMobile: true });
     await screen.findByText("Apartamento");
     expect(document.querySelector('[data-spec="L-M5"]')).toBeTruthy();
     expect(screen.getByText("Tipo ▾")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /Ordenar por/ }));
+    const sortMenu = screen.getByRole("menu", { name: "Ordenar por" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(within(sortMenu).getByRole("menuitemradio", { name: "Tipo" })).toBeTruthy();
+    expect(within(sortMenu).getByRole("menuitemradio", { name: "Mais cara primeiro" })).toBeTruthy();
+    expect(within(sortMenu).queryByText("Cadastro rápido")).toBeNull();
+    expect(within(sortMenu).queryByText("Cadastrar dívida")).toBeNull();
+    fireEvent.click(within(sortMenu).getByRole("menuitemradio", { name: "Mais cara primeiro" }));
+    await waitFor(() => expect(http.calls.some((c) => c.path === "/debts" && c.params.sort === "rate_desc")).toBe(true));
+    expect(screen.queryByRole("menu", { name: "Ordenar por" })).toBeNull();
+
     fireEvent.click(screen.getByRole("button", { name: "+ Cadastrar dívida" }));
-    expect(await screen.findByText("Cadastrar dívida")).toBeTruthy();
+    const createMenu = screen.getByRole("menu", { name: "Cadastrar dívida" });
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(within(createMenu).getByRole("menuitem", { name: /Cadastro rápido/ })).toBeTruthy();
+    expect(within(createMenu).getByRole("menuitem", { name: /Cadastro completo/ })).toBeTruthy();
+    expect(within(createMenu).queryByText("Ordenar por")).toBeNull();
+    expect(within(createMenu).queryByRole("menuitemradio", { name: "Mais cara primeiro" })).toBeNull();
+    fireEvent.click(within(createMenu).getByRole("menuitem", { name: /Cadastro rápido/ }));
+    expect(navigate).toHaveBeenCalledWith("/debts/new/quick");
   });
 
   it("troca de organização com resposta atrasada da anterior: a tela mostra a nova", async () => {

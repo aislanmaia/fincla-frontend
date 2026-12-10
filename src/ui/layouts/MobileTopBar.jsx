@@ -153,7 +153,7 @@ export function MobileTopBar({ config, scrollEl, menuActions = null, selection =
       <>
         <span />
         <b style={{ ...G, fontSize: 17, fontWeight: 600, maxWidth: 200, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap", color: T.ink }}>{config.title}</b>
-        {hasMenu ? (menuEl ?? <MenuButton actions={menuActions} />) : <span />}
+        {hasMenu ? (menuEl ?? <MenuButton actions={menuActions} width={config.menuWidth ?? undefined} />) : <span />}
       </>
     );
   }

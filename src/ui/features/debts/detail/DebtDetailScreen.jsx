@@ -107,7 +107,7 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
   const debt = debtRes.data;
 
   const back = useCallback(() => go("/debts"), [go]);
-  useMobileTop({ title: debt?.name ?? "", back: { label: "Dívidas", run: back } });
+  useMobileTop({ title: debt?.name ?? "", menuWidth: MENU_WIDTH, back: { label: "Dívidas", run: back } });
   const open = useCallback((kind, params = {}) => {
     if (kind === "completeTerms") { go("/debts/new/complete", { debt: debtId }); return; }
     if (kind === "goSimulate") { setSimInitial(params); setTab("simulate"); return; }
