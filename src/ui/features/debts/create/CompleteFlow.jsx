@@ -19,7 +19,7 @@ import { CompletePreview } from "./CompletePreview.jsx";
 import { CreateShell } from "./CreateShell.jsx";
 import {
   COMPLETE_STEP_TITLES, COMPLETE_STEP_TITLES_MOBILE, addMonthsKeepingDay, completeCreateBody, completeInputsValid, completeName, completePreviewBody, completeSteps, createErrorText, dayOfMonth, firstPeriodWarning,
-  moneyWire, rangeFieldOf, readMoney, suggestedName, systemOptions, termsBody, validateCompleteStep,
+  isRateOmitted, moneyWire, rangeFieldOf, readMoney, suggestedName, systemOptions, termsBody, validateCompleteStep,
 } from "./createModel.js";
 import { notifyDebtChanged } from "../model/hooks/debtInvalidation.js";
 import { showDebtNotice } from "../shared/debtNotice.jsx";
@@ -60,6 +60,9 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
     setErrors({});
     if (["rateText", "ratePeriod", "rateBasis"].some((k) => k in changes)) setRange((r) => (r?.field === "rate" ? null : r));
     if (["numberText", "remainingText"].some((k) => k in changes)) setRange((r) => (r?.field === "term" ? null : r));
+    if (["contractPaymentText", "principalText", "balanceText", "numberText", "remainingText", "amortization", "mode", "rateText"].some((k) => k in changes)) {
+      setRange((r) => (r?.field === "contractPayment" ? null : r));
+    }
   }, []);
   const withCurrency = useMemo(() => ({ ...state, currency }), [state, currency]);
 
@@ -81,6 +84,7 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
   });
   const previewData = preview.status === "ready" ? preview.data : null;
   useEffect(() => {
+    if (preview.status === "ready") { setRange(null); return; }
     if (preview.status !== "error") return;
     const field = rangeFieldOf(preview.error);
     if (!field) return;
@@ -143,9 +147,15 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
   const chooseType = (type) => setState((s) => ({ ...s, type, name: s.name && s.name !== suggestedName(s.type) ? s.name : suggestedName(type), amortization: null }));
   const chooseMode = (mode) => { if (mode === state.mode) return; patch({ mode, ...(mode === "contract" ? BALANCE_FIELDS : CONTRACT_FIELDS) }); };
 
-  const rangeErrors = range ? (range.field === "rate" ? { rate: range.text } : { [state.mode === "balance" ? "remaining" : "number"]: range.text }) : {};
+  const rangeErrors = range
+    ? range.field === "rate"
+      ? { rate: range.text }
+      : range.field === "contractPayment"
+        ? { contractPayment: range.text }
+        : { [state.mode === "balance" ? "remaining" : "number"]: range.text }
+    : {};
   const shownErrors = { ...errors, ...rangeErrors };
-  const rangeBlocks = (current === "rate" && range?.field === "rate") || (current === "installments" && range?.field === "term");
+  const rangeBlocks = (current === "rate" && range?.field === "rate") || (current === "installments" && (range?.field === "term" || range?.field === "contractPayment"));
 
   const next = () => {
     if (rangeBlocks) return;
@@ -192,13 +202,16 @@ export function CompleteFlow({ organizationId, isMobile = false, navigate, route
 
   const firstWarning = previewData && !String(state.contractPaymentText).trim() ? firstPeriodWarning(previewData.calculation) : null;
   const firstPeriod = firstWarning ? { text: (warningLines(firstWarning, { currency }) ?? []).join(" "), installment: previewData.remaining?.remaining_total_display?.installment } : null;
+  const inferredRate = isRateOmitted(state) && previewData?.inferred_rate
+    ? { monthly: previewData.inferred_rate, annual: previewData.inferred_rate_annual ?? null }
+    : null;
 
   let body;
   if (current === "type") body = <CompleteTypeStep state={state} onType={chooseType} error={errors.type} />;
   else if (current === "amount") body = <AmountStep state={state} patch={(c) => (c.mode ? chooseMode(c.mode) : patch(c))} errors={errors} isMobile={isMobile} currency={currency} today={today} />;
   else if (current === "rate") body = <RateStep state={state} patch={patch} errors={shownErrors} isMobile={isMobile} currency={currency} />;
   else if (current === "system") body = <SystemStep capabilities={capabilities} state={state} patch={patch} error={errors.system} />;
-  else if (current === "installments") body = <InstallmentsStep state={state} patch={patch} errors={shownErrors} isMobile={isMobile} currency={currency} firstPeriod={firstPeriod} />;
+  else if (current === "installments") body = <InstallmentsStep state={state} patch={patch} errors={shownErrors} isMobile={isMobile} currency={currency} firstPeriod={firstPeriod} inferredRate={inferredRate} />;
   else if (current === "fees") {
     body = (
       <FeesStep state={state} patch={patch} errors={errors} isMobile={isMobile} currency={currency}

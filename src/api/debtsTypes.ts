@@ -413,6 +413,8 @@ export interface DebtPreviewResponse {
   implied_rate_offer: ImpliedRateOffer | null;
   first_period_days: number | null;
   installments_paid_before: number;
+  inferred_rate?: Rate | null;
+  inferred_rate_annual?: Rate | null;
 }
 
 // ---------------------------------------------------------------- E5 editar dados

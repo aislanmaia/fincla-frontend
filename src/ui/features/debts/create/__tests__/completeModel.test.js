@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   completeBody, completeCreateBody, completeSteps, firstPeriodWarning, lastInstallmentDelta, needsDisbursement, previewRows, rateConversion, rateWire,
-  systemOptions, termsBody, validateCompleteStep,
+  rangeFieldOf, systemOptions, termsBody, validateCompleteStep,
 } from "../createModel.js";
 import fixtures from "../../../../../api/__fixtures__/debt_family.example.json";
 
@@ -80,9 +80,28 @@ describe("R-CC8 taxa e conversão (R-G4)", () => {
     expect(rateConversion({ rateText: "23,73", ratePeriod: "year" })).toBe("= 1,79% ao mês");
     expect(rateConversion({ rateText: "1,79", ratePeriod: "month", rateBasis: "nominal" })).toBeNull();
   });
-  it("taxa inválida não vira número", () => {
+  it("taxa inválida não vira número; taxa em branco é permitida para descoberta", () => {
     expect(rateWire({ rateText: "abc" })).toBeNull();
-    expect(validateCompleteStep("rate", { rateText: "" }, TODAY).rate).toBeTruthy();
+    expect(validateCompleteStep("rate", { rateText: "" }, TODAY)).toEqual({});
+    expect(validateCompleteStep("rate", { rateText: "abc" }, TODAY).rate).toBeTruthy();
+  });
+  it("sem taxa: corpo omite rate, passo 5 exige parcela por sistema/modo e rangeFieldOf mapeia IMPLIED_RATE_NOT_FOUND", () => {
+    const body = completeBody({ ...contract, rateText: "", contractPaymentText: "1.873,47" });
+    expect(body).not.toHaveProperty("rate");
+    expect(body.contract_payment_amount).toBe("1873.47");
+    expect(validateCompleteStep("installments", { ...contract, rateText: "", amortization: "price" }, TODAY).contractPayment).toBe(
+      "Digite o valor da parcela para descobrir a taxa.",
+    );
+    expect(validateCompleteStep("installments", { ...contract, rateText: "", amortization: "sac", mode: "contract" }, TODAY).contractPayment).toBe(
+      "Digite o valor da 1ª parcela do contrato para descobrir a taxa.",
+    );
+    expect(validateCompleteStep("installments", { ...contract, rateText: "", amortization: "sac", mode: "balance" }, TODAY).contractPayment).toBe(
+      "Digite o valor da próxima parcela para descobrir a taxa.",
+    );
+    expect(rangeFieldOf({ detail: { error: "IMPLIED_RATE_NOT_FOUND", params: {} } })).toBe("contractPayment");
+    expect(rangeFieldOf({ detail: { error: "DEBT_TERMS_INVALID", params: { field: "contract_payment_amount", engine_code: "IMPLIED_RATE_NOT_FOUND" } } })).toBe(
+      "contractPayment",
+    );
   });
   it("validações de parcelas", () => {
     expect(validateCompleteStep("installments", { ...contract, firstDue: "2025-11-05" }, TODAY).firstDue).toBe("A 1ª parcela vem depois da data do contrato.");

@@ -290,12 +290,16 @@ export const createErrorText = (message) => (!message || message === GENERIC_SAV
 
 export const COMPLETE_VALIDATION = Object.freeze({
   rate: "Digite a taxa de juros.",
+  rateInvalid: "Digite uma taxa de juros válida ou deixe em branco.",
   system: "Escolha como as parcelas são calculadas.",
   numberOfPayments: `Número de parcelas: de 1 a ${MAX_TERMS}.`,
   paidBefore: (max) => `Quantas já pagou: de 0 a ${max}.`,
   originationDate: "Escolha a data do contrato.",
   firstDue: "Escolha a data da 1ª parcela.",
   contractPayment: "Digite o valor da parcela do contrato ou deixe em branco.",
+  contractPaymentRequired: "Digite o valor da parcela para descobrir a taxa.",
+  contractPaymentRequiredSacContract: "Digite o valor da 1ª parcela do contrato para descobrir a taxa.",
+  contractPaymentRequiredSacBalance: "Digite o valor da próxima parcela para descobrir a taxa.",
   fees: "Digite o valor das tarifas ou deixe em branco.",
   cet: "Digite o CET ao ano ou deixe em branco.",
   disbursementAccount: "Escolha a conta onde o dinheiro caiu.",
@@ -364,6 +368,8 @@ const optionalMoney = (text, currency) => {
   return read.status === "ok" && read.value > 0 ? moneyWire(read.value, currency) : null;
 };
 
+export const isRateOmitted = (state) => String(state?.rateText ?? "").trim() === "";
+
 /** Campos do E3/E4 do completo (B5 §4), por modo (R-CC1). Campo em branco não vai (R-G1). */
 export function completeBody(state) {
   const { currency = "BRL" } = state;
@@ -372,9 +378,10 @@ export function completeBody(state) {
     opening_mode: state.mode,
     name: completeName(state),
     product_type: state.type,
-    rate: rateWire(state),
     amortization: state.amortization,
   };
+  const wiredRate = rateWire(state);
+  if (wiredRate) body.rate = wiredRate;
   if (state.mode === "balance") {
     body.balance = moneyWire(readMoney(state.balanceText, currency).value, currency);
     body.balance_as_of = state.balanceDate;
@@ -441,7 +448,8 @@ export function validateCompleteStep(stepKey, state, today) {
       }
       return out;
     case "rate":
-      return readPercent(state.rateText) == null ? { rate: COMPLETE_VALIDATION.rate } : {};
+      if (isRateOmitted(state)) return {};
+      return readPercent(state.rateText) == null ? { rate: COMPLETE_VALIDATION.rateInvalid } : {};
     case "system":
       return state.amortization ? {} : { system: COMPLETE_VALIDATION.system };
     case "installments": {
@@ -456,7 +464,18 @@ export function validateCompleteStep(stepKey, state, today) {
         else if (!wholeIn(state.paidBeforeText, 0, Number(state.numberText) - 1)) out.paidBefore = COMPLETE_VALIDATION.paidBefore(Number(state.numberText) - 1);
         else if (!wholeIn(state.paidBeforeText, 0, MAX_TERMS)) out.paidBefore = COMPLETE_VALIDATION.paidBefore(Number(state.numberText) - 1);
       }
-      if (String(state.contractPaymentText ?? "").trim() && !positiveMoney(state.contractPaymentText, currency)) out.contractPayment = COMPLETE_VALIDATION.contractPayment;
+      if (isRateOmitted(state)) {
+        if (!positiveMoney(state.contractPaymentText, currency)) {
+          out.contractPayment =
+            state.amortization === "sac"
+              ? state.mode === "balance"
+                ? COMPLETE_VALIDATION.contractPaymentRequiredSacBalance
+                : COMPLETE_VALIDATION.contractPaymentRequiredSacContract
+              : COMPLETE_VALIDATION.contractPaymentRequired;
+        }
+      } else if (String(state.contractPaymentText ?? "").trim() && !positiveMoney(state.contractPaymentText, currency)) {
+        out.contractPayment = COMPLETE_VALIDATION.contractPayment;
+      }
       return out;
     }
     case "fees":
@@ -585,6 +604,7 @@ export function rangeFieldOf(error) {
   const code = detail?.error ?? null;
   const params = detail?.params ?? {};
   const engine = params.engine_code ?? null;
+  if (code === "IMPLIED_RATE_NOT_FOUND" || engine === "IMPLIED_RATE_NOT_FOUND" || (code === "DEBT_TERMS_INVALID" && params.field === "contract_payment_amount")) return "contractPayment";
   if (code === "RATE_OUT_OF_RANGE" || engine === "RATE_OUT_OF_RANGE" || (code === "DEBT_TERMS_INVALID" && params.field === "rate")) return "rate";
   if (code === "TERM_OUT_OF_RANGE" || engine === "TERM_OUT_OF_RANGE" || (code === "DEBT_TERMS_INVALID" && ["number_of_payments", "remaining_installments"].includes(params.field))) return "term";
   return null;

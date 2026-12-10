@@ -2774,7 +2774,9 @@
     },
     "implied_rate_offer": null,
     "first_period_days": null,
-    "installments_paid_before": 12
+    "installments_paid_before": 12,
+    "inferred_rate": null,
+    "inferred_rate_annual": null
   },
   "preview_complete_from_today": {
     "calculation": {
@@ -3841,7 +3843,9 @@
     "payment_check": null,
     "implied_rate_offer": null,
     "first_period_days": null,
-    "installments_paid_before": 0
+    "installments_paid_before": 0,
+    "inferred_rate": null,
+    "inferred_rate_annual": null
   },
   "preview_p11": {
     "calculation": {
@@ -6708,7 +6712,9 @@
     "payment_check": null,
     "implied_rate_offer": null,
     "first_period_days": null,
-    "installments_paid_before": 0
+    "installments_paid_before": 0,
+    "inferred_rate": null,
+    "inferred_rate_annual": null
   },
   "preview_unsupported": {
     "calculation": {
@@ -6750,7 +6756,9 @@
     "payment_check": null,
     "implied_rate_offer": null,
     "first_period_days": null,
-    "installments_paid_before": 0
+    "installments_paid_before": 0,
+    "inferred_rate": null,
+    "inferred_rate_annual": null
   },
   "schedule": {
     "calculation": {

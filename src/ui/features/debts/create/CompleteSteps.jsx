@@ -6,8 +6,8 @@ import { TYPE } from "../../../typography.js";
 import { SegmentedControl } from "../../../components/SegmentedControl.jsx";
 import { SectionError } from "../../cardHome/HubTile.jsx";
 import { SkelBlock } from "../../../components/Skeleton.jsx";
-import { fmtMoney } from "../model/debtFormat.js";
-import { CAPABILITIES_ERROR, COMPLETE_TYPES, rateConversion, systemOptions } from "./createModel.js";
+import { fmtEstimatedRate, fmtMoney, fmtRate } from "../model/debtFormat.js";
+import { CAPABILITIES_ERROR, COMPLETE_TYPES, isRateOmitted, rateConversion, systemOptions } from "./createModel.js";
 import { DateField, Field, InfoBox, MoneyField, OptionList, TextField } from "./fields.jsx";
 
 const stack = { display: "flex", flexDirection: "column", gap: SPACE[16] };
@@ -78,7 +78,7 @@ export function RateStep({ state, patch, errors, isMobile, currency }) {
       ) : (
         <button type="button" onClick={() => setMore(true)} style={{ ...TYPE.link, alignSelf: "flex-start", border: 0, background: "transparent", color: T.blue, cursor: "pointer", padding: 0, textDecoration: "none" }}>Mais opções: efetiva ou nominal, país e moeda ›</button>
       )}
-      <span style={{ ...TYPE.support, color: T.inkGhost }}>Não sabe a taxa? Informe a parcela do contrato no passo 5: o Fincla descobre.</span>
+      <span style={{ ...TYPE.support, color: T.inkGhost }}>Não sabe a taxa? Deixe em branco e informe a parcela no passo 5: o Fincla descobre.</span>
     </div>
   );
 }
@@ -116,7 +116,24 @@ export function SystemStep({ capabilities, state, patch, error }) {
 }
 
 /** CC5 (+ CC5b): quatro campos do contrato (ou “quantas faltam” e “próximo vencimento” em “A partir de hoje”) e a parcela do contrato. */
-export function InstallmentsStep({ state, patch, errors, isMobile, currency, firstPeriod }) {
+export function InstallmentsStep({ state, patch, errors, isMobile, currency, firstPeriod, inferredRate = null }) {
+  const rateOmitted = isRateOmitted(state);
+  const isSac = state.amortization === "sac";
+  const paymentLabel = !rateOmitted
+    ? "Parcela do contrato · opcional, para conferir"
+    : isSac
+      ? state.mode === "balance"
+        ? "Valor da próxima parcela"
+        : "Valor da 1ª parcela do contrato"
+      : "Valor da parcela do contrato";
+  const paymentHelp = !rateOmitted
+    ? null
+    : isSac
+      ? state.mode === "balance"
+        ? "Usamos a próxima parcela para descobrir a taxa de juros do SAC."
+        : "No SAC as parcelas diminuem; usamos a 1ª parcela do contrato para descobrir a taxa."
+      : "Usamos o valor da parcela para descobrir a taxa de juros.";
+  const paymentPlaceholder = isSac ? "Ex.: R$ 2.324,00" : "Ex.: R$ 1.873,47";
   return (
     <div data-spec="CC5" style={stack}>
       {state.mode === "balance" ? (
@@ -144,9 +161,16 @@ export function InstallmentsStep({ state, patch, errors, isMobile, currency, fir
           </Field>
         </>
       )}
-      <Field label="Parcela do contrato · opcional, para conferir" htmlFor="debt-contract-payment" error={errors.contractPayment}>
-        <MoneyField id="debt-contract-payment" isMobile={isMobile} currency={currency} value={state.contractPaymentText} placeholder="Ex.: R$ 1.873,47" invalid={Boolean(errors.contractPayment)} onChange={(v) => patch({ contractPaymentText: v, paymentSource: null })} />
+      <Field label={paymentLabel} help={paymentHelp} htmlFor="debt-contract-payment" error={errors.contractPayment}>
+        <MoneyField id="debt-contract-payment" isMobile={isMobile} currency={currency} value={state.contractPaymentText} placeholder={paymentPlaceholder} invalid={Boolean(errors.contractPayment)} onChange={(v) => patch({ contractPaymentText: v, paymentSource: null })} />
       </Field>
+      {inferredRate ? (
+        <InfoBox dataSpec="CC5-inferred" tone="blue" role="status">
+          {Number(inferredRate.monthly.value) === 0
+            ? "Taxa descoberta: 0% ao mês (sem juros)."
+            : `Taxa descoberta: ${fmtEstimatedRate(inferredRate.monthly)} ao mês${inferredRate.annual ? ` (${fmtRate(inferredRate.annual, { style: "long" })})` : ""}.`}
+        </InfoBox>
+      ) : null}
       {firstPeriod ? (
         <>
           <span data-spec="CC5b-installment" style={{ ...TYPE.rowName, color: T.ink }}>{`Parcela calculada pelo Fincla: ${fmtMoney(firstPeriod.installment, currency)} por mês`}</span>

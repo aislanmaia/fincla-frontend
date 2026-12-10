@@ -487,3 +487,143 @@ describe("UX no celular: conta única, indicadores de opção, prévia empilhada
   });
 });
 
+describe("Descoberta de taxa pelo valor da parcela (passo 3 em branco)", () => {
+  it("Price: exige parcela no passo 5, exibe CC5-inferred, mostra CC8-inferred na prévia e omite rate no POST /debts", async () => {
+    http = install({
+      accounts: [ACCOUNT],
+      preview: (body) => ({
+        ...fixtures.preview_complete_from_today,
+        payment_check: null,
+        inferred_rate: body.rate ? null : { value: "0.0179000758", period: "month", basis: "effective" },
+        inferred_rate_annual: body.rate ? null : { value: "0.2373", period: "year", basis: "effective" },
+      }),
+    });
+    mount();
+    await screen.findByRole("heading", { name: "Que tipo de dívida?" });
+    radio(/^Financiamento de veículo/); next();
+    await screen.findByRole("heading", { name: "Quanto você pegou?" });
+    radio(/^A partir de hoje/); typeInto("Saldo de hoje", "49.403,17"); next();
+    await screen.findByRole("heading", { name: "Qual a taxa de juros?" });
+    expect(screen.getByText("Não sabe a taxa? Deixe em branco e informe a parcela no passo 5: o Fincla descobre.")).toBeTruthy();
+    next();
+    await screen.findByRole("heading", { name: "Como as parcelas são calculadas?" });
+    await screen.findByRole("radio", { name: /Tabela Price/ });
+    next();
+    await screen.findByRole("heading", { name: "E as parcelas?" });
+    typeInto("Quantas faltam", "36");
+    typeInto("Próximo vencimento", "10/12/2026");
+    next();
+    expect(await screen.findByText("Digite o valor da parcela para descobrir a taxa.")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "E as parcelas?" })).toBeTruthy();
+
+    typeInto(/Valor da parcela do contrato/, "1.873,47");
+    const box5 = await waitFor(() => {
+      const el = document.querySelector('[data-spec="CC5-inferred"]');
+      expect(el).toBeTruthy();
+      return el;
+    });
+    expect(box5.textContent).toBe("Taxa descoberta: ≈ 1,79% ao mês (23,73% ao ano).");
+    const previewCall = [...http.calls].reverse().find((c) => /preview$/.test(c.path));
+    expect(previewCall.data).not.toHaveProperty("rate");
+    expect(previewCall.data.contract_payment_amount).toBe("1873.47");
+
+    next();
+    await screen.findByRole("heading", { name: "Mais alguma coisa?" });
+    await waitFor(() => expect(document.querySelector('[data-spec="CC6-account"] [data-radio-indicator="checked"]')).toBeTruthy());
+    next();
+    await screen.findByRole("heading", { name: "Prévia das parcelas" });
+    expect(screen.getByText(/Price · ≈ 1,79% ao mês/)).toBeTruthy();
+    const box8 = document.querySelector('[data-spec="CC8-inferred"]');
+    expect(box8).toBeTruthy();
+    expect(box8.textContent).toContain("Taxa estimada a partir da parcela informada: ≈ 1,79% ao mês (23,73% ao ano).");
+    expect(within(box8).getByRole("button", { name: "Informar outra taxa" })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Cadastrar dívida" }));
+    await waitFor(() => expect(http.calls.some((c) => c.method === "POST" && c.path === "/debts")).toBe(true));
+    const saveCall = http.calls.find((c) => c.method === "POST" && c.path === "/debts");
+    expect(saveCall.data).not.toHaveProperty("rate");
+    expect(saveCall.data.contract_payment_amount).toBe("1873.47");
+  });
+
+  it("SAC (contrato e a partir de hoje): adapta rótulos no passo 5 e “Informar outra taxa” volta para o passo 3", async () => {
+    http = install({
+      accounts: [ACCOUNT],
+      preview: () => ({
+        ...fixtures.preview_complete_from_today,
+        payment_check: null,
+        inferred_rate: { value: "0.0179", period: "month", basis: "effective" },
+        inferred_rate_annual: { value: "0.2373", period: "year", basis: "effective" },
+      }),
+    });
+    mount();
+    radio(/^Financiamento de veículo/); next();
+    await screen.findByRole("heading", { name: "Quanto você pegou?" });
+    radio(/^A partir de hoje/); typeInto("Saldo de hoje", "36.000,00"); next();
+    await screen.findByRole("heading", { name: "Qual a taxa de juros?" });
+    next();
+    await screen.findByRole("heading", { name: "Como as parcelas são calculadas?" });
+    radio(/^SAC/); next();
+    await screen.findByRole("heading", { name: "E as parcelas?" });
+    next();
+    expect(await screen.findByText("Digite o valor da próxima parcela para descobrir a taxa.")).toBeTruthy();
+    expect(screen.getByLabelText("Valor da próxima parcela")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: /Voltar/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Voltar/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Voltar/ }));
+    await screen.findByRole("heading", { name: "Quanto você pegou?" });
+    radio(/^Desde o começo/); typeInto("Valor financiado", "60.000,00"); next();
+    await screen.findByRole("heading", { name: "Qual a taxa de juros?" });
+    next();
+    await screen.findByRole("heading", { name: "Como as parcelas são calculadas?" });
+    radio(/^SAC/); next();
+    await screen.findByRole("heading", { name: "E as parcelas?" });
+    next();
+    expect(await screen.findByText("Digite o valor da 1ª parcela do contrato para descobrir a taxa.")).toBeTruthy();
+    typeInto("Data do contrato", "05/11/2025");
+    typeInto("1ª parcela", "10/12/2025");
+    typeInto("Número de parcelas", "48");
+    typeInto("Quantas você já pagou?", "12");
+    typeInto(/Valor da 1ª parcela do contrato/, "2.324,00");
+    await waitFor(() => expect(document.querySelector('[data-spec="CC5-inferred"]')).toBeTruthy());
+    next();
+    await screen.findByRole("heading", { name: "Mais alguma coisa?" });
+    await waitFor(() => expect(document.querySelector('[data-spec="CC6-account"] [data-radio-indicator="checked"]')).toBeTruthy());
+    next();
+    await screen.findByRole("heading", { name: "Prévia das parcelas" });
+    fireEvent.click(screen.getByRole("button", { name: "Informar outra taxa" }));
+    expect(await screen.findByRole("heading", { name: "Qual a taxa de juros?" })).toBeTruthy();
+  });
+
+  it("422 IMPLIED_RATE_NOT_FOUND na prévia mostra erro no passo 5 e bloqueia Continuar até editar", async () => {
+    let bad = true;
+    http = install({
+      over: [{
+        method: "POST",
+        match: /^\/debts\/preview$/,
+        reply: () => (bad
+          ? fail(422, { error: "DEBT_TERMS_INVALID", params: { field: "contract_payment_amount", engine_code: "IMPLIED_RATE_NOT_FOUND" } })
+          : ok({ ...fixtures.preview_complete_from_today, payment_check: null, inferred_rate: { value: "0.0179", period: "month", basis: "effective" }, inferred_rate_annual: { value: "0.2373", period: "year", basis: "effective" } })),
+      }],
+    });
+    mount();
+    radio(/^Financiamento de veículo/); next();
+    radio(/^A partir de hoje/); typeInto("Saldo de hoje", "49.403,17"); next();
+    await screen.findByRole("heading", { name: "Qual a taxa de juros?" });
+    next();
+    await screen.findByRole("heading", { name: "Como as parcelas são calculadas?" });
+    await screen.findByRole("radio", { name: /Tabela Price/ }); next();
+    await screen.findByRole("heading", { name: "E as parcelas?" });
+    typeInto("Quantas faltam", "36");
+    typeInto("Próximo vencimento", "10/12/2026");
+    typeInto(/Valor da parcela do contrato/, "500,00");
+    expect(await screen.findByText("Com esses números o Fincla não achou uma taxa. Confira o saldo e a parcela.")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Continuar" }).disabled).toBe(true);
+
+    bad = false;
+    typeInto(/Valor da parcela do contrato/, "1.873,47");
+    await waitFor(() => expect(document.querySelector('[data-spec="CC5-inferred"]')).toBeTruthy());
+    expect(screen.getByRole("button", { name: "Continuar" }).disabled).toBe(false);
+  });
+});
+

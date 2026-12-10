@@ -5,7 +5,7 @@ import { SkelBlock } from "../../../components/Skeleton.jsx";
 import { RADIUS, SPACE, T } from "../../../tokens.js";
 import { MONEY_SIZES, TYPE } from "../../../typography.js";
 import { SectionError } from "../../cardHome/HubTile.jsx";
-import { ABSENT, amortizationLabel, fmtDate, fmtMoney, fmtRate, ordinal, ordinalRange } from "../model/debtFormat.js";
+import { ABSENT, amortizationLabel, fmtDate, fmtEstimatedRate, fmtMoney, fmtRate, ordinal, ordinalRange } from "../model/debtFormat.js";
 import { warningLines } from "../model/debtMessages.js";
 import { INSUFFICIENT_DATA_TEXT, hasWarning, lastInstallmentDelta, previewRows, rateWire } from "./createModel.js";
 import { InfoBox } from "./fields.jsx";
@@ -162,7 +162,14 @@ export function CompletePreview({ preview, state, name, currency, isMobile = fal
   const remaining = data.remaining;
   const lastNumber = [...data.schedule.rows].reverse().map((r) => (r.kind === "paid_before_group" ? r.to_number : r.number)).find((n) => n != null);
   const p11Tail = diverges && totals?.principal && lastNumber ? `${fmtMoney(totals.principal, currency)} em ${lastNumber} parcelas` : null;
-  const subtitle = [name, amortizationLabel(state.amortization, { isMobile: true }), fmtRate(rateWire(state), { style: "long" }), p11Tail].filter((p) => p && p !== ABSENT).join(" · ");
+  const rateText = rateWire(state)
+    ? fmtRate(rateWire(state), { style: "long" })
+    : data.inferred_rate
+      ? Number(data.inferred_rate.value) === 0
+        ? "0% ao mês"
+        : `${fmtEstimatedRate(data.inferred_rate)} ao mês`
+      : null;
+  const subtitle = [name, amortizationLabel(state.amortization, { isMobile: true }), rateText, p11Tail].filter((p) => p && p !== ABSENT).join(" · ");
   const totalsRows = (
     <>
       <Total dataSpec="CC8-total" label="Total a pagar" value={remaining?.remaining_total ? fmtMoney(remaining.remaining_total, currency) : ABSENT} isMobile={isMobile} />
@@ -173,6 +180,18 @@ export function CompletePreview({ preview, state, name, currency, isMobile = fal
   return (
     <div data-spec="CC8" style={{ display: "flex", flexDirection: "column", gap: SPACE[12] }}>
       <span style={{ ...TYPE.support, color: T.inkGhost }}>{subtitle}</span>
+      {data.inferred_rate ? (
+        <InfoBox dataSpec="CC8-inferred" tone="blue" role="status">
+          <span>
+            {Number(data.inferred_rate.value) === 0
+              ? "Taxa estimada a partir da parcela informada: 0% ao mês (sem juros)."
+              : `Taxa estimada a partir da parcela informada: ${fmtEstimatedRate(data.inferred_rate)} ao mês${data.inferred_rate_annual ? ` (${fmtRate(data.inferred_rate_annual, { style: "long" })})` : ""}.`}
+          </span>
+          <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE[8], marginTop: SPACE[6] }}>
+            <Btn variant="outGray" size="md" onClick={onFixRate}>Informar outra taxa</Btn>
+          </div>
+        </InfoBox>
+      ) : null}
       {check?.matches ? <InfoBox dataSpec="CC8-seal" tone="green" role="status">{`A parcela do contrato bate com a calculada: ${fmtMoney(check.calculated, currency)}.`}</InfoBox> : null}
       {mismatch ? (
         <>
