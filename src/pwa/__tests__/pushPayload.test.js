@@ -12,6 +12,14 @@ describe("buildNotification", () => {
     expect(badge).toBe(3);
   });
 
+  it("passes a same-origin icon path through and keeps the app icon otherwise", () => {
+    expect(buildNotification('{"icon":"/push-icons/ana-192.png"}').options.icon).toBe("/push-icons/ana-192.png");
+    for (const bad of ['"https://evil.test/x.png"', '"//evil.test/x.png"', '"javascript:1"', '""', "42", "null", '"/a b.png"']) {
+      expect(buildNotification(`{"icon":${bad}}`).options.icon).toBe("/icon-192.png");
+    }
+    expect(buildNotification('{"title":"x"}').options.icon).toBe("/icon-192.png");
+  });
+
   it.each([null, undefined, "", "not json", "[1]", "42"])("falls back to a generic notification for %j", (raw) => {
     const { title, options, badge } = buildNotification(raw);
     expect(title).toBe("Fincla");

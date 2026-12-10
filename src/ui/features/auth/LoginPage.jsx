@@ -181,7 +181,7 @@ export const LoginPage = ({
       const session = await onLogin(email, password);
       // Só ESTA tela (login por senha) convida a ativar a biometria; o convite confere sozinho se a sessão está pronta.
       window.dispatchEvent(new CustomEvent(PASSKEY_OFFER_EVENT, {
-        detail: { userId: session?.user?.id ?? null, onboardingRequired: session ? isOnboardingRequired(session) : true },
+        detail: { userId: session?.user?.id ?? null, email: session?.user?.email ?? email, onboardingRequired: session ? isOnboardingRequired(session) : true },
       }));
     } catch (nextError) {
       setError(nextError instanceof Error ? nextError.message : "Nao foi possivel entrar.");
@@ -459,7 +459,7 @@ export const LoginPage = ({
                 style={{ ...G, width:"100%", minHeight:48, padding:"14px", background:T.surface, color:T.ink, border:`1.5px solid ${T.border}`, borderRadius:11, fontSize:14, fontWeight:700, cursor: loading || passkeyBusy ? "not-allowed" : "pointer", opacity: loading ? 0.5 : 1, display:"flex", alignItems:"center", justifyContent:"center", gap:10 }}>
                 {passkeyBusy ? (
                   <Loader2 size={16} style={{ animation: "spin 0.65s linear infinite" }} aria-hidden />
-                ) : getPasskeyKind(passkeyEnv) === "face-id" ? <ScanFace size={18} aria-hidden /> : <Fingerprint size={18} aria-hidden />}
+                ) : ["face-id", "apple-unknown"].includes(getPasskeyKind(passkeyEnv)) ? <ScanFace size={18} aria-hidden /> : <Fingerprint size={18} aria-hidden />}
                 {passkeyLoginLabel(passkeyEnv)}
               </button>
             )}

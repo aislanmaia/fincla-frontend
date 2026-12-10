@@ -9,24 +9,34 @@ const MAC = /Macintosh/;
 const WINDOWS = /Windows/;
 const LINUX = /Linux|X11/;
 
-/** `"face-id"` | `"fingerprint"` | `"touch-id"` | `"generic"`. */
-export function getPasskeyKind({ userAgent = "", maxTouchPoints = 0 } = {}) {
-  if (isIos({ userAgent, maxTouchPoints })) return "face-id";
+/** Lado maior da tela (px CSS) a partir do qual um iPhone é da era do Face ID (X = 812); abaixo disso (SE, 8) é Touch ID. */
+export const FACE_ID_MIN_SCREEN = 812;
+
+/**
+ * `"face-id"` (iPhone de tela grande) | `"ios-touch-id"` (iPhone SE/8) | `"apple-unknown"` (iPad, ou iOS sem tamanho de tela:
+ * não dá para saber) | `"fingerprint"` (Android) | `"touch-id"` (Mac) | `"generic"`.
+ * `screenMax` = maior lado de `screen.width/height` em px CSS; ausente ou 0 = desconhecido.
+ */
+export function getPasskeyKind({ userAgent = "", maxTouchPoints = 0, screenMax = 0 } = {}) {
+  if (isIos({ userAgent, maxTouchPoints })) {
+    if (!/iPhone|iPod/.test(userAgent) || !(screenMax > 0)) return "apple-unknown";
+    return screenMax >= FACE_ID_MIN_SCREEN ? "face-id" : "ios-touch-id";
+  }
   if (ANDROID.test(userAgent)) return "fingerprint";
   if (MAC.test(userAgent)) return "touch-id";
   return "generic";
 }
 
-const NAMES = { "face-id": "Face ID ou Touch ID", fingerprint: "digital", "touch-id": "biometria", generic: "biometria" };
+const NAMES = { "face-id": "Face ID", "ios-touch-id": "Touch ID", "apple-unknown": "Face ID ou Touch ID", fingerprint: "digital", "touch-id": "biometria", generic: "biometria" };
 
-/** Nome do método para o aparelho: "Face ID ou Touch ID", "digital" ou "biometria". */
+/** Nome do método para o aparelho: "Face ID", "Touch ID", "Face ID ou Touch ID", "digital" ou "biometria". */
 export function passkeyMethodName(env) {
   return NAMES[getPasskeyKind(env)];
 }
 
-const ARTICLES = { "face-id": "o", fingerprint: "a", "touch-id": "a", generic: "a" };
+const ARTICLES = { "face-id": "o", "ios-touch-id": "o", "apple-unknown": "o", fingerprint: "a", "touch-id": "a", generic: "a" };
 
-/** "o Face ID ou Touch ID", "a digital" ou "a biometria", para frases corridas. */
+/** "o Face ID", "o Touch ID", "o Face ID ou Touch ID", "a digital" ou "a biometria", para frases corridas. */
 export function passkeyMethodPhrase(env) {
   return `${ARTICLES[getPasskeyKind(env)]} ${passkeyMethodName(env)}`;
 }
@@ -50,7 +60,8 @@ export function passkeyDeviceName({ userAgent = "", maxTouchPoints = 0 } = {}) {
 
 export function readPasskeyEnvironment() {
   if (typeof navigator === "undefined") return {};
-  return { userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints ?? 0 };
+  const screenMax = typeof screen === "undefined" ? 0 : Math.max(screen.width || 0, screen.height || 0);
+  return { userAgent: navigator.userAgent, maxTouchPoints: navigator.maxTouchPoints ?? 0, screenMax };
 }
 
 /** O navegador fala WebAuthn (basta para o botão e o bloco do Perfil). */

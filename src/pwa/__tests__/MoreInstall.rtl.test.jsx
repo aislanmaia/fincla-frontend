@@ -70,6 +70,7 @@ describe("Mais: Instalar o Fincla", () => {
     expect(sheet).toHaveTextContent("na barra do Safari");
     expect(sheet).toHaveTextContent("Escolha “Adicionar à Tela de Início”");
     expect(sheet).toHaveTextContent("Toque em “Adicionar”");
+    expect(sheet).toHaveTextContent("Se aparecer “Abrir como App Web”, deixe ligado");
     expect(sheet).toHaveTextContent("entre na sua conta uma vez");
     expect(screen.queryByRole("button", { name: "Instalar" })).toBeNull();
     expect(smallTouchTargets(sheet)).toEqual([]);

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 let clientView = { isClientView: false };
 vi.mock("../../clientView/clientViewContext.js", async (orig) => ({ ...(await orig()), useClientView: () => clientView }));
-vi.mock("../../../../api/push", () => ({ getPushConfig: vi.fn() }));
+vi.mock("../../../../api/push", () => ({ getPushConfig: vi.fn(), getPushPreferences: vi.fn(), updatePushPreferences: vi.fn() }));
 vi.mock("../../../../pwa/push.js", () => ({ getPushSupport: vi.fn(), getDeviceState: vi.fn(), subscribe: vi.fn(), unsubscribe: vi.fn(), subscriptionMatchesKey: vi.fn(() => true) }));
 let installSupport = "ios";
 vi.mock("../../../../pwa/InstallSheet.jsx", () => ({
@@ -12,7 +12,7 @@ vi.mock("../../../../pwa/InstallSheet.jsx", () => ({
   InstallSheet: ({ onClose }) => <div data-testid="install-sheet"><button onClick={onClose}>fechar</button></div>,
 }));
 
-import { getPushConfig } from "../../../../api/push";
+import { getPushConfig, getPushPreferences, updatePushPreferences } from "../../../../api/push";
 import { getDeviceState, getPushSupport, subscribe, subscriptionMatchesKey, unsubscribe } from "../../../../pwa/push.js";
 import { PushNotificationsSettings } from "../PushNotificationsSettings.jsx";
 
@@ -22,7 +22,7 @@ const setup = ({ enabled = true, support = "available", sub = null, serviceWorke
   vi.mocked(getDeviceState).mockResolvedValue({ serviceWorker, subscription: sub });
 };
 
-beforeEach(() => { clientView = { isClientView: false }; installSupport = "ios"; vi.clearAllMocks(); vi.mocked(subscriptionMatchesKey).mockReturnValue(true); });
+beforeEach(() => { clientView = { isClientView: false }; installSupport = "ios"; vi.clearAllMocks(); vi.mocked(getPushPreferences).mockRejectedValue(new Error("404")); vi.mocked(subscriptionMatchesKey).mockReturnValue(true); });
 afterEach(cleanup);
 
 describe("PushNotificationsSettings", () => {
@@ -45,9 +45,9 @@ describe("PushNotificationsSettings", () => {
     setup();
     vi.mocked(subscribe).mockResolvedValue({ status: "subscribed" });
     render(<PushNotificationsSettings />);
-    const sw = await screen.findByRole("switch", { name: "Avisos de fatura" });
+    const sw = await screen.findByRole("switch", { name: "Avisos neste aparelho" });
     expect(sw).toHaveAttribute("aria-checked", "false");
-    expect(screen.getByText("Lembrete 3 dias antes, no dia do vencimento e se a fatura atrasar.")).toBeTruthy();
+    expect(screen.getByText("Liga as notificações do Fincla neste computador ou celular.")).toBeTruthy();
     expect(screen.getByText("Vale para este aparelho.")).toBeTruthy();
     fireEvent.click(sw);
     await waitFor(() => expect(sw).toHaveAttribute("aria-checked", "true"));
@@ -156,5 +156,71 @@ describe("PushNotificationsSettings", () => {
     render(<PushNotificationsSettings />);
     expect(await screen.findByText("Este navegador não recebe notificações.")).toBeTruthy();
     expect(screen.queryByRole("switch")).toBeNull();
+  });
+
+  describe("per-type choices", () => {
+    const ALL = { invoice: true, recurring_due: true, budget: true, goal: true, weekly_summary: true, idle: true };
+    const NAMES = ["Faturas", "Contas do dia", "Orçamentos", "Metas", "Resumo da semana", "Lembrete de registrar"];
+
+    it("renders the six switches in order from the GET values, with Ana's avatar and the footer", async () => {
+      setup();
+      vi.mocked(getPushPreferences).mockResolvedValue({ ...ALL, budget: false });
+      const { container } = render(<PushNotificationsSettings />);
+      await screen.findByText("O que avisar");
+      const names = screen.getAllByRole("switch").map((s) => s.getAttribute("aria-label"));
+      expect(names).toEqual(["Avisos neste aparelho", ...NAMES]);
+      expect(screen.getByRole("switch", { name: "Orçamentos" })).toHaveAttribute("aria-checked", "false");
+      expect(screen.getByRole("switch", { name: "Faturas" })).toHaveAttribute("aria-checked", "true");
+      expect(screen.getByText("Vale para todos os seus aparelhos.")).toBeTruthy();
+      expect(screen.getByText("Chegam às 9h, no máximo 2 por dia.")).toBeTruthy();
+      expect(container.querySelector('img[src="/push-icons/ana-192.png"]')).toBeTruthy();
+    });
+
+    it("is visible while the device switch is off and when the browser cannot receive push", async () => {
+      setup({ support: "unsupported" });
+      vi.mocked(getPushPreferences).mockResolvedValue(ALL);
+      render(<PushNotificationsSettings />);
+      expect(await screen.findByRole("switch", { name: "Metas" })).toBeTruthy();
+      expect(screen.getByText("Este navegador não recebe notificações.")).toBeTruthy();
+    });
+
+    it("sends only the toggled key and keeps the server's full answer", async () => {
+      setup();
+      vi.mocked(getPushPreferences).mockResolvedValue(ALL);
+      vi.mocked(updatePushPreferences).mockResolvedValue({ ...ALL, goal: false });
+      render(<PushNotificationsSettings />);
+      const sw = await screen.findByRole("switch", { name: "Metas" });
+      fireEvent.click(sw);
+      expect(sw).toHaveAttribute("aria-checked", "false"); // optimistic
+      await waitFor(() => expect(updatePushPreferences).toHaveBeenCalledWith({ goal: false }));
+      expect(screen.getByRole("switch", { name: "Metas" })).toHaveAttribute("aria-checked", "false");
+    });
+
+    it("rolls back and shows a message when saving fails", async () => {
+      setup();
+      vi.mocked(getPushPreferences).mockResolvedValue(ALL);
+      vi.mocked(updatePushPreferences).mockRejectedValue(new Error("500"));
+      render(<PushNotificationsSettings />);
+      const sw = await screen.findByRole("switch", { name: "Resumo da semana" });
+      fireEvent.click(sw);
+      await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível salvar essa escolha"));
+      expect(screen.getByRole("switch", { name: "Resumo da semana" })).toHaveAttribute("aria-checked", "true");
+    });
+
+    it("hides the whole list when GET fails (older backend), keeping the device switch", async () => {
+      setup();
+      render(<PushNotificationsSettings />);
+      await screen.findByRole("switch", { name: "Avisos neste aparelho" });
+      await waitFor(() => expect(getPushPreferences).toHaveBeenCalled());
+      expect(screen.queryByText("O que avisar")).toBeNull();
+      expect(screen.getAllByRole("switch")).toHaveLength(1);
+    });
+
+    it("does not ask for preferences in the consultant's client view", () => {
+      clientView = { isClientView: true };
+      setup();
+      render(<PushNotificationsSettings />);
+      expect(getPushPreferences).not.toHaveBeenCalled();
+    });
   });
 });

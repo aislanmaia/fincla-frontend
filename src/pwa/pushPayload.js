@@ -8,7 +8,7 @@ export const NOTIFICATION_BADGE = "/badge-96.png";
 
 export const GENERIC_BODY = "Você tem um aviso no Fincla.";
 
-/** `{title, body, url, tag, badge}` → o que o `showNotification` precisa. Tolera payload ausente, inválido ou parcial. */
+/** `{title, body, url, tag, badge, icon?}` → o que o `showNotification` precisa. Tolera payload ausente, inválido ou parcial. */
 export function buildNotification(raw) {
   let data = null;
   try {
@@ -21,11 +21,13 @@ export function buildNotification(raw) {
   const text = (v) => (typeof v === "string" && v.trim() ? v : undefined);
   // Só um número >= 0 mexe no selo (0 limpa); qualquer outra coisa deixa o selo como está.
   const badge = typeof data.badge === "number" && Number.isFinite(data.badge) && data.badge >= 0 ? Math.floor(data.badge) : null;
+  // Ícone vindo do aviso (ex.: rosto da Ana): só caminho da própria origem; senão o ícone do app.
+  const icon = typeof data.icon === "string" && /^\/(?!\/)[^\\\s]*$/.test(data.icon) ? data.icon : NOTIFICATION_ICON;
   const options = {
     body: valid ? text(data.body) : GENERIC_BODY,
     tag: text(data.tag),
     renotify: Boolean(text(data.tag)),
-    icon: NOTIFICATION_ICON,
+    icon,
     badge: NOTIFICATION_BADGE,
     data: { url: text(data.url) ?? "/" },
   };
