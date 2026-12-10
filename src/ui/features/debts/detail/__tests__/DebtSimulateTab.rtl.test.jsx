@@ -9,6 +9,7 @@ import sim from "../../../../../api/__fixtures__/debt_simulation.example.json";
 const api = vi.hoisted(() => ({ simulatePayoff: vi.fn() }));
 vi.mock("../../../../../api/debts", async (orig) => ({ ...(await orig()), ...api }));
 
+import { MOBILE_PAD_BOTTOM } from "../../../../layouts/mainScroll.js";
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { notifyDebtChanged } from "../../model/hooks/debtInvalidation.js";
 import { DebtSimulateTab } from "../DebtSimulateTab.jsx";
@@ -178,5 +179,44 @@ describe("B3.4 Simular", () => {
     expect(api.simulatePayoff).toHaveBeenCalledTimes(1);
     act(() => notifyDebtChanged("org-1", debt().id));
     await waitFor(() => expect(api.simulatePayoff).toHaveBeenCalledTimes(2));
+  });
+
+  it("D30 e D-locked têm padding e não duplicam a frase de multa de antecipação", async () => {
+    const r = clone(sim.payoff_scenarios);
+    r.calculation = { warnings: ["Multa de antecipação: não informada."] };
+    api.simulatePayoff.mockResolvedValue(r);
+    mount();
+    expect(document.querySelector('[data-spec="D30"]').style.padding).toBeTruthy();
+    typeExtra("10.000,00");
+    await has("Você economiza R$ 7.276,18");
+    const matches = document.body.textContent.match(/Multa de antecipação: não informada\./g) ?? [];
+    expect(matches).toHaveLength(1);
+    cleanup();
+    render(<DebtSimulateTab debt={clone(family.detail_declared)} schedule={null} organizationId="o" today={TODAY} onAction={vi.fn()} />);
+    expect(document.querySelector('[data-spec="D-locked"]').style.padding).toBeTruthy();
+  });
+
+  it("cabeçalho do gráfico, chevron único em D41 e barra fixa rente no celular", async () => {
+    render(<DebtSimulateTab debt={debt()} schedule={clone(family.schedule)} organizationId="org-1" today={TODAY} isMobile={false} onAction={vi.fn()} />);
+    typeExtra("10.000,00");
+    await has("Você economiza R$ 7.276,18");
+    const d40Desktop = document.querySelector('[data-spec="D40"]');
+    expect(d40Desktop.textContent).toContain("depois de pagar a 13ª");
+    const d41 = document.querySelector('[data-spec="D41"]');
+    expect((d41.textContent.match(/›/g) ?? []).length).toBe(1);
+
+    cleanup();
+    render(<DebtSimulateTab debt={debt()} schedule={clone(family.schedule)} organizationId="org-1" today="2026-12-09" isMobile={false} onAction={vi.fn()} />);
+    typeExtra("10.000,00");
+    await has("Você economiza R$ 7.276,18");
+    expect(document.querySelector('[data-spec="D40"]').textContent).not.toContain("que faltam");
+
+    cleanup();
+    render(<DebtSimulateTab debt={debt()} schedule={clone(family.schedule)} organizationId="org-1" today={TODAY} isMobile onAction={vi.fn()} />);
+    typeExtra("10.000,00");
+    await has("Você economiza R$ 7.276,18");
+    const sticky = document.querySelector('[data-spec="D42"]').closest('div[style*="sticky"]');
+    expect(sticky).toBeTruthy();
+    expect(sticky.style.bottom).toBe(`${-MOBILE_PAD_BOTTOM}px`);
   });
 });

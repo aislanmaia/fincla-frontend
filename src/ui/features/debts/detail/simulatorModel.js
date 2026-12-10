@@ -91,7 +91,7 @@ export function alternativeLine(other, objective, debt) {
   const d = other.delta;
   if (objective === "reduce_term") {
     const last = other.alternative.last_installment ? ` (a última de ${fmtMoney(other.alternative.last_installment, cur)})` : "";
-    return { lead: "Se preferir diminuir a parcela:", rest: ` ${other.alternative.remaining_payments} de ${fmtMoney(d.new_installment, cur)}${last} · economia de ${fmtMoney(d.interest_saved, cur)}›`, target: "reduce_payment" };
+    return { lead: "Se preferir diminuir a parcela:", rest: ` ${other.alternative.remaining_payments} de ${fmtMoney(d.new_installment, cur)}${last} · economia de ${fmtMoney(d.interest_saved, cur)}`, target: "reduce_payment" };
   }
-  return { lead: "Se preferir terminar antes:", rest: ` ${other.alternative.remaining_payments} parcelas · economia de ${fmtMoney(d.interest_saved, cur)}›`, target: "reduce_term" };
+  return { lead: "Se preferir terminar antes:", rest: ` ${other.alternative.remaining_payments} parcelas · economia de ${fmtMoney(d.interest_saved, cur)}`, target: "reduce_term" };
 }

@@ -8,9 +8,10 @@ import { SegmentedControl } from "../../../components/SegmentedControl.jsx";
 import { SkelBlock, SkelText } from "../../../components/Skeleton.jsx";
 import { MENU_WIDTH } from "../../cards/ui/CardSettingsSheet.jsx";
 import { useMobileMenu, useMobileTop } from "../../../layouts/mobileChrome.js";
-import { CONTROL_H, RADIUS, SPACE, T, TOUCH_TARGET } from "../../../tokens";
+import { CONTROL_H, PILL_PAD, RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../../../tokens";
 import { TYPE } from "../../../typography";
 import { useUrlChoice } from "../../../routing/useUrlChoice.js";
+import { familyColor } from "../model/debtFamilies.js";
 import { actionAvailability, authorshipLine, localToday } from "../model/debtFormat.js";
 import { useDebt } from "../model/hooks/useDebt.js";
 import { useDebtEvents } from "../model/hooks/useDebtEvents.js";
@@ -49,8 +50,8 @@ function MoreMenu({ debt, onAction }) {
   const pick = (key) => { setOpen(false); onAction(key); };
   return (
     <>
-      <Btn ref={ref} variant="ghost" aria-label="Mais ações" aria-haspopup="menu" aria-expanded={open} data-spec="D5" onClick={() => setOpen((v) => !v)}
-        style={{ minWidth: TOUCH_TARGET, minHeight: TOUCH_TARGET }}>⋯</Btn>
+      <Btn ref={ref} variant="outGray" aria-label="Mais ações" aria-haspopup="menu" aria-expanded={open} data-spec="D5" onClick={() => setOpen((v) => !v)}
+        style={{ width: TOUCH_TARGET, height: TOUCH_TARGET, padding: 0, background: T.surface, borderRadius: RADIUS.control, color: T.ink }}>⋯</Btn>
       {open ? (
         <AnchoredMenu anchorRef={ref} onClose={() => setOpen(false)} width={MENU_WIDTH} scrim>
           <MenuSection title="Mais ações">
@@ -123,13 +124,13 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
   }, [deepAction, debt, setDeepAction]);
 
   if (debtRes.status === "error") {
-    if (debtRes.error?.notFound) return <div data-page="debtDetail-notFound" style={{ padding: SPACE[24], ...TYPE.rowText }}>Dívida não encontrada. <button type="button" onClick={back} style={{ ...TYPE.rowText, color: T.blue, background: "none", border: 0, cursor: "pointer" }}>Dívidas</button></div>;
-    if (debtRes.error?.forbidden) return <div data-page="debtDetail-forbidden" style={{ padding: SPACE[24], ...TYPE.rowText }}>Você não tem acesso a esta dívida.</div>;
-    return <div style={{ padding: SPACE[24] }}><BlockError text="Não foi possível carregar esta dívida." onRetry={debtRes.retry} /></div>;
+    if (debtRes.error?.notFound) return <div data-page="debtDetail-notFound" style={TYPE.rowText}>Dívida não encontrada. <button type="button" onClick={back} style={{ ...TYPE.rowText, color: T.blue, background: "none", border: 0, cursor: "pointer" }}>Dívidas</button></div>;
+    if (debtRes.error?.forbidden) return <div data-page="debtDetail-forbidden" style={TYPE.rowText}>Você não tem acesso a esta dívida.</div>;
+    return <div><BlockError text="Não foi possível carregar esta dívida." onRetry={debtRes.retry} /></div>;
   }
   if (!debt) {
     return (
-      <div data-testid="debt-detail-loading" style={{ padding: isMobile ? SPACE[16] : SPACE[24], display: "flex", flexDirection: "column", gap: SPACE[16] }}>
+      <div data-testid="debt-detail-loading" style={{ display: "flex", flexDirection: "column", gap: isMobile ? SPACE[12] : SPACE[16] }}>
         <SkelText sample="Dívidas › Financiamento do carro" />
         <SkelBlock height={CONTROL_H.cta} />
         <SkelBlock height={SPACE[28] * 6} />
@@ -149,25 +150,40 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
   }[tab];
 
   return (
-    <div data-page="debtDetail" data-debt-id={debtId} style={{ display: "flex", flexDirection: "column", gap: SPACE[16], padding: isMobile ? SPACE[16] : SPACE[24] }}>
+    <div data-page="debtDetail" data-debt-id={debtId} style={{ display: "flex", flexDirection: "column", gap: isMobile ? SPACE[12] : SPACE[16], minWidth: 0 }}>
       {isMobile ? null : (
         <nav data-spec="D1" aria-label="Trilha" style={{ ...TYPE.rowText, color: T.inkLight }}>
           <button type="button" onClick={back} style={{ ...TYPE.rowText, color: T.blue, background: "none", border: 0, padding: 0, cursor: "pointer" }}>Dívidas</button>
           {" › "}<span style={{ ...TYPE.drawerSubtitle, color: T.ink }}>{debt.name}</span>
         </nav>
       )}
-      <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: SPACE[12] }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: SPACE[4], minWidth: 0 }}>
-          {isMobile ? null : <h1 data-spec="D2" style={{ ...TYPE.emptyTitle, margin: 0, color: T.ink }}>{debt.name}</h1>}
-          <div data-spec={isMobile ? "D-M1" : mode === "settled" ? "D70" : "D3"} style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE[8], ...TYPE.rowText, color: T.inkLight }}>
-            <span>{metaLine(debt, { isMobile })}</span>
-            {tag ? <span style={{ ...TYPE.stateTag, ...tagTone, padding: `0 ${SPACE[8]}px`, borderRadius: RADIUS.pill }}>{tag}</span> : null}
-            {mode === "declared" && !debt.rate ? <span style={{ ...TYPE.stateTag, color: T.inkMid, background: T.grayLight, padding: `0 ${SPACE[8]}px`, borderRadius: RADIUS.pill }}>sem taxa</span> : null}
+      {isMobile ? (
+        <header style={{ display: "flex", flexDirection: "column", gap: SPACE[4], minWidth: 0 }}>
+          <div data-spec="D-M1" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE[8], ...TYPE.rowMeta, color: T.inkGhost }}>
+            <span aria-hidden="true" style={{ width: SIZE.swatchLg, height: SIZE.swatchLg, borderRadius: RADIUS.swatch, background: familyColor(debt.family), flex: "none" }} />
+            <span>{metaLine(debt, { isMobile: true })}</span>
+            {tag ? <span style={{ ...TYPE.stateTag, ...tagTone, padding: PILL_PAD, borderRadius: RADIUS.pill }}>{tag}</span> : null}
+            {mode === "declared" && !debt.rate ? <span style={{ ...TYPE.stateTag, color: T.inkMid, background: T.grayLight, padding: PILL_PAD, borderRadius: RADIUS.pill }}>sem taxa</span> : null}
           </div>
-          {isMobile ? null : <span data-spec="D4" style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{author}</span>}
-        </div>
-        {isMobile ? null : <MoreMenu debt={debt} onAction={open} />}
-      </header>
+          <h1 data-spec="D2" style={{ ...TYPE.largeTitle, margin: 0, color: T.ink }}>{debt.name}</h1>
+        </header>
+      ) : (
+        <header style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: SPACE[16] }}>
+          <div style={{ display: "flex", flexDirection: "column", gap: SPACE[4], minWidth: 0 }}>
+            <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE[12] }}>
+              <span aria-hidden="true" style={{ width: SIZE.swatchLg, height: SIZE.swatchLg, borderRadius: RADIUS.swatch, background: familyColor(debt.family), flex: "none" }} />
+              <h1 data-spec="D2" style={{ ...TYPE.emptyTitle, margin: 0, color: T.ink }}>{debt.name}</h1>
+              <div data-spec={mode === "settled" ? "D70" : "D3"} style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: SPACE[8], ...TYPE.rowText, color: T.inkLight }}>
+                <span>{metaLine(debt, { isMobile: false })}</span>
+                {tag ? <span style={{ ...TYPE.stateTag, ...tagTone, padding: PILL_PAD, borderRadius: RADIUS.pill }}>{tag}</span> : null}
+                {mode === "declared" && !debt.rate ? <span style={{ ...TYPE.stateTag, color: T.inkMid, background: T.grayLight, padding: PILL_PAD, borderRadius: RADIUS.pill }}>sem taxa</span> : null}
+              </div>
+            </div>
+            <span data-spec="D4" style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{author}</span>
+          </div>
+          <MoreMenu debt={debt} onAction={open} />
+        </header>
+      )}
       {mode === "unavailable" ? (
         <div data-spec="D76" style={{ background: T.amberLight, color: T.amberInk, borderRadius: RADIUS.panel, padding: `${SPACE[12]}px ${SPACE[16]}px`, display: "flex", flexDirection: "column", gap: SPACE[2] }}>
           <span style={TYPE.rowName}>O Fincla não conseguiu refazer a conta desta dívida agora.</span>

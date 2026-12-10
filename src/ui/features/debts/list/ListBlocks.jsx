@@ -73,17 +73,17 @@ function DueCell({ item }) {
   return <div role="cell" style={{ ...TYPE.rowText, color: T.ink }}>{late ? <span data-spec="L43" style={{ ...TYPE.stateTag, color: T.redDeep }}>{late}</span> : nextDueText(item)}</div>;
 }
 
-const money = (value) => <div role="cell" style={{ ...MONEY_SIZES.row, color: T.ink }}>{value}</div>;
+const money = (value) => <div role="cell" style={{ ...MONEY_SIZES.row, color: T.ink, textAlign: "right", whiteSpace: "nowrap" }}>{value}</div>;
 
 function TotalCell({ item }) {
   return (
-    <div role="cell" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE[8], ...MONEY_SIZES.row, color: T.ink }}>
+    <div role="cell" style={{ display: "flex", alignItems: "center", justifyContent: "flex-end", gap: SPACE[10], ...MONEY_SIZES.row, color: T.ink, whiteSpace: "nowrap" }}>
       <span>{rowTotalText(item)}</span><Chevron />
     </div>
   );
 }
 
-const headerCell = (label, key) => <div key={key} role="columnheader" style={{ ...TYPE.tableHead, color: T.inkLight }}>{label}</div>;
+const headerCell = (label, key) => <div key={key} role="columnheader" style={{ ...TYPE.tableHead, color: T.inkLight, textAlign: label === "Parcela" || label === "Total a pagar" ? "right" : "left" }}>{label}</div>;
 
 /** Grupo por família (L19–L24): cabeçalho com total e parcela do mês + tabela. */
 export function FamilyGroup({ group, items, compact, onOpen, single = false }) {

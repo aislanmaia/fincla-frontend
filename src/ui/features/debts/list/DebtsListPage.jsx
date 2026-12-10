@@ -169,7 +169,7 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
 
   // O scroll da página pertence ao `data-fincla-main-scroll` do shell (como em DebtDetailScreen): um `.fincla-scroll` + `overflowY: "auto"` aninhado sem overflow próprio aplica `overscroll-behavior: contain` e trava a rolagem por toque em cima dos cartões no celular.
   return (
-    <div ref={rootRef} data-page="debts" style={{ display: "flex", flexDirection: "column", gap: SPACE[16], boxSizing: "border-box", padding: isMobile ? SPACE[16] : SPACE[24] }}>
+    <div ref={rootRef} data-page="debts" style={{ display: "flex", flexDirection: "column", gap: isMobile ? SPACE[12] : SPACE[16], minWidth: 0 }}>
       {header}
       {body}
       {closedLink ? (

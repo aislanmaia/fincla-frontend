@@ -327,4 +327,12 @@ describe("L47 no computador", () => {
     await screen.findByText("Crediário da geladeira");
     expect(screen.getByRole("dialog").querySelector('[data-spec="L47"]')).toBeTruthy();
   });
+
+  it("o recuo externo é do shell: [data-page=debts] não soma padding duplicado", async () => {
+    http = install();
+    mount({ isMobile: true });
+    await screen.findByText("Apartamento");
+    const pad = document.querySelector('[data-page="debts"]').style.padding;
+    expect(pad === "" || pad === "0px").toBe(true);
+  });
 });

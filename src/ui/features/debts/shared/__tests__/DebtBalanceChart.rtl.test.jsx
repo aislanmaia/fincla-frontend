@@ -83,4 +83,57 @@ describe("DebtBalanceChart (D11)", () => {
     const { container } = render(<DebtBalanceChart series={[{ ...base, points: [] }]} ariaLabel="Gráfico" />);
     expect(container.firstChild).toBeNull();
   });
+
+  it("celular: série única desenha linha contínua sem preenchimento (DetalheCelular)", () => {
+    const { container } = render(<DebtBalanceChart series={[base]} isMobile ariaLabel="Gráfico" />);
+    const paths = [...container.querySelectorAll("svg path")];
+    expect(paths.length).toBeGreaterThanOrEqual(2);
+    for (const p of paths) expect(p.getAttribute("fill")).toBe("none");
+  });
+
+  it("comparativo com duas séries desenha linhas (nunca área opaca cobrindo a série principal)", () => {
+    const extra = { label: "Com o extra", color: T.blue, points: points.slice(0, 4).map((p, i) => ({ ...p, principal: money(String(Math.max(0, 45000 - i * 15000))) })) };
+    const { container } = render(
+      <DebtBalanceChart
+        series={[extra, { ...base, label: "Hoje", color: T.categoryNeutral, forecastFrom: undefined }]}
+        ariaLabel="Comparativo"
+      />,
+    );
+    const paths = [...container.querySelectorAll("svg path")];
+    expect(paths).toHaveLength(2);
+    for (const p of paths) expect(p.getAttribute("fill")).toBe("none");
+  });
+
+  it("ancora em today.value quando o 1º ponto futuro vem depois de hoje", () => {
+    const futureOnly = [
+      { date: "2026-12-20", principal: money("284000.00") },
+      { date: "2039-02-20", principal: money("0.00") },
+    ];
+    const { container } = render(
+      <DebtBalanceChart
+        series={[{ label: "previsto", color: T.blue, points: futureOnly, forecastFrom: "2026-12-10" }]}
+        today={{ date: "2026-12-10", value: money("284418.00"), label: "hoje · R$ 284.418,00" }}
+        ariaLabel="Gráfico ancorado hoje"
+      />,
+    );
+    expect(screen.getByText("hoje", { selector: "[data-axis-x] *" })).toBeInTheDocument();
+    expect(container.querySelector('[data-part="past"]')).toBeNull();
+    expect(container.querySelector('[data-part="forecast"]')).toBeTruthy();
+  });
+
+  it("desloca o rótulo de hoje para baixo quando fica no canto superior esquerdo perto do teto do eixo Y", () => {
+    const cornerSeries = [
+      { date: "2026-12-10", principal: money("49403.17") },
+      { date: "2029-11-10", principal: money("0.00") },
+    ];
+    render(
+      <DebtBalanceChart
+        series={[{ label: "previsto", color: T.blue, points: cornerSeries, forecastFrom: "2026-12-10" }]}
+        today={{ date: "2026-12-10", value: money("49403.17"), label: "hoje · R$ 49.403,17" }}
+        ariaLabel="Gráfico no canto"
+      />,
+    );
+    const mark = screen.getByText("hoje · R$ 49.403,17");
+    expect(parseFloat(mark.style.top)).toBeGreaterThanOrEqual(6);
+  });
 });

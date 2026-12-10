@@ -1,10 +1,10 @@
 import React from "react";
 
 import { RowGroup } from "../../../components/RowGroup.jsx";
-import { PILL_PAD, RADIUS, SPACE, T, TOUCH_TARGET } from "../../../tokens.js";
+import { PILL_PAD, RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../../../tokens.js";
 import { MONEY_SIZES, TYPE } from "../../../typography.js";
 import { InstallmentProgress } from "../shared/InstallmentProgress.jsx";
-import { familyColor, familyLabel } from "../model/debtFamilies.js";
+import { CARDS_FAMILY, DEBT_FAMILY_COLOR, familyColor, familyLabel } from "../model/debtFamilies.js";
 import { ABSENT, authorshipListMeta, fmtDayMonth, fmtMoney, fmtMonthName, fmtRate } from "../model/debtFormat.js";
 import { aggregateText, annualRateText, groupItems, overdueSinceText, progressText, rateText, rowMeta, rowTotalText } from "./listModel.js";
 
@@ -49,12 +49,19 @@ function MobileRow({ item, onOpen, first }) {
   );
 }
 
+const GroupTitle = ({ color, label }) => (
+  <span style={{ ...TYPE.groupLabel, color: T.inkLight, display: "inline-flex", alignItems: "center", gap: SPACE[6] }}>
+    <span aria-hidden="true" style={{ width: SIZE.swatchMd, height: SIZE.swatchMd, borderRadius: RADIUS.swatch, background: color, flex: "none" }} />
+    {label}
+  </span>
+);
+
 /** Grupos do celular (L-M6): título, soma e linhas. */
 export function MobileGroups({ groups, items, onOpen, single = false }) {
   return (
     <>
       {groups.map((g) => (
-        <RowGroup key={g.family} title={single ? "" : <span style={{ ...TYPE.groupLabel, color: T.inkLight }}>{familyLabel(g.family)}</span>} aside={single ? null : <span data-spec="L-M6" style={{ ...TYPE.kpiLabel, color: T.ink }}>{aggregateText(g.remaining_total)}</span>}>
+        <RowGroup key={g.family} title={single ? "" : <GroupTitle color={familyColor(g.family)} label={familyLabel(g.family)} />} aside={single ? null : <span data-spec="L-M6" style={{ ...TYPE.kpiLabel, color: T.ink }}>{aggregateText(g.remaining_total)}</span>}>
           {groupItems(g, items).map((item, i) => <MobileRow key={item.id} item={item} onOpen={onOpen} first={i === 0} />)}
         </RowGroup>
       ))}
@@ -102,7 +109,7 @@ export function MobileRank({ items, onOpen, onNoteValue }) {
 export function MobileCards({ cards, onOpenCards, onRetry }) {
   if (cards?.status === "error") {
     return (
-      <RowGroup title={<span style={{ ...TYPE.groupLabel, color: T.inkLight }}>Cartões · só leitura</span>}>
+      <RowGroup title={<GroupTitle color={DEBT_FAMILY_COLOR[CARDS_FAMILY]} label="Cartões · só leitura" />}>
         <div data-spec="L46" style={{ display: "flex", flexDirection: "column", alignItems: "flex-start", gap: SPACE[8], padding: `${SPACE[10]}px ${SPACE[14]}px` }}>
           <span role="alert" style={{ ...TYPE.rowText, color: T.inkMid }}>Não foi possível carregar os cartões. As dívidas acima estão certas.</span>
           <button type="button" onClick={onRetry} style={{ ...TYPE.link, color: T.blue, border: 0, background: "transparent", padding: 0, minHeight: TOUCH_TARGET, cursor: "pointer" }}>Tentar de novo</button>
@@ -112,7 +119,7 @@ export function MobileCards({ cards, onOpenCards, onRetry }) {
   }
   if (!cards || cards.status !== "ok" || !cards.total?.total || Number(cards.total.total.amount) <= 0) return null;
   return (
-    <RowGroup title={<span style={{ ...TYPE.groupLabel, color: T.inkLight }}>Cartões · só leitura</span>} aside={<span data-spec="L-M9" style={{ ...TYPE.kpiLabel, color: T.ink }}>{aggregateText(cards.total)}</span>}>
+    <RowGroup title={<GroupTitle color={DEBT_FAMILY_COLOR[CARDS_FAMILY]} label="Cartões · só leitura" />} aside={<span data-spec="L-M9" style={{ ...TYPE.kpiLabel, color: T.ink }}>{aggregateText(cards.total)}</span>}>
       <Pressable first onPress={onOpenCards}>
         <span style={{ display: "flex", justifyContent: "space-between" }}>
           <span style={{ ...TYPE.cardTitleMobile, color: T.ink }}>Faturas e parcelas</span>

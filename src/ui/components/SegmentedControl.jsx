@@ -1,6 +1,6 @@
 import React, { useRef } from "react";
 
-import { RADIUS, SPACE, T, TOUCH_TARGET } from "../tokens";
+import { CONTROL_H, RADIUS, SPACE, T, TOUCH_TARGET } from "../tokens";
 import { TYPE } from "../typography";
 
 // Foco (anel 2px T.blue) só por teclado e pressionado .82, desenhados no VISUAL por estilo imperativo (convenção da SPEC §2).
@@ -23,7 +23,7 @@ const press = (el, on) => { if (el) el.style.opacity = on ? "0.82" : "1"; };
  * `size="desktop"`: opção 32, pad 0 12, `RADIUS.option`, trilho `RADIUS.control`, `inline-flex`. `size="mobile"`: trilho
  * de 44 de altura (opção 36 + pad 4) em toda a largura, opções iguais, `RADIUS.controlSm`, trilho `RADIUS.chip`.
  */
-export function SegmentedControl({ options, value, onChange, size = "desktop", role = "group", ariaLabel, columns = null }) {
+export function SegmentedControl({ options, value, onChange, size = "desktop", role = "group", ariaLabel, columns = null, wrap = false }) {
   const refs = useRef([]);
   const mobile = size === "mobile";
   const tabs = role === "tablist";
@@ -46,8 +46,12 @@ export function SegmentedControl({ options, value, onChange, size = "desktop", r
       role={role}
       aria-label={ariaLabel}
       style={{
-        display: mobile ? "grid" : "inline-flex",
-        ...(mobile ? { gridAutoFlow: "column", ...(columns ? { gridTemplateColumns: columns } : { gridAutoColumns: "1fr" }), width: "100%", minHeight: TOUCH_TARGET, boxSizing: "border-box", alignItems: "stretch" } : null),
+        display: mobile || wrap ? "grid" : "inline-flex",
+        ...(mobile
+          ? { gridAutoFlow: "column", ...(columns ? { gridTemplateColumns: columns } : { gridAutoColumns: "1fr" }), width: "100%", minHeight: TOUCH_TARGET, boxSizing: "border-box", alignItems: "stretch" }
+          : wrap
+          ? { gridAutoFlow: "column", gridAutoColumns: "1fr", width: "100%", boxSizing: "border-box", alignItems: "stretch" }
+          : null),
         gap: SPACE[2],
         padding: SPACE[4],
         background: T.grayLight,
@@ -75,15 +79,17 @@ export function SegmentedControl({ options, value, onChange, size = "desktop", r
             onBlur={(e) => ringOff(e.currentTarget)}
             style={{
               ...TYPE.chipLabel,
-              height: mobile ? TOUCH_TARGET - 2 * SPACE[4] : 32, // tokens-ok: opção de 32 no computador (CP.02, CP.64)
-              padding: mobile ? `0 ${SPACE[4]}px` : `0 ${SPACE[12]}px`,
+              height: wrap && !mobile ? "auto" : mobile ? TOUCH_TARGET - 2 * SPACE[4] : 32, // tokens-ok: opção de 32 no computador (CP.02, CP.64)
+              ...(wrap && !mobile ? { minHeight: CONTROL_H.xs } : null),
+              padding: wrap && !mobile ? `${SPACE[6]}px ${SPACE[8]}px` : mobile ? `0 ${SPACE[4]}px` : `0 ${SPACE[12]}px`,
               border: "none",
               borderRadius: mobile ? RADIUS.controlSm : RADIUS.option,
               background: selected ? T.surface : "transparent",
               color: selected ? T.ink : T.inkLight,
               boxShadow: selected ? T.sm : "none",
               cursor: "pointer",
-              whiteSpace: "nowrap",
+              whiteSpace: wrap && !mobile ? "normal" : "nowrap",
+              ...(wrap && !mobile ? { textAlign: "center" } : null),
             }}
           >
             {option.label}

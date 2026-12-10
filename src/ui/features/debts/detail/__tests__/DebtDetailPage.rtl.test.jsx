@@ -551,3 +551,44 @@ describe("B3.5 Termos e histórico e integração com o menu", () => {
     expect(spec("A55")).toBeTruthy();
   });
 });
+
+describe("paridade visual e layout (sem padding duplicado nem card zerado)", () => {
+  it("computador: raiz não duplica recuo do shell, cards têm padding, D13 mostra valores (nunca —)", async () => {
+    renderScreen();
+    await screen.findByRole("heading", { name: "Financiamento do carro" });
+    const rootPad = document.querySelector('[data-page="debtDetail"]').style.padding;
+    expect(rootPad === "" || rootPad === "0px").toBe(true);
+    for (const id of ["D11", "D12", "D13"]) {
+      const p = spec(id).style.padding;
+      expect(p, id).toBeTruthy();
+      expect(p, id).not.toBe("0px");
+    }
+    expect(spec("D13").textContent).toContain("12 parcelas · 25%");
+    expect(spec("D13").textContent).toContain("36 parcelas");
+    expect(spec("D13").textContent).not.toContain("—");
+    fireEvent.click(screen.getByRole("tab", { name: "Termos e histórico" }));
+    await waitFor(() => expect(spec("D51")).toBeTruthy());
+    await waitFor(() => expect(spec("D53")).toBeTruthy());
+    expect(spec("D51").parentElement.style.padding).not.toBe("");
+    expect(spec("D53").parentElement.style.padding).not.toBe("");
+  });
+
+  it("declarado: D64 e D65 têm padding e D11 não é exibido", async () => {
+    api.getDebt.mockResolvedValue(clone(family.detail_declared));
+    renderScreen();
+    await screen.findByRole("heading", { name: "Empréstimo pessoal" });
+    expect(spec("D11")).toBeNull();
+    expect(document.body.textContent).not.toContain("Sem a conta refeita");
+    expect(spec("D64").style.padding).toBeTruthy();
+    expect(spec("D65").style.padding).toBeTruthy();
+  });
+
+  it("celular: exibe <h1> no topo da página e cards têm padding", async () => {
+    renderScreen({ isMobile: true });
+    await waitFor(() => expect(spec("D-M1")).toBeTruthy());
+    expect(screen.getByRole("heading", { name: "Financiamento do carro", level: 1 })).toBeTruthy();
+    for (const id of ["D11", "D12", "D13"]) {
+      expect(spec(id).style.padding, id).toBeTruthy();
+    }
+  });
+});
