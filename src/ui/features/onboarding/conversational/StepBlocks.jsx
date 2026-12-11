@@ -328,7 +328,7 @@ export function WhatsAppBlock({ state, dispatch, active, isMobile, ensureOrganiz
 }
 
 /* ─── 7. Pronto ───────────────────────────────────────────── */
-export function DoneStep({ state, errorMessage }) {
+export function DoneStep({ state, errorMessage, invite }) {
   const rows = summaryRows(state);
   return (
     <>
@@ -344,6 +344,25 @@ export function DoneStep({ state, errorMessage }) {
           </div>
         ))}
       </div>
+      {invite?.open ? (
+        <>
+          <AnaBubble>Quem você quer convidar? Digite o e-mail e eu mando o convite assim que o seu Fincla estiver salvo.</AnaBubble>
+          <FormCard label="Convidar alguém">
+            <TextField
+              id="ob-invite-email"
+              label="E-mail da pessoa"
+              type="email"
+              inputMode="email"
+              value={invite.email}
+              onChange={invite.setEmail}
+              placeholder="nome@email.com"
+              autoFocus
+              error={invite.status === "invalid" ? "Confira o e-mail." : ""}
+              onEnter={invite.onEnter}
+            />
+          </FormCard>
+        </>
+      ) : null}
       {errorMessage ? (
         <div role="alert" style={{ ...G, padding: "10px 14px", borderRadius: 12, background: T.redLight, color: T.redDeep, fontSize: 14 }}>
           Não foi possível concluir agora. {errorMessage}

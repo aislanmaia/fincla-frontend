@@ -27,6 +27,7 @@ import {
   canAdvance,
   cardErrors,
   initialState,
+  inviteEmailStatus,
   isMotivesValid,
   reducer,
   toSubmitData,
@@ -78,7 +79,7 @@ function Block({ id, pose, active, blockRef, page, welcome, children }) {
 
 /**
  * Onboarding conversacional com a Ana (spec qa/onboarding-SPEC.md). Substitui `OnboardingFlow`.
- * `onComplete(toSubmitData(state), { destination? })`; `destination: "members"` pede para abrir a tela de membros ao final.
+ * `onComplete({ ...toSubmitData(state), inviteEmails? })`; `inviteEmails` (opcional) leva o e-mail digitado em "Convidar alguém"; o convite sai depois que tudo foi salvo.
  *
  * Decisão sobre o WhatsApp: o vínculo precisa de organização. Ela é criada (ou reaproveitada) só quando o usuário pede o
  * código no passo 6, via `resolveOnboardingOrganization`; a saga final usa o mesmo caminho e reaproveita essa organização.
@@ -88,6 +89,9 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
   const [state, dispatch] = useReducer(rootReducer, firstName, initWithVisited);
   const [cardSub, setCardSub] = useState(0);
   const [grow, setGrow] = useState(0);
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteEmail, setInviteEmail] = useState("");
+  const inviteStatus = inviteOpen ? inviteEmailStatus(inviteEmail) : "empty";
   const onGrow = useCallback(() => setGrow((g) => g + 1), []);
 
   const visited = state.visited;
@@ -131,9 +135,9 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
   };
   const handleSkip = () => dispatch({ type: stepId === "motive" ? ACTIONS.NEXT : ACTIONS.SKIP_STEP });
 
-  const finish = (opts) => {
-    if (isSubmitting) return;
-    onComplete?.(toSubmitData(state), opts);
+  const finish = () => {
+    if (isSubmitting || inviteStatus === "invalid") return;
+    onComplete?.({ ...toSubmitData(state), ...(inviteStatus === "ok" ? { inviteEmails: [inviteEmail.trim()] } : {}) });
   };
 
   // Rodapé: botão principal e link secundário de cada passo.
@@ -176,8 +180,10 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
       break;
     case "done":
       footer = {
-        primary: { label: isSubmitting ? "Salvando…" : errorMessage ? "Tentar de novo" : "Ver meu Fincla", disabled: isSubmitting, onClick: () => finish() },
-        secondary: { label: "Convidar alguém", disabled: isSubmitting, onClick: () => finish({ destination: "members" }) },
+        primary: { label: isSubmitting ? "Salvando…" : errorMessage ? "Tentar de novo" : "Ver meu Fincla", disabled: isSubmitting || inviteStatus === "invalid", onClick: () => finish() },
+        secondary: inviteOpen
+          ? { label: "Agora não", disabled: isSubmitting, onClick: () => { setInviteOpen(false); setInviteEmail(""); } }
+          : { label: "Convidar alguém", disabled: isSubmitting, onClick: () => setInviteOpen(true) },
       };
       break;
     default:
@@ -204,7 +210,7 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
       case "income": content = <IncomeStep {...common} />; break;
       case "categories": content = <CategoriesStep {...common} />; break;
       case "whatsapp": content = <WhatsAppBlock {...common} ensureOrganization={ensureOrganization} onGrow={onGrow} />; break;
-      case "done": content = <DoneStep state={state} errorMessage={errorMessage} />; break;
+      case "done": content = <DoneStep state={state} errorMessage={errorMessage} invite={{ open: inviteOpen, email: inviteEmail, status: inviteStatus, setEmail: setInviteEmail, onEnter }} />; break;
       default: break;
     }
     return (

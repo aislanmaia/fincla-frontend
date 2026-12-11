@@ -236,6 +236,33 @@ describe("submitConversationalOnboarding", () => {
     expect(mocks.updateMyProfile).not.toHaveBeenCalled();
   });
 
+  it("invites: sent only after onboarding_completed, with the typed e-mail, never awaited by the saga", async () => {
+    const order = [];
+    mocks.updateMyProfile.mockImplementation(async (body) => { if (body.onboarding_completed) order.push("completed"); return {}; });
+    let release;
+    mocks.createOrganizationInvitations.mockImplementation(() => { order.push("invite"); return new Promise((r) => { release = r; }); });
+    const result = await submitConversationalOnboarding({ ...fullData(), inviteEmails: ["amigo@exemplo.com", " amigo@exemplo.com "] });
+    expect(order).toEqual(["completed", "invite"]);
+    expect(mocks.createOrganizationInvitations).toHaveBeenCalledWith("org-1", ["amigo@exemplo.com"]);
+    release({});
+    await expect(result.invites).resolves.toEqual({ ok: true, emails: ["amigo@exemplo.com"] });
+  });
+
+  it("invites: a failing invite resolves ok:false and never breaks the onboarding", async () => {
+    mocks.createOrganizationInvitations.mockRejectedValue(new Error("409"));
+    const result = await submitConversationalOnboarding({ ...fullData(), inviteEmails: ["amigo@exemplo.com"] });
+    await expect(result.invites).resolves.toEqual({ ok: false, emails: ["amigo@exemplo.com"] });
+    expect(profileCalls()).toContainEqual({ onboarding_completed: true });
+  });
+
+  it("invites: none typed means no call and no promise; onboarding_completed failing sends nothing", async () => {
+    expect((await submitConversationalOnboarding(fullData())).invites).toBeNull();
+    expect(mocks.createOrganizationInvitations).not.toHaveBeenCalled();
+    mocks.updateMyProfile.mockImplementation(async (body) => { if (body.onboarding_completed) throw new Error("boom"); return {}; });
+    await expect(submitConversationalOnboarding({ ...fullData(), inviteEmails: ["a@b.co"] })).rejects.toThrow();
+    expect(mocks.createOrganizationInvitations).not.toHaveBeenCalled();
+  });
+
   it("onboarding_completed failing throws", async () => {
     mocks.updateMyProfile.mockImplementation(async (body) => {
       if (body.onboarding_completed) throw new Error("boom");

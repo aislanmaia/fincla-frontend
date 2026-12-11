@@ -2,6 +2,7 @@ import { createAccount, listAccounts } from "../../../api/accounts";
 import { createCreditCard, listCreditCards } from "../../../api/creditCards";
 import { createGoal, listGoals } from "../../../api/goals";
 import {
+  createOrganizationInvitations,
   createRecurringSeries,
   formatOnboardingApiError,
   getMyOrganizations,
@@ -232,11 +233,22 @@ export async function submitConversationalOnboarding(data) {
 
   const organizationsResponse = await getMyOrganizations().catch(() => ({ organizations: [], total: 0 }));
 
+  // Convites: só depois de tudo salvo e do onboarding marcado como concluído, e sem segurar a navegação.
+  // `invites` é uma promessa que nunca rejeita: { ok, emails }.
+  const inviteEmails = [...new Set((data?.inviteEmails ?? []).map((e) => String(e).trim()).filter(Boolean))];
+  const invites = inviteEmails.length
+    ? createOrganizationInvitations(orgId, inviteEmails).then(
+        () => ({ ok: true, emails: inviteEmails }),
+        () => ({ ok: false, emails: inviteEmails }),
+      )
+    : null;
+
   return {
     organization,
     activeOrgId: orgId,
     organizations: organizationsResponse.organizations ?? [],
     warnings,
     created,
+    invites,
   };
 }

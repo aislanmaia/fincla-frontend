@@ -347,3 +347,11 @@ export function toSubmitData(state) {
 export function stepCounterLabel(step) {
   return step >= STEP_COUNT ? "Pronto" : `${step}/${STEP_COUNT}`;
 }
+
+const INVITE_EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** E-mail do convite da tela final: "empty" (nada digitado), "ok" ou "invalid". */
+export const inviteEmailStatus = (text) => {
+  const raw = String(text ?? "").trim();
+  if (!raw) return "empty";
+  return INVITE_EMAIL_RE.test(raw) ? "ok" : "invalid";
+};

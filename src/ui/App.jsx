@@ -584,7 +584,7 @@ export default function App() {
       ownerName={[session.user?.first_name, session.user?.last_name].filter(Boolean).join(" ")}
       isSubmitting={onboardingSubmitting}
       errorMessage={onboardingError}
-      onComplete={async (data, options) => {
+      onComplete={async (data) => {
         setOnboardingError("");
         setOnboardingSubmitting(true);
         try {
@@ -602,7 +602,14 @@ export default function App() {
 
           setExtraRecs(recurringPreview ? [recurringPreview] : []);
 
-          navigate({ to: options?.destination === "members" ? "/profile/members" : "/dashboard", replace: true });
+          navigate({ to: "/dashboard", replace: true });
+
+          // Convite enviado em segundo plano, só depois da configuração salva; falha vira aviso, nunca trava o onboarding.
+          onboardingResult.invites?.then((result) => {
+            if (!result.ok) {
+              setOnboardingWarnings((current) => [...current, `Não foi possível enviar o convite para ${result.emails.join(", ")}. Tente de novo em Perfil › Membros.`]);
+            }
+          });
         } catch (error) {
           setOnboardingError(
             error instanceof Error ? error.message : "Nao foi possivel concluir o onboarding.",

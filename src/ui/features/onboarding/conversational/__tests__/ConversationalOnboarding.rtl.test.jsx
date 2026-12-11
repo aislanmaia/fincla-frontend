@@ -238,11 +238,29 @@ describe("ConversationalOnboarding — atalhos", () => {
     expect(onComplete.mock.calls[0][0]).toMatchObject({ skipAll: false, motives: [], account: null, card: null, goal: null, categories: [], income: { kind: "skip" } });
   });
 
-  it("'Convidar alguém' conclui pedindo a tela de membros", () => {
+  it("'Convidar alguém' abre o campo de e-mail e leva o e-mail junto na conclusão (sem sair da tela)", () => {
     const { onComplete } = mount();
     click("Prefiro configurar por conta própria");
     click("Convidar alguém");
-    expect(onComplete).toHaveBeenCalledWith(expect.objectContaining({ skipAll: true }), { destination: "members" });
+    expect(onComplete).not.toHaveBeenCalled();
+    type("E-mail da pessoa", "amigo@exemplo.com");
+    click("Ver meu Fincla");
+    expect(onComplete).toHaveBeenCalledTimes(1);
+    expect(onComplete.mock.calls[0]).toHaveLength(1);
+    expect(onComplete.mock.calls[0][0]).toMatchObject({ skipAll: true, inviteEmails: ["amigo@exemplo.com"] });
+  });
+
+  it("convite: e-mail inválido bloqueia a conclusão; 'Agora não' descarta o campo", () => {
+    const { onComplete } = mount();
+    click("Prefiro configurar por conta própria");
+    click("Convidar alguém");
+    type("E-mail da pessoa", "sem-arroba");
+    expect(screen.getByText("Confira o e-mail.")).toBeTruthy();
+    expect(btn("Ver meu Fincla").disabled).toBe(true);
+    click("Agora não");
+    expect(screen.queryByLabelText("E-mail da pessoa")).toBeNull();
+    click("Ver meu Fincla");
+    expect(onComplete.mock.calls[0][0].inviteEmails).toBeUndefined();
   });
 });
 
