@@ -298,7 +298,8 @@ describe("caminho real do adaptador (debt_link do fio → linha)", () => {
     expect(dialog.textContent).toContain(
       "Esta é a parcela 13/48 de Financiamento do carro. Excluir tira o pagamento da dívida: ela volta a ficar a pagar. Dá para desfazer.");
     await userEvent.click(within(dialog).getByRole("button", { name: /Excluir/ }));
-    await waitFor(() => expect(notifyDebtChangedMock).toHaveBeenCalledWith("org-test", "bdd69c62-d5fd-4c28-b556-14cf6739e724"));
+    await waitFor(() => expect(notifyDebtChangedMock).toHaveBeenCalledWith(
+      "org-test", fixture.transaction_with_debt_link.debt_link.debt_id));
   });
 });
 
