@@ -22,6 +22,7 @@ import {
   incomeErrors,
   goalErrors,
   summaryRows,
+  brl,
 } from "./flowModel.js";
 
 const labelOf = (list, key, prop = "value") => list.find((x) => x[prop] === key)?.label ?? "";
@@ -35,7 +36,7 @@ export function answersFor(stepId, state) {
     case "account": {
       if (state.skipped.account) return [LATER_TEXT];
       const a = state.account;
-      return [`${a.name.trim()} · ${labelOf(ACCOUNT_TYPES, a.type)} · saldo R$ ${a.balance.trim()}`];
+      return [`${a.name.trim()} · ${labelOf(ACCOUNT_TYPES, a.type)} · saldo ${brl(a.balance)}`];
     }
     case "card": {
       if (state.skipped.card) return [LATER_TEXT];
@@ -44,7 +45,7 @@ export function answersFor(stepId, state) {
       if (c.hasCard === true) {
         return [
           `${c.nickname.trim()} · ${labelOf(CARD_BRANDS, c.brand)} · final ${c.last4}`,
-          `Fecha dia ${c.closingDay}, vence dia ${c.dueDay}${c.limit.trim() ? ` · limite R$ ${c.limit.trim()}` : ""}`,
+          `Fecha dia ${c.closingDay}, vence dia ${c.dueDay}${c.limit.trim() ? ` · limite ${brl(c.limit)}` : ""}`,
         ];
       }
       return [];
@@ -53,10 +54,10 @@ export function answersFor(stepId, state) {
       if (state.skipped.income) return [LATER_TEXT];
       const out = [];
       const i = state.income;
-      if (i.kind === "fixed") out.push(`Sim, um valor fixo: R$ ${i.amount.trim()}, dia ${i.day}`);
+      if (i.kind === "fixed") out.push(`Sim, um valor fixo: ${brl(i.amount)}, dia ${i.day}`);
       else if (i.kind === "varies") out.push("Varia todo mês");
       else if (i.kind === "skip") out.push("Prefiro não informar");
-      if (state.goal.name) out.push(state.goal.amount.trim() ? `${state.goal.name}: R$ ${state.goal.amount.trim()}` : state.goal.name);
+      if (state.goal.name) out.push(state.goal.amount.trim() ? `${state.goal.name}: ${brl(state.goal.amount)}` : state.goal.name);
       return out;
     }
     case "categories":
@@ -154,7 +155,7 @@ export function cardSubAnswer(sub, c) {
     case 1: return labelOf(CARD_BRANDS, c.brand);
     case 2: return `Final ${c.last4}`;
     case 3: return `Fecha dia ${c.closingDay}, vence dia ${c.dueDay}`;
-    default: return c.limit.trim() ? `R$ ${c.limit.trim()}` : "Sem limite";
+    default: return c.limit.trim() ? brl(c.limit) : "Sem limite";
   }
 }
 

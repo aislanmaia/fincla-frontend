@@ -194,7 +194,7 @@ describe("summaryRows (R9)", () => {
     expect(summaryRows(happy()).map((r) => r.label)).toEqual(["Conta", "Cartão", "Renda e Meta", "Categorias", "WhatsApp"]);
     expect(rows.account.value).toBe("Conta principal · Corrente");
     expect(rows.card.value).toBe("Nubank · final 7728");
-    expect(rows.incomeGoal.value).toBe("R$ 4.800,00 por mês, dia 5 · Reserva de emergência: R$ 18.000");
+    expect(rows.incomeGoal.value).toBe("R$ 4.800,00 por mês, dia 5 · Reserva de emergência: R$ 18.000,00");
     expect(rows.categories.value).toBe("Moradia, Alimentação, Transporte");
     expect(rows.whatsapp.value).toBe("Conectado");
     expect(Object.values(rows).every((r) => r.done)).toBe(true);

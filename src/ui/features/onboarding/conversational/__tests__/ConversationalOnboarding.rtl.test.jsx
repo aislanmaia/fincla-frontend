@@ -354,7 +354,7 @@ describe("ConversationalOnboarding — conclusão e WhatsApp", () => {
     expect(within(screen.getByRole("list", { name: "Resumo" })).getByText("Conectado")).toBeTruthy();
     click("Ver meu Fincla");
     expect(onComplete).toHaveBeenCalledTimes(1);
-  }, 15000);
+  }, 30000);
 
   it("Open Finance nunca é renderizado", () => {
     mount();

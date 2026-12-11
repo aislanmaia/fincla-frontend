@@ -2,7 +2,8 @@
  * Modelo puro do onboarding conversacional (sem React). Spec: qa/onboarding-SPEC.md §2, §3, §9.
  * Contrato de saída: qa/onboarding-briefings/00-contract.md (`toSubmitData`).
  */
-import { moneyInputStatus } from "../../../money/moneyInput.js";
+import { moneyInputStatus, parseMoneyInputFor } from "../../../money/moneyInput.js";
+import { formatMoneyPlainSpace } from "../../../money/formatMoney.js";
 
 /** Open Finance existe como tela, mas o Fincla não tem a integração: nunca aparece. */
 export const OPEN_FINANCE_ENABLED = false;
@@ -252,7 +253,12 @@ const categoriesIncluded = (s) => !s.skipAll && !s.skipped.categories && s.categ
 
 /* ─── Resumo (passo 7) ─────────────────────────────────────── */
 
-const brl = (text) => `R$ ${String(text).trim()}`;
+/** Eco de dinheiro digitado: "1500" → "R$ 1.500,00". Ilegível: devolve o texto como foi digitado. */
+export const brl = (text) => {
+  const raw = String(text ?? "").trim();
+  const n = moneyStatus(raw) === "ok" ? parseMoneyInputFor(raw, BASE_CURRENCY) : null;
+  return (n !== null && formatMoneyPlainSpace(n, BASE_CURRENCY)) || `R$ ${raw}`;
+};
 const label = (list, key, prop = "value") => list.find((x) => x[prop] === key)?.label ?? "";
 
 /** Linhas do resumo. `done` = o item foi de fato configurado (R9: pulado nunca vira "criado"). */
