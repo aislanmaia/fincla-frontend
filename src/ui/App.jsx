@@ -155,7 +155,13 @@ export default function App() {
       else if (pathname.startsWith("/consultant")) window.localStorage.setItem("fincla_last_home", "consultant");
     } catch { /* sem storage */ }
   }, [pathname]);
+  // Só volta ao topo quando a tela muda: caminhos com a mesma chave de remontagem (ex.: /debts ↔ /debts/new/quick)
+  // mantêm a tela montada e, com ela, a posição de rolagem.
+  const previousPathRef = useRef(null);
   useLayoutEffect(() => {
+    const previous = previousPathRef.current;
+    previousPathRef.current = pathname;
+    if (previous !== null && finclaMainOutletRemountKey(previous) === finclaMainOutletRemountKey(pathname)) return;
     document.querySelector("[data-fincla-main-scroll]")?.scrollTo?.(0, 0);
   }, [pathname]);
   const activeSegment = useMemo(() => {
