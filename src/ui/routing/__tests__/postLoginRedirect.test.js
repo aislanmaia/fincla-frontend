@@ -42,6 +42,46 @@ describe("isReturnableFinclaPathname", () => {
     expect(isReturnableFinclaPathname("/oauth/consent/extra")).toBe(false);
   });
 
+  it("aceita links fundos que chegam de fora do app (fatura, aba do cartão, planejamento, conciliação, consultor)", () => {
+    const card = "550e8400-e29b-41d4-a716-446655440000";
+    for (const p of [
+      `/cards/${card}/invoices/2026/11`,
+      `/cards/${card}/transactions`,
+      `/cards/${card}/commitments`,
+      `/cards/${card}/reconcile`,
+      `/cards/${card}/reconcile/abc-123`,
+      `/cards/${card}/reconcile/abc-123/undo`,
+      "/planning/goals",
+      "/accounts/42/reconcile",
+      "/accounts/42/reconcile/7/undo",
+      "/consultant",
+      "/consultant/clients",
+      "/consultant/clients/9",
+      "/consultant/copiloto",
+    ]) {
+      expect(isReturnableFinclaPathname(p), p).toBe(true);
+    }
+  });
+
+  it("rejeita formatos fundos que nenhuma rota aceita", () => {
+    const card = "550e8400-e29b-41d4-a716-446655440000";
+    for (const p of [
+      "/cards/not-a-card/transactions",
+      `/cards/${card}`,
+      `/cards/${card}/invoices/2026`,
+      `/cards/${card}/invoices/2026/11/transactions`,
+      `/cards/${card}/reconcile/1/redo`,
+      "/planning/nope",
+      "/planning/goals/extra",
+      "/accounts/42",
+      "/accounts/42/statement",
+      "/consultant/hack",
+      "/consultant/clients/9/extra",
+    ]) {
+      expect(isReturnableFinclaPathname(p), p).toBe(false);
+    }
+  });
+
   it("rejeita raiz, rotas inválidas e open-redirect", () => {
     expect(isReturnableFinclaPathname("/")).toBe(false);
     expect(isReturnableFinclaPathname("/foo")).toBe(false);
