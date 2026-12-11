@@ -60,7 +60,7 @@ function findExistingTagForFlow(tags, flowId) {
   return null;
 }
 
-async function persistOnboardingCategories(categoryIds, loadCategoryTags) {
+export async function persistOnboardingCategories(categoryIds, loadCategoryTags) {
   const flowIds = collectOrderedFlowIds(categoryIds);
   if (!flowIds.length) return;
 
@@ -160,7 +160,7 @@ function buildOnboardingCreditCardPayload(data, organizationId) {
  * org da qual ele já é owner só pode ter vindo de uma tentativa anterior —
  * então reusamos a mais recente em vez de criar outra.
  */
-async function resolveOnboardingOrganization(createPayload) {
+export async function resolveOnboardingOrganization(createPayload) {
   let existing = null;
   try {
     const response = await getMyOrganizations();
@@ -204,16 +204,23 @@ async function resolveOnboardingOrganization(createPayload) {
   }
 }
 
-/** Já existe uma receita recorrente equivalente? Evita duplicar em retry. */
-async function hasEquivalentRecurringSeries(organizationId, payload) {
-  try {
-    const response = await listRecurringSeries(organizationId);
-    return (response?.series ?? []).some(
+/** Receita recorrente equivalente já existente (mesmo tipo e descrição), ou `null`. Lança se não conseguir listar. */
+export async function findEquivalentRecurringSeries(organizationId, payload) {
+  const response = await listRecurringSeries(organizationId);
+  return (
+    (response?.series ?? []).find(
       (serie) =>
         serie?.type === payload.type &&
         String(serie?.description ?? "").trim().toLowerCase() ===
           payload.description.trim().toLowerCase(),
-    );
+    ) ?? null
+  );
+}
+
+/** Já existe uma receita recorrente equivalente? Evita duplicar em retry. */
+async function hasEquivalentRecurringSeries(organizationId, payload) {
+  try {
+    return (await findEquivalentRecurringSeries(organizationId, payload)) != null;
   } catch {
     return false;
   }
@@ -227,7 +234,7 @@ const INCOME_CATEGORY_KEYS = ["work_salary", "uncategorized"];
  * onboarding nasce como "Salário e trabalho"; sem ela na organização, "Sem categoria". Só vale a categoria que
  * declara aceitar receita: sem `allowed_transaction_types`, não há base para supor que aceita.
  */
-function pickIncomeCategoryTagId(tags) {
+export function pickIncomeCategoryTagId(tags) {
   const acceptsIncome = (tag) => Array.isArray(tag.allowed_transaction_types) && tag.allowed_transaction_types.includes("income");
   for (const key of INCOME_CATEGORY_KEYS) {
     const found = tags.find((tag) => tag.system_key === key && acceptsIncome(tag));
