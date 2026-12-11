@@ -6,3 +6,6 @@ export { AnaBubble, UserBubble } from "./ChatBubbles.jsx";
 export { ChoiceBubbles } from "./ChoiceBubbles.jsx";
 export { OnboardingHeader } from "./OnboardingHeader.jsx";
 export { Thread } from "./Thread.jsx";
+export { ConversationalOnboarding } from "./ConversationalOnboarding.jsx";
+export { LivePreviewPanel } from "./LivePreviewPanel.jsx";
+export { WhatsAppStep } from "./WhatsAppStep.jsx";

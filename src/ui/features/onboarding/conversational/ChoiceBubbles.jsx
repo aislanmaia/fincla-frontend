@@ -24,6 +24,7 @@ export function ChoiceBubbles({
   confirmed = false,
   confirmLabel = "Confirmar",
   confirmDisabled = false,
+  hideConfirm = false,
   onConfirm,
   isMobile = false,
   label,
@@ -108,7 +109,7 @@ export function ChoiceBubbles({
           </div>
         );
       })}
-      {multiple && !confirmed ? (
+      {multiple && !confirmed && !hideConfirm ? (
         <button
           type="button"
           disabled={confirmDisabled}

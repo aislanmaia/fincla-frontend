@@ -40,9 +40,10 @@ import { PasswordResetPage } from "./features/auth/PasswordResetPage.jsx";
 import { validateResetToken, isAuthenticated as hasStoredToken } from "../api/auth";
 import { ErrorBoundary } from "./features/auth/ErrorBoundary.jsx";
 
-import { OnboardingFlow } from "./features/onboarding/OnboardingFlow.jsx";
+import { ConversationalOnboarding } from "./features/onboarding/conversational";
+import { toLegacyOnboardingData } from "./features/onboarding/conversational/legacyOnboardingData.js";
+import { submitConversationalOnboarding } from "./features/onboarding/submitConversationalOnboarding.js";
 import { useFirstStepsLiveStatus } from "./features/onboarding/useFirstStepsLiveStatus.js";
-import { submitOnboarding } from "./features/onboarding/onboardingApi.js";
 import {
   buildImmediateRecurringPreview,
 } from "./features/onboarding/onboardingValueUtils.js";
@@ -578,17 +579,18 @@ export default function App() {
   if (session.isAuthenticated && ((session.user?.subscription?.status === "pending_payment" && session.user?.subscription?.is_entitled !== true) || session.user?.subscription?.is_entitled === false)) return <AccessPage session={session} />;
 
   if (session.isAuthenticated && (session.onboardingRequired || showOnboarding)) return (
-    <OnboardingFlow
+    <ConversationalOnboarding
       isMobile={isMobile}
       ownerName={[session.user?.first_name, session.user?.last_name].filter(Boolean).join(" ")}
       isSubmitting={onboardingSubmitting}
       errorMessage={onboardingError}
-      onComplete={async (data) => {
+      onComplete={async (data, options) => {
         setOnboardingError("");
         setOnboardingSubmitting(true);
-        setOnboardingData(data);
         try {
-          const onboardingResult = await submitOnboarding(data);
+          const onboardingResult = await submitConversationalOnboarding(data);
+          const legacyData = toLegacyOnboardingData(data, onboardingResult.organization?.name);
+          setOnboardingData(legacyData);
           session.completeOnboarding(onboardingResult);
           setOnboardingWarnings(onboardingResult.warnings ?? []);
           setShowOnboarding(false);
@@ -596,11 +598,11 @@ export default function App() {
           setRequestedDataMode("live");
           setCenarios([]);
           setCenarioId(null);
-          const recurringPreview = buildImmediateRecurringPreview(data);
+          const recurringPreview = buildImmediateRecurringPreview(legacyData);
 
           setExtraRecs(recurringPreview ? [recurringPreview] : []);
 
-          navigate({ to: "/dashboard", replace: true });
+          navigate({ to: options?.destination === "members" ? "/profile/members" : "/dashboard", replace: true });
         } catch (error) {
           setOnboardingError(
             error instanceof Error ? error.message : "Nao foi possivel concluir o onboarding.",

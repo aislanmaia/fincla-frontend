@@ -1,0 +1,133 @@
+import React, { useState } from "react";
+import { T } from "../../../tokens";
+import { G } from "../../../typography";
+
+/* Todos os componentes ficam no nível do módulo (nunca dentro de outro componente): evita perder o foco ao digitar. */
+
+const inputBase = {
+  ...G,
+  width: "100%",
+  boxSizing: "border-box",
+  minHeight: 44,
+  padding: "0 12px",
+  borderRadius: 10,
+  border: `1.5px solid ${T.border}`,
+  background: T.surface,
+  color: T.ink,
+  fontSize: 15,
+  outline: "none",
+};
+
+export function TextField({ id, label, value, onChange, placeholder, error, inputMode, maxLength, prefix, autoFocus, onEnter, onBlur, type = "text" }) {
+  const [focus, setFocus] = useState(false);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      <label htmlFor={id} style={{ ...G, fontSize: 12, fontWeight: 600, color: T.inkMid }}>{label}</label>
+      <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
+        {prefix ? <span aria-hidden="true" style={{ ...G, position: "absolute", left: 12, color: T.inkGhost, fontSize: 14 }}>{prefix}</span> : null}
+        <input
+          id={id}
+          type={type}
+          value={value}
+          autoFocus={autoFocus}
+          inputMode={inputMode}
+          maxLength={maxLength}
+          placeholder={placeholder}
+          aria-invalid={error ? "true" : undefined}
+          aria-describedby={error ? `${id}-error` : undefined}
+          onChange={(e) => onChange(e.target.value)}
+          onFocus={() => setFocus(true)}
+          onBlur={() => { setFocus(false); onBlur?.(); }}
+          onKeyDown={(e) => { if (e.key === "Enter") onEnter?.(); }}
+          style={{ ...inputBase, paddingLeft: prefix ? 36 : 12, borderColor: error ? T.red : focus ? T.blue : T.border }}
+        />
+      </div>
+      {error ? <span id={`${id}-error`} role="alert" style={{ ...G, fontSize: 12, color: T.red }}>{error}</span> : null}
+    </div>
+  );
+}
+
+export function SelectField({ id, label, value, onChange, options }) {
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+      <label htmlFor={id} style={{ ...G, fontSize: 12, fontWeight: 600, color: T.inkMid }}>{label}</label>
+      <select id={id} value={value} onChange={(e) => onChange(e.target.value)} style={inputBase}>
+        {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+      </select>
+    </div>
+  );
+}
+
+/** Painel claro onde ficam os campos (parte da fala do usuário). */
+export function FormCard({ children, label }) {
+  return (
+    <div role="group" aria-label={label} style={{ alignSelf: "stretch", display: "flex", flexDirection: "column", gap: 12, padding: 14, background: T.surface, border: `1px solid ${T.border}`, borderRadius: 16 }}>
+      {children}
+    </div>
+  );
+}
+
+const chipStyle = (on, minH) => ({
+  ...G,
+  minHeight: minH,
+  minWidth: minH,
+  padding: "0 12px",
+  borderRadius: 12,
+  border: `1.5px solid ${on ? T.blue : T.border}`,
+  background: on ? T.blue : T.surface,
+  color: on ? "#fff" : T.ink,
+  fontSize: 14,
+  fontWeight: on ? 600 : 500,
+  cursor: "pointer",
+});
+
+/** Dia do mês: chips sugeridos + "Outro" (qualquer dia 1–31). `value` é texto. */
+export function DayPicker({ idPrefix, label, chips, value, onChange, error, isMobile }) {
+  const minH = isMobile ? 44 : 40;
+  const inChips = chips.some((c) => String(c) === String(value));
+  const [other, setOther] = useState(Boolean(value) && !inChips);
+  return (
+    <div role="group" aria-label={label} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <span style={{ ...G, fontSize: 12, fontWeight: 600, color: T.inkMid }}>{label}</span>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        {chips.map((c) => {
+          const on = !other && String(value) === String(c);
+          return (
+            <button key={c} type="button" aria-pressed={on} onClick={() => { setOther(false); onChange(String(c)); }} style={chipStyle(on, minH)}>
+              {c}
+            </button>
+          );
+        })}
+        <button type="button" aria-pressed={other} onClick={() => { setOther(true); if (inChips) onChange(""); }} style={chipStyle(other, minH)}>
+          Outro
+        </button>
+      </div>
+      {other ? (
+        <TextField id={`${idPrefix}-other`} label={`${label} (outro dia)`} value={value} onChange={(v) => onChange(v.replace(/\D/g, "").slice(0, 2))} inputMode="numeric" maxLength={2} placeholder="1 a 31" error={error} />
+      ) : error ? (
+        <span role="alert" style={{ ...G, fontSize: 12, color: T.red }}>{error}</span>
+      ) : null}
+    </div>
+  );
+}
+
+export function PrimaryButton({ children, disabled, onClick, isMobile }) {
+  return (
+    <button
+      type="button"
+      disabled={disabled}
+      onClick={onClick}
+      style={{ ...G, width: "100%", minHeight: 48, borderRadius: 12, border: "none", background: disabled ? T.inkFaint : T.ink, color: "#fff", fontSize: isMobile ? 15 : 14, fontWeight: 600, cursor: disabled ? "not-allowed" : "pointer" }}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function SecondaryLink({ children, onClick, disabled }) {
+  return (
+    <button type="button" disabled={disabled} onClick={onClick} style={{ ...G, minHeight: 40, border: "none", background: "transparent", color: T.inkLight, fontSize: 14, fontWeight: 500, cursor: "pointer", padding: "0 8px" }}>
+      {children}
+    </button>
+  );
+}
