@@ -12,6 +12,7 @@ const MAIN_TITLES = {
   rhythm: "Ritmo de gastos",
   accounts: "Contas",
   cards: "Cartões",
+  debts: "Dívidas",
   reports: "Relatórios",
   profile: "Meu Perfil",
 };
@@ -30,6 +31,13 @@ export function mobileTopConfig(pathname) {
   }
   if (seg === "accounts" && id) {
     return { kind: "inner", title: third === "reconcile" && parts[4] === "undo" ? "Desfazer importação" : "Conciliar extrato", back: { label: "Contas", to: "/accounts" } };
+  }
+  if (seg === "debts" && id) {
+    const back = { label: "Dívidas", to: "/debts" };
+    // Cadastro (B4/B5 celular): "‹" sem rótulo (no passo 1 fecha) e "Cancelar" à direita; o passo a passo vem da página.
+    if (id === "new") return { kind: "inner", title: "", back: { label: "", to: "/debts" }, action: { label: "Cancelar", to: "/debts" } };
+    // D-M1: o nome da dívida é o título grande da página; ao rolar ele sobe para a barra.
+    return { kind: "inner", title: "", back, largeTitle: true };
   }
   const key = seg ?? "dashboard";
   return { kind: "main", title: MAIN_TITLES[key] ?? "Início" };

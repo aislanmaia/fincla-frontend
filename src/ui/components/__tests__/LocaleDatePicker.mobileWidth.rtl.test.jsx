@@ -68,4 +68,15 @@ describe("LocaleDatePicker no celular", () => {
     // botão em top=600/bottom=644: embaixo não cabe (644 + 6 + 392 > 792), então sobe: 600 − 392 − 6
     expect(parseFloat(popover.style.top)).toBe(202);
   });
+
+  it("no modo expand com valor vazio, mostra placeholder dd/mm/aaaa sem traço e não acusa erro ao sair sem digitar", () => {
+    render(<LocaleDatePicker value="" onChange={() => {}} variant="mobile" popoverMode="expand" ariaLabel="Próximo vencimento" />);
+    const input = screen.getByLabelText("Próximo vencimento");
+    expect(input.value).toBe("");
+    expect(input.getAttribute("placeholder")).toBe("dd/mm/aaaa");
+    fireEvent.focus(input);
+    fireEvent.blur(input);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(input.value).toBe("");
+  });
 });

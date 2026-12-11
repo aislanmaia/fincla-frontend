@@ -24,6 +24,45 @@ import type {
   BulkCategorizeResponse,
   LedgerAssistantResponse,
 } from './types';
+import type { Money } from './debtsTypes';
+
+/**
+ * Vínculo de uma transação com uma dívida (SPEC-telas B7 §4, R-TX7). `null` na transação = sem vínculo (dívida excluída
+ * ou transação comum). `installment_number`/`installments_total` são `null` fora de parcela / sem total conhecido.
+ */
+export interface TransactionDebtLink {
+  debt_id: string;
+  debt_name: string;
+  role: 'installment' | 'movement_cost' | string;
+  installment_number: number | null;
+  installments_total: number | null;
+  part: number | null;
+  origin: string | null;
+  debt_status: 'active' | 'settled' | 'archived' | string;
+}
+
+/** Uma transação com o vínculo de dívida que `GET /v1/transactions` passa a trazer (a `Transaction` de `types.ts` não o declara). */
+export type TransactionWithDebtLink = Transaction & { debt_link?: TransactionDebtLink | null };
+
+/**
+ * Bloco `debt_movements` do resumo (B7 §4). `null` no resumo = mês sem movimentação, ou filtro que não é período/conta:
+ * a tela volta ao que era (3 números, soma = `balance`). Dinheiro de total vem como número (`unwrapMoney`); as listas
+ * `*_by_currency` ficam na forma do fio (`{amount, currency}`), para o modo de moeda da faixa.
+ */
+export interface DebtMovementsSummary {
+  paydown: number | null;
+  received: number | null;
+  paydown_by_currency: Money[];
+  received_by_currency: Money[];
+  count: number;
+  /** O que saiu/entrou das contas no filtro inteiro (R-TX3), calculado no servidor. `null` sem conversão. */
+  list_sum: number | null;
+  list_sum_by_currency: Money[];
+}
+
+export type TransactionsSummaryWithDebt = TransactionsSummaryResponse & {
+  debt_movements?: DebtMovementsSummary | null;
+};
 
 /**
  * Cria uma nova transação.
@@ -93,8 +132,8 @@ export const listTransactions = async (
 export const getTransactionsSummary = async (
   filters: TransactionsSummaryQuery,
   options?: { signal?: AbortSignal }
-): Promise<TransactionsSummaryResponse> => {
-  const response = await apiClient.get<TransactionsSummaryResponse>(
+): Promise<TransactionsSummaryWithDebt> => {
+  const response = await apiClient.get<TransactionsSummaryWithDebt>(
     '/transactions/summary',
     { params: filters, paramsSerializer: repeatArrayParams, signal: options?.signal }
   );

@@ -42,7 +42,7 @@ const mobileBottom = `calc(${BAR_BODY}px + max(${BAR_PAD_FLOOR}px, env(safe-area
  * centro embaixo; sem animação de entrada nem de saída (§2.L/§2.M) e sem "×" (só texto + Desfazer). Aviso sem `onUndo`
  * (ex.: "Não foi possível salvar") não mostra o botão. Sem a prop o visual é o de Transações.
  */
-export function UndoToast({ toast, onUndo, onVer, onDismiss, ttlMs = DEFAULT_TTL_MS, variant = "default", isMobile = false }) {
+export function UndoToast({ toast, onUndo, onVer, onDismiss, ttlMs = DEFAULT_TTL_MS, variant = "default", isMobile = false, dataSpec }) {
   const cards = variant === "cards";
   const onDismissRef = useRef(onDismiss);
   onDismissRef.current = onDismiss;
@@ -62,6 +62,7 @@ export function UndoToast({ toast, onUndo, onVer, onDismiss, ttlMs = DEFAULT_TTL
     <div
       role="status"
       aria-live="polite"
+      data-spec={dataSpec}
       className={cards ? undefined : "fincla-toast"}
       style={{
         position: "fixed",

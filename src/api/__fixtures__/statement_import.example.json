@@ -32,6 +32,8 @@
         "fincla_transaction": null,
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": null,
         "candidates": [],
         "invoice_id": null,
@@ -61,6 +63,8 @@
         "fincla_transaction": null,
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": null,
         "candidates": [],
         "invoice_id": null,
@@ -90,6 +94,8 @@
         "fincla_transaction": null,
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": null,
         "candidates": [],
         "invoice_id": null,
@@ -119,6 +125,8 @@
         "fincla_transaction": null,
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": null,
         "candidates": [],
         "invoice_id": null,
@@ -148,6 +156,8 @@
         "fincla_transaction": null,
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": null,
         "candidates": [],
         "invoice_id": null,
@@ -177,6 +187,8 @@
         "fincla_transaction": null,
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": null,
         "candidates": [],
         "invoice_id": null,
@@ -266,6 +278,8 @@
         },
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": {
           "kind": "transaction",
           "transaction_id": 86,
@@ -285,7 +299,8 @@
           "from_account_name": null,
           "to_account_name": null,
           "differences": ["date"],
-          "taken_by_entry_id": null
+          "taken_by_entry_id": null,
+          "debt_movement_id": null
         },
         "candidates": [
           {
@@ -307,7 +322,8 @@
             "from_account_name": null,
             "to_account_name": null,
             "differences": ["date"],
-            "taken_by_entry_id": null
+            "taken_by_entry_id": null,
+            "debt_movement_id": null
           }
         ],
         "invoice_id": null,
@@ -337,6 +353,8 @@
         "fincla_transaction": null,
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": null,
         "candidates": [],
         "invoice_id": null,
@@ -366,6 +384,8 @@
         "fincla_transaction": null,
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": null,
         "candidates": [],
         "invoice_id": null,
@@ -409,6 +429,8 @@
         },
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": {
           "kind": "transaction",
           "transaction_id": 87,
@@ -428,7 +450,8 @@
           "from_account_name": null,
           "to_account_name": null,
           "differences": [],
-          "taken_by_entry_id": null
+          "taken_by_entry_id": null,
+          "debt_movement_id": null
         },
         "candidates": [
           {
@@ -450,7 +473,8 @@
             "from_account_name": null,
             "to_account_name": null,
             "differences": [],
-            "taken_by_entry_id": null
+            "taken_by_entry_id": null,
+            "debt_movement_id": null
           }
         ],
         "invoice_id": null,
@@ -518,6 +542,8 @@
         "fincla_transaction": null,
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": null,
         "candidates": [],
         "invoice_id": null,
@@ -547,6 +573,8 @@
         "fincla_transaction": null,
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": null,
         "candidates": [],
         "invoice_id": null,
@@ -590,6 +618,8 @@
         },
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": {
           "kind": "transaction",
           "transaction_id": 412,
@@ -609,7 +639,8 @@
           "from_account_name": null,
           "to_account_name": null,
           "differences": [],
-          "taken_by_entry_id": null
+          "taken_by_entry_id": null,
+          "debt_movement_id": null
         },
         "candidates": [],
         "invoice_id": null,
@@ -639,6 +670,8 @@
         "fincla_transaction": null,
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": null,
         "candidates": [],
         "invoice_id": null,
@@ -668,6 +701,8 @@
         "fincla_transaction": null,
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": null,
         "candidates": [],
         "invoice_id": null,
@@ -730,6 +765,8 @@
         "fincla_transaction": null,
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": null,
         "candidates": [],
         "invoice_id": null,
@@ -779,6 +816,8 @@
     "fincla_transaction": null,
     "suggested_transfer_id": null,
     "paired_transfer_id": null,
+    "suggested_debt_movement_id": null,
+    "paired_debt_movement_id": null,
     "fincla_match": null,
     "candidates": [],
     "invoice_id": null,
@@ -1041,6 +1080,8 @@
         },
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": {
           "kind": "transaction",
           "transaction_id": 91,
@@ -1060,7 +1101,8 @@
           "from_account_name": null,
           "to_account_name": null,
           "differences": [],
-          "taken_by_entry_id": null
+          "taken_by_entry_id": null,
+          "debt_movement_id": null
         },
         "candidates": [
           {
@@ -1082,7 +1124,8 @@
             "from_account_name": null,
             "to_account_name": null,
             "differences": [],
-            "taken_by_entry_id": null
+            "taken_by_entry_id": null,
+            "debt_movement_id": null
           },
           {
             "kind": "transaction",
@@ -1103,7 +1146,8 @@
             "from_account_name": null,
             "to_account_name": null,
             "differences": ["date"],
-            "taken_by_entry_id": null
+            "taken_by_entry_id": null,
+            "debt_movement_id": null
           }
         ],
         "invoice_id": null,
@@ -1133,6 +1177,8 @@
         "fincla_transaction": null,
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": null,
         "candidates": [
           {
@@ -1154,7 +1200,8 @@
             "from_account_name": null,
             "to_account_name": null,
             "differences": [],
-            "taken_by_entry_id": null
+            "taken_by_entry_id": null,
+            "debt_movement_id": null
           },
           {
             "kind": "transaction",
@@ -1175,7 +1222,8 @@
             "from_account_name": null,
             "to_account_name": null,
             "differences": ["date"],
-            "taken_by_entry_id": "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c01"
+            "taken_by_entry_id": "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c01",
+            "debt_movement_id": null
           }
         ],
         "invoice_id": null,
@@ -1219,6 +1267,8 @@
         },
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": {
           "kind": "transaction",
           "transaction_id": 93,
@@ -1238,7 +1288,8 @@
           "from_account_name": null,
           "to_account_name": null,
           "differences": ["amount"],
-          "taken_by_entry_id": null
+          "taken_by_entry_id": null,
+          "debt_movement_id": null
         },
         "candidates": [
           {
@@ -1260,7 +1311,8 @@
             "from_account_name": null,
             "to_account_name": null,
             "differences": ["amount"],
-            "taken_by_entry_id": null
+            "taken_by_entry_id": null,
+            "debt_movement_id": null
           }
         ],
         "invoice_id": null,
@@ -1290,6 +1342,8 @@
         "fincla_transaction": null,
         "suggested_transfer_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
         "paired_transfer_id": "9a8b7c6d-5e4f-4a3b-8c2d-1e0f9a8b7c6d",
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": {
           "kind": "transfer",
           "transaction_id": null,
@@ -1309,7 +1363,8 @@
           "from_account_name": "Itaú",
           "to_account_name": "Nubank",
           "differences": [],
-          "taken_by_entry_id": null
+          "taken_by_entry_id": null,
+          "debt_movement_id": null
         },
         "candidates": [
           {
@@ -1331,7 +1386,8 @@
             "from_account_name": "Itaú",
             "to_account_name": "Nubank",
             "differences": [],
-            "taken_by_entry_id": null
+            "taken_by_entry_id": null,
+            "debt_movement_id": null
           }
         ],
         "invoice_id": null,
@@ -1375,6 +1431,8 @@
         },
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": {
           "kind": "transaction",
           "transaction_id": 94,
@@ -1394,7 +1452,8 @@
           "from_account_name": null,
           "to_account_name": null,
           "differences": ["account"],
-          "taken_by_entry_id": null
+          "taken_by_entry_id": null,
+          "debt_movement_id": null
         },
         "candidates": [],
         "invoice_id": null,
@@ -1455,7 +1514,8 @@
         "from_account_name": null,
         "to_account_name": null,
         "differences": ["date", "account"],
-        "taken_by_entry_id": null
+        "taken_by_entry_id": null,
+        "debt_movement_id": null
       },
       {
         "kind": "transaction",
@@ -1476,7 +1536,8 @@
         "from_account_name": null,
         "to_account_name": null,
         "differences": ["date"],
-        "taken_by_entry_id": "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c01"
+        "taken_by_entry_id": "7a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c01",
+        "debt_movement_id": null
       }
     ]
   },
@@ -1555,6 +1616,14 @@
     ],
     "waiting_transactions": 1,
     "waiting_transfers": 0,
+    "unmatched_debt_movements": [
+      {
+        "debt_movement_id": "e1f2a3b4-c5d6-4e7f-8a9b-0c1d2e3f4a5b",
+        "description": "Pagamento extra · Empréstimo Banco B",
+        "date": "2026-10-08",
+        "value": {"amount": "-1100.00", "currency": "BRL"}
+      }
+    ],
     "unanswered_entries": 1,
     "left_out_entries": [
       {"entry_id": "5d6e7f8a-9b0c-4d1e-8f2a-3b4c5d6e7f8a", "date": "2026-10-20", "bank_description": "TARIFA PACOTE", "amount": {"amount": "-9.90", "currency": "BRL"}, "kind": "ignored"},
@@ -1621,6 +1690,8 @@
         "fincla_transaction": null,
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": null,
         "candidates": [],
         "invoice_id": 41,
@@ -1663,6 +1734,8 @@
         "fincla_transaction": null,
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": null,
         "candidates": [],
         "invoice_id": null,
@@ -1692,6 +1765,8 @@
         "fincla_transaction": null,
         "suggested_transfer_id": null,
         "paired_transfer_id": null,
+        "suggested_debt_movement_id": null,
+        "paired_debt_movement_id": null,
         "fincla_match": null,
         "candidates": [],
         "invoice_id": 39,

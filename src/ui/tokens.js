@@ -145,6 +145,8 @@ export const SIZE = Object.freeze({
   dialogWide: 560,
   parcelChart: Object.freeze({ h: 210, hMobile: 120, barPct: 72, barMax: 160, barWMax: 112, top: 30 }), // barWMax: teto da largura da barra fora do celular (Owner 04/12, 2560 com 2 barras)
   miniChart: Object.freeze({ w: 54, h: 22, bar: 6 }),
+  // Dívidas (A2): gráfico “Quanto falta do valor emprestado” (Resumo e Simular).
+  debtChart: Object.freeze({ h: 220, hMobile: 140 }),
 });
 
 /**

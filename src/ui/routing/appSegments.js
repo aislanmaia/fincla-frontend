@@ -7,6 +7,7 @@ export const AUTH_ROUTE_SEGMENTS = [
   "recurring",
   "accounts",
   "cards",
+  "debts",
   "reports",
   "profile",
 ];
@@ -37,9 +38,33 @@ export function finclaMainOutletRemountKey(pathname) {
   if (p === "/planning" || /^\/planning\/[^/]+$/.test(p)) {
     return "/planning";
   }
+  // Lista de dívidas e modais de cadastro (/debts ↔ /debts/new/{quick|complete}):
+  // mantém o shell/scroll montado sem piscar nem refazer animação da lista atrás no computador.
+  if (p === "/debts" || /^\/debts\/new\/(?:quick|complete)$/.test(p)) {
+    return "/debts";
+  }
   // Dentro de um cartão (Faturas, Extrato, Compromissos): as três abas são rotas, mas a moldura fica montada ao
   // trocar de aba ou de fatura, senão cada troca refaria a carga e perderia o cache. Outro cartão remonta.
   const cardTab = /^(\/cards\/[^/]+)(?:\/invoices\/\d+\/\d+|\/transactions|\/commitments)$/.exec(p);
   if (cardTab) return cardTab[1];
   return p;
+}
+
+/** Modos do cadastro de dívida (`/debts/new/$mode`). */
+export const DEBT_CREATE_MODES = ["quick", "complete"];
+
+/**
+ * Id e modo das rotas de Dívidas, lidos do caminho (o `App` repassa às páginas, como a aba de `cardTabFromPathname`):
+ * `/debts/{id}` → `{ debtId }`; `/debts/new/{quick|complete}` → `{ mode }`; o resto → nulos (`new` nunca é id).
+ */
+export function debtRouteParams(pathname) {
+  const [seg, id, mode, ...rest] = String(pathname ?? "").split("/").filter(Boolean);
+  const none = { debtId: null, mode: null };
+  // O roteador não diferencia maiúsculas em caminhos fixos; o id da dívida mantém as suas.
+  if (seg?.toLowerCase() !== "debts" || !id) return none;
+  if (id.toLowerCase() === "new") {
+    const lowerMode = mode?.toLowerCase();
+    return rest.length === 0 && DEBT_CREATE_MODES.includes(lowerMode) ? { debtId: null, mode: lowerMode } : none;
+  }
+  return mode === undefined ? { debtId: decodeURIComponent(id), mode: null } : none;
 }

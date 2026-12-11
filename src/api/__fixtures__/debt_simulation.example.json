@@ -1,0 +1,1614 @@
+{
+  "payoff_estimate": {
+    "calculation": {
+      "status": "estimated",
+      "reasons": [],
+      "warnings": [
+        {
+          "code": "ESTIMATE_NOT_LENDER_QUOTE",
+          "params": {}
+        }
+      ],
+      "assumptions": [
+        {
+          "code": "PRO_RATA_APPLIED",
+          "params": {
+            "convention": "pro_rata/1",
+            "fraction": "0.8333333333333333333333333333"
+          }
+        }
+      ],
+      "bundle": {
+        "rule_id": "br.debt.rule.equal_payment_fixed_monthly@1",
+        "bundle_hash": "sha256:ce071b2c31f2d7114d87c4135b86a6291eb239b8ab05c6095955a14f625a511c"
+      },
+      "error_code": null
+    },
+    "on": "2026-12-05",
+    "amount": {
+      "amount": "50139.01",
+      "currency": "BRL"
+    },
+    "amount_if_open_paid": {
+      "amount": "50139.01",
+      "currency": "BRL"
+    },
+    "principal_not_due": {
+      "amount": "49403.17",
+      "currency": "BRL"
+    },
+    "pro_rata_interest": {
+      "amount": "735.84",
+      "currency": "BRL"
+    },
+    "due_open": {
+      "amount": "0.00",
+      "currency": "BRL"
+    },
+    "open_installments": [],
+    "principal_outstanding": {
+      "amount": "49403.17",
+      "currency": "BRL"
+    },
+    "future_interest": {
+      "amount": "18041.51",
+      "currency": "BRL"
+    },
+    "discount": {
+      "amount": "17305.67",
+      "currency": "BRL"
+    },
+    "lender_quote": {
+      "amount": {
+        "amount": "50010.00",
+        "currency": "BRL"
+      },
+      "quoted_on": "2026-12-05",
+      "source": "bank_app",
+      "event_id": "<uuid>",
+      "discount": {
+        "amount": "17434.68",
+        "currency": "BRL"
+      }
+    }
+  },
+  "payoff_scenarios": {
+    "supported": true,
+    "reasons": [],
+    "as_of": "2026-12-10",
+    "scenarios": {
+      "reduce_term": {
+        "base": {
+          "payoff_date": "2029-11-10",
+          "remaining_payments": 35,
+          "total_to_pay": {
+            "amount": "65571.21",
+            "currency": "BRL"
+          },
+          "future_interest": {
+            "amount": "17157.19",
+            "currency": "BRL"
+          },
+          "future_fees": null,
+          "last_installment": {
+            "amount": "1873.23",
+            "currency": "BRL"
+          },
+          "balance_series": [
+            {
+              "date": "2027-01-10",
+              "principal": {
+                "amount": "47407.16",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-02-10",
+              "principal": {
+                "amount": "46382.28",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-03-10",
+              "principal": {
+                "amount": "45339.05",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-04-10",
+              "principal": {
+                "amount": "44277.15",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-05-10",
+              "principal": {
+                "amount": "43196.24",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-06-10",
+              "principal": {
+                "amount": "42095.98",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-07-10",
+              "principal": {
+                "amount": "40976.03",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-08-10",
+              "principal": {
+                "amount": "39836.03",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-09-10",
+              "principal": {
+                "amount": "38675.62",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-10-10",
+              "principal": {
+                "amount": "37494.44",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-11-10",
+              "principal": {
+                "amount": "36292.12",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-12-10",
+              "principal": {
+                "amount": "35068.28",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-01-10",
+              "principal": {
+                "amount": "33822.53",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-02-10",
+              "principal": {
+                "amount": "32554.48",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-03-10",
+              "principal": {
+                "amount": "31263.74",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-04-10",
+              "principal": {
+                "amount": "29949.89",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-05-10",
+              "principal": {
+                "amount": "28612.52",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-06-10",
+              "principal": {
+                "amount": "27251.21",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-07-10",
+              "principal": {
+                "amount": "25865.54",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-08-10",
+              "principal": {
+                "amount": "24455.06",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-09-10",
+              "principal": {
+                "amount": "23019.34",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-10-10",
+              "principal": {
+                "amount": "21557.92",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-11-10",
+              "principal": {
+                "amount": "20070.34",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-12-10",
+              "principal": {
+                "amount": "18556.13",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-01-10",
+              "principal": {
+                "amount": "17014.81",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-02-10",
+              "principal": {
+                "amount": "15445.91",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-03-10",
+              "principal": {
+                "amount": "13848.92",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-04-10",
+              "principal": {
+                "amount": "12223.35",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-05-10",
+              "principal": {
+                "amount": "10568.68",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-06-10",
+              "principal": {
+                "amount": "8884.39",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-07-10",
+              "principal": {
+                "amount": "7169.95",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-08-10",
+              "principal": {
+                "amount": "5424.82",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-09-10",
+              "principal": {
+                "amount": "3648.45",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-10-10",
+              "principal": {
+                "amount": "1840.29",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-11-10",
+              "principal": {
+                "amount": "0.00",
+                "currency": "BRL"
+              }
+            }
+          ]
+        },
+        "alternative": {
+          "payoff_date": "2029-02-10",
+          "remaining_payments": 26,
+          "total_to_pay": {
+            "amount": "58295.03",
+            "currency": "BRL"
+          },
+          "future_interest": {
+            "amount": "9881.01",
+            "currency": "BRL"
+          },
+          "future_fees": null,
+          "last_installment": {
+            "amount": "1458.28",
+            "currency": "BRL"
+          },
+          "balance_series": [
+            {
+              "date": "2027-01-10",
+              "principal": {
+                "amount": "37228.16",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-02-10",
+              "principal": {
+                "amount": "36021.07",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-03-10",
+              "principal": {
+                "amount": "34792.38",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-04-10",
+              "principal": {
+                "amount": "33541.69",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-05-10",
+              "principal": {
+                "amount": "32268.62",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-06-10",
+              "principal": {
+                "amount": "30972.76",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-07-10",
+              "principal": {
+                "amount": "29653.70",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-08-10",
+              "principal": {
+                "amount": "28311.03",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-09-10",
+              "principal": {
+                "amount": "26944.33",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-10-10",
+              "principal": {
+                "amount": "25553.16",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-11-10",
+              "principal": {
+                "amount": "24137.09",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-12-10",
+              "principal": {
+                "amount": "22695.67",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-01-10",
+              "principal": {
+                "amount": "21228.45",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-02-10",
+              "principal": {
+                "amount": "19734.97",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-03-10",
+              "principal": {
+                "amount": "18214.76",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-04-10",
+              "principal": {
+                "amount": "16667.33",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-05-10",
+              "principal": {
+                "amount": "15092.21",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-06-10",
+              "principal": {
+                "amount": "13488.89",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-07-10",
+              "principal": {
+                "amount": "11856.87",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-08-10",
+              "principal": {
+                "amount": "10195.64",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-09-10",
+              "principal": {
+                "amount": "8504.67",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-10-10",
+              "principal": {
+                "amount": "6783.43",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-11-10",
+              "principal": {
+                "amount": "5031.38",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-12-10",
+              "principal": {
+                "amount": "3247.97",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-01-10",
+              "principal": {
+                "amount": "1432.64",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-02-10",
+              "principal": {
+                "amount": "0.00",
+                "currency": "BRL"
+              }
+            }
+          ]
+        },
+        "delta": {
+          "months_saved": 9,
+          "interest_saved": {
+            "amount": "7276.18",
+            "currency": "BRL"
+          },
+          "net_saving": null,
+          "new_installment": {
+            "amount": "1873.47",
+            "currency": "BRL"
+          }
+        },
+        "base_warnings": [],
+        "alternative_warnings": [],
+        "settlement_amount": null
+      },
+      "reduce_payment": {
+        "base": {
+          "payoff_date": "2029-11-10",
+          "remaining_payments": 35,
+          "total_to_pay": {
+            "amount": "65571.21",
+            "currency": "BRL"
+          },
+          "future_interest": {
+            "amount": "17157.19",
+            "currency": "BRL"
+          },
+          "future_fees": null,
+          "last_installment": {
+            "amount": "1873.23",
+            "currency": "BRL"
+          },
+          "balance_series": [
+            {
+              "date": "2027-01-10",
+              "principal": {
+                "amount": "47407.16",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-02-10",
+              "principal": {
+                "amount": "46382.28",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-03-10",
+              "principal": {
+                "amount": "45339.05",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-04-10",
+              "principal": {
+                "amount": "44277.15",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-05-10",
+              "principal": {
+                "amount": "43196.24",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-06-10",
+              "principal": {
+                "amount": "42095.98",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-07-10",
+              "principal": {
+                "amount": "40976.03",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-08-10",
+              "principal": {
+                "amount": "39836.03",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-09-10",
+              "principal": {
+                "amount": "38675.62",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-10-10",
+              "principal": {
+                "amount": "37494.44",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-11-10",
+              "principal": {
+                "amount": "36292.12",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-12-10",
+              "principal": {
+                "amount": "35068.28",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-01-10",
+              "principal": {
+                "amount": "33822.53",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-02-10",
+              "principal": {
+                "amount": "32554.48",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-03-10",
+              "principal": {
+                "amount": "31263.74",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-04-10",
+              "principal": {
+                "amount": "29949.89",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-05-10",
+              "principal": {
+                "amount": "28612.52",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-06-10",
+              "principal": {
+                "amount": "27251.21",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-07-10",
+              "principal": {
+                "amount": "25865.54",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-08-10",
+              "principal": {
+                "amount": "24455.06",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-09-10",
+              "principal": {
+                "amount": "23019.34",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-10-10",
+              "principal": {
+                "amount": "21557.92",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-11-10",
+              "principal": {
+                "amount": "20070.34",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-12-10",
+              "principal": {
+                "amount": "18556.13",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-01-10",
+              "principal": {
+                "amount": "17014.81",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-02-10",
+              "principal": {
+                "amount": "15445.91",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-03-10",
+              "principal": {
+                "amount": "13848.92",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-04-10",
+              "principal": {
+                "amount": "12223.35",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-05-10",
+              "principal": {
+                "amount": "10568.68",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-06-10",
+              "principal": {
+                "amount": "8884.39",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-07-10",
+              "principal": {
+                "amount": "7169.95",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-08-10",
+              "principal": {
+                "amount": "5424.82",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-09-10",
+              "principal": {
+                "amount": "3648.45",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-10-10",
+              "principal": {
+                "amount": "1840.29",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-11-10",
+              "principal": {
+                "amount": "0.00",
+                "currency": "BRL"
+              }
+            }
+          ]
+        },
+        "alternative": {
+          "payoff_date": "2029-11-10",
+          "remaining_payments": 35,
+          "total_to_pay": {
+            "amount": "62027.37",
+            "currency": "BRL"
+          },
+          "future_interest": {
+            "amount": "13613.35",
+            "currency": "BRL"
+          },
+          "future_fees": null,
+          "last_installment": {
+            "amount": "1486.37",
+            "currency": "BRL"
+          },
+          "balance_series": [
+            {
+              "date": "2027-01-10",
+              "principal": {
+                "amount": "37615.13",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-02-10",
+              "principal": {
+                "amount": "36801.94",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-03-10",
+              "principal": {
+                "amount": "35974.19",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-04-10",
+              "principal": {
+                "amount": "35131.63",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-05-10",
+              "principal": {
+                "amount": "34273.99",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-06-10",
+              "principal": {
+                "amount": "33400.99",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-07-10",
+              "principal": {
+                "amount": "32512.37",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-08-10",
+              "principal": {
+                "amount": "31607.84",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-09-10",
+              "principal": {
+                "amount": "30687.12",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-10-10",
+              "principal": {
+                "amount": "29749.92",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-11-10",
+              "principal": {
+                "amount": "28795.94",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-12-10",
+              "principal": {
+                "amount": "27824.89",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-01-10",
+              "principal": {
+                "amount": "26836.46",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-02-10",
+              "principal": {
+                "amount": "25830.33",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-03-10",
+              "principal": {
+                "amount": "24806.19",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-04-10",
+              "principal": {
+                "amount": "23763.72",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-05-10",
+              "principal": {
+                "amount": "22702.59",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-06-10",
+              "principal": {
+                "amount": "21622.47",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-07-10",
+              "principal": {
+                "amount": "20523.01",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-08-10",
+              "principal": {
+                "amount": "19403.87",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-09-10",
+              "principal": {
+                "amount": "18264.70",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-10-10",
+              "principal": {
+                "amount": "17105.14",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-11-10",
+              "principal": {
+                "amount": "15924.82",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-12-10",
+              "principal": {
+                "amount": "14723.37",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-01-10",
+              "principal": {
+                "amount": "13500.42",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-02-10",
+              "principal": {
+                "amount": "12255.58",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-03-10",
+              "principal": {
+                "amount": "10988.45",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-04-10",
+              "principal": {
+                "amount": "9698.64",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-05-10",
+              "principal": {
+                "amount": "8385.75",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-06-10",
+              "principal": {
+                "amount": "7049.35",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-07-10",
+              "principal": {
+                "amount": "5689.03",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-08-10",
+              "principal": {
+                "amount": "4304.36",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-09-10",
+              "principal": {
+                "amount": "2894.91",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-10-10",
+              "principal": {
+                "amount": "1460.23",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-11-10",
+              "principal": {
+                "amount": "0.00",
+                "currency": "BRL"
+              }
+            }
+          ]
+        },
+        "delta": {
+          "months_saved": 0,
+          "interest_saved": {
+            "amount": "3543.84",
+            "currency": "BRL"
+          },
+          "net_saving": null,
+          "new_installment": {
+            "amount": "1486.50",
+            "currency": "BRL"
+          }
+        },
+        "base_warnings": [],
+        "alternative_warnings": [],
+        "settlement_amount": null
+      }
+    },
+    "calculation": {
+      "status": "calculated",
+      "reasons": [],
+      "warnings": [
+        {
+          "code": "PREPAYMENT_PENALTY_UNKNOWN",
+          "params": {}
+        }
+      ],
+      "assumptions": [
+        {
+          "code": "PROJECTION_ASSUMES_DUE_AMOUNTS_PAID",
+          "params": {
+            "amount": "1873.47"
+          }
+        },
+        {
+          "code": "INSTALLMENTS_PAID_ON_SCHEDULE",
+          "params": {}
+        }
+      ],
+      "bundle": {
+        "rule_id": "br.debt.rule.equal_payment_fixed_monthly@1",
+        "bundle_hash": "sha256:ce071b2c31f2d7114d87c4135b86a6291eb239b8ab05c6095955a14f625a511c"
+      },
+      "error_code": null
+    }
+  },
+  "payoff_scenarios_settle_on": {
+    "supported": true,
+    "reasons": [],
+    "as_of": "2026-12-05",
+    "scenarios": {
+      "reduce_term": {
+        "base": {
+          "payoff_date": "2029-11-10",
+          "remaining_payments": 36,
+          "total_to_pay": {
+            "amount": "67444.68",
+            "currency": "BRL"
+          },
+          "future_interest": {
+            "amount": "18041.51",
+            "currency": "BRL"
+          },
+          "future_fees": null,
+          "last_installment": {
+            "amount": "1873.23",
+            "currency": "BRL"
+          },
+          "balance_series": [
+            {
+              "date": "2026-12-10",
+              "principal": {
+                "amount": "48414.02",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-01-10",
+              "principal": {
+                "amount": "47407.16",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-02-10",
+              "principal": {
+                "amount": "46382.28",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-03-10",
+              "principal": {
+                "amount": "45339.05",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-04-10",
+              "principal": {
+                "amount": "44277.15",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-05-10",
+              "principal": {
+                "amount": "43196.24",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-06-10",
+              "principal": {
+                "amount": "42095.98",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-07-10",
+              "principal": {
+                "amount": "40976.03",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-08-10",
+              "principal": {
+                "amount": "39836.03",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-09-10",
+              "principal": {
+                "amount": "38675.62",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-10-10",
+              "principal": {
+                "amount": "37494.44",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-11-10",
+              "principal": {
+                "amount": "36292.12",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-12-10",
+              "principal": {
+                "amount": "35068.28",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-01-10",
+              "principal": {
+                "amount": "33822.53",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-02-10",
+              "principal": {
+                "amount": "32554.48",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-03-10",
+              "principal": {
+                "amount": "31263.74",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-04-10",
+              "principal": {
+                "amount": "29949.89",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-05-10",
+              "principal": {
+                "amount": "28612.52",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-06-10",
+              "principal": {
+                "amount": "27251.21",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-07-10",
+              "principal": {
+                "amount": "25865.54",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-08-10",
+              "principal": {
+                "amount": "24455.06",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-09-10",
+              "principal": {
+                "amount": "23019.34",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-10-10",
+              "principal": {
+                "amount": "21557.92",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-11-10",
+              "principal": {
+                "amount": "20070.34",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2028-12-10",
+              "principal": {
+                "amount": "18556.13",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-01-10",
+              "principal": {
+                "amount": "17014.81",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-02-10",
+              "principal": {
+                "amount": "15445.91",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-03-10",
+              "principal": {
+                "amount": "13848.92",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-04-10",
+              "principal": {
+                "amount": "12223.35",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-05-10",
+              "principal": {
+                "amount": "10568.68",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-06-10",
+              "principal": {
+                "amount": "8884.39",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-07-10",
+              "principal": {
+                "amount": "7169.95",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-08-10",
+              "principal": {
+                "amount": "5424.82",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-09-10",
+              "principal": {
+                "amount": "3648.45",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-10-10",
+              "principal": {
+                "amount": "1840.29",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2029-11-10",
+              "principal": {
+                "amount": "0.00",
+                "currency": "BRL"
+              }
+            }
+          ]
+        },
+        "alternative": {
+          "payoff_date": "2027-12-10",
+          "remaining_payments": 13,
+          "total_to_pay": {
+            "amount": "59423.39",
+            "currency": "BRL"
+          },
+          "future_interest": {
+            "amount": "10020.22",
+            "currency": "BRL"
+          },
+          "future_fees": null,
+          "last_installment": {
+            "amount": "1873.47",
+            "currency": "BRL"
+          },
+          "balance_series": [
+            {
+              "date": "2026-12-10",
+              "principal": {
+                "amount": "48414.02",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-01-10",
+              "principal": {
+                "amount": "47407.16",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-02-10",
+              "principal": {
+                "amount": "46382.28",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-03-10",
+              "principal": {
+                "amount": "45339.05",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-04-10",
+              "principal": {
+                "amount": "44277.15",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-05-10",
+              "principal": {
+                "amount": "43196.24",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-06-10",
+              "principal": {
+                "amount": "42095.98",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-07-10",
+              "principal": {
+                "amount": "40976.03",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-08-10",
+              "principal": {
+                "amount": "39836.03",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-09-10",
+              "principal": {
+                "amount": "38675.62",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-10-10",
+              "principal": {
+                "amount": "37494.44",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-11-10",
+              "principal": {
+                "amount": "36292.12",
+                "currency": "BRL"
+              }
+            },
+            {
+              "date": "2027-12-10",
+              "principal": {
+                "amount": "35068.28",
+                "currency": "BRL"
+              }
+            }
+          ]
+        },
+        "delta": {
+          "months_saved": 23,
+          "interest_saved": {
+            "amount": "8021.29",
+            "currency": "BRL"
+          },
+          "net_saving": {
+            "amount": "8021.29",
+            "currency": "BRL"
+          },
+          "new_installment": {
+            "amount": "1873.47",
+            "currency": "BRL"
+          }
+        },
+        "base_warnings": [],
+        "alternative_warnings": [],
+        "settlement_amount": {
+          "amount": "35068.28",
+          "currency": "BRL"
+        }
+      },
+      "reduce_payment": null
+    },
+    "calculation": {
+      "status": "calculated",
+      "reasons": [],
+      "warnings": [],
+      "assumptions": [
+        {
+          "code": "INSTALLMENTS_PAID_ON_SCHEDULE",
+          "params": {}
+        }
+      ],
+      "bundle": {
+        "rule_id": "br.debt.rule.equal_payment_fixed_monthly@1",
+        "bundle_hash": "sha256:ce071b2c31f2d7114d87c4135b86a6291eb239b8ab05c6095955a14f625a511c"
+      },
+      "error_code": null
+    }
+  },
+  "payoff_scenarios_unsupported": {
+    "supported": false,
+    "reasons": [],
+    "as_of": "2026-12-10",
+    "scenarios": {
+      "reduce_term": null,
+      "reduce_payment": null
+    },
+    "calculation": {
+      "status": "declared",
+      "reasons": [],
+      "warnings": [],
+      "assumptions": [],
+      "bundle": {
+        "rule_id": "core.debt.rule.declared@1",
+        "bundle_hash": "sha256:a4cd4058e91d01a4332938ab29a245b88221ce6f3858b1ecaacf21f00e3a08f8"
+      },
+      "error_code": null
+    }
+  },
+  "errors": [
+    {
+      "status": 422,
+      "error": "PREPAYMENT_EXCEEDS_BALANCE",
+      "params": {
+        "max": {
+          "amount": "48414.02",
+          "currency": "BRL"
+        },
+        "on": "2026-12-10",
+        "after_installment_number": 13
+      }
+    },
+    {
+      "status": 422,
+      "error": "DEBT_SCENARIO_INVALID",
+      "params": {
+        "field": "settle_on",
+        "reason": "extras_with_settle_on",
+        "engine_code": null
+      }
+    },
+    {
+      "status": 503,
+      "error": "DEBT_SIMULATION_TIMEOUT",
+      "params": {
+        "retry_after_seconds": 2
+      }
+    }
+  ]
+}

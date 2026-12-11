@@ -1,4 +1,5 @@
 import { clearRequestMemory } from "../cards/model/hooks/requestKey.js";
+import { clearDebtNotice } from "../debts/shared/debtNotice.jsx";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   formatSessionApiError,
@@ -111,6 +112,8 @@ export function useSession() {
     clearDashboardCache();
     // As respostas em memória dos pedidos de Cartões também são de quem saiu (revisita nunca mostra o dado do anterior).
     clearRequestMemory();
+    // O aviso com Desfazer de Dívidas (vive fora do React) é de quem saiu.
+    clearDebtNotice();
     // A escolha do cliente também: voltar a entrar nunca reabre o painel dele.
     setViewedClient(null);
     markSessionEnded();
