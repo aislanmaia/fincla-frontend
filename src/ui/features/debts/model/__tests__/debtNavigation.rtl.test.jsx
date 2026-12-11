@@ -16,7 +16,7 @@ vi.mock("../../../../App.jsx", async () => {
     const { debtId, mode } = debtRouteParams(pathname);
     return <div data-testid="page" data-name={name} data-debt={debtId ?? ""} data-mode={mode ?? ""} />;
   };
-  const pages = Object.fromEntries(["debts", "debtDetail", "debtCreate"].map((name) => [name, <Marker key={name} name={name} />]));
+  const pages = Object.fromEntries(["debts", "debtDetail"].map((name) => [name, <Marker key={name} name={name} />]));
   return { default: () => <FinclaPageContext.Provider value={{ pages }}><Outlet /></FinclaPageContext.Provider> };
 });
 
@@ -102,6 +102,34 @@ describe("rotas de Dívidas", () => {
       expect(shown(), path).toBeNull();
       expect(routerSaysNotFound(), path).toBe(true);
     }
+  });
+
+  it("o roteador não diferencia maiúsculas: /DEBTS e /Debts/new/quick abrem a Lista e o cadastro", async () => {
+    await open("/DEBTS");
+    expect(shown()?.dataset.name).toBe("debts");
+    expect(routerSaysNotFound()).toBe(false);
+    cleanup();
+    await open("/Debts/new/quick");
+    expect(shown()?.dataset.name).toBe("debts");
+    expect(shown()?.dataset.mode).toBe("quick");
+  });
+
+  it("/debts/new/quick/extra não é tela", async () => {
+    await open("/debts/new/quick/extra");
+    expect(shown()).toBeNull();
+    expect(routerSaysNotFound()).toBe(true);
+  });
+
+  it("sem sessão, /debts/new/quick também pede login (a guarda roda antes do modo)", async () => {
+    window.localStorage.clear();
+    const history = createMemoryHistory({ initialEntries: ["/debts/new/quick"] });
+    finclaRouter.update({ ...finclaRouter.options, history });
+    await act(async () => { await finclaRouter.load(); });
+    render(<RouterProvider router={finclaRouter} />);
+    await act(async () => { await finclaRouter.load(); });
+    expect(shown()).toBeNull();
+    expect(finclaRouter.state.location.pathname).not.toMatch(/^\/debts/);
+    expect(routerSaysNotFound()).toBe(false);
   });
 
   it("sem sessão, a rota pede login (mesma guarda das outras telas autenticadas)", async () => {

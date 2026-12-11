@@ -60,7 +60,11 @@ export const DEBT_CREATE_MODES = ["quick", "complete"];
 export function debtRouteParams(pathname) {
   const [seg, id, mode, ...rest] = String(pathname ?? "").split("/").filter(Boolean);
   const none = { debtId: null, mode: null };
-  if (seg !== "debts" || !id) return none;
-  if (id === "new") return rest.length === 0 && DEBT_CREATE_MODES.includes(mode) ? { debtId: null, mode } : none;
+  // O roteador não diferencia maiúsculas em caminhos fixos; o id da dívida mantém as suas.
+  if (seg?.toLowerCase() !== "debts" || !id) return none;
+  if (id.toLowerCase() === "new") {
+    const lowerMode = mode?.toLowerCase();
+    return rest.length === 0 && DEBT_CREATE_MODES.includes(lowerMode) ? { debtId: null, mode: lowerMode } : none;
+  }
   return mode === undefined ? { debtId: decodeURIComponent(id), mode: null } : none;
 }

@@ -170,10 +170,12 @@ cardDetailRoute.addChildren([cardInvoicesTabRoute, cardLedgerTabRoute, cardCommi
 const debtsListLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
   id: "_debtsList",
+  // Guarda de sessão primeiro. Depois, o caminho: sem isso o casamento aproximado do roteador montaria a lista em
+  // `/debts/new/quick/extra`. Sem diferenciar maiúsculas, como o resto do roteador; o modo exato vale na rota filha.
   beforeLoad: (ctx) => {
     requireSessionTokenBeforeLoad(ctx);
     const p = String(ctx.location?.pathname ?? "").replace(/\/$/, "");
-    if (p !== "/debts" && !/^\/debts\/new\/(?:quick|complete)$/.test(p)) throw notFound();
+    if (!/^\/debts(?:\/new\/(?:quick|complete))?$/i.test(p)) throw notFound();
   },
   errorComponent: FinclaAuthenticatedRouteError,
   component: function DebtsListLayout() {
