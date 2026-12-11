@@ -94,13 +94,9 @@ const bold = (t) => <strong style={{ fontWeight: 700 }}>{t}</strong>;
 
 /* ─── 1. Motivo ───────────────────────────────────────────── */
 export function MotiveStep({ state, dispatch, active, isMobile }) {
-  const greeting = state.firstName ? `Oi, ${state.firstName}! Sou a ` : "Oi! Sou a ";
   return (
     <>
-      <AnaBubble>
-        <div style={{ fontSize: 17, marginBottom: 6 }}>{greeting}{bold("Ana")}.</div>
-        Vou te fazer algumas perguntas rápidas para deixar o Fincla com a sua cara. O que te trouxe até aqui?
-      </AnaBubble>
+      <AnaBubble>O que te trouxe até aqui? Pode escolher mais de uma.</AnaBubble>
       {active ? (
         <ChoiceBubbles
           label="O que te trouxe até aqui?"
@@ -390,5 +386,26 @@ export function DoneStep({ state, errorMessage, nothingDone = false }) {
         </div>
       ) : null}
     </>
+  );
+}
+
+/* ─── 0. Boas-vindas (sem pergunta, como no Canvas) ───────── */
+const WELCOME_CHIPS = ["Conta", "Cartão", "Renda", "Categorias", "WhatsApp"];
+export function WelcomeStep({ state }) {
+  return (
+    <div style={{ ...G, display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 16, padding: "0 12px" }}>
+      <h1 className="fincla-ob-in" style={{ margin: "6px 0 0", fontSize: 28, fontWeight: 800, lineHeight: 1.15, letterSpacing: "-.02em", color: T.ink }}>
+        {state.firstName ? `Oi, ${state.firstName}! Sou a ` : "Oi! Sou a "}
+        <span style={{ fontFamily: "'Instrument Serif', serif", fontStyle: "italic", fontWeight: 400, fontSize: 32 }}>Ana</span>.
+      </h1>
+      <p style={{ margin: 0, fontSize: 16, lineHeight: 1.5, color: T.inkMid }}>
+        Vou te fazer algumas perguntas rápidas para deixar o Fincla com a sua cara. Leva uns 2 minutos.
+      </p>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
+        {WELCOME_CHIPS.map((c) => (
+          <span key={c} style={{ fontSize: 13, fontWeight: 600, color: T.inkMid, background: T.surface, border: `1px solid ${T.border}`, borderRadius: 99, padding: "6px 12px" }}>{c}</span>
+        ))}
+      </div>
+    </div>
   );
 }

@@ -28,7 +28,8 @@ export const ANA_POSE_ALT = Object.freeze({
 
 /** Pose de cada passo (1 a 7). */
 export const STEP_POSES = Object.freeze({
-  1: "waving",
+  0: "waving",
+  1: "listening",
   2: "listening",
   3: "card",
   4: "laptop",

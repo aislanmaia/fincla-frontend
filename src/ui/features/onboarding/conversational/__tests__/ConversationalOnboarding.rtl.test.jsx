@@ -23,9 +23,10 @@ const click = (name) => fireEvent.click(btn(name));
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const chip = (groupName, name) => fireEvent.click(within(screen.getByRole("group", { name: groupName })).getByRole("button", { name }));
 
-function mount(props = {}) {
+function mount({ welcome = false, ...props } = {}) {
   const onComplete = vi.fn();
   const utils = render(<ConversationalOnboarding ownerName="Marina Souza" onComplete={onComplete} {...props} />);
+  if (!welcome) click("Vamos lá"); // pula a tela de boas-vindas (sem pergunta); o passo 1 é a pergunta dos motivos
   return { onComplete, ...utils };
 }
 
@@ -59,7 +60,7 @@ function fillIncome() {
 
 function goToStep(n) {
   click("Controlar o cartão de crédito");
-  click("Vamos lá");
+  click("Continuar");
   if (n === 2) return;
   fillAccount();
   if (n === 3) return;
@@ -80,23 +81,25 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("ConversationalOnboarding — jornada feliz", () => {
   it.each([["desktop", false], ["mobile", true]])("%s: acumula a conversa e entrega os dados no contrato", (_name, isMobile) => {
-    const { onComplete } = mount({ isMobile });
+    const { onComplete } = mount({ isMobile, welcome: true });
+    // boas-vindas: só a apresentação da Ana, sem pergunta e sem barra de progresso
     expect(screen.getByText(/Oi, Marina! Sou a/)).toBeTruthy();
     expect(screen.getByText(/Vou te fazer algumas perguntas rápidas/)).toBeTruthy();
-    expect(screen.getByText("1/7")).toBeTruthy();
-
-    click("Controlar o cartão de crédito");
-    click("Juntar dinheiro para uma meta");
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Controlar o cartão de crédito" })).toBeNull();
     click("Vamos lá");
 
-    // passo 2: no desktop a conversa do passo 1 continua; no celular a 1ª tela é exclusiva (sai de cena)
+    // passo 1: a pergunta dos motivos
+    expect(screen.getByText("1/7")).toBeTruthy();
+    expect(screen.getByText(/O que te trouxe até aqui/)).toBeTruthy();
+    click("Controlar o cartão de crédito");
+    click("Juntar dinheiro para uma meta");
+    click("Continuar");
+
+    // passo 2: a boas-vindas sai de cena; as respostas dos motivos continuam como balões
     expect(screen.getByText("2/7")).toBeTruthy();
-    if (isMobile) {
-      expect(screen.queryByText(/Vou te fazer algumas perguntas rápidas/)).toBeNull();
-    } else {
-      expect(screen.getByText(/Vou te fazer algumas perguntas rápidas/)).toBeTruthy();
-      expect(screen.getByText("Controlar o cartão de crédito")).toBeTruthy();
-    }
+    expect(screen.queryByText(/Vou te fazer algumas perguntas rápidas/)).toBeNull();
+    expect(screen.getByText("Controlar o cartão de crédito")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Sair do vermelho" })).toBeNull();
     expect(screen.getByText(/vamos criar sua primeira conta/)).toBeTruthy();
 
@@ -118,7 +121,7 @@ describe("ConversationalOnboarding — jornada feliz", () => {
     expect(screen.getByText("6/7")).toBeTruthy();
     click("Conectar depois");
 
-    expect(screen.getByText("Pronto")).toBeTruthy();
+    expect(screen.queryByRole("progressbar")).toBeNull(); // sem barra de progresso no final
     expect(screen.getByText("Prontinho, Marina!")).toBeTruthy();
     if (isMobile) expect(screen.queryByText(/vamos criar sua primeira conta/)).toBeNull(); // última tela exclusiva
     const summary = within(screen.getByRole("list", { name: "Resumo" }));
@@ -188,9 +191,9 @@ describe("ConversationalOnboarding — jornada feliz", () => {
 
 describe("ConversationalOnboarding — atalhos", () => {
   it("'Prefiro configurar por conta própria' vai ao passo 7 com tudo por configurar", () => {
-    const { onComplete } = mount();
+    const { onComplete } = mount({ welcome: true });
     click("Prefiro configurar por conta própria");
-    expect(screen.getByText("Pronto")).toBeTruthy();
+    expect(screen.queryByRole("progressbar")).toBeNull();
     // nada configurado: sem "Prontinho", sem resumo, e a Ana explica em vez de comemorar
     expect(screen.queryByText(/Prontinho/)).toBeNull();
     expect(screen.queryByRole("list", { name: "Resumo" })).toBeNull();
@@ -200,12 +203,12 @@ describe("ConversationalOnboarding — atalhos", () => {
     expect(onComplete.mock.calls[0][0]).toMatchObject({ skipAll: true, account: null, card: null, goal: null, categories: [], income: { kind: "skip" } });
   });
 
-  it("voltar depois de 'por conta própria' recomeça sem apagar os balões do passo 1", () => {
-    mount();
+  it("voltar depois de 'por conta própria' recomeça pelo passo 1 (motivos)", () => {
+    mount({ welcome: true });
     click("Prefiro configurar por conta própria");
     click("Voltar");
     expect(screen.getByText("1/7")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Vamos lá" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Continuar" })).toBeTruthy();
   });
 
   it("voltar mantém o que foi respondido e a conversa continua na tela", () => {
@@ -222,18 +225,24 @@ describe("ConversationalOnboarding — atalhos", () => {
     expect(screen.getByText("3/7")).toBeTruthy();
   });
 
-  it("não há 'Voltar' no passo 1 nem 'Pular' no 7", () => {
-    mount();
+  it("boas-vindas e final não têm barra de progresso; o final só tem 'Voltar'; o passo 1 volta às boas-vindas", () => {
+    mount({ welcome: true });
     expect(screen.queryByRole("button", { name: "Voltar" })).toBeNull();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+    click("Vamos lá");
+    click("Voltar"); // do passo 1 volta à boas-vindas
+    expect(screen.getByText(/Vou te fazer algumas perguntas rápidas/)).toBeTruthy();
     click("Prefiro configurar por conta própria");
+    expect(screen.queryByRole("progressbar")).toBeNull();
     expect(screen.queryByRole("button", { name: "Pular" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Voltar" })).toBeTruthy();
   });
 
   it("pular cada passo marca 'Configurar depois' e não envia nada", () => {
     const { onComplete } = mount();
     fireEvent.click(btn("Pular")); // passo 1
     for (let i = 0; i < 5; i += 1) fireEvent.click(btn("Pular")); // 2 a 6
-    expect(screen.getByText("Pronto")).toBeTruthy();
+    expect(screen.queryByRole("progressbar")).toBeNull();
     expect(screen.queryByRole("list", { name: "Resumo" })).toBeNull();
     expect(screen.getByText(/Você configura do seu jeito/)).toBeTruthy();
     click("Ver meu Fincla");
@@ -241,7 +250,7 @@ describe("ConversationalOnboarding — atalhos", () => {
   });
 
   it("'Convidar alguém' abre o campo de e-mail e leva o e-mail junto na conclusão (sem sair da tela)", () => {
-    const { onComplete } = mount();
+    const { onComplete } = mount({ welcome: true });
     click("Prefiro configurar por conta própria");
     click("Convidar");
     expect(onComplete).not.toHaveBeenCalled();
@@ -253,7 +262,7 @@ describe("ConversationalOnboarding — atalhos", () => {
   });
 
   it("convite: e-mail inválido bloqueia a conclusão; 'Agora não' descarta o campo", () => {
-    const { onComplete } = mount();
+    const { onComplete } = mount({ welcome: true });
     click("Prefiro configurar por conta própria");
     click("Convidar");
     type("E-mail da pessoa", "sem-arroba");
@@ -269,9 +278,9 @@ describe("ConversationalOnboarding — atalhos", () => {
 describe("ConversationalOnboarding — validações", () => {
   it("motivo: não deixa desmarcar o último e exige 1", () => {
     mount();
-    expect(btn("Vamos lá").disabled).toBe(true);
+    expect(btn("Continuar").disabled).toBe(true);
     click("Sair do vermelho");
-    expect(btn("Vamos lá").disabled).toBe(false);
+    expect(btn("Continuar").disabled).toBe(false);
     click("Sair do vermelho"); // R1: desmarcar o último não faz nada
     expect(btn("Sair do vermelho").getAttribute("aria-pressed")).toBe("true");
   });
@@ -397,7 +406,7 @@ describe("ConversationalOnboarding — layout e movimento", () => {
     expect(within(panel).getByText("Finanças de Marina")).toBeTruthy();
     click("Controlar o cartão de crédito");
     expect(within(panel).getByText("Controlar o cartão de crédito")).toBeTruthy();
-    click("Vamos lá");
+    click("Continuar");
     type("Nome da conta", "Itaú");
     type("Saldo inicial (R$)", "10,00");
     expect(within(screen.getByTestId("preview-account")).getByText("Itaú · Corrente")).toBeTruthy();
@@ -405,16 +414,15 @@ describe("ConversationalOnboarding — layout e movimento", () => {
     expect(screen.getByTestId("clean-center")).toBeTruthy();
   });
 
-  it("celular: coluna única, sem painel, aurora no 1 e manchas nos passos 2 a 6", () => {
-    mount({ isMobile: true });
+  it("celular: coluna única, sem painel, aurora na boas-vindas e no final, manchas nos passos 1 a 6", () => {
+    mount({ isMobile: true, welcome: true });
     expect(screen.queryByTestId("live-preview")).toBeNull();
     expect(screen.queryByTestId("clean-center")).toBeNull();
     expect(screen.getByTestId("onboarding-backdrop").dataset.mode).toBe("aurora");
-    click("Sair do vermelho");
     click("Vamos lá");
     expect(screen.getByTestId("onboarding-backdrop").dataset.mode).toBe("mobile-blobs");
-    // no pronto volta a aurora
     fireEvent.click(btn("Voltar"));
+    expect(screen.getByTestId("onboarding-backdrop").dataset.mode).toBe("aurora");
     click("Prefiro configurar por conta própria");
     expect(screen.getByTestId("onboarding-backdrop").dataset.mode).toBe("aurora");
   });

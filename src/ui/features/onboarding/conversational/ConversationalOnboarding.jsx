@@ -18,6 +18,7 @@ import {
   InviteCard,
   IncomeStep,
   MotiveStep,
+  WelcomeStep,
   WhatsAppBlock,
 } from "./StepBlocks.jsx";
 import { Thread } from "./Thread.jsx";
@@ -61,15 +62,17 @@ const PAGE_IN_CSS = `
 
 function Block({ id, pose, active, blockRef, page, pop, children }) {
   const isDone = id === "done";
+  const isWelcome = id === "welcome";
   const laptop = pose === "laptop";
   const size = active ? (isDone ? "done" : "default") : 32;
   const center = active && (isDone || pop);
+  const pageStyle = page ? { flexShrink: 0, minHeight: "100%", paddingTop: 16, paddingBottom: 24, boxSizing: "border-box", ...(isWelcome ? { justifyContent: "center" } : null) } : null;
   return (
     <section
       data-step-block={id}
       data-active={active ? "true" : "false"}
       ref={blockRef}
-      style={{ display: "flex", flexDirection: "column", gap: 10, ...(page ? { flexShrink: 0, minHeight: "100%", paddingTop: 16, paddingBottom: 24, boxSizing: "border-box" } : null) }}
+      style={{ display: "flex", flexDirection: "column", gap: 10, ...pageStyle }}
     >
       <div style={{ display: "flex", justifyContent: center ? "center" : "flex-start" }}>
         {pop && active ? <AnaPopFigure pose={pose} compact={isDone && page} /> : laptop && active ? <AnaLaptopVideo width={page ? 112 : 128} /> : <AnaPose pose={pose} size={size} style={active ? undefined : { borderRadius: 16 }} />}
@@ -91,6 +94,7 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
   const [state, dispatch] = useReducer(rootReducer, firstName, initWithVisited);
   const [cardSub, setCardSub] = useState(0);
   const [grow, setGrow] = useState(0);
+  const [welcomed, setWelcomed] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
   const [inviteEmail, setInviteEmail] = useState("");
   const inviteStatus = inviteOpen ? inviteEmailStatus(inviteEmail) : "empty";
@@ -125,9 +129,14 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
   }, [firstName]);
 
   const stepId = STEPS[state.step];
+  const mode = !welcomed ? "welcome" : stepId === "done" ? "done" : "middle";
   const next = () => dispatch({ type: ACTIONS.NEXT });
 
   const handleBack = () => {
+    if (state.step === 0 && !state.skipAll) {
+      setWelcomed(false);
+      return;
+    }
     if (state.skipAll) {
       dispatch({ type: RESET });
       setCardSub(0);
@@ -136,6 +145,7 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
     dispatch({ type: ACTIONS.BACK });
   };
   const handleSkip = () => dispatch({ type: stepId === "motive" ? ACTIONS.NEXT : ACTIONS.SKIP_STEP });
+  const skipAllNow = () => { setWelcomed(true); dispatch({ type: ACTIONS.SKIP_ALL }); };
 
   const finish = () => {
     if (isSubmitting || inviteStatus === "invalid") return;
@@ -154,7 +164,7 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
   let footer = { primary: null, secondary: null };
   switch (stepId) {
     case "motive":
-      footer = { primary: { label: "Vamos lá", disabled: !isMotivesValid(state), onClick: next }, secondary: { label: "Prefiro configurar por conta própria", onClick: () => dispatch({ type: ACTIONS.SKIP_ALL }) } };
+      footer = { primary: { label: "Continuar", disabled: !isMotivesValid(state), onClick: next }, secondary: null };
       break;
     case "account":
       footer.primary = { label: "Criar conta e continuar", disabled: !canAdvance(state), onClick: next };
@@ -189,6 +199,7 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
     default:
       break;
   }
+  if (!welcomed) footer = { primary: { label: "Vamos lá", onClick: () => setWelcomed(true) }, secondary: { label: "Prefiro configurar por conta própria", onClick: skipAllNow } };
   const onEnter = () => { if (footer.primary && !footer.primary.disabled) footer.primary.onClick(); };
 
   const nothingDone = state.skipAll || summaryRows(state).every((r) => !r.done);
@@ -201,6 +212,13 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
   };
 
   const renderBlock = (index) => {
+    if (index === -1) {
+      return (
+        <Block key="welcome" id="welcome" pose="waving" active page={isMobile} pop blockRef={() => {}}>
+          <WelcomeStep state={state} />
+        </Block>
+      );
+    }
     const id = STEPS[index];
     const active = index === state.step;
     const common = { state, dispatch, active, isMobile, onEnter };
@@ -216,13 +234,13 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
       default: break;
     }
     return (
-      <Block key={id} id={id} pose={poseFor(index)} active={active} page={isMobile} pop={(index === 0 || id === "done")} blockRef={(el) => { blockRefs.current[index] = el; }}>
+      <Block key={id} id={id} pose={poseFor(index)} active={active} page={isMobile} pop={id === "done"} blockRef={(el) => { blockRefs.current[index] = el; }}>
         {content}
       </Block>
     );
   };
 
-  const scrollKey = `${state.step}|${cardSub}|${state.card.hasCard}|${state.income.kind}|${Boolean(state.goal.name)}|${grow}|${visited.length}|${Boolean(errorMessage)}`;
+  const scrollKey = `${mode}|${state.step}|${cardSub}|${state.card.hasCard}|${state.income.kind}|${Boolean(state.goal.name)}|${grow}|${visited.length}|${Boolean(errorMessage)}`;
   const target = useMemo(() => (stepChanged ? () => blockRefs.current[state.step] ?? null : undefined), [stepChanged, state.step]);
 
   const inviteProps = { open: inviteOpen, email: inviteEmail, status: inviteStatus, setEmail: setInviteEmail, onEnter, setOpen: (v) => { setInviteOpen(v); if (!v) setInviteEmail(""); }, disabled: isSubmitting };
@@ -238,19 +256,21 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
     </footer>
   );
 
-  const aurora = isMobile && (state.step === 0 || stepId === "done");
-  // Celular: a primeira e a última tela são "exclusivas" (aparecem sozinhas); os passos 2 a 6 formam páginas empilhadas.
-  const mode = state.step === 0 ? "first" : stepId === "done" ? "done" : "middle";
-  const shown = !isMobile ? visited : mode === "first" ? [0] : mode === "done" ? [STEPS.length - 1] : visited.filter((i) => i > 0 && i < STEPS.length - 1);
+  const aurora = isMobile && mode !== "middle";
+  // A tela de boas-vindas e a final são "exclusivas" (aparecem sozinhas); do passo 1 ao 6 formam a conversa.
+  const lastIdx = STEPS.length - 1;
+  const shown = mode === "welcome" ? [-1] : mode === "done" ? [lastIdx] : visited.filter((i) => i < lastIdx);
   const movedOnce = useRef(false);
-  if (mode !== "first") movedOnce.current = true; // a 1ª tela entra sem animação; depois toda troca de modo desliza
+  if (mode !== "welcome") movedOnce.current = true; // a 1ª tela entra sem animação; depois toda troca de modo desliza
   const conversation = (
     <div style={{ position: "relative", flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
       {!isMobile ? <div aria-hidden="true" data-testid="clean-center" style={{ position: "absolute", inset: 0, background: CLEAN_CENTER, pointerEvents: "none", zIndex: 0 }} /> : null}
-      <div style={{ position: "relative", zIndex: 1 }}>
-        <OnboardingHeader step={state.step + 1} onBack={handleBack} onSkip={handleSkip} isMobile={isMobile} />
-      </div>
-      <Thread key={isMobile ? mode : "thread"} className={isMobile && movedOnce.current ? "fincla-ob-page" : undefined} pages={isMobile} scrollKey={scrollKey} target={target} style={{ position: "relative", zIndex: 1 }}>
+      {mode !== "welcome" ? (
+        <div style={{ position: "relative", zIndex: 1 }}>
+          <OnboardingHeader step={state.step + 1} onBack={handleBack} onSkip={handleSkip} isMobile={isMobile} showBack minimal={mode === "done"} />
+        </div>
+      ) : null}
+      <Thread key={mode} className={movedOnce.current ? "fincla-ob-page" : undefined} pages={isMobile} scrollKey={scrollKey} target={target} style={{ position: "relative", zIndex: 1 }}>
         {isMobile ? <style>{PAGE_IN_CSS}</style> : null}
         {shown.map(renderBlock)}
       </Thread>
