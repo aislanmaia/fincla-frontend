@@ -59,10 +59,25 @@ describe("rotas de Dívidas", () => {
     expect(shown()?.dataset.debt).toBe("0b9f6d2e-5a1c-4c7e-9f00-1234567890ab");
   });
 
-  it.each([["quick"], ["complete"]])("/debts/new/%s abre o cadastro nesse modo", async (mode) => {
+  it.each([["quick"], ["complete"]])("/debts/new/%s abre o cadastro dentro da rota persistente de Dívidas", async (mode) => {
     await open(`/debts/new/${mode}`);
-    expect(shown()?.dataset.name).toBe("debtCreate");
+    expect(shown()?.dataset.name).toBe("debts");
     expect(shown()?.dataset.mode).toBe(mode);
+  });
+
+  it("trocar URL entre /debts ↔ /debts/new/quick ↔ /debts/new/complete nunca desmonta a tela de trás", async () => {
+    await open("/debts");
+    const mountedNode = shown();
+    expect(mountedNode?.dataset.mode).toBe("");
+    await act(async () => { await finclaRouter.navigate({ to: "/debts/new/quick" }); });
+    expect(shown()).toBe(mountedNode);
+    expect(shown()?.dataset.mode).toBe("quick");
+    await act(async () => { await finclaRouter.navigate({ to: "/debts/new/complete" }); });
+    expect(shown()).toBe(mountedNode);
+    expect(shown()?.dataset.mode).toBe("complete");
+    await act(async () => { await finclaRouter.navigate({ to: "/debts" }); });
+    expect(shown()).toBe(mountedNode);
+    expect(shown()?.dataset.mode).toBe("");
   });
 
   it("debtRouteParams lê id e modo do caminho (o App repassa às páginas)", () => {
@@ -74,12 +89,10 @@ describe("rotas de Dívidas", () => {
     expect(debtRouteParams("/cards/x")).toEqual({ debtId: null, mode: null });
   });
 
-  it("o App registra as três páginas no mapa `pages` com isMobile e a organização, como as outras telas", () => {
+  it("o App registra DebtsPage (com createMode) e DebtDetailPage no mapa `pages` com isMobile e organização", () => {
     const app = readFileSync(path.resolve(__dirname, "../../../../App.jsx"), "utf8");
-    for (const [segment, page] of [["debts", "DebtsPage"], ["debtDetail", "DebtDetailPage"], ["debtCreate", "DebtCreatePage"]]) {
-      const entry = new RegExp(`\\b${segment}:\\s*<${page}\\b[^>]*isMobile=\\{isMobile\\}[^>]*organizationId=\\{account\\.organizationId\\}`);
-      expect(app, segment).toMatch(entry);
-    }
+    expect(app).toMatch(/\bdebts:\s*<DebtsPage\b[^>]*isMobile=\{isMobile\}[^>]*organizationId=\{account\.organizationId\}[^>]*createMode=\{debtRouteParams\(pathname\)\.mode\}/);
+    expect(app).toMatch(/\bdebtDetail:\s*<DebtDetailPage\b[^>]*isMobile=\{isMobile\}[^>]*organizationId=\{account\.organizationId\}/);
   });
 
   it("/debts/new sozinho e /debts/new/<outro> não são tela (nunca viram uma dívida de id “new”)", async () => {

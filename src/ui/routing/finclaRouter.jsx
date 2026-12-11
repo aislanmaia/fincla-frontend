@@ -163,32 +163,42 @@ const cardCommitmentsTabRoute = createRoute({
 cardDetailRoute.addChildren([cardInvoicesTabRoute, cardLedgerTabRoute, cardCommitmentsTabRoute]);
 
 /**
- * Dívidas: as três telas vêm do mapa `pages` do `App` (que repassa `isMobile`, a organização e o id/modo de
- * `debtRouteParams`). `debts/new/$mode` (cadastro rápido ou completo) vence `debts/$debtId` por ser mais específica;
- * `new` nunca é id de dívida.
+ * Dívidas: `/debts` e `/debts/new/$mode` (rápido ou completo) compartilham um pai sem caminho (`debtsListLayoutRoute`)
+ * para que a lista atrás da janela no computador nunca desmonte/pisque ao abrir ou fechar o cadastro pela URL.
+ * `debts/new/$mode` continua vencendo `debts/$debtId`; `new` nunca é id de dívida.
  */
-const debtsRoute = createRoute({
+const debtsListLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
-  path: "debts",
-  beforeLoad: requireSessionTokenBeforeLoad,
+  id: "_debtsList",
+  beforeLoad: (ctx) => {
+    requireSessionTokenBeforeLoad(ctx);
+    const p = String(ctx.location?.pathname ?? "").replace(/\/$/, "");
+    if (p !== "/debts" && !/^\/debts\/new\/(?:quick|complete)$/.test(p)) throw notFound();
+  },
   errorComponent: FinclaAuthenticatedRouteError,
-  component: function DebtsRoute() {
+  component: function DebtsListLayout() {
     return <AuthenticatedPageOutlet segment="debts" />;
   },
 });
 
+const debtsRoute = createRoute({
+  getParentRoute: () => debtsListLayoutRoute,
+  path: "debts",
+  errorComponent: FinclaAuthenticatedRouteError,
+  component: () => null,
+});
+
 const debtCreateRoute = createRoute({
-  getParentRoute: () => rootRoute,
+  getParentRoute: () => debtsListLayoutRoute,
   path: "debts/new/$mode",
   beforeLoad: (ctx) => {
-    requireSessionTokenBeforeLoad(ctx);
     if (!DEBT_CREATE_MODES.includes(ctx.params?.mode)) throw notFound();
   },
   errorComponent: FinclaAuthenticatedRouteError,
-  component: function DebtCreateRoute() {
-    return <AuthenticatedPageOutlet segment="debtCreate" />;
-  },
+  component: () => null,
 });
+
+debtsListLayoutRoute.addChildren([debtsRoute, debtCreateRoute]);
 
 const debtDetailRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -416,8 +426,7 @@ const routeTree = rootRoute.addChildren([
   ...segmentRoutes,
   transactionsRoute,
   cardDetailRoute,
-  debtsRoute,
-  debtCreateRoute,
+  debtsListLayoutRoute,
   debtDetailRoute,
   statementReconciliationRoute,
   statementImportUndoRoute,

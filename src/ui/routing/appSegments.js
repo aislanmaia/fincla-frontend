@@ -38,6 +38,11 @@ export function finclaMainOutletRemountKey(pathname) {
   if (p === "/planning" || /^\/planning\/[^/]+$/.test(p)) {
     return "/planning";
   }
+  // Lista de dívidas e modais de cadastro (/debts ↔ /debts/new/{quick|complete}):
+  // mantém o shell/scroll montado sem piscar nem refazer animação da lista atrás no computador.
+  if (p === "/debts" || /^\/debts\/new\/(?:quick|complete)$/.test(p)) {
+    return "/debts";
+  }
   // Dentro de um cartão (Faturas, Extrato, Compromissos): as três abas são rotas, mas a moldura fica montada ao
   // trocar de aba ou de fatura, senão cada troca refaria a carga e perderia o cache. Outro cartão remonta.
   const cardTab = /^(\/cards\/[^/]+)(?:\/invoices\/\d+\/\d+|\/transactions|\/commitments)$/.exec(p);

@@ -6,6 +6,7 @@ import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { DebtCreatePage } from "../../../../pages/DebtCreatePage.jsx";
 import { clearDebtNotice } from "../../shared/debtNotice.jsx";
 import { fixtures, installCreateHttp, ok } from "./createHarness.js";
+import { DebtsPage } from "../../../../pages/DebtsPage.jsx";
 
 let http;
 beforeEach(() => clearRequestMemory());
@@ -34,5 +35,29 @@ describe("aviso depois de cadastrar (desktop: a lista fica atrás da janela)", (
     await new Promise((r) => setTimeout(r, 200));
     expect(screen.getByText("Empréstimo pessoal cadastrado")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Desfazer" })).toBeTruthy();
+  });
+
+  it("no computador, alternar createMode (null -> quick -> complete -> null) mantém a lista montada e faz 1 só GET /debts", async () => {
+    http = installCreateHttp({ over: [{ method: "GET", match: /^\/debts$/, reply: () => ok(fixtures.list) }] });
+    const { rerender } = render(<DebtsPage isMobile={false} organizationId="org-1" createMode={null} />);
+    await screen.findByText("Apartamento");
+    const listRoot = document.querySelector('[data-page="debts"]');
+    expect(listRoot).toBeTruthy();
+    expect(http.count(/^\/debts$/)).toBe(1);
+
+    rerender(<DebtsPage isMobile={false} organizationId="org-1" createMode="quick" />);
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(document.querySelector('[data-page="debts"]')).toBe(listRoot);
+    expect(http.count(/^\/debts$/)).toBe(1);
+
+    rerender(<DebtsPage isMobile={false} organizationId="org-1" createMode="complete" />);
+    expect(await screen.findByRole("dialog")).toBeTruthy();
+    expect(document.querySelector('[data-page="debts"]')).toBe(listRoot);
+    expect(http.count(/^\/debts$/)).toBe(1);
+
+    rerender(<DebtsPage isMobile={false} organizationId="org-1" createMode={null} />);
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(document.querySelector('[data-page="debts"]')).toBe(listRoot);
+    expect(http.count(/^\/debts$/)).toBe(1);
   });
 });

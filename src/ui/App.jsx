@@ -65,7 +65,6 @@ import { CardInvoiceReconciliationPage } from "./pages/CardInvoiceReconciliation
 import { CardInvoiceUndoPage } from "./pages/CardInvoiceUndoPage.jsx";
 import { DebtsPage } from "./pages/DebtsPage.jsx";
 import { DebtDetailPage } from "./pages/DebtDetailPage.jsx";
-import { DebtCreatePage } from "./pages/DebtCreatePage.jsx";
 import { CardHomePage } from "./features/cardHome/CardHomePage.jsx";
 import { CardDetailPage } from "./features/cardDetail/CardDetailPage.jsx";
 import { AccountsPage } from "./pages/AccountsPage.jsx";
@@ -540,10 +539,9 @@ export default function App() {
     profile:        <ConfiguracoesPage onNav={navTo} isMobile={isMobile} onboardingData={shownOnboardingData} dataMode={dataMode} organizationId={account.organizationId} currentUser={session.user}
       membershipRole={account.role} onBaseCurrencyChanged={onBaseCurrencyChanged} />,
     reports:   <RelatoriosPage onNav={(dest)=>{ if(dest==="_nova_transacao") openTxModal(); else navTo(dest); }} isMobile={isMobile} dataMode={dataMode} extraRecs={shownExtraRecs} organizationId={account.organizationId} transactionsRefreshToken={transactionsListVersion} />,
-    // Dívidas (U3): id e modo vêm do caminho; as telas são de U4/U5.
-    debts:      <DebtsPage isMobile={isMobile} organizationId={account.organizationId} />,
+    // Dívidas (U3): id e modo vêm do caminho; `DebtsPage` mantém a lista montada em `/debts` ↔ `/debts/new/$mode`.
+    debts:      <DebtsPage isMobile={isMobile} organizationId={account.organizationId} createMode={debtRouteParams(pathname).mode} />,
     debtDetail: <DebtDetailPage isMobile={isMobile} organizationId={account.organizationId} debtId={debtRouteParams(pathname).debtId} />,
-    debtCreate: <DebtCreatePage isMobile={isMobile} organizationId={account.organizationId} mode={debtRouteParams(pathname).mode} />,
     simulation:    <SimulacaoPageView cenarios={cenarios} setCenarios={setCenarios} cenarioId={cenarioId} setCenarioId={setCenarioId} isMobile={isMobile} organizationId={account.organizationId} dataMode={dataMode} />,
   };
 

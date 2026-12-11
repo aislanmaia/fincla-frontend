@@ -11,9 +11,10 @@ const useTermsDebtId = (router, override) => override ?? (router?.state?.locatio
 
 /**
  * Cadastros de dívida (`/debts/new/quick` e `/debts/new/complete`). Computador: janela sobre a lista; celular: página.
- * `navigate(path)` vem de quem monta (testes) ou do roteador.
+ * `navigate(path)` vem de quem monta (testes) ou do roteador. `overlayOnly` devolve só a janela quando `DebtsPage` já
+ * mantém a lista montada atrás.
  */
-export function DebtCreatePage({ isMobile = false, organizationId, mode, navigate: navigateProp = null, debtId = null }) {
+export function DebtCreatePage({ isMobile = false, organizationId, mode, navigate: navigateProp = null, debtId = null, overlayOnly = false }) {
   const router = useRouter({ warn: false });
   const navigate = React.useCallback((path) => {
     if (navigateProp) navigateProp(path);
@@ -25,7 +26,7 @@ export function DebtCreatePage({ isMobile = false, organizationId, mode, navigat
   else if (mode === "complete" && termsDebt) flow = <CompleteTermsFlow organizationId={organizationId} debtId={termsDebt} isMobile={isMobile} navigate={navigate} router={router} />;
   else if (mode === "complete") flow = <CompleteCreateFlow organizationId={organizationId} isMobile={isMobile} navigate={navigate} router={router} />;
   // Computador: a lista fica atrás da janela. Celular: o cadastro é uma página.
-  if (isMobile) return flow;
+  if (isMobile || overlayOnly) return flow;
   return (
     <>
       <DebtsListPage isMobile={false} organizationId={organizationId} navigate={navigate} />
