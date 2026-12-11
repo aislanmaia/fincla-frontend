@@ -15,3 +15,25 @@ export function AnaPose({ pose = "waving", size = "default", alt, style }) {
     />
   );
 }
+
+/** Ana digitando no notebook (vídeo curto em laço, sem som). Sem movimento (reduced-motion): só o primeiro quadro. */
+export function AnaLaptopVideo({ width = 140, style }) {
+  const reduced = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  return (
+    <video
+      data-testid="ana-laptop-video"
+      aria-label={ANA_POSE_ALT.laptop}
+      role="img"
+      poster="/ana/laptop-poster.webp"
+      autoPlay={!reduced}
+      loop
+      muted
+      playsInline
+      preload="auto"
+      width={width}
+      style={{ display: "block", width, maxWidth: "100%", aspectRatio: "858 / 1072", height: "auto", borderRadius: 16, flexShrink: 0, background: "#E3EAF8", ...style }}
+    >
+      <source src="/ana/laptop.mp4" type="video/mp4" />
+    </video>
+  );
+}

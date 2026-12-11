@@ -4,7 +4,7 @@ import { G } from "../../../typography";
 import { formatOnboardingApiError } from "../../../data/onboardingAdapter";
 import { resolveOnboardingOrganization } from "../onboardingApi.js";
 import { buildOrganizationDescription } from "../onboardingValueUtils.js";
-import { AnaPose } from "./AnaPose.jsx";
+import { AnaLaptopVideo, AnaPose } from "./AnaPose.jsx";
 import { DOUBT_POSE, ERROR_POSE, poseForStep } from "./anaPoses.js";
 import { LivePreviewPanel } from "./LivePreviewPanel.jsx";
 import { OnboardingBackdrop } from "./OnboardingBackdrop.jsx";
@@ -50,14 +50,26 @@ const firstNameOf = (fullName) => String(fullName ?? "").trim().split(/\s+/)[0] 
 
 const CLEAN_CENTER = "radial-gradient(circle at 22% 42%, #F8F7F5 6%, rgba(248,247,245,.74) 30%, transparent 100%)";
 
-function Block({ id, pose, active, blockRef, children }) {
+const PAGE_IN_CSS = `
+@keyframes fincla-ob-page{from{opacity:0;transform:translateY(56px)}to{opacity:1;transform:none}}
+.fincla-ob-page{animation:fincla-ob-page 560ms cubic-bezier(.22,.7,.2,1) both}
+@media (prefers-reduced-motion: reduce){.fincla-ob-page{animation:none}}
+`;
+
+function Block({ id, pose, active, blockRef, page, welcome, children }) {
   const isDone = id === "done";
   const laptop = pose === "laptop";
-  const size = active ? (laptop ? 104 : isDone ? "done" : "default") : 32;
+  const size = active ? (isDone ? "done" : welcome ? "welcome" : "default") : 32;
+  const center = active && isDone;
   return (
-    <section data-step-block={id} data-active={active ? "true" : "false"} ref={blockRef} style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-      <div style={{ display: "flex", justifyContent: active && isDone ? "center" : "flex-start", overflow: "hidden" }}>
-        <AnaPose pose={pose} size={size} style={laptop && active ? { height: 116, objectFit: "cover", borderRadius: 16 } : active ? undefined : { borderRadius: 16 }} />
+    <section
+      data-step-block={id}
+      data-active={active ? "true" : "false"}
+      ref={blockRef}
+      style={{ display: "flex", flexDirection: "column", gap: 10, ...(page ? { minHeight: "100%", paddingTop: 16, paddingBottom: 24, boxSizing: "border-box" } : null) }}
+    >
+      <div style={{ display: "flex", justifyContent: center ? "center" : "flex-start" }}>
+        {laptop && active ? <AnaLaptopVideo width={page ? 112 : 128} /> : <AnaPose pose={pose} size={size} style={active ? undefined : { borderRadius: 16 }} />}
       </div>
       {children}
     </section>
@@ -196,7 +208,7 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
       default: break;
     }
     return (
-      <Block key={id} id={id} pose={poseFor(index)} active={active} blockRef={(el) => { blockRefs.current[index] = el; }}>
+      <Block key={id} id={id} pose={poseFor(index)} active={active} page={isMobile} welcome={isMobile && index === 0} blockRef={(el) => { blockRefs.current[index] = el; }}>
         {content}
       </Block>
     );
@@ -217,14 +229,20 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
   );
 
   const aurora = isMobile && (state.step === 0 || stepId === "done");
+  // Celular: a primeira e a última tela são "exclusivas" (aparecem sozinhas); os passos 2 a 6 formam páginas empilhadas.
+  const mode = state.step === 0 ? "first" : stepId === "done" ? "done" : "middle";
+  const shown = !isMobile ? visited : mode === "first" ? [0] : mode === "done" ? [STEPS.length - 1] : visited.filter((i) => i > 0 && i < STEPS.length - 1);
+  const movedOnce = useRef(false);
+  if (mode !== "first") movedOnce.current = true; // a 1ª tela entra sem animação; depois toda troca de modo desliza
   const conversation = (
     <div style={{ position: "relative", flex: 1, minWidth: 0, minHeight: 0, display: "flex", flexDirection: "column" }}>
       {!isMobile ? <div aria-hidden="true" data-testid="clean-center" style={{ position: "absolute", inset: 0, background: CLEAN_CENTER, pointerEvents: "none", zIndex: 0 }} /> : null}
       <div style={{ position: "relative", zIndex: 1 }}>
         <OnboardingHeader step={state.step + 1} onBack={handleBack} onSkip={handleSkip} isMobile={isMobile} />
       </div>
-      <Thread scrollKey={scrollKey} target={target} style={{ position: "relative", zIndex: 1 }}>
-        {visited.map(renderBlock)}
+      <Thread key={isMobile ? mode : "thread"} className={isMobile && movedOnce.current ? "fincla-ob-page" : undefined} pages={isMobile} scrollKey={scrollKey} target={target} style={{ position: "relative", zIndex: 1 }}>
+        {isMobile ? <style>{PAGE_IN_CSS}</style> : null}
+        {shown.map(renderBlock)}
       </Thread>
       {footerNode}
     </div>

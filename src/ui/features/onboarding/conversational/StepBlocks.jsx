@@ -265,7 +265,7 @@ export function IncomeStep({ state, dispatch, active, isMobile, onEnter }) {
       {i.kind !== null ? (
         <>
           <AnaBubble>E qual é a sua meta principal agora?</AnaBubble>
-          <ChoiceBubbles label="Meta principal" isMobile={isMobile} options={GOAL_OPTIONS.map((g) => ({ value: g, label: g }))} value={state.goal.name || null} onChange={(name) => patchGoal({ name })} />
+          <ChoiceBubbles label="Meta principal" inline isMobile={isMobile} options={GOAL_OPTIONS.map((g) => ({ value: g, label: g }))} value={state.goal.name || null} onChange={(name) => patchGoal({ name })} />
           {state.goal.name ? (
             <>
               <ChangeLink onClick={() => patchGoal({ name: "", amount: "" })} />
@@ -290,6 +290,7 @@ export function CategoriesStep({ state, dispatch, active, isMobile }) {
           <ChoiceBubbles
             label="Categorias"
             multiple
+            inline
             hideConfirm
             isMobile={isMobile}
             options={CATEGORY_OPTIONS.map((c) => ({ value: c.id, label: c.label }))}

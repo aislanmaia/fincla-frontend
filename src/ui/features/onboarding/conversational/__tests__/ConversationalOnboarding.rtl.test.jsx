@@ -89,10 +89,14 @@ describe("ConversationalOnboarding — jornada feliz", () => {
     click("Juntar dinheiro para uma meta");
     click("Vamos lá");
 
-    // passo 2: a conversa do passo 1 continua na tela, com as respostas como balões
+    // passo 2: no desktop a conversa do passo 1 continua; no celular a 1ª tela é exclusiva (sai de cena)
     expect(screen.getByText("2/7")).toBeTruthy();
-    expect(screen.getByText(/Vou te fazer algumas perguntas rápidas/)).toBeTruthy();
-    expect(screen.getByText("Controlar o cartão de crédito")).toBeTruthy();
+    if (isMobile) {
+      expect(screen.queryByText(/Vou te fazer algumas perguntas rápidas/)).toBeNull();
+    } else {
+      expect(screen.getByText(/Vou te fazer algumas perguntas rápidas/)).toBeTruthy();
+      expect(screen.getByText("Controlar o cartão de crédito")).toBeTruthy();
+    }
     expect(screen.queryByRole("button", { name: "Sair do vermelho" })).toBeNull();
     expect(screen.getByText(/vamos criar sua primeira conta/)).toBeTruthy();
 
@@ -116,6 +120,7 @@ describe("ConversationalOnboarding — jornada feliz", () => {
 
     expect(screen.getByText("Pronto")).toBeTruthy();
     expect(screen.getByText("Prontinho, Marina!")).toBeTruthy();
+    if (isMobile) expect(screen.queryByText(/vamos criar sua primeira conta/)).toBeNull(); // última tela exclusiva
     const summary = within(screen.getByRole("list", { name: "Resumo" }));
     expect(summary.getByText("Nubank · Corrente")).toBeTruthy();
     expect(summary.getByText("Roxinho · final 7728")).toBeTruthy();

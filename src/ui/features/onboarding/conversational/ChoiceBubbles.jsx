@@ -6,6 +6,8 @@ import { usePrefersReducedMotion } from "./usePrefersReducedMotion.js";
 const COLLAPSE_MS = 240;
 
 /**
+ * `inline`: os balões fluem em linha (quebram de linha), em vez de um por linha (usado nas categorias).
+ *
  * Opções como balões do usuário (alinhadas à direita; raio 16, canto inferior direito 4).
  *
  * - Escolha única: `value` = valor escolhido (ou null). Ao escolher, SÓ a escolhida permanece
@@ -27,6 +29,7 @@ export function ChoiceBubbles({
   hideConfirm = false,
   onConfirm,
   isMobile = false,
+  inline = false,
   label,
 }) {
   const reduced = usePrefersReducedMotion();
@@ -61,7 +64,7 @@ export function ChoiceBubbles({
   };
 
   return (
-    <div role="group" aria-label={label} style={{ display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
+    <div role="group" aria-label={label} style={inline ? { display: "flex", flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 } : { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
       {visible.map((opt) => {
         const isSel = selected.includes(opt.value);
         const collapsing = settled && !pruned && !isSel;
@@ -76,7 +79,7 @@ export function ChoiceBubbles({
               overflow: "hidden",
               maxHeight: collapsing ? 0 : 80,
               opacity: collapsing ? 0 : 1,
-              marginBottom: collapsing ? -8 : 0,
+              marginBottom: collapsing && !inline ? -8 : 0,
               transition: reduced ? "none" : `max-height ${COLLAPSE_MS}ms ease, opacity ${COLLAPSE_MS}ms ease, margin ${COLLAPSE_MS}ms ease`,
             }}
           >
