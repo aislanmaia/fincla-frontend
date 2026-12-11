@@ -55,9 +55,9 @@ export function AnaLaptopVideo({ width = 140, style }) {
  * por cima do círculo e o corpo é cortado pela borda de baixo.
  */
 const POP_MASK = "linear-gradient(#000,#000) 0 0/100% 125px no-repeat, radial-gradient(circle 75px at 150px 125px,#000 74.5px,transparent 75px)";
-export function AnaPopFigure({ pose = "waving", alt, style }) {
+export function AnaPopFigure({ pose = "waving", alt, compact = false, style }) {
   return (
-    <div data-testid="ana-pop" style={{ position: "relative", width: 300, height: 210, maxWidth: "100%", flexShrink: 0, ...style }}>
+    <div data-testid="ana-pop" style={{ position: "relative", width: 300, height: 210, maxWidth: "100%", flexShrink: 0, ...(compact ? { transform: "scale(.76)", transformOrigin: "top center", marginBottom: -50 } : null), ...style }}>
       <div aria-hidden="true" style={{ position: "absolute", left: 75, top: 50, width: 150, height: 150, borderRadius: "50%", background: "linear-gradient(160deg,#5088ED,#3156A8)" }} />
       <img
         src={ANA_POSES[pose] ?? ANA_POSES.waving}

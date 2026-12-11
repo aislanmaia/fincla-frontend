@@ -330,7 +330,7 @@ export function WhatsAppBlock({ state, dispatch, active, isMobile, ensureOrganiz
 /* ─── 7. Pronto ───────────────────────────────────────────── */
 const GREEN = { bg: "#ECFDF5", border: "#A7F3D0", ink: "#065F46", accent: "#047857" };
 
-function InviteCard({ invite }) {
+export function InviteCard({ invite }) {
   const { open, email, status, setEmail, onEnter, setOpen, disabled } = invite;
   return (
     <div data-testid="invite-card" style={{ ...G, alignSelf: "stretch", display: "flex", flexDirection: "column", gap: 12, background: GREEN.bg, border: `1px solid ${GREEN.border}`, borderRadius: 16, padding: "12px 14px" }}>
@@ -359,7 +359,7 @@ function InviteCard({ invite }) {
   );
 }
 
-export function DoneStep({ state, errorMessage, invite, nothingDone = false }) {
+export function DoneStep({ state, errorMessage, nothingDone = false }) {
   const rows = summaryRows(state);
   return (
     <>
@@ -377,14 +377,13 @@ export function DoneStep({ state, errorMessage, invite, nothingDone = false }) {
       {nothingDone ? null : (
         <div role="list" aria-label="Resumo" style={{ ...G, alignSelf: "stretch", background: T.surface, border: `1px solid ${T.border}`, borderRadius: 16, overflow: "hidden" }}>
           {rows.map((r, idx) => (
-            <div key={r.key} role="listitem" data-done={r.done ? "true" : "false"} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "12px 14px", borderTop: idx ? `1px solid ${T.border}` : "none", fontSize: 14 }}>
+            <div key={r.key} role="listitem" data-done={r.done ? "true" : "false"} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "9px 14px", borderTop: idx ? `1px solid ${T.border}` : "none", fontSize: 14 }}>
               <span style={{ color: T.inkLight, fontWeight: 600 }}>{r.label}</span>
               <span style={{ color: r.done ? T.ink : T.inkGhost, textAlign: "right" }}>{r.value}</span>
             </div>
           ))}
         </div>
       )}
-      {invite ? <InviteCard invite={invite} /> : null}
       {errorMessage ? (
         <div role="alert" style={{ ...G, padding: "10px 14px", borderRadius: 12, background: T.redLight, color: T.redDeep, fontSize: 14 }}>
           Não foi possível concluir agora. {errorMessage}

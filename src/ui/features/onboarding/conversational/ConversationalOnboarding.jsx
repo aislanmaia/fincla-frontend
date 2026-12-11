@@ -15,6 +15,7 @@ import {
   CardStep,
   CategoriesStep,
   DoneStep,
+  InviteCard,
   IncomeStep,
   MotiveStep,
   WhatsAppBlock,
@@ -71,7 +72,7 @@ function Block({ id, pose, active, blockRef, page, pop, children }) {
       style={{ display: "flex", flexDirection: "column", gap: 10, ...(page ? { flexShrink: 0, minHeight: "100%", paddingTop: 16, paddingBottom: 24, boxSizing: "border-box" } : null) }}
     >
       <div style={{ display: "flex", justifyContent: center ? "center" : "flex-start" }}>
-        {pop && active ? <AnaPopFigure pose={pose} /> : laptop && active ? <AnaLaptopVideo width={page ? 112 : 128} /> : <AnaPose pose={pose} size={size} style={active ? undefined : { borderRadius: 16 }} />}
+        {pop && active ? <AnaPopFigure pose={pose} compact={isDone && page} /> : laptop && active ? <AnaLaptopVideo width={page ? 112 : 128} /> : <AnaPose pose={pose} size={size} style={active ? undefined : { borderRadius: 16 }} />}
       </div>
       {children}
     </section>
@@ -211,7 +212,7 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
       case "income": content = <IncomeStep {...common} />; break;
       case "categories": content = <CategoriesStep {...common} />; break;
       case "whatsapp": content = <WhatsAppBlock {...common} ensureOrganization={ensureOrganization} onGrow={onGrow} />; break;
-      case "done": content = <DoneStep state={state} errorMessage={errorMessage} nothingDone={nothingDone} invite={{ open: inviteOpen, email: inviteEmail, status: inviteStatus, setEmail: setInviteEmail, onEnter, setOpen: (v) => { setInviteOpen(v); if (!v) setInviteEmail(""); }, disabled: isSubmitting }} />; break;
+      case "done": content = <DoneStep state={state} errorMessage={errorMessage} nothingDone={nothingDone} />; break;
       default: break;
     }
     return (
@@ -224,8 +225,10 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
   const scrollKey = `${state.step}|${cardSub}|${state.card.hasCard}|${state.income.kind}|${Boolean(state.goal.name)}|${grow}|${visited.length}|${Boolean(errorMessage)}`;
   const target = useMemo(() => (stepChanged ? () => blockRefs.current[state.step] ?? null : undefined), [stepChanged, state.step]);
 
+  const inviteProps = { open: inviteOpen, email: inviteEmail, status: inviteStatus, setEmail: setInviteEmail, onEnter, setOpen: (v) => { setInviteOpen(v); if (!v) setInviteEmail(""); }, disabled: isSubmitting };
   const footerNode = (
     <footer style={{ ...G, position: "relative", zIndex: 1, display: "flex", flexDirection: "column", alignItems: "stretch", gap: 4, padding: `10px 16px calc(12px + env(safe-area-inset-bottom, 0px))`, borderTop: isMobile ? `1px solid ${T.border}` : "none", background: isMobile ? "rgba(255,255,255,.88)" : "transparent" }}>
+      {stepId === "done" ? <div style={{ marginBottom: 6 }}><InviteCard invite={inviteProps} /></div> : null}
       {footer.primary ? (
         <PrimaryButton isMobile={isMobile} disabled={footer.primary.disabled} onClick={footer.primary.onClick}>{footer.primary.label}</PrimaryButton>
       ) : null}
