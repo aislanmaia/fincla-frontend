@@ -191,9 +191,11 @@ describe("ConversationalOnboarding — atalhos", () => {
     const { onComplete } = mount();
     click("Prefiro configurar por conta própria");
     expect(screen.getByText("Pronto")).toBeTruthy();
-    const rows = within(screen.getByRole("list", { name: "Resumo" })).getAllByRole("listitem");
-    expect(rows.map((r) => r.dataset.done)).toEqual(["false", "false", "false", "false", "false"]);
-    expect(within(screen.getByRole("list", { name: "Resumo" })).getByText("Padrão (ajustar depois)")).toBeTruthy();
+    // nada configurado: sem "Prontinho", sem resumo, e a Ana explica em vez de comemorar
+    expect(screen.queryByText(/Prontinho/)).toBeNull();
+    expect(screen.queryByRole("list", { name: "Resumo" })).toBeNull();
+    expect(screen.getByText(/Você configura do seu jeito/)).toBeTruthy();
+    expect(screen.getByTestId("ana-pop").querySelector("img").getAttribute("src")).toBe("/ana/explicando.webp");
     click("Ver meu Fincla");
     expect(onComplete.mock.calls[0][0]).toMatchObject({ skipAll: true, account: null, card: null, goal: null, categories: [], income: { kind: "skip" } });
   });
@@ -232,8 +234,8 @@ describe("ConversationalOnboarding — atalhos", () => {
     fireEvent.click(btn("Pular")); // passo 1
     for (let i = 0; i < 5; i += 1) fireEvent.click(btn("Pular")); // 2 a 6
     expect(screen.getByText("Pronto")).toBeTruthy();
-    const rows = within(screen.getByRole("list", { name: "Resumo" })).getAllByRole("listitem");
-    expect(rows.every((r) => r.dataset.done === "false")).toBe(true);
+    expect(screen.queryByRole("list", { name: "Resumo" })).toBeNull();
+    expect(screen.getByText(/Você configura do seu jeito/)).toBeTruthy();
     click("Ver meu Fincla");
     expect(onComplete.mock.calls[0][0]).toMatchObject({ skipAll: false, motives: [], account: null, card: null, goal: null, categories: [], income: { kind: "skip" } });
   });
@@ -241,7 +243,7 @@ describe("ConversationalOnboarding — atalhos", () => {
   it("'Convidar alguém' abre o campo de e-mail e leva o e-mail junto na conclusão (sem sair da tela)", () => {
     const { onComplete } = mount();
     click("Prefiro configurar por conta própria");
-    click("Convidar alguém");
+    click("Convidar");
     expect(onComplete).not.toHaveBeenCalled();
     type("E-mail da pessoa", "amigo@exemplo.com");
     click("Ver meu Fincla");
@@ -253,7 +255,7 @@ describe("ConversationalOnboarding — atalhos", () => {
   it("convite: e-mail inválido bloqueia a conclusão; 'Agora não' descarta o campo", () => {
     const { onComplete } = mount();
     click("Prefiro configurar por conta própria");
-    click("Convidar alguém");
+    click("Convidar");
     type("E-mail da pessoa", "sem-arroba");
     expect(screen.getByText("Confira o e-mail.")).toBeTruthy();
     expect(btn("Ver meu Fincla").disabled).toBe(true);

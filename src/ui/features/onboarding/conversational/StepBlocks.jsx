@@ -328,41 +328,63 @@ export function WhatsAppBlock({ state, dispatch, active, isMobile, ensureOrganiz
 }
 
 /* ─── 7. Pronto ───────────────────────────────────────────── */
-export function DoneStep({ state, errorMessage, invite }) {
+const GREEN = { bg: "#ECFDF5", border: "#A7F3D0", ink: "#065F46", accent: "#047857" };
+
+function InviteCard({ invite }) {
+  const { open, email, status, setEmail, onEnter, setOpen, disabled } = invite;
+  return (
+    <div data-testid="invite-card" style={{ ...G, alignSelf: "stretch", display: "flex", flexDirection: "column", gap: 12, background: GREEN.bg, border: `1px solid ${GREEN.border}`, borderRadius: 16, padding: "12px 14px" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
+        <div aria-hidden="true" style={{ width: 40, height: 40, borderRadius: "50%", overflow: "hidden", position: "relative", flex: "none", background: "linear-gradient(160deg,#34D399,#047857)" }}>
+          <img src="/ana/convidando.webp" alt="" draggable={false} style={{ position: "absolute", width: 100, left: -30, top: -4 }} />
+        </div>
+        <span style={{ flex: 1, fontSize: 14, lineHeight: 1.4, color: GREEN.ink }}>
+          {open ? "Quem você quer convidar? Eu mando o convite assim que o seu Fincla estiver salvo." : "Quer organizar junto com alguém da família?"}
+        </span>
+        {!open ? (
+          <button type="button" disabled={disabled} onClick={() => setOpen(true)} style={{ ...G, minHeight: 40, padding: "0 14px", border: "none", borderRadius: 10, background: "#fff", color: GREEN.accent, fontSize: 13, fontWeight: 700, cursor: disabled ? "default" : "pointer" }}>
+            Convidar
+          </button>
+        ) : null}
+      </div>
+      {open ? (
+        <>
+          <TextField id="ob-invite-email" label="E-mail da pessoa" type="email" inputMode="email" value={email} onChange={setEmail} placeholder="nome@email.com" autoFocus error={status === "invalid" ? "Confira o e-mail." : ""} onEnter={onEnter} />
+          <button type="button" disabled={disabled} onClick={() => setOpen(false)} style={{ ...G, alignSelf: "flex-end", minHeight: 36, border: "none", background: "transparent", color: GREEN.ink, fontSize: 13, fontWeight: 600, textDecoration: "underline", cursor: "pointer" }}>
+            Agora não
+          </button>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+export function DoneStep({ state, errorMessage, invite, nothingDone = false }) {
   const rows = summaryRows(state);
   return (
     <>
-      <AnaBubble>
-        <div style={{ fontSize: 17, marginBottom: 6 }}>{state.firstName ? `Prontinho, ${state.firstName}!` : "Prontinho!"}</div>
-        Seu Fincla já está com a sua cara. Olha o que ficou pronto:
-      </AnaBubble>
-      <div role="list" aria-label="Resumo" style={{ ...G, alignSelf: "stretch", background: T.surface, border: `1px solid ${T.border}`, borderRadius: 16, overflow: "hidden" }}>
-        {rows.map((r, idx) => (
-          <div key={r.key} role="listitem" data-done={r.done ? "true" : "false"} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "12px 14px", borderTop: idx ? `1px solid ${T.border}` : "none", fontSize: 14 }}>
-            <span style={{ color: T.inkLight, fontWeight: 600 }}>{r.label}</span>
-            <span style={{ color: r.done ? T.ink : T.inkGhost, textAlign: "right" }}>{r.value}</span>
-          </div>
-        ))}
-      </div>
-      {invite?.open ? (
-        <>
-          <AnaBubble>Quem você quer convidar? Digite o e-mail e eu mando o convite assim que o seu Fincla estiver salvo.</AnaBubble>
-          <FormCard label="Convidar alguém">
-            <TextField
-              id="ob-invite-email"
-              label="E-mail da pessoa"
-              type="email"
-              inputMode="email"
-              value={invite.email}
-              onChange={invite.setEmail}
-              placeholder="nome@email.com"
-              autoFocus
-              error={invite.status === "invalid" ? "Confira o e-mail." : ""}
-              onEnter={invite.onEnter}
-            />
-          </FormCard>
-        </>
-      ) : null}
+      {nothingDone ? (
+        <AnaBubble>
+          <div style={{ fontSize: 17, marginBottom: 6 }}>{state.firstName ? `Tudo bem, ${state.firstName}!` : "Tudo bem!"}</div>
+          Você configura do seu jeito. Quando quiser, é só abrir o Fincla e me chamar: eu te ajudo com a conta, o cartão e o resto.
+        </AnaBubble>
+      ) : (
+        <AnaBubble>
+          <div style={{ fontSize: 17, marginBottom: 6 }}>{state.firstName ? `Prontinho, ${state.firstName}!` : "Prontinho!"}</div>
+          Seu Fincla já está com a sua cara. Olha o que ficou pronto:
+        </AnaBubble>
+      )}
+      {nothingDone ? null : (
+        <div role="list" aria-label="Resumo" style={{ ...G, alignSelf: "stretch", background: T.surface, border: `1px solid ${T.border}`, borderRadius: 16, overflow: "hidden" }}>
+          {rows.map((r, idx) => (
+            <div key={r.key} role="listitem" data-done={r.done ? "true" : "false"} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "12px 14px", borderTop: idx ? `1px solid ${T.border}` : "none", fontSize: 14 }}>
+              <span style={{ color: T.inkLight, fontWeight: 600 }}>{r.label}</span>
+              <span style={{ color: r.done ? T.ink : T.inkGhost, textAlign: "right" }}>{r.value}</span>
+            </div>
+          ))}
+        </div>
+      )}
+      {invite ? <InviteCard invite={invite} /> : null}
       {errorMessage ? (
         <div role="alert" style={{ ...G, padding: "10px 14px", borderRadius: 12, background: T.redLight, color: T.redDeep, fontSize: 14 }}>
           Não foi possível concluir agora. {errorMessage}

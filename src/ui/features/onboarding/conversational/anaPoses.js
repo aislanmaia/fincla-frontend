@@ -39,6 +39,8 @@ export const STEP_POSES = Object.freeze({
 
 export const ERROR_POSE = "apologizing";
 export const DOUBT_POSE = "thinking";
+/** "Configurar tudo depois": a Ana explica, em vez de comemorar. */
+export const SKIP_POSE = "explaining";
 export const INVITE_POSE = "inviting";
 
 /** Largura padrão e variações (px). */

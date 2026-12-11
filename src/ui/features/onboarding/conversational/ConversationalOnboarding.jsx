@@ -4,8 +4,8 @@ import { G } from "../../../typography";
 import { formatOnboardingApiError } from "../../../data/onboardingAdapter";
 import { resolveOnboardingOrganization } from "../onboardingApi.js";
 import { buildOrganizationDescription } from "../onboardingValueUtils.js";
-import { AnaLaptopVideo, AnaPose } from "./AnaPose.jsx";
-import { DOUBT_POSE, ERROR_POSE, poseForStep } from "./anaPoses.js";
+import { AnaLaptopVideo, AnaPopFigure, AnaPose } from "./AnaPose.jsx";
+import { DOUBT_POSE, ERROR_POSE, SKIP_POSE, poseForStep } from "./anaPoses.js";
 import { LivePreviewPanel } from "./LivePreviewPanel.jsx";
 import { OnboardingBackdrop } from "./OnboardingBackdrop.jsx";
 import { OnboardingHeader } from "./OnboardingHeader.jsx";
@@ -28,6 +28,7 @@ import {
   cardErrors,
   initialState,
   inviteEmailStatus,
+  summaryRows,
   isMotivesValid,
   reducer,
   toSubmitData,
@@ -57,20 +58,20 @@ const PAGE_IN_CSS = `
 @media (prefers-reduced-motion: reduce){.fincla-ob-page{animation:none}}
 `;
 
-function Block({ id, pose, active, blockRef, page, welcome, children }) {
+function Block({ id, pose, active, blockRef, page, pop, children }) {
   const isDone = id === "done";
   const laptop = pose === "laptop";
-  const size = active ? (isDone ? "done" : welcome ? "welcome" : "default") : 32;
-  const center = active && isDone;
+  const size = active ? (isDone ? "done" : "default") : 32;
+  const center = active && (isDone || pop);
   return (
     <section
       data-step-block={id}
       data-active={active ? "true" : "false"}
       ref={blockRef}
-      style={{ display: "flex", flexDirection: "column", gap: 10, ...(page ? { minHeight: "100%", paddingTop: 16, paddingBottom: 24, boxSizing: "border-box" } : null) }}
+      style={{ display: "flex", flexDirection: "column", gap: 10, ...(page ? { flexShrink: 0, minHeight: "100%", paddingTop: 16, paddingBottom: 24, boxSizing: "border-box" } : null) }}
     >
       <div style={{ display: "flex", justifyContent: center ? "center" : "flex-start" }}>
-        {laptop && active ? <AnaLaptopVideo width={page ? 112 : 128} /> : <AnaPose pose={pose} size={size} style={active ? undefined : { borderRadius: 16 }} />}
+        {pop && active ? <AnaPopFigure pose={pose} /> : laptop && active ? <AnaLaptopVideo width={page ? 112 : 128} /> : <AnaPose pose={pose} size={size} style={active ? undefined : { borderRadius: 16 }} />}
       </div>
       {children}
     </section>
@@ -181,9 +182,7 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
     case "done":
       footer = {
         primary: { label: isSubmitting ? "Salvando…" : errorMessage ? "Tentar de novo" : "Ver meu Fincla", disabled: isSubmitting || inviteStatus === "invalid", onClick: () => finish() },
-        secondary: inviteOpen
-          ? { label: "Agora não", disabled: isSubmitting, onClick: () => { setInviteOpen(false); setInviteEmail(""); } }
-          : { label: "Convidar alguém", disabled: isSubmitting, onClick: () => setInviteOpen(true) },
+        secondary: null,
       };
       break;
     default:
@@ -191,10 +190,12 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
   }
   const onEnter = () => { if (footer.primary && !footer.primary.disabled) footer.primary.onClick(); };
 
+  const nothingDone = state.skipAll || summaryRows(state).every((r) => !r.done);
   const poseFor = (index) => {
     const id = STEPS[index];
     if (id === "income" && index === state.step && (state.income.kind === "varies" || state.income.kind === "skip")) return DOUBT_POSE;
     if (id === "done" && errorMessage) return ERROR_POSE;
+    if (id === "done" && nothingDone) return SKIP_POSE;
     return poseForStep(index + 1);
   };
 
@@ -210,11 +211,11 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
       case "income": content = <IncomeStep {...common} />; break;
       case "categories": content = <CategoriesStep {...common} />; break;
       case "whatsapp": content = <WhatsAppBlock {...common} ensureOrganization={ensureOrganization} onGrow={onGrow} />; break;
-      case "done": content = <DoneStep state={state} errorMessage={errorMessage} invite={{ open: inviteOpen, email: inviteEmail, status: inviteStatus, setEmail: setInviteEmail, onEnter }} />; break;
+      case "done": content = <DoneStep state={state} errorMessage={errorMessage} nothingDone={nothingDone} invite={{ open: inviteOpen, email: inviteEmail, status: inviteStatus, setEmail: setInviteEmail, onEnter, setOpen: (v) => { setInviteOpen(v); if (!v) setInviteEmail(""); }, disabled: isSubmitting }} />; break;
       default: break;
     }
     return (
-      <Block key={id} id={id} pose={poseFor(index)} active={active} page={isMobile} welcome={isMobile && index === 0} blockRef={(el) => { blockRefs.current[index] = el; }}>
+      <Block key={id} id={id} pose={poseFor(index)} active={active} page={isMobile} pop={(index === 0 || id === "done")} blockRef={(el) => { blockRefs.current[index] = el; }}>
         {content}
       </Block>
     );
