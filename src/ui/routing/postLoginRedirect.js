@@ -1,6 +1,8 @@
 import { isAuthRouteSegment } from "./appSegments.js";
 import { isProfileSettingsTabSlug } from "./profileSettingsTabs.js";
 import { isTransactionEditPathId } from "./transactionPathId.js";
+import { isValidPublicCardId } from "./invoiceRoute.js";
+import { isPlanningArea } from "../features/planning/planningAreas.js";
 
 const STORAGE_KEY = "fincla_post_login_return";
 const MAX_FULL_LEN = 2048;
@@ -25,8 +27,37 @@ export function isReturnableFinclaPathname(pathname) {
     return isTransactionEditPathId(b);
   }
   if (segs.length === 2 && a === "oauth") return b === "consent";
+  if (a === "planning" && segs.length === 2) return isPlanningArea(b);
+  if (a === "cards" && segs.length > 2) return isReturnableCardPath(segs);
+  if (a === "accounts" && segs.length > 2) return isReconcilePath(segs.slice(2));
+  if (a === "consultant") return isReturnableConsultantPath(segs);
   if (segs.length !== 1) return false;
   return isAuthRouteSegment(a) && a !== "profile";
+}
+
+// Links shared from outside the app (chat assistants, WhatsApp) usually point
+// deep inside it; these mirror the nested routes in finclaRouter.jsx.
+function isReturnableCardPath(segs) {
+  if (!isValidPublicCardId(segs[1])) return false;
+  const rest = segs.slice(2);
+  if (rest[0] === "invoices") return rest.length === 3 && /^\d{4}$/.test(rest[1]) && /^\d{1,2}$/.test(rest[2]);
+  if (rest[0] === "reconcile") return isReconcilePath(rest);
+  return rest.length === 1 && (rest[0] === "transactions" || rest[0] === "commitments");
+}
+
+/** `reconcile`, `reconcile/:importId` or `reconcile/:importId/undo`. */
+function isReconcilePath(rest) {
+  if (rest[0] !== "reconcile") return false;
+  if (rest.length <= 2) return true;
+  return rest.length === 3 && rest[2] === "undo";
+}
+
+const CONSULTANT_AREAS = ["clients", "insights", "copiloto", "profile", "category-templates"];
+
+function isReturnableConsultantPath(segs) {
+  if (segs.length === 1) return true;
+  if (segs.length === 2) return CONSULTANT_AREAS.includes(segs[1]);
+  return segs.length === 3 && segs[1] === "clients";
 }
 
 function isSafePathname(pathname) {

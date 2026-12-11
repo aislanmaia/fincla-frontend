@@ -54,6 +54,8 @@ export default defineConfig(({ mode }) => ({
         start_url: "/",
         scope: "/",
         display: "standalone",
+        // A link tapped while the app is already open reuses that window instead of opening a second one.
+        launch_handler: { client_mode: ["navigate-existing", "auto"] },
         background_color: BRAND_BG,
         theme_color: BRAND_BG,
         icons: [
