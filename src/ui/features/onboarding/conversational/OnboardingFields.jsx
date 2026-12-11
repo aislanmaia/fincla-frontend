@@ -131,3 +131,30 @@ export function SecondaryLink({ children, onClick, disabled }) {
     </button>
   );
 }
+
+/** Escolha única em chips (mesmo visual das respostas: sem seleção = contorno azul; selecionado = azul cheio com ✓). */
+export function ChipSelect({ label, value, onChange, options, isMobile }) {
+  const minH = isMobile ? 44 : 40;
+  return (
+    <div role="group" aria-label={label} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <span style={{ ...G, fontSize: 12, fontWeight: 600, color: T.inkMid }}>{label}</span>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
+        {options.map((o) => {
+          const on = o.value === value;
+          return (
+            <button
+              key={o.value}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange(o.value)}
+              style={{ ...G, minHeight: minH, padding: "0 14px", borderRadius: 12, border: `1.5px solid ${T.blue}`, background: on ? T.blue : T.surface, color: on ? "#fff" : "#1D4ED8", fontSize: 14, fontWeight: on ? 600 : 500, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}
+            >
+              {o.label}
+              {on ? <span aria-hidden="true">✓</span> : null}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

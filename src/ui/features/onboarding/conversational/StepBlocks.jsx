@@ -3,7 +3,7 @@ import { T } from "../../../tokens";
 import { G, NUM } from "../../../typography";
 import { AnaBubble, UserBubble } from "./ChatBubbles.jsx";
 import { ChoiceBubbles } from "./ChoiceBubbles.jsx";
-import { DayPicker, FormCard, SelectField, TextField } from "./OnboardingFields.jsx";
+import { ChipSelect, DayPicker, FormCard, TextField } from "./OnboardingFields.jsx";
 import { WhatsAppStep } from "./WhatsAppStep.jsx";
 import {
   ACCOUNT_TYPES,
@@ -119,7 +119,7 @@ export function MotiveStep({ state, dispatch, active, isMobile }) {
 }
 
 /* ─── 2. Conta ────────────────────────────────────────────── */
-export function AccountStep({ state, dispatch, active, onEnter }) {
+export function AccountStep({ state, dispatch, active, onEnter, isMobile }) {
   const [touched, setTouched] = useState({});
   const errors = accountErrors(state);
   const patch = (p) => dispatch({ type: ACTIONS.PATCH_ACCOUNT, patch: p });
@@ -130,7 +130,7 @@ export function AccountStep({ state, dispatch, active, onEnter }) {
       {active ? (
         <FormCard label="Dados da conta">
           <TextField id="ob-account-name" label="Nome da conta" value={state.account.name} onChange={(v) => patch({ name: v })} placeholder="Ex: Nubank, Itaú..." error={touched.name ? errors.name : ""} onBlur={touch("name")} onEnter={onEnter} />
-          <SelectField id="ob-account-type" label="Tipo" value={state.account.type} onChange={(v) => patch({ type: v })} options={ACCOUNT_TYPES} />
+          <ChipSelect label="Tipo" value={state.account.type} onChange={(v) => patch({ type: v })} options={ACCOUNT_TYPES} isMobile={isMobile} />
           <TextField id="ob-account-balance" label="Saldo inicial (R$)" value={state.account.balance} onChange={(v) => patch({ balance: v })} inputMode="decimal" placeholder="0,00" prefix="R$" error={touched.balance && state.account.balance.trim() ? errors.balance : ""} onBlur={touch("balance")} onEnter={onEnter} />
         </FormCard>
       ) : (

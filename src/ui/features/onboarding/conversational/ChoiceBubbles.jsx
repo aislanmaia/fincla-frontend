@@ -65,6 +65,7 @@ export function ChoiceBubbles({
 
   return (
     <div role="group" aria-label={label} style={inline ? { display: "flex", flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: 8 } : { display: "flex", flexDirection: "column", alignItems: "flex-end", gap: 8 }}>
+      <style>{".fincla-ob-opt{transition:background-color 160ms ease}.fincla-ob-opt:hover:not(:disabled){background:#EFF4FF !important}"}</style>
       {visible.map((opt) => {
         const isSel = selected.includes(opt.value);
         const collapsing = settled && !pruned && !isSel;
@@ -85,6 +86,7 @@ export function ChoiceBubbles({
           >
             <button
               type="button"
+              className={isSel ? undefined : "fincla-ob-opt"}
               aria-pressed={isSel}
               disabled={settled}
               tabIndex={collapsing ? -1 : undefined}
@@ -94,9 +96,9 @@ export function ChoiceBubbles({
                 minHeight: minH,
                 padding: "8px 14px",
                 borderRadius: "16px 16px 4px 16px",
-                border: `1.5px solid ${isSel ? T.blue : T.border}`,
+                border: `1.5px solid ${T.blue}`,
                 background: isSel ? T.blue : T.surface,
-                color: isSel ? "#fff" : T.ink,
+                color: isSel ? "#fff" : "#1D4ED8",
                 fontSize: 14,
                 fontWeight: isSel ? 600 : 500,
                 textAlign: "right",
