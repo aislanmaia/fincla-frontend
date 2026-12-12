@@ -57,7 +57,22 @@
           "rates": [],
           "unavailable": null
         }
-      }
+      },
+      "by_card": [
+        {
+          "card_id": 1,
+          "card_name": "Cartão 1111",
+          "overdue_invoice": {
+            "year": 2026,
+            "month": 11,
+            "due_date": "2026-12-03",
+            "amount": {
+              "amount": "1380.00",
+              "currency": "BRL"
+            }
+          }
+        }
+      ]
     },
     "closed_counts": {
       "settled": 0,
@@ -708,7 +723,22 @@
           "rates": [],
           "unavailable": null
         }
-      }
+      },
+      "by_card": [
+        {
+          "card_id": 1,
+          "card_name": "Cartão 1111",
+          "overdue_invoice": {
+            "year": 2026,
+            "month": 11,
+            "due_date": "2026-12-03",
+            "amount": {
+              "amount": "1380.00",
+              "currency": "BRL"
+            }
+          }
+        }
+      ]
     },
     "closed_counts": {
       "settled": 1,

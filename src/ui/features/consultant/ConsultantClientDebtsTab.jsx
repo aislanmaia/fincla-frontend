@@ -11,6 +11,7 @@ import { DEBT_FAMILY_COLOR, familyLabel } from "../debts/model/debtFamilies.js";
 import { ABSENT, amortizationLabel, fmtDate, fmtDayMonth, fmtMoney, fmtMonthName, localToday } from "../debts/model/debtFormat.js";
 import { useDebts } from "../debts/model/hooks/useDebts.js";
 import { ClosedDebtsPanel } from "../debts/list/ClosedDebtsPanel.jsx";
+import { CardOverdueWarnings } from "../debts/list/CardOverdueWarnings.jsx";
 import { ListError, ListSkeleton } from "../debts/list/ListBlocks.jsx";
 import {
   aggregateText, currencyBreakdown, familyBarParts, groupItems, isEmptyList, isUnconverted, monthCountParts, rateText, rowTotalText,
@@ -185,6 +186,7 @@ function DesktopTable({ data, closedLine, onOpen, onOpenCards, onOpenClosed, onR
             <Chevron />
           </Row>
         ) : null}
+        {cards?.total ? <CardOverdueWarnings cards={data.card_commitments} padding={`${SPACE[4]}px ${SPACE[16]}px ${SPACE[12]}px`} /> : null}
         {closedLine ? (
           <Row dataSpec="C-closed" hover onOpen={onOpenClosed}>
             <div role="cell" style={{ gridColumn: "1 / span 6", display: "flex", flexDirection: "column", minWidth: 0 }}>
@@ -224,6 +226,7 @@ function MobileList({ data, closedLine, onOpen, onOpenCards, onOpenClosed, onRet
       ))}
       {cards?.error ? <CardsError onRetry={onRetry} narrow /> : null}
       {cards?.total ? <Line spec="C-cards" first={rows.length === 0} title="Cartões" sub="vem de Cartões" total={cards.total} onPress={onOpenCards} /> : null}
+      {cards?.total ? <CardOverdueWarnings cards={data.card_commitments} padding={`${SPACE[4]}px ${SPACE[14]}px ${SPACE[10]}px`} /> : null}
       {closedLine ? <Line spec="C-closed" first={rows.length === 0 && !cards} title={closedLine.title} sub={closedLine.sub} onPress={onOpenClosed} /> : null}
     </RowGroup>
   );

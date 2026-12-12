@@ -288,7 +288,25 @@ describe("aba Dívidas do consultor: celular", () => {
     expect(screen.getByText("Visto em 05/12/2026 · não muda com o período")).toBeTruthy();
   });
 
-  describe("subtítulo das quitadas", () => {
+  describe("B3: fatura vencida na aba do consultor", () => {
+  const SENT = "Fatura do Nubank venceu em 03/12 e não está marcada como paga. Se pagou só uma parte, o resto vira rotativo, com juros altos.";
+  const lateList = () => {
+    const list = withClosed();
+    list.card_commitments = { ...list.card_commitments, by_card: [{ card_id: 1, card_name: "Nubank", overdue_invoice: { year: 2026, month: 11, due_date: "2026-12-03", amount: { amount: "100.00", currency: "BRL" } } }] };
+    return list;
+  };
+
+  it.each([[false], [true]])("mostra a frase, só texto, sem ação nova (narrow=%s)", async (narrow) => {
+    api.listDebts.mockImplementation(async (_org, { status }) => (status === "closed" ? clone(CLOSED) : lateList()));
+    mount({ narrow });
+    const text = await screen.findByText(SENT);
+    expect(text.tagName).toBe("SPAN");
+    expect(text.closest("button")).toBeNull();
+    expect(within(screen.getByTestId("card-overdue-warnings")).queryAllByRole("button")).toHaveLength(0);
+  });
+});
+
+describe("subtítulo das quitadas", () => {
     const withPaid = (paid) => api.listDebts.mockImplementation(async (_o, { status }) => (status === "closed"
       ? { ...clone(CLOSED), items: [{ ...CLOSED.items[0], settlement_paid: paid }] } : withClosed()));
 
@@ -299,13 +317,13 @@ describe("aba Dívidas do consultor: celular", () => {
       withPaid(null);
       mount();
       expect(await screen.findByText("Financiamento do carro · quitada em 05/12")).toBeTruthy();
-      expect(screen.queryByText(/pagou/)).toBeNull();
+      expect(screen.queryByText(/ · pagou R\$/)).toBeNull();
     });
 
     it("celular segue a prancha: 'Nome · dd/mm', com ou sem valor pago", async () => {
       mount({ narrow: true });
       expect(await screen.findByText("Financiamento do carro · 05/12")).toBeTruthy();
-      expect(screen.queryByText(/pagou|quitada em/)).toBeNull();
+      expect(screen.queryByText(/ · pagou R\$|quitada em/)).toBeNull();
       cleanup();
       withPaid(null);
       mount({ narrow: true });

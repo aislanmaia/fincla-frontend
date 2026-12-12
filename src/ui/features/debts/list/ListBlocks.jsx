@@ -4,6 +4,7 @@ import { Btn, Card } from "../../../components/primitives.jsx";
 import { SkelBlock, SkelText } from "../../../components/Skeleton.jsx";
 import { PILL_PAD, RADIUS, SIZE, SPACE, T, TOUCH_TARGET, CARD_PAD } from "../../../tokens.js";
 import { MONEY_SIZES, TYPE } from "../../../typography.js";
+import { CardOverdueWarnings } from "./CardOverdueWarnings.jsx";
 import { InstallmentProgress } from "../shared/InstallmentProgress.jsx";
 import { CARDS_FAMILY, DEBT_FAMILY_COLOR, familyColor, familyLabel } from "../model/debtFamilies.js";
 import { ABSENT, fmtMoney, productTypeLabel } from "../model/debtFormat.js";
@@ -203,6 +204,7 @@ export function CardsBlock({ cards, onOpenCards, onRetry, rank = false }) {
         </span>
         <span style={{ ...TYPE.rowName, color: T.blue }}>Ver em Cartões›</span>
       </button>
+      <CardOverdueWarnings cards={cards} padding={`${SPACE[4]}px ${SPACE[16]}px ${SPACE[12]}px`} />
     </Card>
   );
 }
