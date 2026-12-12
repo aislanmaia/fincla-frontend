@@ -5,7 +5,7 @@ import { Card, PageTitle, ProgBar } from "../../components/primitives";
 import { T } from "../../tokens";
 import { G, NUM } from "../../typography";
 import { Avatar, Icon } from "../../features/consultant/consultantUi";
-import { fmtMoney } from "../../features/consultant/consultantFormat";
+import { debtsAndCardsKpi, fmtMoney } from "../../features/consultant/consultantFormat";
 import { aggregateCurrency, fmtTotals } from "../../features/consultant/consultantCurrency.js";
 import { countClientsByBand, totalPatrimonio } from "../../features/consultant/consultantClientsView";
 import {
@@ -71,9 +71,9 @@ function ActionButton({ icon, label, dark, onClick, disabled }) {
   );
 }
 
-function KpiCard({ label, value, sub, color = T.ink, soon }) {
+function KpiCard({ label, value, sub, color = T.ink, soon, title }) {
   return (
-    <Card style={{ padding: "15px 17px", position: "relative", overflow: "hidden" }}>
+    <Card title={title} style={{ padding: "15px 17px", position: "relative", overflow: "hidden" }}>
       <div style={{ position: "absolute", top: 0, left: 0, width: 3, height: "100%", background: T.ink }} />
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", gap: 8 }}>
         <div style={{ minWidth: 0 }}>
@@ -180,6 +180,7 @@ export function ConsultantInsightsPage() {
   const cardDebtCurrency = aggregateCurrency(cardDebt, clients, wallet.loadedOk);
   const expensesCurrency = aggregateCurrency(expenses, clients, wallet.loadedOk);
   const cashFlowCurrency = aggregateCurrency(cashFlow, clients, wallet.loadedOk);
+  const debtsKpi = debtsAndCardsKpi(cardDebt, cardDebtCurrency, fmtMoney);
   const fmtExpense = React.useCallback((v) => fmtMoney(v, expensesCurrency), [expensesCurrency]);
   const { rows: expenseRows, max: expenseMax } = selectExpenseRows(expenses.categories);
   const { gainers, decliners } = selectMovers(clients);
@@ -214,6 +215,7 @@ export function ConsultantInsightsPage() {
     risk: counts.risk,
     totalClients: counts.all,
     cardDebt: cardDebt.totalDebt,
+    debts: cardDebt,
     cardDebtCurrency,
     cashFlow: cashFlowSeries,
     cashFlowCurrency,
@@ -266,7 +268,7 @@ export function ConsultantInsightsPage() {
         <KpiCard label="Patrimônio total" value={fmtTotals(patrimonio, fmtMoney, wallet.loadedOk ? healthIndex?.currency ?? null : null)} sub="sob acompanhamento" />
         <KpiCard label="Saúde média" value={healthIndex?.index != null ? `${Math.round(healthIndex.index)}/100` : "—"} sub="da base" color={T.green} />
         <KpiCard label="Clientes em risco" value={counts.risk} sub={`de ${counts.all} na carteira`} color={T.red} />
-        <KpiCard label="Dívida de cartão" value={fmtMoney(cardDebt.totalDebt, cardDebtCurrency)} sub="faturas em aberto" color={T.red} />
+        <KpiCard label={debtsKpi.label} value={debtsKpi.value} sub={debtsKpi.sub} title={debtsKpi.hint} color={T.red} />
       </div>
 
       <CashFlowChart data={cashFlowSeries} loading={cashFlow.loading && !cashFlow.hasLoaded} currency={cashFlowCurrency} />

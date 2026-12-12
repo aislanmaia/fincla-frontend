@@ -330,7 +330,10 @@ export const getTotalCreditCardDebt = async (
     { params }
   );
   const bruto = response.data;
-  return { ...unwrapMoney(bruto), ...comoAgregado(bruto, bruto?.total_debt) };
+  return {
+    ...unwrapMoney(bruto),
+    ...comoAgregado(bruto, bruto?.total_debt, bruto?.total_debt_with_loans, bruto?.total_loans_debt),
+  };
 };
 
 export const getCashFlow = async (

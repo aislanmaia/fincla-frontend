@@ -2254,8 +2254,18 @@ export interface PortfolioAggregateCurrency {
 }
 
 export interface TotalCreditCardDebtResponse extends PortfolioAggregateCurrency {
-  /** `null` quando o backend não soube somar ou converter (nunca vire zero). */
+  /** SÓ cartões. `null` quando o backend não soube somar ou converter (nunca vire zero). */
   total_debt: number | null;
+  /**
+   * KPI "Dívidas e cartões" (campos aditivos; ausentes numa API anterior). As dívidas ativas
+   * a pagar, o "quanto deve" da tela Dívidas. `0` só quando não há dívida nenhuma; `null` =
+   * não se soube (falta de cotação ou nada legível), nunca zero.
+   */
+  total_loans_debt?: number | null;
+  /** Cartões + dívidas. `null` = não se soube. */
+  total_debt_with_loans?: number | null;
+  /** `false`: alguma dívida ficou fora da conta (sem total, falha de leitura ou sem cotação). */
+  loans_complete?: boolean;
   organizations_count: number;
   as_of_date: string;
 }

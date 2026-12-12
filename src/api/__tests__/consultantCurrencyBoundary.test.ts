@@ -105,6 +105,12 @@ describe('fronteira do consultor preserva a moeda (#314)', () => {
     expect(divida.consolidation?.rates).toEqual([
       { base: 'EUR', quote: 'BRL', rate: '6.1234000000', quoted_on: '2026-06-30' },
     ]);
+    // KPI "Dívidas e cartões": os campos aditivos atravessam a fronteira desembrulhados.
+    expect(divida).toMatchObject({
+      total_loans_debt: 3000,
+      total_debt_with_loans: 10350,
+      loans_complete: true,
+    });
 
     responde(consultantFamily.cash_flow);
     expect(await getCashFlow()).toMatchObject({ currency: 'BRL', converted: true });

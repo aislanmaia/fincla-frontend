@@ -3,11 +3,28 @@ import { useEffect, useState } from "react";
 import { getTotalCreditCardDebt } from "../../../api/consultant";
 import { handleApiError } from "../../../api/client";
 
-const EMPTY = { loading: false, error: "", totalDebt: null, currency: null, converted: false, hasLoaded: false };
+const EMPTY = {
+  loading: false,
+  error: "",
+  totalDebt: null,
+  totalLoansDebt: null,
+  totalDebtWithLoans: null,
+  loansComplete: true,
+  hasLoansFields: false,
+  currency: null,
+  converted: false,
+  hasLoaded: false,
+};
+
+const numberOrNull = (v) => (v == null || !Number.isFinite(Number(v)) ? null : Number(v));
 
 /**
- * Carrega `GET /v1/consultant/total-credit-card-debt` (dívida de cartão em aberto
- * somada de toda a carteira) para o KPI "Dívida de cartão" do Insights. Mesmo
+ * Carrega `GET /v1/consultant/total-credit-card-debt` para o KPI "Dívidas e cartões"
+ * do Insights e do PDF. `totalDebt` é SÓ a dívida de cartão (faturas em aberto); as
+ * dívidas e o total vêm em `totalLoansDebt` e `totalDebtWithLoans` (cartões + dívidas),
+ * e `loansComplete === false` diz que alguma dívida ficou fora da conta (o número é um
+ * piso). `hasLoansFields` é `false` numa API anterior, que só manda os cartões: aí o
+ * KPI volta a ser "Dívida de cartão" (`debtsAndCardsKpi`). Mesmo
  * padrão dos hooks do consultor. `totalDebt` fica `null` até carregar (distingue
  * "buscando" de "R$ 0 real") — e continua `null` quando o backend não soube somar:
  * ausência nunca vira zero. `converted` (fincla-api#505): o backend converteu para
@@ -30,7 +47,11 @@ export function useConsultantTotalCardDebt({ enabled = true } = {}) {
         setState({
           loading: false,
           error: "",
-          totalDebt: data.total_debt == null || !Number.isFinite(Number(data.total_debt)) ? null : Number(data.total_debt),
+          totalDebt: numberOrNull(data.total_debt),
+          totalLoansDebt: numberOrNull(data.total_loans_debt),
+          totalDebtWithLoans: numberOrNull(data.total_debt_with_loans),
+          loansComplete: data.loans_complete !== false,
+          hasLoansFields: data.total_debt_with_loans !== undefined,
           currency: data.currency ?? null,
           converted: Boolean(data.converted),
           hasLoaded: true,

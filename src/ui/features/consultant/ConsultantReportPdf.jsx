@@ -1,7 +1,7 @@
 import React from "react";
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 
-import { fmtMoney0 } from "./consultantFormat";
+import { debtsAndCardsKpi, fmtMoney0 } from "./consultantFormat";
 import { fmtTotals } from "./consultantCurrency.js";
 
 /**
@@ -39,6 +39,7 @@ const st = StyleSheet.create({
   kpiRow: { flexDirection: "row", gap: 10, marginBottom: 18 },
   kpi: { flex: 1, borderWidth: 1, borderColor: C.border, borderRadius: 6, padding: 10 },
   kpiLabel: { fontSize: 7.5, color: C.light, textTransform: "uppercase", letterSpacing: 0.5 },
+  kpiSub: { fontSize: 7.5, color: C.light, marginTop: 3 },
   kpiValue: { fontSize: 14, fontFamily: "Helvetica-Bold", marginTop: 5 },
   sectionTitle: { fontSize: 12, fontFamily: "Helvetica-Bold", marginTop: 10, marginBottom: 8 },
   row: { flexDirection: "row", paddingVertical: 5, borderBottomWidth: 1, borderBottomColor: C.border },
@@ -48,11 +49,12 @@ const st = StyleSheet.create({
   footer: { position: "absolute", bottom: 24, left: 40, right: 40, fontSize: 8, color: C.light, textAlign: "center", borderTopWidth: 1, borderTopColor: C.border, paddingTop: 8 },
 });
 
-function Kpi({ label, value, color }) {
+function Kpi({ label, value, color, sub }) {
   return (
     <View style={st.kpi}>
       <Text style={st.kpiLabel}>{label}</Text>
       <Text style={[st.kpiValue, color ? { color } : {}]}>{value}</Text>
+      {sub ? <Text style={st.kpiSub}>{sub}</Text> : null}
     </View>
   );
 }
@@ -99,6 +101,8 @@ export function ConsultantReportDoc({ data }) {
     // o backend converteu (fincla-api#505); numa API anterior, só o rótulo confiável.
     // `null` → "—", nunca um símbolo sobre moedas misturadas.
     cardDebtCurrency = null,
+    // Estado de `useConsultantTotalCardDebt` (cartões + dívidas); sem ele, só `cardDebt`.
+    debts = null,
     cashFlow = [],
     cashFlowCurrency = null,
     expenses = [],
@@ -107,6 +111,7 @@ export function ConsultantReportDoc({ data }) {
     commitment = [],
   } = data || {};
 
+  const debtsKpi = debtsAndCardsKpi(debts ?? { totalDebt: cardDebt }, cardDebtCurrency, fmtMoney0);
   const lastCommitment = commitment.length ? commitment[commitment.length - 1] : null;
   // `/reports/consolidated` CONVERTE para a moeda de leitura e diz qual é; um total
   // sem cotação vem `null` e sai "—", não "R$ 0" (#314).
@@ -128,7 +133,7 @@ export function ConsultantReportDoc({ data }) {
           <Kpi label="Patrimônio" value={fmtTotals(patrimonio, fmtMoney0, readingCurrency)} />
           <Kpi label="Saúde média" value={health != null ? `${Math.round(health)}/100` : "—"} color={C.green} />
           <Kpi label="Clientes em risco" value={`${risk} de ${totalClients}`} color={C.red} />
-          <Kpi label="Dívida de cartão" value={fmtMoney0(cardDebt, cardDebtCurrency)} color={C.red} />
+          <Kpi label={debtsKpi.label} value={debtsKpi.value} sub={[debtsKpi.sub, debtsKpi.hint].filter(Boolean).join("\n")} color={C.red} />
         </View>
 
         <Section title="Consolidado do período">
