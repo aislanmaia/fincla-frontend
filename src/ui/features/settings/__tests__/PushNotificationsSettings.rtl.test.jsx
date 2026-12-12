@@ -159,10 +159,10 @@ describe("PushNotificationsSettings", () => {
   });
 
   describe("per-type choices", () => {
-    const ALL = { invoice: true, recurring_due: true, budget: true, goal: true, weekly_summary: true, idle: true };
-    const NAMES = ["Faturas", "Contas do dia", "Orçamentos", "Metas", "Resumo da semana", "Lembrete de registrar"];
+    const ALL = { invoice: true, recurring_due: true, budget: true, goal: true, debt: true, weekly_summary: true, idle: true };
+    const NAMES = ["Faturas", "Contas do dia", "Dívidas", "Orçamentos", "Metas", "Resumo da semana", "Lembrete de registrar"];
 
-    it("renders the six switches in order from the GET values, with Ana's avatar and the footer", async () => {
+    it("renders the seven switches in order from the GET values, with Ana's avatar and the footer", async () => {
       setup();
       vi.mocked(getPushPreferences).mockResolvedValue({ ...ALL, budget: false });
       const { container } = render(<PushNotificationsSettings />);
