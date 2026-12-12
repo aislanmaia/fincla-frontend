@@ -70,9 +70,11 @@ export async function persistOnboardingCategories(categoryIds, loadCategoryTags)
   const tags = await loadCategoryTags();
 
   let index = 0;
+  const keptIds = new Set();
   for (const flowId of flowIds) {
     const existing = findExistingTagForFlow(tags, flowId);
     if (!existing?.id) continue;
+    keptIds.add(existing.id);
 
     await updateTag(existing.id, {
       name: existing.name,
@@ -85,6 +87,7 @@ export async function persistOnboardingCategories(categoryIds, loadCategoryTags)
     });
     index += 1;
   }
+  await unhighlightDeselectedSystemCategories(tags, keptIds);
 }
 
 const CUSTOM_CATEGORY_COLORS = ["#2563EB", "#7C3AED", "#D97706", "#DC2626", "#059669", "#0891B2"];
@@ -98,6 +101,7 @@ export async function persistOnboardingCategoryPicks(picks, loadCategoryTags, cr
   const tags = await loadCategoryTags();
   let index = 0;
   let colorIndex = 0;
+  const keptIds = new Set();
   for (const pick of picks) {
     const existing = pick.flowId
       ? findExistingTagForFlow(tags, pick.flowId)
@@ -112,6 +116,7 @@ export async function persistOnboardingCategoryPicks(picks, loadCategoryTags, cr
         sort_order: index,
         is_onboarding_highlight: true,
       });
+      keptIds.add(existing.id);
       index += 1;
       continue;
     }
@@ -127,6 +132,29 @@ export async function persistOnboardingCategoryPicks(picks, loadCategoryTags, cr
     });
     colorIndex += 1;
     index += 1;
+  }
+  await unhighlightDeselectedSystemCategories(tags, keptIds);
+}
+
+/**
+ * A organização já nasce com as categorias do sistema em destaque (moradia, alimentação, lazer…).
+ * Quem a pessoa tirou na escolha deixa de ser destaque, senão desmarcar não teria efeito algum.
+ * Só mexe nas categorias que o onboarding conhece; as demais (renda, serviços…) ficam como estão.
+ */
+async function unhighlightDeselectedSystemCategories(tags, keptIds) {
+  for (const flowId of Object.keys(ONBOARDING_FLOW_TO_ICON_KEY)) {
+    if (!ONBOARDING_FLOW_TO_ICON_KEY[flowId]) continue;
+    const tag = findExistingTagForFlow(tags, flowId);
+    if (!tag?.id || keptIds.has(tag.id) || tag.is_onboarding_highlight !== true) continue;
+    await updateTag(tag.id, {
+      name: tag.name,
+      tag_type_id: tag.tag_type.id,
+      color: tag.color,
+      icon_key: tag.icon_key ?? null,
+      parent_category_tag_id: tag.parent_category_tag_id ?? null,
+      sort_order: tag.sort_order ?? 0,
+      is_onboarding_highlight: false,
+    });
   }
 }
 
