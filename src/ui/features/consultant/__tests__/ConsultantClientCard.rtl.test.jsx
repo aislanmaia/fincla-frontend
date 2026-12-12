@@ -90,4 +90,13 @@ describe("<ConsultantClientCard>", () => {
     fireEvent.click(avaliar);
     expect(onEvaluate).not.toHaveBeenCalled();
   });
+
+  it("cliente incerto: selo 'Incerto' no lugar do alerta, sem o código técnico; confirmado segue com o texto", () => {
+    const { container, rerender } = render(<ConsultantClientCard client={client} riskUncertain onOpenClient={() => {}} />);
+    expect(screen.getByTestId("uncertain-badge").textContent).toBe("Incerto");
+    expect(container.textContent).not.toContain("debt_incomplete");
+    rerender(<ConsultantClientCard client={client} riskAlert="Gasto maior que a renda" onOpenClient={() => {}} />);
+    expect(screen.getByText("Gasto maior que a renda")).toBeInTheDocument();
+    expect(screen.queryByTestId("uncertain-badge")).toBeNull();
+  });
 });

@@ -341,4 +341,16 @@ describe("<ConsultantClientsPage> — Avaliar com IA", () => {
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
     expect(evaluateClientWithAi).not.toHaveBeenCalled();
   });
+
+  it("cliente incerto na Carteira: selo 'Incerto' no card, sem o código técnico", async () => {
+    const { getClientsAtRisk } = await import("../../../../api/consultant");
+    vi.mocked(getClientsAtRisk).mockResolvedValueOnce({
+      clients: [{ organization_id: "a", uncertain: true, risk_score: 0, main_situation: "debt_incomplete: conta de dívidas incompleta (piso 20%, limite 70%)" }],
+      total: 1,
+    });
+    vi.mocked(getConsultantClients).mockResolvedValue({ total: 1, clients: [ana] });
+    const { container } = render(<ConsultantClientsPage />);
+    await waitFor(() => expect(screen.getByTestId("uncertain-badge")).toBeInTheDocument());
+    expect(container.textContent).not.toContain("debt_incomplete");
+  });
 });

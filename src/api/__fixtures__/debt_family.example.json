@@ -199,6 +199,7 @@
         },
         "created_at": "2026-12-05T12:00:00Z",
         "settled_on": null,
+        "settlement_paid": null,
         "archived_at": null,
         "calculation": {
           "status": "calculated",
@@ -293,6 +294,7 @@
         },
         "created_at": "2026-12-05T12:00:00Z",
         "settled_on": null,
+        "settlement_paid": null,
         "archived_at": null,
         "calculation": {
           "status": "calculated",
@@ -373,6 +375,7 @@
         },
         "created_at": "2026-12-05T12:00:00Z",
         "settled_on": null,
+        "settlement_paid": null,
         "archived_at": null,
         "calculation": {
           "status": "declared",
@@ -794,6 +797,7 @@
     },
     "created_at": "2026-12-05T12:00:00Z",
     "settled_on": null,
+    "settlement_paid": null,
     "archived_at": null,
     "calculation": {
       "status": "calculated",
@@ -1022,6 +1026,7 @@
     },
     "created_at": "2026-12-05T12:00:00Z",
     "settled_on": null,
+    "settlement_paid": null,
     "archived_at": null,
     "calculation": {
       "status": "declared",
@@ -1239,6 +1244,7 @@
     },
     "created_at": "2026-12-05T12:00:00Z",
     "settled_on": null,
+    "settlement_paid": null,
     "archived_at": null,
     "calculation": {
       "status": "declared",
@@ -8614,6 +8620,7 @@
     },
     "created_at": "2026-12-05T12:00:00Z",
     "settled_on": null,
+    "settlement_paid": null,
     "archived_at": null,
     "calculation": {
       "status": "unavailable",

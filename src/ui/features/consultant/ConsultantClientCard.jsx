@@ -6,6 +6,7 @@ import { G, NUM } from "../../typography";
 import { DEBT_PCT_INCOMPLETE_HINT, fmtDebtPct, fmtLastActive, fmtMoney, fmtPct, isDebtPctIncomplete } from "./consultantFormat";
 import { Avatar, Icon, RiskBadge } from "./consultantUi";
 import { HealthScoreControl } from "./HealthScoreControl";
+import { UncertainBadge } from "./UncertainBadge";
 import { ConsultantClientActions, EnterPanelButton } from "./ConsultantClientActions";
 
 function MiniStat({ label, value, color = T.ink, title }) {
@@ -28,7 +29,7 @@ const debtColor = (v) => (v <= 30 ? T.green : v <= 50 ? T.amber : T.red);
  * inline (Avaliar com IA ativo; Mensagem = stub "em breve"). O card inteiro é clicável → abre o
  * relatório. Presentational — dados via `client` (`ConsultantClient` enriquecido).
  */
-export function ConsultantClientCard({ client, onOpenClient, onRelease, onRegenerate, onEvaluate, onRecomputeHealth, riskAlert, evaluateLocked = false }) {
+export function ConsultantClientCard({ client, onOpenClient, onRelease, onRegenerate, onEvaluate, onRecomputeHealth, riskAlert, riskUncertain = false, evaluateLocked = false }) {
   const savings = Number(client.savings_pct) || 0;
   const debt = Number(client.debt_pct) || 0;
   const trendUp = client.trend === "up";
@@ -69,7 +70,7 @@ export function ConsultantClientCard({ client, onOpenClient, onRelease, onRegene
         <RiskBadge health={client.health} />
         {/* Risco é OUTRO eixo: um gatilho por regras, com motivo. Um cliente pode
             ter saúde boa e ainda assim precisar de um telefonema hoje. */}
-        {riskAlert && (
+        {riskUncertain ? <UncertainBadge maxWidth={150} /> : riskAlert && (
           <span
             title={riskAlert}
             style={{ ...G, fontSize: 11, color: T.red, background: T.redLight, borderRadius: 99, padding: "2px 7px", fontWeight: 700, display: "inline-flex", alignItems: "center", gap: 4, maxWidth: 150, overflow: "hidden", whiteSpace: "nowrap", textOverflow: "ellipsis" }}
