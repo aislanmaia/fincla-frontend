@@ -439,12 +439,12 @@ describe("greeting and income (R10, D6)", () => {
 });
 
 describe("without a client chosen the app behaves as before", () => {
-  it("a consultant with a personal account: personal requests, own greeting, own income invitation, first steps", async () => {
+  it("a consultant with a personal account: personal requests, own greeting, first steps, no income invitation", async () => {
     ORGS[PERSONAL] = organization(PERSONAL, "Casa do Consultor");
     window.localStorage.removeItem("fincla_last_home");
     await openApp("/dashboard");
-    await waitFor(() => expect(screen.getByTestId("overview-income-invite")).toBeInTheDocument());
     await waitFor(() => expect(screen.getByTestId("first-steps-slot")).toBeInTheDocument());
+    expect(screen.queryByTestId("overview-income-invite")).toBeNull();
     expect(greeting()).toMatch(/Otávio$/);
     expect(newButton()).toBeEnabled();
     expect(server.naming(CAMILA)).toEqual([]);
