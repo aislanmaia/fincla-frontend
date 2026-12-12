@@ -289,9 +289,9 @@ describe("R3b. desfazer e histórico do pagamento no cheque especial", () => {
   });
 });
 
-describe("R4. E19 recusa por “deixaria outro pagamento a mais” (mesmo código e params; a mensagem distingue)", () => {
+describe("R4. E19 recusa por “deixaria outro pagamento a mais” (`params.reason` distingue)", () => {
   const refuse = async (max) => {
-    api.registerPrepayment.mockRejectedValue({ response: { status: 422, data: { detail: { error: "PREPAYMENT_EXCEEDS_BALANCE", message: "O valor deixaria outro pagamento a mais; use no máximo o valor indicado.", params: { max: money(max), on: TODAY, after_installment_number: null } } } } });
+    api.registerPrepayment.mockRejectedValue({ response: { status: 422, data: { detail: { error: "PREPAYMENT_EXCEEDS_BALANCE", message: "qualquer texto", params: { max: money(max), on: TODAY, after_installment_number: null, reason: "overpays_another" } } } } });
     host({ kind: "prepayment" }, calc());
     const dlg = await screen.findByRole("dialog");
     fireEvent.change(within(dlg).getByLabelText("Valor"), { target: { value: "300,00" } });
@@ -309,5 +309,18 @@ describe("R4. E19 recusa por “deixaria outro pagamento a mais” (mesmo códig
     const t = await refuse("0.00");
     expect(t).toContain("Nesta data não cabe mais nenhum pagamento: um pagamento posterior já quitou o saldo.");
     expect(t).not.toContain("0,00");
+  });
+  it("reason `exceeds_balance` ou ausente: texto do teto do saldo, mesmo com a mensagem do outro caso", async () => {
+    for (const reason of ["exceeds_balance", undefined]) {
+      cleanup(); clearDebtNotice(); vi.clearAllMocks();
+      api.registerPrepayment.mockRejectedValue({ response: { status: 422, data: { detail: { error: "PREPAYMENT_EXCEEDS_BALANCE", message: "O valor deixaria outro pagamento a mais; use no máximo o valor indicado.", params: { max: money("120.50"), on: TODAY, after_installment_number: null, ...(reason ? { reason } : null) } } } } });
+      host({ kind: "prepayment" }, calc());
+      const dlg = await screen.findByRole("dialog");
+      fireEvent.change(within(dlg).getByLabelText("Valor"), { target: { value: "300,00" } });
+      await waitFor(() => expect(within(dlg).getByRole("button", { name: /Registrar/ }).disabled).toBe(false));
+      fireEvent.click(within(dlg).getByRole("button", { name: /Registrar/ }));
+      const t = text(await within(dlg).findByRole("alert"));
+      expect(t).toContain("O valor passa do saldo devido na data do pagamento. O máximo é");
+    }
   });
 });
