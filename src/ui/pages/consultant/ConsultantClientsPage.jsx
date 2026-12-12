@@ -82,7 +82,7 @@ export function ConsultantClientsPage() {
    * selo no card é o único lugar onde isso fica visível na Carteira.
    */
   const riskAlertByOrg = React.useMemo(
-    () => Object.fromEntries((risk.clients ?? []).map((c) => [c.organization_id, c.uncertain ? { uncertain: true } : { text: riskSituationText(c) ?? undefined, late: hasLateDebt(c), lateText: lateDebtSentence(c) ?? undefined }])),
+    () => Object.fromEntries((risk.clients ?? []).map((c) => [c.organization_id, { uncertain: Boolean(c.uncertain), text: c.uncertain ? undefined : riskSituationText(c) ?? undefined, late: hasLateDebt(c), lateText: lateDebtSentence(c) ?? undefined }])),
     [risk.clients],
   );
 

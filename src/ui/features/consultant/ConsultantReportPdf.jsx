@@ -117,7 +117,8 @@ export function ConsultantReportDoc({ data }) {
   const debtsLine = debts?.hasLoansFields
     ? `Dívidas ${debts?.loansComplete === false && loansText !== "—" ? `≥ ${loansText}` : loansText} · Cartões ${fmtMoney0(debts.totalDebt, cardDebtCurrency)} · Total ${debtsKpi.value}`
     : `Cartões ${fmtMoney0(debts?.totalDebt ?? cardDebt, cardDebtCurrency)}`;
-  const loansByClient = Array.isArray(debts?.loansByClient) ? debts.loansByClient : null;
+  // `undefined` = API anterior (sem tabela); `null` = leitura falhou (aviso, nunca "sem dívidas"); array = lido.
+  const loansByClient = debts?.loansByClient;
   const lastCommitment = commitment.length ? commitment[commitment.length - 1] : null;
   // `/reports/consolidated` CONVERTE para a moeda de leitura e diz qual é; um total
   // sem cotação vem `null` e sai "—", não "R$ 0" (#314).
@@ -195,7 +196,9 @@ export function ConsultantReportDoc({ data }) {
 
         <Section title="Dívidas" wrap>
           <Text style={st.sub}>{debtsLine}</Text>
-          {loansByClient ? (
+          {loansByClient === null ? (
+            <Text style={st.empty}>Não foi possível ler as dívidas dos clientes.</Text>
+          ) : Array.isArray(loansByClient) ? (
             loansByClient.length ? (
               <View>
                 <Row header widths={["44%", "28%", "28%"]} cells={[cell("Cliente"), cell("Quanto deve"), cell("Situação")]} />

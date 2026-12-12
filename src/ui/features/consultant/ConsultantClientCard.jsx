@@ -80,7 +80,7 @@ export function ConsultantClientCard({ client, onOpenClient, onRelease, onRegene
             {riskAlert}
           </span>
         )}
-        {riskLate && !riskUncertain && <LateDebtBadge maxWidth={130} title={riskLateText} />}
+        {riskLate && <LateDebtBadge maxWidth={130} title={riskLateText} />}
         <span style={{ ...G, fontSize: 11, color: T.inkGhost, marginLeft: "auto" }}>{fmtLastActive(client.last_active)}</span>
         <ConsultantClientActions
           onRelease={onRelease ? () => onRelease(client) : undefined}

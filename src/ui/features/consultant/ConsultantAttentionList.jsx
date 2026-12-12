@@ -45,22 +45,15 @@ function AttentionItem({ client, health, onOpenClient, onEvaluate, evaluateLocke
           {client.client_name}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 3 }}>
-          {client.uncertain ? (
-            <>
-              <UncertainBadge />
-              <span style={{ ...G, fontSize: 11, color: T.inkLight }}>{UNCERTAIN_HINT}</span>
-            </>
-          ) : (
-            <>
-              {hasLateDebt(client) && <LateDebtBadge />}
-              {riskText && (
-                <span style={{ ...G, fontSize: 11, color: T.red, background: T.redLight, borderRadius: 99, padding: "2px 8px", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4 }}>
-                  <Icon name="alert" size={10} color={T.red} />{riskText}
-                </span>
-              )}
-              {lateSentence && <span style={{ ...G, fontSize: 11, color: T.inkMid }}>{lateSentence}</span>}
-            </>
+          {hasLateDebt(client) && <LateDebtBadge />}
+          {client.uncertain && <UncertainBadge />}
+          {!client.uncertain && riskText && (
+            <span style={{ ...G, fontSize: 11, color: T.red, background: T.redLight, borderRadius: 99, padding: "2px 8px", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4 }}>
+              <Icon name="alert" size={10} color={T.red} />{riskText}
+            </span>
           )}
+          {lateSentence && <span style={{ ...G, fontSize: 11, color: T.inkMid }}>{lateSentence}</span>}
+          {client.uncertain && !lateSentence && <span style={{ ...G, fontSize: 11, color: T.inkLight }}>{UNCERTAIN_HINT}</span>}
           {client.current_balance != null && client.current_balance < 0 && (
             <span style={{ ...G, fontSize: 11, color: T.inkLight }}>{fmtSgn(client.current_balance, client.currency ?? null)}</span>
           )}

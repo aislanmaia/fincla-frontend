@@ -72,7 +72,8 @@ describe("PDF da carteira: seção Dívidas", () => {
   });
 
   it("keeps the ≥ on the breakdown line when the debts account is incomplete", () => {
-    render_(debts({ loansComplete: false, loansByClient: [] }));
+    render_(debts({ loansComplete: false, loansByClient: null }));
+    expect(within(section()).queryByText("Nenhuma dívida ativa na carteira.")).toBeNull();
     expect(within(section()).getByText(/Dívidas\s+≥\s+R\$\s*1\.000 · Cartões\s+R\$\s*300 · Total\s+≥\s+R\$\s*1\.300/)).toBeInTheDocument();
   });
 
@@ -82,9 +83,18 @@ describe("PDF da carteira: seção Dívidas", () => {
     expect(within(section()).queryByText("Quanto deve")).toBeNull();
   });
 
-  it("omits the table on an old API (no loans_by_client) and keeps the first line", () => {
-    render_(debts({ loansByClient: null }));
+  it("a failed read (null) says so and NEVER claims there is no debt", () => {
+    render_(debts({ loansComplete: false, loansByClient: null }));
     const s = within(section());
+    expect(s.getByText("Não foi possível ler as dívidas dos clientes.")).toBeInTheDocument();
+    expect(s.queryByText("Nenhuma dívida ativa na carteira.")).toBeNull();
+    expect(s.queryByText("Quanto deve")).toBeNull();
+  });
+
+  it("omits the table on an old API (no loans_by_client) and keeps the first line", () => {
+    render_(debts({ loansByClient: undefined }));
+    const s = within(section());
+    expect(s.queryByText("Não foi possível ler as dívidas dos clientes.")).toBeNull();
     expect(s.getByText(/Dívidas\s+R\$\s*1\.000 · Cartões/)).toBeInTheDocument();
     expect(s.queryByText("Quanto deve")).toBeNull();
     expect(s.queryByText("Nenhuma dívida ativa na carteira.")).toBeNull();

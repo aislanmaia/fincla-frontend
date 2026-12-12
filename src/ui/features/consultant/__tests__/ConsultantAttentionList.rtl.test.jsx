@@ -180,3 +180,23 @@ describe("<ConsultantAttentionList> parcela de dívida atrasada", () => {
     expect(screen.queryByTestId("late-debt-badge")).toBeNull();
   });
 });
+
+describe("<ConsultantAttentionList> atrasado e incerto", () => {
+  it("shows both badges and the late sentence, never the raw code", () => {
+    const both = {
+      organization_id: "org-3",
+      client_name: "Caio Reis",
+      main_situation: "debt_late: parcela de Carro venceu em 05/11",
+      current_balance: 0,
+      risk_score: 0,
+      uncertain: true,
+      late_debt_installments: 1,
+      first_late_debt: { debt_id: "d1", debt_name: "Carro", due_date: "2026-11-05", amount: 1 },
+    };
+    const { container } = render(<ConsultantAttentionList clients={[both]} total={1} base={3} loadedOk />);
+    expect(screen.getByTestId("late-debt-badge")).toBeInTheDocument();
+    expect(screen.getByTestId("uncertain-badge")).toBeInTheDocument();
+    expect(screen.getByText("Parcela de Carro venceu em 05/11")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/debt_late/);
+  });
+});

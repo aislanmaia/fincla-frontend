@@ -11,7 +11,7 @@ const EMPTY = {
   totalDebtWithLoans: null,
   loansComplete: true,
   hasLoansFields: false,
-  loansByClient: null,
+  loansByClient: undefined,
   currency: null,
   converted: false,
   hasLoaded: false,
@@ -53,10 +53,11 @@ export function useConsultantTotalCardDebt({ enabled = true } = {}) {
           totalDebtWithLoans: numberOrNull(data.total_debt_with_loans),
           loansComplete: data.loans_complete !== false,
           hasLoansFields: data.total_debt_with_loans !== undefined,
-          // `null` numa API anterior (sem a quebra por cliente); `[]` = nenhuma dívida ativa na carteira.
+          // `undefined` numa API anterior (campo ausente); `null` = a API não conseguiu ler as dívidas dos
+          // clientes (NÃO é "sem dívidas"); `[]` = leitura ok e nenhuma dívida ativa na carteira.
           loansByClient: Array.isArray(data.loans_by_client)
             ? data.loans_by_client.map((c) => ({ ...c, loans_debt: numberOrNull(c.loans_debt) }))
-            : null,
+            : data.loans_by_client === null ? null : undefined,
           currency: data.currency ?? null,
           converted: Boolean(data.converted),
           hasLoaded: true,
