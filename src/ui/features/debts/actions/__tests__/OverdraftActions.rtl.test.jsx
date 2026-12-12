@@ -8,7 +8,7 @@ import family from "../../../../../api/__fixtures__/debt_family.example.json";
 
 const api = vi.hoisted(() => ({
   getDebt: vi.fn(), getDebtSchedule: vi.fn(), listDebtEvents: vi.fn(), completeDebtTerms: vi.fn(), getRevolvingPayoff: vi.fn(), reverseDebtMovement: vi.fn(),
-  settleDebt: vi.fn(), previewSettlement: vi.fn(), getPayoffEstimate: vi.fn(), updateDebt: vi.fn(), registerPrepayment: vi.fn(), previewPrepayment: vi.fn(),
+  settleDebt: vi.fn(), recordObservedBalance: vi.fn(), previewSettlement: vi.fn(), getPayoffEstimate: vi.fn(), updateDebt: vi.fn(), registerPrepayment: vi.fn(), previewPrepayment: vi.fn(),
 }));
 vi.mock("../../../../../api/debts", async (orig) => ({ ...(await orig()), ...api }));
 vi.mock("../../../../../api/tags", () => ({ getCategoryCatalog: vi.fn(async () => ({ categories: [] })) }));
@@ -150,9 +150,9 @@ describe("5. Pagamento extra no cheque especial", () => {
     expect(body).not.toHaveProperty("penalty");
   });
 
-  it("(c) depois do pagamento mostra a divisão devolvida (juros e abatimento do saldo); sem divisão na resposta, só o pagamento", async () => {
+  it("(c) depois do pagamento mostra a divisão do movimento (`cost_amount` = juros, `principal_amount` = abatimento); sem `cost_amount`, só o pagamento", async () => {
     const reply = (extra) => ({ movement: {}, outcome: null, account_created: null, debt: calc(), warnings: [], undo: null, ...extra });
-    api.registerPrepayment.mockResolvedValue(reply({ split: { interest: money("66.24"), principal: money("233.76") } }));
+    api.registerPrepayment.mockResolvedValue(reply({ movement: { principal_amount: money("233.76"), cost_amount: money("66.24") } }));
     host({ kind: "prepayment" }, calc());
     let dlg = await screen.findByRole("dialog");
     fireEvent.change(within(dlg).getByLabelText("Valor"), { target: { value: "300,00" } });
@@ -161,7 +161,7 @@ describe("5. Pagamento extra no cheque especial", () => {
     const t = await screen.findByText(/Pagamento de R\$ 300,00 registrado/);
     expect(t.textContent.replace(/\s/g, " ")).toContain("R$ 66,24 de juros e R$ 233,76 abatidos do saldo");
     cleanup(); clearDebtNotice();
-    api.registerPrepayment.mockResolvedValue(reply({}));
+    api.registerPrepayment.mockResolvedValue(reply({ movement: { principal_amount: money("300.00"), cost_amount: null } }));
     host({ kind: "prepayment" }, calc());
     dlg = await screen.findByRole("dialog");
     fireEvent.change(within(dlg).getByLabelText("Valor"), { target: { value: "300,00" } });
@@ -179,7 +179,9 @@ describe("5. Pagamento extra no cheque especial", () => {
     await waitFor(() => expect(within(dlg).getByRole("button", { name: /Registrar/ }).disabled).toBe(false));
     fireEvent.click(within(dlg).getByRole("button", { name: /Registrar/ }));
     const alert = await within(dlg).findByRole("alert");
+    expect(text(alert)).toContain("O valor passa do saldo devido hoje.");
     expect(text(alert)).toContain("1.066,24");
+    expect(text(alert)).not.toMatch(/emprestado|parcela/);
   });
 });
 
@@ -213,5 +215,29 @@ describe("6. textos de parcela herdados", () => {
   it("Arquivar um empréstimo mantém a frase das parcelas", async () => {
     host({ kind: "archive" }, { ...clone(family.detail_calculated), id: "d1" });
     expect(text(await screen.findByRole("dialog"))).toContain("As parcelas deixam de ser lançadas");
+  });
+});
+
+describe("3. “Informar saldo do banco” no cheque especial: saldo velho demais", () => {
+  it("o 422 `too_old` do E11 mostra “Use um saldo dos últimos 2 anos”", async () => {
+    api.recordObservedBalance = api.recordObservedBalance ?? vi.fn();
+    api.recordObservedBalance.mockRejectedValue({ response: { status: 422, data: { detail: { error: "DEBT_FIELD_INVALID", params: { field: "balance_as_of", reason: "too_old" } } } } });
+    host({ kind: "observedBalance" }, calc());
+    const dlg = await screen.findByRole("dialog");
+    fireEvent.change(within(dlg).getByLabelText("Quanto o banco diz que você deve"), { target: { value: "900,00" } });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Salvar saldo" }));
+    expect(await within(dlg).findByText("Use um saldo dos últimos 2 anos")).toBeTruthy();
+  });
+});
+
+describe("3. “Informe a taxa” (E10) com saldo velho demais", () => {
+  it("o 422 `too_old` mostra a mesma mensagem", async () => {
+    api.completeDebtTerms = api.completeDebtTerms ?? vi.fn();
+    api.completeDebtTerms.mockRejectedValue({ response: { status: 422, data: { detail: { error: "DEBT_FIELD_INVALID", params: { field: "balance_as_of", reason: "too_old" } } } } });
+    host({ kind: "setRate" }, { ...calc(), amortization: "declared", revolving: null });
+    const dlg = await screen.findByRole("dialog");
+    fireEvent.change(within(dlg).getByLabelText("Juros ao mês (%)"), { target: { value: "8" } });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Salvar taxa" }));
+    expect(await within(dlg).findByText("Use um saldo dos últimos 2 anos")).toBeTruthy();
   });
 });

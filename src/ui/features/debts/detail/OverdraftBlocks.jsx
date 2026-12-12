@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 
 import { Btn, Card } from "../../../components/primitives.jsx";
 import { moneyInputPlaceholder, reformatMoneyInputOnBlur } from "../../../money/moneyInput.js";
@@ -6,9 +6,12 @@ import { CARD_PAD, CONTROL_H, RADIUS, SPACE, T } from "../../../tokens";
 import { MONEY_SIZES, TYPE } from "../../../typography";
 import { moneyWire } from "../actions/actionsCommon.jsx";
 import { ABSENT, fmtDate, fmtMoney } from "../model/debtFormat.js";
+import { notifyDebtChanged } from "../model/hooks/debtInvalidation.js";
+import { errorMessage } from "../model/debtMessages.js";
+import { INSUFFICIENT_DATA_TEXT } from "../create/createModel.js";
 import { useRevolvingPayoff } from "../model/hooks/useRevolvingPayoff.js";
 import {
-  CLOSED_NOTE, DECLARED_NOTE, DECLARED_NOTE_READ_ONLY, LEGAL_CAP_TEXT, SCOPE_NOTE, anchorText, ifNoPaymentRows, isClosedOverdraft, paidSinceRows, payoffOutcome, revolvingRateText,
+  CLOSED_NOTE, DECLARED_NOTE, DECLARED_NOTE_READ_ONLY, LEGAL_CAP_TEXT, SCOPE_NOTE, anchorText, ifNoPaymentRows, isClosedOverdraft, isDeclaredOutsideBrazil, paidSinceRows, payoffOutcome, revolvingRateText,
 } from "../model/revolvingModel.js";
 import { BlockError } from "./DebtTabs.jsx";
 
@@ -37,6 +40,7 @@ export function OverdraftAmountBlock({ debt, isMobile = false, onAction, readOnl
   const today = calculated ? block.balance_today : (debt.remaining_total ?? debt.principal_outstanding ?? null);
   // Declarado = sem taxa (`amortization: "declared"`). Calculado com `revolving: null` (o servidor ainda não mandou o bloco) não é “sem taxa”.
   const declaredDebt = !closed && !calculated && debt.amortization === "declared";
+  const outsideBR = isDeclaredOutsideBrazil(debt);
   return (
     <Card data-spec="OD-amount" style={{ padding: cardPad(isMobile), borderRadius: RADIUS.card, display: "flex", flexDirection: "column", gap: isMobile ? SPACE[12] : SPACE[16] }}>
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr)", gap: isMobile ? SPACE[12] : 0 }}>
@@ -51,14 +55,17 @@ export function OverdraftAmountBlock({ debt, isMobile = false, onAction, readOnl
           ) : closed ? (
             <span data-spec="OD-closed" style={{ ...TYPE.support, color: T.inkLight }}>{CLOSED_NOTE[debt.status === "archived" ? "archived" : "settled"]}</span>
           ) : !declaredDebt ? null : (
-            <span data-spec="OD-declared" style={{ ...TYPE.support, color: T.inkLight }}>{readOnly ? DECLARED_NOTE_READ_ONLY : DECLARED_NOTE}</span>
+            <span data-spec="OD-declared" style={{ ...TYPE.support, color: T.inkLight }}>{outsideBR ? null : readOnly ? DECLARED_NOTE_READ_ONLY : DECLARED_NOTE}</span>
           )}
         </div>
         <div data-spec="OD-rate" style={{ display: "flex", flexDirection: "column", gap: SPACE[6], ...(isMobile ? { borderTop: `1px solid ${T.grayLight}`, paddingTop: SPACE[10] } : { padding: `0 ${SPACE[24]}px`, borderLeft: `1px solid ${T.grayLight}` }) }}>
           <h3 style={label(isMobile)}>Juros</h3>
           <span style={{ ...(isMobile ? MONEY_SIZES.kpi : MONEY_SIZES.metric), color: T.ink }}>{calculated ? revolvingRateText({ ...block, rate_annual: null }) : closed && debt.rate ? revolvingRateText({ rate: debt.rate }) : ABSENT}</span>
           {calculated && block.rate_annual ? <span style={{ ...TYPE.support, color: T.inkLight }}>{revolvingRateText({ rate: block.rate_annual })}</span> : null}
-          {declaredDebt && !readOnly ? (
+          {declaredDebt && outsideBR ? (
+            <span data-spec="OD-outside-br" style={{ ...TYPE.support, color: T.inkLight }}>{INSUFFICIENT_DATA_TEXT}</span>
+          ) : null}
+          {declaredDebt && !readOnly && !outsideBR ? (
             <div><Btn variant="dark" small onClick={() => onAction?.("setRate")}>Informe a taxa</Btn></div>
           ) : null}
         </div>
@@ -81,6 +88,9 @@ export function RevolvingPayoffField({ organizationId, debt, isMobile = false })
   const res = useRevolvingPayoff({ organizationId, debtId: debt.id, monthlyPayment: valid });
   const shown = res.status === "ready" ? res.data : null;
   const outcome = payoffOutcome(shown, cur);
+  // 409 DEBT_NOT_ACTIVE: a dívida foi quitada/arquivada; não adianta tentar de novo, recarrega o detalhe.
+  const notActive = res.status === "error" && (res.error?.status === 409 || res.error?.code === "DEBT_NOT_ACTIVE");
+  useEffect(() => { if (notActive) notifyDebtChanged(organizationId, debt.id); }, [notActive, organizationId, debt.id]);
   const tone = outcome?.kind === "never_ends" || outcome?.kind === "exceeds_horizon" ? { color: T.amberInk, background: T.amberLight } : { color: T.ink, background: T.bg };
   return (
     <div data-spec="OD-payoff" style={{ display: "flex", flexDirection: "column", gap: SPACE[10] }}>
@@ -91,7 +101,8 @@ export function RevolvingPayoffField({ organizationId, debt, isMobile = false })
           style={{ ...(isMobile ? TYPE.inputMobile : TYPE.input), boxSizing: "border-box", width: "100%", height: isMobile ? CONTROL_H.xl : CONTROL_H.lg, padding: `0 ${SPACE[12]}px`, borderRadius: RADIUS.control, border: `1px solid ${T.border}`, background: T.surface, color: T.ink }} />
       </label>
       {!valid ? <span style={{ ...TYPE.support, color: T.inkGhost }}>Digite quanto pretende pagar por mês para ver em quanto tempo a dívida acaba.</span> : null}
-      {valid && res.status === "error" ? <BlockError text="Não foi possível calcular agora." onRetry={res.retry} /> : null}
+      {valid && res.status === "error" && notActive ? <span role="alert" style={{ ...TYPE.support, color: T.inkLight }}>{errorMessage(res.error.cause ?? res.error).text}</span> : null}
+      {valid && res.status === "error" && !notActive ? <BlockError text="Não foi possível calcular agora." onRetry={res.retry} /> : null}
       {valid && (res.status === "loading" || res.status === "idle") ? <span role="status" style={{ ...TYPE.support, color: T.inkLight }}>Calculando…</span> : null}
       {valid && outcome ? (
         <div role="status" data-spec={`OD-payoff-${outcome.kind}`} style={{ ...tone, borderRadius: RADIUS.panel, padding: `${SPACE[12]}px ${SPACE[14]}px`, display: "flex", flexDirection: "column", gap: SPACE[4] }}>
@@ -123,6 +134,7 @@ export function OverdraftSummary({ organizationId, debt, isMobile = false, readO
   }
   const block = debt.revolving ?? null;
   if (!block && debt.amortization !== "declared") return null;
+  if (!block && isDeclaredOutsideBrazil(debt)) return null;
   if (!block) {
     return (
       <Card data-spec="OD-summary-declared" style={{ padding: cardPad(isMobile), borderRadius: RADIUS.card, display: "flex", flexDirection: "column", gap: SPACE[8] }}>

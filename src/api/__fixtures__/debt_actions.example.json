@@ -256,7 +256,8 @@
       "settlement": null,
       "notes": null,
       "updated_by": null,
-      "undo": null
+      "undo": null,
+      "revolving": null
     },
     "warnings": [],
     "undo": {
@@ -586,7 +587,8 @@
       "settlement": null,
       "notes": null,
       "updated_by": null,
-      "undo": null
+      "undo": null,
+      "revolving": null
     },
     "warnings": [
       {
@@ -918,7 +920,8 @@
       "settlement": null,
       "notes": null,
       "updated_by": null,
-      "undo": null
+      "undo": null,
+      "revolving": null
     },
     "warnings": [
       {
@@ -1134,7 +1137,8 @@
       "settlement": null,
       "notes": null,
       "updated_by": null,
-      "undo": null
+      "undo": null,
+      "revolving": null
     },
     "warnings": [],
     "undo": {
@@ -1448,7 +1452,8 @@
         "name": "<name>",
         "role": "owner"
       },
-      "undo": null
+      "undo": null,
+      "revolving": null
     },
     "undo": {
       "method": "POST",
@@ -1683,7 +1688,8 @@
         "name": "<name>",
         "role": "owner"
       },
-      "undo": null
+      "undo": null,
+      "revolving": null
     },
     "to_confirm": [
       {

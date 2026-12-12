@@ -11,7 +11,7 @@ import { archiveDebt, completeDebtTerms, deleteDebt, dismissInstallmentConfirmat
 import { ConfirmShell } from "../../cardHome/archive/ArchiveCardDialog.jsx";
 import { fmtDate, fmtMoney, fmtPercent, ordinal } from "../model/debtFormat.js";
 import { isOverdraft } from "../model/revolvingModel.js";
-import { RATE_LIMIT_PCT, RATE_TEXT, readPercent, rateWire } from "../create/createModel.js";
+import { INSUFFICIENT_DATA_TEXT, RATE_LIMIT_PCT, RATE_TEXT, overdraftMinDate, readPercent, rateWire } from "../create/createModel.js";
 import { errorMessage } from "../model/debtMessages.js";
 import { useCategoryTagsData } from "../../tags/useCategoryTagsData.js";
 import { useAccountsForDebt } from "./AccountPicker.jsx";
@@ -113,7 +113,7 @@ export function ObservedBalanceDialog({ debt, organizationId, isMobile, today, n
   return (
     <ActionShell title="Informar saldo do banco" subtitle={debtSubtitle(debt)} isMobile={isMobile} busy={writer.pending} onClose={onClose} dataSpec="A50">
       <MoneyField label="Quanto o banco diz que você deve" value={text} onChange={setText} currency={cur} isMobile={isMobile} hint="No app do banco aparece como “saldo devedor”." />
-      <Field label="Em que data"><LocaleDatePicker value={date} onChange={setDate} max={today} locale={APP_UI_LOCALE} variant={isMobile ? "mobile" : "desktop"} ariaLabel="Em que data" /></Field>
+      <Field label="Em que data"><LocaleDatePicker value={date} onChange={setDate} max={today} {...(isOverdraft(debt) ? { min: overdraftMinDate(today) } : null)} locale={APP_UI_LOCALE} variant={isMobile ? "mobile" : "desktop"} ariaLabel="Em que data" /></Field>
       <SourceChips options={SOURCES_BALANCE} value={source} onChange={setSource} />
       <Note>Não cria transação: é uma anotação, como a conferência de saldo das contas.</Note>
       <ErrorLine error={writer.error} />
@@ -220,7 +220,7 @@ export function SetRateDialog({ debt, organizationId, isMobile, notices, onClose
     setTouched(true);
     if (invalid) return;
     const rate = rateWire({ rateText: text, ratePeriod: "month", rateBasis: "effective" });
-    const r = await writer.run({ task: () => completeDebtTerms(organizationId, debt.id, { source: "contract_terms", rate }), notice: `Juros de ${fmtPercent(pct / 100, 2)}% ao mês anotados.`, spec: "OD-rate-saved" });
+    const r = await writer.run({ task: () => completeDebtTerms(organizationId, debt.id, { source: "contract_terms", rate }), notice: (d) => (d?.amortization === "declared" ? `Taxa anotada. ${INSUFFICIENT_DATA_TEXT}` : `Juros de ${fmtPercent(pct / 100, 2)}% ao mês anotados.`), spec: "OD-rate-saved" });
     if (r.ok) onClose();
   };
   return (

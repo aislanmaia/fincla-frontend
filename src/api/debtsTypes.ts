@@ -732,8 +732,6 @@ export interface PrepaymentBody {
 
 export interface PrepaymentResponse {
   movement: DebtMovement;
-  /** Cheque especial: a divisão "juros primeiro" do pagamento, se o servidor a devolver. */
-  split?: { interest: Money; principal: Money } | null;
   /** `null` em dívida declarada (sem motor): a tela não mostra "antes/depois". */
   outcome: PrepaymentOutcome | null;
   account_created: { id: string; name: string } | null;

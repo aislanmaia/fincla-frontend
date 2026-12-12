@@ -255,3 +255,48 @@ describe("(b) e (d) contrato novo do cheque especial", () => {
     expect(screen.queryByText(/Sem a taxa/)).toBeNull();
   });
 });
+
+describe("2. E31 numa dívida que deixou de estar ativa (409 DEBT_NOT_ACTIVE)", () => {
+  it("diz que a dívida não está ativa, sem “Tentar de novo”, e recarrega o detalhe", async () => {
+    api.getRevolvingPayoff.mockRejectedValue({ response: { status: 409, data: { detail: { error: "DEBT_NOT_ACTIVE", params: { status: "settled" } } } } });
+    renderScreen();
+    fireEvent.change(await screen.findByLabelText("Pagando por mês"), { target: { value: "300,00" } });
+    expect(await screen.findByText("Esta dívida não está ativa.", {}, { timeout: 3000 })).toBeTruthy();
+    expect(screen.queryByText("Não foi possível calcular agora.")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Tentar de novo" })).toBeNull();
+    await waitFor(() => expect(api.getDebt.mock.calls.length).toBeGreaterThan(1));
+  });
+});
+
+describe("4. cheque especial declarado fora do BRL (só o Brasil é calculado)", () => {
+  const usd = () => {
+    const d = { ...clone(family.detail_overdraft_declared), id: "d1", currency: "USD" };
+    for (const k of ["remaining_total", "principal_outstanding"]) d[k] = { amount: "1000.00", currency: "USD" };
+    d.terms.jurisdiction = "US";
+    return d;
+  };
+  it("sem “Informe a taxa”: mostra a nota “Por enquanto o Fincla guarda os números que você informou…”", async () => {
+    api.getDebt.mockResolvedValue(usd());
+    renderScreen();
+    await screen.findByRole("heading", { name: "Cheque especial" });
+    expect(screen.queryByRole("button", { name: "Informe a taxa" })).toBeNull();
+    expect(text(spec("OD-rate"))).toContain("Por enquanto o Fincla guarda os números que você informou");
+    expect(text(spec("OD-balance"))).toContain("US$");
+  });
+  it("em BRL declarado o botão continua", async () => {
+    api.getDebt.mockResolvedValue({ ...clone(family.detail_overdraft_declared), id: "d1" });
+    renderScreen();
+    expect(await screen.findByRole("button", { name: "Informe a taxa" })).toBeTruthy();
+  });
+  it("se o E10 devolve a dívida ainda declarada, o aviso diz isso em vez de prometer o cálculo", async () => {
+    const still = { ...clone(family.detail_overdraft_declared), id: "d1", undo: null };
+    api.completeDebtTerms.mockResolvedValue(still);
+    api.getDebt.mockResolvedValue({ ...clone(family.detail_overdraft_declared), id: "d1" });
+    renderScreen();
+    fireEvent.click(await screen.findByRole("button", { name: "Informe a taxa" }));
+    const dlg = await screen.findByRole("dialog");
+    fireEvent.change(within(dlg).getByLabelText("Juros ao mês (%)"), { target: { value: "8" } });
+    fireEvent.click(within(dlg).getByRole("button", { name: "Salvar taxa" }));
+    expect(await screen.findByText(/Taxa anotada\. Por enquanto o Fincla guarda os números/)).toBeTruthy();
+  });
+});

@@ -8,9 +8,11 @@ import { AccountPicker, sourceOf, useAccountsForDebt } from "./AccountPicker.jsx
 import { ActionShell, DialogFooter, ErrorLine, Field, MoneyField, Note, debtSubtitle, moneyWire, useDebtWriter, useIdempotencyKey } from "./actionsCommon.jsx";
 
 /** A divisão “juros primeiro” que o servidor devolve (`split.interest` e `split.principal`); sem ela, nada é inventado. */
-export function splitSentence(split, cur) {
-  if (!split?.interest || !split?.principal) return "";
-  return ` ${fmtMoney(split.interest, cur)} de juros e ${fmtMoney(split.principal, cur)} abatidos do saldo.`;
+export function splitSentence(movement, cur) {
+  const interest = movement?.cost_amount;
+  const principal = movement?.principal_amount;
+  if (!interest || !principal || !(Number(interest.amount) > 0)) return "";
+  return ` ${fmtMoney(interest, cur)} de juros e ${fmtMoney(principal, cur)} abatidos do saldo.`;
 }
 
 /**
@@ -34,8 +36,9 @@ export function OverdraftPaymentDialog({ debt, organizationId, isMobile, today, 
   const submit = async () => {
     const res = await writer.run({
       task: () => registerPrepayment(organizationId, debt.id, { amount, occurred_on: date, source: src }, { idempotencyKey: key }),
+      ctx: { context: "overdraftPayment" },
       spec: (r) => (r?.account_created ? "A23" : "OD-payment"),
-      notice: (r) => (r?.account_created ? `Conta ${r.account_created.name} criada e pagamento registrado.` : `Pagamento de ${fmtMoney({ amount, currency: cur })} registrado.${splitSentence(r?.split, cur)}`),
+      notice: (r) => (r?.account_created ? `Conta ${r.account_created.name} criada e pagamento registrado.` : `Pagamento de ${fmtMoney({ amount, currency: cur })} registrado.${splitSentence(r?.movement, cur)}`),
     });
     if (res.ok) onClose();
   };

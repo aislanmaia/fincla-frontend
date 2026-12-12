@@ -108,3 +108,6 @@ export function payoffOutcome(result, currency) {
 
 /** Texto de taxa de um percentual do formulário ("8" → "8,00% ao mês"). */
 export const typedRateText = (percent) => (Number.isFinite(percent) ? `${fmtPercent(percent / 100, 2)}% ao mês` : ABSENT);
+
+/** Cheque especial declarado em que o servidor não calcula nem com a taxa (só o Brasil, em BRL): sem botão “Informe a taxa”. */
+export const isDeclaredOutsideBrazil = (debt) => isOverdraft(debt) && debt.amortization === "declared" && debt.currency !== "BRL";
