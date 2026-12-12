@@ -3,14 +3,14 @@ import React from "react";
 import { Card } from "../../components/primitives";
 import { T } from "../../tokens";
 import { G, NUM } from "../../typography";
-import { fmtLastActive, fmtMoney, fmtPct } from "./consultantFormat";
+import { DEBT_PCT_INCOMPLETE_HINT, fmtDebtPct, fmtLastActive, fmtMoney, fmtPct, isDebtPctIncomplete } from "./consultantFormat";
 import { Avatar, Icon, RiskBadge } from "./consultantUi";
 import { HealthScoreControl } from "./HealthScoreControl";
 import { ConsultantClientActions, EnterPanelButton } from "./ConsultantClientActions";
 
-function MiniStat({ label, value, color = T.ink }) {
+function MiniStat({ label, value, color = T.ink, title }) {
   return (
-    <div style={{ minWidth: 0 }}>
+    <div title={title} style={{ minWidth: 0 }}>
       <div style={{ ...G, fontSize: 11, fontWeight: 700, color: T.inkGhost, textTransform: "uppercase", letterSpacing: "0.05em" }}>{label}</div>
       <div style={{ ...G, ...NUM, fontSize: 13, fontWeight: 800, color, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{value}</div>
     </div>
@@ -59,7 +59,7 @@ export function ConsultantClientCard({ client, onOpenClient, onRelease, onRegene
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8, padding: "11px 0", borderTop: `1px solid ${T.border}`, borderBottom: `1px solid ${T.border}` }}>
         <MiniStat label="Patrimônio" value={fmtMoney(client.patrimonio, client.currency ?? null)} />
         <MiniStat label="Poupança" value={fmtPct(savings)} color={savingsColor(savings)} />
-        <MiniStat label="Comprom." value={fmtPct(debt)} color={debtColor(debt)} />
+        <MiniStat label="Comprom." value={fmtDebtPct(debt, !isDebtPctIncomplete(client))} color={debtColor(debt)} title={isDebtPctIncomplete(client) ? DEBT_PCT_INCOMPLETE_HINT : undefined} />
         <div title={`Tendência: ${client.trend}`} style={{ display: "flex", alignItems: "center", gap: 3, flexShrink: 0 }}>
           <Icon name={trendUp ? "up" : trendDown ? "down" : "trending"} size={14} color={trendColor} />
         </div>

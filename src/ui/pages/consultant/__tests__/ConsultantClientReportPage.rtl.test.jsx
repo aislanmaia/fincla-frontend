@@ -24,6 +24,8 @@ vi.mock("../../../../api/analytics", () => ({
   getMonthlyEvolution: vi.fn().mockResolvedValue({ months: [] }),
 }));
 
+vi.mock("../../../../api/debts", async (orig) => ({ ...(await orig()), listDebts: vi.fn() }));
+
 vi.mock("../../../data/goalsAdapter.js", () => ({
   listGoalsForUi: vi.fn(),
   mapGoalToUi: (g) => g,
@@ -36,6 +38,8 @@ import { getConsultantClients } from "../../../../api/consultant";
 import { getFinancialHealth } from "../../../../api/financialHealth";
 import { getByCategory } from "../../../../api/analytics";
 import { listGoalsForUi } from "../../../data/goalsAdapter.js";
+import { listDebts } from "../../../../api/debts";
+import debtFixtures from "../../../../api/__fixtures__/debt_family.example.json";
 import { ConsultantClientReportPage } from "../ConsultantClientReportPage.jsx";
 import { rangeForDashboardPreset } from "../../../features/dashboard/dashboardDateRange.js";
 
@@ -73,6 +77,8 @@ beforeEach(() => {
   vi.mocked(getFinancialHealth).mockResolvedValue(HEALTH);
   vi.mocked(getByCategory).mockResolvedValue({ categories: [{ tag_name: "Moradia", total: 3000, tag_color: "#0F0F0D" }], total_amount: 3000, period_start: "", period_end: "" });
   vi.mocked(listGoalsForUi).mockResolvedValue([]);
+  vi.mocked(listDebts).mockReset();
+  vi.mocked(listDebts).mockResolvedValue(JSON.parse(JSON.stringify(debtFixtures.list)));
 });
 
 afterEach(() => {
@@ -93,6 +99,32 @@ describe("ConsultantClientReportPage", () => {
     // A aba "Visão geral" consome os reads por-org (metas do /score, donut de by-category).
     await waitFor(() => expect(screen.getByText("3 de 5")).toBeInTheDocument());
     expect(screen.getByText("Para onde vai o dinheiro")).toBeInTheDocument();
+  });
+
+  it("aba Dívidas: aparece, só busca quando ativa e usa a renda do card Renda mensal", async () => {
+    vi.mocked(getConsultantClients).mockResolvedValue({ total: 1, clients: [{ ...client(), currency: "BRL" }] });
+    render(<ConsultantClientReportPage />);
+    const tab = await screen.findByRole("tab", { name: "Dívidas" });
+    await waitFor(() => expect(screen.getByText("3 de 5")).toBeInTheDocument());
+    expect(listDebts).not.toHaveBeenCalled();
+    fireEvent.click(tab);
+    expect(await screen.findByText("Só leitura · quem edita é o cliente")).toBeInTheDocument();
+    expect(listDebts).toHaveBeenCalled();
+    expect(vi.mocked(listDebts).mock.calls[0][0]).toBe("a");
+    expect(vi.mocked(listDebts).mock.calls[0][1]).toMatchObject({ status: "active" });
+    // R$ 4.477,87 ÷ renda mensal 7.000 (HEALTH.avg_income) = 64,0%
+    expect(screen.getByText("Parcelas ÷ renda").parentElement.textContent).toContain("64,0%");
+    // A linha de Cartões leva à aba Cartões do relatório.
+    fireEvent.click((await screen.findByText("vem de Cartões")).closest('[role="row"]'));
+    expect(screen.getByRole("tab", { name: "Cartões" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("card Comprometimento do relatório NÃO leva ≥ mesmo com debt_pct_complete=false (o número é a renda comprometida da saúde)", async () => {
+    vi.mocked(getConsultantClients).mockResolvedValue({ total: 1, clients: [{ ...client(), debt_pct_complete: false }] });
+    render(<ConsultantClientReportPage />);
+    await waitFor(() => expect(screen.getByText("64.0%")).toBeInTheDocument());
+    expect(screen.queryByText(/≥/)).toBeNull();
+    expect(screen.queryByTitle(/Alguma dívida ficou fora da conta/)).toBeNull();
   });
 
   it("mantém um período próprio no relatório e refaz os agregados ao trocá-lo", async () => {

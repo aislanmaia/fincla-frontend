@@ -67,4 +67,11 @@ describe("appSegments", () => {
     const a = "00000000-0000-4000-8000-000000000007";
     expect(finclaMainOutletRemountKey(`/cards/${a}/reconcile`)).not.toBe(finclaMainOutletRemountKey(`/cards/${a}/transactions`));
   });
+
+  it("finclaMainOutletRemountKey mantém a lista de dívidas montada ao abrir cadastro rápido ou completo", () => {
+    expect(finclaMainOutletRemountKey("/debts")).toBe("/debts");
+    expect(finclaMainOutletRemountKey("/debts/new/quick")).toBe("/debts");
+    expect(finclaMainOutletRemountKey("/debts/new/complete")).toBe("/debts");
+    expect(finclaMainOutletRemountKey("/debts/abc")).toBe("/debts/abc");
+  });
 });

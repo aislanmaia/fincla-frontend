@@ -182,4 +182,27 @@ describe("<AnchoredMenu> — véu T.scrim e largura livre (cartões)", () => {
     expect(screen.queryByRole("menu")).toBeNull();
     expect(screen.getByRole("button", { name: "gatilho" })).toHaveFocus();
   });
+  it("align='left' alinha a borda esquerda do menu à esquerda do gatilho (respeitando a margem)", async () => {
+    const user = userEvent.setup();
+    function H() {
+      const ref = useRef(null);
+      const [open, setOpen] = useState(false);
+      return (
+        <>
+          <button ref={ref} type="button" onClick={() => setOpen(true)}>gatilho</button>
+          {open ? <AnchoredMenu anchorRef={ref} align="left" width={220} aria-label="Ordem" onClose={() => setOpen(false)}><button type="button" role="menuitem">Tipo</button></AnchoredMenu> : null}
+        </>
+      );
+    }
+    render(<H />);
+    const spy = vi.spyOn(Element.prototype, "getBoundingClientRect").mockImplementation(function rect() {
+      if (this.tagName === "BUTTON" && this.textContent === "gatilho") return { left: 20, right: 160, top: 200, bottom: 244, width: 140, height: 44 };
+      if (this.parentElement === document.body && this.style.position === "fixed" && this.style.zIndex === String(ANCHORED_MENU_Z)) return { left: 0, right: 390, top: 0, bottom: 844, width: 390, height: 844 };
+      return { left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0 };
+    });
+    await user.click(screen.getByRole("button", { name: "gatilho" }));
+    spy.mockRestore();
+    const menu = screen.getByRole("menu", { name: "Ordem" });
+    expect(parseInt(menu.style.left, 10)).toBe(20);
+  });
 });

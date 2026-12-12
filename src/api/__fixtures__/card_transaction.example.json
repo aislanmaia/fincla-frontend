@@ -60,5 +60,6 @@
     "by_currency": [{ "amount": "50.00", "currency": "BRL" }]
   },
   "refunds": null,
-  "invoice": { "id": 77, "year": 2026, "month": 1 }
+  "invoice": { "id": 77, "year": 2026, "month": 1 },
+  "debt_link": null
 }

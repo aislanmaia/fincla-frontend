@@ -133,4 +133,21 @@ describe("contrato de /v1/transactions/summary", () => {
     }
     expect(exemplo.result_by_currency.reduce((n, item) => n + item.total_transactions, 0)).toBe(exemplo.total_transactions);
   });
+
+  it("o bloco debt_movements traz as sete chaves de B7 §4, com ausência como null", () => {
+    expect(Object.keys(bruto.debt_movements).sort()).toEqual([
+      "count", "list_sum", "list_sum_by_currency", "paydown", "paydown_by_currency", "received", "received_by_currency",
+    ]);
+    // `received` é null no exemplo: a tela não pode ler isso como R$ 0,00 (R-TX12: só aparece com `received ≠ null`).
+    expect(bruto.debt_movements.received).toBeNull();
+    expect(exemplo.debt_movements.received).toBeNull();
+    expect(exemplo.debt_movements.paydown).toBe(1100);
+    expect(exemplo.debt_movements.list_sum).toBe(11114.54);
+  });
+
+  it("a soma da lista do exemplo fecha: resultado − abatimento", () => {
+    expect(Math.round((exemplo.balance - exemplo.debt_movements.paydown) * 100)).toBe(
+      Math.round(exemplo.debt_movements.list_sum * 100),
+    );
+  });
 });
