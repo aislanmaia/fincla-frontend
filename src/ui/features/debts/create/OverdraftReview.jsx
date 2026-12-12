@@ -4,11 +4,13 @@ import { SPACE, T } from "../../../tokens.js";
 import { MONEY_SIZES, TYPE } from "../../../typography.js";
 import { SectionError } from "../../cardHome/HubTile.jsx";
 import { ABSENT, fmtDate, fmtMoney } from "../model/debtFormat.js";
+import { errorMessage } from "../model/debtMessages.js";
 import { LEGAL_CAP_TEXT, SCOPE_NOTE, ifNoPaymentRows, revolvingRateText, typedRateText } from "../model/revolvingModel.js";
-import { moneyWire, readMoney, readPercent } from "./createModel.js";
+import { INSUFFICIENT_DATA_TEXT, moneyWire, readMoney, readPercent } from "./createModel.js";
 import { InfoBox } from "./fields.jsx";
 
 const CALCULATING = "Calculando…";
+const TOO_OLD = "Use um saldo dos últimos 2 anos";
 
 function Line({ label, value, onPress, strong = false, dataSpec }) {
   const body = (
@@ -32,7 +34,9 @@ export function OverdraftReview({ state, preview, isMobile, currency, onGoTo }) 
   const block = data?.revolving ?? null;
   const typed = readMoney(state.balanceText, currency);
   const typedBalance = typed.status === "ok" ? fmtMoney(moneyWire(typed.value, currency), currency) : ABSENT;
-  const rate = state.dontKnowRate ? "sem taxa" : block ? revolvingRateText(block) : typedRateText(readPercent(state.rateText));
+  // O servidor devolveu declarada com a taxa digitada: ela não foi usada e não aparece como se fosse.
+  const notCalculated = Boolean(data) && !block && !state.dontKnowRate;
+  const rate = state.dontKnowRate ? "sem taxa" : block ? revolvingRateText(block) : notCalculated ? "não calculados" : typedRateText(readPercent(state.rateText));
   const name = state.name.trim();
   const who = state.counterparty.trim();
   const calc = (value) => (loading ? CALCULATING : value);
@@ -52,10 +56,17 @@ export function OverdraftReview({ state, preview, isMobile, currency, onGoTo }) 
           {block.rate_above_legal_cap ? <InfoBox tone="amber" dataSpec="OD-legal-cap">{LEGAL_CAP_TEXT}</InfoBox> : null}
           <span style={{ ...TYPE.support, color: T.inkGhost }}>{SCOPE_NOTE}</span>
         </>
+      ) : notCalculated ? (
+        <InfoBox dataSpec="OD-not-calculated">{INSUFFICIENT_DATA_TEXT}</InfoBox>
       ) : data ? (
         <InfoBox dataSpec="OD-declared">Sem a taxa, o Fincla guarda o saldo que você informou e não calcula os juros. Dá para informar a taxa depois, no detalhe da dívida.</InfoBox>
       ) : null}
-      {preview.status === "error" ? <SectionError message="Não foi possível calcular agora." onRetry={preview.retry} compact /> : null}
+      {preview.status === "error" ? (
+        // Saldo velho demais (`too_old`): a frase do campo, não o erro genérico.
+        errorMessage(preview.error.cause ?? preview.error).text === TOO_OLD
+          ? <InfoBox tone="amber" dataSpec="OD-too-old" role="alert">{TOO_OLD}</InfoBox>
+          : <SectionError message="Não foi possível calcular agora." onRetry={preview.retry} compact />
+      ) : null}
     </div>
   );
 }

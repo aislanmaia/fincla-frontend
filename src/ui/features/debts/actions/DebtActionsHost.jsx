@@ -4,6 +4,8 @@ import { completeDebtTerms, confirmPrepaymentApplication, dismissInstallmentConf
 import { useDebtNotices } from "./useDebtNotices.js";
 import { fmtPercent, ordinal } from "../model/debtFormat.js";
 import { MarkPaidDialog } from "./MarkPaidDialog.jsx";
+import { OverdraftPaymentDialog } from "./OverdraftPaymentDialog.jsx";
+import { isOverdraft } from "../model/revolvingModel.js";
 import { PrepaymentDialog } from "./PrepaymentDialog.jsx";
 import { SettleDialog } from "./SettleDialog.jsx";
 import { ArchiveDialog, DeleteDialog, EditDebtDialog, ObservedBalanceDialog, PayoffQuoteDialog, SetRateDialog, UndoSettlementDialog } from "./SimpleDialogs.jsx";
@@ -52,7 +54,7 @@ export function DebtActionsHost({ action, debt, schedule, organizationId, isMobi
   return (
     <>
       {kind === "markPaid" ? <MarkPaidDialog {...common} installment={action.installment} /> : null}
-      {kind === "prepayment" ? <PrepaymentDialog {...common} initial={action.initial ?? null} /> : null}
+      {kind === "prepayment" ? (isOverdraft(debt) ? <OverdraftPaymentDialog {...common} /> : <PrepaymentDialog {...common} initial={action.initial ?? null} />) : null}
       {kind === "settle" ? <SettleDialog {...common} /> : null}
       {kind === "undoSettlement" ? <UndoSettlementDialog {...common} /> : null}
       {kind === "archive" ? <ArchiveDialog {...common} /> : null}

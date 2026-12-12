@@ -66,12 +66,12 @@ describe("cheque especial calculado", () => {
     expect(api.getDebtSchedule).not.toHaveBeenCalled();
   });
 
-  it("o menu não oferece “Pagamento extra” (ele pergunta como o banco aplica nas parcelas)", async () => {
+  it("o menu oferece “Pagamento extra” (com diálogo próprio) e “Quitar”", async () => {
     renderScreen();
     await screen.findByRole("heading", { name: "Cheque especial (calculado)" });
     fireEvent.click(screen.getByRole("button", { name: "Mais ações" }));
     expect(await screen.findByText("Quitar")).toBeTruthy();
-    expect(screen.queryByText("Pagamento extra")).toBeNull();
+    expect(screen.getByText("Pagamento extra")).toBeTruthy();
   });
 
   it("taxa dentro do limite: sem aviso; a nota de escopo sempre aparece", async () => {
@@ -231,5 +231,27 @@ describe("cheque especial declarado (sem taxa)", () => {
     await screen.findByRole("heading", { name: "Cheque especial" });
     expect(screen.queryByRole("button", { name: "Informe a taxa" })).toBeNull();
     expect(text(spec("OD-balance"))).toContain("foi informado");
+  });
+});
+
+describe("(b) e (d) contrato novo do cheque especial", () => {
+  it("(d) `rate_above_legal_cap: null` (fora do BR) é “sem aviso”", async () => {
+    const d = { ...clone(family.detail_overdraft_calculated), id: "d1" };
+    d.revolving.rate_above_legal_cap = null;
+    api.getDebt.mockResolvedValue(d);
+    renderScreen();
+    await waitFor(() => expect(spec("OD-scope")).toBeTruthy());
+    expect(spec("OD-legal-cap")).toBeNull();
+  });
+
+  it("(b) cheque especial ativo e calculado com `revolving: null` não quebra: saldo da dívida, sem “Informe a taxa” e sem campo de pagamento", async () => {
+    const d = { ...clone(family.detail_overdraft_calculated), id: "d1", revolving: null };
+    api.getDebt.mockResolvedValue(d);
+    renderScreen();
+    expect(await screen.findByRole("heading", { name: "Cheque especial (calculado)" })).toBeTruthy();
+    expect(text(spec("OD-balance"))).toContain("R$ 1.066,24");
+    expect(screen.queryByRole("button", { name: "Informe a taxa" })).toBeNull();
+    expect(screen.queryByLabelText("Pagando por mês")).toBeNull();
+    expect(screen.queryByText(/Sem a taxa/)).toBeNull();
   });
 });

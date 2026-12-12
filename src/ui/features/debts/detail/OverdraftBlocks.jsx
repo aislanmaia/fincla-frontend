@@ -8,7 +8,7 @@ import { moneyWire } from "../actions/actionsCommon.jsx";
 import { ABSENT, fmtDate, fmtMoney } from "../model/debtFormat.js";
 import { useRevolvingPayoff } from "../model/hooks/useRevolvingPayoff.js";
 import {
-  DECLARED_NOTE, DECLARED_NOTE_READ_ONLY, LEGAL_CAP_TEXT, SCOPE_NOTE, anchorText, ifNoPaymentRows, paidSinceRows, payoffOutcome, revolvingRateText,
+  CLOSED_NOTE, DECLARED_NOTE, DECLARED_NOTE_READ_ONLY, LEGAL_CAP_TEXT, SCOPE_NOTE, anchorText, ifNoPaymentRows, isClosedOverdraft, paidSinceRows, payoffOutcome, revolvingRateText,
 } from "../model/revolvingModel.js";
 import { BlockError } from "./DebtTabs.jsx";
 
@@ -30,9 +30,13 @@ function Row({ label: text, value, strong = false, first = false }) {
  */
 export function OverdraftAmountBlock({ debt, isMobile = false, onAction, readOnly = false }) {
   const cur = debt.currency;
-  const block = debt.revolving ?? null;
+  const closed = isClosedOverdraft(debt);
+  // Fechado (quitado/arquivado): o bloco `revolving` é ignorado, a regra é pelo status.
+  const block = closed ? null : (debt.revolving ?? null);
   const calculated = Boolean(block);
   const today = calculated ? block.balance_today : (debt.remaining_total ?? debt.principal_outstanding ?? null);
+  // Declarado = sem taxa (`amortization: "declared"`). Calculado com `revolving: null` (o servidor ainda não mandou o bloco) não é “sem taxa”.
+  const declaredDebt = !closed && !calculated && debt.amortization === "declared";
   return (
     <Card data-spec="OD-amount" style={{ padding: cardPad(isMobile), borderRadius: RADIUS.card, display: "flex", flexDirection: "column", gap: isMobile ? SPACE[12] : SPACE[16] }}>
       <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr)", gap: isMobile ? SPACE[12] : 0 }}>
@@ -44,15 +48,17 @@ export function OverdraftAmountBlock({ debt, isMobile = false, onAction, readOnl
               <span style={{ ...TYPE.support, color: T.inkLight }}>{`Juros ainda não cobrados: ${fmtMoney(block.accrued_interest, cur)}`}</span>
               {anchorText(block, cur) ? <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{anchorText(block, cur)}</span> : null}
             </>
-          ) : (
+          ) : closed ? (
+            <span data-spec="OD-closed" style={{ ...TYPE.support, color: T.inkLight }}>{CLOSED_NOTE[debt.status === "archived" ? "archived" : "settled"]}</span>
+          ) : !declaredDebt ? null : (
             <span data-spec="OD-declared" style={{ ...TYPE.support, color: T.inkLight }}>{readOnly ? DECLARED_NOTE_READ_ONLY : DECLARED_NOTE}</span>
           )}
         </div>
         <div data-spec="OD-rate" style={{ display: "flex", flexDirection: "column", gap: SPACE[6], ...(isMobile ? { borderTop: `1px solid ${T.grayLight}`, paddingTop: SPACE[10] } : { padding: `0 ${SPACE[24]}px`, borderLeft: `1px solid ${T.grayLight}` }) }}>
           <h3 style={label(isMobile)}>Juros</h3>
-          <span style={{ ...(isMobile ? MONEY_SIZES.kpi : MONEY_SIZES.metric), color: T.ink }}>{calculated ? revolvingRateText({ ...block, rate_annual: null }) : ABSENT}</span>
+          <span style={{ ...(isMobile ? MONEY_SIZES.kpi : MONEY_SIZES.metric), color: T.ink }}>{calculated ? revolvingRateText({ ...block, rate_annual: null }) : closed && debt.rate ? revolvingRateText({ rate: debt.rate }) : ABSENT}</span>
           {calculated && block.rate_annual ? <span style={{ ...TYPE.support, color: T.inkLight }}>{revolvingRateText({ rate: block.rate_annual })}</span> : null}
-          {!calculated && !readOnly ? (
+          {declaredDebt && !readOnly ? (
             <div><Btn variant="dark" small onClick={() => onAction?.("setRate")}>Informe a taxa</Btn></div>
           ) : null}
         </div>
@@ -108,7 +114,15 @@ export function RevolvingPayoffField({ organizationId, debt, isMobile = false })
  */
 export function OverdraftSummary({ organizationId, debt, isMobile = false, readOnly = false }) {
   const cur = debt.currency;
+  if (isClosedOverdraft(debt)) {
+    return (
+      <Card data-spec="OD-summary-closed" style={{ padding: cardPad(isMobile), borderRadius: RADIUS.card }}>
+        <span style={{ ...TYPE.support, color: T.inkLight }}>{CLOSED_NOTE[debt.status === "archived" ? "archived" : "settled"]}</span>
+      </Card>
+    );
+  }
   const block = debt.revolving ?? null;
+  if (!block && debt.amortization !== "declared") return null;
   if (!block) {
     return (
       <Card data-spec="OD-summary-declared" style={{ padding: cardPad(isMobile), borderRadius: RADIUS.card, display: "flex", flexDirection: "column", gap: SPACE[8] }}>

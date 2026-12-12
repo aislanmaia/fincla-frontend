@@ -253,7 +253,8 @@ export interface Revolving {
   /** Saldo sem pagar nada: 3, 6 e 12 meses. */
   if_no_payment: { months: number; on: string; balance: Money }[];
   /** Taxa mensal acima de 8% (teto do BCB para o cheque especial). */
-  rate_above_legal_cap: boolean;
+  /** `null` fora do BR (sem teto legal): tratar como “sem aviso”. */
+  rate_above_legal_cap: boolean | null;
 }
 
 /** E31 `GET /v1/debts/{id}/revolving-payoff`: pagar `monthly_payment` por mês até zerar. Campo que não se aplica vem `null`, nunca 0. */
@@ -723,13 +724,16 @@ export interface InstallmentPaymentUndoResponse {
 export interface PrepaymentBody {
   amount: string;
   occurred_on: string;
-  application: PrepaymentApplication | null;
+  /** Ausente no cheque especial (o BE não pede nem usa); `null` = "não sei" nas dívidas parceladas. */
+  application?: PrepaymentApplication | null;
   penalty?: string | null;
   source: MoneySource;
 }
 
 export interface PrepaymentResponse {
   movement: DebtMovement;
+  /** Cheque especial: a divisão "juros primeiro" do pagamento, se o servidor a devolver. */
+  split?: { interest: Money; principal: Money } | null;
   /** `null` em dívida declarada (sem motor): a tela não mostra "antes/depois". */
   outcome: PrepaymentOutcome | null;
   account_created: { id: string; name: string } | null;

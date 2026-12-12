@@ -135,6 +135,7 @@ export const VALIDATION = Object.freeze({
   balance: "O saldo precisa ser maior que zero.",
   overdraftBalance: "Digite quanto está devendo.",
   overdraftDate: "Escolha uma data que não seja depois de hoje.",
+  overdraftTooOld: "Use um saldo dos últimos 2 anos",
   overdraftRate: "Digite os juros ao mês (maior que zero) ou marque “Não sei”.",
   overdraftRateMax: "Os juros ao mês não passam de 20%. Confira com o banco ou marque “Não sei”.",
   account: "Escolha de onde sai a parcela.",
@@ -192,6 +193,9 @@ export function validateQuickStep(stepKey, state) {
   }
 }
 
+/** O servidor só aceita saldo dos últimos 24 meses (`too_old`): a data mais antiga que o campo oferece. */
+export const overdraftMinDate = (today) => addMonthsKeepingDay(today, -24);
+
 /** Teto da taxa mensal que o BE aceita (20% ao mês) e o texto quando o valor digitado não serve. */
 export const RATE_LIMIT_PCT = 20;
 export const RATE_TEXT = "Digite os juros ao mês: maior que zero e até 20%.";
@@ -202,6 +206,7 @@ export function validateOverdraft(state) {
   const out = {};
   if (!positiveMoney(state.balanceText, currency)) out.balance = VALIDATION.overdraftBalance;
   if (!isRealDate(state.balanceDate) || (state.today && state.balanceDate > state.today)) out.balanceDate = VALIDATION.overdraftDate;
+  else if (state.today && state.balanceDate < overdraftMinDate(state.today)) out.balanceDate = VALIDATION.overdraftTooOld;
   if (!state.dontKnowRate) {
     const pct = readPercent(state.rateText);
     if (pct == null || pct <= 0) out.rate = VALIDATION.overdraftRate;

@@ -5,7 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { QuickCreateFlow } from "../QuickCreateFlow.jsx";
 import { clearDebtNotice } from "../../shared/debtNotice.jsx";
-import { CREATED, installCreateHttp, ok, fixtures } from "./createHarness.js";
+import { CREATED, installCreateHttp, fail, ok, fixtures } from "./createHarness.js";
 
 let http;
 beforeEach(() => clearRequestMemory());
@@ -133,6 +133,53 @@ describe("cadastro rápido do cheque especial", () => {
     fireEvent.click(screen.getByRole("button", { name: "Cadastrar dívida" }));
     await waitFor(() => expect(navigate).toHaveBeenCalledWith("/debts/od-2"));
     expect(http.calls.find((c) => c.method === "POST" && c.path === "/debts").data).not.toHaveProperty("rate");
+  });
+
+  it("3. “Não sei” desabilita o campo de taxa e limpa o valor; digitar desmarca o “Não sei”; desmarcar reabilita", async () => {
+    http = installCreateHttp({ preview: DECLARED_PREVIEW });
+    mount();
+    await reachOverdraftStep();
+    typeInto("Juros ao mês (%)", "8");
+    const box = () => screen.getByRole("checkbox", { name: "Não sei" });
+    fireEvent.click(box());
+    const rate = screen.getByLabelText("Juros ao mês (%)");
+    expect(rate.disabled).toBe(true);
+    expect(rate.value).toBe("");
+    expect(box().checked).toBe(true);
+    fireEvent.change(rate, { target: { value: "9" } });
+    expect(box().checked).toBe(false);
+    expect(screen.getByLabelText("Juros ao mês (%)").disabled).toBe(false);
+    fireEvent.click(box());
+    fireEvent.click(box());
+    expect(screen.getByLabelText("Juros ao mês (%)").disabled).toBe(false);
+  });
+
+  it("8. servidor devolve declarada mesmo com a taxa digitada: mostra o motivo e não mostra a taxa como se fosse usada", async () => {
+    http = installCreateHttp({ preview: DECLARED_PREVIEW, created: CREATED("od-3") });
+    mount();
+    await reachOverdraftStep();
+    typeInto("Quanto está devendo", "1.000,00");
+    typeInto("Juros ao mês (%)", "8");
+    next();
+    await screen.findByRole("heading", { name: "Confere?" });
+    const note = await waitFor(() => { const el = document.querySelector('[data-spec="OD-not-calculated"]'); expect(el).toBeTruthy(); return el; });
+    expect(note.textContent).toContain("Por enquanto o Fincla guarda os números que você informou");
+    const t = document.querySelector('[data-spec="OD-review"]').textContent.replace(/\s/g, " ");
+    expect(t).not.toContain("8,00% ao mês");
+    expect(t).not.toContain("Saldo hoje");
+    expect(document.querySelector('[data-spec="OD-declared"]')).toBeNull();
+  });
+
+  it("(a) o campo de data não deixa escolher mais de 24 meses atrás; o servidor recusando (too_old) mostra a frase", async () => {
+    const tooOld = { error: "DEBT_FIELD_INVALID", params: { field: "balance_as_of", reason: "too_old" } };
+    http = installCreateHttp({ over: [{ method: "POST", match: /^\/debts\/preview$/, reply: () => fail(422, tooOld) }] });
+    mount();
+    await reachOverdraftStep();
+    typeInto("Quanto está devendo", "1.000,00");
+    typeInto("Juros ao mês (%)", "8");
+    next();
+    expect(await screen.findByText("Use um saldo dos últimos 2 anos")).toBeTruthy();
+    expect(screen.queryByText("Não foi possível calcular agora.")).toBeNull();
   });
 
   it("voltar da revisão leva ao passo dos três campos, com o que foi digitado", async () => {

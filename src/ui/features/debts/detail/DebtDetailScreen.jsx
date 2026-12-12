@@ -35,8 +35,6 @@ const DEEP_RECORD_BALANCE = "record-balance";
 export function menuItems(debt) {
   const av = actionAvailability(debt);
   const mode = detailMode(debt);
-  // Pagamento extra pergunta como o banco aplica (prazo ou parcela): não existe no cheque especial.
-  const overdraft = isOverdraft(debt);
   if (mode === "archived") return [{ key: "unarchive", label: "Desarquivar" }, { key: "delete", label: "Excluir", tone: "danger" }];
   if (mode === "settled") return [{ key: "undoSettlement", label: "Desfazer quitação" }, { key: "edit", label: "Editar dados" }, { key: "archive", label: "Arquivar" }, { key: "delete", label: "Excluir", tone: "danger" }];
   return [
@@ -47,7 +45,7 @@ export function menuItems(debt) {
     { key: "edit", label: "Editar dados" },
     { key: "archive", label: "Arquivar" },
     { key: "delete", label: "Excluir", tone: "danger" },
-  ].filter((i) => !(overdraft && i.key === "prepayment")).map((i) => ({ ...i, reason: i.disabled ? av.reason : null }));
+  ].map((i) => ({ ...i, reason: i.disabled ? av.reason : null }));
 }
 
 function MoreMenu({ debt, onAction }) {
@@ -131,8 +129,8 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
   const [deepAction, setDeepAction] = useUrlChoice("action", [DEEP_RECORD_BALANCE]);
   useEffect(() => {
     if (readOnly || !deepAction || !debt) return;
-    // “Anotar valor do banco” da lista: no cheque especial sem taxa o que falta é a taxa (não há valor para quitar que revele uma).
-    if (deepAction === DEEP_RECORD_BALANCE && detailMode(debt) !== "archived" && detailMode(debt) !== "settled") setAction({ kind: isOverdraft(debt) ? "setRate" : "payoffQuote" });
+    // “Anotar valor do banco” da lista: no cheque especial DECLARADO o que falta é a taxa; no calculado a ação principal é informar o saldo do banco.
+    if (deepAction === DEEP_RECORD_BALANCE && detailMode(debt) !== "archived" && detailMode(debt) !== "settled") setAction({ kind: isOverdraft(debt) ? (debt.amortization === "declared" ? "setRate" : "observedBalance") : "payoffQuote" });
     setDeepAction(null);
   }, [deepAction, debt, setDeepAction, readOnly]);
 

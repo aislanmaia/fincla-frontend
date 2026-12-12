@@ -14,6 +14,13 @@ export const isOverdraft = (debt) => debt?.product_type === "overdraft";
 /** Cheque especial calculado: o BE manda `amortization: "revolving"` (declarado vem `declared`, sem bloco). */
 export const isRevolving = (debt) => debt?.amortization === "revolving";
 
+/**
+ * Cheque especial que já não corre: quitado ou arquivado. Pelo status (nunca pela presença do bloco `revolving`): sem projeção,
+ * sem “Pagando por mês”, sem aviso de limite legal e sem próxima cobrança.
+ */
+export const isClosedOverdraft = (debt) => isOverdraft(debt) && (debt?.status === "settled" || debt?.status === "archived" || debt?.settled_on != null);
+export const CLOSED_NOTE = { settled: "Dívida quitada. O Fincla não calcula mais os juros.", archived: "Dívida arquivada. O Fincla parou de calcular os juros." };
+
 /** Taxa do bloco: "8,00% ao mês · 151,82% ao ano"; sem taxa anual só a mensal. */
 export function revolvingRateText(block) {
   if (!block?.rate) return ABSENT;
@@ -94,7 +101,7 @@ export function payoffOutcome(result, currency) {
       { key: "payoff_date", label: "Data da quitação", value: fmtDate(result.payoff_date) },
       { key: "total_interest", label: "Juros no total", value: fmtMoney(result.total_interest, currency) },
       { key: "total_paid", label: "Total pago", value: fmtMoney(result.total_paid, currency) },
-      { key: "last_payment", label: "Última parcela", value: fmtMoney(result.last_payment, currency) },
+      { key: "last_payment", label: "Último pagamento", value: fmtMoney(result.last_payment, currency) },
     ],
   };
 }

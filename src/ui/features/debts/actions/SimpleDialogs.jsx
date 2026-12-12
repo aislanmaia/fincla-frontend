@@ -10,6 +10,7 @@ import { TYPE } from "../../../typography";
 import { archiveDebt, completeDebtTerms, deleteDebt, dismissInstallmentConfirmation, recordObservedBalance, recordPayoffQuote, undoDebtSettlement, updateDebt } from "../../../../api/debts";
 import { ConfirmShell } from "../../cardHome/archive/ArchiveCardDialog.jsx";
 import { fmtDate, fmtMoney, fmtPercent, ordinal } from "../model/debtFormat.js";
+import { isOverdraft } from "../model/revolvingModel.js";
 import { RATE_LIMIT_PCT, RATE_TEXT, readPercent, rateWire } from "../create/createModel.js";
 import { errorMessage } from "../model/debtMessages.js";
 import { useCategoryTagsData } from "../../tags/useCategoryTagsData.js";
@@ -62,7 +63,7 @@ export function ArchiveDialog({ debt, organizationId, isMobile, notices, onClose
   };
   return (
     <Confirm title={`Arquivar ${debt.name}?`} isMobile={isMobile} busy={writer.pending} onClose={onClose} error={writer.error} confirmLabel="Arquivar" busyLabel="Arquivando…" onConfirm={run}>
-      <p style={body}>A dívida sai da lista e dos totais; o histórico continua. As parcelas deixam de ser lançadas.</p>
+      <p style={body}>{isOverdraft(debt) ? "A dívida sai da lista e dos totais; o histórico continua. O Fincla para de calcular os juros." : "A dívida sai da lista e dos totais; o histórico continua. As parcelas deixam de ser lançadas."}</p>
     </Confirm>
   );
 }
@@ -149,6 +150,8 @@ export function PayoffQuoteDialog({ debt, organizationId, isMobile, today, notic
 
 /** B6.10 Editar dados (A71–A77): só os campos alterados vão no PATCH (R-A14). */
 export function EditDebtDialog({ debt, organizationId, isMobile, today, notices, onClose }) {
+  // Cheque especial não tem parcela a pagar nem baixa no vencimento: some a conta da parcela e o modo de baixa.
+  const overdraft = isOverdraft(debt);
   const writer = useDebtWriter({ organizationId, debt, notices });
   const [name, setName] = useState(debt.name ?? "");
   const [who, setWho] = useState(debt.counterparty_name ?? "");
@@ -177,15 +180,15 @@ export function EditDebtDialog({ debt, organizationId, isMobile, today, notices,
     <ActionShell title="Editar dados" subtitle={debtSubtitle(debt)} isMobile={isMobile} busy={writer.pending} onClose={onClose} titleSpec="A71">
       <Field label="Nome" dataSpec="A72"><input aria-label="Nome" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} style={fieldStyle(isMobile)} /></Field>
       <Field label="Com quem" hint="banco, financeira ou pessoa" dataSpec="A73"><input aria-label="Com quem" value={who} onChange={(e) => setWho(e.target.value)} style={fieldStyle(isMobile)} /></Field>
-      <Field label="De onde sai a parcela" hint="vale para as próximas parcelas" dataSpec="A74">
+      {overdraft ? null : <Field label="De onde sai a parcela" hint="vale para as próximas parcelas" dataSpec="A74">
         <Select aria-label="De onde sai a parcela" value={accountId} style={fieldStyle(isMobile)} onChange={(e) => setAccountId(e.target.value)}>
           {list.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </Select>
-      </Field>
-      <Field label="Quando vencer" dataSpec="A75">
+      </Field>}
+      {overdraft ? null : <Field label="Quando vencer" dataSpec="A75">
         <SegmentedControl ariaLabel="Quando vencer" size={isMobile ? "mobile" : "desktop"} value={mode} onChange={setMode}
           options={[{ value: "auto", label: "Baixa sozinha" }, { value: "confirm", label: isMobile ? "Confirmo cada uma" : "Confirmo cada pagamento" }]} />
-      </Field>
+      </Field>}
       <div data-spec="A76" style={{ display: "flex", flexDirection: "column", gap: SPACE[14] }}>
         <Field label="Categoria">
           <Select aria-label="Categoria" value={categoryId} style={fieldStyle(isMobile)} onChange={(e) => setCategoryId(e.target.value)}>

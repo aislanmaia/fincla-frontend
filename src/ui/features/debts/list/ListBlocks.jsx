@@ -91,6 +91,8 @@ export function FamilyGroup({ group, items, compact, onOpen, single = false }) {
   const rows = groupItems(group, items);
   const paid = groupMonthPaid(rows);
   const monthText = aggregateText(group.this_month);
+  // “Parcela do mês” só vale para quem tem parcelas: um grupo só de cheque especial não a mostra (a soma do servidor é das parceladas).
+  const hasInstallments = rows.some((i) => i.product_type !== "overdraft");
   return (
     <Card data-spec={single ? "L27" : "L19"} style={{ padding: 0, borderRadius: RADIUS.card, overflow: "hidden" }}>
       {single ? null : (
@@ -101,7 +103,8 @@ export function FamilyGroup({ group, items, compact, onOpen, single = false }) {
           <span style={{ ...TYPE.support, color: T.inkGhost }}>{groupCountText(group.count)}</span>
         </div>
         <span data-spec={paid ? "L24" : undefined} style={{ ...TYPE.support, color: T.inkGhost, display: "inline-flex", alignItems: "center", gap: SPACE[6] }}>
-          {"total a pagar "}{bold(aggregateText(group.remaining_total))}{" · parcela do mês "}{bold(monthText)}
+          {"total a pagar "}{bold(aggregateText(group.remaining_total))}
+          {hasInstallments ? <>{" · parcela do mês "}{bold(monthText)}</> : null}
           {paid ? <>{" "}{tag("paga", T.greenDeep, T.greenLight)}</> : null}
         </span>
       </div>

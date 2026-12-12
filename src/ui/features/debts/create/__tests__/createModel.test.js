@@ -153,6 +153,15 @@ describe("cheque especial (overdraft): três campos, sem parcelas", () => {
     expect(validateQuickStep("overdraft", { ...od, rateText: "", dontKnowRate: true })).toEqual({});
   });
 
+  it("(a) saldo com mais de 24 meses é recusado antes de ir ao servidor; o limite é hoje menos 24 meses", async () => {
+    const { overdraftMinDate } = await import("../createModel.js");
+    expect(overdraftMinDate("2026-12-05")).toBe("2024-12-05");
+    expect(overdraftMinDate("2028-02-29")).toBe("2026-02-28");
+    expect(validateQuickStep("overdraft", { ...od, balanceDate: "2024-12-05" })).toEqual({});
+    expect(validateQuickStep("overdraft", { ...od, balanceDate: "2024-12-04" })).toEqual({ balanceDate: VALIDATION.overdraftTooOld });
+    expect(VALIDATION.overdraftTooOld).toBe("Use um saldo dos últimos 2 anos");
+  });
+
   it("tipo comum segue com o corpo de parcelas (nada mudou)", () => {
     expect(quickBody({ ...base, useImpliedRate: false })).toMatchObject({ installment_amount: "612.40", remaining_installments: 13 });
   });

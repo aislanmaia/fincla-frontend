@@ -269,3 +269,10 @@ describe("DEBT_FIELD_INVALID (E22 settled_on)", () => {
   });
 });
 
+
+describe("cheque especial: saldo velho demais", () => {
+  it("422 DEBT_FIELD_INVALID balance_as_of too_old vira a frase do campo", () => {
+    const text = errorMessage({ response: { status: 422, data: { detail: { error: "DEBT_FIELD_INVALID", params: { field: "balance_as_of", reason: "too_old" } } } } }).text;
+    expect(text).toBe("Use um saldo dos últimos 2 anos");
+  });
+});

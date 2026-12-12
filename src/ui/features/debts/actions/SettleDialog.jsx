@@ -12,10 +12,11 @@ import { errorMessage } from "../model/debtMessages.js";
 import { usePayoffEstimate } from "../model/hooks/usePayoffEstimate.js";
 import { useSettlePreview } from "../model/hooks/useSettlePreview.js";
 import { detailMode } from "../detail/debtDetailModel.js";
+import { isRevolving } from "../model/revolvingModel.js";
 import { AccountPicker, sourceOf, useAccountsForDebt } from "./AccountPicker.jsx";
 import { ActionShell, DialogFooter, ErrorLine, Field, MoneyField, Note, centsOf, debtSubtitle, moneyInputText, moneyWire, useDebtWriter, useIdempotencyKey, moneyBlankPlaceholder } from "./actionsCommon.jsx";
 
-const DISCOUNT = (v, cur) => `O banco deu ${fmtMoney(v, cur)} de desconto sobre o valor emprestado.`;
+const DISCOUNT = (v, cur, revolving = false) => `O banco deu ${fmtMoney(v, cur)} de desconto sobre ${revolving ? "o saldo" : "o valor emprestado"}.`;
 
 function Row({ label, value, spec }) {
   return <div data-spec={spec} style={{ display: "flex", justifyContent: "space-between", gap: SPACE[8], ...TYPE.rowText, color: T.inkLight }}><span>{label}</span><strong style={{ ...TYPE.drawerSubtitle, color: T.ink }}>{value}</strong></div>;
@@ -33,7 +34,10 @@ export function SettleDialog({ debt, organizationId, isMobile, today, notices, o
   const est = estimate.data ?? null;
   const quote = est?.lender_quote ?? debt.position?.latest_lender_quote ?? null;
   const [valueText, setValueText] = useState(null);
-  const text = valueText ?? (quote?.amount ? moneyInputText(quote.amount.amount, cur) : "");
+  // Cheque especial: o valor devido na data é exato (E25 `amount`, ou o saldo de hoje do detalhe); nada de “≈” nem de arredondar.
+  const revolving = isRevolving(debt);
+  const exact = revolving ? (est?.amount ?? (date === today ? debt.revolving?.balance_today : null) ?? null) : null;
+  const text = valueText ?? (quote?.amount ? moneyInputText(quote.amount.amount, cur) : exact ? moneyInputText(exact.amount, cur) : "");
   const [source, setSource] = useState(debt.payment_account?.id ? { kind: "account", accountId: debt.payment_account.id } : null);
   const [choices, setChoices] = useState({});
   const accounts = useAccountsForDebt({ organizationId, currency: cur, date });
@@ -61,13 +65,14 @@ export function SettleDialog({ debt, organizationId, isMobile, today, notices, o
       task: () => settleDebt(organizationId, debt.id, body, { idempotencyKey: key }),
       spec: "A40",
       arrive: "/debts",
-      notice: (r) => { const d = r?.split?.principal_discount; return `${debt.name} quitado.${centsOf(d) > 0 ? ` ${DISCOUNT(d, cur)}` : ""}`; },
+      notice: (r) => { const d = r?.split?.principal_discount; return `${debt.name} quitado.${centsOf(d) > 0 ? ` ${DISCOUNT(d, cur, revolving)}` : ""}`; },
     });
     if (res.ok) { onClose(); onNavigate?.("/debts"); return; }
     if (res.error?.response?.data?.detail?.error === "DEBT_SETTLE_OPEN_INSTALLMENTS_MISMATCH") { setStep(1); estimate.retry(); }
   };
 
   const hint = (() => {
+    if (revolving && exact) return `o saldo ${date === today ? "de hoje" : `em ${fmtDayMonth(date)}`} é ${fmtMoney(exact, cur)}, com os juros já cobrados e os que correm até a data`;
     if (declared && !quote) return "o valor oficial vem do banco";
     if (quote?.amount && quote.quoted_on) return `valor do banco anotado em ${fmtDayMonth(quote.quoted_on)}${est?.amount ? ` · o Fincla estimava ${fmtEstimate(est.amount, { currency: cur })}` : ""}`;
     if (est?.amount && open.length && est.amount_if_open_paid) return `o Fincla estima ${fmtEstimate(est.amount, { currency: cur })} se a ${ordinal(open[0].number)} entrou no valor, ou ${fmtEstimate(est.amount_if_open_paid, { currency: cur })} se você já pagou a ${ordinal(open[0].number)} · o valor oficial vem do banco`;
@@ -88,16 +93,17 @@ export function SettleDialog({ debt, organizationId, isMobile, today, notices, o
             <span style={{ ...TYPE.cardTitle, color: T.ink }}>
               {split.interest_forgone ? `Você pagou ${fmtMoney(split.paid, cur)} e deixou de pagar ${fmtMoney(split.interest_forgone, cur)} de juros.` : `Você pagou ${fmtMoney(split.paid, cur)}.`}
             </span>
-            <Row label="Faltava pagar, com os juros" value={fmtMoney(debt.remaining_total, cur)} />
-            {split.interest_forgone ? (
+            <Row label={revolving ? "Saldo devido na data" : "Faltava pagar, com os juros"} value={fmtMoney(revolving ? (split.estimate_at_the_time ?? debt.remaining_total) : debt.remaining_total, cur)} />
+            {revolving ? <Row label="Você pagou" value={fmtMoney(split.paid, cur)} /> : split.interest_forgone ? (
               <>
                 <Row label="Abateu a dívida" value={fmtMoney(split.principal, cur)} />
                 <Row label="Juros do período · entra como gasto em Financiamentos e dívidas" value={fmtMoney(split.cost, cur)} />
               </>
             ) : <Row label="Você pagou" value={fmtMoney(split.paid, cur)} />}
             <Row label="Saiu de" value={eff?.account?.name ?? eff?.new_account?.name ?? "—"} />
-            <Row label={Number.isInteger(debt.installments?.remaining) ? `As ${debt.installments.remaining} parcelas que faltavam` : "As parcelas que faltavam"} value="deixam de ser lançadas" />
-            {discount ? <Note data-spec="A39-discount">{DISCOUNT(discount, cur)}</Note> : null}
+            {revolving ? null : <Row label={Number.isInteger(debt.installments?.remaining) ? `As ${debt.installments.remaining} parcelas que faltavam` : "As parcelas que faltavam"} value="deixam de ser lançadas" />}
+            {revolving && centsOf(split.cost) > 0 ? <Note data-spec="A39-excess">{`${fmtMoney(split.cost, cur)} além do saldo`}</Note> : null}
+            {discount ? <Note data-spec="A39-discount">{DISCOUNT(discount, cur, revolving)}</Note> : null}
             <Note>{`O desconto de juros nunca vira transação: aparece só aqui e no histórico. No extrato entra uma movimentação “Abatimento de dívida” de ${fmtMoney(split.paid, cur)}.`}</Note>
           </>
         )}
@@ -116,7 +122,7 @@ export function SettleDialog({ debt, organizationId, isMobile, today, notices, o
         <AccountPicker accounts={accounts.options} loading={accounts.status === "loading"} value={source} onChange={setSource} currency={cur} isMobile={isMobile} paidOn={date}
           suggestName={debt.product_type === "mortgage" ? "FGTS" : ""} amountText={paid ? fmtMoney({ amount: paid, currency: cur }) : null} label="De onde saiu o dinheiro?" />
       </div>
-      <div data-spec="A36" style={{ display: "flex", flexDirection: "column", gap: SPACE[8] }}>
+      {revolving ? null : <div data-spec="A36" style={{ display: "flex", flexDirection: "column", gap: SPACE[8] }}>
         <span style={{ ...TYPE.link, color: T.ink }}>{open.length ? `Parcelas lançadas e não pagas · ${open.length}` : "Parcelas lançadas e não pagas"}</span>
         {open.length === 0 ? <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{debt.next_installment ? `Nenhuma: a ${ordinal(debt.next_installment.number)} só vence em ${fmtDayMonth(debt.next_installment.due_date)}.` : "Nenhuma."}</span> : null}
         {open.map((o) => (
@@ -128,7 +134,7 @@ export function SettleDialog({ debt, organizationId, isMobile, today, notices, o
           </div>
         ))}
         {open.length ? <Note>O Fincla não escolhe por você. “Já paguei” deixa a parcela paga; “entrou no valor da quitação” manda a parcela para a lixeira, com desfazer.</Note> : null}
-      </div>
+      </div>}
       <ErrorLine error={estimate.status === "error" ? { text: errorMessage(estimate.error?.cause, { currency: cur }).text } : writer.error ?? (stale ? { text: stale } : null)} />
       <DialogFooter dataSpec="A38" isMobile={isMobile} busy={false} onCancel={onClose} onConfirm={() => { setStale(null); setStep(2); }} disabled={!canContinue} confirmLabel="Continuar" />
     </ActionShell>

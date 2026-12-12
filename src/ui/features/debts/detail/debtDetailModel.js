@@ -328,6 +328,10 @@ export function settledBlocks(debt, schedule = null, { readOnly = false } = {}) 
   const s = debt.settlement;
   if (!s) return null;
   const cur = debt.currency;
+  if (isOverdraft(debt)) {
+    // Cheque especial: sem parcelas, sem “juros que deixou de pagar” (não há juros futuros): a data, o valor pago e o fato.
+    return { overdraft: true, onDate: `Quitada em ${fmtDate(s.settled_on)}`, paid: fmtMoney(s.paid, cur), paidNote: `${readOnly ? "pago" : "você pagou"} para quitar${s.account?.name ? ` · saiu da ${s.account.name}` : ""}`, estimateNote: null, forgone: null, forgoneNote: null, rows: [], sentence: "Dívida quitada." };
+  }
   const estimate = s.estimate_at_the_time ? fmtEstimate(s.estimate_at_the_time, { currency: cur }) : null;
   const settledTogether = schedule ? (schedule.rows ?? []).filter((r) => r.status === "settled").length : null;
   return {

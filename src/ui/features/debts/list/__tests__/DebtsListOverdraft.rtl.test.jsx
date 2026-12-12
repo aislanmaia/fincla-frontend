@@ -74,6 +74,17 @@ describe("lista com cheque especial", () => {
     expect(t).not.toMatch(/faltam|R\$ 0,00/);
   });
 
+  it("6. o cabeçalho do grupo do cheque especial não fala em “parcela do mês”; o dos demais grupos continua falando", async () => {
+    http = install(withOverdrafts([calculated.id]));
+    mount();
+    await screen.findByRole("link", { name: "Cheque especial (calculado)" });
+    const cards = [...document.querySelectorAll('[data-spec="L19"]')].map((c) => c.firstElementChild.textContent.replace(/\s/g, " "));
+    const od = cards.find((t) => t.startsWith("Cheque especial"));
+    expect(od).toContain("total a pagar");
+    expect(od).not.toContain("parcela do mês");
+    expect(cards.filter((t) => !t.startsWith("Cheque especial")).every((t) => t.includes("parcela do mês"))).toBe(true);
+  });
+
   it("o declarado aparece “sem taxa”, com o saldo, e segue no aviso de dívida sem taxa", async () => {
     http = install(withOverdrafts([declared.id]));
     mount();

@@ -331,3 +331,23 @@ describe("subtítulo das quitadas", () => {
     });
   });
 });
+
+describe("9. coluna “Pagas” sem total do contrato", () => {
+  const listWith = (items, groups) => ({ ...clone(family.list), items, groups, closed_counts: { settled: 0, archived: 0 } });
+  const group = (family_, ids) => ({ family: family_, count: ids.length, remaining_total: { total: { amount: "1000.00", currency: "BRL" }, by_currency: [{ amount: "1000.00", currency: "BRL" }], consolidation: { target_currency: "BRL", rates: [], unavailable: null } }, this_month: { total: null, by_currency: [], consolidation: { target_currency: "BRL", rates: [], unavailable: null } }, debt_ids: ids });
+
+  it("sem total: “—”, nunca 0; cheque especial: “sem parcelas”; com total: “pagas/total”", async () => {
+    const base = clone(family.list.items[0]);
+    const quick = { ...base, id: "q1", name: "Empréstimo rápido", family: "loans", installments: { paid: 0, total: null, remaining: 5 } };
+    const od = { ...clone(family.detail_overdraft_calculated), id: "od1", name: "Conta garantida" };
+    const full = { ...base, id: "f1", name: "Financiamento completo", family: "loans", installments: { paid: 3, total: 12, remaining: 9 } };
+    api.listDebts.mockImplementation(async (_o, { status }) => (status === "closed" ? clone(CLOSED) : listWith([quick, od, full], [group("loans", ["q1", "f1"]), group("overdraft", ["od1"])])));
+    mount();
+    await screen.findByText("Empréstimo rápido");
+    const cellsOf = (name) => within(screen.getByText(name).closest('[data-spec="C-row"]')).getAllByRole("cell").map((c) => c.textContent);
+    expect(cellsOf("Empréstimo rápido")).toContain("—");
+    expect(cellsOf("Empréstimo rápido")).not.toContain("0");
+    expect(cellsOf("Conta garantida")).toContain("sem parcelas");
+    expect(cellsOf("Financiamento completo")).toContain("3/12");
+  });
+});
