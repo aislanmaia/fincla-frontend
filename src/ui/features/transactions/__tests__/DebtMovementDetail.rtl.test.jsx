@@ -147,3 +147,23 @@ describe("TX20 pagamento do cheque especial: a divisão vem de `revolving_split`
     expect(t).not.toMatch(/Abateu|Multa|Juros/);
   });
 });
+
+describe("TX19 quitação do cheque especial", () => {
+  const od = (paid, cost) => ({ ...settlement, label: "Pagamento de dívida · Cheque especial", amount: money(paid), signed_amount: money(`-${paid}`), principal_amount: money(paid), cost_amount: money(cost), interest_forgone: null, debt: { id: "d-od", name: "Cheque especial", status: "settled", product_type: "overdraft" } });
+  it("pagamento exato: “Quitou o saldo”, sem juros, sem excedente, sem “Abateu a dívida”", () => {
+    const t = text(render(<DebtMovementDetail movement={od("1066.24", "0.00")} />).container);
+    expect(t).toContain("Quitou o saldo"); expect(t).toContain(`R$${NB}1.066,24`);
+    expect(t).not.toMatch(/Abateu a dívida|Juros|além do saldo|R\$.0,00/);
+  });
+  it("pagamento a mais: mostra “R$ Y além do saldo calculado”, nunca como juros", () => {
+    const t = text(render(<DebtMovementDetail movement={od("1100.00", "33.76")} />).container);
+    expect(t).toContain("Quitou o saldo"); expect(t).toContain(`R$${NB}1.066,24`);
+    expect(t).toContain("além do saldo calculado"); expect(t).toContain(`R$${NB}33,76`);
+    expect(t).not.toMatch(/Abateu a dívida|Juros|gasto/);
+  });
+  it("outras dívidas: juros 0,00 não vira linha", () => {
+    const t = text(render(<DebtMovementDetail movement={{ ...settlement, cost_amount: money("0.00") }} />).container);
+    expect(t).not.toContain("Juros do período");
+    expect(t).toContain("Abateu a dívida");
+  });
+});

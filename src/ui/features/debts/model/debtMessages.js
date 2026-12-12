@@ -197,6 +197,7 @@ const exceedsBalance = (p, ctx) => {
         ? { text: `Esse valor faria um pagamento já registrado passar do que era devido. O máximo nesta data é ${max}.` }
         : { text: "Nesta data não cabe mais nenhum pagamento: um pagamento posterior já quitou o saldo." };
     }
+    if (Number(p.max?.amount) <= 0) return { text: "Nesta data não há saldo devido para pagar." };
     return { text: `O valor passa do saldo devido na data do pagamento. O máximo é ${max}.` };
   }
   const on = fmtDayMonth(p.on);

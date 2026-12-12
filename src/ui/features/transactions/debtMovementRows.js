@@ -39,14 +39,34 @@ export function debtMovementIcon(productType) {
 }
 
 /**
+ * Quitação do cheque especial: não há “abateu a dívida” nem juros. `amount` é o valor pago e `cost_amount` o excedente sobre o
+ * saldo calculado (0,00 no pagamento exato). `null` fora desse caso ou sem valor pago legível.
+ */
+export function overdraftSettlement(movement) {
+  if (movement?.kind !== "settlement" || movement.debt?.product_type !== "overdraft") return null;
+  const paid = toFiniteNumber(movement.amount);
+  if (paid == null) return null;
+  const cost = toFiniteNumber(movement.cost_amount);
+  const excess = cost != null && cost > 0 ? cost : 0;
+  return { settled: Math.round((paid - excess) * 100) / 100, excess };
+}
+
+/**
  * TX15: “R$ 49.403,17 abateu a dívida · R$ 606,83 juros (gasto)”. Só a quitação, e só no computador (quem chama decide).
  * Sem custo informado, só a primeira metade: ausência não vira “R$ 0,00”.
  */
 export function settlementSplitLine(movement) {
   if (movement?.kind !== "settlement") return null;
+  const od = overdraftSettlement(movement);
+  if (od) {
+    const cur = movement.amount.currency;
+    const first = `Quitou o saldo ${fmtValorDaLinha(od.settled, cur)}`;
+    return od.excess > 0 ? `${first} · ${fmtValorDaLinha(od.excess, cur)} além do saldo calculado` : first;
+  }
   const principal = toFiniteNumber(movement.principal_amount);
   if (principal == null) return null;
-  const cost = toFiniteNumber(movement.cost_amount);
+  // Zero conhecido não precisa de linha: “R$ 0,00 juros (gasto)” só confunde.
+  const cost = toFiniteNumber(movement.cost_amount) > 0 ? toFiniteNumber(movement.cost_amount) : null;
   const first = `${fmtValorDaLinha(principal, movement.principal_amount.currency)} abateu a dívida`;
   return cost == null ? first : `${first} · ${fmtValorDaLinha(cost, movement.cost_amount.currency)} juros (gasto)`;
 }

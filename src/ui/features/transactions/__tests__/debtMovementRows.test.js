@@ -135,3 +135,18 @@ describe("debtMovementsRequest (E24 só com o período inteiro)", () => {
     expect(new Set([k("o1", range, []), k("o2", range, []), k("o1", { ...range, date_end: "2026-12-30" }, []), k("o1", range, ["a"])]).size).toBe(4);
   });
 });
+
+describe("TX15: quitação do cheque especial é tratada à parte; zero conhecido não vira linha", () => {
+  const od = (paid, cost) => ({ ...settlement, label: "Pagamento de dívida · Cheque especial", amount: money(paid), signed_amount: money(`-${paid}`), principal_amount: money(paid), cost_amount: cost == null ? null : money(cost), interest_forgone: null, debt: { id: "d-od", name: "Cheque especial", status: "settled", product_type: "overdraft" } });
+  it("pagamento exato (cost 0,00): “Quitou o saldo R$ X”, sem excedente, juros nem “abateu a dívida”", () => {
+    expect(settlementSplitLine(od("1066.24", "0.00"))).toBe(`Quitou o saldo R$${NB}1.066,24`);
+  });
+  it("pagamento a mais: X = pago − excedente e “R$ Y além do saldo calculado”, sem “juros” nem “(gasto)”", () => {
+    const t = settlementSplitLine(od("1100.00", "33.76"));
+    expect(t).toBe(`Quitou o saldo R$${NB}1.066,24 · R$${NB}33,76 além do saldo calculado`);
+    expect(t).not.toMatch(/juros|gasto|abateu/);
+  });
+  it("outras dívidas: custo 0,00 não gera “R$ 0,00 juros (gasto)”", () => {
+    expect(settlementSplitLine({ ...settlement, cost_amount: money("0.00") })).toBe(`R$${NB}49.403,17 abateu a dívida`);
+  });
+});

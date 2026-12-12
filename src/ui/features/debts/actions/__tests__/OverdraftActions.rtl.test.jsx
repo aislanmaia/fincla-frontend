@@ -323,4 +323,15 @@ describe("R4. E19 recusa por “deixaria outro pagamento a mais” (`params.reas
       expect(t).toContain("O valor passa do saldo devido na data do pagamento. O máximo é");
     }
   });
+  it("reason `exceeds_balance` com max 0,00: “Nesta data não há saldo devido para pagar.”", async () => {
+    api.registerPrepayment.mockRejectedValue({ response: { status: 422, data: { detail: { error: "PREPAYMENT_EXCEEDS_BALANCE", params: { max: money("0.00"), on: TODAY, after_installment_number: null, reason: "exceeds_balance" } } } } });
+    host({ kind: "prepayment" }, calc());
+    const dlg = await screen.findByRole("dialog");
+    fireEvent.change(within(dlg).getByLabelText("Valor"), { target: { value: "300,00" } });
+    await waitFor(() => expect(within(dlg).getByRole("button", { name: /Registrar/ }).disabled).toBe(false));
+    fireEvent.click(within(dlg).getByRole("button", { name: /Registrar/ }));
+    const t = text(await within(dlg).findByRole("alert"));
+    expect(t).toContain("Nesta data não há saldo devido para pagar.");
+    expect(t).not.toContain("0,00");
+  });
 });

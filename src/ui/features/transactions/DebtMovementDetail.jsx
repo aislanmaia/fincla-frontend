@@ -8,6 +8,7 @@ import { RADIUS, SPACE, T } from "../../tokens";
 import { G, MONEY_SIZES, TYPE } from "../../typography";
 import { fmtValorDaLinha } from "./shared/transactionFormat.js";
 import { toFiniteNumber } from "../../../api/money";
+import { overdraftSettlement } from "./debtMovementRows.js";
 
 /**
  * Linha aberta de uma movimentação de dívida (SPEC-telas B7, TX19–TX21): só leitura. “Editar ou desfazer é na dívida.”
@@ -72,16 +73,22 @@ export function DebtMovementDetail({ movement, isMobile = false, loading = false
     if (!split) {
       lines.push({ key: "paid", label: "Valor pago", value: money(movement.amount) });
     } else {
-      const pos = (m) => toFiniteNumber(m) > 0;
+      const pos = (v) => toFiniteNumber(v) > 0;
       if (pos(split.interest)) lines.push({ key: "interest", label: "Juros", value: money(split.interest) });
       if (pos(split.principal)) lines.push({ key: "principal", label: "Abateu o saldo", value: money(split.principal) });
       else if (pos(split.interest)) lines.push({ key: "kept", text: "O saldo não diminuiu." });
       if (pos(split.pending)) lines.push({ key: "pending", label: "Guardado para a próxima cobrança", value: money(split.pending) });
     }
+  } else if (overdraftSettlement(movement)) {
+    // Quitação do cheque especial: o que passou do saldo calculado não é juro nem gasto.
+    const od = overdraftSettlement(movement);
+    const cur = movement.amount.currency;
+    lines.push({ key: "settled", label: "Quitou o saldo", value: money({ amount: String(od.settled.toFixed(2)), currency: cur }) });
+    if (od.excess > 0) lines.push({ key: "excess", text: `${money(movement.cost_amount)} além do saldo calculado` });
   } else {
     lines.push({ key: "principal", label: "Abateu a dívida", value: money(movement.principal_amount) });
     if (movement.kind === "settlement") {
-      if (movement.cost_amount) {
+      if (movement.cost_amount && toFiniteNumber(movement.cost_amount) > 0) {
         lines.push({
           key: "cost",
           label: isMobile ? "Juros do período" : "Juros do período (gasto, em Financiamentos e dívidas)",
