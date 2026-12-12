@@ -254,7 +254,7 @@ export function ConsultantClientDebtsTab({ organizationId, clientName = "", curr
 
   let body;
   if (list.status === "error") {
-    body = <ListError onRetry={list.reload} />;
+    body = <ListError readOnly onRetry={list.reload} />;
   } else if (!data) {
     body = (
       <>

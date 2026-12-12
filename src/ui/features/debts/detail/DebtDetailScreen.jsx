@@ -130,7 +130,7 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
 
   if (debtRes.status === "error") {
     if (debtRes.error?.notFound) return <div data-page="debtDetail-notFound" style={TYPE.rowText}>Dívida não encontrada. <button type="button" onClick={back} style={{ ...TYPE.rowText, color: T.blue, background: "none", border: 0, cursor: "pointer" }}>Dívidas</button></div>;
-    if (debtRes.error?.forbidden) return <div data-page="debtDetail-forbidden" style={TYPE.rowText}>Você não tem acesso a esta dívida.</div>;
+    if (debtRes.error?.forbidden) return <div data-page="debtDetail-forbidden" style={TYPE.rowText}>{readOnly ? "Sem acesso a esta dívida." : "Você não tem acesso a esta dívida."}</div>;
     return <div><BlockError text="Não foi possível carregar esta dívida." onRetry={debtRes.retry} /></div>;
   }
   if (!debt) {

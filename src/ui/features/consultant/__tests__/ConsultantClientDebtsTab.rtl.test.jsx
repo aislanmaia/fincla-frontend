@@ -168,9 +168,42 @@ describe("aba Dívidas do consultor: detalhe readOnly", () => {
     await openDetail();
     fireEvent.click(screen.getByRole("tab", { name: "Simular" }));
     fireEvent.change(await screen.findByLabelText("Valor extra"), { target: { value: "10.000,00" } });
-    expect(await screen.findByText("Você economiza R$ 7.276,18 em juros e termina 9 meses antes", { exact: false })).toBeTruthy();
+    expect(await screen.findByText("Economia de R$ 7.276,18 em juros e termina 9 meses antes", { exact: false })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /aplicar esta amortização/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /^quitar$/i })).toBeNull();
+  });
+
+  it("nenhum texto em segunda pessoa no detalhe (celular), em nenhuma aba", async () => {
+    await openDetail(true);
+    expect(screen.getByText(/^Já pagou 25% das parcelas/)).toBeTruthy();
+    const SECOND = /\b(você|voce|seu|sua|seus|suas|vocês)\b/i;
+    for (const tab of ["Resumo", "Parcelas", "Simular", "Termos"]) {
+      fireEvent.click(screen.getByRole("tab", { name: tab }));
+      await waitFor(() => expect(screen.getByRole("tab", { name: tab }).getAttribute("aria-selected")).toBe("true"));
+      if (tab === "Simular") {
+        fireEvent.change(await screen.findByLabelText("Valor extra"), { target: { value: "10.000,00" } });
+        await screen.findByText(/Economia de R\$ 7\.276,18 em juros/);
+      }
+      if (tab === "Termos") await screen.findByText("Histórico");
+      expect(document.body.textContent).not.toMatch(SECOND);
+    }
+  });
+
+  it("quitada: o detalhe e o histórico também falam sem 'você'", async () => {
+    const settled = clone(family.detail_calculated);
+    settled.status = "settled";
+    settled.settled_on = "2026-12-05";
+    settled.settlement = { settled_on: "2026-12-05", paid: { amount: "50010.00", currency: "BRL" }, principal: { amount: "49403.17", currency: "BRL" }, cost: { amount: "607.00", currency: "BRL" }, interest_forgone: { amount: "17434.68", currency: "BRL" }, account: { name: "Conta corrente" } };
+    api.getDebt.mockResolvedValue(settled);
+    await openDetail(true);
+    expect(document.body.textContent).toContain("Juros que deixou de pagar");
+    expect(document.body.textContent).not.toMatch(/\b(você|seu|sua)\b/i);
+  });
+
+  it("sem readOnly (piloto) a frase continua em segunda pessoa no celular", async () => {
+    const { DebtDetailScreen } = await import("../../debts/detail/DebtDetailScreen.jsx");
+    render(<DebtDetailScreen organizationId={ORG} debtId="d" isMobile today={TODAY} />);
+    expect(await screen.findByText(/^Você pagou 25% das parcelas/)).toBeTruthy();
   });
 
   it("detalhe no celular: sem ações e com a volta", async () => {

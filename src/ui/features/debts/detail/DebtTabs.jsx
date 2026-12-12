@@ -85,7 +85,7 @@ export function SummaryTab({ debt, schedule, events = null, today, isMobile, onA
   const sched = schedule;
   const split = debt.position?.next_installment_split;
   const next = debt.next_installment;
-  const pr = paidAndRemaining(debt);
+  const pr = paidAndRemaining(debt, { readOnly });
   const unavailable = mode === "unavailable";
   const offerText = impliedOfferText(debt.implied_rate_offer);
   const hasPast = (sched?.balance_series ?? []).filter((p) => String(p.date).slice(0, 10) <= today).length >= 2;
@@ -135,7 +135,7 @@ export function SummaryTab({ debt, schedule, events = null, today, isMobile, onA
           )}
         </>
       )}
-      {mode === "declared" || isMobile ? null : <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{settlementNote(debt)}</span>}
+      {mode === "declared" || isMobile ? null : <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{settlementNote(debt, { readOnly })}</span>}
     </Card>
   );
 
@@ -456,7 +456,7 @@ export function TermsTab({ debt, schedule, events, today, onAction, onOpenTransa
   const mode = detailMode(debt);
   const sentence = contractSentence(debt);
   const fields = termsFields(debt);
-  const hist = events.status === "ready" ? historyItems(events.items, schedule, debt) : [];
+  const hist = events.status === "ready" ? historyItems(events.items, schedule, debt, { readOnly }) : [];
   return (
     <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "minmax(0, 1fr) minmax(0, 1fr)", gap: isMobile ? SPACE[12] : SPACE[14], alignItems: "start" }}>
       <Card style={cardStyle(isMobile, { gap: isMobile ? SPACE[10] : SPACE[12] })}>

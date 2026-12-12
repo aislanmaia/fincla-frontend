@@ -76,8 +76,8 @@ function PayoffColumn({ debt, mode, isMobile, onAction, readOnly = false }) {
 }
 
 /** Quitada (D70–D74): dois blocos + detalhes + frase. */
-function SettledBlock({ debt, schedule = null, isMobile }) {
-  const s = settledBlocks(debt, schedule);
+function SettledBlock({ debt, schedule = null, isMobile, readOnly = false }) {
+  const s = settledBlocks(debt, schedule, { readOnly });
   if (!s) return null;
   return (
     <Card data-spec="D71" style={{ padding: isMobile ? CARD_PAD.mainMobile : CARD_PAD.main, borderRadius: RADIUS.card, display: "flex", flexDirection: "column", gap: isMobile ? SPACE[12] : SPACE[16] }}>
@@ -89,7 +89,7 @@ function SettledBlock({ debt, schedule = null, isMobile }) {
           {s.estimateNote ? <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{s.estimateNote}</span> : null}
         </div>
         <div data-spec="D72" style={{ display: "flex", flexDirection: "column", gap: SPACE[6] }}>
-          <h3 style={label(isMobile)}>Juros que você deixou de pagar</h3>
+          <h3 style={label(isMobile)}>{readOnly ? "Juros que deixou de pagar" : "Juros que você deixou de pagar"}</h3>
           <span style={{ ...(isMobile ? MONEY_SIZES.display : MONEY_SIZES.invoice), color: T.greenDeep }}>{s.forgone}</span>
           {s.forgoneNote ? <span style={{ ...TYPE.support, color: T.inkLight }}>{s.forgoneNote}</span> : null}
         </div>
@@ -115,7 +115,7 @@ function SettledBlock({ debt, schedule = null, isMobile }) {
 export function DebtAmountBlock({ debt, schedule = null, today, isMobile = false, onAction, readOnly = false }) {
   const mode = detailMode(debt);
   // Dívida que foi quitada mostra o bloco de quitada também depois de arquivada (o marcador e as ações de arquivada seguem à parte).
-  if (mode === "settled" || (mode === "archived" && wasSettled(debt) && debt.settlement)) return <SettledBlock debt={debt} schedule={schedule} isMobile={isMobile} />;
+  if (mode === "settled" || (mode === "archived" && wasSettled(debt) && debt.settlement)) return <SettledBlock debt={debt} schedule={schedule} isMobile={isMobile} readOnly={readOnly} />;
   const progress = progressLine(debt, today, { isMobile });
   const line = installmentsLine(debt, schedule);
   const pendingTag = (debt.pending_confirmations?.prepayment_applications?.length ?? 0) > 0;
@@ -133,7 +133,7 @@ export function DebtAmountBlock({ debt, schedule = null, today, isMobile = false
           </h3>
           <span style={{ ...(isMobile ? MONEY_SIZES.display : MONEY_SIZES.invoice), color: T.ink }}>{remainingTotalText(debt)}</span>
           {line ? <span style={{ ...TYPE.support, color: T.inkLight }}>{line}</span> : null}
-          {isMobile ? null : <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{totalNote(debt)}</span>}
+          {isMobile ? null : <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{totalNote(debt, { readOnly })}</span>}
         </div>
         <PayoffColumn debt={debt} mode={mode} isMobile={isMobile} onAction={onAction} readOnly={readOnly} />
         <Details debt={debt} isMobile={isMobile} mode={mode} onAction={onAction} readOnly={readOnly} />
