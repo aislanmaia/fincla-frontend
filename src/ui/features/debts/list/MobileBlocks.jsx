@@ -5,6 +5,7 @@ import { PILL_PAD, RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../../../tokens.
 import { MONEY_SIZES, TYPE } from "../../../typography.js";
 import { InstallmentProgress } from "../shared/InstallmentProgress.jsx";
 import { CARDS_FAMILY, DEBT_FAMILY_COLOR, familyColor, familyLabel } from "../model/debtFamilies.js";
+import { CardOverdueWarnings } from "./CardOverdueWarnings.jsx";
 import { ABSENT, authorshipListMeta, fmtDayMonth, fmtMoney, fmtMonthName, fmtRate } from "../model/debtFormat.js";
 import { aggregateText, annualRateText, groupItems, overdueSinceText, progressText, rateText, rowMeta, rowTotalText } from "./listModel.js";
 
@@ -127,6 +128,7 @@ export function MobileCards({ cards, onOpenCards, onRetry }) {
         </span>
         <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{`${aggregateText(cards.invoices_unpaid)} nas faturas · ${aggregateText(cards.future_installments)} em parcelas futuras`}</span>
       </Pressable>
+      <CardOverdueWarnings cards={cards} padding={`${SPACE[4]}px ${SPACE[14]}px ${SPACE[10]}px`} />
     </RowGroup>
   );
 }

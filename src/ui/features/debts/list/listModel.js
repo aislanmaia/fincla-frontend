@@ -202,3 +202,23 @@ export function closedRowMeta(item) {
   if (item.status === "archived") return `${lender}arquivada em ${fmtDate(item.archived_at)} · não foi paga até o fim no Fincla`;
   return `${lender}quitada em ${fmtDate(item.settled_on)}`;
 }
+
+const MAX_OVERDUE_CARD_LINES = 2;
+
+/**
+ * B3: one sentence per card with a past-due unpaid invoice (oldest due date first), at most two, then "e mais N cartões".
+ * Fincla does not record a partial invoice payment, so it warns about what it knows: past due and not marked as paid.
+ * `null` when there is nothing to warn about (or the cards block is not `ok`).
+ */
+export function cardOverdueWarnings(cards) {
+  if (cards?.status !== "ok") return null;
+  const late = (cards.by_card ?? []).filter((c) => c.overdue_invoice)
+    .sort((a, b) => String(a.overdue_invoice.due_date).localeCompare(String(b.overdue_invoice.due_date)));
+  if (late.length === 0) return null;
+  const lines = late.slice(0, MAX_OVERDUE_CARD_LINES).map((c) => ({
+    key: c.card_id,
+    text: `Fatura do ${c.card_name} venceu em ${fmtDayMonth(c.overdue_invoice.due_date)} e não está marcada como paga. Se pagou só uma parte, o resto vira rotativo, com juros altos.`,
+  }));
+  const more = late.length - lines.length;
+  return { lines, moreText: more > 0 ? `e mais ${more} ${more === 1 ? "cartão" : "cartões"}` : null };
+}

@@ -343,7 +343,19 @@ export interface DebtListResponse {
     status: InstallmentStatus;
   }[];
   card_commitments:
-    | { status: 'ok'; card_count: number; total: AggregatedMoney; invoices_unpaid: AggregatedMoney; future_installments: AggregatedMoney }
+    | {
+        status: 'ok';
+        card_count: number;
+        total: AggregatedMoney;
+        invoices_unpaid: AggregatedMoney;
+        future_installments: AggregatedMoney;
+        /** One per active card; `overdue_invoice` = its oldest past-due unpaid invoice (the overview alert's rule). */
+        by_card: {
+          card_id: number;
+          card_name: string;
+          overdue_invoice: { year: number; month: number; due_date: string; amount: Money } | null;
+        }[];
+      }
     | { status: 'error' }
     | null;
   closed_counts: { settled: number; archived: number };
