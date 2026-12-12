@@ -22,10 +22,12 @@ import type {
   PayoffEstimateResponse,
   PayoffScenarioResponse,
   DebtErrorDetail,
+  DebtPaidSplitResponse,
 } from "../debtsTypes";
 import actions from "../__fixtures__/debt_actions.example.json";
 import family from "../__fixtures__/debt_family.example.json";
 import simulation from "../__fixtures__/debt_simulation.example.json";
+import paidSplit from "../__fixtures__/debt_paid_split.example.json";
 
 type KeysOf<T> = T extends unknown ? keyof T : never;
 type PropOf<T, K> = T extends unknown ? (K extends keyof T ? T[K] : never) : never;
@@ -70,6 +72,8 @@ export type Checks = [
   Covered<Missing<typeof actions.settle_undo_response, SettleUndoResponse, "SettleUndoResponse">>,
   Covered<Missing<typeof actions.movements, { items: DebtMovement[] }, "Movements">>,
   Covered<Missing<typeof actions.movements_received, { items: DebtMovement[] }, "Movements(received)">>,
+
+  Covered<Missing<typeof paidSplit, DebtPaidSplitResponse, "DebtPaidSplitResponse">>,
 
   Covered<Missing<typeof simulation.payoff_estimate, PayoffEstimateResponse, "PayoffEstimateResponse">>,
   Covered<Missing<typeof simulation.payoff_scenarios, PayoffScenarioResponse, "PayoffScenarioResponse">>,

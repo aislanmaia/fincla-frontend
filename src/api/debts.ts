@@ -24,6 +24,7 @@ import type {
   DebtListResponse,
   DebtListSort,
   DebtListStatusFilter,
+  DebtPaidSplitResponse,
   DebtPreviewResponse,
   DebtScheduleResponse,
   DebtUpdateBody,
@@ -77,6 +78,17 @@ export const listDebts = async (
   { status = 'active', sort = 'family' }: { status?: DebtListStatusFilter; sort?: DebtListSort } = {},
 ): Promise<DebtListResponse> => {
   const response = await apiClient.get<DebtListResponse>('/debts', org(organizationId, { status, sort }));
+  return response.data;
+};
+
+/** E30 `GET /v1/debts/paid-split`: juros × abatimento do que foi pago em dívidas em `[start, end]` (AAAA-MM-DD, inclusivo). Só leitura. */
+export const getDebtPaidSplit = async (
+  organizationId: string,
+  { start, end }: { start: string; end: string },
+  options?: ReadOptions,
+): Promise<DebtPaidSplitResponse> => {
+  const config = options?.signal ? { ...org(organizationId, { start, end }), signal: options.signal } : org(organizationId, { start, end });
+  const response = await apiClient.get<DebtPaidSplitResponse>('/debts/paid-split', config);
   return response.data;
 };
 

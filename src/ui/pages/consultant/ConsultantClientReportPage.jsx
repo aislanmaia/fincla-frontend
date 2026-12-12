@@ -172,6 +172,7 @@ export function ConsultantClientReportPage() {
               clientName={client?.client_name}
               currency={client?.currency ?? null}
               monthlyIncome={health.data?.avg_income ?? null}
+              period={period}
               narrow={narrow}
               onOpenCards={() => setTab("cards")}
             />
