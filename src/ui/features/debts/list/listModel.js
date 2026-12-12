@@ -92,10 +92,23 @@ export function shortName(name) {
   return (m ? m[1] : text).toLowerCase();
 }
 
-/** Aviso “{n} dívida(s) sem taxa informada não entra(m) nesta conta · {nome} ›”; `null` sem exclusões. */
-export function excludedWarning(totals) {
-  const excluded = totals?.future_interest_excluded ?? [];
-  const count = totals?.future_interest_excluded_count ?? excluded.length;
+/** Cheque especial calculado: o BE o põe sempre em `future_interest_excluded` (sem prazo, sem juros futuros), mas ele TEM taxa. */
+const isCalculatedRevolving = (item) => item?.amortization === "revolving";
+
+/** Frase de L15 para o cheque especial: ele conta no “quanto deve”, não nos juros a correr. `null` sem cheque especial calculado. */
+export function revolvingInterestNote(items) {
+  return (items ?? []).some(isCalculatedRevolving) ? "O cheque especial não entra: não tem prazo, os juros correm todo mês." : null;
+}
+
+/**
+ * Aviso “{n} dívida(s) sem taxa informada não entra(m) nesta conta · {nome} ›”; `null` sem exclusões.
+ * Com `items`, o cheque especial calculado sai da conta do aviso: ele não está “sem taxa”, só não tem juros futuros a somar.
+ */
+export function excludedWarning(totals, items = null) {
+  const revolving = new Set((items ?? []).filter(isCalculatedRevolving).map((i) => i.id));
+  const excluded = (totals?.future_interest_excluded ?? []).filter((e) => !revolving.has(e.debt_id));
+  const dropped = (totals?.future_interest_excluded ?? []).length - excluded.length;
+  const count = (totals?.future_interest_excluded_count ?? (totals?.future_interest_excluded ?? []).length) - dropped;
   if (!count) return null;
   const lead = `${count} ${plural(count, "dívida sem taxa informada não entra", "dívidas sem taxa informada não entram")} nesta conta`;
   return { count, lead, first: excluded[0] ?? null };
@@ -122,6 +135,9 @@ export function progressText(installments) {
   const { paid, total, remaining } = installments;
   return total == null ? `faltam ${remaining}` : `${paid}/${total} · faltam ${remaining}`;
 }
+
+/** Progresso da linha: cheque especial não tem parcelas (“sem parcelas”, nunca “faltam 0”). */
+export const itemProgressText = (item) => (item.product_type === "overdraft" ? "sem parcelas" : progressText(item.installments));
 
 /** Taxa da coluna: “1,79% a.m.”; taxa estimada aceita leva “≈” (R-G5); sem taxa → `null` (a tela põe “sem taxa”). */
 export function rateText(item) {

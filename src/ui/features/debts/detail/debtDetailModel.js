@@ -21,6 +21,7 @@ import {
   localDateOf,
 } from "../model/debtFormat.js";
 import { currencyInfo } from "../../../money/currencyRegistry.js";
+import { isOverdraft } from "../model/revolvingModel.js";
 import { centsOf, wireFromCents } from "../actions/actionsCommon.jsx";
 
 /** Modo de exibição do detalhe: a tela decide pelo `status`/`calculation.status`, nunca pela presença de campo (A4). */
@@ -45,7 +46,8 @@ export const fmtDueDate = (value, today) => (yearOf(value) === yearOf(today) ? f
 /** D3: “Banco Exemplo · Veículo · Tabela Price” (credor ausente: sem ele); declarado: “… · Empréstimo · parcelas informadas”. */
 export function metaLine(debt, { isMobile = false } = {}) {
   const type = productTypeLabel(debt.product_type);
-  const system = amortizationLabel(debt.amortization, { isMobile });
+  // Cheque especial não tem sistema de parcelas: “parcelas informadas” nunca aparece nele.
+  const system = isOverdraft(debt) ? null : amortizationLabel(debt.amortization, { isMobile });
   if (isMobile) return [type, debt.counterparty_name, system].filter(Boolean).join(" · ");
   return [debt.counterparty_name, type, system].filter(Boolean).join(" · ");
 }
@@ -290,6 +292,15 @@ export function contractSentence(debt) {
 export function termsFields(debt) {
   const t = debt.terms ?? {};
   const cur = debt.currency;
+  if (isOverdraft(debt)) {
+    return [
+      { key: "principal", label: "Saldo informado", value: fmtMoney(t.principal, cur) },
+      { key: "since", label: "Data do saldo", value: t.start_date ? fmtDate(t.start_date) : ABSENT },
+      { key: "rate", label: "Juros", value: t.rate ? fmtRate(t.rate, { style: "long" }) : ABSENT },
+      { key: "currency", label: "Moeda e país", value: `${currencyName(debt.currency)} · ${t.jurisdiction === "BR" || !t.jurisdiction ? "Brasil" : t.jurisdiction}` },
+      { key: "version", label: "Versão dos termos", value: `${t.version ?? ABSENT} · ${t.version > 1 ? `desde ${fmtDate(t.since)}` : "desde o cadastro"}` },
+    ];
+  }
   return [
     { key: "principal", label: "Valor financiado", value: fmtMoney(t.principal, cur) },
     { key: "first_due", label: "1ª parcela", value: t.first_due_date ? fmtDate(t.first_due_date) : ABSENT },

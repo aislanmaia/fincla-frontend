@@ -21,6 +21,7 @@ import type {
   SettleUndoResponse,
   PayoffEstimateResponse,
   PayoffScenarioResponse,
+  RevolvingPayoffResponse,
   DebtErrorDetail,
   DebtPaidSplitResponse,
 } from "../debtsTypes";
@@ -58,6 +59,10 @@ export type Checks = [
   Covered<Missing<typeof family.preview_complete_from_today, DebtPreviewResponse, "DebtPreviewResponse(from_today)">>,
   Covered<Missing<typeof family.preview_p11, DebtPreviewResponse, "DebtPreviewResponse(p11)">>,
   Covered<Missing<typeof family.preview_unsupported, DebtPreviewResponse, "DebtPreviewResponse(unsupported)">>,
+  Covered<Missing<typeof family.detail_overdraft_declared, DebtDetail, "DebtDetail(overdraft declared)">>,
+  Covered<Missing<typeof family.detail_overdraft_calculated, DebtDetail, "DebtDetail(overdraft calculated)">>,
+  Covered<Missing<typeof family.preview_overdraft, DebtPreviewResponse, "DebtPreviewResponse(overdraft)">>,
+  Covered<Missing<typeof family.revolving_payoff, RevolvingPayoffResponse, "RevolvingPayoffResponse">>,
   Covered<Missing<typeof family.schedule, DebtScheduleResponse, "DebtScheduleResponse">>,
   Covered<Missing<typeof family.events, DebtEventsResponse, "DebtEventsResponse">>,
   Covered<Missing<typeof family.adoption_candidates, AdoptionCandidatesResponse, "AdoptionCandidatesResponse">>,

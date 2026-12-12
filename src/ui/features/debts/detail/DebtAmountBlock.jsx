@@ -5,6 +5,8 @@ import { CARD_PAD, RADIUS, SPACE, T, TOUCH_TARGET } from "../../../tokens";
 import { MONEY_SIZES, TYPE } from "../../../typography";
 import { ABSENT, fmtEstimatedRate, remainingTotalText } from "../model/debtFormat.js";
 import { InstallmentProgress } from "../shared/InstallmentProgress.jsx";
+import { isOverdraft } from "../model/revolvingModel.js";
+import { OverdraftAmountBlock } from "./OverdraftBlocks.jsx";
 import { detailMode, detailRows, wasSettled, installmentsLine, payoffToday, progressLine, settledBlocks, totalNote } from "./debtDetailModel.js";
 
 const label = (isMobile) => ({ ...(isMobile ? TYPE.kpiLabelMobile : TYPE.kpiLabel), color: T.inkLight, margin: 0 });
@@ -116,6 +118,8 @@ export function DebtAmountBlock({ debt, schedule = null, today, isMobile = false
   const mode = detailMode(debt);
   // Dívida que foi quitada mostra o bloco de quitada também depois de arquivada (o marcador e as ações de arquivada seguem à parte).
   if (mode === "settled" || (mode === "archived" && wasSettled(debt) && debt.settlement)) return <SettledBlock debt={debt} schedule={schedule} isMobile={isMobile} readOnly={readOnly} />;
+  // Cheque especial: saldo único, sem parcelas nem progresso.
+  if (isOverdraft(debt)) return <OverdraftAmountBlock debt={debt} isMobile={isMobile} onAction={onAction} readOnly={readOnly} />;
   const progress = progressLine(debt, today, { isMobile });
   const line = installmentsLine(debt, schedule);
   const pendingTag = (debt.pending_confirmations?.prepayment_applications?.length ?? 0) > 0;

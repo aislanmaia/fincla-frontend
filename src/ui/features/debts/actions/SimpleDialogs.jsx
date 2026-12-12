@@ -7,9 +7,10 @@ import { SegmentedControl } from "../../../components/SegmentedControl.jsx";
 import { APP_UI_LOCALE } from "../../../appLocale.js";
 import { SPACE, T } from "../../../tokens";
 import { TYPE } from "../../../typography";
-import { archiveDebt, deleteDebt, dismissInstallmentConfirmation, recordObservedBalance, recordPayoffQuote, undoDebtSettlement, updateDebt } from "../../../../api/debts";
+import { archiveDebt, completeDebtTerms, deleteDebt, dismissInstallmentConfirmation, recordObservedBalance, recordPayoffQuote, undoDebtSettlement, updateDebt } from "../../../../api/debts";
 import { ConfirmShell } from "../../cardHome/archive/ArchiveCardDialog.jsx";
-import { fmtDate, fmtMoney, ordinal } from "../model/debtFormat.js";
+import { fmtDate, fmtMoney, fmtPercent, ordinal } from "../model/debtFormat.js";
+import { RATE_LIMIT_PCT, RATE_TEXT, readPercent, rateWire } from "../create/createModel.js";
 import { errorMessage } from "../model/debtMessages.js";
 import { useCategoryTagsData } from "../../tags/useCategoryTagsData.js";
 import { useAccountsForDebt } from "./AccountPicker.jsx";
@@ -201,3 +202,34 @@ export function EditDebtDialog({ debt, organizationId, isMobile, today, notices,
 }
 
 
+
+/**
+ * “Informe a taxa” do cheque especial declarado (E10 `contract_terms` só com `rate`): saldo e data não mudam. A taxa é a mensal
+ * efetiva (o campo é “Juros ao mês (%)”); depois dela a dívida vira calculada e o aviso traz o Desfazer do BE.
+ */
+export function SetRateDialog({ debt, organizationId, isMobile, notices, onClose }) {
+  const writer = useDebtWriter({ organizationId, debt, notices });
+  const [text, setText] = useState("");
+  const [touched, setTouched] = useState(false);
+  const pct = readPercent(text);
+  const invalid = pct == null || pct <= 0 || pct > RATE_LIMIT_PCT;
+  const run = async () => {
+    setTouched(true);
+    if (invalid) return;
+    const rate = rateWire({ rateText: text, ratePeriod: "month", rateBasis: "effective" });
+    const r = await writer.run({ task: () => completeDebtTerms(organizationId, debt.id, { source: "contract_terms", rate }), notice: `Juros de ${fmtPercent(pct / 100, 2)}% ao mês anotados.`, spec: "OD-rate-saved" });
+    if (r.ok) onClose();
+  };
+  return (
+    <ActionShell title="Informe a taxa" subtitle={debtSubtitle(debt)} isMobile={isMobile} busy={writer.pending} onClose={onClose} dataSpec="OD-set-rate">
+      <Field label="Juros ao mês (%)" hint="Está no contrato ou no app do banco. Ex.: 8 para 8% ao mês.">
+        <input aria-label="Juros ao mês (%)" inputMode="decimal" maxLength={6} value={text} placeholder="Ex.: 8" style={fieldStyle(isMobile)}
+          onChange={(e) => { setText(e.target.value.replace(/[^\d.,]/g, "")); setTouched(false); }} />
+      </Field>
+      {touched && invalid ? <ErrorLine error={{ text: RATE_TEXT }} /> : null}
+      <Note>O saldo e a data continuam os mesmos. Com a taxa, o Fincla calcula os juros e quanto a dívida cresce sem pagar.</Note>
+      <ErrorLine error={writer.error} />
+      <DialogFooter isMobile={isMobile} busy={writer.pending} onCancel={onClose} onConfirm={run} disabled={!text.trim()} confirmLabel="Salvar taxa" />
+    </ActionShell>
+  );
+}

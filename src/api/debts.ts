@@ -43,6 +43,7 @@ import type {
   PrepaymentPreviewBody,
   PrepaymentPreviewResponse,
   PrepaymentResponse,
+  RevolvingPayoffResponse,
   SettleBody,
   SettlePreviewResponse,
   SettleResponse,
@@ -166,6 +167,20 @@ export const getPayoffEstimate = async (
 ): Promise<PayoffEstimateResponse> => {
   const response = await apiClient.get<PayoffEstimateResponse>(`${debtPath(debtId)}/payoff-estimate`, {
     ...org(organizationId, { on }),
+    signal: options?.signal,
+  });
+  return response.data;
+};
+
+/** E31 `GET /v1/debts/{id}/revolving-payoff?monthly_payment=`: quanto custa pagar X por mês um cheque especial. Só leitura. `monthlyPayment` = texto decimal do fio. */
+export const getRevolvingPayoff = async (
+  organizationId: string,
+  debtId: string,
+  monthlyPayment: string,
+  options?: ReadOptions,
+): Promise<RevolvingPayoffResponse> => {
+  const response = await apiClient.get<RevolvingPayoffResponse>(`${debtPath(debtId)}/revolving-payoff`, {
+    ...org(organizationId, { monthly_payment: monthlyPayment }),
     signal: options?.signal,
   });
   return response.data;

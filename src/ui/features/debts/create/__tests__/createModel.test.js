@@ -102,3 +102,58 @@ describe("recorrência candidata", () => {
     expect(createErrorText("Escolha de qual conta saiu.")).toBe("Escolha de qual conta saiu.");
   });
 });
+
+describe("cheque especial (overdraft): três campos, sem parcelas", () => {
+  const od = { type: "overdraft", name: " Cheque especial ", currency: "BRL", balanceText: "1.000,00", balanceDate: "2026-12-05", today: "2026-12-05", rateText: "8", dontKnowRate: false, counterparty: "", installmentText: "999", remainingText: "9", nextDue: "2027-01-05", accountId: "a1" };
+
+  it("o tipo existe com o nome sugerido, e o cadastro completo não o oferece", async () => {
+    const { QUICK_TYPES, COMPLETE_TYPES, isOverdraftType } = await import("../createModel.js");
+    expect(QUICK_TYPES.find((t) => t.key === "overdraft")).toMatchObject({ label: "Cheque especial", suggestedName: "Cheque especial" });
+    expect(COMPLETE_TYPES.map((t) => t.key)).not.toContain("overdraft");
+    expect(suggestedName("overdraft")).toBe("Cheque especial");
+    expect(isOverdraftType("overdraft")).toBe(true);
+    expect(isOverdraftType("mortgage")).toBe(false);
+  });
+
+  it("passos: tipo, nome, os três campos e a revisão (sem parcelas, conta nem recorrência)", () => {
+    expect(quickSteps({ hasCandidates: true, type: "overdraft" })).toEqual(["type", "name", "overdraft", "review"]);
+    expect(quickSteps({ hasCandidates: false, type: "personal_loan" })).toEqual(["type", "name", "balance", "installments", "account", "review"]);
+  });
+
+  it("corpo: só saldo, data e a taxa mensal efetiva; nenhum campo de parcela vai", () => {
+    expect(quickBody(od)).toEqual({
+      entry_mode: "quick", name: "Cheque especial", product_type: "overdraft", balance: "1000.00", balance_as_of: "2026-12-05",
+      rate: { value: "0.08", period: "month", basis: "effective" },
+    });
+    const keys = Object.keys(quickCreateBody({ ...od, counterparty: "Banco D", currency: "BRL" }));
+    for (const forbidden of ["installment_amount", "remaining_installments", "installments_total", "next_due_date", "use_implied_rate", "payment_account_id", "settlement_mode"]) expect(keys).not.toContain(forbidden);
+    expect(quickCreateBody({ ...od, counterparty: "Banco D", currency: "BRL" })).toMatchObject({ counterparty_name: "Banco D", currency: "BRL" });
+  });
+
+  it("“Não sei”: o corpo sai sem `rate` (a dívida nasce declarada; taxa nunca é inventada)", () => {
+    const body = quickBody({ ...od, dontKnowRate: true, rateText: "" });
+    expect(body).not.toHaveProperty("rate");
+    expect(body.balance).toBe("1000.00");
+  });
+
+  it("taxa com vírgula: “1,5” vira 0.015", () => {
+    expect(quickBody({ ...od, rateText: "1,5" }).rate.value).toBe("0.015");
+  });
+
+  it("valida saldo > 0, data até hoje e taxa > 0 até 20%, ou “Não sei”", () => {
+    expect(validateQuickStep("overdraft", od)).toEqual({});
+    expect(validateQuickStep("overdraft", { ...od, balanceText: "" })).toEqual({ balance: VALIDATION.overdraftBalance });
+    expect(validateQuickStep("overdraft", { ...od, balanceText: "0,00" })).toEqual({ balance: VALIDATION.overdraftBalance });
+    expect(validateQuickStep("overdraft", { ...od, balanceDate: "2026-12-06" })).toEqual({ balanceDate: VALIDATION.overdraftDate });
+    expect(validateQuickStep("overdraft", { ...od, balanceDate: "" })).toEqual({ balanceDate: VALIDATION.overdraftDate });
+    expect(validateQuickStep("overdraft", { ...od, rateText: "" })).toEqual({ rate: VALIDATION.overdraftRate });
+    expect(validateQuickStep("overdraft", { ...od, rateText: "0" })).toEqual({ rate: VALIDATION.overdraftRate });
+    expect(validateQuickStep("overdraft", { ...od, rateText: "20,5" })).toEqual({ rate: VALIDATION.overdraftRateMax });
+    expect(validateQuickStep("overdraft", { ...od, rateText: "20" })).toEqual({});
+    expect(validateQuickStep("overdraft", { ...od, rateText: "", dontKnowRate: true })).toEqual({});
+  });
+
+  it("tipo comum segue com o corpo de parcelas (nada mudou)", () => {
+    expect(quickBody({ ...base, useImpliedRate: false })).toMatchObject({ installment_amount: "612.40", remaining_installments: 13 });
+  });
+});

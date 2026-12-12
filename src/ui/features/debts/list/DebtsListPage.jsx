@@ -95,7 +95,7 @@ export function DebtsListPage({ isMobile = false, organizationId, navigate: navi
       onRun: () => openInstallments(oldestOverdue.debt_id),
     });
   }
-  const missingRate = excludedWarning(data?.totals);
+  const missingRate = excludedWarning(data?.totals, data?.items);
   if (missingRate?.first?.debt_id) {
     shortcuts.push({
       key: "missing-rate",

@@ -78,3 +78,31 @@ describe("cardOverdueWarnings: stable order", () => {
     expect(a.moreText).toBe("e mais 1 cartão");
   });
 });
+
+describe("cheque especial na lista", () => {
+  const od = { id: "od", product_type: "overdraft", amortization: "revolving", installments: { paid: 0, total: null, remaining: 0 } };
+  const loan = { id: "ln", product_type: "personal_loan", amortization: "price", installments: { paid: 3, total: 12, remaining: 9 } };
+
+  it("a linha diz “sem parcelas”, nunca “faltam 0”", async () => {
+    const { itemProgressText } = await import("../listModel.js");
+    expect(itemProgressText(od)).toBe("sem parcelas");
+    expect(itemProgressText({ ...od, amortization: "declared" })).toBe("sem parcelas");
+    expect(itemProgressText(loan)).toBe("3/12 · faltam 9");
+  });
+
+  it("o cheque especial calculado sai do aviso “sem taxa”; o declarado continua nele", async () => {
+    const { excludedWarning } = await import("../listModel.js");
+    const totals = { future_interest_excluded_count: 2, future_interest_excluded: [{ debt_id: "od", name: "Cheque especial" }, { debt_id: "x", name: "Empréstimo" }] };
+    expect(excludedWarning(totals, [od])).toMatchObject({ count: 1, first: { debt_id: "x" } });
+    expect(excludedWarning({ future_interest_excluded_count: 1, future_interest_excluded: [{ debt_id: "od", name: "Cheque especial" }] }, [od])).toBeNull();
+    expect(excludedWarning({ future_interest_excluded_count: 1, future_interest_excluded: [{ debt_id: "od", name: "Cheque especial" }] }, [{ ...od, amortization: "declared" }])).toMatchObject({ count: 1 });
+    expect(excludedWarning(totals)).toMatchObject({ count: 2 });
+  });
+
+  it("nota dos juros: só aparece com cheque especial calculado na lista", async () => {
+    const { revolvingInterestNote } = await import("../listModel.js");
+    expect(revolvingInterestNote([od])).toMatch(/não tem prazo/);
+    expect(revolvingInterestNote([loan])).toBeNull();
+    expect(revolvingInterestNote(null)).toBeNull();
+  });
+});

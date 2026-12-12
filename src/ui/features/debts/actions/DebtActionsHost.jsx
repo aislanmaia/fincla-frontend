@@ -6,7 +6,7 @@ import { fmtPercent, ordinal } from "../model/debtFormat.js";
 import { MarkPaidDialog } from "./MarkPaidDialog.jsx";
 import { PrepaymentDialog } from "./PrepaymentDialog.jsx";
 import { SettleDialog } from "./SettleDialog.jsx";
-import { ArchiveDialog, DeleteDialog, EditDebtDialog, ObservedBalanceDialog, PayoffQuoteDialog, UndoSettlementDialog } from "./SimpleDialogs.jsx";
+import { ArchiveDialog, DeleteDialog, EditDebtDialog, ObservedBalanceDialog, PayoffQuoteDialog, SetRateDialog, UndoSettlementDialog } from "./SimpleDialogs.jsx";
 import { useDebtWriter } from "./actionsCommon.jsx";
 
 const IMMEDIATE = new Set(["confirmApplication", "notPaid", "unarchive", "acceptRate", "undoPrepayment"]);
@@ -59,6 +59,7 @@ export function DebtActionsHost({ action, debt, schedule, organizationId, isMobi
       {kind === "delete" ? <DeleteDialog {...common} /> : null}
       {kind === "observedBalance" ? <ObservedBalanceDialog {...common} /> : null}
       {kind === "payoffQuote" ? <PayoffQuoteDialog {...common} /> : null}
+      {kind === "setRate" ? <SetRateDialog {...common} /> : null}
       {kind === "edit" ? <EditDebtDialog {...common} /> : null}
     </>
   );

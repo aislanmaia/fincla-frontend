@@ -212,6 +212,7 @@ const PRODUCT_TYPE_LABEL = {
   payroll_loan: "Consignado",
   vehicle_loan: "Veículo",
   mortgage: "Imóvel",
+  overdraft: "Cheque especial",
   other: "Outra dívida",
 };
 

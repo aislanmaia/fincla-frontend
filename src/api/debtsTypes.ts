@@ -84,7 +84,7 @@ export type DebtFamily = 'home' | 'vehicle' | 'loans' | 'overdraft' | 'people' |
 export type DebtStatus = 'active' | 'settled' | 'archived';
 export type CalculationMode = 'calculated' | 'declared';
 export type EntryMode = 'quick' | 'complete';
-export type Amortization = 'price' | 'sac' | 'zero_rate' | 'declared';
+export type Amortization = 'price' | 'sac' | 'zero_rate' | 'declared' | 'revolving';
 export type RateSource = 'contract' | 'implied_rate';
 export type SettlementMode = 'auto' | 'confirm';
 export type ProductType =
@@ -144,7 +144,8 @@ export interface DebtListItem {
   rate: Rate | null;
   rate_annual: Rate | null;
   rate_source: RateSource | null;
-  installment_amount: Money;
+  /** `null` no cheque especial (saldo único, sem parcela): nunca zero. */
+  installment_amount: Money | null;
   installments: { paid: number; total: number | null; remaining: number };
   next_installment: InstallmentRef | null;
   last_due_date: string | null;
@@ -234,6 +235,45 @@ export interface DebtSettlement {
   reopens_if_undone: { installments: InstallmentRef[]; total: Money | null };
 }
 
+/** Bloco do cheque especial (rotativo) em `DebtDetail.revolving` e `DebtPreviewResponse.revolving`. */
+export interface Revolving {
+  /** Taxa mensal efetiva. */
+  rate: Rate;
+  rate_annual: Rate | null;
+  /** O saldo informado e a data dele: de onde correm as cobranças mensais. */
+  anchor: { date: string; amount: Money; source: 'opening' | 'observed' };
+  /** Principal + juros acumulados hoje. */
+  balance_today: Money | null;
+  /** Juros ainda não cobrados. */
+  accrued_interest: Money | null;
+  /** Juros da próxima cobrança, sem pagar nada antes. */
+  monthly_interest_now: Money | null;
+  next_charge_date: string | null;
+  paid_since_anchor: { interest: Money; principal: Money };
+  /** Saldo sem pagar nada: 3, 6 e 12 meses. */
+  if_no_payment: { months: number; on: string; balance: Money }[];
+  /** Taxa mensal acima de 8% (teto do BCB para o cheque especial). */
+  rate_above_legal_cap: boolean;
+}
+
+/** E31 `GET /v1/debts/{id}/revolving-payoff`: pagar `monthly_payment` por mês até zerar. Campo que não se aplica vem `null`, nunca 0. */
+export interface RevolvingPayoffResponse {
+  calculation: Calculation;
+  as_of: string;
+  monthly_payment: Money;
+  /** O pagamento só cobre os juros (ou menos): a dívida não diminui. */
+  never_ends: boolean | null;
+  /** Com `never_ends`: os juros do mês que o pagamento não cobre. */
+  monthly_interest: Money | null;
+  /** Acaba, mas depois de 600 meses. */
+  exceeds_horizon: boolean | null;
+  months: number | null;
+  payoff_date: string | null;
+  total_interest: Money | null;
+  total_paid: Money | null;
+  last_payment: Money | null;
+}
+
 export interface DebtDetail extends DebtListItem {
   original_principal: Money | null;
   principal_paid_share: string | null;
@@ -256,6 +296,8 @@ export interface DebtDetail extends DebtListItem {
   notes: string | null;
   updated_by: Author | null;
   undo?: Undo | null;
+  /** Cheque especial calculado; `null` nas demais dívidas e no cheque especial declarado (sem taxa). */
+  revolving: Revolving | null;
 }
 
 /** Resposta de escrita em `/debts/{id}` que devolve a dívida inteira (E5, E10–E14, E18, E20, E21). */
@@ -469,6 +511,8 @@ export interface DebtPreviewResponse {
   installments_paid_before: number;
   inferred_rate?: Rate | null;
   inferred_rate_annual?: Rate | null;
+  /** Cheque especial calculado: saldo de hoje e "sem pagar". `null` nas demais. */
+  revolving: Revolving | null;
 }
 
 // ---------------------------------------------------------------- E5 editar dados

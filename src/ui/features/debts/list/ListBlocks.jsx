@@ -9,7 +9,7 @@ import { InstallmentProgress } from "../shared/InstallmentProgress.jsx";
 import { CARDS_FAMILY, DEBT_FAMILY_COLOR, familyColor, familyLabel } from "../model/debtFamilies.js";
 import { ABSENT, fmtMoney, productTypeLabel } from "../model/debtFormat.js";
 import {
-  aggregateText, annualRateText, groupCountText, groupItems, groupMonthPaid, nextDueText, overdueSinceText, overdueStripText, progressText, rateText, rowMeta, rowTotalText,
+  aggregateText, annualRateText, groupCountText, groupItems, groupMonthPaid, nextDueText, overdueSinceText, overdueStripText, itemProgressText, rateText, rowMeta, rowTotalText,
 } from "./listModel.js";
 
 const Chevron = () => <span aria-hidden="true" style={{ ...TYPE.lead, color: T.inkGhost }}>›</span>;
@@ -59,7 +59,7 @@ function ProgressCell({ item }) {
   return (
     <div role="cell" style={{ display: "flex", flexDirection: "column", gap: SPACE[4], minWidth: 0 }}>
       {installments?.total != null ? <InstallmentProgress paid={installments.paid} total={installments.total} remaining={installments.remaining} showCaption={false} showNumbers={false} /> : null}
-      <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{progressText(installments)}</span>
+      <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{itemProgressText(item)}</span>
     </div>
   );
 }
@@ -156,7 +156,7 @@ export function RankTable({ items, onOpen, onNoteValue }) {
                   ) : (
                     <>
                       <span data-spec="L35" style={{ ...TYPE.stateTag, color: T.inkMid, background: T.grayLight, borderRadius: RADIUS.pill, padding: PILL_PAD }}>sem taxa</span>
-                      <button type="button" onClick={(e) => { e.stopPropagation(); onNoteValue(item.id); }} style={{ ...TYPE.link, color: T.blue, border: 0, background: "transparent", padding: 0, cursor: "pointer" }}>Anotar valor do banco</button>
+                      <button type="button" onClick={(e) => { e.stopPropagation(); onNoteValue(item.id); }} style={{ ...TYPE.link, color: T.blue, border: 0, background: "transparent", padding: 0, cursor: "pointer" }}>{item.product_type === "overdraft" ? "Informe a taxa" : "Anotar valor do banco"}</button>
                     </>
                   )}
                 </div>

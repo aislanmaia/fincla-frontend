@@ -7,7 +7,7 @@ import { BAR_H, CARD_PAD, PILL_PAD, RADIUS, SPACE, T, TOUCH_TARGET } from "../..
 import { MONEY_SIZES, TYPE } from "../../../typography.js";
 import { DEBT_FAMILY_COLOR } from "../model/debtFamilies.js";
 import { ABSENT, fmtMoney, fmtMonthName } from "../model/debtFormat.js";
-import { aggregateText, currencyBreakdown, excludedWarning, familyBarParts, interestSupportText, isUnconverted, monthCountParts } from "./listModel.js";
+import { aggregateText, currencyBreakdown, excludedWarning, familyBarParts, interestSupportText, isUnconverted, monthCountParts, revolvingInterestNote } from "./listModel.js";
 
 const INFO_TIP = "Total a pagar de todas as dívidas ativas, com os juros das parcelas que faltam, mais o que falta pagar nos cartões.";
 const NO_QUOTE = "Sem cotação do dólar hoje, o Fincla não soma as duas moedas.";
@@ -113,7 +113,7 @@ const fmtDayMonthShort = (ymd) => `${String(ymd).slice(8, 10)}/${String(ymd).sli
 function InterestCard({ data, state, isMobile, onOpenDebt }) {
   const totals = data?.totals;
   const interest = totals?.future_interest;
-  const warning = state === "ready" ? excludedWarning(totals) : null;
+  const warning = state === "ready" ? excludedWarning(totals, data?.items) : null;
   const unconverted = state === "ready" && isUnconverted(interest);
   const support = state === "ready" ? interestSupportText(data.items) : null;
   const value = state === "ready" ? (interest?.total ? aggregateText(interest) : ABSENT) : ABSENT;
@@ -124,6 +124,7 @@ function InterestCard({ data, state, isMobile, onOpenDebt }) {
       {state === "loading" ? <SkelBlock height={MONEY_SIZES.metric.fontSize} width="50%" /> : <span data-spec="L14" style={{ ...(isMobile ? MONEY_SIZES.figure : MONEY_SIZES.metric), color: T.ink }}>{unconverted ? ABSENT : value}</span>}
       {unconverted ? <span style={{ ...TYPE.support, color: T.inkLight }}>{currencyBreakdown(interest)}</span> : null}
       {support && !isMobile ? <span data-spec="L15" style={{ ...TYPE.support, color: T.inkLight }}>{support}</span> : null}
+      {state === "ready" && revolvingInterestNote(data.items) ? <span data-spec="L15-revolving" style={{ ...TYPE.support, color: T.inkLight }}>{revolvingInterestNote(data.items)}</span> : null}
       {warning ? (
         <div data-spec="L16" style={{ ...(isMobile ? { ...TYPE.kpiLabel } : TYPE.support), color: T.amberInk, background: isMobile ? "transparent" : T.amberLight, borderRadius: RADIUS.option, padding: isMobile ? 0 : `${SPACE[8]}px ${SPACE[12]}px`, ...(isMobile ? null : { marginTop: "auto" }) }}>
           {isMobile ? (
@@ -154,7 +155,7 @@ function MobileSecondaryCard({ data, state, today, onOpenDebt }) {
   const monthUnconverted = state === "ready" && isUnconverted(totals?.due_this_month);
 
   const interest = totals?.future_interest;
-  const warning = state === "ready" ? excludedWarning(totals) : null;
+  const warning = state === "ready" ? excludedWarning(totals, data?.items) : null;
   const interestUnconverted = state === "ready" && isUnconverted(interest);
   const interestValue = state === "ready" ? (interest?.total ? aggregateText(interest) : ABSENT) : ABSENT;
   const unavailable = state === "ready" ? data.items.filter((i) => i.calculation?.status === "unavailable") : [];
