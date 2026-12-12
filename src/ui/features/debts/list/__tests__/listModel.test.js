@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  SORT_FAMILY, SORT_RATE, activeCountText, familyBarParts, aggregateText, closedLinkText, groupItems, isEmptyList, readSortPreference, recurrenceNotice, writeSortPreference,
+  SORT_FAMILY, SORT_RATE, activeCountText, cardOverdueWarnings, familyBarParts, aggregateText, closedLinkText, groupItems, isEmptyList, readSortPreference, recurrenceNotice, writeSortPreference,
 } from "../listModel.js";
 import fixtures from "../../../../../api/__fixtures__/debt_family.example.json";
 
@@ -64,5 +64,17 @@ describe("barra por família (R-L2)", () => {
     const groups = [{ family: "vehicle", remaining_total: money("67444.68") }, { family: "personal", remaining_total: money("0.00") }, { family: "home", remaining_total: money("284418.00") }];
     const parts = familyBarParts(groups, { status: "ok", total: money("0.00") }, () => "x");
     expect(parts.map((p) => p.key)).toEqual(["home", "vehicle"]);
+  });
+});
+
+describe("cardOverdueWarnings: stable order", () => {
+  it("same due date → by card name, so the two shown never swap between reloads", () => {
+    const inv = { year: 2026, month: 11, due_date: "2026-12-05", amount: { amount: "10.00", currency: "BRL" } };
+    const cards = (order) => ({ status: "ok", by_card: order.map(([id, name]) => ({ card_id: id, card_name: name, overdue_invoice: inv })) });
+    const a = cardOverdueWarnings(cards([[3, "Itaú"], [1, "Nubank"], [2, "Inter"]]));
+    const b = cardOverdueWarnings(cards([[1, "Nubank"], [2, "Inter"], [3, "Itaú"]]));
+    expect(a.lines.map((l) => l.key)).toEqual([2, 3]);
+    expect(b.lines.map((l) => l.key)).toEqual([2, 3]);
+    expect(a.moreText).toBe("e mais 1 cartão");
   });
 });

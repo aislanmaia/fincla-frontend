@@ -213,7 +213,10 @@ const MAX_OVERDUE_CARD_LINES = 2;
 export function cardOverdueWarnings(cards) {
   if (cards?.status !== "ok") return null;
   const late = (cards.by_card ?? []).filter((c) => c.overdue_invoice)
-    .sort((a, b) => String(a.overdue_invoice.due_date).localeCompare(String(b.overdue_invoice.due_date)));
+    // Oldest due date first; same day → by card name, then id, so the two shown never swap between reloads.
+    .sort((a, b) => String(a.overdue_invoice.due_date).localeCompare(String(b.overdue_invoice.due_date))
+      || String(a.card_name ?? "").localeCompare(String(b.card_name ?? ""), "pt-BR")
+      || Number(a.card_id) - Number(b.card_id));
   if (late.length === 0) return null;
   const lines = late.slice(0, MAX_OVERDUE_CARD_LINES).map((c) => ({
     key: c.card_id,
