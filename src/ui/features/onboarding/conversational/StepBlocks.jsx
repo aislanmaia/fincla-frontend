@@ -450,8 +450,15 @@ export function InviteCard({ invite }) {
   );
 }
 
-export function DoneStep({ state, errorMessage, nothingDone = false, isMobile = true }) {
-  const rows = summaryRows(state);
+/** Lista longa vira "A, B, C +N" (o resumo nunca cresce além do espaço). */
+const compactList = (names, max = 3) => (names.length > max ? `${names.slice(0, max).join(", ")} +${names.length - max}` : names.join(", "));
+
+export function DoneStep({ state, errorMessage, nothingDone = false, isMobile = true, dense = false }) {
+  const rows = summaryRows(state).map((r) => {
+    if (r.key !== "categories" || !r.done) return { ...r, full: r.value };
+    const names = selectedCategories(state).map((c) => c.label);
+    return { ...r, full: r.value, value: compactList(names) };
+  });
   const title = nothingDone ? (state.firstName ? `Tudo bem, ${state.firstName}!` : "Tudo bem!") : state.firstName ? `Prontinho, ${state.firstName}!` : "Prontinho!";
   const lead = nothingDone
     ? "Você configura do seu jeito. Quando quiser, é só abrir o Fincla e me chamar: eu te ajudo com a conta, o cartão e o resto."
@@ -474,16 +481,16 @@ export function DoneStep({ state, errorMessage, nothingDone = false, isMobile = 
           {rows.map((r, idx) => (
             <div key={r.key} role="listitem" data-done={r.done ? "true" : "false"} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "9px 14px", borderTop: idx ? `1px solid ${T.border}` : "none", fontSize: 14 }}>
               <span style={{ color: T.inkLight, fontWeight: 600 }}>{r.label}</span>
-              <span style={{ color: r.done ? T.ink : T.inkGhost, textAlign: "right" }}>{r.value}</span>
+              <span title={r.full} style={{ color: r.done ? T.ink : T.inkGhost, textAlign: "right" }}>{r.value}</span>
             </div>
           ))}
         </div>
       ) : (
-        <div role="list" aria-label="Resumo" style={{ ...G, alignSelf: "stretch", display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12 }}>
+        <div role="list" aria-label="Resumo" style={{ ...G, alignSelf: "stretch", display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12, flexShrink: 0 }}>
           {rows.map((r) => (
-            <div key={r.key} role="listitem" data-done={r.done ? "true" : "false"} style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: 16, padding: "14px 18px", display: "flex", flexDirection: "column", gap: 4 }}>
+            <div key={r.key} role="listitem" data-done={r.done ? "true" : "false"} style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: dense ? 12 : 16, padding: dense ? "8px 14px" : "14px 18px", display: "flex", flexDirection: dense ? "row" : "column", alignItems: dense ? "baseline" : "stretch", gap: dense ? 10 : 4, minWidth: 0 }}>
               <span style={{ fontSize: "var(--ob-fs-small, 13px)", fontWeight: 600, letterSpacing: ".06em", textTransform: "uppercase", color: T.inkLight }}>{r.label}</span>
-              <span style={{ fontSize: "var(--ob-fs-opt, 16px)", lineHeight: 1.3, fontWeight: r.done ? 600 : 400, color: r.done ? T.ink : T.inkGhost }}>{r.value}</span>
+              <span title={r.full} style={{ fontSize: "var(--ob-fs-opt, 16px)", lineHeight: 1.3, fontWeight: r.done ? 600 : 400, color: r.done ? T.ink : T.inkGhost, display: "-webkit-box", WebkitLineClamp: dense ? 1 : 2, WebkitBoxOrient: "vertical", overflow: "hidden", minWidth: 0 }}>{r.value}</span>
             </div>
           ))}
         </div>

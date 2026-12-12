@@ -82,8 +82,11 @@ function Block({ id, pose, active, blockRef, page, pop, isMobile, dir, children 
     const slide = dir < 0 ? "fincla-ob-step-b" : "fincla-ob-step-f";
     if (solo) {
       return (
-        <section data-step-block={id} data-active="true" ref={blockRef} className={slide} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: ux(16), margin: "auto", width: "100%", maxWidth: ux(1020) }}>
-          <AnaPopFigure pose={pose} width={ux(isWelcome ? 360 : 330)} />
+        // Cabe sempre na altura disponível: a Ana é a parte elástica (encolhe antes de qualquer rolagem), o resto tem tamanho fixo.
+        <section data-step-block={id} data-active="true" ref={blockRef} className={slide} style={{ display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: ux(16), margin: "0 auto", width: "100%", maxWidth: ux(1020), height: "100%", minHeight: 0 }}>
+          <div style={{ flex: `1 1 ${ux(isWelcome ? 300 : 250)}`, minHeight: 0, maxHeight: ux(isWelcome ? 330 : 270), display: "flex", justifyContent: "center", alignItems: "center", width: "100%" }}>
+            <AnaPopFigure pose={pose} width="auto" style={{ height: "100%", maxHeight: "100%" }} />
+          </div>
           {children}
         </section>
       );
@@ -273,7 +276,7 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
       case "life": content = <LifeStep {...common} />; break;
       case "categories": content = <CategoriesStep {...common} />; break;
       case "whatsapp": content = <WhatsAppBlock {...common} ensureOrganization={ensureOrganization} onGrow={onGrow} />; break;
-      case "done": content = <DoneStep state={state} errorMessage={errorMessage} nothingDone={nothingDone} isMobile={isMobile} />; break;
+      case "done": content = <DoneStep state={state} errorMessage={errorMessage} nothingDone={nothingDone} isMobile={isMobile} dense={inviteOpen} />; break;
       default: break;
     }
     return (
