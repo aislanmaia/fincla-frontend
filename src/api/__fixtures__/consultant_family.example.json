@@ -71,6 +71,15 @@
       "amount": "7350.00",
       "currency": "BRL"
     },
+    "total_loans_debt": {
+      "amount": "3000.00",
+      "currency": "BRL"
+    },
+    "total_debt_with_loans": {
+      "amount": "10350.00",
+      "currency": "BRL"
+    },
+    "loans_complete": true,
     "organizations_count": 2,
     "as_of_date": "2026-06-30",
     "consolidation": {

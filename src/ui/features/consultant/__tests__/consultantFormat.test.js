@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   DASH,
   aggregateValue,
+  debtsAndCardsKpi,
   fmtLastActive,
   fmtMoney,
   fmtMoney0,
@@ -166,5 +167,36 @@ describe("trendGlyph", () => {
     expect(trendGlyph("down").glyph).toBe("↓");
     expect(trendGlyph("flat").glyph).toBe("→");
     expect(trendGlyph(undefined).glyph).toBe("→");
+  });
+});
+
+describe("debtsAndCardsKpi", () => {
+  const base = { hasLoansFields: true, loansComplete: true, totalDebt: 6690, totalLoansDebt: 75406, totalDebtWithLoans: 82096 };
+
+  it("shows cards + debts with the breakdown as the subtitle", () => {
+    const kpi = debtsAndCardsKpi(base, "BRL", fmtMoney0);
+    expect(kpi.label).toBe("Dívidas e cartões");
+    expect(kpi.value).toBe(fmtMoney0(82096, "BRL"));
+    expect(kpi.sub).toBe(`${fmtMoney0(6690, "BRL")} cartões · ${fmtMoney0(75406, "BRL")} dívidas`);
+    expect(kpi.hint).toBeUndefined();
+  });
+
+  it("a null total is a dash, never zero", () => {
+    const kpi = debtsAndCardsKpi({ ...base, totalDebtWithLoans: null, totalLoansDebt: null, loansComplete: false }, "BRL", fmtMoney0);
+    expect(kpi.value).toBe(DASH);
+    expect(kpi.sub).toContain(`${DASH} dívidas`);
+    expect(kpi.hint).toBe("Alguma dívida ficou fora da conta");
+  });
+
+  it("an incomplete total is a floor: '≥' and the hint", () => {
+    const kpi = debtsAndCardsKpi({ ...base, loansComplete: false }, "BRL", fmtMoney0);
+    expect(kpi.value).toBe(`≥ ${fmtMoney0(82096, "BRL")}`);
+    expect(kpi.hint).toBe("Alguma dívida ficou fora da conta");
+  });
+
+  it("an old response (no loans fields) keeps today's card-only KPI, never a wrong value", () => {
+    const kpi = debtsAndCardsKpi({ totalDebt: 6690 }, "BRL", fmtMoney0);
+    expect(kpi).toEqual({ label: "Dívida de cartão", value: fmtMoney0(6690, "BRL"), sub: "faturas em aberto", hint: undefined });
+    expect(debtsAndCardsKpi(null, "BRL").value).toBe(DASH);
   });
 });

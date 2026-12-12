@@ -129,6 +129,31 @@ export function fmtDebtPct(value, complete = true) {
   return complete === false ? `≥ ${text}` : text;
 }
 
+/** Dica do KPI "Dívidas e cartões" quando `loans_complete === false`. */
+export const DEBTS_KPI_INCOMPLETE_HINT = "Alguma dívida ficou fora da conta";
+
+/**
+ * O KPI "Dívidas e cartões" (Insights e PDF) a partir do estado de `useConsultantTotalCardDebt`.
+ *
+ * Valor = cartões + dívidas (`totalDebtWithLoans`), subtítulo com a quebra. `null` vira "—"
+ * (nunca zero); `loansComplete === false` põe "≥" na frente (o número é um piso) e devolve a
+ * dica. Numa API anterior (sem os campos novos) cai para o que sempre foi: "Dívida de
+ * cartão", só as faturas, nunca um valor de outra natureza sob o rótulo novo.
+ */
+export function debtsAndCardsKpi(debt, currency, fmt = fmtMoney) {
+  if (!debt?.hasLoansFields) {
+    return { label: "Dívida de cartão", value: fmt(debt?.totalDebt, currency), sub: "faturas em aberto", hint: undefined };
+  }
+  const base = fmt(debt.totalDebtWithLoans, currency);
+  const incomplete = debt.loansComplete === false;
+  return {
+    label: "Dívidas e cartões",
+    value: incomplete && base !== DASH ? `≥ ${base}` : base,
+    sub: `${fmt(debt.totalDebt, currency)} cartões · ${fmt(debt.totalLoansDebt, currency)} dívidas`,
+    hint: incomplete ? DEBTS_KPI_INCOMPLETE_HINT : undefined,
+  };
+}
+
 /** Seta de tendência do saldo mês a mês. */
 export function trendGlyph(trend) {
   if (trend === "up") return { glyph: "↑", color: T.green };
