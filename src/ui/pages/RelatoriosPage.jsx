@@ -27,6 +27,7 @@ import {
 } from "../data/reportsAdapter.js";
 import { M_MONO } from "../features/moodV4";
 import { BudgetFillCard } from "../components/charts/BudgetFillCard.jsx";
+import { ModernDonut } from "../components/charts/ModernDonut.jsx";
 import { useBudgetsData } from "../features/budgets/useBudgetsData.js";
 import { useReportsData } from "../features/reports/useReportsData.js";
 import { EmptyState } from "../features/shellExtras";
@@ -350,7 +351,6 @@ export function WaterfallRows({ rows, fmtK }) {
   );
 }
 
-import { ModernDonut } from "../components/charts/ModernDonut.jsx";
 
 /** Hover do donut isolado aqui — evita re-render da página inteira ao passar o mouse. */
 function ComposicaoDonutSection({ compositionData, compact = false, fmtBase, desktopPieSize }) {
@@ -487,7 +487,7 @@ export function RelatoriosPage({
   // Orçamento vs realizado do mês corrente: mesma leitura da tela de Orçamentos.
   const budgetsData = useBudgetsData({
     organizationId,
-    enabled: shouldUseRealData,
+    enabled: shouldUseRealData && !isMobile, // a seção só existe no desktop
     refreshKey: transactionsRefreshToken,
   });
   const budgetCats = shouldUseRealData ? (budgetsData.data?.cats || []) : [];
@@ -1338,10 +1338,11 @@ export function RelatoriosPage({
         {budgetCats.length > 0 && (
           <Section title="Orçamento vs" serifWord="realizado"
             style={{ gridColumn: desktopCols===3 ? "1 / span 3" : "1 / -1" }}>
+            <div style={{ ...G, fontSize:11, color:T.inkLight, marginBottom:8 }}>Mês atual — não muda com o período escolhido acima</div>
             <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(260px, 1fr))", gap:8 }}>
               {budgetCats.map((c) => {
-                const p = c.limite > 0 ? Math.min(100, (c.gasto / c.limite) * 100) : 0;
-                const [color, bg] = budgetTone(c.limite > 0 ? (c.gasto / c.limite) * 100 : 0);
+                const p = c.limite > 0 ? (c.gasto / c.limite) * 100 : 0; // sem teto: o selo mostra o estouro real; o card limita só o preenchimento
+                const [color, bg] = budgetTone(p);
                 return (
                   <BudgetFillCard key={c.id} name={c.nome}
                     spentLabel={formatMoney(c.gasto, c.moeda)}

@@ -20,7 +20,7 @@ const SEGMENT_GAP = STROKE_WIDTH + VISIBLE_GAP;
  * - Hover bidirecional controlado via `activeKey` + `onActiveChange`.
  */
 export function ModernDonut({
-  arcs = [],
+  arcs: allArcs = [],
   size = 160,
   activeKey = null,
   onActiveChange,
@@ -34,6 +34,8 @@ export function ModernDonut({
   activeColor = null,
   ariaLabel = "Distribuição por categoria",
 }) {
+  // Fatia de valor zero não é fatia: sem ela o anel não ganha ponto fantasma nem folga à toa.
+  const arcs = allArcs.filter((arc) => arc.fraction > 0);
   const hasMultiple = arcs.length > 1;
   const gap = hasMultiple ? SEGMENT_GAP : 0;
 

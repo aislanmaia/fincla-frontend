@@ -358,7 +358,7 @@ export function OrcamentosPage({
                       name={env.nome}
                       spentLabel={isMobile ? `${currencyInfo(cat.moeda).symbol}${env.gasto}` : fmtBRL(env.gasto, cat.moeda)}
                       goalLabel={isMobile ? `${currencyInfo(cat.moeda).symbol}${env.limite}` : fmtBRL(env.limite, cat.moeda)}
-                      percent={ep}
+                      percent={env.limite > 0 ? (env.gasto / env.limite) * 100 : 0}
                       color={barColor(ep)}
                       badgeBg={barLight(ep)}
                     />
