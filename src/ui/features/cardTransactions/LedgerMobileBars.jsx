@@ -13,6 +13,7 @@ import { useSwipeActions } from "../transactions/useSwipeActions.js";
 import { CONTROL_H, RADIUS, SPACE, T, TOUCH_TARGET } from "../../tokens.js";
 import { MONEY_SIZES, TYPE } from "../../typography.js";
 import { SectionError } from "../dashboard/SectionError.jsx";
+import { SummaryDonut } from "./CardTransactionsSummary.jsx";
 import { fmtCents, plural } from "../cards/model/format.js";
 import { categoryShares, countText, dayText, filtersChipLabel, groupSubtotal, installmentOf, mobileRowMeta, purchaseDate, recorteSentence, rowCurrency } from "./ledgerModel.js";
 
@@ -246,6 +247,8 @@ function WeekBars({ model, withCategory, onPick }) {
  */
 export function LedgerSummarySheet({ status, retry, recorte, total, count, rows, weeks, weeksStatus, withCategory, onRetryWeeks, onToggleCategory, onPickWeek, onClose }) {
   const shares = categoryShares(rows);
+  const [activeName, setActiveName] = useState(null);
+  const spentCents = rows.reduce((sum, row) => sum + (row.cents ?? 0), 0);
   let body;
   if (status === "error") body = <SectionError text="Não foi possível carregar o resumo." onRetry={retry} />;
   else if (status !== "ready") body = <SkelBlock height={BARS_AREA * 2} />;
@@ -256,6 +259,7 @@ export function LedgerSummarySheet({ status, retry, recorte, total, count, rows,
     body = (
       <>
         <p style={{ ...TYPE.note, color: T.inkLight, margin: 0, ...block }}>{/* EC.12 pede margem superior −8, mas dentro do contêiner rolável a margem negativa recorta a 1ª linha: o −8 fica de fora */}{recorteSentence({ recorte, total, count })}</p>
+        {spentCents > 0 ? <div data-testid="summary-sheet-donut" style={{ ...block, display: "flex", justifyContent: "center", padding: `${SPACE[4]}px 0` }}><SummaryDonut rows={rows} total={spentCents} totalText={total} activeName={activeName} onActive={setActiveName} onToggle={onToggleCategory} /></div> : null}
         <div style={block}>
           <RowGroup title="Por categoria">
             {rows.map((row) => <ListRow key={row.name} name={row.name} value={<span style={{ display: "inline-flex", alignItems: "baseline", gap: SPACE[10] }}><span style={{ ...TYPE.rowMeta, color: T.inkLight }}>{shares[row.name]}%</span><span style={{ ...TYPE.rowText, color: row.state === "chosen" ? T.ink : T.inkLight }}>{row.valueText}</span></span>} swatchColor={row.color ?? null} chevron selected={row.state === "chosen"} onPress={() => onToggleCategory(row)} />)}

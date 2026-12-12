@@ -1,28 +1,33 @@
 import { useState } from "react";
 
+import { ModernDonut } from "../../components/charts/ModernDonut.jsx";
 import { SkelBlock } from "../../components/Skeleton.jsx";
 import { CARD_PAD, RADIUS, SIZE, SPACE, T, colorTone } from "../../tokens.js";
 import { MONEY_SIZES, TYPE } from "../../typography.js";
 import { SectionError } from "../dashboard/SectionError.jsx";
 
-const DONUT = 104; // tokens-ok: EX.06 rosca 104×104
-const STROKE = 6; // tokens-ok: EX.06 traço 6
-const RADIUS_PX = (DONUT - STROKE) / 2;
-const CIRCLE = 2 * Math.PI * RADIUS_PX;
+const DONUT = SIZE.donut; // a mesma rosca da fatura em foco: o total cabe no miolo
 
-function Donut({ rows }) {
-  const total = rows.reduce((sum, row) => sum + (row.cents ?? 0), 0);
+/** Rosca moderna ligada à legenda: a fatia e a linha de uma categoria se destacam juntas; clicar na fatia filtra como a linha. */
+export function SummaryDonut({ rows, total, totalText, activeName, onActive, onToggle }) {
+  const spent = rows.filter((row) => (row.cents ?? 0) > 0);
   let offset = 0;
+  const arcs = total > 0 ? spent.map((row) => {
+    const fraction = row.cents / total;
+    const arc = { key: row.name, color: row.color ?? T.categoryNeutral, fraction, offset, faded: row.state === "faded" };
+    offset += fraction;
+    return arc;
+  }) : [];
+  const active = activeName ? spent.find((row) => row.name === activeName) : null;
   return (
-    <svg role="img" aria-label="Distribuição das saídas por categoria" viewBox={`0 0 ${DONUT} ${DONUT}`} width={DONUT} height={DONUT} style={{ flex: "none" }}>
-      <circle cx={DONUT / 2} cy={DONUT / 2} r={RADIUS_PX} fill="none" stroke={T.grayLight} strokeWidth={STROKE} />
-      {total > 0 ? rows.filter((row) => (row.cents ?? 0) > 0).map((row) => {
-        const length = (row.cents / total) * CIRCLE;
-        const segment = <circle key={row.name} cx={DONUT / 2} cy={DONUT / 2} r={RADIUS_PX} fill="none" stroke={row.color ?? T.categoryNeutral} strokeWidth={STROKE} strokeDasharray={`${length} ${CIRCLE - length}`} strokeDashoffset={-offset} transform={`rotate(-90 ${DONUT / 2} ${DONUT / 2})`} opacity={row.state === "faded" ? 0.4 : 1} />;
-        offset += length;
-        return segment;
-      }) : null}
-    </svg>
+    <ModernDonut
+      arcs={arcs} size={DONUT} activeKey={active ? active.name : null} onActiveChange={onActive}
+      onSliceClick={(name) => { const row = rows.find((r) => r.name === name); if (row) onToggle(row); }}
+      defaultLabel="Total" defaultValue={totalText}
+      activeLabel={active?.name ?? null} activeValue={active?.valueText ?? null}
+      activeSub={active ? `${Math.round((active.cents / total) * 100)}%` : null} activeColor={active?.color ?? null}
+      ariaLabel="Distribuição das saídas por categoria"
+    />
   );
 }
 
@@ -32,15 +37,15 @@ const LEGEND_BLEED = { width: "calc(100% + 16px)", margin: "0 -8px" };
 const CHEVRON = { fontSize: 14, width: 12 };
 
 /** EX.08–EX.12: uma linha da legenda; botão `aria-pressed` que filtra (ou tira o filtro) da categoria. */
-function LegendRow({ row, onToggle }) {
+function LegendRow({ row, onToggle, active, onActive }) {
   const [hover, setHover] = useState(false);
   const chosen = row.state === "chosen";
   const faded = row.state === "faded";
   const noSpend = row.cents === 0;
-  const nameStyle = chosen ? { ...TYPE.chipLabel, color: T.ink } : { ...TYPE.note, color: faded || noSpend ? T.inkGhost : T.ink, textDecoration: hover ? "underline" : "none" };
+  const nameStyle = chosen ? { ...TYPE.chipLabel, color: T.ink } : { ...TYPE.note, color: faded || noSpend ? T.inkGhost : T.ink };
   return (
-    <button type="button" aria-pressed={chosen} aria-label={`Filtrar por ${row.name}`} onClick={() => onToggle(row)} onMouseEnter={() => setHover(true)} onMouseLeave={() => setHover(false)}
-      style={{ display: "flex", alignItems: "center", gap: SPACE[8], ...LEGEND_BLEED, minHeight: 30, padding: `0 ${SPACE[8]}px`, border: "none", borderRadius: RADIUS.option, boxSizing: "border-box", cursor: "pointer", textAlign: "left", ...TYPE.note, color: faded || noSpend ? T.inkGhost : T.ink, background: chosen ? colorTone(row.color, "tint") : hover ? T.grayLight : "transparent" }}>
+    <button type="button" aria-pressed={chosen} aria-label={`Filtrar por ${row.name}`} onClick={() => onToggle(row)} onMouseEnter={() => { setHover(true); onActive(row.name); }} onMouseLeave={() => { setHover(false); onActive(null); }} onFocus={() => onActive(row.name)} onBlur={() => onActive(null)} data-active={active ? "true" : "false"}
+      style={{ display: "flex", alignItems: "center", gap: SPACE[8], ...LEGEND_BLEED, minHeight: 30, padding: `0 ${SPACE[8]}px`, border: "none", borderRadius: RADIUS.option, boxSizing: "border-box", cursor: "pointer", textAlign: "left", ...TYPE.note, color: faded || noSpend ? T.inkGhost : T.ink, background: chosen ? colorTone(row.color, "tint") : hover || active ? T.grayLight : "transparent" }}>
       <span aria-hidden="true" style={{ width: SIZE.swatch, height: SIZE.swatch, borderRadius: RADIUS.swatch, flex: "none", background: row.color ?? T.categoryNeutral, opacity: faded ? 0.4 : noSpend ? 0.35 : 1 }} />
       <span style={{ ...nameStyle, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{row.name}</span>
       <span style={{ ...(noSpend ? TYPE.chipLabel : TYPE.stateTag), color: chosen ? T.ink : faded || noSpend ? T.inkGhost : T.ink, whiteSpace: "nowrap" }}>{row.valueText}</span>
@@ -56,25 +61,27 @@ function LegendRow({ row, onToggle }) {
  * `header` = { label, value, of? }; `rows` = [{ name, color, cents, valueText, state: "default" | "chosen" | "faded" }].
  */
 export function CardTransactionsSummary({ status, retry, header, rows, onToggleCategory }) {
+  const [activeName, setActiveName] = useState(null);
+  const total = rows.reduce((sum, row) => sum + (row.cents ?? 0), 0);
   let body;
   if (status === "error") body = <SectionError text="Não foi possível carregar o resumo." onRetry={retry} />;
   else if (status !== "ready") body = <SkelBlock height={DONUT} />;
   else if (rows.length === 0 && !header?.count) body = <p style={{ ...TYPE.support, color: T.inkMid, margin: 0 }}>Nenhum lançamento neste recorte.</p>;
   else {
     body = (
-      <div style={{ display: "flex", gap: SPACE[16], alignItems: "flex-start", minWidth: 0 }}>
-        <Donut rows={rows} />
-        <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: SPACE[14] }}>
-          <div style={{ paddingBottom: SPACE[4] }}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE[16], minWidth: 0 }}>
+        <div style={{ display: "flex", gap: SPACE[16], alignItems: "center", minWidth: 0 }}>
+          <SummaryDonut rows={rows} total={total} totalText={header.value} activeName={activeName} onActive={setActiveName} onToggle={onToggleCategory} />
+          <div style={{ flex: 1, minWidth: 0 }}>
             <div style={{ ...TYPE.note, color: T.inkLight }}>{header.label}</div>
             <div style={{ display: "flex", alignItems: "baseline", gap: SPACE[6], flexWrap: "wrap" }}>
               <span data-testid="recorte-total" style={{ ...MONEY_SIZES.kpiMobile, color: T.ink }}>{header.value}</span>
               {header.of ? <span style={{ ...TYPE.note, color: T.inkGhost }}>{header.of}</span> : null}
             </div>
           </div>
-          <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
-            {rows.map((row) => <LegendRow key={row.name} row={row} onToggle={onToggleCategory} />)}
-          </div>
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", minWidth: 0 }}>
+          {rows.map((row) => <LegendRow key={row.name} row={row} onToggle={onToggleCategory} active={activeName === row.name} onActive={setActiveName} />)}
         </div>
       </div>
     );

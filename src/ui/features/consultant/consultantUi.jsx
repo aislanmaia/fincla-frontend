@@ -182,24 +182,28 @@ export function Sparkline({ data = [], color = T.blue, w = 88, h = 28, fill = tr
   );
 }
 
-/** Donut SVG. `segments` = [{ value, color }]; `center` = conteúdo central. */
+/** Donut SVG moderno (Opção A — pontas arredondadas e espaçamento limpo). `segments` = [{ value, color }]; `center` = conteúdo central. */
 export function Donut({ segments = [], size = 132, stroke = 18, center }) {
   const total = segments.reduce((s, x) => s + (Number(x.value) || 0), 0) || 1;
   const radius = (size - stroke) / 2;
   const circ = 2 * Math.PI * radius;
+  const positive = segments.filter((s) => (Number(s.value) || 0) > 0);
+  const gap = positive.length > 1 ? Math.min(10, stroke * 0.65) : 0;
   let acc = 0;
   return (
     <div style={{ position: "relative", width: size, height: size }}>
-      <svg width={size} height={size} style={{ transform: "rotate(-90deg)" }}>
+      <svg width={size} height={size} style={{ transform: "rotate(-90deg)", overflow: "visible" }}>
         <circle cx={size / 2} cy={size / 2} r={radius} fill="none" stroke={T.grayLight} strokeWidth={stroke} />
-        {segments.map((s, i) => {
-          const len = ((Number(s.value) || 0) / total) * circ;
+        {positive.map((s, i) => {
+          const rawLen = ((Number(s.value) || 0) / total) * circ;
+          const drawLen = gap > 0 ? Math.max(3, rawLen - gap) : rawLen;
           const el = (
             <circle key={i} cx={size / 2} cy={size / 2} r={radius} fill="none" stroke={s.color} strokeWidth={stroke}
-              strokeDasharray={`${len} ${circ - len}`} strokeDashoffset={-acc}
-              style={{ transition: "stroke-dasharray 0.8s ease" }} />
+              strokeLinecap={gap > 0 ? "round" : "butt"}
+              strokeDasharray={`${drawLen} ${circ}`} strokeDashoffset={-acc - gap / 2}
+              style={{ transition: "stroke-dasharray 0.5s ease" }} />
           );
-          acc += len;
+          acc += rawLen;
           return el;
         })}
       </svg>

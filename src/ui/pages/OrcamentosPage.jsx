@@ -16,6 +16,7 @@ import { G, NUM } from "../typography";
 import { buildCreateBudgetPayload, parseBudgetAmountInput } from "../data/budgetsAdapter.js";
 import { CategoryLucideIcon } from "../components/CategoryLucideIcon.jsx";
 import { CollapsibleSection, PageTitle } from "../components/primitives";
+import { BudgetFillCard } from "../components/charts/BudgetFillCard.jsx";
 import { useBudgetsData } from "../features/budgets/useBudgetsData.js";
 import { BudgetHistoryChart } from "../features/budgets/BudgetHistoryChart.jsx";
 import { shouldUseRealData as shouldUseRealDataForMode } from "../dataMode.js";
@@ -348,27 +349,22 @@ export function OrcamentosPage({
           <CollapsibleSection open={isExp}>
             <div style={{ borderTop:`1px solid ${T.border}`, padding:"10px 16px 12px" }}>
               <div style={{ ...G, fontSize: 11, fontWeight:700, color:T.inkLight, textTransform:"uppercase", letterSpacing:"0.09em", marginBottom:8 }}>Envelopes</div>
-              {cat.envelopes.map((env, i) => {
-                const ep = pct(env.gasto, env.limite);
-                return (
-                  <div key={env.id} style={{ display:"flex", alignItems:"center", gap:8, paddingBottom:8, marginBottom:i<cat.envelopes.length-1?8:0, borderBottom:i<cat.envelopes.length-1?`1px solid ${T.border}`:"none" }}>
-                    <div style={{ ...G, fontSize: 11, color:T.ink, flex:"0 0 90px", overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap" }}>{env.nome}</div>
-                    <div style={{ flex:1 }}>
-                      <div style={{ height:4, background:T.grayLight, borderRadius:99, overflow:"hidden" }}>
-                        <div style={{ height:"100%", width:`${ep}%`, background:barColor(ep), borderRadius:99, transition:"width 0.5s" }} />
-                      </div>
-                    </div>
-                    <div style={{ ...G, ...NUM, fontSize: 11, textAlign:"right", minWidth:isMobile?80:100 }}>
-                      {/* Envelope herda a moeda do orçamento a que pertence. Hoje só
-                          existe em modo de demonstração (`envelopes: []` sempre, no
-                          adapter), mas deixar "R$" chapado aqui seria plantar o mesmo
-                          defeito para quando ele virar dado real. */}
-                      <span style={{ fontWeight:700, color:T.ink }}>{isMobile?`${currencyInfo(cat.moeda).symbol}${env.gasto}`:fmtBRL(env.gasto, cat.moeda)}</span>
-                      <span style={{ color:T.inkLight }}> / {isMobile?`${currencyInfo(cat.moeda).symbol}${env.limite}`:fmtBRL(env.limite, cat.moeda)}</span>
-                    </div>
-                  </div>
-                );
-              })}
+              <div style={{ display:"flex", flexDirection:"column", gap:8 }}>
+                {cat.envelopes.map((env) => {
+                  const ep = pct(env.gasto, env.limite);
+                  return (
+                    <BudgetFillCard
+                      key={env.id}
+                      name={env.nome}
+                      spentLabel={isMobile ? `${currencyInfo(cat.moeda).symbol}${env.gasto}` : fmtBRL(env.gasto, cat.moeda)}
+                      goalLabel={isMobile ? `${currencyInfo(cat.moeda).symbol}${env.limite}` : fmtBRL(env.limite, cat.moeda)}
+                      percent={ep}
+                      color={barColor(ep)}
+                      badgeBg={barLight(ep)}
+                    />
+                  );
+                })}
+              </div>
             </div>
           </CollapsibleSection>
         )}
