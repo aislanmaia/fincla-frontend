@@ -109,6 +109,9 @@ export function ChoiceBubbles({
               }}
             >
               {opt.label}
+              {opt.badge ? (
+                <span style={{ fontSize: "var(--ob-fs-badge, 11px)", fontWeight: 600, borderRadius: 99, padding: "1px 7px", background: isSel ? "rgba(255,255,255,.22)" : "#EFF4FF", color: isSel ? "#fff" : "#1D4ED8" }}>{opt.badge}</span>
+              ) : null}
               {isSel ? <span aria-hidden="true">✓</span> : null}
             </button>
           </div>

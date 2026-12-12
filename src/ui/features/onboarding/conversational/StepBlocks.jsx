@@ -9,9 +9,11 @@ import {
   ACCOUNT_TYPES,
   ACTIONS,
   CARD_BRANDS,
-  CATEGORY_OPTIONS,
   CLOSING_DAY_CHIPS,
   DEFAULT_CATEGORIES_TEXT,
+  LIFE_OPTIONS,
+  suggestedCategories,
+  selectedCategories,
   DUE_DAY_CHIPS,
   GOAL_OPTIONS,
   INCOME_DAY_CHIPS,
@@ -67,9 +69,12 @@ export function answersFor(stepId, state) {
       if (state.goal.name) return [state.goal.amount.trim() ? `${state.goal.name}: ${brl(state.goal.amount)}` : `${state.goal.name} · ${GOAL_AMOUNT_LATER_TEXT}`];
       return [];
     }
+    case "life":
+      if (state.skipped.life || !state.life.length) return [LATER_TEXT];
+      return [state.life.map((id) => labelOf(LIFE_OPTIONS, id, "id")).join(", ")];
     case "categories":
       if (state.skipped.categories) return [DEFAULT_CATEGORIES_TEXT];
-      return [state.categories.map((id) => labelOf(CATEGORY_OPTIONS, id, "id")).join(", ")];
+      return [selectedCategories(state).map((c) => c.label).join(", ")];
     case "whatsapp":
       return [state.whatsappActive ? "WhatsApp conectado" : "Conectar depois"];
     default:
@@ -307,11 +312,43 @@ export function GoalStep({ state, dispatch, active, isMobile, onEnter }) {
   );
 }
 
-/* ─── 5. Categorias ───────────────────────────────────────── */
-export function CategoriesStep({ state, dispatch, active, isMobile }) {
+/* ─── 5a. A vida da pessoa ────────────────────────────────── */
+export function LifeStep({ state, dispatch, active, isMobile }) {
   return (
     <>
-      <AnaBubble>Quais <Em>categorias</Em> fazem parte do seu mês?<Hint>Toque para ligar ou desligar.</Hint></AnaBubble>
+      <AnaBubble>Agora me conta: quais destes fazem parte da <Em>sua vida</Em>? Com isso eu monto suas <Em>categorias</Em>.<Hint>Mercado, moradia, saúde e lazer já vêm de fábrica.</Hint></AnaBubble>
+      {active ? (
+        <ChoiceBubbles
+          label="O que faz parte da sua vida"
+          multiple
+          inline
+          hideConfirm
+          isMobile={isMobile}
+          options={LIFE_OPTIONS.map((o) => ({ value: o.id, label: o.label }))}
+          value={state.life}
+          onChange={(next) => applyMultiChange(state.life, next, (id) => dispatch({ type: ACTIONS.TOGGLE_LIFE, id }))}
+        />
+      ) : (
+        <Answers stepId="life" state={state} />
+      )}
+    </>
+  );
+}
+
+/* ─── 5b. Categorias sugeridas ────────────────────────────── */
+export function CategoriesStep({ state, dispatch, active, isMobile, onEnter }) {
+  const [adding, setAdding] = useState(false);
+  const [name, setName] = useState("");
+  const suggested = suggestedCategories(state);
+  const selected = selectedCategories(state);
+  const addCustom = () => {
+    if (name.trim()) dispatch({ type: ACTIONS.ADD_CATEGORY, name });
+    setName("");
+    setAdding(false);
+  };
+  return (
+    <>
+      <AnaBubble>Montei estas <Em>{suggested.length} categorias</Em> pra você. As marcadas <Em>você</Em> vieram do que você me contou.<Hint>Toque numa para tirar ou colocar de volta.</Hint></AnaBubble>
       {active ? (
         <>
           <ChoiceBubbles
@@ -320,12 +357,28 @@ export function CategoriesStep({ state, dispatch, active, isMobile }) {
             inline
             hideConfirm
             isMobile={isMobile}
-            options={CATEGORY_OPTIONS.map((c) => ({ value: c.id, label: c.label }))}
-            value={state.categories}
-            onChange={(next) => applyMultiChange(state.categories, next, (id) => dispatch({ type: ACTIONS.TOGGLE_CATEGORY, id }))}
+            options={suggested.map((c) => ({ value: c.key, label: c.label, badge: c.fromYou ? "você" : undefined }))}
+            value={selected.map((c) => c.key)}
+            onChange={(next) => {
+              const cur = selected.map((c) => c.key);
+              next.filter((k) => !cur.includes(k)).forEach((key) => dispatch({ type: ACTIONS.TOGGLE_CATEGORY, key }));
+              cur.filter((k) => !next.includes(k)).forEach((key) => dispatch({ type: ACTIONS.TOGGLE_CATEGORY, key }));
+            }}
           />
-          <div aria-live="polite" style={{ ...G, ...NUM, textAlign: "right", fontSize: 12, color: T.inkLight }}>
-            {state.categories.length} {state.categories.length === 1 ? "selecionada" : "selecionadas"}
+          {adding ? (
+            <FormCard label="Resposta: nova categoria">
+              <TextField id="ob-category-new" label="Nome da categoria" value={name} onChange={setName} placeholder="Ex.: Presentes" onEnter={addCustom} />
+              <div style={{ display: "flex", justifyContent: "flex-end" }}>
+                <ChangeLink onClick={addCustom}>{name.trim() ? "Adicionar" : "Cancelar"}</ChangeLink>
+              </div>
+            </FormCard>
+          ) : (
+            <div style={{ display: "flex", justifyContent: "flex-end" }}>
+              <ChangeLink onClick={() => setAdding(true)}>+ Criar outra categoria</ChangeLink>
+            </div>
+          )}
+          <div aria-live="polite" style={{ ...G, ...NUM, textAlign: "right", fontSize: "var(--ob-fs-hint, 13px)", color: T.inkLight }}>
+            {selected.length} {selected.length === 1 ? "selecionada" : "selecionadas"}
           </div>
         </>
       ) : (

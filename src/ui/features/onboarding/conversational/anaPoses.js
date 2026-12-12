@@ -26,17 +26,18 @@ export const ANA_POSE_ALT = Object.freeze({
   phone: "Ana, a assistente do Fincla, com um celular na mão",
 });
 
-/** Pose de cada passo (1 a 8). */
+/** Pose de cada passo (chave = índice em STEPS + 1; 0 = boas-vindas). */
 export const STEP_POSES = Object.freeze({
   0: "waving",
-  1: "listening",
-  2: "listening",
-  3: "card",
-  4: "laptop",
-  5: "thinking",
-  6: "listening",
-  7: "phone",
-  8: "celebrating",
+  1: "listening", // motivo
+  2: "listening", // conta
+  3: "card", // cartão
+  4: "laptop", // renda
+  5: "listening", // meta
+  6: "thinking", // vida
+  7: "explaining", // categorias sugeridas
+  8: "phone", // whatsapp
+  9: "celebrating", // pronto
 });
 
 export const ERROR_POSE = "apologizing";

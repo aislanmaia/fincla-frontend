@@ -102,11 +102,11 @@ describe("OnboardingBackdrop", () => {
 });
 
 describe("OnboardingHeader", () => {
-  it("step 1: no back, shows 1/8 and Pular", () => {
+  it("step 1: no back, shows 1/9 and Pular", () => {
     const onSkip = vi.fn();
     render(<OnboardingHeader step={1} onBack={() => {}} onSkip={onSkip} />);
     expect(screen.queryByRole("button", { name: "Voltar" })).toBeNull();
-    expect(screen.getByText("1/8")).toBeTruthy();
+    expect(screen.getByText("1/9")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Pular" }));
     expect(onSkip).toHaveBeenCalled();
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("1");
@@ -122,7 +122,7 @@ describe("OnboardingHeader", () => {
     expect(screen.getByRole("button", { name: "Voltar" }).style.width).toMatch(/44px/);
   });
   it("step 8: 'Pronto' and no Pular", () => {
-    render(<OnboardingHeader step={8} onBack={() => {}} onSkip={() => {}} />);
+    render(<OnboardingHeader step={9} onBack={() => {}} onSkip={() => {}} />);
     expect(screen.getByText("Pronto")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Pular" })).toBeNull();
     expect(screen.getByRole("progressbar").getAttribute("aria-valuetext")).toBe("Pronto");

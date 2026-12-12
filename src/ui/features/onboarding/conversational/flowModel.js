@@ -10,10 +10,10 @@ export const OPEN_FINANCE_ENABLED = false;
 
 const BASE_CURRENCY = "BRL";
 
-export const STEPS = Object.freeze(["motive", "account", "card", "income", "goal", "categories", "whatsapp", "done"]);
+export const STEPS = Object.freeze(["motive", "account", "card", "income", "goal", "life", "categories", "whatsapp", "done"]);
 export const STEP_COUNT = STEPS.length;
 /** Passos que "Pular" pode marcar como "Configurar depois". */
-export const SKIPPABLE_STEPS = Object.freeze(["account", "card", "income", "goal", "categories", "whatsapp"]);
+export const SKIPPABLE_STEPS = Object.freeze(["account", "card", "income", "goal", "life", "categories", "whatsapp"]);
 
 export const LATER_TEXT = "Configurar depois";
 export const NO_GOAL_TEXT = "Sem meta por enquanto";
@@ -44,7 +44,7 @@ export const CARD_BRANDS = Object.freeze([
   { value: "other", label: "Outro" },
 ]);
 
-/** 7 chips (Mercado e Restaurante fundidos em Alimentação). Ids de `onboardingFlowCategories.js`. */
+/** Categorias que já existem no Fincla (ids de `onboardingFlowCategories.js`). */
 export const CATEGORY_OPTIONS = Object.freeze([
   { id: "moradia", label: "Moradia" },
   { id: "alimentacao", label: "Alimentação" },
@@ -54,7 +54,55 @@ export const CATEGORY_OPTIONS = Object.freeze([
   { id: "assinaturas", label: "Assinaturas" },
   { id: "educacao", label: "Educação" },
 ]);
-export const DEFAULT_CATEGORIES = Object.freeze(["moradia", "alimentacao", "transporte"]);
+/** Vêm de fábrica, sem a pessoa precisar contar nada. */
+export const FACTORY_CATEGORIES = Object.freeze(["alimentacao", "moradia", "saude", "lazer"]);
+
+/**
+ * "O que faz parte da sua vida": a pessoa conta o dia a dia e a Ana monta as categorias.
+ * `flow` = reaproveita uma categoria que já existe; `custom` = categoria nova com esse nome.
+ */
+export const LIFE_OPTIONS = Object.freeze([
+  { id: "rent", label: "Aluguel", flow: "moradia" },
+  { id: "financing", label: "Financiamento", flow: "moradia" },
+  { id: "car", label: "Carro", flow: "transporte" },
+  { id: "rideshare", label: "Transporte por app", flow: "transporte" },
+  { id: "pet", label: "Pet", custom: "Pet" },
+  { id: "kids", label: "Filhos", custom: "Filhos" },
+  { id: "gym", label: "Academia", flow: "saude" },
+  { id: "streaming", label: "Streaming", flow: "assinaturas" },
+  { id: "college", label: "Faculdade", flow: "educacao" },
+  { id: "health_plan", label: "Plano de saúde", flow: "saude" },
+  { id: "delivery", label: "Delivery", custom: "Delivery" },
+  { id: "travel", label: "Viagens", flow: "lazer" },
+]);
+const LIFE_IDS = new Set(LIFE_OPTIONS.map((o) => o.id));
+const customKey = (name) => `c:${name.trim().toLowerCase()}`;
+
+/**
+ * As categorias que a Ana monta: o que veio da vida da pessoa (`fromYou`), as de fábrica e as que ela criou.
+ * `key` = id da categoria existente, ou `c:<nome>` para uma nova.
+ */
+export function suggestedCategories(state) {
+  const out = [];
+  const seen = new Set();
+  const add = (key, text, fromYou) => {
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push({ key, label: text, fromYou, flowId: key.startsWith("c:") ? null : key });
+  };
+  const flowLabel = (id) => CATEGORY_OPTIONS.find((c) => c.id === id)?.label ?? id;
+  for (const id of state.life) {
+    const o = LIFE_OPTIONS.find((x) => x.id === id);
+    if (!o) continue;
+    if (o.flow) add(o.flow, flowLabel(o.flow), true);
+    else add(customKey(o.custom), o.custom, true);
+  }
+  for (const id of FACTORY_CATEGORIES) add(id, flowLabel(id), false);
+  for (const name of state.customCategories) add(customKey(name), name, true);
+  return out;
+}
+/** Sugeridas que a pessoa não desligou. */
+export const selectedCategories = (state) => suggestedCategories(state).filter((c) => !state.categoriesOff.includes(c.key));
 
 export const GOAL_OPTIONS = Object.freeze([
   "Reserva de emergência",
@@ -70,7 +118,6 @@ export const DUE_DAY_CHIPS = Object.freeze([7, 8, 9, 10, 11, 12, 13]);
 const MOTIVE_KEYS = new Set(MOTIVES.map((m) => m.key));
 const ACCOUNT_TYPE_VALUES = new Set(ACCOUNT_TYPES.map((t) => t.value));
 const BRAND_VALUES = new Set(CARD_BRANDS.map((b) => b.value));
-const CATEGORY_IDS = new Set(CATEGORY_OPTIONS.map((c) => c.id));
 
 /* ─── Estado ───────────────────────────────────────────────── */
 
@@ -88,7 +135,9 @@ export function initialState(firstName = "") {
     income: { kind: null, amount: "", day: "" },
     // none: "Nenhuma por enquanto" (resposta dada). Sem valor, a meta não é criada: só fica guardada na tela.
     goal: { name: "", amount: "", none: false },
-    categories: [...DEFAULT_CATEGORIES],
+    life: [], // ids de LIFE_OPTIONS
+    customCategories: [], // nomes que a pessoa criou
+    categoriesOff: [], // sugeridas que ela desligou
     whatsappActive: false,
   };
 }
@@ -99,7 +148,9 @@ export const ACTIONS = Object.freeze({
   PATCH_CARD: "patchCard",
   PATCH_INCOME: "patchIncome",
   PATCH_GOAL: "patchGoal",
+  TOGGLE_LIFE: "toggleLife",
   TOGGLE_CATEGORY: "toggleCategory",
+  ADD_CATEGORY: "addCategory",
   SET_WHATSAPP_ACTIVE: "setWhatsappActive",
   NEXT: "next",
   BACK: "back",
@@ -126,9 +177,21 @@ export function reducer(state, action) {
       return { ...state, income: { ...state.income, ...action.patch }, skipped: { ...state.skipped, income: false } };
     case ACTIONS.PATCH_GOAL:
       return { ...state, goal: { ...state.goal, ...action.patch }, skipped: { ...state.skipped, goal: false } };
+    case ACTIONS.TOGGLE_LIFE: {
+      if (!LIFE_IDS.has(action.id)) return state;
+      return { ...state, life: toggle(state.life, action.id), skipped: { ...state.skipped, life: false } };
+    }
     case ACTIONS.TOGGLE_CATEGORY: {
-      if (!CATEGORY_IDS.has(action.id)) return state;
-      return { ...state, categories: toggle(state.categories, action.id), skipped: { ...state.skipped, categories: false } };
+      if (!suggestedCategories(state).some((c) => c.key === action.key)) return state;
+      return { ...state, categoriesOff: toggle(state.categoriesOff, action.key), skipped: { ...state.skipped, categories: false } };
+    }
+    case ACTIONS.ADD_CATEGORY: {
+      const name = String(action.name ?? "").trim().slice(0, 40);
+      if (!name) return state;
+      const key = customKey(name);
+      const exists = suggestedCategories(state).find((c) => c.key === key);
+      if (exists) return { ...state, categoriesOff: state.categoriesOff.filter((k) => k !== key) };
+      return { ...state, customCategories: [...state.customCategories, name], skipped: { ...state.skipped, categories: false } };
     }
     case ACTIONS.SET_WHATSAPP_ACTIVE:
       return { ...state, whatsappActive: Boolean(action.active), skipped: { ...state.skipped, whatsapp: false } };
@@ -145,14 +208,14 @@ export function reducer(state, action) {
     case ACTIONS.SKIP_STEP: {
       const id = STEPS[state.step];
       if (!SKIPPABLE_STEPS.includes(id)) return state;
-      return { ...state, skipped: { ...state.skipped, [id]: true }, step: Math.min(state.step + 1, STEP_COUNT - 1) };
+      return { ...state, ...(id === "life" ? { life: [] } : {}), skipped: { ...state.skipped, [id]: true }, step: Math.min(state.step + 1, STEP_COUNT - 1) };
     }
     case ACTIONS.SKIP_ALL:
       // R5: "Prefiro configurar por conta própria" vai direto ao passo 7.
       return {
         ...state,
         skipAll: true,
-        skipped: { account: true, card: true, income: true, goal: true, categories: true, whatsapp: true },
+        skipped: { account: true, card: true, income: true, goal: true, life: true, categories: true, whatsapp: true },
         step: STEP_COUNT - 1,
       };
     default:
@@ -216,7 +279,7 @@ export function goalErrors(s) {
 export const isGoalAnswered = (s) => Boolean(s.goal.name) || s.goal.none === true;
 
 /** R8: mínimo 1 categoria. */
-export const isCategoriesValid = (s) => s.categories.length >= 1;
+export const isCategoriesValid = (s) => selectedCategories(s).length >= 1;
 
 /** O passo atual permite avançar com os dados preenchidos? */
 export function canAdvance(state) {
@@ -232,6 +295,8 @@ export function canAdvance(state) {
       return state.income.kind !== null && Object.keys(incomeErrors(state)).length === 0;
     case "goal":
       return isGoalAnswered(state) && Object.keys(goalErrors(state)).length === 0;
+    case "life":
+      return true;
     case "categories":
       return isCategoriesValid(state);
     case "whatsapp":
@@ -254,7 +319,7 @@ const goalIncluded = (s) =>
   !s.skipped.goal &&
   Boolean(s.goal.name) &&
   moneyStatus(s.goal.amount) === "ok";
-const categoriesIncluded = (s) => !s.skipAll && !s.skipped.categories && s.categories.length >= 1;
+const categoriesIncluded = (s) => !s.skipAll && !s.skipped.categories && selectedCategories(s).length >= 1;
 
 /* ─── Resumo (passo 7) ─────────────────────────────────────── */
 
@@ -295,7 +360,7 @@ export function summaryRows(state) {
   } else rows.push({ key: "goal", label: "Meta", value: LATER_TEXT, done: false });
 
   if (categoriesIncluded(state)) {
-    const names = state.categories.map((id) => label(CATEGORY_OPTIONS, id, "id")).filter(Boolean);
+    const names = selectedCategories(state).map((c) => c.label);
     rows.push({ key: "categories", label: "Categorias", value: names.join(", "), done: true });
   } else rows.push({ key: "categories", label: "Categorias", value: DEFAULT_CATEGORIES_TEXT, done: false });
 
@@ -344,11 +409,11 @@ export function toSubmitData(state) {
     card,
     income,
     goal,
-    categories: categoriesIncluded(state) ? state.categories.filter((id) => CATEGORY_IDS.has(id)) : [],
+    categories: categoriesIncluded(state) ? selectedCategories(state).map(({ key, label: name, flowId }) => ({ key, name, flowId })) : [],
   };
 }
 
-/** Rótulo do contador do cabeçalho: "n/8" ou "Pronto". */
+/** Rótulo do contador do cabeçalho: "n/9" ou "Pronto". */
 export function stepCounterLabel(step) {
   return step >= STEP_COUNT ? "Pronto" : `${step}/${STEP_COUNT}`;
 }

@@ -14,6 +14,7 @@ import {
   AccountStep,
   CardStep,
   CategoriesStep,
+  LifeStep,
   DoneStep,
   GoalStep,
   InviteCard,
@@ -221,8 +222,11 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
     case "goal":
       footer = { primary: { label: "Continuar", disabled: !canAdvance(state), onClick: next }, secondary: { label: "Pular esta etapa", onClick: () => dispatch({ type: ACTIONS.SKIP_STEP }) } };
       break;
+    case "life":
+      footer = { primary: { label: "Montar minhas categorias", onClick: next }, secondary: { label: "Pular esta etapa", onClick: () => dispatch({ type: ACTIONS.SKIP_STEP }) } };
+      break;
     case "categories":
-      footer.primary = { label: "Salvar categorias", disabled: !canAdvance(state), onClick: next };
+      footer.primary = { label: "Ficou ótimo", disabled: !canAdvance(state), onClick: next };
       break;
     case "whatsapp":
       footer = { primary: { label: "Concluir", disabled: !state.whatsappActive, onClick: next }, secondary: { label: "Conectar depois", onClick: () => dispatch({ type: ACTIONS.SKIP_STEP }) } };
@@ -266,6 +270,7 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
       case "card": content = <CardStep {...common} cardSub={cardSub} setCardSub={setCardSub} />; break;
       case "income": content = <IncomeStep {...common} />; break;
       case "goal": content = <GoalStep {...common} />; break;
+      case "life": content = <LifeStep {...common} />; break;
       case "categories": content = <CategoriesStep {...common} />; break;
       case "whatsapp": content = <WhatsAppBlock {...common} ensureOrganization={ensureOrganization} onGrow={onGrow} />; break;
       case "done": content = <DoneStep state={state} errorMessage={errorMessage} nothingDone={nothingDone} isMobile={isMobile} />; break;

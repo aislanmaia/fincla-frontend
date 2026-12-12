@@ -1,7 +1,7 @@
 import React from "react";
 import { T } from "../../../tokens";
 import { G, S } from "../../../typography";
-import { MOTIVES, STEPS, summaryRows, LATER_TEXT, NO_GOAL_TEXT, GOAL_AMOUNT_LATER_TEXT, brl } from "./flowModel.js";
+import { MOTIVES, LIFE_OPTIONS, STEPS, summaryRows, LATER_TEXT, NO_GOAL_TEXT, GOAL_AMOUNT_LATER_TEXT, brl } from "./flowModel.js";
 import { ux } from "./uiScale.js";
 
 const WAITING_TEXT = "Aguardando sua resposta";
@@ -13,12 +13,14 @@ const ROWS = [
   { key: "card", step: "card" },
   { key: "income", step: "income" },
   { key: "goal", step: "goal" },
+  { key: "life", step: "life", label: "Seu dia a dia" },
   { key: "categories", step: "categories" },
   { key: "whatsapp", step: "whatsapp" },
 ];
 
 /** Respostas do usuário como pedaços curtos (cada um vira uma etiqueta). */
 function chipsFor(key, state, row) {
+  if (key === "life") return state.life.map((id) => LIFE_OPTIONS.find((o) => o.id === id)?.label).filter(Boolean);
   if (key === "motive") return state.motives.map((k) => MOTIVES.find((m) => m.key === k)?.label).filter(Boolean);
   if (!row.done) return [row.value];
   switch (key) {
@@ -60,10 +62,12 @@ export function LivePreviewPanel({ state, onJump }) {
     const stepIndex = STEPS.indexOf(def.step);
     const base = def.key === "motive"
       ? { label: def.label, value: state.skipAll ? LATER_TEXT : state.motives.length ? "ok" : WAITING_TEXT, done: state.motives.length > 0 && !state.skipAll }
-      : rowByKey[def.key];
+      : def.key === "life"
+        ? { label: def.label, value: "ok", done: !state.skipAll && !state.skipped.life && state.life.length > 0 }
+        : rowByKey[def.key];
     const active = current === def.step;
     const past = stepIndex < state.step || state.skipAll;
-    const answered = def.key === "motive" ? base.done : base.done || (def.key === "goal" && state.goal.none);
+    const answered = def.key === "motive" || def.key === "life" ? base.done : base.done || (def.key === "goal" && state.goal.none);
     const showAnswer = answered && (past || (active && answered));
     let chips;
     if (def.key === "goal" && state.goal.none && (past || active)) chips = [NO_GOAL_TEXT];

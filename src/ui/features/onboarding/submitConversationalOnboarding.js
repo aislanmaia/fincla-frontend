@@ -3,6 +3,7 @@ import { createCreditCard, listCreditCards } from "../../../api/creditCards";
 import { createGoal, listGoals } from "../../../api/goals";
 import {
   createOrganizationInvitations,
+  createTag,
   createRecurringSeries,
   formatOnboardingApiError,
   getMyOrganizations,
@@ -13,7 +14,7 @@ import { buildCreateCreditCardPayload } from "../../data/creditCardsAdapter.js";
 import { moneyInputStatus } from "../../money/moneyInput.js";
 import {
   findEquivalentRecurringSeries,
-  persistOnboardingCategories,
+  persistOnboardingCategoryPicks,
   pickIncomeCategoryTagId,
   resolveOnboardingOrganization,
 } from "./onboardingApi.js";
@@ -213,7 +214,7 @@ export async function submitConversationalOnboarding(data) {
     // Categorias em destaque
     if (data?.categories?.length) {
       await runOptionalStep("Não foi possível destacar as categorias escolhidas.", () =>
-        persistOnboardingCategories(data.categories, loadCategoryTags),
+        persistOnboardingCategoryPicks(data.categories, loadCategoryTags, (body) => createTag(orgId, body)),
       );
     }
 

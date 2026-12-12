@@ -76,7 +76,9 @@ function goToStep(n) {
   if (n === 5) return;
   fillGoal();
   if (n === 6) return;
-  click("Salvar categorias");
+  click("Montar minhas categorias");
+  if (n === 7) return;
+  click("Ficou ótimo");
 }
 
 beforeEach(() => {
@@ -88,7 +90,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("ConversationalOnboarding — jornada feliz", () => {
-  it.each([["desktop", false], ["mobile", true]])("%s: percorre os 7 passos e entrega os dados no contrato", (_name, isMobile) => {
+  it.each([["desktop", false], ["mobile", true]])("%s: percorre os passos e entrega os dados no contrato", (_name, isMobile) => {
     const { onComplete } = mount({ isMobile, welcome: true });
     // boas-vindas: só a apresentação da Ana, sem pergunta e sem barra de progresso
     expect(screen.getByText(/Oi, Marina! Sou a/)).toBeTruthy();
@@ -98,14 +100,14 @@ describe("ConversationalOnboarding — jornada feliz", () => {
     click("Vamos lá");
 
     // passo 1: a pergunta dos motivos
-    expect(screen.getByText("1/8")).toBeTruthy();
+    expect(screen.getByText("1/9")).toBeTruthy();
     expect(said(/O que te trouxe até aqui/)).toBe(true);
     click("Controlar o cartão de crédito");
     click("Juntar dinheiro para uma meta");
     click("Continuar");
 
     // passo 2: a boas-vindas sai de cena. Celular: as respostas continuam como balões; desktop: um passo por vez, e o painel guarda o histórico.
-    expect(screen.getByText("2/8")).toBeTruthy();
+    expect(screen.getByText("2/9")).toBeTruthy();
     expect(screen.queryByText(/Vou te fazer algumas perguntas rápidas/)).toBeNull();
     expect(screen.queryByRole("button", { name: "Sair do vermelho" })).toBeNull();
     expect(said(/vamos criar sua primeira conta/)).toBe(true);
@@ -113,26 +115,36 @@ describe("ConversationalOnboarding — jornada feliz", () => {
     else expect(within(screen.getByTestId("preview-motive")).getByText("Controlar o cartão de crédito")).toBeTruthy();
 
     fillAccount();
-    expect(screen.getByText("3/8")).toBeTruthy();
+    expect(screen.getByText("3/9")).toBeTruthy();
     if (isMobile) expect(screen.getByText(/Nubank · Corrente · saldo R\$ 2\.450,00/)).toBeTruthy();
     else expect(within(screen.getByTestId("preview-account")).getByText("Nubank")).toBeTruthy();
 
     fillCard();
-    expect(screen.getByText("4/8")).toBeTruthy();
+    expect(screen.getByText("4/9")).toBeTruthy();
     if (isMobile) expect(screen.getByText(/Roxinho · Visa · final 7728/)).toBeTruthy();
     else expect(within(screen.getByTestId("preview-card")).getByText("Roxinho")).toBeTruthy();
 
     fillIncome();
-    expect(screen.getByText("5/8")).toBeTruthy();
+    expect(screen.getByText("5/9")).toBeTruthy();
     expect(said(/Tem alguma meta em mente/)).toBe(true);
     fillGoal();
-    expect(screen.getByText("6/8")).toBeTruthy();
+    // passo 6: a vida da pessoa (a Ana monta as categorias a partir disso)
+    expect(screen.getByText("6/9")).toBeTruthy();
+    expect(said(/quais destes fazem parte da sua vida/)).toBe(true);
+    expect(screen.queryByText(/Quais categorias fazem parte do seu mês/)).toBeNull();
+    click("Streaming");
+    click("Pet");
+    click("Montar minhas categorias");
 
+    // passo 7: categorias sugeridas, as da vida dela marcadas "você"
+    expect(screen.getByText("7/9")).toBeTruthy();
+    expect(said(/Montei estas 6 categorias/)).toBe(true);
+    expect(screen.getByText("6 selecionadas")).toBeTruthy();
     fireEvent.click(btn("Lazer"));
-    expect(screen.getByText("4 selecionadas")).toBeTruthy();
-    click("Salvar categorias");
+    expect(screen.getByText("5 selecionadas")).toBeTruthy();
+    click("Ficou ótimo");
 
-    expect(screen.getByText("7/8")).toBeTruthy();
+    expect(screen.getByText("8/9")).toBeTruthy();
     click("Conectar depois");
 
     expect(screen.queryByRole("progressbar")).toBeNull(); // sem barra de progresso no final
@@ -154,7 +166,13 @@ describe("ConversationalOnboarding — jornada feliz", () => {
       card: { nickname: "Roxinho", brand: "visa", last4: "7728", closingDay: 3, dueDay: 10, limit: "" },
       income: { kind: "fixed", amount: "4.800,00", day: 5 },
       goal: { name: "Reserva de emergência", amount: "18.000" },
-      categories: ["moradia", "alimentacao", "transporte", "lazer"],
+      categories: [
+        { key: "assinaturas", name: "Assinaturas", flowId: "assinaturas" },
+        { key: "c:pet", name: "Pet", flowId: null },
+        { key: "alimentacao", name: "Alimentação", flowId: "alimentacao" },
+        { key: "moradia", name: "Moradia", flowId: "moradia" },
+        { key: "saude", name: "Saúde", flowId: "saude" },
+      ],
     });
   });
 
@@ -166,7 +184,7 @@ describe("ConversationalOnboarding — jornada feliz", () => {
     expect(screen.getByRole("button", { name: /Não uso cartão/ }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByText(/Sem problemas! Se quiser cadastrar um cartão depois/)).toBeTruthy();
     click("Continuar sem cartão");
-    expect(screen.getByText("4/8")).toBeTruthy();
+    expect(screen.getByText("4/9")).toBeTruthy();
   });
 
   it("cartão: limite opcional e 'Pular limite' salva sem limite", () => {
@@ -185,9 +203,9 @@ describe("ConversationalOnboarding — jornada feliz", () => {
     click("Continuar");
     expect(said(/Quer informar o limite/)).toBe(true);
     click("Pular limite");
-    expect(screen.getByText("4/8")).toBeTruthy();
+    expect(screen.getByText("4/9")).toBeTruthy();
     // pula o resto até o fim
-    for (let i = 0; i < 4; i += 1) fireEvent.click(screen.getByRole("button", { name: "Pular" }));
+    for (let i = 0; i < 5; i += 1) fireEvent.click(screen.getByRole("button", { name: "Pular" }));
     click("Ver meu Fincla");
     expect(onComplete.mock.calls[0][0].card).toEqual({ nickname: "Itaú", brand: "elo", last4: "0000", closingDay: 20, dueDay: 28, limit: "" });
   });
@@ -197,15 +215,15 @@ describe("ConversationalOnboarding — jornada feliz", () => {
     goToStep(3);
     click("Sim, uso cartão");
     click("Não tenho o cartão agora");
-    expect(screen.getByText("4/8")).toBeTruthy();
-    for (let i = 0; i < 4; i += 1) fireEvent.click(screen.getByRole("button", { name: "Pular" }));
+    expect(screen.getByText("4/9")).toBeTruthy();
+    for (let i = 0; i < 5; i += 1) fireEvent.click(screen.getByRole("button", { name: "Pular" }));
     click("Ver meu Fincla");
     expect(onComplete.mock.calls[0][0].card).toBeNull();
   });
 });
 
 describe("ConversationalOnboarding — atalhos", () => {
-  it("'Prefiro configurar por conta própria' vai ao passo 7 com tudo por configurar", () => {
+  it("'Prefiro configurar por conta própria' vai ao passo final com tudo por configurar", () => {
     const { onComplete } = mount({ welcome: true });
     click("Prefiro configurar por conta própria");
     expect(screen.queryByRole("progressbar")).toBeNull();
@@ -222,35 +240,35 @@ describe("ConversationalOnboarding — atalhos", () => {
     mount({ welcome: true });
     click("Prefiro configurar por conta própria");
     click("Voltar");
-    expect(screen.getByText("1/8")).toBeTruthy();
+    expect(screen.getByText("1/9")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Continuar" })).toBeTruthy();
   });
 
   it("voltar mantém o que foi respondido (celular: a conversa continua na tela)", () => {
     mount({ isMobile: true });
     goToStep(3);
-    expect(screen.getByText("3/8")).toBeTruthy();
+    expect(screen.getByText("3/9")).toBeTruthy();
     click("Voltar");
-    expect(screen.getByText("2/8")).toBeTruthy();
+    expect(screen.getByText("2/9")).toBeTruthy();
     expect(screen.getByLabelText("Nome da conta").value).toBe("Nubank");
     expect(screen.getByLabelText("Saldo inicial (R$)").value).toBe("2.450,00");
     // a pergunta do passo 3 continua abaixo, só leitura
     expect(said(/Você usa cartão de crédito/)).toBe(true);
     click("Criar conta e continuar");
-    expect(screen.getByText("3/8")).toBeTruthy();
+    expect(screen.getByText("3/9")).toBeTruthy();
   });
 
   it("desktop: voltar mostra só o passo anterior, preenchido, e o painel leva a qualquer etapa respondida", () => {
     mount();
     goToStep(3);
     click("Voltar");
-    expect(screen.getByText("2/8")).toBeTruthy();
+    expect(screen.getByText("2/9")).toBeTruthy();
     expect(screen.getByLabelText("Nome da conta").value).toBe("Nubank");
     expect(said(/Você usa cartão de crédito/)).toBe(false); // um passo por vez
     click("Criar conta e continuar");
     // clicar numa etapa já respondida no painel volta a ela
     fireEvent.click(screen.getByRole("button", { name: "Editar Conta" }));
-    expect(screen.getByText("2/8")).toBeTruthy();
+    expect(screen.getByText("2/9")).toBeTruthy();
     expect(screen.getByLabelText("Saldo inicial (R$)").value).toBe("2.450,00");
   });
 
@@ -270,7 +288,7 @@ describe("ConversationalOnboarding — atalhos", () => {
   it("pular cada passo marca 'Configurar depois' e não envia nada", () => {
     const { onComplete } = mount();
     fireEvent.click(btn("Pular")); // passo 1
-    for (let i = 0; i < 6; i += 1) fireEvent.click(btn("Pular")); // 2 a 7
+    for (let i = 0; i < 7; i += 1) fireEvent.click(btn("Pular")); // 2 a 8
     expect(screen.queryByRole("progressbar")).toBeNull();
     expect(screen.queryByRole("list", { name: "Resumo" })).toBeNull();
     expect(screen.getByText(/Você configura do seu jeito/)).toBeTruthy();
@@ -358,8 +376,9 @@ describe("ConversationalOnboarding — validações", () => {
     click("Continuar");
     click("Nenhuma por enquanto");
     click("Continuar");
-    for (const name of ["Moradia", "Alimentação", "Transporte"]) fireEvent.click(btn(name));
-    expect(btn("Salvar categorias").disabled).toBe(true);
+    click("Montar minhas categorias");
+    for (const name of ["Moradia", "Alimentação", "Saúde", "Lazer"]) fireEvent.click(btn(name));
+    expect(btn("Ficou ótimo").disabled).toBe(true);
     expect(screen.getByText("0 selecionadas")).toBeTruthy();
   });
 
@@ -371,7 +390,8 @@ describe("ConversationalOnboarding — validações", () => {
     click("Continuar");
     click("Nenhuma por enquanto");
     click("Continuar");
-    click("Salvar categorias");
+    click("Montar minhas categorias");
+    click("Ficou ótimo");
     click("Conectar depois");
     click("Ver meu Fincla");
     expect(onComplete.mock.calls[0][0].income).toEqual({ kind: "varies" });
@@ -404,7 +424,7 @@ describe("ConversationalOnboarding — conclusão e WhatsApp", () => {
       expires_at: new Date(Date.now() + 600000).toISOString(), wa_me_url: "https://wa.me/5585?text=654321",
     });
     const { onComplete } = mount();
-    goToStep(7);
+    goToStep(8);
     expect(mocks.resolveOnboardingOrganization).not.toHaveBeenCalled();
     expect(btn("Concluir").disabled).toBe(true);
     type("Número do WhatsApp", "11 98765-4321");
@@ -424,7 +444,7 @@ describe("ConversationalOnboarding — conclusão e WhatsApp", () => {
 
   it("Open Finance nunca é renderizado", () => {
     mount();
-    goToStep(7);
+    goToStep(8);
     expect(screen.getByTestId("conversational-onboarding").dataset.openFinance).toBe("off");
     expect(screen.queryByText(/Conectar banco/)).toBeNull();
     expect(screen.queryByText(/Open Finance/i)).toBeNull();
@@ -492,7 +512,7 @@ describe("ConversationalOnboarding — meta é uma etapa própria e nunca obriga
     expect(btn("Continuar").disabled).toBe(false);
     click("Mudar resposta");
     click("Pular esta etapa");
-    expect(screen.getByText("6/8")).toBeTruthy();
+    expect(screen.getByText("6/9")).toBeTruthy();
   });
 
   it("meta sem valor não cria meta (só fica guardada) e o valor digitado errado trava", () => {
@@ -504,11 +524,42 @@ describe("ConversationalOnboarding — meta é uma etapa própria e nunca obriga
     expect(btn("Continuar").disabled).toBe(true);
     type("Valor da meta (opcional)", "");
     click("Continuar");
-    click("Salvar categorias");
+    click("Montar minhas categorias");
+    click("Ficou ótimo");
     click("Conectar depois");
     expect(within(screen.getByRole("list", { name: "Resumo" })).getByText("Viagem · valor a definir")).toBeTruthy();
     click("Ver meu Fincla");
     expect(onComplete.mock.calls[0][0].goal).toBeNull();
+  });
+});
+
+describe("ConversationalOnboarding — a vida da pessoa e as categorias sugeridas", () => {
+  it("'Pular esta etapa' na vida mantém as categorias de fábrica e o painel mostra o dia a dia", () => {
+    const { onComplete } = mount();
+    goToStep(6);
+    click("Pet");
+    expect(within(screen.getByTestId("preview-life")).getByText("Pet")).toBeTruthy();
+    click("Pular esta etapa");
+    expect(screen.getByText("7/9")).toBeTruthy();
+    expect(screen.getByText("4 selecionadas")).toBeTruthy(); // só as de fábrica; Pet saiu junto com a resposta
+    click("Ficou ótimo");
+    click("Conectar depois");
+    click("Ver meu Fincla");
+    expect(onComplete.mock.calls[0][0].categories.map((c) => c.name)).toEqual(["Alimentação", "Moradia", "Saúde", "Lazer"]);
+  });
+
+  it("'+ Criar outra categoria' adiciona uma categoria nova marcada 'você' e a entrega no contrato", () => {
+    const { onComplete } = mount();
+    goToStep(7);
+    click("+ Criar outra categoria");
+    type("Nome da categoria", "Presentes");
+    click("Adicionar");
+    expect(screen.getByText("5 selecionadas")).toBeTruthy();
+    expect(btn(/^Presentes/)).toBeTruthy();
+    click("Ficou ótimo");
+    click("Conectar depois");
+    click("Ver meu Fincla");
+    expect(onComplete.mock.calls[0][0].categories.at(-1)).toEqual({ key: "c:presentes", name: "Presentes", flowId: null });
   });
 });
 
@@ -524,7 +575,7 @@ describe("ConversationalOnboarding — Ana no notebook e no celular", () => {
 
   it("a pose do celular usa a moldura larga (o braço não é cortado)", () => {
     mount();
-    goToStep(7);
+    goToStep(8);
     const img = screen.getByTestId("ana-pop").querySelector("img");
     expect(img.getAttribute("src")).toBe("/ana/celular.webp");
     expect(img.style.maskImage || img.style.webkitMaskImage || img.getAttribute("style")).toMatch(/38%/);

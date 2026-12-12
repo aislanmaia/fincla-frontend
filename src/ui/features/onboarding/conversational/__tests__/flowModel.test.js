@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
-  ACCOUNT_TYPES, ACTIONS, CARD_BRANDS, CATEGORY_OPTIONS, DEFAULT_CATEGORIES, MOTIVES, OPEN_FINANCE_ENABLED, STEPS,
-  accountErrors, canAdvance, cardErrors, initialState, reducer, stepCounterLabel, summaryRows, toSubmitData,
+  ACCOUNT_TYPES, ACTIONS, CARD_BRANDS, CATEGORY_OPTIONS, FACTORY_CATEGORIES, LIFE_OPTIONS, MOTIVES, OPEN_FINANCE_ENABLED, STEPS,
+  accountErrors, canAdvance, cardErrors, initialState, reducer, selectedCategories, stepCounterLabel, summaryRows, toSubmitData,
 } from "../flowModel.js";
 
 const run = (state, ...actions) => actions.reduce(reducer, state);
@@ -27,7 +27,7 @@ function happy() {
 
 describe("constants", () => {
   it("has the 7 steps in order and Open Finance off", () => {
-    expect(STEPS).toEqual(["motive", "account", "card", "income", "goal", "categories", "whatsapp", "done"]);
+    expect(STEPS).toEqual(["motive", "account", "card", "income", "goal", "life", "categories", "whatsapp", "done"]);
     expect(OPEN_FINANCE_ENABLED).toBe(false);
   });
   it("maps motives to API keys (spec 9.5)", () => {
@@ -50,8 +50,8 @@ describe("constants", () => {
       Moradia: "moradia", Alimentação: "alimentacao", Transporte: "transporte", Lazer: "lazer",
       Saúde: "saude", Assinaturas: "assinaturas", Educação: "educacao",
     });
-    expect(initialState().categories).toEqual(["moradia", "alimentacao", "transporte"]);
-    expect(DEFAULT_CATEGORIES).toEqual(["moradia", "alimentacao", "transporte"]);
+    expect(selectedCategories(initialState()).map((c) => c.key)).toEqual(FACTORY_CATEGORIES);
+    expect(LIFE_OPTIONS).toHaveLength(12);
   });
 });
 
@@ -160,16 +160,52 @@ describe("goal is its own step and never mandatory", () => {
   });
 });
 
-describe("R8 categories", () => {
-  it("requires at least one and toggles by id", () => {
-    let s = { ...initialState(), step: 5 };
+describe("life and suggested categories", () => {
+  it("factory categories come without any answer", () => {
+    expect(selectedCategories(initialState()).map((c) => c.label)).toEqual(["Alimentação", "Moradia", "Saúde", "Lazer"]);
+    expect(selectedCategories(initialState()).some((c) => c.fromYou)).toBe(false);
+  });
+  it("life answers add categories marked 'from you' (existing ones are reused, new ones are custom)", () => {
+    const s = run(initialState(), { type: A.TOGGLE_LIFE, id: "streaming" }, { type: A.TOGGLE_LIFE, id: "pet" }, { type: A.TOGGLE_LIFE, id: "rent" });
+    const sel = selectedCategories(s);
+    expect(sel.map((c) => c.label)).toEqual(["Assinaturas", "Pet", "Moradia", "Alimentação", "Saúde", "Lazer"]);
+    expect(sel.filter((c) => c.fromYou).map((c) => c.label)).toEqual(["Assinaturas", "Pet", "Moradia"]);
+    expect(sel.find((c) => c.label === "Pet")).toMatchObject({ flowId: null });
+    expect(sel.find((c) => c.label === "Assinaturas")).toMatchObject({ flowId: "assinaturas" });
+  });
+  it("two life answers that map to the same category give one category", () => {
+    const s = run(initialState(), { type: A.TOGGLE_LIFE, id: "rent" }, { type: A.TOGGLE_LIFE, id: "financing" });
+    expect(selectedCategories(s).filter((c) => c.label === "Moradia")).toHaveLength(1);
+  });
+  it("requires at least one category; toggling turns suggestions off and back on", () => {
+    let s = { ...initialState(), step: 6 };
     expect(canAdvance(s)).toBe(true);
-    s = run(s, ...DEFAULT_CATEGORIES.map((id) => ({ type: A.TOGGLE_CATEGORY, id })));
-    expect(s.categories).toEqual([]);
+    s = run(s, ...FACTORY_CATEGORIES.map((key) => ({ type: A.TOGGLE_CATEGORY, key })));
+    expect(selectedCategories(s)).toEqual([]);
     expect(canAdvance(s)).toBe(false);
-    s = run(s, { type: A.TOGGLE_CATEGORY, id: "lazer" }, { type: A.TOGGLE_CATEGORY, id: "negocios" });
-    expect(s.categories).toEqual(["lazer"]);
+    s = run(s, { type: A.TOGGLE_CATEGORY, key: "lazer" }, { type: A.TOGGLE_CATEGORY, key: "nao-existe" });
+    expect(selectedCategories(s).map((c) => c.key)).toEqual(["lazer"]);
     expect(canAdvance(s)).toBe(true);
+  });
+  it("a category the user creates is added once, case-insensitively, and can be re-enabled", () => {
+    let s = run(initialState(), { type: A.ADD_CATEGORY, name: " Presentes " }, { type: A.ADD_CATEGORY, name: "presentes" }, { type: A.ADD_CATEGORY, name: "  " });
+    expect(selectedCategories(s).filter((c) => c.label === "Presentes")).toHaveLength(1);
+    s = run(s, { type: A.TOGGLE_CATEGORY, key: "c:presentes" });
+    expect(selectedCategories(s).some((c) => c.label === "Presentes")).toBe(false);
+    s = run(s, { type: A.ADD_CATEGORY, name: "Presentes" });
+    expect(selectedCategories(s).some((c) => c.label === "Presentes")).toBe(true);
+  });
+  it("life is skippable (clears the answers) and never blocks", () => {
+    let s = run({ ...initialState(), step: 5 }, { type: A.TOGGLE_LIFE, id: "pet" });
+    expect(canAdvance(s)).toBe(true);
+    s = run(s, { type: A.SKIP_STEP });
+    expect(s).toMatchObject({ step: 6, life: [] });
+    expect(s.skipped.life).toBe(true);
+  });
+  it("submit carries key, name and flowId of the selected categories", () => {
+    const s = run(initialState(), { type: A.TOGGLE_LIFE, id: "delivery" });
+    expect(toSubmitData(s).categories[0]).toEqual({ key: "c:delivery", name: "Delivery", flowId: null });
+    expect(toSubmitData(s).categories.map((c) => c.flowId)).toEqual([null, "alimentacao", "moradia", "saude", "lazer"]);
   });
 });
 
@@ -180,14 +216,14 @@ describe("navigation", () => {
     expect(s.step).toBe(1);
     expect(s.account.name).toBe("Conta principal");
     expect(run(initialState(), { type: A.BACK }).step).toBe(0);
-    expect(run({ ...initialState(), step: 7 }, { type: A.NEXT }).step).toBe(7);
+    expect(run({ ...initialState(), step: 8 }, { type: A.NEXT }).step).toBe(8);
   });
   it("skip marks the step and advances; motive and done are not skippable", () => {
     const s = run({ ...initialState(), step: 1 }, { type: A.SKIP_STEP });
     expect(s.skipped.account).toBe(true);
     expect(s.step).toBe(2);
     expect(run(initialState(), { type: A.SKIP_STEP }).step).toBe(0);
-    expect(run({ ...initialState(), step: 7 }, { type: A.SKIP_STEP }).step).toBe(7);
+    expect(run({ ...initialState(), step: 8 }, { type: A.SKIP_STEP }).step).toBe(8);
   });
   it("editing a skipped step un-skips it", () => {
     let s = run({ ...initialState(), step: 1 }, { type: A.SKIP_STEP });
@@ -196,7 +232,7 @@ describe("navigation", () => {
   });
   it("R5: skip-all jumps to the last step and marks everything for later", () => {
     const s = run(initialState("Ana"), { type: A.SKIP_ALL });
-    expect(s.step).toBe(7);
+    expect(s.step).toBe(8);
     expect(s.skipAll).toBe(true);
     expect(summaryRows(s).every((r) => !r.done)).toBe(true);
   });
@@ -205,9 +241,9 @@ describe("navigation", () => {
     expect(run(initialState(), { type: A.GO_TO, step: 99 }).step).toBe(0);
   });
   it("counter label", () => {
-    expect(stepCounterLabel(1)).toBe("1/8");
-    expect(stepCounterLabel(7)).toBe("7/8");
-    expect(stepCounterLabel(8)).toBe("Pronto");
+    expect(stepCounterLabel(1)).toBe("1/9");
+    expect(stepCounterLabel(8)).toBe("8/9");
+    expect(stepCounterLabel(9)).toBe("Pronto");
   });
 });
 
@@ -220,13 +256,13 @@ describe("summaryRows (R9)", () => {
     expect(rows.card.value).toBe("Nubank · final 7728");
     expect(rows.income.value).toBe("R$ 4.800,00 por mês, dia 5");
     expect(rows.goal.value).toBe("Reserva de emergência: R$ 18.000,00");
-    expect(rows.categories.value).toBe("Moradia, Alimentação, Transporte");
+    expect(rows.categories.value).toBe("Alimentação, Moradia, Saúde, Lazer");
     expect(rows.whatsapp.value).toBe("Conectado");
     expect(Object.values(rows).every((r) => r.done)).toBe(true);
   });
   it("skipped items read 'Configurar depois' (categories: Padrão) and never 'done'", () => {
     let s = initialState();
-    s = run({ ...s, step: 1 }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP });
+    s = run({ ...s, step: 1 }, ...Array.from({ length: 7 }, () => ({ type: A.SKIP_STEP })));
     const rows = byKey(s);
     expect(rows.account).toMatchObject({ value: "Configurar depois", done: false });
     expect(rows.card).toMatchObject({ value: "Configurar depois", done: false });
@@ -260,7 +296,12 @@ describe("toSubmitData (contract 00-contract.md)", () => {
       card: { nickname: "Nubank", brand: "mastercard", last4: "7728", closingDay: 3, dueDay: 10, limit: "5.000" },
       income: { kind: "fixed", amount: "4.800,00", day: 5 },
       goal: { name: "Reserva de emergência", amount: "18.000" },
-      categories: ["moradia", "alimentacao", "transporte"],
+      categories: [
+        { key: "alimentacao", name: "Alimentação", flowId: "alimentacao" },
+        { key: "moradia", name: "Moradia", flowId: "moradia" },
+        { key: "saude", name: "Saúde", flowId: "saude" },
+        { key: "lazer", name: "Lazer", flowId: "lazer" },
+      ],
     });
   });
   it("card limit may be empty and numbers are numbers", () => {
@@ -268,7 +309,7 @@ describe("toSubmitData (contract 00-contract.md)", () => {
     expect(toSubmitData(s).card).toMatchObject({ limit: "", closingDay: 3, dueDay: 10 });
   });
   it("skipped steps become null / skip / [] (categories: default)", () => {
-    const s = run({ ...happy(), step: 1 }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP });
+    const s = run({ ...happy(), step: 1 }, ...Array.from({ length: 7 }, () => ({ type: A.SKIP_STEP })));
     expect(toSubmitData(s)).toMatchObject({ account: null, card: null, income: { kind: "skip" }, goal: null, categories: [], motives: ["control_card", "save_for_goal"] });
   });
   it("card only exists with an account", () => {

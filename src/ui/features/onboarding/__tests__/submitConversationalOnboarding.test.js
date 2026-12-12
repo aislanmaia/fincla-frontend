@@ -63,7 +63,10 @@ const fullData = () => ({
   card: { nickname: "Nubank", brand: "mastercard", last4: "7728", closingDay: 3, dueDay: 10, limit: "5.000" },
   income: { kind: "fixed", amount: "4.800,00", day: 5 },
   goal: { name: "Reserva de emergência", amount: "18.000" },
-  categories: ["moradia", "transporte"],
+  categories: [
+    { key: "moradia", name: "Moradia", flowId: "moradia" },
+    { key: "c:pet", name: "Pet", flowId: null },
+  ],
 });
 
 const profileCalls = () => mocks.updateMyProfile.mock.calls.map((c) => c[0]);
@@ -196,7 +199,7 @@ describe("submitConversationalOnboarding", () => {
     ["card", "createCreditCard", "Não foi possível salvar o cartão."],
     ["income", "createRecurringSeries", "Não foi possível salvar a receita recorrente."],
     ["goal", "createGoal", "Não foi possível criar a meta."],
-    ["categories", "updateTag", "Não foi possível destacar as categorias escolhidas."],
+    ["categories", "createTag", "Não foi possível destacar as categorias escolhidas."],
   ])("step %s failing alone", (_name, mockName, warning) => {
     it("warns, keeps going and still marks onboarding_completed", async () => {
       mocks[mockName].mockRejectedValue(new Error("boom"));
@@ -205,8 +208,43 @@ describe("submitConversationalOnboarding", () => {
       expect(profileCalls().at(-1)).toEqual({ onboarding_completed: true });
       // as outras etapas independentes seguiram
       if (mockName !== "createGoal") expect(mocks.createGoal).toHaveBeenCalled();
-      if (mockName !== "updateTag") expect(mocks.updateTag).toHaveBeenCalled();
+      if (mockName !== "createTag") expect(mocks.createTag).toHaveBeenCalled();
     });
+  });
+
+  it("categories: existing ones are highlighted, new ones are created with the category tag type", async () => {
+    mocks.createTag.mockResolvedValue({ id: "t-pet" });
+    await submitConversationalOnboarding(fullData());
+    expect(mocks.updateTag).toHaveBeenCalledWith("t-home", expect.objectContaining({ is_onboarding_highlight: true, sort_order: 0 }));
+    expect(mocks.createTag).toHaveBeenCalledTimes(1);
+    expect(mocks.createTag).toHaveBeenCalledWith("org-1", expect.objectContaining({
+      name: "Pet", tag_type_id: "tt-cat", is_onboarding_highlight: true, sort_order: 1, allowed_transaction_types: ["expense"],
+    }));
+  });
+
+  it("categories: recognises the seed's current icon keys (house, heart-pulse, monitor-smartphone)", async () => {
+    mocks.listTags.mockResolvedValue({
+      tags: [
+        { id: "t-h", name: "Housing", icon_key: "house", color: "#1", tag_type: tagType },
+        { id: "t-s", name: "Health", icon_key: "heart-pulse", color: "#2", tag_type: tagType },
+        { id: "t-sub", name: "Subscriptions & Software", icon_key: "monitor-smartphone", color: "#3", tag_type: tagType },
+      ],
+    });
+    const data = { ...fullData(), categories: [
+      { key: "moradia", name: "Moradia", flowId: "moradia" },
+      { key: "saude", name: "Saúde", flowId: "saude" },
+      { key: "assinaturas", name: "Assinaturas", flowId: "assinaturas" },
+    ] };
+    await submitConversationalOnboarding(data);
+    expect(mocks.updateTag.mock.calls.map((c) => [c[0], c[1].sort_order])).toEqual([["t-h", 0], ["t-s", 1], ["t-sub", 2]]);
+    expect(mocks.createTag).not.toHaveBeenCalled();
+  });
+
+  it("categories: a new one that already exists by name is highlighted, not duplicated", async () => {
+    const data = { ...fullData(), categories: [{ key: "c:moradia", name: "moradia", flowId: null }] };
+    await submitConversationalOnboarding(data);
+    expect(mocks.createTag).not.toHaveBeenCalled();
+    expect(mocks.updateTag).toHaveBeenCalledWith("t-home", expect.objectContaining({ is_onboarding_highlight: true }));
   });
 
   it("motives failing alone warns and completes", async () => {
