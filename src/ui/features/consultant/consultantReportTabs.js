@@ -14,3 +14,13 @@ export const CLIENT_REPORT_TABS = [
 
 /** A aba padrão (primeira ativa). */
 export const DEFAULT_CLIENT_REPORT_TAB = "overview";
+
+/** `true` para o id de uma aba ativa (aceita no `?tab=` do endereço do relatório). */
+export function isClientReportTab(id) {
+  return CLIENT_REPORT_TABS.some((tab) => tab.id === id && !tab.soon);
+}
+
+/** A aba que o relatório abre para um cliente: Dívidas quando tem parcela atrasada, senão a padrão. */
+export function clientReportTabFor(client) {
+  return Number(client?.late_debt_installments) > 0 ? "debts" : undefined;
+}

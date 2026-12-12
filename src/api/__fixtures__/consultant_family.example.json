@@ -80,6 +80,18 @@
       "currency": "BRL"
     },
     "loans_complete": true,
+    "loans_by_client": [
+      {
+        "organization_id": "b18d04f6-9e77-4a21-8c53-1d2e3f4a5b6c",
+        "client_name": "Carlos Mendes",
+        "loans_debt": {
+          "amount": "3000.00",
+          "currency": "BRL"
+        },
+        "loans_complete": true,
+        "late_installments": 1
+      }
+    ],
     "organizations_count": 2,
     "as_of_date": "2026-06-30",
     "consolidation": {
@@ -298,7 +310,17 @@
         "last_invoice_status": "overdue",
         "risk_score": 78,
         "debt_pct_complete": true,
-        "uncertain": false
+        "uncertain": false,
+        "late_debt_installments": 1,
+        "first_late_debt": {
+          "debt_id": "9c1f2e3d-4b5a-4c6d-8e7f-0a1b2c3d4e5f",
+          "debt_name": "Financiamento do carro",
+          "due_date": "2026-06-10",
+          "amount": {
+            "amount": "1873.47",
+            "currency": "BRL"
+          }
+        }
       },
       {
         "organization_id": "c29e15a7-0f88-43b4-b6d9-2e3f4a5b6c7d",
@@ -312,7 +334,9 @@
         "last_invoice_status": "paid",
         "risk_score": 0,
         "debt_pct_complete": false,
-        "uncertain": true
+        "uncertain": true,
+        "late_debt_installments": 0,
+        "first_late_debt": null
       }
     ],
     "total": 2,

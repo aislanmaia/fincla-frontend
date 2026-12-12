@@ -6,6 +6,16 @@ import { G } from "../../typography";
 import { fmtSgn } from "../../formatters";
 import { HealthRing, Icon } from "./consultantUi";
 import { UNCERTAIN_HINT, UncertainBadge } from "./UncertainBadge";
+import { LateDebtBadge } from "./LateDebtBadge";
+import { hasLateDebt, lateDebtSentence, riskSituationText } from "./consultantClientsView.js";
+import { clientReportTabFor } from "./consultantReportTabs.js";
+
+/** Abre o relatório; cliente com parcela atrasada abre direto na aba Dívidas. */
+function openReport(onOpenClient, client) {
+  const tab = clientReportTabFor(client);
+  if (tab) onOpenClient?.(client.organization_id, tab);
+  else onOpenClient?.(client.organization_id);
+}
 
 /**
  * O anel mostra o `health` CANÔNICO do cliente, não `100 - risk_score`.
@@ -21,27 +31,29 @@ import { UNCERTAIN_HINT, UncertainBadge } from "./UncertainBadge";
  */
 function AttentionItem({ client, health, onOpenClient, onEvaluate, evaluateLocked }) {
   const canEvaluate = typeof onEvaluate === "function" && !evaluateLocked;
+  // O código técnico (`debt_late:` / `debt_incomplete:`) nunca vai para a tela.
+  const riskText = riskSituationText(client);
+  const lateSentence = lateDebtSentence(client);
   return (
     <div style={{ display: "flex", alignItems: "center", gap: 12, padding: "13px 16px", borderBottom: `1px solid ${T.border}` }}>
       <HealthRing health={health} size={42} stroke={4} />
       <div style={{ flex: 1, minWidth: 0 }}>
         <div
           style={{ ...G, fontSize: 13.5, fontWeight: 700, color: T.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", cursor: "pointer" }}
-          onClick={() => onOpenClient?.(client.organization_id)}
+          onClick={() => openReport(onOpenClient, client)}
         >
           {client.client_name}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 3 }}>
-          {client.uncertain ? (
-            <>
-              <UncertainBadge />
-              <span style={{ ...G, fontSize: 11, color: T.inkLight }}>{UNCERTAIN_HINT}</span>
-            </>
-          ) : client.main_situation && (
+          {hasLateDebt(client) && <LateDebtBadge />}
+          {client.uncertain && <UncertainBadge />}
+          {!client.uncertain && riskText && (
             <span style={{ ...G, fontSize: 11, color: T.red, background: T.redLight, borderRadius: 99, padding: "2px 8px", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4 }}>
-              <Icon name="alert" size={10} color={T.red} />{client.main_situation}
+              <Icon name="alert" size={10} color={T.red} />{riskText}
             </span>
           )}
+          {lateSentence && <span style={{ ...G, fontSize: 11, color: T.inkMid }}>{lateSentence}</span>}
+          {client.uncertain && !lateSentence && <span style={{ ...G, fontSize: 11, color: T.inkLight }}>{UNCERTAIN_HINT}</span>}
           {client.current_balance != null && client.current_balance < 0 && (
             <span style={{ ...G, fontSize: 11, color: T.inkLight }}>{fmtSgn(client.current_balance, client.currency ?? null)}</span>
           )}
@@ -60,7 +72,7 @@ function AttentionItem({ client, health, onOpenClient, onEvaluate, evaluateLocke
         </button>
         <button
           type="button"
-          onClick={() => onOpenClient?.(client.organization_id)}
+          onClick={() => openReport(onOpenClient, client)}
           title="Abrir relatório"
           style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: 8, padding: "7px 9px", cursor: "pointer", display: "flex" }}
         >

@@ -176,3 +176,41 @@ export function buildClientsCsv(clients) {
   ]);
   return [header, ...rows].map((r) => r.join(";")).join("\n");
 }
+
+// ── Parcela de dívida atrasada na lista de atenção ──────────────────────────
+
+/** Prefixo técnico do `main_situation` de quem só está na lista por parcela atrasada (nunca vai para a tela). */
+export const DEBT_LATE_PREFIX = "debt_late:";
+const DEBT_INCOMPLETE_PREFIX = "debt_incomplete:";
+// Sufixo que o backend acrescenta ao `main_situation` de quem já está em risco; a frase da parcela o substitui.
+const LATE_SUFFIX = /;\s*parcela atrasada:.*$/;
+
+/** `true` quando o cliente tem ao menos uma parcela de dívida atrasada (definição da tela Dívidas). */
+export const hasLateDebt = (client) => Number(client?.late_debt_installments) > 0;
+
+const ddmm = (iso) => {
+  const [, m, d] = String(iso ?? "").slice(0, 10).split("-");
+  return m && d ? `${d}/${m}` : null;
+};
+
+/** "Parcela de Carro venceu em 05/11 e mais 1" — a frase da parcela atrasada mais antiga (ou `null`). */
+export function lateDebtSentence(client) {
+  if (!hasLateDebt(client)) return null;
+  const count = Number(client.late_debt_installments);
+  const first = client.first_late_debt;
+  const date = ddmm(first?.due_date);
+  const more = count > 1 ? ` e mais ${count - 1}` : "";
+  if (!first?.debt_name || !date) return `${count} ${count === 1 ? "parcela de dívida atrasada" : "parcelas de dívida atrasadas"}`;
+  return `Parcela de ${first.debt_name} venceu em ${date}${more}`;
+}
+
+/**
+ * O texto de risco que pode ir para a tela: o `main_situation` sem o código técnico
+ * (`debt_late:` / `debt_incomplete:` viram `null`: têm selo próprio) e sem o sufixo da parcela atrasada
+ * (a frase de `lateDebtSentence` o substitui).
+ */
+export function riskSituationText(client) {
+  const text = client?.main_situation;
+  if (!text || text.startsWith(DEBT_LATE_PREFIX) || text.startsWith(DEBT_INCOMPLETE_PREFIX)) return null;
+  return text.replace(LATE_SUFFIX, "");
+}

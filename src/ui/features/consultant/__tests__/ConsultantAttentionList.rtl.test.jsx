@@ -82,6 +82,14 @@ describe("<ConsultantAttentionList>", () => {
     expect(onOpenClient).toHaveBeenCalledWith("org-1");
   });
 
+  it("opens a client with a late debt installment straight on the Dívidas tab", () => {
+    const onOpenClient = vi.fn();
+    const late = { ...client, late_debt_installments: 1 };
+    render(<ConsultantAttentionList clients={[late]} total={1} base={10} loadedOk onOpenClient={onOpenClient} />);
+    fireEvent.click(screen.getByRole("button", { name: "Abrir relatório" }));
+    expect(onOpenClient).toHaveBeenCalledWith("org-1", "debts");
+  });
+
   it("calls onViewAll from the footer 'Ver todos os clientes'", () => {
     const onViewAll = vi.fn();
     render(<ConsultantAttentionList clients={[client]} total={1} base={10} loadedOk onViewAll={onViewAll} />);
@@ -125,5 +133,70 @@ describe("<ConsultantAttentionList>", () => {
       render(<ConsultantAttentionList clients={[confirmed]} total={1} base={10} loadedOk />);
       expect(screen.getByText("Ordenados pela gravidade do alerta")).toBeInTheDocument();
     });
+  });
+});
+
+describe("<ConsultantAttentionList> parcela de dívida atrasada", () => {
+  const lateOnly = {
+    organization_id: "org-2",
+    organization_name: "Org 2",
+    client_name: "Beto Lima",
+    main_situation: "debt_late: parcela de Carro venceu em 05/11 e mais 1",
+    current_balance: 0,
+    risk_score: 0,
+    uncertain: false,
+    late_debt_installments: 2,
+    first_late_debt: { debt_id: "d1", debt_name: "Carro", due_date: "2026-11-05", amount: 612.4 },
+  };
+
+  it("shows the badge and the sentence, never the raw prefix", () => {
+    const { container } = render(<ConsultantAttentionList clients={[lateOnly]} total={1} base={3} loadedOk />);
+    expect(screen.getByTestId("late-debt-badge")).toHaveTextContent("Parcela atrasada");
+    expect(screen.getByText("Parcela de Carro venceu em 05/11 e mais 1")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/debt_late/);
+  });
+
+  it("says just the one installment when there is no more", () => {
+    render(<ConsultantAttentionList clients={[{ ...lateOnly, late_debt_installments: 1 }]} total={1} base={3} loadedOk />);
+    expect(screen.getByText("Parcela de Carro venceu em 05/11")).toBeInTheDocument();
+  });
+
+  it("on a confirmed-risk client keeps the risk text, drops the backend suffix and adds the badge + sentence", () => {
+    const risky = {
+      ...lateOnly,
+      risk_score: 50,
+      main_situation: "gasto > renda em 3 meses consecutivos; parcela atrasada: Carro (venceu 05/11)",
+      late_debt_installments: 1,
+    };
+    const { container } = render(<ConsultantAttentionList clients={[risky]} total={1} base={3} loadedOk />);
+    expect(screen.getByText(/gasto > renda em 3 meses consecutivos/)).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/parcela atrasada:/);
+    expect(screen.getByTestId("late-debt-badge")).toBeInTheDocument();
+    expect(screen.getByText("Parcela de Carro venceu em 05/11")).toBeInTheDocument();
+  });
+
+  it("a client without late installments has no badge", () => {
+    render(<ConsultantAttentionList clients={[client]} total={1} base={3} loadedOk />);
+    expect(screen.queryByTestId("late-debt-badge")).toBeNull();
+  });
+});
+
+describe("<ConsultantAttentionList> atrasado e incerto", () => {
+  it("shows both badges and the late sentence, never the raw code", () => {
+    const both = {
+      organization_id: "org-3",
+      client_name: "Caio Reis",
+      main_situation: "debt_late: parcela de Carro venceu em 05/11",
+      current_balance: 0,
+      risk_score: 0,
+      uncertain: true,
+      late_debt_installments: 1,
+      first_late_debt: { debt_id: "d1", debt_name: "Carro", due_date: "2026-11-05", amount: 1 },
+    };
+    const { container } = render(<ConsultantAttentionList clients={[both]} total={1} base={3} loadedOk />);
+    expect(screen.getByTestId("late-debt-badge")).toBeInTheDocument();
+    expect(screen.getByTestId("uncertain-badge")).toBeInTheDocument();
+    expect(screen.getByText("Parcela de Carro venceu em 05/11")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/debt_late/);
   });
 });
