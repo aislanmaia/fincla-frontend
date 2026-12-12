@@ -387,7 +387,7 @@ export function PeriodStats({ vm, skeleton = false, enter = false }) {
 /**
  * "R$ X de R$ <renda> da sua renda": a barra segue o TOM DO RITMO (verde / âmbar / vermelho),
  * que mede gasto contra previsto — não a cor do card, que mede o saldo. A marca é o previsto
- * até hoje. Sem renda no perfil, o convite para informá-la.
+ * até hoje. Sem renda no perfil, a barra não aparece.
  */
 function IncomeBar({ vm, skeleton = false, enter = false }) {
   const { fmtAbs, exp, totalsKnown, monthlyIncome, pace, paceTone, periodInOneMonth, onNav, isMobile, isPeriodWithoutActivity } = vm;
@@ -412,20 +412,8 @@ function IncomeBar({ vm, skeleton = false, enter = false }) {
   );
   if (skeleton && vm.sessionPending) return skelBar;
   if (monthlyIncome === null || monthlyIncome <= 0) {
-    // Visão do cliente: o convite leva ao Perfil, que o consultor não acessa; sem renda, nada.
-    if (vm.clientView) return null;
-    return (
-      <div data-testid="overview-income-invite" style={{ ...G, fontSize: 14, color: T.inkMid }}>
-        <button
-          type="button"
-          onClick={() => onNav("profile")}
-          style={{ ...G, padding: 0, border: "none", background: "none", color: T.blue, fontSize: 14, fontWeight: 600, cursor: "pointer" }}
-        >
-          Informe sua renda
-        </button>
-        {" "}para ver quanto dela você já gastou.
-      </div>
-    );
+    // Renda é uma transação de Receita: não há convite para "informar renda" — sem renda declarada, sem barra.
+    return null;
   }
   // A régua é mensal: um período que cruza meses não tem renda definida.
   if (!periodInOneMonth) return null;
