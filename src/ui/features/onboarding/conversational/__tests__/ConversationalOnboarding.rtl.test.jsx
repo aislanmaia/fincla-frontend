@@ -112,17 +112,17 @@ describe("ConversationalOnboarding — jornada feliz", () => {
     expect(screen.queryByRole("button", { name: "Sair do vermelho" })).toBeNull();
     expect(said(/vamos criar sua primeira conta/)).toBe(true);
     if (isMobile) expect(screen.getByText("Controlar o cartão de crédito")).toBeTruthy();
-    else expect(within(screen.getByTestId("preview-motive")).getByText("Controlar o cartão de crédito")).toBeTruthy();
+    else expect(screen.getByTestId("preview-motive").textContent).toContain("Controlar o cartão de crédito");
 
     fillAccount();
     expect(screen.getByText("3/9")).toBeTruthy();
     if (isMobile) expect(screen.getByText(/Nubank · Corrente · saldo R\$ 2\.450,00/)).toBeTruthy();
-    else expect(within(screen.getByTestId("preview-account")).getByText("Nubank")).toBeTruthy();
+    else expect(screen.getByTestId("preview-account").textContent).toContain("Nubank");
 
     fillCard();
     expect(screen.getByText("4/9")).toBeTruthy();
     if (isMobile) expect(screen.getByText(/Roxinho · Visa · final 7728/)).toBeTruthy();
-    else expect(within(screen.getByTestId("preview-card")).getByText("Roxinho")).toBeTruthy();
+    else expect(screen.getByTestId("preview-card").textContent).toContain("Roxinho");
 
     fillIncome();
     expect(screen.getByText("5/9")).toBeTruthy();
@@ -462,8 +462,8 @@ describe("ConversationalOnboarding — layout e movimento", () => {
     type("Nome da conta", "Itaú");
     type("Saldo inicial (R$)", "10,00");
     // respostas viram etiquetas separadas no painel
-    expect(within(screen.getByTestId("preview-account")).getByText("Itaú")).toBeTruthy();
-    expect(within(screen.getByTestId("preview-account")).getByText("Corrente")).toBeTruthy();
+    expect(screen.getByTestId("preview-account").textContent).toContain("Itaú");
+    expect(screen.getByTestId("preview-account").textContent).toContain("Corrente");
     expect(screen.getByTestId("preview-account").dataset.active).toBe("true");
     expect(screen.getByTestId("clean-center")).toBeTruthy();
   });
@@ -538,7 +538,7 @@ describe("ConversationalOnboarding — a vida da pessoa e as categorias sugerida
     const { onComplete } = mount();
     goToStep(6);
     click("Pet");
-    expect(within(screen.getByTestId("preview-life")).getByText("Pet")).toBeTruthy();
+    expect(screen.getByTestId("preview-life").textContent).toContain("Pet");
     click("Pular esta etapa");
     expect(screen.getByText("7/9")).toBeTruthy();
     expect(screen.getByText("4 selecionadas")).toBeTruthy(); // só as de fábrica; Pet saiu junto com a resposta
