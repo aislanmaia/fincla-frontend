@@ -160,6 +160,8 @@ export interface DebtListItem {
   created_by: Author;
   created_at: string;
   settled_on: string | null;
+  /** O valor pago na quitação (o mesmo `settlement.paid`); `null` em dívida ativa, arquivada ou com a quitação desfeita. */
+  settlement_paid: Money | null;
   archived_at: string | null;
   calculation: Calculation;
 }

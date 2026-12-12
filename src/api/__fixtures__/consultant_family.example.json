@@ -288,10 +288,25 @@
         },
         "last_invoice_status": "overdue",
         "risk_score": 78,
-        "debt_pct_complete": true
+        "debt_pct_complete": true,
+        "uncertain": false
+      },
+      {
+        "organization_id": "c29e15a7-0f88-43b4-b6d9-2e3f4a5b6c7d",
+        "organization_name": "Apartamento em Porto",
+        "client_name": "Marta Valente",
+        "main_situation": "debt_incomplete: conta de dívidas incompleta (piso 20%, limite 70%)",
+        "current_balance": {
+          "amount": "3200.00",
+          "currency": "EUR"
+        },
+        "last_invoice_status": "paid",
+        "risk_score": 0,
+        "debt_pct_complete": false,
+        "uncertain": true
       }
     ],
-    "total": 1,
+    "total": 2,
     "as_of_date": "2026-06-30"
   },
   "client_profile": {

@@ -2325,6 +2325,8 @@ export interface ClientAtRiskItem {
   current_balance: number;
   last_invoice_status: string;
   risk_score: number;
+  /** `true` = só está na lista porque a conta de dívidas está incompleta (risco não confirmado); `main_situation` vem como `debt_incomplete: ...` (código técnico, nunca mostrar). */
+  uncertain: boolean;
   /** A moeda base DESTE cliente — a de `current_balance` (fincla-frontend#314). */
   currency: string | null;
 }

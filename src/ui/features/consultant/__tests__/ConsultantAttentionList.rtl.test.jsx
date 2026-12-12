@@ -88,4 +88,42 @@ describe("<ConsultantAttentionList>", () => {
     fireEvent.click(screen.getByRole("button", { name: /Ver todos os clientes/ }));
     expect(onViewAll).toHaveBeenCalled();
   });
+
+  describe("clientes incertos", () => {
+    const uncertain = {
+      organization_id: "org-2", organization_name: "Org 2", client_name: "Marta Valente", risk_score: 0, uncertain: true,
+      main_situation: "debt_incomplete: conta de dívidas incompleta (piso 20%, limite 70%)", current_balance: 3200,
+    };
+    const confirmed = { ...client, uncertain: false };
+
+    it("mostra o selo neutro e o texto, nunca o código técnico nem o alerta vermelho", () => {
+      const { container } = render(<ConsultantAttentionList clients={[uncertain]} total={1} base={10} loadedOk />);
+      expect(screen.getByTestId("uncertain-badge").textContent).toBe("Incerto");
+      expect(screen.getByText("Alguma dívida ficou fora da conta; o comprometimento pode ser maior")).toBeInTheDocument();
+      expect(container.textContent).not.toContain("debt_incomplete");
+      expect(container.textContent).not.toContain("piso 20%");
+      // o ícone de alerta vermelho só existe nos riscos confirmados
+      expect(container.querySelector('svg[stroke="#DC2626"], [color="#DC2626"]')).toBeNull();
+    });
+
+    it("confirmado continua igual (situação em vermelho, sem selo)", () => {
+      const { container } = render(<ConsultantAttentionList clients={[confirmed]} total={1} base={10} loadedOk />);
+      expect(screen.getByText(/Gasto maior que a renda/)).toBeInTheDocument();
+      // prova de que o seletor do ícone vermelho enxerga o alerta confirmado
+      expect(container.querySelector('svg[stroke="#DC2626"]')).not.toBeNull();
+      expect(screen.queryByTestId("uncertain-badge")).toBeNull();
+    });
+
+    it("conta os incertos à parte e mantém a ordem recebida", () => {
+      render(<ConsultantAttentionList clients={[confirmed, uncertain]} total={2} base={10} loadedOk />);
+      expect(screen.getByText("Ordenados pela gravidade do alerta · 1 incerto")).toBeInTheDocument();
+      const names = screen.getAllByText(/Diego Albuquerque|Marta Valente/).map((n) => n.textContent);
+      expect(names).toEqual(["Diego Albuquerque", "Marta Valente"]);
+    });
+
+    it("sem incertos, o subtítulo não cita contagem", () => {
+      render(<ConsultantAttentionList clients={[confirmed]} total={1} base={10} loadedOk />);
+      expect(screen.getByText("Ordenados pela gravidade do alerta")).toBeInTheDocument();
+    });
+  });
 });

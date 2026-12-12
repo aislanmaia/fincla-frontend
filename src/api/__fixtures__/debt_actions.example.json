@@ -141,6 +141,7 @@
       },
       "created_at": "<instant>",
       "settled_on": null,
+      "settlement_paid": null,
       "archived_at": null,
       "calculation": {
         "status": "calculated",
@@ -465,6 +466,7 @@
       },
       "created_at": "<instant>",
       "settled_on": null,
+      "settlement_paid": null,
       "archived_at": null,
       "calculation": {
         "status": "calculated",
@@ -796,6 +798,7 @@
       },
       "created_at": "<instant>",
       "settled_on": null,
+      "settlement_paid": null,
       "archived_at": null,
       "calculation": {
         "status": "calculated",
@@ -1026,6 +1029,7 @@
       },
       "created_at": "<instant>",
       "settled_on": null,
+      "settlement_paid": null,
       "archived_at": null,
       "calculation": {
         "status": "declared",
@@ -1310,6 +1314,10 @@
       },
       "created_at": "<instant>",
       "settled_on": "2026-12-05",
+      "settlement_paid": {
+        "amount": "50010.00",
+        "currency": "BRL"
+      },
       "archived_at": null,
       "calculation": {
         "status": "calculated",
@@ -1530,6 +1538,7 @@
       },
       "created_at": "<instant>",
       "settled_on": null,
+      "settlement_paid": null,
       "archived_at": null,
       "calculation": {
         "status": "calculated",

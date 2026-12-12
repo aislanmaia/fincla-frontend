@@ -95,4 +95,19 @@ describe("<ConsultantPainelPage> (S1 — Painel da base)", () => {
     // count badge is unique to the attention list (1 at-risk of 8 in the base)
     expect(screen.getByText("1 de 8")).toBeInTheDocument();
   });
+
+  it("cliente incerto: selo e texto, nunca o código técnico", async () => {
+    vi.mocked(getClientsAtRisk).mockResolvedValue({
+      clients: [{
+        organization_id: "org-2", organization_name: "Org 2", client_name: "Marta Valente", risk_score: 0, uncertain: true,
+        main_situation: "debt_incomplete: conta de dívidas incompleta (piso 20%, limite 70%)", current_balance: 3200,
+      }],
+      total: 1,
+      as_of_date: "2026-06-30",
+    });
+    const { container } = render(<ConsultantPainelPage />);
+    await waitFor(() => expect(screen.getByText("Marta Valente")).toBeInTheDocument());
+    expect(screen.getByTestId("uncertain-badge")).toBeInTheDocument();
+    expect(container.textContent).not.toContain("debt_incomplete");
+  });
 });

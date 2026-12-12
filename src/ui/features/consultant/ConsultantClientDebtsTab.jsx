@@ -116,13 +116,21 @@ const paidText = (item) => (item.installments ? (item.installments.total != null
 const interestText = (item) => (item.future_interest && item.calculation?.status !== "unavailable" ? fmtMoney(item.future_interest) : ABSENT);
 const itemMeta = (item) => [familyLabel(item.family), item.counterparty_name].filter(Boolean).join(" · ");
 
-// "quitada em dd/mm" sem o valor pago: o E1 (lista) não traz esse dado.
-function closedSubtitle(items) {
+// Desktop: "Nome · quitada em dd/mm · pagou R$ X" (sem `settlement_paid`, sem o "pagou"). Celular, como a prancha: "Nome · dd/mm"
+// (o título da linha já diz "quitadas e arquivadas"; arquivada mantém a palavra, para não parecer quitada).
+function closedSubtitle(items, narrow = false) {
   const list = [...items].sort((a, b) => String(b.settled_on ?? b.archived_at ?? "").localeCompare(String(a.settled_on ?? a.archived_at ?? "")));
   const first = list[0];
   if (!first) return null;
   const archived = first.status === "archived";
-  const head = `${first.name} · ${archived ? "arquivada" : "quitada"} em ${fmtDayMonth(archived ? first.archived_at : first.settled_on)}`;
+  const day = fmtDayMonth(archived ? first.archived_at : first.settled_on);
+  let head;
+  if (narrow) {
+    head = `${first.name} · ${archived ? `arquivada em ${day}` : day}`;
+  } else {
+    head = `${first.name} · ${archived ? "arquivada" : "quitada"} em ${day}`;
+    if (!archived && first.settlement_paid) head += ` · pagou ${fmtMoney(first.settlement_paid)}`;
+  }
   return list.length > 1 ? `${head} e mais ${list.length - 1}` : head;
 }
 
@@ -266,7 +274,7 @@ export function ConsultantClientDebtsTab({ organizationId, clientName = "", curr
   } else {
     const cards = data.card_commitments;
     const hasCards = Boolean(cardsInfo(cards)?.total);
-    const closedLine = closedCount > 0 ? { title: `Dívidas quitadas e arquivadas (${closedCount})`, sub: closed.status === "ready" ? closedSubtitle(closed.data?.items ?? []) : null } : null;
+    const closedLine = closedCount > 0 ? { title: `Dívidas quitadas e arquivadas (${closedCount})`, sub: closed.status === "ready" ? closedSubtitle(closed.data?.items ?? [], narrow) : null } : null;
     const common = { data, closedLine, onOpen: setOpenId, onOpenCards, onOpenClosed: () => setDrawer(true), onRetry: list.reload };
     if (isEmptyList(data)) {
       // Sem dívida ativa (`totals = null`): sem os quatro números. Sem nenhuma linha (nem cartões, nem quitadas) só o aviso, sem tabela;

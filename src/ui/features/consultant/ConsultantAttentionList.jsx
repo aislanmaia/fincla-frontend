@@ -5,6 +5,7 @@ import { T } from "../../tokens";
 import { G } from "../../typography";
 import { fmtSgn } from "../../formatters";
 import { HealthRing, Icon } from "./consultantUi";
+import { UNCERTAIN_HINT, UncertainBadge } from "./UncertainBadge";
 
 /**
  * O anel mostra o `health` CANÔNICO do cliente, não `100 - risk_score`.
@@ -31,7 +32,12 @@ function AttentionItem({ client, health, onOpenClient, onEvaluate, evaluateLocke
           {client.client_name}
         </div>
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap", marginTop: 3 }}>
-          {client.main_situation && (
+          {client.uncertain ? (
+            <>
+              <UncertainBadge />
+              <span style={{ ...G, fontSize: 11, color: T.inkLight }}>{UNCERTAIN_HINT}</span>
+            </>
+          ) : client.main_situation && (
             <span style={{ ...G, fontSize: 11, color: T.red, background: T.redLight, borderRadius: 99, padding: "2px 8px", fontWeight: 600, display: "inline-flex", alignItems: "center", gap: 4 }}>
               <Icon name="alert" size={10} color={T.red} />{client.main_situation}
             </span>
@@ -105,6 +111,10 @@ export function ConsultantAttentionList({
   const hasClients = clients.length > 0;
   const state = hasClients ? "list" : loadedOk ? "clear" : error ? "error" : "loading";
 
+  // Os incertos entram no total; a contagem deles aparece à parte (sobre os itens carregados), nunca como alarme.
+  const uncertainCount = clients.filter((c) => c.uncertain).length;
+  const uncertainText = uncertainCount > 0 ? ` · ${uncertainCount} ${uncertainCount === 1 ? "incerto" : "incertos"}` : "";
+
   const PILLS = {
     list: <Badge color={T.red} bg={T.redLight}>{`${total}${base ? ` de ${base}` : ""}`}</Badge>,
     clear: <Badge color={T.green} bg={T.greenLight}>0 alertas</Badge>,
@@ -115,7 +125,7 @@ export function ConsultantAttentionList({
     // Não citar "pontuação de risco": ela não está na tela. O anel mostra SAÚDE
     // (menor = pior) e a ordenação é por gravidade do alerta (`risk_score` desc).
     // A frase antiga lia como contradição — "maior pontuação" com o menor número no topo.
-    list: "Ordenados pela gravidade do alerta",
+    list: `Ordenados pela gravidade do alerta${uncertainText}`,
     clear: "Base monitorada em tempo real",
     error: "Não foi possível carregar os alertas",
     loading: "Carregando alertas…",

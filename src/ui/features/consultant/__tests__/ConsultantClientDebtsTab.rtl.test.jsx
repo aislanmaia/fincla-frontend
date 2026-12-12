@@ -15,7 +15,7 @@ import { ConsultantClientDebtsTab, installmentsOverIncome } from "../ConsultantC
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const TODAY = "2026-12-05";
 const ORG = "org-cliente";
-const CLOSED = { ...clone(family.list), groups: [], items: [{ id: "d-closed", name: "Financiamento do carro", status: "settled", settled_on: "2026-12-05", counterparty_name: "Banco Exemplo" }] };
+const CLOSED = { ...clone(family.list), groups: [], items: [{ id: "d-closed", name: "Financiamento do carro", status: "settled", settled_on: "2026-12-05", settlement_paid: { amount: "50010.00", currency: "BRL" }, counterparty_name: "Banco Exemplo" }] };
 const withClosed = (n = 1) => ({ ...clone(family.list), closed_counts: { settled: n, archived: 0 } });
 
 const mount = (props = {}) => {
@@ -76,7 +76,7 @@ describe("aba Dívidas do consultor: números", () => {
     expect(noRate.textContent).toContain("—");
     expect(screen.getByText("vem de Cartões").closest('[role="row"]').textContent).toContain("R$ 6.960,00");
     expect(await screen.findByText("Dívidas quitadas e arquivadas (1)")).toBeTruthy();
-    expect(await screen.findByText("Financiamento do carro · quitada em 05/12")).toBeTruthy();
+    expect(await screen.findByText("Financiamento do carro · quitada em 05/12 · pagou R$ 50.010,00")).toBeTruthy();
     expect(screen.getByRole("group", { name: /Quanto deve por tipo/ })).toBeTruthy();
   });
 
@@ -286,5 +286,30 @@ describe("aba Dívidas do consultor: celular", () => {
     expect(screen.getAllByRole("listitem").some((li) => li.textContent.includes("Imóvel"))).toBe(true);
     expect(screen.queryByRole("table")).toBeNull();
     expect(screen.getByText("Visto em 05/12/2026 · não muda com o período")).toBeTruthy();
+  });
+
+  describe("subtítulo das quitadas", () => {
+    const withPaid = (paid) => api.listDebts.mockImplementation(async (_o, { status }) => (status === "closed"
+      ? { ...clone(CLOSED), items: [{ ...CLOSED.items[0], settlement_paid: paid }] } : withClosed()));
+
+    it("computador: com valor pago traz 'pagou'; com null fica sem o trecho", async () => {
+      mount();
+      expect(await screen.findByText("Financiamento do carro · quitada em 05/12 · pagou R$ 50.010,00")).toBeTruthy();
+      cleanup();
+      withPaid(null);
+      mount();
+      expect(await screen.findByText("Financiamento do carro · quitada em 05/12")).toBeTruthy();
+      expect(screen.queryByText(/pagou/)).toBeNull();
+    });
+
+    it("celular segue a prancha: 'Nome · dd/mm', com ou sem valor pago", async () => {
+      mount({ narrow: true });
+      expect(await screen.findByText("Financiamento do carro · 05/12")).toBeTruthy();
+      expect(screen.queryByText(/pagou|quitada em/)).toBeNull();
+      cleanup();
+      withPaid(null);
+      mount({ narrow: true });
+      expect(await screen.findByText("Financiamento do carro · 05/12")).toBeTruthy();
+    });
   });
 });
