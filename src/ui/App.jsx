@@ -23,7 +23,7 @@ import { useEdgeSwipeBack } from "./layouts/useEdgeSwipeBack.js";
 import { calcMood } from "./features/moodV4";
 import { MiniChecklist, StatePanelV4 } from "./features/shellExtras.jsx";
 import { FirstStepsSlot } from "./features/onboarding/FirstStepsSlot.jsx";
-import { shouldShowBootShell } from "./layouts/bootRoute.js";
+import { readOnboardedHint, shouldShowBootShell, writeOnboardedHint } from "./layouts/bootRoute.js";
 import { BootAwarePageEnter } from "./layouts/BootAwarePageEnter.jsx";
 
 import { useSession } from "./features/auth/useSession.js";
@@ -144,6 +144,11 @@ export default function App() {
   const writeBlocked = isClientView && account.status !== "ready";
   const viewedClientRef = useRef(null);
   viewedClientRef.current = session.viewedClient ?? null;
+  // Lembra se esta conta já concluiu o onboarding: a casca da Visão Geral só aparece no carregamento para quem concluiu.
+  useEffect(() => {
+    if (session.isBootstrapping || session.connectionError) return;
+    writeOnboardedHint(Boolean(session.isAuthenticated && session.user && !session.onboardingRequired));
+  }, [session.isBootstrapping, session.connectionError, session.isAuthenticated, session.user, session.onboardingRequired]);
   useEffect(() => {
     // Na visão do cliente a "casa" pessoal não muda (voltar ao painel do consultor já é ter saído dela).
     if (viewedClientRef.current && !isConsultantPath(pathname)) return;
@@ -553,7 +558,7 @@ export default function App() {
   if (pathname === "/checkout") return <CheckoutPage search={searchStr} session={session} />;
 
   // Visão Geral: a casca do app com o esqueleto da página no lugar da tela de sessão (só esta rota).
-  if (session.isBootstrapping && shouldShowBootShell({ pathname, hasToken: hasStoredToken(), lastHome: readLastHome() })) return provideClientView(<DashboardBootShell isMobile={isMobile} />);
+  if (session.isBootstrapping && shouldShowBootShell({ pathname, hasToken: hasStoredToken(), lastHome: readLastHome(), onboarded: readOnboardedHint() })) return provideClientView(<DashboardBootShell isMobile={isMobile} />);
 
   if (session.isBootstrapping) return (
     <>
