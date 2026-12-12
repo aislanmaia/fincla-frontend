@@ -37,11 +37,11 @@ const btn = (primary, disabled) => ({
  * contagem regressiva, gerar outro código e polling até o vínculo ficar ativo.
  * O vínculo precisa de organização: `ensureOrganization()` a cria (ou reaproveita) só quando o usuário pede o código.
  */
-export function WhatsAppStep({ ensureOrganization, onActiveChange, onGrow, isMobile = false }) {
+export function WhatsAppStep({ ensureOrganization, onActiveChange, onGrow, initiallyActive = false, isMobile = false }) {
   const [country, setCountry] = useState(DEFAULT_PHONE_COUNTRY);
   const [number, setNumber] = useState("");
   const [touched, setTouched] = useState(false);
-  const [phase, setPhase] = useState("form"); // form | generating | pending | active
+  const [phase, setPhase] = useState(initiallyActive ? "active" : "form"); // form | generating | pending | active
   const [pending, setPending] = useState(null);
   const [error, setError] = useState("");
   const [pollFailed, setPollFailed] = useState(false);

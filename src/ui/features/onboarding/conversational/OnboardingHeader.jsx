@@ -5,8 +5,8 @@ import { STEP_COUNT, stepCounterLabel } from "./flowModel.js";
 import { ux } from "./uiScale.js";
 
 /**
- * Cabeçalho: voltar (36×36; 44 no celular) · barra de 6px · contador "n/7" ("Pronto" no 7) · "Pular".
- * `step` = 1 a 7. Voltar some no 1; "Pular" some no 7.
+ * Cabeçalho: voltar (36×36; 44 no celular) · barra de 6px · contador "n/8" ("Pronto" no 8) · "Pular".
+ * `step` = 1 a 8. Voltar some no 1; "Pular" some no 8.
  */
 export function OnboardingHeader({ step, onBack, onSkip, isMobile = false, showBack, minimal = false }) {
   const size = isMobile ? 44 : ux(52);

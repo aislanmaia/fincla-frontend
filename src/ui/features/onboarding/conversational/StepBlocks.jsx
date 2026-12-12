@@ -343,6 +343,7 @@ export function WhatsAppBlock({ state, dispatch, active, isMobile, ensureOrganiz
       {active ? (
         <WhatsAppStep
           ensureOrganization={ensureOrganization}
+          initiallyActive={state.whatsappActive === true}
           onGrow={onGrow}
           isMobile={isMobile}
           onActiveChange={(on) => dispatch({ type: ACTIONS.SET_WHATSAPP_ACTIVE, active: on })}
