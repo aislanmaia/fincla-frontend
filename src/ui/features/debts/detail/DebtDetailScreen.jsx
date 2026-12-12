@@ -21,7 +21,7 @@ import { DebtAmountBlock } from "./DebtAmountBlock.jsx";
 import { BlockError, ParcelasTab, SummaryTab, TermsTab } from "./DebtTabs.jsx";
 import { DebtSimulateTab } from "./DebtSimulateTab.jsx";
 import { detailMode, metaLine, statusTag } from "./debtDetailModel.js";
-import { isOverdraft } from "../model/revolvingModel.js";
+import { isDeclaredOutsideBrazil, isOverdraft } from "../model/revolvingModel.js";
 import { OverdraftSummary } from "./OverdraftBlocks.jsx";
 
 const TABS = [["summary", "Resumo"], ["schedule", "Parcelas"], ["simulate", "Simular"], ["terms", "Termos e histórico"]];
@@ -38,7 +38,7 @@ export function menuItems(debt) {
   if (mode === "archived") return [{ key: "unarchive", label: "Desarquivar" }, { key: "delete", label: "Excluir", tone: "danger" }];
   if (mode === "settled") return [{ key: "undoSettlement", label: "Desfazer quitação" }, { key: "edit", label: "Editar dados" }, { key: "archive", label: "Arquivar" }, { key: "delete", label: "Excluir", tone: "danger" }];
   return [
-    { key: "prepayment", label: "Pagamento extra", disabled: !av.prepayment },
+    { key: "prepayment", label: isOverdraft(debt) ? "Registrar pagamento" : "Pagamento extra", disabled: !av.prepayment },
     { key: "settle", label: "Quitar", disabled: !av.settle },
     { key: "observedBalance", label: "Informar saldo do banco" },
     { key: "payoffQuote", label: "Informar valor para quitar" },
@@ -123,14 +123,14 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
     if (kind === "goSimulate") { setSimInitial(params); setTab("simulate"); return; }
     setAction({ kind, ...params });
   }, [go, debtId, readOnly]);
-  // ⋯ do topo do celular (B6.0): as mesmas ações do computador; “Pagamento extra” e “Quitar” desabilitados com o motivo D79.
+  // ⋯ do topo do celular (B6.0): as mesmas ações do computador; “Pagamento extra” (“Registrar pagamento” no cheque especial) e “Quitar” desabilitados com o motivo D79.
   useMobileMenu(isMobile && debt && !readOnly ? menuItems(debt).map((i) => ({ key: i.key, label: i.label, danger: i.tone === "danger", disabled: Boolean(i.disabled), reason: i.reason ?? undefined, onRun: () => open(i.key) })) : []);
   // Atalho da Lista (L35 “Anotar valor do banco”): `/debts/{id}?action=record-balance` abre B6.6 ao carregar e limpa o parâmetro.
   const [deepAction, setDeepAction] = useUrlChoice("action", [DEEP_RECORD_BALANCE]);
   useEffect(() => {
     if (readOnly || !deepAction || !debt) return;
     // “Anotar valor do banco” da lista: no cheque especial DECLARADO o que falta é a taxa; no calculado a ação principal é informar o saldo do banco.
-    if (deepAction === DEEP_RECORD_BALANCE && detailMode(debt) !== "archived" && detailMode(debt) !== "settled") setAction({ kind: isOverdraft(debt) ? (debt.amortization === "declared" ? "setRate" : "observedBalance") : "payoffQuote" });
+    if (deepAction === DEEP_RECORD_BALANCE && detailMode(debt) !== "archived" && detailMode(debt) !== "settled") setAction({ kind: isOverdraft(debt) ? (debt.amortization === "declared" && !isDeclaredOutsideBrazil(debt) ? "setRate" : "observedBalance") : "payoffQuote" });
     setDeepAction(null);
   }, [deepAction, debt, setDeepAction, readOnly]);
 

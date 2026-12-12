@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { clearDebtNotice } from "../../shared/debtNotice.jsx";
 import { installHttp, ok } from "../../model/hooks/__tests__/debtHttpDouble.js";
@@ -94,5 +94,33 @@ describe("lista com cheque especial", () => {
     expect(row.textContent.replace(/\s/g, " ")).toContain("R$ 1.000,00");
     expect(document.querySelector('[data-spec="L16"]').textContent).toMatch(/^! 2 dívidas sem taxa informada não entram nesta conta/);
     expect(screen.queryByText(/O cheque especial não entra/)).toBeNull();
+  });
+});
+
+describe("R2. lista: declarado fora do Brasil não oferece “Completar taxa” (a lista traz só a moeda)", () => {
+  const build = (currency) => {
+    const list = withOverdrafts([declared.id]);
+    const item = list.items.find((x) => x.id === declared.id);
+    item.currency = currency;
+    delete item.terms; // a lista (E1) não traz `terms.jurisdiction`: vale a moeda
+    list.totals.future_interest_excluded = [{ debt_id: declared.id, name: declared.name }];
+    list.totals.future_interest_excluded_count = 1;
+    return list;
+  };
+  const menu = async () => {
+    mount({ isMobile: true });
+    await screen.findAllByText("Cheque especial");
+    fireEvent.click(screen.getByRole("button", { name: "Mais ações de dívidas" }));
+    return screen.getByRole("menu", { name: "Mais ações de dívidas" });
+  };
+  it("USD declarado: sem o atalho", async () => {
+    http = install(build("USD"));
+    const m = await menu();
+    expect(within(m).queryByRole("menuitem", { name: /Completar taxa/ })).toBeNull();
+  });
+  it("BRL declarado: o atalho continua", async () => {
+    http = install(build("BRL"));
+    const m = await menu();
+    expect(within(m).getByRole("menuitem", { name: "Completar taxa · Cheque especial" })).toBeTruthy();
   });
 });

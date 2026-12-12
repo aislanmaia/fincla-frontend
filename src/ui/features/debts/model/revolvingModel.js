@@ -109,5 +109,13 @@ export function payoffOutcome(result, currency) {
 /** Texto de taxa de um percentual do formulário ("8" → "8,00% ao mês"). */
 export const typedRateText = (percent) => (Number.isFinite(percent) ? `${fmtPercent(percent / 100, 2)}% ao mês` : ABSENT);
 
-/** Cheque especial declarado em que o servidor não calcula nem com a taxa (só o Brasil, em BRL): sem botão “Informe a taxa”. */
-export const isDeclaredOutsideBrazil = (debt) => isOverdraft(debt) && debt.amortization === "declared" && debt.currency !== "BRL";
+/**
+ * Cheque especial em que o servidor não calcula juros nem com a taxa: só o Brasil é calculado. Decide `terms.jurisdiction` do
+ * contrato (DebtDetail); sem o campo (a lista E1 não o traz, ou vem `null`), a moeda é a reserva: fora de BRL = fora do Brasil.
+ */
+export const isOutsideBrazil = (debt) => {
+  const j = debt?.terms?.jurisdiction;
+  return j ? j !== "BR" : debt?.currency !== "BRL";
+};
+/** Declarado fora do Brasil: sem botão nem atalho “Informe a taxa” (não há cálculo a destravar). */
+export const isDeclaredOutsideBrazil = (debt) => isOverdraft(debt) && debt.amortization === "declared" && isOutsideBrazil(debt);

@@ -4,6 +4,7 @@
  */
 import { ABSENT, fmtDate, fmtDayMonth, fmtMoney, fmtRate, isCalculationUnavailable, remainingTotalText } from "../model/debtFormat.js";
 import { familyLabel } from "../model/debtFamilies.js";
+import { isDeclaredOutsideBrazil } from "../model/revolvingModel.js";
 
 export const SORT_FAMILY = "family";
 export const SORT_RATE = "rate_desc";
@@ -106,12 +107,16 @@ export function revolvingInterestNote(items) {
  */
 export function excludedWarning(totals, items = null) {
   const revolving = new Set((items ?? []).filter(isCalculatedRevolving).map((i) => i.id));
+  const byId = new Map((items ?? []).map((i) => [i.id, i]));
+  // “Completar taxa” só aponta para dívida em que a taxa destrava o cálculo: cheque especial declarado fora do Brasil fica de fora
+  // do atalho (a lista não traz `jurisdiction`; aqui vale a moeda, ver `isOutsideBrazil`).
   const excluded = (totals?.future_interest_excluded ?? []).filter((e) => !revolving.has(e.debt_id));
+  const offerable = excluded.filter((e) => !isDeclaredOutsideBrazil(byId.get(e.debt_id)));
   const dropped = (totals?.future_interest_excluded ?? []).length - excluded.length;
   const count = (totals?.future_interest_excluded_count ?? (totals?.future_interest_excluded ?? []).length) - dropped;
   if (!count) return null;
   const lead = `${count} ${plural(count, "dívida sem taxa informada não entra", "dívidas sem taxa informada não entram")} nesta conta`;
-  return { count, lead, first: excluded[0] ?? null };
+  return { count, lead, first: offerable[0] ?? null };
 }
 
 // ---------------------------------------------------------------- linha de dívida (R-L7, R-L8)

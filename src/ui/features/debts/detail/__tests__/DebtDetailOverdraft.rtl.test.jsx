@@ -66,12 +66,13 @@ describe("cheque especial calculado", () => {
     expect(api.getDebtSchedule).not.toHaveBeenCalled();
   });
 
-  it("o menu oferece “Pagamento extra” (com diálogo próprio) e “Quitar”", async () => {
+  it("o menu oferece “Registrar pagamento” (diálogo próprio, não “Pagamento extra”) e “Quitar”", async () => {
     renderScreen();
     await screen.findByRole("heading", { name: "Cheque especial (calculado)" });
     fireEvent.click(screen.getByRole("button", { name: "Mais ações" }));
     expect(await screen.findByText("Quitar")).toBeTruthy();
-    expect(screen.getByText("Pagamento extra")).toBeTruthy();
+    expect(screen.getByText("Registrar pagamento")).toBeTruthy();
+    expect(screen.queryByText("Pagamento extra")).toBeNull();
   });
 
   it("taxa dentro do limite: sem aviso; a nota de escopo sempre aparece", async () => {
@@ -298,5 +299,32 @@ describe("4. cheque especial declarado fora do BRL (só o Brasil é calculado)",
     fireEvent.change(within(dlg).getByLabelText("Juros ao mês (%)"), { target: { value: "8" } });
     fireEvent.click(within(dlg).getByRole("button", { name: "Salvar taxa" }));
     expect(await screen.findByText(/Taxa anotada\. Por enquanto o Fincla guarda os números/)).toBeTruthy();
+  });
+});
+
+describe("R2. a jurisdição do contrato decide a taxa (a moeda é só reserva)", () => {
+  it("BRL com jurisdição fora do BR: sem “Informe a taxa” e o atalho record-balance abre o saldo, não a taxa", async () => {
+    const d = { ...clone(family.detail_overdraft_declared), id: "d1" };
+    d.terms.jurisdiction = "PT";
+    api.getDebt.mockResolvedValue(d);
+    renderScreen();
+    await screen.findByRole("heading", { name: "Cheque especial" });
+    expect(screen.queryByRole("button", { name: "Informe a taxa" })).toBeNull();
+    expect(text(spec("OD-rate"))).toContain("Por enquanto o Fincla guarda");
+  });
+  it("USD sem jurisdição: cai na moeda (sem botão)", async () => {
+    const d = { ...clone(family.detail_overdraft_declared), id: "d1", currency: "USD" };
+    d.terms.jurisdiction = null;
+    api.getDebt.mockResolvedValue(d);
+    renderScreen();
+    await screen.findByRole("heading", { name: "Cheque especial" });
+    expect(screen.queryByRole("button", { name: "Informe a taxa" })).toBeNull();
+  });
+  it("jurisdição BR em BRL: o botão continua", async () => {
+    const d = { ...clone(family.detail_overdraft_declared), id: "d1" };
+    d.terms.jurisdiction = "BR";
+    api.getDebt.mockResolvedValue(d);
+    renderScreen();
+    expect(await screen.findByRole("button", { name: "Informe a taxa" })).toBeTruthy();
   });
 });

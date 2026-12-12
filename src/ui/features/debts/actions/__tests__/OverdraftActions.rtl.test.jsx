@@ -116,12 +116,12 @@ describe("2. atalho ?action=record-balance", () => {
 });
 
 describe("5. Pagamento extra no cheque especial", () => {
-  it("o menu volta a oferecer “Pagamento extra” (ativo) e esconde nos fechados", async () => {
+  it("o menu oferece “Registrar pagamento” (ativo) e esconde nos fechados", async () => {
     api.getDebt.mockResolvedValue(calc());
     render(<DebtDetailScreen organizationId={ORG} debtId="d1" today={TODAY} />);
     await screen.findByRole("heading", { name: "Cheque especial (calculado)" });
     fireEvent.click(screen.getByRole("button", { name: "Mais ações" }));
-    expect(await screen.findByText("Pagamento extra")).toBeTruthy();
+    expect(await screen.findByText("Registrar pagamento")).toBeTruthy();
   });
 
   it("diálogo próprio: sem “reduzir prazo ou parcela”, sem multa, valor vazio, teto como dica e a frase dos juros primeiro", async () => {
@@ -239,5 +239,26 @@ describe("3. “Informe a taxa” (E10) com saldo velho demais", () => {
     fireEvent.change(within(dlg).getByLabelText("Juros ao mês (%)"), { target: { value: "8" } });
     fireEvent.click(within(dlg).getByRole("button", { name: "Salvar taxa" }));
     expect(await within(dlg).findByText("Use um saldo dos últimos 2 anos")).toBeTruthy();
+  });
+});
+
+describe("R1. Quitar no cheque especial DECLARADO", () => {
+  const EST = { calculation: { status: "declared" }, on: TODAY, amount: null, amount_if_open_paid: null, open_installments: [], lender_quote: null };
+  const split = (paid, discount) => ({ split: { paid: { amount: paid, currency: "BRL" }, principal: { amount: "1000.00", currency: "BRL" }, cost: { amount: "0.00", currency: "BRL" }, principal_discount: discount ? { amount: discount, currency: "BRL" } : null, interest_forgone: null, estimate_at_the_time: null }, open_installments: [], account_effect: { account: { id: "acc-1", name: "Conta principal BRL" }, new_account: null, signed_amount: { amount: "-" + paid, currency: "BRL" } } });
+  it("etapa 1 sem texto de parcela e com o saldo informado pré-preenchido; etapa 2 sem parcelas, sem “Faltava pagar” e sem a nota do desconto de juros", async () => {
+    api.getPayoffEstimate.mockResolvedValue(EST);
+    api.previewSettlement.mockResolvedValue(split("800.00", "200.00"));
+    host({ kind: "settle" }, { ...declared(), payment_account: { id: "acc-1", name: "Conta principal BRL" } });
+    const dlg = await screen.findByRole("dialog");
+    await waitFor(() => expect(within(dlg).getByLabelText("Valor pago").value).toBe("1.000,00"));
+    expect(text(dlg)).not.toMatch(/Parcelas lançadas e não pagas/);
+    fireEvent.change(within(dlg).getByLabelText("Valor pago"), { target: { value: "800,00" } });
+    await waitFor(() => expect(screen.getByRole("button", { name: "Continuar" }).disabled).toBe(false));
+    fireEvent.click(screen.getByRole("button", { name: "Continuar" }));
+    await screen.findByText(/Você pagou R\$ 800,00/);
+    const t = text(screen.getByRole("dialog"));
+    expect(t).toContain("Saldo informado");
+    expect(t).not.toMatch(/Faltava pagar|parcelas que faltavam|0 parcelas|nunca vira transação/);
+    expect(t).toContain("desconto sobre o saldo");
   });
 });

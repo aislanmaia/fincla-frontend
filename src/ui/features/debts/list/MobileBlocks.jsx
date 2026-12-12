@@ -5,6 +5,7 @@ import { PILL_PAD, RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../../../tokens.
 import { MONEY_SIZES, TYPE } from "../../../typography.js";
 import { InstallmentProgress } from "../shared/InstallmentProgress.jsx";
 import { CARDS_FAMILY, DEBT_FAMILY_COLOR, familyColor, familyLabel } from "../model/debtFamilies.js";
+import { isDeclaredOutsideBrazil } from "../model/revolvingModel.js";
 import { CardOverdueWarnings } from "./CardOverdueWarnings.jsx";
 import { ABSENT, authorshipListMeta, fmtDayMonth, fmtMoney, fmtMonthName, fmtRate } from "../model/debtFormat.js";
 import { aggregateText, annualRateText, groupItems, overdueSinceText, itemProgressText, rateText, rowMeta, rowTotalText } from "./listModel.js";
@@ -96,7 +97,7 @@ export function MobileRank({ items, onOpen, onNoteValue }) {
               </span>
               <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{item.product_type === "overdraft" ? `saldo de hoje ${rowTotalText(item)}` : `total a pagar ${rowTotalText(item)} · parcela ${fmtMoney(item.installment_amount)}`}</span>
             </Pressable>
-            {!rate ? <button type="button" onClick={() => onNoteValue(item.id)} style={{ ...TYPE.link, color: T.blue, border: 0, background: "transparent", padding: `0 ${SPACE[14]}px ${SPACE[10]}px`, minHeight: TOUCH_TARGET, cursor: "pointer", textAlign: "left" }}>{item.product_type === "overdraft" ? "Informe a taxa" : "Anotar valor do banco"}</button> : null}
+            {!rate && !isDeclaredOutsideBrazil(item) ? <button type="button" onClick={() => onNoteValue(item.id)} style={{ ...TYPE.link, color: T.blue, border: 0, background: "transparent", padding: `0 ${SPACE[14]}px ${SPACE[10]}px`, minHeight: TOUCH_TARGET, cursor: "pointer", textAlign: "left" }}>{item.product_type === "overdraft" ? "Informe a taxa" : "Anotar valor do banco"}</button> : null}
             </div>
           );
         })}
