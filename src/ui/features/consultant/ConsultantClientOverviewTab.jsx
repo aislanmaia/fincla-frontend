@@ -20,9 +20,9 @@ const TONE = { ink: T.ink, green: T.green, amber: T.amber, red: T.red };
 const toneColor = (t) => TONE[t] || T.ink;
 
 // ── KPI ─────────────────────────────────────────────────────────
-function RptKpi({ label, value, color = T.ink, sub, hint }) {
+function RptKpi({ label, value, color = T.ink, sub }) {
   return (
-    <Card title={hint} style={{ padding: "14px 16px" }}>
+    <Card style={{ padding: "14px 16px" }}>
       {/* Piso de 11px (issue #104/#86): Card sem altura fixa nem overflow
           hidden — rótulo e sub sobem sem risco de corte. Mas a 11px uma
           palavra única e longa ("Comprometimento") pode ficar mais larga
@@ -295,7 +295,7 @@ export function ConsultantClientOverviewTab({ client, health, categories, goals,
       {/* KPIs */}
       <div style={{ display: "grid", gridTemplateColumns: narrow ? "minmax(0,1fr) minmax(0,1fr)" : "repeat(4, minmax(0,1fr))", gap: 12 }}>
         {kpis.map((k) => (
-          <RptKpi key={k.key} label={k.label} value={healthReady || k.key === "balance" ? k.value : "…"} color={toneColor(k.tone)} sub={k.sub} hint={k.hint} />
+          <RptKpi key={k.key} label={k.label} value={healthReady || k.key === "balance" ? k.value : "…"} color={toneColor(k.tone)} sub={k.sub} />
         ))}
       </div>
 

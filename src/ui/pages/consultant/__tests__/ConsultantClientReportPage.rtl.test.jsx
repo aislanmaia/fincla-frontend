@@ -119,11 +119,12 @@ describe("ConsultantClientReportPage", () => {
     expect(screen.getByRole("tab", { name: "Cartões" })).toHaveAttribute("aria-selected", "true");
   });
 
-  it("card Comprometimento do relatório leva ≥ quando a dívida ficou incompleta", async () => {
+  it("card Comprometimento do relatório NÃO leva ≥ mesmo com debt_pct_complete=false (o número é a renda comprometida da saúde)", async () => {
     vi.mocked(getConsultantClients).mockResolvedValue({ total: 1, clients: [{ ...client(), debt_pct_complete: false }] });
     render(<ConsultantClientReportPage />);
-    await waitFor(() => expect(screen.getByText("≥ 64.0%")).toBeInTheDocument());
-    expect(screen.getByTitle(/Alguma dívida ficou fora da conta/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByText("64.0%")).toBeInTheDocument());
+    expect(screen.queryByText(/≥/)).toBeNull();
+    expect(screen.queryByTitle(/Alguma dívida ficou fora da conta/)).toBeNull();
   });
 
   it("mantém um período próprio no relatório e refaz os agregados ao trocá-lo", async () => {

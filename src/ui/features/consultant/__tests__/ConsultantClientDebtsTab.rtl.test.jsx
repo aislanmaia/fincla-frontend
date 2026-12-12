@@ -241,6 +241,39 @@ describe("aba Dívidas do consultor: estados", () => {
     expect(screen.queryByText(/ainda não cadastrou/)).toBeNull();
     expect(screen.queryByTestId("debts-numbers")).toBeNull();
   });
+
+  it("sem nenhuma linha (nem dívida, nem cartões, nem quitadas): só a mensagem, sem tabela", async () => {
+    api.listDebts.mockResolvedValue({ ...clone(family.list_empty), card_commitments: null });
+    mount();
+    expect(await screen.findByText("Camila ainda não cadastrou dívidas")).toBeTruthy();
+    expect(screen.queryByRole("table")).toBeNull();
+    expect(screen.queryByText("Como calcula")).toBeNull();
+    expect(screen.queryByText("Dívida")).toBeNull();
+    expect(screen.queryByText(/não tem dívidas ativas/)).toBeNull();
+  });
+
+  it("sem dívida ativa e com quitadas: 'não tem dívidas ativas' e a linha das quitadas, sem cabeçalho da tabela", async () => {
+    api.listDebts.mockImplementation(async (_o, { status }) => (status === "closed" ? clone(CLOSED) : { ...clone(family.list_empty), card_commitments: null, closed_counts: { settled: 1, archived: 0 } }));
+    mount();
+    expect(await screen.findByText("Camila não tem dívidas ativas")).toBeTruthy();
+    expect(screen.queryByText(/ainda não cadastrou/)).toBeNull();
+    expect(await screen.findByText("Dívidas quitadas e arquivadas (1)")).toBeTruthy();
+    expect(screen.queryByText("Como calcula")).toBeNull();
+    expect(screen.queryByText("Juros que faltam")).toBeNull();
+  });
+
+  it("estado vazio no celular também traz 'Visto em…'; a lista não tem o título de grupo 'Dívidas'", async () => {
+    api.listDebts.mockResolvedValue({ ...clone(family.list_empty), card_commitments: null });
+    mount({ narrow: true });
+    await screen.findByText("Camila ainda não cadastrou dívidas");
+    expect(screen.getByText("Visto em 05/12/2026 · não muda com o período")).toBeTruthy();
+    cleanup();
+    clearRequestMemory();
+    api.listDebts.mockImplementation(async (_org, { status }) => (status === "closed" ? clone(CLOSED) : withClosed()));
+    mount({ narrow: true });
+    await screen.findByText("Apartamento");
+    expect(screen.queryByRole("heading", { name: "Dívidas" })).toBeNull();
+  });
 });
 
 describe("aba Dívidas do consultor: celular", () => {

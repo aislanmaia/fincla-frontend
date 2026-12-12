@@ -157,7 +157,7 @@ function numeroOuVazio(value) {
 
 export function buildClientsCsv(clients) {
   const list = Array.isArray(clients) ? clients : [];
-  const header = ["Cliente", "Organização", "Saúde", "Patrimônio", "Saldo", "Poupança %", "Dívida %", "Última atividade"];
+  const header = ["Cliente", "Organização", "Saúde", "Patrimônio", "Saldo", "Poupança %", "Dívida %", "Comprometimento completo", "Última atividade"];
   const rows = list.map((c) => [
     csvCell(c?.client_name),
     csvCell(c?.organization_name),
@@ -169,8 +169,9 @@ export function buildClientsCsv(clients) {
     numeroOuVazio(c?.patrimonio),
     numeroOuVazio(c?.balance),
     Number(c?.savings_pct) || 0,
-    // Piso: com dívida fora da conta (`debt_pct_complete === false`) o CSV leva o "≥".
-    c?.debt_pct_complete === false ? `≥ ${Number(c?.debt_pct) || 0}` : Number(c?.debt_pct) || 0,
+    Number(c?.debt_pct) || 0,
+    // A coluna acima é só o número; esta diz se ele é completo (`false` = alguma dívida ficou fora da conta). Ausente = célula vazia.
+    c?.debt_pct_complete === true ? "sim" : c?.debt_pct_complete === false ? "não" : "",
     csvCell(c?.last_active),
   ]);
   return [header, ...rows].map((r) => r.join(";")).join("\n");

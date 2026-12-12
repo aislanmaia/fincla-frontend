@@ -150,16 +150,17 @@ describe("buildClientsCsv", () => {
       { client_name: "Ana;Souza", organization_name: "Org A", health: 92.4, patrimonio: "50000.00", balance: "1000.00", savings_pct: 10, debt_pct: 20, last_active: "2026-06-28" },
     ]);
     const lines = csv.split("\n");
-    expect(lines[0]).toBe("Cliente;Organização;Saúde;Patrimônio;Saldo;Poupança %;Dívida %;Última atividade");
+    expect(lines[0]).toBe("Cliente;Organização;Saúde;Patrimônio;Saldo;Poupança %;Dívida %;Comprometimento completo;Última atividade");
     // ";" no nome vira espaço para não quebrar colunas; saúde arredonda
-    expect(lines[1]).toBe("Ana Souza;Org A;92;50000;1000;10;20;2026-06-28");
+    expect(lines[1]).toBe("Ana Souza;Org A;92;50000;1000;10;20;;2026-06-28");
   });
-  it("dívida incompleta (debt_pct_complete === false) sai com ≥; completa ou ausente como antes", () => {
+  it("coluna de comprometimento só com o número; 'Comprometimento completo' = sim/não, vazia se o campo faltar", () => {
     const base = { client_name: "A", organization_name: "O", health: 50, patrimonio: "1", balance: "1", savings_pct: 1, debt_pct: 59.1, last_active: "2026-06-28" };
     const lines = buildClientsCsv([{ ...base, debt_pct_complete: false }, { ...base, debt_pct_complete: true }, base]).split("\n");
-    expect(lines[1]).toBe("A;O;50;1;1;1;≥ 59.1;2026-06-28");
-    expect(lines[2]).toBe("A;O;50;1;1;1;59.1;2026-06-28");
-    expect(lines[3]).toBe("A;O;50;1;1;1;59.1;2026-06-28");
+    expect(lines[0]).toContain("Dívida %;Comprometimento completo;Última atividade");
+    expect(lines[1]).toBe("A;O;50;1;1;1;59.1;não;2026-06-28");
+    expect(lines[2]).toBe("A;O;50;1;1;1;59.1;sim;2026-06-28");
+    expect(lines[3]).toBe("A;O;50;1;1;1;59.1;;2026-06-28");
   });
   it("tolera entrada ausente (só header)", () => {
     expect(buildClientsCsv(null).split("\n")).toHaveLength(1);

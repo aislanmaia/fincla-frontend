@@ -116,6 +116,7 @@ const paidText = (item) => (item.installments ? (item.installments.total != null
 const interestText = (item) => (item.future_interest && item.calculation?.status !== "unavailable" ? fmtMoney(item.future_interest) : ABSENT);
 const itemMeta = (item) => [familyLabel(item.family), item.counterparty_name].filter(Boolean).join(" · ");
 
+// "quitada em dd/mm" sem o valor pago: o E1 (lista) não traz esse dado.
 function closedSubtitle(items) {
   const list = [...items].sort((a, b) => String(b.settled_on ?? b.archived_at ?? "").localeCompare(String(a.settled_on ?? a.archived_at ?? "")));
   const first = list[0];
@@ -150,9 +151,9 @@ function DesktopTable({ data, closedLine, onOpen, onOpenCards, onOpenClosed, onR
   return (
     <Card style={{ padding: 0, borderRadius: RADIUS.card, overflow: "hidden" }}>
       <div role="table" aria-label="Dívidas do cliente">
-        <div role="row" style={{ display: "grid", gridTemplateColumns: COLS, gap: SPACE[12], padding: `${SPACE[10]}px ${SPACE[16]}px` }}>
+        {rows.length === 0 ? null : <div role="row" style={{ display: "grid", gridTemplateColumns: COLS, gap: SPACE[12], padding: `${SPACE[10]}px ${SPACE[16]}px` }}>
           {[headCell("Dívida"), headCell("Como calcula"), headCell("Parcela", true), headCell("Pagas", true), headCell("Total a pagar", true), headCell("Juros que faltam", true), <span key="x" />]}
-        </div>
+        </div>}
         {rows.map((item) => (
           <Row key={item.id} dataSpec="C-row" onOpen={() => onOpen(item.id)}>
             {nameCell(item.name, itemMeta(item))}
@@ -190,8 +191,6 @@ function DesktopTable({ data, closedLine, onOpen, onOpenCards, onOpenClosed, onR
   );
 }
 
-const GroupTitle = ({ label }) => <span style={{ ...TYPE.groupLabel, color: T.inkLight }}>{label}</span>;
-
 function Line({ title, sub, total, onPress, first, spec }) {
 return (
   <button type="button" data-spec={spec} onClick={onPress}
@@ -210,7 +209,7 @@ function MobileList({ data, closedLine, onOpen, onOpenCards, onOpenClosed, onRet
   const rows = (data.groups ?? []).flatMap((g) => groupItems(g, items));
   const cards = cardsInfo(data.card_commitments);
   return (
-    <RowGroup title={<GroupTitle label="Dívidas" />}>
+    <RowGroup title="">
       {rows.map((item, i) => (
         <Line key={item.id} spec="C-row" first={i === 0} title={item.name} total={rowTotalText(item)} onPress={() => onOpen(item.id)}
           sub={[howItCalculates(item), item.installments ? paidText(item) : null].filter(Boolean).join(" · ")} />
@@ -270,15 +269,20 @@ export function ConsultantClientDebtsTab({ organizationId, clientName = "", curr
     const closedLine = closedCount > 0 ? { title: `Dívidas quitadas e arquivadas (${closedCount})`, sub: closed.status === "ready" ? closedSubtitle(closed.data?.items ?? []) : null } : null;
     const common = { data, closedLine, onOpen: setOpenId, onOpenCards, onOpenClosed: () => setDrawer(true), onRetry: list.reload };
     if (isEmptyList(data)) {
-      // Sem dívida ativa (`totals = null`): sem os quatro números. Cartões, quando há, entram sozinhos; sem eles, só o aviso.
+      // Sem dívida ativa (`totals = null`): sem os quatro números. Sem nenhuma linha (nem cartões, nem quitadas) só o aviso, sem tabela;
+      // só cartões: só a linha de cartões; com quitadas: aviso "não tem dívidas ativas" e depois a linha delas.
+      const name = firstName(clientName) || "O cliente";
+      const hasRows = hasCards || cards?.status === "error" || closedCount > 0;
+      const message = !hasRows ? `${name} ainda não cadastrou dívidas` : closedCount > 0 ? `${name} não tem dívidas ativas` : null;
       body = (
         <>
-          {!hasCards && cards?.status !== "error" ? (
-            <Card data-spec="C-empty" style={{ padding: "32px 24px", textAlign: "center", borderRadius: RADIUS.card }}>
-              <div style={{ ...TYPE.cardTitle, color: T.ink }}>{`${firstName(clientName) || "O cliente"} ainda não cadastrou dívidas`}</div>
+          {message ? (
+            <Card data-spec="C-empty" style={{ padding: hasRows ? "20px 24px" : "32px 24px", textAlign: "center", borderRadius: RADIUS.card }}>
+              <div style={{ ...TYPE.cardTitle, color: T.ink }}>{message}</div>
             </Card>
           ) : null}
-          {narrow ? <MobileList {...common} /> : <DesktopTable {...common} />}
+          {hasRows ? (narrow ? <MobileList {...common} /> : <DesktopTable {...common} />) : null}
+          {narrow ? <span style={{ ...TYPE.rowMeta, color: T.inkLight }}>{seen}</span> : null}
         </>
       );
     } else {
