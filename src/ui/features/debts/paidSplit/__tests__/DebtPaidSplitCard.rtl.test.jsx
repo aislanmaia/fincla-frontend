@@ -64,7 +64,7 @@ describe("card Dívidas no período", () => {
     expect(screen.queryByRole("group", { name: /Juros e abatimento/ })).toBeNull();
   });
 
-  it("duas moedas sem cotação: total “—”, cada moeda em separado, nunca uma soma", async () => {
+  it("duas moedas sem cotação: a frase traz cada moeda em separado, nunca “—” sobre valor conhecido", async () => {
     const two = clone(split);
     const usd = (amount) => ({ amount, currency: "USD" });
     two.total_paid = agg(null, [brl("5620.41"), usd("100.00")]);
@@ -73,10 +73,25 @@ describe("card Dívidas no período", () => {
     two.excluded = [];
     api.getDebtPaidSplit.mockResolvedValue(two);
     mount();
-    expect((await screen.findByTestId("debt-paid-split-sentence")).textContent).toBe("Você pagou — em dívidas: — de juros · — abateram a dívida");
-    expect(document.body.textContent).toContain("R$ 5.620,41 + US$ 100,00");
+    const sentence = await screen.findByTestId("debt-paid-split-sentence");
+    expect(sentence.textContent.replace(/\s/g, " ")).toBe("Você pagou R$ 5.620,41 + US$ 100,00 em dívidas: R$ 3.178,81 + US$ 5,00 de juros · R$ 2.441,60 + US$ 95,00 abateram a dívida");
+    expect(sentence.textContent).not.toContain("—");
     expect(screen.getAllByRole("group", { name: /Juros e abatimento no período/ })).toHaveLength(2); // uma barra por moeda
     expect(screen.queryByTestId("debt-paid-split-excluded")).toBeNull();
+  });
+
+  it("uma só moeda estrangeira sem cotação: o valor aparece na moeda dela", async () => {
+    const usd = (amount) => ({ amount, currency: "USD" });
+    api.getDebtPaidSplit.mockResolvedValue({ ...clone(EMPTY), interest: agg(null, [usd("5.00")]), principal: agg(null, [usd("95.00")]), total_paid: agg(null, [usd("100.00")]), by_debt: [{ debt_id: "u" }] });
+    mount();
+    const sentence = await screen.findByTestId("debt-paid-split-sentence");
+    expect(sentence.textContent.replace(/\s/g, " ")).toBe("Você pagou US$ 100,00 em dívidas: US$ 5,00 de juros · US$ 95,00 abateram a dívida");
+  });
+
+  it("tarifas conhecidas entram na frase para ela fechar com o total", async () => {
+    api.getDebtPaidSplit.mockResolvedValue({ ...clone(split), fees: agg(brl("12.00")), total_paid: agg(brl("5632.41")) });
+    mount();
+    expect((await screen.findByTestId("debt-paid-split-sentence")).textContent).toBe("Você pagou R$ 5.632,41 em dívidas: R$ 3.178,81 de juros · R$ 2.441,60 abateram a dívida · R$ 12,00 de tarifas");
   });
 
   it("tarifas conhecidas viram a terceira parte da legenda", () => {

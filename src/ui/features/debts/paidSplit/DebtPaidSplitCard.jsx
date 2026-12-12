@@ -17,12 +17,11 @@ export function DebtPaidSplitCard({ organizationId, start, end, enabled = true, 
   const resource = useDebtPaidSplit({ organizationId, start, end, enabled });
   const view = paidSplitView(resource.status === "ready" ? resource.data : null);
   if (!view.visible) return null;
-  const sentence = `${subject} pagou ${view.paid} em dívidas: ${view.interest} de juros · ${view.principal} abateram a dívida`;
+  const sentence = `${subject} pagou ${view.paid} em dívidas: ${view.interest} de juros · ${view.principal} abateram a dívida${view.fees ? ` · ${view.fees} de tarifas` : ""}`;
   return (
     <Card data-spec="debt-paid-split" style={{ padding: narrow ? CARD_PAD.mobile : CARD_PAD.desktop, borderRadius: RADIUS.card, display: "flex", flexDirection: "column", gap: SPACE[12], minWidth: 0 }}>
       <span style={{ ...TYPE.kpiLabel, color: T.inkLight }}>Dívidas no período</span>
       <span data-testid="debt-paid-split-sentence" style={{ ...TYPE.cardTitle, color: T.ink, overflowWrap: "anywhere" }}>{sentence}</span>
-      {view.unconverted && view.breakdown ? <span style={{ ...TYPE.rowMeta, color: T.inkLight }}>{view.breakdown}</span> : null}
       {view.parts.length > 0 ? <SegmentedBar parts={view.parts} height={BAR_H.category} isMobile={narrow} ariaLabel="Juros e abatimento no período" /> : null}
       {view.excludedLine ? <span data-testid="debt-paid-split-excluded" style={{ ...TYPE.rowMeta, color: T.inkLight }}>{view.excludedLine}</span> : null}
     </Card>
