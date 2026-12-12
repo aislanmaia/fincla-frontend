@@ -30,6 +30,16 @@ describe("ConsultantClientReportTabs", () => {
     expect(screen.queryByText("em breve")).not.toBeInTheDocument();
   });
 
+  it("a quinta aba, Dívidas, vem depois de Categorias, ativa, e chama onSelect com o id", () => {
+    const onSelect = vi.fn();
+    render(<ConsultantClientReportTabs active="overview" onSelect={onSelect} />);
+    const names = screen.getAllByRole("tab").map((t) => t.textContent);
+    expect(names).toEqual(["Visão geral", "Transações", "Cartões", "Categorias", "Dívidas"]);
+    expect(screen.getByRole("tab", { name: "Dívidas" })).not.toBeDisabled();
+    fireEvent.click(screen.getByRole("tab", { name: "Dívidas" }));
+    expect(onSelect).toHaveBeenCalledWith("debts");
+  });
+
   it("clicar numa aba ativa chama onSelect com o id", () => {
     const onSelect = vi.fn();
     render(<ConsultantClientReportTabs active="overview" onSelect={onSelect} />);

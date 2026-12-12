@@ -3,7 +3,7 @@ import React from "react";
 import { Card } from "../../components/primitives";
 import { T } from "../../tokens";
 import { G, NUM } from "../../typography";
-import { fmtMoney, fmtPct } from "./consultantFormat";
+import { DEBT_PCT_INCOMPLETE_HINT, fmtDebtPct, fmtMoney, isDebtPctIncomplete } from "./consultantFormat";
 import { Avatar, Icon, RiskBadge } from "./consultantUi";
 import { HealthScoreControl } from "./HealthScoreControl";
 import { ConsultantClientActions } from "./ConsultantClientActions";
@@ -47,7 +47,7 @@ function Row({ client, onOpenClient, onRelease, onRegenerate, onEvaluate, onReco
       </td>
       <td style={{ ...TD, ...NUM, fontWeight: 700 }}>{fmtMoney(client.patrimonio, client.currency ?? null)}</td>
       <td style={TD}>
-        <span style={{ ...G, ...NUM, fontSize: 12.5, fontWeight: 700, color: debtColor(debt) }}>{fmtPct(debt)}</span>
+        <span title={isDebtPctIncomplete(client) ? DEBT_PCT_INCOMPLETE_HINT : undefined} style={{ ...G, ...NUM, fontSize: 12.5, fontWeight: 700, color: debtColor(debt) }}>{fmtDebtPct(debt, !isDebtPctIncomplete(client))}</span>
       </td>
       <td style={{ ...TD, textAlign: "center" }} title={`Tendência: ${client.trend}`}>
         <Icon name={trendUp ? "up" : trendDown ? "down" : "trending"} size={15} color={trendColor} />

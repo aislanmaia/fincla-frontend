@@ -21,6 +21,7 @@ import { ConsultantClientOverviewTab } from "../../features/consultant/Consultan
 import { ConsultantClientTransactionsTab } from "../../features/consultant/ConsultantClientTransactionsTab";
 import { ConsultantClientCardsTab } from "../../features/consultant/ConsultantClientCardsTab";
 import { ConsultantClientCategoriesTab } from "../../features/consultant/ConsultantClientCategoriesTab";
+import { ConsultantClientDebtsTab } from "../../features/consultant/ConsultantClientDebtsTab";
 import { Icon, useIsNarrow } from "../../features/consultant/consultantUi";
 import { resolveClientReportState } from "../../features/consultant/consultantClientReport";
 import { DEFAULT_CLIENT_REPORT_TAB } from "../../features/consultant/consultantReportTabs";
@@ -162,6 +163,18 @@ export function ConsultantClientReportPage() {
           {tab === "transactions" && <ConsultantClientTransactionsTab transactions={transactions} currency={client?.currency ?? null} />}
           {tab === "cards" && <ConsultantClientCardsTab cards={cards} clientName={client?.client_name} currency={client?.currency ?? null} />}
           {tab === "categories" && <ConsultantClientCategoriesTab categories={categories} currency={client?.currency ?? null} />}
+          {/* Dívidas (só leitura): busca só com a aba ativa (o componente só monta nela). A renda é a MESMA do card
+              "Renda mensal" da Visão geral (`health.avg_income`). */}
+          {tab === "debts" && (
+            <ConsultantClientDebtsTab
+              organizationId={id}
+              clientName={client?.client_name}
+              currency={client?.currency ?? null}
+              monthlyIncome={health.data?.avg_income ?? null}
+              narrow={narrow}
+              onOpenCards={() => setTab("cards")}
+            />
+          )}
         </>
       )}
 

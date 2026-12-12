@@ -12,7 +12,7 @@
  * `emergency_fund_months` em meses; `score` 0..100.
  */
 
-import { fmtMoney0, fmtPct } from "./consultantFormat";
+import { DEBT_PCT_INCOMPLETE_HINT, fmtDebtPct, fmtMoney0, fmtPct, isDebtPctIncomplete } from "./consultantFormat";
 import { categoryLabelPtForTag } from "../../data/categoryLabels.js";
 
 const clamp = (v) => Math.max(0, Math.min(100, v));
@@ -38,11 +38,13 @@ export function overviewKpis({ client, health } = {}) {
   const savingsPct = (Number(health?.savings_rate) || 0) * 100;
   const commitmentPct = (Number(health?.income_commitment) || 0) * 100;
   const currency = client?.currency ?? null;
+  // BE D6: `debt_pct_complete === false` = alguma dívida ficou fora da conta; o número é um piso.
+  const incomplete = isDebtPctIncomplete(client);
   return [
     { key: "balance", label: "Saldo atual", value: fmtMoney0(balance, currency), tone: balance >= 0 ? "ink" : "red", sub: balance < 0 ? "negativo no mês" : "disponível" },
     { key: "income", label: "Renda mensal", value: fmtMoney0(income, currency), tone: "ink", sub: "média mensal" },
     { key: "savings", label: "Taxa de poupança", value: fmtPct(savingsPct), tone: savingsPct >= 15 ? "green" : savingsPct >= 0 ? "amber" : "red", sub: "da renda líquida" },
-    { key: "commitment", label: "Comprometimento", value: fmtPct(commitmentPct), tone: commitmentPct <= 30 ? "green" : commitmentPct <= 50 ? "amber" : "red", sub: "da renda com dívidas" },
+    { key: "commitment", label: "Comprometimento", value: fmtDebtPct(commitmentPct, !incomplete), hint: incomplete ? DEBT_PCT_INCOMPLETE_HINT : undefined, tone: commitmentPct <= 30 ? "green" : commitmentPct <= 50 ? "amber" : "red", sub: "da renda com dívidas" },
   ];
 }
 

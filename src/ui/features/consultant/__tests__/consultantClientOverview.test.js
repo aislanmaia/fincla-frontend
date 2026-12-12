@@ -36,6 +36,15 @@ describe("overviewKpis", () => {
     expect(byKey.income.value).toContain("7.000");
   });
 
+  it("Comprometimento: ≥ e a explicação quando debt_pct_complete === false; completo ou ausente como hoje", () => {
+    const find = (c) => overviewKpis({ client: c, health }).find((k) => k.key === "commitment");
+    expect(find({ ...client, debt_pct_complete: false }).value).toBe("≥ 64.0%");
+    expect(find({ ...client, debt_pct_complete: false }).hint).toMatch(/Alguma dívida ficou fora da conta/);
+    expect(find({ ...client, debt_pct_complete: true }).value).toBe("64.0%");
+    expect(find({ ...client, debt_pct_complete: true }).hint).toBeUndefined();
+    expect(find(client).value).toBe("64.0%");
+  });
+
   it("tom vermelho para saldo negativo", () => {
     const kpis = overviewKpis({ client: { balance: -50, currency: "BRL" }, health });
     expect(kpis[0].tone).toBe("red");

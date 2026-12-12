@@ -11,7 +11,7 @@ import { closedRowMeta } from "./listModel.js";
 
 const byDesc = (key) => (a, b) => String(b[key] ?? "").localeCompare(String(a[key] ?? ""));
 
-function Row({ item, isMobile, busy, onOpen, onUnarchive }) {
+function Row({ item, isMobile, busy, onOpen, onUnarchive, readOnly = false }) {
   const archived = item.status === "archived";
   if (isMobile) {
     const meta = archived ? `${item.counterparty_name ? `${item.counterparty_name} · ` : ""}arquivada em ${fmtDate(item.archived_at)}` : `quitada em ${fmtDate(item.settled_on)}${item.counterparty_name ? ` · ${item.counterparty_name}` : ""}`;
@@ -24,7 +24,7 @@ function Row({ item, isMobile, busy, onOpen, onUnarchive }) {
           </span>
           <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{meta}</span>
         </button>
-        {archived ? <Btn variant="secondary" size="sm" disabled={busy} onClick={() => onUnarchive(item)}>Desarquivar</Btn> : null}
+        {archived && !readOnly ? <Btn variant="secondary" size="sm" disabled={busy} onClick={() => onUnarchive(item)}>Desarquivar</Btn> : null}
         <span aria-hidden="true" style={{ ...TYPE.lead, color: T.inkFaint }}>›</span>
       </div>
     );
@@ -37,7 +37,7 @@ function Row({ item, isMobile, busy, onOpen, onUnarchive }) {
       </div>
       <div style={{ display: "flex", gap: SPACE[8] }}>
         <Btn variant="secondary" size="sm" onClick={() => onOpen(item.id)}>Detalhe</Btn>
-        {archived ? <Btn variant="secondary" size="sm" disabled={busy} onClick={() => onUnarchive(item)}>Desarquivar</Btn> : null}
+        {archived && !readOnly ? <Btn variant="secondary" size="sm" disabled={busy} onClick={() => onUnarchive(item)}>Desarquivar</Btn> : null}
       </div>
     </div>
   );
@@ -47,7 +47,7 @@ function Row({ item, isMobile, busy, onOpen, onUnarchive }) {
  * Gaveta (computador) / folha (celular) “Dívidas quitadas e arquivadas · n” (L47, L-M13, P1), no molde de `ArchivedCardsPanel`.
  * `resource` = E1 `status=closed`. “Desarquivar” → `onUnarchive(item)` → `{ ok, message }` (o aviso com Desfazer é de quem chama).
  */
-export function ClosedDebtsPanel({ resource, count, isMobile, onOpen, onUnarchive, onRetry, onClose }) {
+export function ClosedDebtsPanel({ resource, count, isMobile, onOpen, onUnarchive, onRetry, onClose, readOnly = false }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const running = useRef(false);
@@ -67,7 +67,7 @@ export function ClosedDebtsPanel({ resource, count, isMobile, onOpen, onUnarchiv
   const group = (label, list) => (list.length ? (
     <div key={label} style={{ display: "flex", flexDirection: "column" }}>
       <span style={{ ...TYPE.groupLabel, color: T.inkLight, padding: `${SPACE[8]}px 0` }}>{`${label} · ${list.length}`}</span>
-      {list.map((item) => <Row key={item.id} item={item} isMobile={isMobile} busy={busy} onOpen={onOpen} onUnarchive={unarchive} />)}
+      {list.map((item) => <Row key={item.id} item={item} isMobile={isMobile} busy={busy} onOpen={onOpen} onUnarchive={unarchive} readOnly={readOnly} />)}
     </div>
   ) : null);
   const body = resource.status === "loading" || resource.status === "idle" ? (

@@ -2109,6 +2109,12 @@ export interface ConsultantClient {
   savings_pct: number;
   /** unpaid card debt / income * 100. */
   debt_pct: number;
+  /**
+   * `false` = alguma dívida ficou fora da conta de `debt_pct` (outra moeda ou sem
+   * cálculo): o número é um PISO e a tela mostra "≥". `true` ou ausente (resposta
+   * antiga): o número é completo.
+   */
+  debt_pct_complete?: boolean;
   /** last vs previous month balance. */
   trend: 'up' | 'down' | 'flat';
   /** date (YYYY-MM-DD) of the most recent transaction, or null. */

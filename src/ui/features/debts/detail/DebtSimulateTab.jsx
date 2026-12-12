@@ -27,16 +27,18 @@ const cardStyle = (isMobile, extra = null) => ({
   ...extra,
 });
 
-function Locked({ isMobile, onAction }) {
+function Locked({ isMobile, onAction, readOnly = false }) {
   return (
     <Card data-spec="D-locked" style={{ padding: isMobile ? CARD_PAD.mainMobile : CARD_PAD.desktop, borderRadius: RADIUS.card, display: "flex", flexDirection: "column", gap: SPACE[10] }}>
       <h3 style={{ ...(isMobile ? TYPE.cardTitleMobile : TYPE.cardTitle), margin: 0, color: T.ink }}>Para simular, o Fincla precisa da taxa e do sistema de amortização</h3>
       <span style={{ ...TYPE.support, color: T.inkLight }}>{isMobile ? "Os dois estão no contrato ou no app do banco. Sem eles, qualquer número de economia seria chute." : "Os dois estão no contrato ou no app do banco. Sem eles, qualquer número de economia seria chute."}</span>
+      {readOnly ? null : (
       <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? "stretch" : "center", gap: SPACE[8], flexWrap: "wrap" }}>
         <Btn variant="dark" size={isMobile ? "lg" : undefined} small={!isMobile} full={isMobile} onClick={() => onAction?.("completeTerms")}>Completar termos</Btn>
         <Btn variant="outGray" size={isMobile ? "lg" : undefined} small={!isMobile} full={isMobile} onClick={() => onAction?.("payoffQuote")}>Anotar valor para quitar</Btn>
       </div>
-      {isMobile ? <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>Com o valor para quitar e as parcelas, o Fincla descobre a taxa sozinho.</span> : null}
+      )}
+      {isMobile && !readOnly ? <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>Com o valor para quitar e as parcelas, o Fincla descobre a taxa sozinho.</span> : null}
     </Card>
   );
 }
@@ -71,15 +73,15 @@ function ScenarioCard({ spec, title, tag, summary, lines, installment, last, int
 /** Aba Simular (B3.4 D30–D48). Nada grava; “Aplicar” abre o Pagamento extra (B6.1) pré-preenchido, com data = hoje. */
 export function DebtSimulateTab(props) {
   // O modo muda sem remontar (desarquivar, desfazer quitação): cada modo é um componente, então nenhum hook fica depois de um return.
-  const { debt, isMobile = false, onAction } = props;
+  const { debt, isMobile = false, onAction, readOnly = false } = props;
   const mode = detailMode(debt);
   if (mode === "settled") return <span data-spec="D75" style={{ ...TYPE.support, color: T.inkLight }}>Dívida quitada: nada a simular.</span>;
   if (mode === "archived") return <span data-spec="D75" style={{ ...TYPE.support, color: T.inkLight }}>Dívida arquivada: nada a simular.</span>;
-  if (mode === "declared") return <Locked isMobile={isMobile} onAction={onAction} />;
+  if (mode === "declared") return <Locked isMobile={isMobile} onAction={onAction} readOnly={readOnly} />;
   return <SimulatorBody {...props} />;
 }
 
-function SimulatorBody({ debt, schedule, organizationId, today, isMobile = false, onAction, initial = null }) {
+function SimulatorBody({ debt, schedule, organizationId, today, isMobile = false, onAction, initial = null, readOnly = false }) {
   const cur = debt.currency;
   const mode = detailMode(debt);
   const [inputs, setInputs] = useState({ ...EMPTY, date: today, monthlyFrom: today });
@@ -158,10 +160,10 @@ function SimulatorBody({ debt, schedule, organizationId, today, isMobile = false
       {onlyOneOff ? (
         <>
           <div style={{ display: "flex", flexDirection: isMobile ? "column" : "row", alignItems: isMobile ? "stretch" : "center", gap: isMobile ? SPACE[4] : SPACE[8] }}>
-            <Btn variant="dark" size="lg" full={isMobile} disabled={!body || calculating || Boolean(err)} data-spec="D42" onClick={() => onAction?.("prepayment", { initial: { amount: inputs.amount, application: objective } })}>{calculating ? "Calculando…" : "Aplicar esta amortização"}</Btn>
+            {readOnly ? null : <Btn variant="dark" size="lg" full={isMobile} disabled={!body || calculating || Boolean(err)} data-spec="D42" onClick={() => onAction?.("prepayment", { initial: { amount: inputs.amount, application: objective } })}>{calculating ? "Calculando…" : "Aplicar esta amortização"}</Btn>}
             <Btn variant="ghost" size={isMobile ? "sm" : undefined} data-spec="D43" onClick={clear}>Limpar</Btn>
           </div>
-          {isMobile ? null : <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>Abre a confirmação do pagamento extra (conta e data). Nada é gravado antes dela.</span>}
+          {isMobile || readOnly ? null : <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>Abre a confirmação do pagamento extra (conta e data). Nada é gravado antes dela.</span>}
         </>
       ) : <Btn variant="ghost" style={{ alignSelf: "flex-start" }} data-spec="D43" onClick={clear}>Limpar</Btn>}
     </div>
@@ -211,7 +213,7 @@ function SimulatorBody({ debt, schedule, organizationId, today, isMobile = false
         {err ? (
           <div data-spec="D48" role="alert" style={{ display: "flex", flexDirection: "column", gap: SPACE[8], alignItems: "flex-start", ...TYPE.note, color: T.redDeep }}>
             <span>{timeout ? err.text : exceeds ? err.text : networkOnly || !err.text ? "Não foi possível calcular agora." : err.text}</span>
-            {exceeds ? <Btn variant="outGray" small onClick={() => onAction?.("settle")}>Quitar</Btn> : <Btn variant="outGray" small disabled={timeout && cooldown} onClick={run.retry}>Tentar de novo</Btn>}
+            {exceeds ? (readOnly ? null : <Btn variant="outGray" small onClick={() => onAction?.("settle")}>Quitar</Btn>) : <Btn variant="outGray" small disabled={timeout && cooldown} onClick={run.retry}>Tentar de novo</Btn>}
           </div>
         ) : null}
         {!err && body && data && !supported ? <span style={{ ...TYPE.support, color: T.inkLight }}>{unavailable ? UNAVAILABLE_REASON : "O Fincla não consegue simular esta dívida agora."}</span> : null}

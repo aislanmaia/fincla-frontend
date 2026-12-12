@@ -169,7 +169,8 @@ export function buildClientsCsv(clients) {
     numeroOuVazio(c?.patrimonio),
     numeroOuVazio(c?.balance),
     Number(c?.savings_pct) || 0,
-    Number(c?.debt_pct) || 0,
+    // Piso: com dívida fora da conta (`debt_pct_complete === false`) o CSV leva o "≥".
+    c?.debt_pct_complete === false ? `≥ ${Number(c?.debt_pct) || 0}` : Number(c?.debt_pct) || 0,
     csvCell(c?.last_active),
   ]);
   return [header, ...rows].map((r) => r.join(";")).join("\n");
