@@ -27,7 +27,7 @@ function useImmediate({ action, debt, organizationId, notices, onClose }) {
       notPaid: () => ({ task: () => dismissInstallmentConfirmation(o, id, action.installment.seq), notice: `${ordinal(action.installment.number)} parcela marcada como não paga.` }),
       unarchive: () => ({ task: () => unarchiveDebt(o, id), notice: `${debt.name} voltou para a lista.` }),
       acceptRate: () => ({ task: () => completeDebtTerms(o, id, { source: "implied_rate", offer_rate: debt.implied_rate_offer?.rate?.value }), notice: `Usando a taxa estimada de ${fmtPercent(debt.implied_rate_offer?.rate?.value, 2)}% ao mês.` }),
-      undoPrepayment: () => ({ task: () => reverseDebtMovement(o, id, action.movementId), notice: "Pagamento extra desfeito." }),
+      undoPrepayment: () => ({ task: () => reverseDebtMovement(o, id, action.movementId), notice: isOverdraft(debt) ? "Pagamento desfeito." : "Pagamento extra desfeito." }),
     }[action.kind]();
     writer.run(spec).then((r) => {
       if (!r.ok) {

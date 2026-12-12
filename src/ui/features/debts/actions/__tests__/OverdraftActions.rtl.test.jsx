@@ -19,6 +19,7 @@ import { clearDebtNotice } from "../../shared/debtNotice.jsx";
 import { clearRequestMemory } from "../../../cards/model/hooks/requestKey.js";
 import { DebtDetailScreen } from "../../detail/DebtDetailScreen.jsx";
 import { DebtActionsHost } from "../DebtActionsHost.jsx";
+import { eventText } from "../../detail/debtHistoryModel.js";
 import { useUrlChoice } from "../../../../routing/useUrlChoice.js";
 
 const clone = (x) => JSON.parse(JSON.stringify(x));
@@ -260,5 +261,24 @@ describe("R1. Quitar no cheque especial DECLARADO", () => {
     expect(t).toContain("Saldo informado");
     expect(t).not.toMatch(/Faltava pagar|parcelas que faltavam|0 parcelas|nunca vira transação/);
     expect(t).toContain("desconto sobre o saldo");
+  });
+});
+
+describe("R3b. desfazer e histórico do pagamento no cheque especial", () => {
+  const undone = () => ({ movement: {}, debt: calc(), warnings: [], undo: null });
+  it("desfazer diz “Pagamento desfeito.” no cheque especial e “Pagamento extra desfeito.” nas outras dívidas", async () => {
+    api.reverseDebtMovement.mockResolvedValue(undone());
+    host({ kind: "undoPrepayment", movementId: "m-1" }, calc());
+    expect(await screen.findByText("Pagamento desfeito.")).toBeTruthy();
+    cleanup(); clearDebtNotice();
+    host({ kind: "undoPrepayment", movementId: "m-1" }, { ...calc(), product_type: "personal_loan", amortization: "price" });
+    expect(await screen.findByText("Pagamento extra desfeito.")).toBeTruthy();
+  });
+  it("histórico: “Pagamento de R$ …” sem “termina antes · a confirmar”; nas outras, “Pagamento extra de …”", () => {
+    const ev = { type: "PREPAYMENT_APPLIED", amount: money("300.00"), payload: { application: null }, movement: { id: "m1" } };
+    const od = eventText(ev, calc());
+    expect(od.title).toBe("Pagamento de R$ 300,00");
+    expect(od.detail ?? "").not.toMatch(/termina antes|confirmar/);
+    expect(eventText(ev, { ...calc(), product_type: "personal_loan" }).title).toBe("Pagamento extra de R$ 300,00");
   });
 });
