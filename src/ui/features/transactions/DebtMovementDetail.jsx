@@ -8,6 +8,7 @@ import { RADIUS, SPACE, T } from "../../tokens";
 import { G, MONEY_SIZES, TYPE } from "../../typography";
 import { fmtValorDaLinha } from "./shared/transactionFormat.js";
 import { toFiniteNumber } from "../../../api/money";
+import { overdraftSettlement } from "./debtMovementRows.js";
 
 /**
  * Linha aberta de uma movimentação de dívida (SPEC-telas B7, TX19–TX21): só leitura. “Editar ou desfazer é na dívida.”
@@ -27,7 +28,7 @@ const money = (value) => {
 
 /** Título: a quitação e o empréstimo trazem o `description` do BE; o pagamento extra é “Pagamento extra do {nome}” (TX20). */
 export const movementTitle = (movement) =>
-  movement.kind === "prepayment" ? `Pagamento extra do ${movement.debt?.name ?? ""}` : movement.description;
+  movement.kind === "prepayment" ? `${movement.debt?.product_type === "overdraft" ? "Pagamento" : "Pagamento extra"} do ${movement.debt?.name ?? ""}` : movement.description;
 
 export function DebtMovementDetail({ movement, isMobile = false, loading = false, error = false, onRetry, onClose, onOpenDebt, hideTitle = false }) {
   const frame = { ...G, display: "flex", flexDirection: "column", gap: SPACE[10], padding: isMobile ? SPACE[12] : SPACE[16] };
@@ -66,10 +67,28 @@ export function DebtMovementDetail({ movement, isMobile = false, loading = false
   const lines = [];
   if (movement.kind === "disbursement") {
     lines.push({ key: "in", text: `Entra no saldo da ${accountName ?? "conta"}. Fica fora de Receitas e do Resultado do mês.` });
+  } else if (movement.kind === "prepayment" && movement.debt?.product_type === "overdraft") {
+    // Cheque especial: `principal_amount` é o valor aplicado e `cost_amount` é null; a divisão é `revolving_split` (juros primeiro).
+    const split = movement.revolving_split;
+    if (!split) {
+      lines.push({ key: "paid", label: "Valor pago", value: money(movement.amount) });
+    } else {
+      const pos = (v) => toFiniteNumber(v) > 0;
+      if (pos(split.interest)) lines.push({ key: "interest", label: "Juros", value: money(split.interest) });
+      if (pos(split.principal)) lines.push({ key: "principal", label: "Abateu o saldo", value: money(split.principal) });
+      else if (pos(split.interest)) lines.push({ key: "kept", text: "O saldo não diminuiu." });
+      if (pos(split.pending)) lines.push({ key: "pending", label: "Guardado para a próxima cobrança", value: money(split.pending) });
+    }
+  } else if (overdraftSettlement(movement)) {
+    // Quitação do cheque especial: o que passou do saldo calculado não é juro nem gasto.
+    const od = overdraftSettlement(movement);
+    const cur = movement.amount.currency;
+    lines.push({ key: "settled", label: "Quitou o saldo", value: money({ amount: String(od.settled.toFixed(2)), currency: cur }) });
+    if (od.excess > 0) lines.push({ key: "excess", text: `${money(movement.cost_amount)} além do saldo calculado` });
   } else {
     lines.push({ key: "principal", label: "Abateu a dívida", value: money(movement.principal_amount) });
     if (movement.kind === "settlement") {
-      if (movement.cost_amount) {
+      if (movement.cost_amount && toFiniteNumber(movement.cost_amount) > 0) {
         lines.push({
           key: "cost",
           label: isMobile ? "Juros do período" : "Juros do período (gasto, em Financiamentos e dívidas)",

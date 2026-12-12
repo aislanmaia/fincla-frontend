@@ -21,9 +21,14 @@ import { DebtAmountBlock } from "./DebtAmountBlock.jsx";
 import { BlockError, ParcelasTab, SummaryTab, TermsTab } from "./DebtTabs.jsx";
 import { DebtSimulateTab } from "./DebtSimulateTab.jsx";
 import { detailMode, metaLine, statusTag } from "./debtDetailModel.js";
+import { isDeclaredOutsideBrazil, isOverdraft } from "../model/revolvingModel.js";
+import { OverdraftSummary } from "./OverdraftBlocks.jsx";
 
 const TABS = [["summary", "Resumo"], ["schedule", "Parcelas"], ["simulate", "Simular"], ["terms", "Termos e histórico"]];
 const TAB_KEYS = TABS.map(([k]) => k);
+/** Cheque especial não tem parcelas nem simulador de parcelas: sobram Resumo e Termos e histórico. */
+const OVERDRAFT_HIDDEN_TABS = new Set(["schedule", "simulate"]);
+const tabsFor = (debt) => (isOverdraft(debt) ? TABS.filter(([k]) => !OVERDRAFT_HIDDEN_TABS.has(k)) : TABS);
 const DEEP_RECORD_BALANCE = "record-balance";
 
 /** B6.0: itens do ⋯ por estado da dívida. `disabled` + motivo D79 em “conta indisponível”. */
@@ -33,7 +38,7 @@ export function menuItems(debt) {
   if (mode === "archived") return [{ key: "unarchive", label: "Desarquivar" }, { key: "delete", label: "Excluir", tone: "danger" }];
   if (mode === "settled") return [{ key: "undoSettlement", label: "Desfazer quitação" }, { key: "edit", label: "Editar dados" }, { key: "archive", label: "Arquivar" }, { key: "delete", label: "Excluir", tone: "danger" }];
   return [
-    { key: "prepayment", label: "Pagamento extra", disabled: !av.prepayment },
+    { key: "prepayment", label: isOverdraft(debt) ? "Registrar pagamento" : "Pagamento extra", disabled: !av.prepayment },
     { key: "settle", label: "Quitar", disabled: !av.settle },
     { key: "observedBalance", label: "Informar saldo do banco" },
     { key: "payoffQuote", label: "Informar valor para quitar" },
@@ -68,18 +73,18 @@ function MoreMenu({ debt, onAction }) {
   );
 }
 
-function Tabs({ tab, onChange, isMobile }) {
+function Tabs({ tab, onChange, isMobile, tabs = TABS }) {
   if (isMobile) {
     return (
       <div data-spec="D-M6">
         <SegmentedControl size="mobile" role="tablist" ariaLabel="Seções da dívida" value={tab} onChange={onChange}
-          options={TABS.map(([value, label]) => ({ value, label: value === "terms" ? "Termos" : label }))} />
+          options={tabs.map(([value, label]) => ({ value, label: value === "terms" ? "Termos" : label }))} />
       </div>
     );
   }
   return (
     <div data-spec="D10" role="tablist" aria-label="Seções da dívida" style={{ display: "flex", gap: SPACE[24], borderBottom: `1px solid ${T.border}`, height: CONTROL_H.md }}>
-      {TABS.map(([value, label]) => {
+      {tabs.map(([value, label]) => {
         const active = value === tab;
         return (
           <button key={value} type="button" role="tab" aria-selected={active} onClick={() => onChange(value)}
@@ -102,10 +107,10 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
   const debtRes = useDebt({ organizationId, debtId });
   const [tabUrl, setTabUrl] = useUrlChoice("tab", ["schedule", "simulate", "terms"]);
   const [tabLocal, setTabLocal] = useState(null);
-  const tab = (readOnly ? tabLocal : tabUrl) ?? "summary";
+  const tabRaw = (readOnly ? tabLocal : tabUrl) ?? "summary";
   const setTab = readOnly ? setTabLocal : setTabUrl;
-  const scheduleRes = useDebtSchedule({ organizationId, debtId, enabled: Boolean(debtRes.data) });
-  const events = useDebtEvents({ organizationId, debtId, enabled: tab === "terms" || tab === "summary" });
+  const scheduleRes = useDebtSchedule({ organizationId, debtId, enabled: Boolean(debtRes.data) && !isOverdraft(debtRes.data) });
+  const events = useDebtEvents({ organizationId, debtId, enabled: tabRaw === "terms" || tabRaw === "summary" || isOverdraft(debtRes.data) });
   const [action, setAction] = useState(null);
   const [simInitial, setSimInitial] = useState(null);
   const debt = debtRes.data;
@@ -118,13 +123,14 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
     if (kind === "goSimulate") { setSimInitial(params); setTab("simulate"); return; }
     setAction({ kind, ...params });
   }, [go, debtId, readOnly]);
-  // ⋯ do topo do celular (B6.0): as mesmas ações do computador; “Pagamento extra” e “Quitar” desabilitados com o motivo D79.
+  // ⋯ do topo do celular (B6.0): as mesmas ações do computador; “Pagamento extra” (“Registrar pagamento” no cheque especial) e “Quitar” desabilitados com o motivo D79.
   useMobileMenu(isMobile && debt && !readOnly ? menuItems(debt).map((i) => ({ key: i.key, label: i.label, danger: i.tone === "danger", disabled: Boolean(i.disabled), reason: i.reason ?? undefined, onRun: () => open(i.key) })) : []);
   // Atalho da Lista (L35 “Anotar valor do banco”): `/debts/{id}?action=record-balance` abre B6.6 ao carregar e limpa o parâmetro.
   const [deepAction, setDeepAction] = useUrlChoice("action", [DEEP_RECORD_BALANCE]);
   useEffect(() => {
     if (readOnly || !deepAction || !debt) return;
-    if (deepAction === DEEP_RECORD_BALANCE && detailMode(debt) !== "archived" && detailMode(debt) !== "settled") setAction({ kind: "payoffQuote" });
+    // “Anotar valor do banco” da lista: no cheque especial DECLARADO o que falta é a taxa; no calculado a ação principal é informar o saldo do banco.
+    if (deepAction === DEEP_RECORD_BALANCE && detailMode(debt) !== "archived" && detailMode(debt) !== "settled") setAction({ kind: isOverdraft(debt) ? (debt.amortization === "declared" && !isDeclaredOutsideBrazil(debt) ? "setRate" : "observedBalance") : "payoffQuote" });
     setDeepAction(null);
   }, [deepAction, debt, setDeepAction, readOnly]);
 
@@ -143,12 +149,14 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
     );
   }
   const mode = detailMode(debt);
+  const tabs = tabsFor(debt);
+  const tab = tabs.some(([k]) => k === tabRaw) ? tabRaw : "summary";
   const schedule = scheduleRes.data ?? null;
   const tag = statusTag(debt);
   const tagTone = debt.status === "active" ? { color: T.greenDeep, background: T.greenLight } : { color: T.inkMid, background: T.grayLight };
   const author = authorshipLine(debt);
   const body = {
-    summary: <SummaryTab debt={debt} events={events} schedule={scheduleRes.status === "error" ? null : schedule} today={today} isMobile={isMobile} onAction={open} onOpenParcelas={() => setTab("schedule")} pending={false} onAcceptRate={() => open("acceptRate")} readOnly={readOnly} />,
+    summary: isOverdraft(debt) ? <OverdraftSummary organizationId={organizationId} debt={debt} isMobile={isMobile} readOnly={readOnly} /> : <SummaryTab debt={debt} events={events} schedule={scheduleRes.status === "error" ? null : schedule} today={today} isMobile={isMobile} onAction={open} onOpenParcelas={() => setTab("schedule")} pending={false} onAcceptRate={() => open("acceptRate")} readOnly={readOnly} />,
     schedule: <ParcelasTab debt={debt} schedule={schedule} today={today} isMobile={isMobile} mode={mode} error={scheduleRes.status === "error"} onRetry={scheduleRes.retry} onAction={open} onOpenTransaction={readOnly ? undefined : (id) => go("/transactions", { id })} readOnly={readOnly} />,
     simulate: <DebtSimulateTab debt={debt} schedule={schedule} organizationId={organizationId} today={today} isMobile={isMobile} onAction={open} initial={simInitial} readOnly={readOnly} />,
     terms: <TermsTab debt={debt} schedule={schedule} events={events} today={today} isMobile={isMobile} onAction={open} onRetryEvents={events.retry} onOpenTransaction={readOnly ? undefined : (id) => go("/transactions", { id })} readOnly={readOnly} />,
@@ -198,8 +206,8 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
         </div>
       ) : null}
       <DebtAmountBlock debt={debt} schedule={schedule} today={today} isMobile={isMobile} onAction={open} readOnly={readOnly} />
-      <Tabs tab={tab} onChange={(v) => setTab(v === "summary" ? null : v)} isMobile={isMobile} />
-      <div role="tabpanel" aria-label={TABS.find(([k]) => k === tab)?.[1]}>{body}</div>
+      <Tabs tab={tab} tabs={tabs} onChange={(v) => setTab(v === "summary" ? null : v)} isMobile={isMobile} />
+      <div role="tabpanel" aria-label={tabs.find(([k]) => k === tab)?.[1]}>{body}</div>
       {readOnly ? null : <DebtActionsHost
         action={action} debt={debt} schedule={schedule} organizationId={organizationId} isMobile={isMobile} today={today}
         onClose={() => setAction(null)} onNavigate={go}

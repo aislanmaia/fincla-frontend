@@ -7,9 +7,11 @@ import { SegmentedControl } from "../../../components/SegmentedControl.jsx";
 import { APP_UI_LOCALE } from "../../../appLocale.js";
 import { SPACE, T } from "../../../tokens";
 import { TYPE } from "../../../typography";
-import { archiveDebt, deleteDebt, dismissInstallmentConfirmation, recordObservedBalance, recordPayoffQuote, undoDebtSettlement, updateDebt } from "../../../../api/debts";
+import { archiveDebt, completeDebtTerms, deleteDebt, dismissInstallmentConfirmation, recordObservedBalance, recordPayoffQuote, undoDebtSettlement, updateDebt } from "../../../../api/debts";
 import { ConfirmShell } from "../../cardHome/archive/ArchiveCardDialog.jsx";
-import { fmtDate, fmtMoney, ordinal } from "../model/debtFormat.js";
+import { fmtDate, fmtMoney, fmtPercent, ordinal } from "../model/debtFormat.js";
+import { isOverdraft } from "../model/revolvingModel.js";
+import { INSUFFICIENT_DATA_TEXT, RATE_LIMIT_PCT, RATE_TEXT, overdraftMinDate, readPercent, rateWire } from "../create/createModel.js";
 import { errorMessage } from "../model/debtMessages.js";
 import { useCategoryTagsData } from "../../tags/useCategoryTagsData.js";
 import { useAccountsForDebt } from "./AccountPicker.jsx";
@@ -61,7 +63,7 @@ export function ArchiveDialog({ debt, organizationId, isMobile, notices, onClose
   };
   return (
     <Confirm title={`Arquivar ${debt.name}?`} isMobile={isMobile} busy={writer.pending} onClose={onClose} error={writer.error} confirmLabel="Arquivar" busyLabel="Arquivando…" onConfirm={run}>
-      <p style={body}>A dívida sai da lista e dos totais; o histórico continua. As parcelas deixam de ser lançadas.</p>
+      <p style={body}>{isOverdraft(debt) ? "A dívida sai da lista e dos totais; o histórico continua. O Fincla para de calcular os juros." : "A dívida sai da lista e dos totais; o histórico continua. As parcelas deixam de ser lançadas."}</p>
     </Confirm>
   );
 }
@@ -111,7 +113,7 @@ export function ObservedBalanceDialog({ debt, organizationId, isMobile, today, n
   return (
     <ActionShell title="Informar saldo do banco" subtitle={debtSubtitle(debt)} isMobile={isMobile} busy={writer.pending} onClose={onClose} dataSpec="A50">
       <MoneyField label="Quanto o banco diz que você deve" value={text} onChange={setText} currency={cur} isMobile={isMobile} hint="No app do banco aparece como “saldo devedor”." />
-      <Field label="Em que data"><LocaleDatePicker value={date} onChange={setDate} max={today} locale={APP_UI_LOCALE} variant={isMobile ? "mobile" : "desktop"} ariaLabel="Em que data" /></Field>
+      <Field label="Em que data"><LocaleDatePicker value={date} onChange={setDate} max={today} {...(isOverdraft(debt) ? { min: overdraftMinDate(today) } : null)} locale={APP_UI_LOCALE} variant={isMobile ? "mobile" : "desktop"} ariaLabel="Em que data" /></Field>
       <SourceChips options={SOURCES_BALANCE} value={source} onChange={setSource} />
       <Note>Não cria transação: é uma anotação, como a conferência de saldo das contas.</Note>
       <ErrorLine error={writer.error} />
@@ -148,6 +150,8 @@ export function PayoffQuoteDialog({ debt, organizationId, isMobile, today, notic
 
 /** B6.10 Editar dados (A71–A77): só os campos alterados vão no PATCH (R-A14). */
 export function EditDebtDialog({ debt, organizationId, isMobile, today, notices, onClose }) {
+  // Cheque especial não tem parcela a pagar nem baixa no vencimento: some a conta da parcela e o modo de baixa.
+  const overdraft = isOverdraft(debt);
   const writer = useDebtWriter({ organizationId, debt, notices });
   const [name, setName] = useState(debt.name ?? "");
   const [who, setWho] = useState(debt.counterparty_name ?? "");
@@ -176,15 +180,15 @@ export function EditDebtDialog({ debt, organizationId, isMobile, today, notices,
     <ActionShell title="Editar dados" subtitle={debtSubtitle(debt)} isMobile={isMobile} busy={writer.pending} onClose={onClose} titleSpec="A71">
       <Field label="Nome" dataSpec="A72"><input aria-label="Nome" maxLength={120} value={name} onChange={(e) => setName(e.target.value)} style={fieldStyle(isMobile)} /></Field>
       <Field label="Com quem" hint="banco, financeira ou pessoa" dataSpec="A73"><input aria-label="Com quem" value={who} onChange={(e) => setWho(e.target.value)} style={fieldStyle(isMobile)} /></Field>
-      <Field label="De onde sai a parcela" hint="vale para as próximas parcelas" dataSpec="A74">
+      {overdraft ? null : <Field label="De onde sai a parcela" hint="vale para as próximas parcelas" dataSpec="A74">
         <Select aria-label="De onde sai a parcela" value={accountId} style={fieldStyle(isMobile)} onChange={(e) => setAccountId(e.target.value)}>
           {list.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
         </Select>
-      </Field>
-      <Field label="Quando vencer" dataSpec="A75">
+      </Field>}
+      {overdraft ? null : <Field label="Quando vencer" dataSpec="A75">
         <SegmentedControl ariaLabel="Quando vencer" size={isMobile ? "mobile" : "desktop"} value={mode} onChange={setMode}
           options={[{ value: "auto", label: "Baixa sozinha" }, { value: "confirm", label: isMobile ? "Confirmo cada uma" : "Confirmo cada pagamento" }]} />
-      </Field>
+      </Field>}
       <div data-spec="A76" style={{ display: "flex", flexDirection: "column", gap: SPACE[14] }}>
         <Field label="Categoria">
           <Select aria-label="Categoria" value={categoryId} style={fieldStyle(isMobile)} onChange={(e) => setCategoryId(e.target.value)}>
@@ -201,3 +205,34 @@ export function EditDebtDialog({ debt, organizationId, isMobile, today, notices,
 }
 
 
+
+/**
+ * “Informe a taxa” do cheque especial declarado (E10 `contract_terms` só com `rate`): saldo e data não mudam. A taxa é a mensal
+ * efetiva (o campo é “Juros ao mês (%)”); depois dela a dívida vira calculada e o aviso traz o Desfazer do BE.
+ */
+export function SetRateDialog({ debt, organizationId, isMobile, notices, onClose }) {
+  const writer = useDebtWriter({ organizationId, debt, notices });
+  const [text, setText] = useState("");
+  const [touched, setTouched] = useState(false);
+  const pct = readPercent(text);
+  const invalid = pct == null || pct <= 0 || pct > RATE_LIMIT_PCT;
+  const run = async () => {
+    setTouched(true);
+    if (invalid) return;
+    const rate = rateWire({ rateText: text, ratePeriod: "month", rateBasis: "effective" });
+    const r = await writer.run({ task: () => completeDebtTerms(organizationId, debt.id, { source: "contract_terms", rate }), notice: (d) => (d?.amortization === "declared" ? `Taxa anotada. ${INSUFFICIENT_DATA_TEXT}` : `Juros de ${fmtPercent(pct / 100, 2)}% ao mês anotados.`), spec: "OD-rate-saved" });
+    if (r.ok) onClose();
+  };
+  return (
+    <ActionShell title="Informe a taxa" subtitle={debtSubtitle(debt)} isMobile={isMobile} busy={writer.pending} onClose={onClose} dataSpec="OD-set-rate">
+      <Field label="Juros ao mês (%)" hint="Está no contrato ou no app do banco. Ex.: 8 para 8% ao mês.">
+        <input aria-label="Juros ao mês (%)" inputMode="decimal" maxLength={6} value={text} placeholder="Ex.: 8" style={fieldStyle(isMobile)}
+          onChange={(e) => { setText(e.target.value.replace(/[^\d.,]/g, "")); setTouched(false); }} />
+      </Field>
+      {touched && invalid ? <ErrorLine error={{ text: RATE_TEXT }} /> : null}
+      <Note>O saldo e a data continuam os mesmos. Com a taxa, o Fincla calcula os juros e quanto a dívida cresce sem pagar.</Note>
+      <ErrorLine error={writer.error} />
+      <DialogFooter isMobile={isMobile} busy={writer.pending} onCancel={onClose} onConfirm={run} disabled={!text.trim()} confirmLabel="Salvar taxa" />
+    </ActionShell>
+  );
+}

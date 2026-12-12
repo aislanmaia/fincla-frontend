@@ -17,16 +17,20 @@ export const QUICK_TYPES = Object.freeze([
   { key: "payroll_loan", label: "Consignado", hint: "desconta no salário", suggestedName: "Consignado" },
   { key: "vehicle_loan", label: "Financiamento de veículo", hint: null, suggestedName: "Financiamento do carro" },
   { key: "mortgage", label: "Financiamento de imóvel", hint: null, suggestedName: "Financiamento do imóvel" },
+  { key: "overdraft", label: "Cheque especial", hint: "saldo negativo na conta, sem parcelas", suggestedName: "Cheque especial" },
   { key: "other", label: "Outra dívida", hint: "com parente, acordo", suggestedName: "" },
 ]);
 
 /** CC1: os mesmos tipos, com a sugestão de sistema onde a SPEC a escreve. */
 export const COMPLETE_TYPES = Object.freeze(
-  QUICK_TYPES.map((t) => ({
+  QUICK_TYPES.filter((t) => t.key !== "overdraft").map((t) => ({
     ...t,
     hint: t.key === "vehicle_loan" ? "sugere Tabela Price, parcela mensal" : t.key === "mortgage" ? "sugere SAC, parcela mensal" : null,
   })),
 );
+
+/** Cheque especial: saldo único com juros todo mês, sem parcelas; o cadastro tem um passo só com três campos. */
+export const isOverdraftType = (type) => type === "overdraft";
 
 export const typeByKey = (key) => QUICK_TYPES.find((t) => t.key === key) ?? null;
 
@@ -129,6 +133,11 @@ export const VALIDATION = Object.freeze({
   remaining: `Quantas faltam: de 1 a ${MAX_TERMS}.`,
   nextDue: "Escolha a data do próximo vencimento.",
   balance: "O saldo precisa ser maior que zero.",
+  overdraftBalance: "Digite quanto está devendo.",
+  overdraftDate: "Escolha uma data que não seja depois de hoje.",
+  overdraftTooOld: "Use um saldo dos últimos 2 anos",
+  overdraftRate: "Digite os juros ao mês (maior que zero) ou marque “Não sei”.",
+  overdraftRateMax: "Os juros ao mês não passam de 20%. Confira com o banco ou marque “Não sei”.",
   account: "Escolha de onde sai a parcela.",
   adoption: "Escolha uma das recorrências ou “Não é nenhuma destas”.",
   totalBelowRemaining: "O total não pode ser menor do que as parcelas que faltam.",
@@ -177,9 +186,33 @@ export function validateQuickStep(stepKey, state) {
       return state.accountId ? {} : { account: VALIDATION.account };
     case "adoption":
       return state.adoption === undefined ? { adoption: VALIDATION.adoption } : {};
+    case "overdraft":
+      return validateOverdraft(state);
     default:
       return {};
   }
+}
+
+/** O servidor só aceita saldo dos últimos 24 meses (`too_old`): a data mais antiga que o campo oferece. */
+export const overdraftMinDate = (today) => addMonthsKeepingDay(today, -24);
+
+/** Teto da taxa mensal que o BE aceita (20% ao mês) e o texto quando o valor digitado não serve. */
+export const RATE_LIMIT_PCT = 20;
+export const RATE_TEXT = "Digite os juros ao mês: maior que zero e até 20%.";
+
+/** Passo do cheque especial: saldo > 0, data até hoje (`state.today`, quando vier) e taxa > 0 até 20% — ou “Não sei”. */
+export function validateOverdraft(state) {
+  const { currency = "BRL" } = state;
+  const out = {};
+  if (!positiveMoney(state.balanceText, currency)) out.balance = VALIDATION.overdraftBalance;
+  if (!isRealDate(state.balanceDate) || (state.today && state.balanceDate > state.today)) out.balanceDate = VALIDATION.overdraftDate;
+  else if (state.today && state.balanceDate < overdraftMinDate(state.today)) out.balanceDate = VALIDATION.overdraftTooOld;
+  if (!state.dontKnowRate) {
+    const pct = readPercent(state.rateText);
+    if (pct == null || pct <= 0) out.rate = VALIDATION.overdraftRate;
+    else if (pct > RATE_LIMIT_PCT) out.rate = VALIDATION.overdraftRateMax;
+  }
+  return out;
 }
 
 // ---------------------------------------------------------------- passos (R-CR6)
@@ -188,7 +221,9 @@ export function validateQuickStep(stepKey, state) {
  * R-CR6: os passos do cadastro rápido. O passo de recorrência só existe com candidata; a revisão é sempre a última.
  * O total muda ao vivo quando as candidatas chegam depois do passo 1.
  */
-export function quickSteps({ hasCandidates }) {
+export function quickSteps({ hasCandidates, type = null }) {
+  // Cheque especial não tem parcelas, conta de baixa nem recorrência a adotar: tipo, nome, os três campos e a revisão.
+  if (isOverdraftType(type)) return ["type", "name", "overdraft", "review"];
   return ["type", "name", "balance", "installments", "account", ...(hasCandidates ? ["adoption"] : []), "review"];
 }
 
@@ -197,6 +232,7 @@ export const QUICK_STEP_TITLES = Object.freeze({
   name: "Como você chama essa dívida?",
   balance: "Quanto falta pagar?",
   installments: "E as parcelas?",
+  overdraft: "Quanto você deve no cheque especial?",
   account: "De onde sai a parcela?",
   adoption: "Essa parcela já está cadastrada como recorrência?",
   review: "Confere?",
@@ -234,6 +270,7 @@ const trimmed = (text) => String(text ?? "").trim();
 
 /** Campos comuns da prévia/gravação do rápido (B4 §4). */
 export function quickBody(state) {
+  if (isOverdraftType(state.type)) return overdraftBody(state);
   const { currency = "BRL" } = state;
   const body = {
     entry_mode: "quick",
@@ -253,11 +290,37 @@ export function quickBody(state) {
   return body;
 }
 
+/**
+ * Cheque especial (E3/E4): só nome, tipo, saldo, data e, se souber, a taxa mensal efetiva. Nenhum campo de parcela vai
+ * (o BE recusa com `not_in_product_type`). Sem taxa ("Não sei") o campo some e a dívida nasce declarada: taxa nunca é inventada.
+ */
+export function overdraftBody(state) {
+  const { currency = "BRL" } = state;
+  const body = {
+    entry_mode: "quick",
+    name: trimmed(state.name),
+    product_type: "overdraft",
+    balance: moneyWire(readMoney(state.balanceText, currency).value, currency),
+    balance_as_of: state.balanceDate,
+  };
+  if (!state.dontKnowRate) {
+    const rate = rateWire({ rateText: state.rateText, ratePeriod: "month", rateBasis: "effective" });
+    if (rate) body.rate = rate;
+  }
+  return body;
+}
+
 /** E3 do rápido: o corpo da prévia (nada grava). */
 export const quickPreviewBody = (state) => quickBody(state);
 
 /** E4 do rápido: prévia + conta, modo de baixa, credor e a recorrência adotada. */
 export function quickCreateBody(state) {
+  if (isOverdraftType(state.type)) {
+    const body = overdraftBody(state);
+    if (trimmed(state.counterparty)) body.counterparty_name = trimmed(state.counterparty);
+    if (state.currency) body.currency = state.currency;
+    return body;
+  }
   const body = {
     ...quickBody(state),
     payment_account_id: state.accountId,

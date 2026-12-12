@@ -987,7 +987,8 @@
     "settlement": null,
     "notes": null,
     "updated_by": null,
-    "undo": null
+    "undo": null,
+    "revolving": null
   },
   "detail_declared": {
     "id": "00000000-0000-4000-8000-000000000010",
@@ -1168,7 +1169,8 @@
     "settlement": null,
     "notes": null,
     "updated_by": null,
-    "undo": null
+    "undo": null,
+    "revolving": null
   },
   "detail_offer_pending": {
     "id": "00000000-0000-4000-8000-000000000014",
@@ -1384,7 +1386,8 @@
     "settlement": null,
     "notes": null,
     "updated_by": null,
-    "undo": null
+    "undo": null,
+    "revolving": null
   },
   "preview_complete_mismatch": {
     "calculation": {
@@ -2812,7 +2815,8 @@
     "first_period_days": null,
     "installments_paid_before": 12,
     "inferred_rate": null,
-    "inferred_rate_annual": null
+    "inferred_rate_annual": null,
+    "revolving": null
   },
   "preview_complete_from_today": {
     "calculation": {
@@ -3881,7 +3885,8 @@
     "first_period_days": null,
     "installments_paid_before": 0,
     "inferred_rate": null,
-    "inferred_rate_annual": null
+    "inferred_rate_annual": null,
+    "revolving": null
   },
   "preview_p11": {
     "calculation": {
@@ -6750,7 +6755,8 @@
     "first_period_days": null,
     "installments_paid_before": 0,
     "inferred_rate": null,
-    "inferred_rate_annual": null
+    "inferred_rate_annual": null,
+    "revolving": null
   },
   "preview_unsupported": {
     "calculation": {
@@ -6794,7 +6800,8 @@
     "first_period_days": null,
     "installments_paid_before": 0,
     "inferred_rate": null,
-    "inferred_rate_annual": null
+    "inferred_rate_annual": null,
+    "revolving": null
   },
   "schedule": {
     "calculation": {
@@ -8412,7 +8419,7 @@
   "capabilities": {
     "extension": {
       "id": "br",
-      "version": 1
+      "version": 2
     },
     "certification_floor": "certified",
     "defaults": {
@@ -8455,7 +8462,7 @@
       },
       {
         "product_type": "overdraft",
-        "strategy": "declared",
+        "strategy": "minimum_payment",
         "profile": "revolving"
       },
       {
@@ -8477,6 +8484,13 @@
         "version": 1,
         "certification": "certified",
         "strategy": "equal_principal",
+        "meets_floor": true
+      },
+      {
+        "rule_id": "br.debt.rule.revolving_monthly",
+        "version": 1,
+        "certification": "certified",
+        "strategy": "minimum_payment",
         "meets_floor": true
       },
       {
@@ -8506,6 +8520,13 @@
         "certification": "certified",
         "strategy": "equal_principal",
         "meets_floor": true
+      },
+      {
+        "rule_id": "core.debt.rule.revolving_monthly",
+        "version": 1,
+        "certification": "supported",
+        "strategy": "minimum_payment",
+        "meets_floor": false
       },
       {
         "rule_id": "core.debt.rule.declared",
@@ -8761,6 +8782,473 @@
     "settlement": null,
     "notes": null,
     "updated_by": null,
-    "undo": null
+    "undo": null,
+    "revolving": null
+  },
+  "preview_overdraft": {
+    "calculation": {
+      "status": "calculated",
+      "reasons": [],
+      "warnings": [],
+      "assumptions": [],
+      "bundle": {
+        "rule_id": "br.debt.rule.revolving_monthly@1",
+        "bundle_hash": "sha256:0d6ee884f7db3b04071dc09840d6c0f24bb70552d62eaab64e0e4e99604e74eb"
+      },
+      "error_code": null
+    },
+    "mode": "calculated",
+    "schedule": null,
+    "remaining": {
+      "count": 0,
+      "remaining_total": {
+        "amount": "1066.24",
+        "currency": "BRL"
+      },
+      "remaining_total_display": null,
+      "future_interest": null,
+      "principal_outstanding": {
+        "amount": "1000.00",
+        "currency": "BRL"
+      }
+    },
+    "payment_check": null,
+    "implied_rate_offer": null,
+    "first_period_days": null,
+    "installments_paid_before": 0,
+    "inferred_rate": null,
+    "inferred_rate_annual": null,
+    "revolving": {
+      "rate": {
+        "value": "0.08",
+        "period": "month",
+        "basis": "effective"
+      },
+      "rate_annual": {
+        "value": "1.5182",
+        "period": "year",
+        "basis": "effective"
+      },
+      "anchor": {
+        "date": "2026-11-10",
+        "amount": {
+          "amount": "1000.00",
+          "currency": "BRL"
+        },
+        "source": "opening"
+      },
+      "balance_today": {
+        "amount": "1066.24",
+        "currency": "BRL"
+      },
+      "accrued_interest": {
+        "amount": "66.24",
+        "currency": "BRL"
+      },
+      "monthly_interest_now": {
+        "amount": "80.00",
+        "currency": "BRL"
+      },
+      "next_charge_date": "2026-12-10",
+      "paid_since_anchor": {
+        "interest": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "principal": {
+          "amount": "0.00",
+          "currency": "BRL"
+        }
+      },
+      "if_no_payment": [
+        {
+          "months": 3,
+          "on": "2027-03-05",
+          "balance": {
+            "amount": "1343.15",
+            "currency": "BRL"
+          }
+        },
+        {
+          "months": 6,
+          "on": "2027-06-05",
+          "balance": {
+            "amount": "1691.99",
+            "currency": "BRL"
+          }
+        },
+        {
+          "months": 12,
+          "on": "2027-12-05",
+          "balance": {
+            "amount": "2684.98",
+            "currency": "BRL"
+          }
+        }
+      ],
+      "rate_above_legal_cap": false
+    }
+  },
+  "detail_overdraft_declared": {
+    "id": "00000000-0000-4000-8000-000000000019",
+    "name": "Cheque especial",
+    "counterparty_name": "Banco D",
+    "product_type": "overdraft",
+    "family": "overdraft",
+    "currency": "BRL",
+    "status": "active",
+    "calculation_mode": "declared",
+    "entry_mode": "quick",
+    "amortization": "declared",
+    "rate": null,
+    "rate_annual": null,
+    "rate_source": null,
+    "installment_amount": null,
+    "installments": {
+      "paid": 0,
+      "total": null,
+      "remaining": 0
+    },
+    "next_installment": null,
+    "last_due_date": null,
+    "remaining_total": {
+      "amount": "1000.00",
+      "currency": "BRL"
+    },
+    "remaining_total_display": null,
+    "principal_outstanding": {
+      "amount": "1000.00",
+      "currency": "BRL"
+    },
+    "future_interest": null,
+    "overdue": null,
+    "to_confirm_count": 0,
+    "pending_application_count": 0,
+    "this_month": null,
+    "implied_rate_offer": null,
+    "created_by": {
+      "user_id": "00000000-0000-4000-8000-000000000007",
+      "name": "golden.owner@test.com",
+      "role": "owner"
+    },
+    "created_at": "2026-12-05T12:00:00Z",
+    "settled_on": null,
+    "settlement_paid": null,
+    "archived_at": null,
+    "calculation": {
+      "status": "declared",
+      "reasons": [],
+      "warnings": [],
+      "assumptions": [],
+      "bundle": {
+        "rule_id": "core.debt.rule.declared@1",
+        "bundle_hash": "sha256:a4cd4058e91d01a4332938ab29a245b88221ce6f3858b1ecaacf21f00e3a08f8"
+      },
+      "error_code": null
+    },
+    "original_principal": null,
+    "principal_paid_share": null,
+    "terms": {
+      "strategy": "declared",
+      "principal": {
+        "amount": "1000.00",
+        "currency": "BRL"
+      },
+      "rate": null,
+      "rate_input": null,
+      "number_of_payments": null,
+      "start_date": "2026-11-10",
+      "first_due_date": null,
+      "payment_amount": null,
+      "payment_source": "declared",
+      "fees_per_installment": null,
+      "cet_annual": null,
+      "jurisdiction": "BR",
+      "parameter_sources": [
+        {
+          "path": "principal",
+          "source": "user"
+        }
+      ],
+      "version": 1,
+      "since": "2026-11-10",
+      "recorded_at": "2026-12-05T12:00:00Z",
+      "payment_check": null
+    },
+    "terms_completeness": null,
+    "position": {
+      "as_of": "2026-12-05",
+      "principal_not_due": null,
+      "payoff_today": null,
+      "latest_lender_quote": null,
+      "next_installment_split": null,
+      "last_observed": null,
+      "divergence": null
+    },
+    "pending_confirmations": {
+      "installments": [],
+      "prepayment_applications": []
+    },
+    "payment_account": null,
+    "settlement_mode": "auto",
+    "category": {
+      "id": "00000000-0000-4000-8000-000000000013",
+      "name": "Installments"
+    },
+    "adopted_series": null,
+    "settlement": null,
+    "notes": null,
+    "updated_by": null,
+    "undo": null,
+    "revolving": null
+  },
+  "detail_overdraft_calculated": {
+    "id": "00000000-0000-4000-8000-000000000020",
+    "name": "Cheque especial (calculado)",
+    "counterparty_name": "Banco D",
+    "product_type": "overdraft",
+    "family": "overdraft",
+    "currency": "BRL",
+    "status": "active",
+    "calculation_mode": "calculated",
+    "entry_mode": "quick",
+    "amortization": "revolving",
+    "rate": {
+      "value": "0.08",
+      "period": "month",
+      "basis": "effective"
+    },
+    "rate_annual": {
+      "value": "1.5182",
+      "period": "year",
+      "basis": "effective"
+    },
+    "rate_source": "contract",
+    "installment_amount": null,
+    "installments": {
+      "paid": 0,
+      "total": null,
+      "remaining": 0
+    },
+    "next_installment": null,
+    "last_due_date": null,
+    "remaining_total": {
+      "amount": "1066.24",
+      "currency": "BRL"
+    },
+    "remaining_total_display": null,
+    "principal_outstanding": {
+      "amount": "1000.00",
+      "currency": "BRL"
+    },
+    "future_interest": null,
+    "overdue": null,
+    "to_confirm_count": 0,
+    "pending_application_count": 0,
+    "this_month": null,
+    "implied_rate_offer": null,
+    "created_by": {
+      "user_id": "00000000-0000-4000-8000-000000000007",
+      "name": "golden.owner@test.com",
+      "role": "owner"
+    },
+    "created_at": "2026-12-05T12:00:00Z",
+    "settled_on": null,
+    "settlement_paid": null,
+    "archived_at": null,
+    "calculation": {
+      "status": "calculated",
+      "reasons": [],
+      "warnings": [],
+      "assumptions": [],
+      "bundle": {
+        "rule_id": "br.debt.rule.revolving_monthly@1",
+        "bundle_hash": "sha256:0d6ee884f7db3b04071dc09840d6c0f24bb70552d62eaab64e0e4e99604e74eb"
+      },
+      "error_code": null
+    },
+    "original_principal": null,
+    "principal_paid_share": null,
+    "terms": {
+      "strategy": "minimum_payment",
+      "principal": {
+        "amount": "1000.00",
+        "currency": "BRL"
+      },
+      "rate": {
+        "value": "0.08",
+        "period": "month",
+        "basis": "effective"
+      },
+      "rate_input": {
+        "value": "0.08",
+        "period": "month",
+        "basis": "effective"
+      },
+      "number_of_payments": null,
+      "start_date": "2026-11-10",
+      "first_due_date": null,
+      "payment_amount": null,
+      "payment_source": "declared",
+      "fees_per_installment": null,
+      "cet_annual": null,
+      "jurisdiction": "BR",
+      "parameter_sources": [
+        {
+          "path": "principal",
+          "source": "user"
+        },
+        {
+          "path": "interest.rate",
+          "source": "user"
+        }
+      ],
+      "version": 1,
+      "since": "2026-11-10",
+      "recorded_at": "2026-12-05T12:00:00Z",
+      "payment_check": null
+    },
+    "terms_completeness": null,
+    "position": {
+      "as_of": "2026-12-05",
+      "principal_not_due": null,
+      "payoff_today": {
+        "amount": {
+          "amount": "1066.24",
+          "currency": "BRL"
+        },
+        "discount": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "on": "2026-12-05",
+        "status": "estimated",
+        "lender_quote": null
+      },
+      "latest_lender_quote": null,
+      "next_installment_split": null,
+      "last_observed": null,
+      "divergence": null
+    },
+    "pending_confirmations": {
+      "installments": [],
+      "prepayment_applications": []
+    },
+    "payment_account": null,
+    "settlement_mode": "auto",
+    "category": {
+      "id": "00000000-0000-4000-8000-000000000013",
+      "name": "Installments"
+    },
+    "adopted_series": null,
+    "settlement": null,
+    "notes": null,
+    "updated_by": null,
+    "undo": null,
+    "revolving": {
+      "rate": {
+        "value": "0.08",
+        "period": "month",
+        "basis": "effective"
+      },
+      "rate_annual": {
+        "value": "1.5182",
+        "period": "year",
+        "basis": "effective"
+      },
+      "anchor": {
+        "date": "2026-11-10",
+        "amount": {
+          "amount": "1000.00",
+          "currency": "BRL"
+        },
+        "source": "opening"
+      },
+      "balance_today": {
+        "amount": "1066.24",
+        "currency": "BRL"
+      },
+      "accrued_interest": {
+        "amount": "66.24",
+        "currency": "BRL"
+      },
+      "monthly_interest_now": {
+        "amount": "80.00",
+        "currency": "BRL"
+      },
+      "next_charge_date": "2026-12-10",
+      "paid_since_anchor": {
+        "interest": {
+          "amount": "0.00",
+          "currency": "BRL"
+        },
+        "principal": {
+          "amount": "0.00",
+          "currency": "BRL"
+        }
+      },
+      "if_no_payment": [
+        {
+          "months": 3,
+          "on": "2027-03-05",
+          "balance": {
+            "amount": "1343.15",
+            "currency": "BRL"
+          }
+        },
+        {
+          "months": 6,
+          "on": "2027-06-05",
+          "balance": {
+            "amount": "1691.99",
+            "currency": "BRL"
+          }
+        },
+        {
+          "months": 12,
+          "on": "2027-12-05",
+          "balance": {
+            "amount": "2684.98",
+            "currency": "BRL"
+          }
+        }
+      ],
+      "rate_above_legal_cap": false
+    }
+  },
+  "revolving_payoff": {
+    "calculation": {
+      "status": "calculated",
+      "reasons": [],
+      "warnings": [],
+      "assumptions": [],
+      "bundle": {
+        "rule_id": "br.debt.rule.revolving_monthly@1",
+        "bundle_hash": "sha256:0d6ee884f7db3b04071dc09840d6c0f24bb70552d62eaab64e0e4e99604e74eb"
+      },
+      "error_code": null
+    },
+    "as_of": "2026-12-05",
+    "monthly_payment": {
+      "amount": "300.00",
+      "currency": "BRL"
+    },
+    "never_ends": false,
+    "monthly_interest": null,
+    "exceeds_horizon": false,
+    "months": 5,
+    "payoff_date": "2027-04-10",
+    "total_interest": {
+      "amount": "209.34",
+      "currency": "BRL"
+    },
+    "total_paid": {
+      "amount": "1209.34",
+      "currency": "BRL"
+    },
+    "last_payment": {
+      "amount": "9.34",
+      "currency": "BRL"
+    }
   }
 }

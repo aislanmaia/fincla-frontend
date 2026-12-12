@@ -114,7 +114,8 @@ function howItCalculates(item) {
   const system = item.amortization === "sac" || item.amortization === "price" ? amortizationLabel(item.amortization, { isMobile: true }) : null;
   return rate ? [system, rate].filter(Boolean).join(" · ") : "sem taxa";
 }
-const paidText = (item) => (item.installments ? (item.installments.total != null ? `${item.installments.paid}/${item.installments.total}` : `${item.installments.paid}`) : ABSENT);
+/** “3/12”; sem o total do contrato “—” (nunca o 0 de uma contagem que não existe); cheque especial não tem parcelas. */
+const paidText = (item) => (item.product_type === "overdraft" ? "sem parcelas" : item.installments?.total != null ? `${item.installments.paid}/${item.installments.total}` : ABSENT);
 const interestText = (item) => (item.future_interest && item.calculation?.status !== "unavailable" ? fmtMoney(item.future_interest) : ABSENT);
 const itemMeta = (item) => [familyLabel(item.family), item.counterparty_name].filter(Boolean).join(" · ");
 
@@ -223,7 +224,7 @@ function MobileList({ data, closedLine, onOpen, onOpenCards, onOpenClosed, onRet
     <RowGroup title="">
       {rows.map((item, i) => (
         <Line key={item.id} spec="C-row" first={i === 0} title={item.name} total={rowTotalText(item)} onPress={() => onOpen(item.id)}
-          sub={[howItCalculates(item), item.installments ? paidText(item) : null].filter(Boolean).join(" · ")} />
+          sub={[howItCalculates(item), paidText(item) === ABSENT ? null : paidText(item)].filter(Boolean).join(" · ")} />
       ))}
       {cards?.error ? <CardsError onRetry={onRetry} narrow /> : null}
       {cards?.total ? <Line spec="C-cards" first={rows.length === 0} title="Cartões" sub="vem de Cartões" total={cards.total} onPress={onOpenCards} /> : null}

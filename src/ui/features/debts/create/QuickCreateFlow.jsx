@@ -16,10 +16,11 @@ import { AccountStep } from "./AccountStep.jsx";
 import { AdoptionStep } from "./AdoptionStep.jsx";
 import { CreateShell } from "./CreateShell.jsx";
 import {
-  hasBalance, QUICK_STEP_TITLES, QUICK_STEP_TITLES_MOBILE, QUICK_TYPES, dayOfMonth, moneyWire, quickCreateBody, rangeFieldOf, quickPreviewBody, quickSteps,
+  hasBalance, QUICK_STEP_TITLES, QUICK_STEP_TITLES_MOBILE, QUICK_TYPES, dayOfMonth, isOverdraftType, moneyWire, overdraftMinDate, quickCreateBody, rangeFieldOf, quickPreviewBody, quickSteps,
   quickTotals, readMoney, suggestedName, validateQuickStep,
 } from "./createModel.js";
 import { DateField, Field, InfoBox, MoneyField, OptionList, TextField } from "./fields.jsx";
+import { OverdraftReview } from "./OverdraftReview.jsx";
 import { QuickReview } from "./QuickReview.jsx";
 import { useSaveDebt } from "./useSaveDebt.js";
 
@@ -29,6 +30,7 @@ const RATE_INPUTS = ["balanceText", "balanceDate", "dontKnowBalance", "installme
 const initialState = (today) => ({
   type: null, name: "", nameTouched: false, counterparty: "", balanceText: "", balanceDate: today, dontKnowBalance: false,
   installmentText: "", remainingText: "", totalText: "", nextDue: "", accountId: null, settlementMode: "auto", adoption: undefined, useImpliedRate: false,
+  rateText: "", dontKnowRate: false, // cheque especial: juros ao mês ou “Não sei”
 });
 
 /**
@@ -47,10 +49,10 @@ export function QuickCreateFlow({ organizationId, isMobile = false, navigate, ro
   const patch = useCallback((changes) => {
     const stale = RATE_INPUTS.some((k) => k in changes);
     if ("remainingText" in changes) setRange(null);
-    setState((s) => ({ ...s, ...changes, ...(stale ? { useImpliedRate: false } : null) }));
+    setState((s) => ({ ...s, ...changes, ...(stale ? { useImpliedRate: false } : null), ...("rateText" in changes && changes.rateText ? { dontKnowRate: false } : null) }));
     setErrors({});
   }, []);
-  const withCurrency = useMemo(() => ({ ...state, currency }), [state, currency]);
+  const withCurrency = useMemo(() => ({ ...state, currency, today }), [state, currency, today]);
 
   // Candidatas: sem filtro desde o passo 1 (decide 6 ou 7); com a parcela, o dia e a moeda, as que combinam (R-CR4, R-CR6).
   const all = useAdoptionCandidates({ organizationId, includeDismissed: true });
@@ -71,7 +73,7 @@ export function QuickCreateFlow({ organizationId, isMobile = false, navigate, ro
     ? true
     : filtered && matched.status === "error" ? true
     : matchedReady ? (matched.data?.items ?? []).length > 0 : allHas;
-  const steps = quickSteps({ hasCandidates });
+  const steps = quickSteps({ hasCandidates, type: state.type });
   const current = steps.includes(stepKey) ? stepKey : "review";
   const index = steps.indexOf(current);
   const candidate = (matched.data?.items ?? []).find((c) => c.series_id === state.adoption) ?? null;
@@ -170,6 +172,24 @@ export function QuickCreateFlow({ organizationId, isMobile = false, navigate, ro
         </div>
       </div>
     );
+  } else if (current === "overdraft") {
+    body = (
+      <div data-spec="OD1" style={{ display: "flex", flexDirection: "column", gap: SPACE[16] }}>
+        <Field label="Quanto está devendo" htmlFor="debt-od-balance" error={errors.balance}
+          help={isMobile ? "No app do banco: saldo negativo da conta." : "No app do banco aparece como saldo negativo da conta, ou “cheque especial utilizado”."}>
+          <MoneyField id="debt-od-balance" isMobile={isMobile} currency={currency} value={state.balanceText} placeholder="Ex.: R$ 1.000,00" invalid={Boolean(errors.balance)} onChange={(v) => patch({ balanceText: v })} />
+        </Field>
+        <Field label="Em que data" htmlFor="debt-od-date" error={errors.balanceDate}>
+          <DateField id="debt-od-date" ariaLabel="Em que data" isMobile={isMobile} value={state.balanceDate} min={overdraftMinDate(today)} max={today} onChange={(v) => patch({ balanceDate: v })} />
+        </Field>
+        <Field label="Juros ao mês (%)" htmlFor="debt-od-rate" error={errors.rate}
+          help={state.dontKnowRate ? "Sem os juros, o Fincla guarda só o saldo. Dá para informar depois." : "Está no contrato ou no app do banco. Ex.: 8 para 8% ao mês."}>
+          <TextField id="debt-od-rate" isMobile={isMobile} inputMode="decimal" maxLength={6} value={state.rateText} placeholder="Ex.: 8" invalid={Boolean(errors.rate)} disabled={state.dontKnowRate}
+            onChange={(v) => patch({ rateText: v.replace(/[^\d.,]/g, "") })} />
+        </Field>
+        <Checkbox checked={state.dontKnowRate} label="Não sei" onChange={(on) => patch({ dontKnowRate: on, ...(on ? { rateText: "" } : null) })} />
+      </div>
+    );
   } else if (current === "installments") {
     body = (
       <div data-spec="CR4" style={{ display: "flex", flexDirection: "column", gap: SPACE[16] }}>
@@ -205,6 +225,8 @@ export function QuickCreateFlow({ organizationId, isMobile = false, navigate, ro
         {errors.adoption ? <span role="alert" style={{ ...TYPE.support, color: T.redDeep }}>{errors.adoption}</span> : null}
       </>
     );
+  } else if (isOverdraftType(state.type)) {
+    body = <OverdraftReview state={state} preview={preview} isMobile={isMobile} currency={currency} onGoTo={setStepKey} />;
   } else {
     body = (
       <QuickReview state={{ ...state, useImpliedRate: useRate }} preview={preview} accountName={accountName} candidate={candidate} isMobile={isMobile} currency={currency}

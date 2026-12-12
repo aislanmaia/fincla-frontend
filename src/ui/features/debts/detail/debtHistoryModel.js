@@ -2,6 +2,7 @@
  * Histórico (B3.5 D53–D54, tabela “Textos de evento”): eventos de E7 intercalados por data com as parcelas pagas de E6
  * (molde de `transferRows.js`). Nenhum valor é recalculado: tudo vem do evento (`amount`, `payload`) ou da transação.
  */
+import { isOverdraft } from "../model/revolvingModel.js";
 import { fmtDate, fmtEstimate, fmtMoney, localDateOf, ordinal, fmtDayMonth } from "../model/debtFormat.js";
 
 const SOURCE = { bank_app: "app do banco", statement: "extrato", bill: "boleto", support: "atendimento" };
@@ -37,7 +38,9 @@ export function eventText(event, debt, { original = null, schedule = null, readO
     }
     case "PREPAYMENT_APPLIED": {
       const pending = p.application == null;
-      return { title: `Pagamento extra de ${fmtMoney(amount, cur)}`, detail: join(applicationText(p.application, pending), event.movement?.account?.name ? `saiu da ${event.movement.account.name}` : null, by(event.recorded_by)), movementId: event.movement?.id ?? null };
+      // Cheque especial: não há “reduzir prazo ou parcela”, então nem o título diz “extra” nem o detalhe pede confirmação.
+      const od = isOverdraft(debt);
+      return { title: `${od ? "Pagamento" : "Pagamento extra"} de ${fmtMoney(amount, cur)}`, detail: join(od ? null : applicationText(p.application, pending), event.movement?.account?.name ? `saiu da ${event.movement.account.name}` : null, by(event.recorded_by)), movementId: event.movement?.id ?? null };
     }
     case "SETTLED": {
       const paid = fmtMoney(amount ?? p.paid, cur);

@@ -33,10 +33,10 @@ const inputStyle = (isMobile, invalid) => ({
   color: T.ink,
 });
 
-export function TextField({ id, value, onChange, placeholder, isMobile, invalid = false, autoFocus = false, inputMode, maxLength }) {
+export function TextField({ id, value, onChange, placeholder, isMobile, invalid = false, autoFocus = false, inputMode, maxLength, disabled = false }) {
   return (
     <input id={id} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} autoFocus={autoFocus}
-      inputMode={inputMode} maxLength={maxLength} aria-invalid={invalid || undefined} style={inputStyle(isMobile, invalid)} />
+      inputMode={inputMode} maxLength={maxLength} disabled={disabled} aria-invalid={invalid || undefined} style={{ ...inputStyle(isMobile, invalid), ...(disabled ? { opacity: DISABLED_OPACITY } : null) }} />
   );
 }
 

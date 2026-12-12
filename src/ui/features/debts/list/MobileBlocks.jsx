@@ -5,9 +5,10 @@ import { PILL_PAD, RADIUS, SIZE, SPACE, T, TOUCH_TARGET } from "../../../tokens.
 import { MONEY_SIZES, TYPE } from "../../../typography.js";
 import { InstallmentProgress } from "../shared/InstallmentProgress.jsx";
 import { CARDS_FAMILY, DEBT_FAMILY_COLOR, familyColor, familyLabel } from "../model/debtFamilies.js";
+import { isDeclaredOutsideBrazil } from "../model/revolvingModel.js";
 import { CardOverdueWarnings } from "./CardOverdueWarnings.jsx";
 import { ABSENT, authorshipListMeta, fmtDayMonth, fmtMoney, fmtMonthName, fmtRate } from "../model/debtFormat.js";
-import { aggregateText, annualRateText, groupItems, overdueSinceText, progressText, rateText, rowMeta, rowTotalText } from "./listModel.js";
+import { aggregateText, annualRateText, groupItems, overdueSinceText, itemProgressText, rateText, rowMeta, rowTotalText } from "./listModel.js";
 
 const Chevron = () => <span aria-hidden="true" style={{ ...TYPE.lead, color: T.inkFaint }}>›</span>;
 
@@ -28,8 +29,8 @@ function MobileRow({ item, onOpen, first }) {
   const late = overdueSinceText(item);
   const lender = item.counterparty_name ?? null;
   const line2 = [lender, rate ?? "sem taxa"].filter(Boolean).join(" · ");
-  const line3 = `${fmtMoney(item.installment_amount)} · ${item.next_installment ? fmtDayMonth(item.next_installment.due_date) : ABSENT}`;
-  const extra = [progressText(item.installments)];
+  const line3 = item.product_type === "overdraft" ? "juros todo mês" : `${fmtMoney(item.installment_amount)} · ${item.next_installment ? fmtDayMonth(item.next_installment.due_date) : ABSENT}`;
+  const extra = [itemProgressText(item)];
   if (meta.tone === "unavailable") extra.push("conta indisponível");
   const by = authorshipListMeta(item);
   if (by) extra.push(by);
@@ -94,9 +95,9 @@ export function MobileRank({ items, onOpen, onNoteValue }) {
                 </span>
                 <span>{annualRateText(item) ?? ABSENT}</span>
               </span>
-              <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{`total a pagar ${rowTotalText(item)} · parcela ${fmtMoney(item.installment_amount)}`}</span>
+              <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{item.product_type === "overdraft" ? `saldo de hoje ${rowTotalText(item)}` : `total a pagar ${rowTotalText(item)} · parcela ${fmtMoney(item.installment_amount)}`}</span>
             </Pressable>
-            {!rate ? <button type="button" onClick={() => onNoteValue(item.id)} style={{ ...TYPE.link, color: T.blue, border: 0, background: "transparent", padding: `0 ${SPACE[14]}px ${SPACE[10]}px`, minHeight: TOUCH_TARGET, cursor: "pointer", textAlign: "left" }}>Anotar valor do banco</button> : null}
+            {!rate && !isDeclaredOutsideBrazil(item) ? <button type="button" onClick={() => onNoteValue(item.id)} style={{ ...TYPE.link, color: T.blue, border: 0, background: "transparent", padding: `0 ${SPACE[14]}px ${SPACE[10]}px`, minHeight: TOUCH_TARGET, cursor: "pointer", textAlign: "left" }}>{item.product_type === "overdraft" ? "Informe a taxa" : "Anotar valor do banco"}</button> : null}
             </div>
           );
         })}

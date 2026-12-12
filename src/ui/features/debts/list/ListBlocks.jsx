@@ -8,8 +8,9 @@ import { CardOverdueWarnings } from "./CardOverdueWarnings.jsx";
 import { InstallmentProgress } from "../shared/InstallmentProgress.jsx";
 import { CARDS_FAMILY, DEBT_FAMILY_COLOR, familyColor, familyLabel } from "../model/debtFamilies.js";
 import { ABSENT, fmtMoney, productTypeLabel } from "../model/debtFormat.js";
+import { isDeclaredOutsideBrazil } from "../model/revolvingModel.js";
 import {
-  aggregateText, annualRateText, groupCountText, groupItems, groupMonthPaid, nextDueText, overdueSinceText, overdueStripText, progressText, rateText, rowMeta, rowTotalText,
+  aggregateText, annualRateText, groupCountText, groupItems, groupMonthPaid, nextDueText, overdueSinceText, overdueStripText, itemProgressText, rateText, rowMeta, rowTotalText,
 } from "./listModel.js";
 
 const Chevron = () => <span aria-hidden="true" style={{ ...TYPE.lead, color: T.inkGhost }}>›</span>;
@@ -59,7 +60,7 @@ function ProgressCell({ item }) {
   return (
     <div role="cell" style={{ display: "flex", flexDirection: "column", gap: SPACE[4], minWidth: 0 }}>
       {installments?.total != null ? <InstallmentProgress paid={installments.paid} total={installments.total} remaining={installments.remaining} showCaption={false} showNumbers={false} /> : null}
-      <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{progressText(installments)}</span>
+      <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{itemProgressText(item)}</span>
     </div>
   );
 }
@@ -91,6 +92,8 @@ export function FamilyGroup({ group, items, compact, onOpen, single = false }) {
   const rows = groupItems(group, items);
   const paid = groupMonthPaid(rows);
   const monthText = aggregateText(group.this_month);
+  // “Parcela do mês” só vale para quem tem parcelas: um grupo só de cheque especial não a mostra (a soma do servidor é das parceladas).
+  const hasInstallments = rows.some((i) => i.product_type !== "overdraft");
   return (
     <Card data-spec={single ? "L27" : "L19"} style={{ padding: 0, borderRadius: RADIUS.card, overflow: "hidden" }}>
       {single ? null : (
@@ -101,7 +104,8 @@ export function FamilyGroup({ group, items, compact, onOpen, single = false }) {
           <span style={{ ...TYPE.support, color: T.inkGhost }}>{groupCountText(group.count)}</span>
         </div>
         <span data-spec={paid ? "L24" : undefined} style={{ ...TYPE.support, color: T.inkGhost, display: "inline-flex", alignItems: "center", gap: SPACE[6] }}>
-          {"total a pagar "}{bold(aggregateText(group.remaining_total))}{" · parcela do mês "}{bold(monthText)}
+          {"total a pagar "}{bold(aggregateText(group.remaining_total))}
+          {hasInstallments ? <>{" · parcela do mês "}{bold(monthText)}</> : null}
           {paid ? <>{" "}{tag("paga", T.greenDeep, T.greenLight)}</> : null}
         </span>
       </div>
@@ -156,7 +160,7 @@ export function RankTable({ items, onOpen, onNoteValue }) {
                   ) : (
                     <>
                       <span data-spec="L35" style={{ ...TYPE.stateTag, color: T.inkMid, background: T.grayLight, borderRadius: RADIUS.pill, padding: PILL_PAD }}>sem taxa</span>
-                      <button type="button" onClick={(e) => { e.stopPropagation(); onNoteValue(item.id); }} style={{ ...TYPE.link, color: T.blue, border: 0, background: "transparent", padding: 0, cursor: "pointer" }}>Anotar valor do banco</button>
+                      {isDeclaredOutsideBrazil(item) ? null : <button type="button" onClick={(e) => { e.stopPropagation(); onNoteValue(item.id); }} style={{ ...TYPE.link, color: T.blue, border: 0, background: "transparent", padding: 0, cursor: "pointer" }}>{item.product_type === "overdraft" ? "Informe a taxa" : "Anotar valor do banco"}</button>}
                     </>
                   )}
                 </div>

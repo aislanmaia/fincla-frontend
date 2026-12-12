@@ -188,6 +188,18 @@ const termsInvalidByField = (p) => {
 
 const exceedsBalance = (p, ctx) => {
   const max = money(p.max, ctx);
+  // Cheque especial (E19): o servidor manda `max` sem `on`/parcela; a mensagem é a dele.
+  if (max && ctx?.context === "overdraftPayment") {
+    // Dois recusos com o mesmo código: `params.reason` é "exceeds_balance" (teto do saldo) ou "overpays_another" (deixaria outro
+    // pagamento a mais). Sem `reason`, ou com outro valor, vale o texto do teto do saldo.
+    if (p.reason === "overpays_another") {
+      return Number(p.max?.amount) > 0
+        ? { text: `Esse valor faria um pagamento já registrado passar do que era devido. O máximo nesta data é ${max}.` }
+        : { text: "Nesta data não cabe mais nenhum pagamento: um pagamento posterior já quitou o saldo." };
+    }
+    if (Number(p.max?.amount) <= 0) return { text: "Nesta data não há saldo devido para pagar." };
+    return { text: `O valor passa do saldo devido na data do pagamento. O máximo é ${max}.` };
+  }
   const on = fmtDayMonth(p.on);
   if (!max) return null;
   const where = p.after_installment_number != null ? `em ${on}, depois da ${ordinal(p.after_installment_number)} parcela` : `em ${on}`;
@@ -202,7 +214,9 @@ const ERRORS = {
   DEBT_FIELD_INVALID: (p) =>
     p.field === "settled_on" && p.reason === "payment_after"
       ? { text: "Há um pagamento registrado depois dessa data. Escolha uma data igual ou posterior a ele." }
-      : null,
+      : p.field === "balance_as_of" && p.reason === "too_old"
+        ? { text: "Use um saldo dos últimos 2 anos" }
+        : null,
   // Inline, nunca a página de “não encontrada” (que é só da dívida): a tela continua onde está.
   DEBT_INSTALLMENT_NOT_FOUND: () => ({ text: "Essa parcela não existe mais." }),
   DEBT_PAYMENT_NOT_FOUND: () => ({ text: "Esse pagamento já foi desfeito ou não existe mais." }),

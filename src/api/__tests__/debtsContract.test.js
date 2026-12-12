@@ -212,6 +212,8 @@ const FAMILY_KEYS = [
   "list", "list_empty", "detail_calculated", "detail_declared", "detail_offer_pending", "detail_unavailable",
   "preview_complete_mismatch", "preview_complete_from_today", "preview_p11", "preview_unsupported",
   "schedule", "events", "adoption_candidates", "capabilities", "errors",
+  // cheque especial (rotativo): `debtsRevolving.test.js` lê estas quatro
+  "preview_overdraft", "detail_overdraft_declared", "detail_overdraft_calculated", "revolving_payoff",
 ];
 /** Toda chave do exemplo está preenchida desde o D2b: chave `null` aqui é regressão do BE, não "pendente". */
 const whenFilled = () => it;

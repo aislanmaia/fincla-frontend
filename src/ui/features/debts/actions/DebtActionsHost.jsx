@@ -4,9 +4,11 @@ import { completeDebtTerms, confirmPrepaymentApplication, dismissInstallmentConf
 import { useDebtNotices } from "./useDebtNotices.js";
 import { fmtPercent, ordinal } from "../model/debtFormat.js";
 import { MarkPaidDialog } from "./MarkPaidDialog.jsx";
+import { OverdraftPaymentDialog } from "./OverdraftPaymentDialog.jsx";
+import { isOverdraft } from "../model/revolvingModel.js";
 import { PrepaymentDialog } from "./PrepaymentDialog.jsx";
 import { SettleDialog } from "./SettleDialog.jsx";
-import { ArchiveDialog, DeleteDialog, EditDebtDialog, ObservedBalanceDialog, PayoffQuoteDialog, UndoSettlementDialog } from "./SimpleDialogs.jsx";
+import { ArchiveDialog, DeleteDialog, EditDebtDialog, ObservedBalanceDialog, PayoffQuoteDialog, SetRateDialog, UndoSettlementDialog } from "./SimpleDialogs.jsx";
 import { useDebtWriter } from "./actionsCommon.jsx";
 
 const IMMEDIATE = new Set(["confirmApplication", "notPaid", "unarchive", "acceptRate", "undoPrepayment"]);
@@ -25,7 +27,7 @@ function useImmediate({ action, debt, organizationId, notices, onClose }) {
       notPaid: () => ({ task: () => dismissInstallmentConfirmation(o, id, action.installment.seq), notice: `${ordinal(action.installment.number)} parcela marcada como não paga.` }),
       unarchive: () => ({ task: () => unarchiveDebt(o, id), notice: `${debt.name} voltou para a lista.` }),
       acceptRate: () => ({ task: () => completeDebtTerms(o, id, { source: "implied_rate", offer_rate: debt.implied_rate_offer?.rate?.value }), notice: `Usando a taxa estimada de ${fmtPercent(debt.implied_rate_offer?.rate?.value, 2)}% ao mês.` }),
-      undoPrepayment: () => ({ task: () => reverseDebtMovement(o, id, action.movementId), notice: "Pagamento extra desfeito." }),
+      undoPrepayment: () => ({ task: () => reverseDebtMovement(o, id, action.movementId), notice: isOverdraft(debt) ? "Pagamento desfeito." : "Pagamento extra desfeito." }),
     }[action.kind]();
     writer.run(spec).then((r) => {
       if (!r.ok) {
@@ -52,13 +54,14 @@ export function DebtActionsHost({ action, debt, schedule, organizationId, isMobi
   return (
     <>
       {kind === "markPaid" ? <MarkPaidDialog {...common} installment={action.installment} /> : null}
-      {kind === "prepayment" ? <PrepaymentDialog {...common} initial={action.initial ?? null} /> : null}
+      {kind === "prepayment" ? (isOverdraft(debt) ? <OverdraftPaymentDialog {...common} /> : <PrepaymentDialog {...common} initial={action.initial ?? null} />) : null}
       {kind === "settle" ? <SettleDialog {...common} /> : null}
       {kind === "undoSettlement" ? <UndoSettlementDialog {...common} /> : null}
       {kind === "archive" ? <ArchiveDialog {...common} /> : null}
       {kind === "delete" ? <DeleteDialog {...common} /> : null}
       {kind === "observedBalance" ? <ObservedBalanceDialog {...common} /> : null}
       {kind === "payoffQuote" ? <PayoffQuoteDialog {...common} /> : null}
+      {kind === "setRate" ? <SetRateDialog {...common} /> : null}
       {kind === "edit" ? <EditDebtDialog {...common} /> : null}
     </>
   );

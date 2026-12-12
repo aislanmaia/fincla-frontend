@@ -256,7 +256,8 @@
       "settlement": null,
       "notes": null,
       "updated_by": null,
-      "undo": null
+      "undo": null,
+      "revolving": null
     },
     "warnings": [],
     "undo": {
@@ -363,7 +364,8 @@
           "user_id": "<uuid>",
           "name": "<name>",
           "role": "owner"
-        }
+        },
+        "revolving_split": null
       },
       "application": "reduce_term",
       "outcome": {
@@ -586,7 +588,8 @@
       "settlement": null,
       "notes": null,
       "updated_by": null,
-      "undo": null
+      "undo": null,
+      "revolving": null
     },
     "warnings": [
       {
@@ -693,7 +696,8 @@
         "user_id": "<uuid>",
         "name": "<name>",
         "role": "owner"
-      }
+      },
+      "revolving_split": null
     },
     "outcome": {
       "principal_reduction": {
@@ -918,7 +922,8 @@
       "settlement": null,
       "notes": null,
       "updated_by": null,
-      "undo": null
+      "undo": null,
+      "revolving": null
     },
     "warnings": [
       {
@@ -967,7 +972,8 @@
         "user_id": "<uuid>",
         "name": "<name>",
         "role": "owner"
-      }
+      },
+      "revolving_split": null
     },
     "outcome": null,
     "account_created": null,
@@ -1134,7 +1140,8 @@
       "settlement": null,
       "notes": null,
       "updated_by": null,
-      "undo": null
+      "undo": null,
+      "revolving": null
     },
     "warnings": [],
     "undo": {
@@ -1224,7 +1231,8 @@
         "user_id": "<uuid>",
         "name": "<name>",
         "role": "owner"
-      }
+      },
+      "revolving_split": null
     },
     "split": {
       "paid": {
@@ -1448,7 +1456,8 @@
         "name": "<name>",
         "role": "owner"
       },
-      "undo": null
+      "undo": null,
+      "revolving": null
     },
     "undo": {
       "method": "POST",
@@ -1683,7 +1692,8 @@
         "name": "<name>",
         "role": "owner"
       },
-      "undo": null
+      "undo": null,
+      "revolving": null
     },
     "to_confirm": [
       {
@@ -1768,7 +1778,8 @@
           "user_id": "<uuid>",
           "name": "<name>",
           "role": "owner"
-        }
+        },
+        "revolving_split": null
       }
     ]
   },
@@ -1811,7 +1822,8 @@
           "user_id": null,
           "name": "<name>",
           "role": "owner"
-        }
+        },
+        "revolving_split": null
       }
     ]
   },
