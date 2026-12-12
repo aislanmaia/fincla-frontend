@@ -247,6 +247,25 @@ describe("submitConversationalOnboarding", () => {
     expect(mocks.updateTag).toHaveBeenCalledWith("t-home", expect.objectContaining({ is_onboarding_highlight: true }));
   });
 
+  it("categories: system ones the person deselected stop being highlighted; the chosen and unrelated ones are untouched", async () => {
+    mocks.listTags.mockResolvedValue({
+      tags: [
+        { id: "t-h", name: "Housing", icon_key: "house", color: "#1", tag_type: tagType, is_onboarding_highlight: true, sort_order: 3 },
+        { id: "t-l", name: "Leisure & Entertainment", icon_key: "popcorn", color: "#2", tag_type: tagType, is_onboarding_highlight: true, sort_order: 4 },
+        { id: "t-e", name: "Education", icon_key: "graduation-cap", color: "#3", tag_type: tagType, is_onboarding_highlight: true, sort_order: 5 },
+        { id: "t-t", name: "Transport", icon_key: "car", color: "#4", tag_type: tagType, is_onboarding_highlight: false, sort_order: 6 },
+        { id: "t-w", name: "Work & Salary", icon_key: "briefcase", color: "#5", tag_type: tagType, is_onboarding_highlight: true, sort_order: 7 },
+      ],
+    });
+    const data = { ...fullData(), categories: [{ key: "moradia", name: "Moradia", flowId: "moradia" }] };
+    await submitConversationalOnboarding(data);
+    const off = mocks.updateTag.mock.calls.filter((c) => c[1].is_onboarding_highlight === false).map((c) => c[0]);
+    expect(off.sort()).toEqual(["t-e", "t-l"]);
+    expect(mocks.updateTag).toHaveBeenCalledWith("t-l", expect.objectContaining({ sort_order: 4, name: "Leisure & Entertainment" }));
+    expect(mocks.updateTag).toHaveBeenCalledWith("t-h", expect.objectContaining({ is_onboarding_highlight: true }));
+    expect(mocks.updateTag).not.toHaveBeenCalledWith("t-w", expect.anything());
+  });
+
   it("motives failing alone warns and completes", async () => {
     mocks.updateMyProfile.mockImplementation(async (body) => {
       if (body.onboarding_motives) throw new Error("boom");
