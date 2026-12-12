@@ -151,25 +151,25 @@ describe("5. Pagamento extra no cheque especial", () => {
     expect(body).not.toHaveProperty("penalty");
   });
 
-  it("(c) depois do pagamento mostra a divisão do movimento (`cost_amount` = juros, `principal_amount` = abatimento); sem `cost_amount`, só o pagamento", async () => {
-    const reply = (extra) => ({ movement: {}, outcome: null, account_created: null, debt: calc(), warnings: [], undo: null, ...extra });
-    api.registerPrepayment.mockResolvedValue(reply({ movement: { principal_amount: money("233.76"), cost_amount: money("66.24") } }));
-    host({ kind: "prepayment" }, calc());
-    let dlg = await screen.findByRole("dialog");
-    fireEvent.change(within(dlg).getByLabelText("Valor"), { target: { value: "300,00" } });
-    await waitFor(() => expect(within(dlg).getByRole("button", { name: /Registrar/ }).disabled).toBe(false));
-    fireEvent.click(within(dlg).getByRole("button", { name: /Registrar/ }));
-    const t = await screen.findByText(/Pagamento de R\$ 300,00 registrado/);
-    expect(t.textContent.replace(/\s/g, " ")).toContain("R$ 66,24 de juros e R$ 233,76 abatidos do saldo");
-    cleanup(); clearDebtNotice();
-    api.registerPrepayment.mockResolvedValue(reply({ movement: { principal_amount: money("300.00"), cost_amount: null } }));
-    host({ kind: "prepayment" }, calc());
-    dlg = await screen.findByRole("dialog");
-    fireEvent.change(within(dlg).getByLabelText("Valor"), { target: { value: "300,00" } });
-    await waitFor(() => expect(within(dlg).getByRole("button", { name: /Registrar/ }).disabled).toBe(false));
-    fireEvent.click(within(dlg).getByRole("button", { name: /Registrar/ }));
-    const plain = await screen.findByText(/Pagamento de R\$ 300,00 registrado/);
-    expect(plain.textContent).not.toContain("de juros");
+  it("(c) depois do pagamento lê `movement.revolving_split` (juros e abatimento); principal 0 = “o saldo não diminuiu”; sem divisão, só o valor pago; nunca lê cost_amount/principal_amount", async () => {
+    const reply = (movement) => ({ movement, outcome: null, account_created: null, debt: calc(), warnings: [], undo: null });
+    // cost_amount/principal_amount no cheque especial = (null, valor aplicado): não podem virar texto
+    const mv = (split) => ({ principal_amount: money("300.00"), cost_amount: null, revolving_split: split });
+    const pay = async (r) => {
+      api.registerPrepayment.mockResolvedValue(reply(r));
+      host({ kind: "prepayment" }, calc());
+      const dlg = await screen.findByRole("dialog");
+      fireEvent.change(within(dlg).getByLabelText("Valor"), { target: { value: "300,00" } });
+      await waitFor(() => expect(within(dlg).getByRole("button", { name: /Registrar/ }).disabled).toBe(false));
+      fireEvent.click(within(dlg).getByRole("button", { name: /Registrar/ }));
+      return (await screen.findByText(/Pagamento de R\$ 300,00 registrado/)).textContent.replace(/\s/g, " ");
+    };
+    expect(await pay(mv({ interest: money("66.24"), principal: money("233.76") }))).toContain("R$ 66,24 de juros e R$ 233,76 abatidos do saldo");
+    cleanup(); clearDebtNotice(); vi.clearAllMocks();
+    expect(await pay(mv({ interest: money("300.00"), principal: money("0.00") }))).toContain("R$ 300,00 de juros; o saldo não diminuiu");
+    cleanup(); clearDebtNotice(); vi.clearAllMocks();
+    const plain = await pay(mv(null));
+    expect(plain).not.toMatch(/de juros|abatidos/);
   });
 
   it("422 do teto mostra a mensagem do servidor com o valor máximo", async () => {
@@ -180,7 +180,7 @@ describe("5. Pagamento extra no cheque especial", () => {
     await waitFor(() => expect(within(dlg).getByRole("button", { name: /Registrar/ }).disabled).toBe(false));
     fireEvent.click(within(dlg).getByRole("button", { name: /Registrar/ }));
     const alert = await within(dlg).findByRole("alert");
-    expect(text(alert)).toContain("O valor passa do saldo devido hoje.");
+    expect(text(alert)).toContain("O valor passa do saldo devido na data do pagamento.");
     expect(text(alert)).toContain("1.066,24");
     expect(text(alert)).not.toMatch(/emprestado|parcela/);
   });

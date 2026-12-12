@@ -108,3 +108,31 @@ describe("estados (B7 §5)", () => {
     expect(container.querySelector('[aria-busy="true"]')).not.toBeNull();
   });
 });
+
+describe("TX20 pagamento do cheque especial: a divisão vem de `revolving_split`", () => {
+  const od = (split, over = {}) => ({
+    ...settlement, kind: "prepayment", interest_forgone: null, description: "Pagamento · Cheque especial",
+    principal_amount: money("300.00"), amount: money("300.00"), signed_amount: money("-300.00"), cost_amount: null,
+    revolving_split: split, debt: { id: "d-od", name: "Cheque especial", status: "active", product_type: "overdraft" }, ...over,
+  });
+  it("mostra juros e o que abateu o saldo; nunca “Abateu a dívida” com o valor aplicado, nem “Multa ou tarifa”", () => {
+    const { container } = render(<DebtMovementDetail movement={od({ interest: money("66.24"), principal: money("233.76") })} />);
+    const t = text(container);
+    expect(t).toContain("Pagamento do Cheque especial");
+    expect(t).toContain("Juros"); expect(t).toContain(`R$${NB}66,24`);
+    expect(t).toContain("Abateu o saldo"); expect(t).toContain(`R$${NB}233,76`);
+    expect(t).not.toMatch(/Abateu a dívida|Multa ou tarifa|Pagamento extra/);
+  });
+  it("principal 0: só os juros e “O saldo não diminuiu.”", () => {
+    const { container } = render(<DebtMovementDetail movement={od({ interest: money("50.00"), principal: money("0.00") })} />);
+    const t = text(container);
+    expect(t).toContain(`R$${NB}50,00`); expect(t).toContain("O saldo não diminuiu");
+    expect(t).not.toContain("Abateu o saldo");
+  });
+  it("sem divisão: só o valor pago, sem inventar abatimento", () => {
+    const { container } = render(<DebtMovementDetail movement={od(null)} />);
+    const t = text(container);
+    expect(t).toContain("Valor pago"); expect(t).toContain(`R$${NB}300,00`);
+    expect(t).not.toMatch(/Abateu|Multa|Juros/);
+  });
+});

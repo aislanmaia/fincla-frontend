@@ -9,9 +9,11 @@ import { ActionShell, DialogFooter, ErrorLine, Field, MoneyField, Note, debtSubt
 
 /** A divisão “juros primeiro” que o servidor devolve (`split.interest` e `split.principal`); sem ela, nada é inventado. */
 export function splitSentence(movement, cur) {
-  const interest = movement?.cost_amount;
-  const principal = movement?.principal_amount;
-  if (!interest || !principal || !(Number(interest.amount) > 0)) return "";
+  // No cheque especial `cost_amount` é null e `principal_amount` é o valor aplicado (não o abatimento): só `revolving_split` vale.
+  const interest = movement?.revolving_split?.interest;
+  const principal = movement?.revolving_split?.principal;
+  if (!interest || !principal) return "";
+  if (!(Number(principal.amount) > 0)) return ` ${fmtMoney(interest, cur)} de juros; o saldo não diminuiu.`;
   return ` ${fmtMoney(interest, cur)} de juros e ${fmtMoney(principal, cur)} abatidos do saldo.`;
 }
 

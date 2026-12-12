@@ -666,6 +666,11 @@ export interface DebtMovement {
   principal_amount: Money;
   cost_amount: Money | null;
   cost_transaction_id: number | null;
+  /**
+   * Só no pagamento do cheque especial (E19, E24): a divisão lida do motor na hora. Nele `cost_amount` é null e
+   * `principal_amount` é o valor aplicado à dívida (não o abatimento); a divisão é esta. `null` nos demais.
+   */
+  revolving_split: { interest: Money; principal: Money } | null;
   interest_forgone: Money | null;
   account: { id: string; name: string } | null;
   debt: { id: string; name: string; status: DebtStatus; product_type: ProductType };

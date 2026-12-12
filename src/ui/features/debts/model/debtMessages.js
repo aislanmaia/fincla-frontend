@@ -189,7 +189,7 @@ const termsInvalidByField = (p) => {
 const exceedsBalance = (p, ctx) => {
   const max = money(p.max, ctx);
   // Cheque especial (E19): o servidor manda `max` sem `on`/parcela; a mensagem é a dele.
-  if (max && ctx?.context === "overdraftPayment") return { text: `O valor passa do saldo devido hoje. O máximo é ${max}.` };
+  if (max && ctx?.context === "overdraftPayment") return { text: `O valor passa do saldo devido na data do pagamento. O máximo é ${max}.` };
   const on = fmtDayMonth(p.on);
   if (!max) return null;
   const where = p.after_installment_number != null ? `em ${on}, depois da ${ordinal(p.after_installment_number)} parcela` : `em ${on}`;

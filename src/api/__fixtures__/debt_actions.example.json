@@ -364,7 +364,8 @@
           "user_id": "<uuid>",
           "name": "<name>",
           "role": "owner"
-        }
+        },
+        "revolving_split": null
       },
       "application": "reduce_term",
       "outcome": {
@@ -695,7 +696,8 @@
         "user_id": "<uuid>",
         "name": "<name>",
         "role": "owner"
-      }
+      },
+      "revolving_split": null
     },
     "outcome": {
       "principal_reduction": {
@@ -970,7 +972,8 @@
         "user_id": "<uuid>",
         "name": "<name>",
         "role": "owner"
-      }
+      },
+      "revolving_split": null
     },
     "outcome": null,
     "account_created": null,
@@ -1228,7 +1231,8 @@
         "user_id": "<uuid>",
         "name": "<name>",
         "role": "owner"
-      }
+      },
+      "revolving_split": null
     },
     "split": {
       "paid": {
@@ -1774,7 +1778,8 @@
           "user_id": "<uuid>",
           "name": "<name>",
           "role": "owner"
-        }
+        },
+        "revolving_split": null
       }
     ]
   },
@@ -1817,7 +1822,8 @@
           "user_id": null,
           "name": "<name>",
           "role": "owner"
-        }
+        },
+        "revolving_split": null
       }
     ]
   },

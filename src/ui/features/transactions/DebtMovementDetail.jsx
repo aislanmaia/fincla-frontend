@@ -27,7 +27,7 @@ const money = (value) => {
 
 /** Título: a quitação e o empréstimo trazem o `description` do BE; o pagamento extra é “Pagamento extra do {nome}” (TX20). */
 export const movementTitle = (movement) =>
-  movement.kind === "prepayment" ? `Pagamento extra do ${movement.debt?.name ?? ""}` : movement.description;
+  movement.kind === "prepayment" ? `${movement.debt?.product_type === "overdraft" ? "Pagamento" : "Pagamento extra"} do ${movement.debt?.name ?? ""}` : movement.description;
 
 export function DebtMovementDetail({ movement, isMobile = false, loading = false, error = false, onRetry, onClose, onOpenDebt, hideTitle = false }) {
   const frame = { ...G, display: "flex", flexDirection: "column", gap: SPACE[10], padding: isMobile ? SPACE[12] : SPACE[16] };
@@ -66,6 +66,16 @@ export function DebtMovementDetail({ movement, isMobile = false, loading = false
   const lines = [];
   if (movement.kind === "disbursement") {
     lines.push({ key: "in", text: `Entra no saldo da ${accountName ?? "conta"}. Fica fora de Receitas e do Resultado do mês.` });
+  } else if (movement.kind === "prepayment" && movement.debt?.product_type === "overdraft") {
+    // Cheque especial: `principal_amount` é o valor aplicado e `cost_amount` é null; a divisão é `revolving_split` (juros primeiro).
+    const split = movement.revolving_split;
+    if (!split) {
+      lines.push({ key: "paid", label: "Valor pago", value: money(movement.amount) });
+    } else {
+      lines.push({ key: "interest", label: "Juros", value: money(split.interest) });
+      if (toFiniteNumber(split.principal) > 0) lines.push({ key: "principal", label: "Abateu o saldo", value: money(split.principal) });
+      else lines.push({ key: "kept", text: "O saldo não diminuiu." });
+    }
   } else {
     lines.push({ key: "principal", label: "Abateu a dívida", value: money(movement.principal_amount) });
     if (movement.kind === "settlement") {
