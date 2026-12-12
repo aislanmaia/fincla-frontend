@@ -60,7 +60,7 @@ describe("ChoiceBubbles", () => {
 
   it("uses 44px targets on mobile", () => {
     render(<ChoiceBubbles options={OPTS} isMobile onChange={() => {}} />);
-    expect(screen.getByRole("button", { name: "Opção A" }).style.minHeight).toBe("44px");
+    expect(screen.getByRole("button", { name: "Opção A" }).style.minHeight).toMatch(/44px/);
   });
 });
 
@@ -102,28 +102,27 @@ describe("OnboardingBackdrop", () => {
 });
 
 describe("OnboardingHeader", () => {
-  it("step 1: no back, shows 1/7 and Pular", () => {
+  it("step 1: no back, shows 1/8 and Pular", () => {
     const onSkip = vi.fn();
     render(<OnboardingHeader step={1} onBack={() => {}} onSkip={onSkip} />);
     expect(screen.queryByRole("button", { name: "Voltar" })).toBeNull();
-    expect(screen.getByText("1/7")).toBeTruthy();
+    expect(screen.getByText("1/8")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Pular" }));
     expect(onSkip).toHaveBeenCalled();
     expect(screen.getByRole("progressbar").getAttribute("aria-valuenow")).toBe("1");
   });
-  it("middle step: back works, 36x36 on desktop and 44 on mobile", () => {
+  it("middle step: back works, scaled on desktop and 44 on mobile", () => {
     const onBack = vi.fn();
     const { rerender } = render(<OnboardingHeader step={3} onBack={onBack} onSkip={() => {}} />);
     const back = screen.getByRole("button", { name: "Voltar" });
-    expect(back.style.width).toBe("36px");
-    expect(back.style.height).toBe("36px");
+    expect(back.style.width).toMatch(/52/); // desktop: 52 unidades da escala (cresce com a tela)
     fireEvent.click(back);
     expect(onBack).toHaveBeenCalled();
     rerender(<OnboardingHeader step={3} onBack={onBack} onSkip={() => {}} isMobile />);
-    expect(screen.getByRole("button", { name: "Voltar" }).style.width).toBe("44px");
+    expect(screen.getByRole("button", { name: "Voltar" }).style.width).toMatch(/44px/);
   });
-  it("step 7: 'Pronto' and no Pular", () => {
-    render(<OnboardingHeader step={7} onBack={() => {}} onSkip={() => {}} />);
+  it("step 8: 'Pronto' and no Pular", () => {
+    render(<OnboardingHeader step={8} onBack={() => {}} onSkip={() => {}} />);
     expect(screen.getByText("Pronto")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Pular" })).toBeNull();
     expect(screen.getByRole("progressbar").getAttribute("aria-valuetext")).toBe("Pronto");

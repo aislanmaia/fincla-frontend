@@ -9,7 +9,17 @@ export const BUBBLE_CSS = `
 @media (prefers-reduced-motion: reduce){.fincla-ob-in{animation:none}}
 `;
 
-/** Balão da Ana: fundo claro, borda, raio 16 com o canto superior esquerdo 4. */
+/** Dica dentro do balão da Ana: numa linha própria, menor e em cinza (a pergunta é o que importa). */
+export function Hint({ children }) {
+  return <span style={{ display: "block", marginTop: 4, fontSize: "var(--ob-fs-hint, 13px)", fontWeight: 400, lineHeight: 1.45, color: T.inkMid }}>{children}</span>;
+}
+
+/** Palavra-chave em destaque na fala da Ana (peso 600; o resto da fala fica em peso normal). */
+export function Em({ children }) {
+  return <strong style={{ fontWeight: 600, color: T.ink }}>{children}</strong>;
+}
+
+/** Balão da Ana: fundo claro, borda, raio 16 com o canto superior esquerdo 4. Peso normal; destaques com <Em>. */
 export function AnaBubble({ children, style, ...rest }) {
   return (
     <div className="fincla-ob-in" style={{ display: "flex", justifyContent: "flex-start" }}>
@@ -19,13 +29,14 @@ export function AnaBubble({ children, style, ...rest }) {
         style={{
           ...G,
           maxWidth: "88%",
-          padding: "12px 14px",
+          padding: "var(--ob-pad-bubble, 12px 14px)",
           background: T.surface,
           border: `1px solid ${T.border}`,
           borderRadius: "4px 16px 16px 16px",
-          color: T.ink,
-          fontSize: 15,
-          lineHeight: 1.5,
+          color: "#1F2937",
+          fontSize: "var(--ob-fs-bubble, 15px)",
+          fontWeight: 400,
+          lineHeight: 1.45,
           ...style,
         }}
       >

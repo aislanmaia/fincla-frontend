@@ -3,7 +3,7 @@ export const ANA_POSES = Object.freeze({
   waving: "/ana/acenando.webp",
   listening: "/ana/escutando.webp",
   card: "/ana/cartao.webp",
-  laptop: "/ana/laptop.webp",
+  laptop: "/ana/digitando-poster.webp",
   thinking: "/ana/pensativa.webp",
   explaining: "/ana/explicando.webp",
   inviting: "/ana/convidando.webp",
@@ -26,16 +26,17 @@ export const ANA_POSE_ALT = Object.freeze({
   phone: "Ana, a assistente do Fincla, com um celular na mão",
 });
 
-/** Pose de cada passo (1 a 7). */
+/** Pose de cada passo (1 a 8). */
 export const STEP_POSES = Object.freeze({
   0: "waving",
   1: "listening",
   2: "listening",
   3: "card",
   4: "laptop",
-  5: "listening",
-  6: "phone",
-  7: "celebrating",
+  5: "thinking",
+  6: "listening",
+  7: "phone",
+  8: "celebrating",
 });
 
 export const ERROR_POSE = "apologizing";
@@ -50,3 +51,8 @@ export const ANA_WIDTH = Object.freeze({ default: 116, done: 132, welcome: 172 }
 export function poseForStep(step) {
   return STEP_POSES[step] ?? "waving";
 }
+
+/** Ana digitando: vídeo com fundo transparente (WebM VP9 com alfa); o quadro parado serve de reserva. */
+export const ANA_LAPTOP_VIDEO = "/ana/digitando.webm?v=3";
+/** Poses cujo corpo sai da área do círculo (braço com o celular, notebook na mesa): a moldura de baixo é mais larga. */
+export const WIDE_POSES = Object.freeze(["phone", "laptop"]);

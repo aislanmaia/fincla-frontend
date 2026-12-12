@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from "react";
-import { ANA_POSES, ANA_POSE_ALT, ANA_WIDTH } from "./anaPoses.js";
+import { ANA_LAPTOP_VIDEO, ANA_POSES, ANA_POSE_ALT, ANA_WIDTH, WIDE_POSES } from "./anaPoses.js";
 
 /** Imagem estática da Ana. `size`: "default" (116), "done" (132) ou "welcome" (172); ou um número em px. */
 export function AnaPose({ pose = "waving", size = "default", alt, style }) {
@@ -16,55 +16,54 @@ export function AnaPose({ pose = "waving", size = "default", alt, style }) {
   );
 }
 
-/** Ana digitando no notebook (vídeo curto em laço, sem som). Sem movimento (reduced-motion): só o primeiro quadro. */
-export function AnaLaptopVideo({ width = 140, style }) {
+/**
+ * Ana "saltando" de um círculo azul (as telas inicial, final e cada passo): proporção 300×210, a cabeça e os braços passam
+ * por cima do círculo e o corpo é cortado pela borda de baixo. Tudo em % do próprio quadro, então escala com `width`.
+ * `laptop` é o vídeo recortado (sem fundo próprio); `phone` e `laptop` usam a moldura de baixo mais larga.
+ */
+const popMask = (rx) =>
+  `linear-gradient(#000,#000) 0 0/100% 59.5% no-repeat, radial-gradient(ellipse ${rx}% 35.7% at 50% 59.5%,#000 99%,transparent 100%)`;
+
+export function AnaPopFigure({ pose = "waving", alt, width = 300, style }) {
   const reduced = typeof window !== "undefined" && typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   const ref = useRef(null);
+  const isLaptop = pose === "laptop";
   // Alguns navegadores móveis ignoram `autoplay`: tenta tocar ao montar e no primeiro toque na tela.
   useEffect(() => {
     const v = ref.current;
-    if (!v || reduced || typeof v.play !== "function") return undefined;
+    if (!isLaptop || !v || reduced || typeof v.play !== "function") return undefined;
     const tryPlay = () => { try { const r = v.play(); if (r && typeof r.catch === "function") r.catch(() => {}); } catch { /* sem reprodução */ } };
     tryPlay();
     document.addEventListener("touchstart", tryPlay, { once: true, passive: true });
     document.addEventListener("pointerdown", tryPlay, { once: true });
     return () => { document.removeEventListener("touchstart", tryPlay); document.removeEventListener("pointerdown", tryPlay); };
-  }, [reduced]);
-  return (
-    <video
-      ref={ref}
-      data-testid="ana-laptop-video"
-      aria-label={ANA_POSE_ALT.laptop}
-      role="img"
-      poster="/ana/laptop-poster.webp"
-      autoPlay={!reduced}
-      loop
-      muted
-      playsInline
-      preload="auto"
-      width={width}
-      style={{ display: "block", width, maxWidth: "100%", aspectRatio: "858 / 1072", height: "auto", borderRadius: 16, flexShrink: 0, background: "#E3EAF8", ...style }}
-    >
-      <source src="/ana/laptop.mp4?v=2" type="video/mp4" />
-    </video>
-  );
-}
+  }, [isLaptop, reduced]);
 
-/**
- * Ana "saltando" de um círculo azul (as telas inicial e final, como no Canvas): 300×210, a cabeça e os braços passam
- * por cima do círculo e o corpo é cortado pela borda de baixo.
- */
-const POP_MASK = "linear-gradient(#000,#000) 0 0/100% 125px no-repeat, radial-gradient(circle 75px at 150px 125px,#000 74.5px,transparent 75px)";
-export function AnaPopFigure({ pose = "waving", alt, compact = false, style }) {
+  const mask = popMask(WIDE_POSES.includes(pose) ? 38 : 25);
+  const layer = { position: "absolute", inset: 0, width: "100%", height: "100%", display: "block", WebkitMask: mask, mask };
+  const label = alt ?? ANA_POSE_ALT[pose] ?? "Ana, a assistente do Fincla";
   return (
-    <div data-testid="ana-pop" style={{ position: "relative", width: 300, height: 210, maxWidth: "100%", flexShrink: 0, ...(compact ? { transform: "scale(.76)", transformOrigin: "top center", marginBottom: -50 } : null), ...style }}>
-      <div aria-hidden="true" style={{ position: "absolute", left: 75, top: 50, width: 150, height: 150, borderRadius: "50%", background: "linear-gradient(160deg,#5088ED,#3156A8)" }} />
-      <img
-        src={ANA_POSES[pose] ?? ANA_POSES.waving}
-        alt={alt ?? ANA_POSE_ALT[pose] ?? "Ana, a assistente do Fincla"}
-        draggable={false}
-        style={{ position: "absolute", inset: 0, width: "100%", height: "100%", display: "block", WebkitMask: POP_MASK, mask: POP_MASK }}
-      />
+    <div data-testid="ana-pop" data-pose={pose} style={{ position: "relative", width, aspectRatio: "300 / 210", maxWidth: "100%", flexShrink: 0, ...style }}>
+      <div aria-hidden="true" style={{ position: "absolute", left: "25%", top: "23.8%", width: "50%", aspectRatio: "1", borderRadius: "50%", background: "linear-gradient(160deg,#5088ED,#3156A8)" }} />
+      {isLaptop ? (
+        <video
+          ref={ref}
+          data-testid="ana-laptop-video"
+          aria-label={label}
+          role="img"
+          poster={ANA_POSES.laptop}
+          autoPlay={!reduced}
+          loop
+          muted
+          playsInline
+          preload="auto"
+          style={{ ...layer, objectFit: "cover" }}
+        >
+          <source src={ANA_LAPTOP_VIDEO} type="video/webm" />
+        </video>
+      ) : (
+        <img src={ANA_POSES[pose] ?? ANA_POSES.waving} alt={label} draggable={false} style={layer} />
+      )}
     </div>
   );
 }

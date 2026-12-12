@@ -8,13 +8,13 @@ const inputBase = {
   ...G,
   width: "100%",
   boxSizing: "border-box",
-  minHeight: 44,
+  minHeight: "var(--ob-h-input, 44px)",
   padding: "0 12px",
   borderRadius: 10,
   border: `1.5px solid ${T.border}`,
   background: T.surface,
   color: T.ink,
-  fontSize: 15,
+  fontSize: "var(--ob-fs-input, 15px)",
   outline: "none",
 };
 
@@ -22,9 +22,9 @@ export function TextField({ id, label, value, onChange, placeholder, error, inpu
   const [focus, setFocus] = useState(false);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-      <label htmlFor={id} style={{ ...G, fontSize: 12, fontWeight: 600, color: T.inkMid }}>{label}</label>
+      <label htmlFor={id} style={{ ...G, fontSize: "var(--ob-fs-label, 12px)", fontWeight: 600, color: T.inkMid }}>{label}</label>
       <div style={{ position: "relative", display: "flex", alignItems: "center" }}>
-        {prefix ? <span aria-hidden="true" style={{ ...G, position: "absolute", left: 12, color: T.inkGhost, fontSize: 14 }}>{prefix}</span> : null}
+        {prefix ? <span aria-hidden="true" style={{ ...G, position: "absolute", left: 12, color: T.inkGhost, fontSize: "var(--ob-fs-input, 14px)" }}>{prefix}</span> : null}
         <input
           id={id}
           type={type}
@@ -39,7 +39,7 @@ export function TextField({ id, label, value, onChange, placeholder, error, inpu
           onFocus={() => setFocus(true)}
           onBlur={() => { setFocus(false); onBlur?.(); }}
           onKeyDown={(e) => { if (e.key === "Enter") onEnter?.(); }}
-          style={{ ...inputBase, paddingLeft: prefix ? 36 : 12, borderColor: error ? T.red : focus ? T.blue : T.border }}
+          style={{ ...inputBase, paddingLeft: prefix ? "calc(var(--ob-fs-input, 14px) * 2.4)" : 12, borderColor: error ? T.red : focus ? T.blue : T.border }}
         />
       </div>
       {error ? <span id={`${id}-error`} role="alert" style={{ ...G, fontSize: 12, color: T.red }}>{error}</span> : null}
@@ -50,7 +50,7 @@ export function TextField({ id, label, value, onChange, placeholder, error, inpu
 export function SelectField({ id, label, value, onChange, options }) {
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-      <label htmlFor={id} style={{ ...G, fontSize: 12, fontWeight: 600, color: T.inkMid }}>{label}</label>
+      <label htmlFor={id} style={{ ...G, fontSize: "var(--ob-fs-label, 12px)", fontWeight: 600, color: T.inkMid }}>{label}</label>
       <select id={id} value={value} onChange={(e) => onChange(e.target.value)} style={inputBase}>
         {options.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
       </select>
@@ -61,7 +61,7 @@ export function SelectField({ id, label, value, onChange, options }) {
 /** Painel claro onde ficam os campos (parte da fala do usuário). */
 export function FormCard({ children, label }) {
   return (
-    <div role="group" aria-label={label} style={{ alignSelf: "stretch", display: "flex", flexDirection: "column", gap: 12, padding: 14, background: T.surface, border: `1px solid ${T.border}`, borderRadius: 16 }}>
+    <div role="group" aria-label={label} style={{ alignSelf: "stretch", display: "flex", flexDirection: "column", gap: "var(--ob-gap, 12px)", padding: "var(--ob-pad-card, 14px)", background: T.surface, border: `1px solid ${T.border}`, borderRadius: 16 }}>
       {children}
     </div>
   );
@@ -69,14 +69,14 @@ export function FormCard({ children, label }) {
 
 const chipStyle = (on, minH) => ({
   ...G,
-  minHeight: minH,
-  minWidth: minH,
+  minHeight: `var(--ob-h-day, ${minH}px)`,
+  minWidth: `var(--ob-h-day, ${minH}px)`,
   padding: "0 12px",
   borderRadius: 12,
   border: `1.5px solid ${on ? T.blue : T.border}`,
   background: on ? T.blue : T.surface,
   color: on ? "#fff" : T.ink,
-  fontSize: 14,
+  fontSize: "var(--ob-fs-day, 14px)",
   fontWeight: on ? 600 : 500,
   cursor: "pointer",
 });
@@ -88,7 +88,7 @@ export function DayPicker({ idPrefix, label, chips, value, onChange, error, isMo
   const [other, setOther] = useState(Boolean(value) && !inChips);
   return (
     <div role="group" aria-label={label} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <span style={{ ...G, fontSize: 12, fontWeight: 600, color: T.inkMid }}>{label}</span>
+      <span style={{ ...G, fontSize: "var(--ob-fs-label, 12px)", fontWeight: 600, color: T.inkMid }}>{label}</span>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         {chips.map((c) => {
           const on = !other && String(value) === String(c);
@@ -111,13 +111,13 @@ export function DayPicker({ idPrefix, label, chips, value, onChange, error, isMo
   );
 }
 
-export function PrimaryButton({ children, disabled, onClick, isMobile }) {
+export function PrimaryButton({ children, disabled, onClick, isMobile, style }) {
   return (
     <button
       type="button"
       disabled={disabled}
       onClick={onClick}
-      style={{ ...G, width: "100%", minHeight: 48, borderRadius: 12, border: "none", background: disabled ? T.inkFaint : T.ink, color: "#fff", fontSize: isMobile ? 15 : 14, fontWeight: 600, cursor: disabled ? "not-allowed" : "pointer" }}
+      style={{ ...G, width: "100%", minHeight: "var(--ob-h-btn, 48px)", borderRadius: 12, border: "none", background: disabled ? T.inkFaint : T.ink, color: "#fff", fontSize: isMobile ? 15 : "var(--ob-fs-btn, 14px)", fontWeight: 600, cursor: disabled ? "not-allowed" : "pointer", ...style }}
     >
       {children}
     </button>
@@ -126,7 +126,7 @@ export function PrimaryButton({ children, disabled, onClick, isMobile }) {
 
 export function SecondaryLink({ children, onClick, disabled }) {
   return (
-    <button type="button" disabled={disabled} onClick={onClick} style={{ ...G, minHeight: 40, border: "none", background: "transparent", color: T.inkLight, fontSize: 14, fontWeight: 500, cursor: "pointer", padding: "0 8px" }}>
+    <button type="button" disabled={disabled} onClick={onClick} style={{ ...G, minHeight: 40, border: "none", background: "transparent", color: T.inkLight, fontSize: "var(--ob-fs-link, 14px)", fontWeight: 500, cursor: "pointer", padding: "0 8px" }}>
       {children}
     </button>
   );
@@ -137,7 +137,7 @@ export function ChipSelect({ label, value, onChange, options, isMobile }) {
   const minH = isMobile ? 44 : 40;
   return (
     <div role="group" aria-label={label} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-      <span style={{ ...G, fontSize: 12, fontWeight: 600, color: T.inkMid }}>{label}</span>
+      <span style={{ ...G, fontSize: "var(--ob-fs-label, 12px)", fontWeight: 600, color: T.inkMid }}>{label}</span>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8 }}>
         {options.map((o) => {
           const on = o.value === value;
@@ -147,7 +147,7 @@ export function ChipSelect({ label, value, onChange, options, isMobile }) {
               type="button"
               aria-pressed={on}
               onClick={() => onChange(o.value)}
-              style={{ ...G, minHeight: minH, padding: "0 14px", borderRadius: 12, border: `1.5px solid ${T.blue}`, background: on ? T.blue : T.surface, color: on ? "#fff" : "#1D4ED8", fontSize: 14, fontWeight: on ? 600 : 500, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}
+              style={{ ...G, minHeight: `var(--ob-h-opt, ${minH}px)`, padding: "0 var(--ob-padx-opt, 14px)", borderRadius: 12, border: `1.5px solid ${T.blue}`, background: on ? T.blue : T.surface, color: on ? "#fff" : "#1D4ED8", fontSize: "var(--ob-fs-opt, 14px)", fontWeight: on ? 600 : 500, cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 6 }}
             >
               {o.label}
               {on ? <span aria-hidden="true">✓</span> : null}

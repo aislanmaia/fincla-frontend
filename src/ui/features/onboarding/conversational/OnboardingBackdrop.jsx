@@ -45,9 +45,9 @@ const M_MINT = "radial-gradient(circle at 50% 50%, rgba(110,231,183,.20) 0%, rgb
 
 /** Tamanhos do Stitch ×1,25 (px). */
 const DESKTOP_BLOBS = [
-  { cls: "fincla-ob-d1", bg: BLUE, size: 700, left: "4%", top: "-6%" },
-  { cls: "fincla-ob-d2", bg: MINT, size: 625, left: "58%", top: "46%" },
-  { cls: "fincla-ob-d3", bg: LILAC, size: 650, left: "52%", top: "-14%" },
+  { cls: "fincla-ob-d1", bg: BLUE, size: "max(600px, 29vw)", left: "4%", top: "-6%" },
+  { cls: "fincla-ob-d2", bg: MINT, size: "max(540px, 26vw)", left: "58%", top: "46%" },
+  { cls: "fincla-ob-d3", bg: LILAC, size: "max(560px, 27vw)", left: "52%", top: "-14%" },
 ];
 
 export function OnboardingBackdrop({ variant = "blobs", isMobile = false }) {

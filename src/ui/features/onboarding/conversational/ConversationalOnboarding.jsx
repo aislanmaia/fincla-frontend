@@ -4,7 +4,7 @@ import { G } from "../../../typography";
 import { formatOnboardingApiError } from "../../../data/onboardingAdapter";
 import { resolveOnboardingOrganization } from "../onboardingApi.js";
 import { buildOrganizationDescription } from "../onboardingValueUtils.js";
-import { AnaLaptopVideo, AnaPopFigure, AnaPose } from "./AnaPose.jsx";
+import { AnaPopFigure, AnaPose } from "./AnaPose.jsx";
 import { DOUBT_POSE, ERROR_POSE, SKIP_POSE, poseForStep } from "./anaPoses.js";
 import { LivePreviewPanel } from "./LivePreviewPanel.jsx";
 import { OnboardingBackdrop } from "./OnboardingBackdrop.jsx";
@@ -15,6 +15,7 @@ import {
   CardStep,
   CategoriesStep,
   DoneStep,
+  GoalStep,
   InviteCard,
   IncomeStep,
   MotiveStep,
@@ -22,6 +23,7 @@ import {
   WhatsAppBlock,
 } from "./StepBlocks.jsx";
 import { Thread } from "./Thread.jsx";
+import { scaleVars, ux } from "./uiScale.js";
 import {
   ACTIONS,
   OPEN_FINANCE_ENABLED,
@@ -57,14 +59,44 @@ const CLEAN_CENTER = "radial-gradient(circle at 22% 42%, #F8F7F5 6%, rgba(248,24
 const PAGE_IN_CSS = `
 @keyframes fincla-ob-page{from{opacity:0;transform:translateY(56px)}to{opacity:1;transform:none}}
 .fincla-ob-page{animation:fincla-ob-page 560ms cubic-bezier(.22,.7,.2,1) both}
-@media (prefers-reduced-motion: reduce){.fincla-ob-page{animation:none}}
+@keyframes fincla-ob-step-f{from{opacity:0;transform:translateY(42px)}to{opacity:1;transform:none}}
+@keyframes fincla-ob-step-b{from{opacity:0;transform:translateY(-42px)}to{opacity:1;transform:none}}
+@keyframes fincla-ob-panel{from{opacity:0;transform:translateX(24px)}to{opacity:1;transform:none}}
+.fincla-ob-step-f{animation:fincla-ob-step-f 520ms cubic-bezier(.22,.7,.2,1) both}
+.fincla-ob-step-b{animation:fincla-ob-step-b 520ms cubic-bezier(.22,.7,.2,1) both}
+.fincla-ob-panel{animation:fincla-ob-panel 520ms cubic-bezier(.22,.7,.2,1) 100ms both}
+@media (prefers-reduced-motion: reduce){.fincla-ob-page,.fincla-ob-step-f,.fincla-ob-step-b,.fincla-ob-panel{animation:none}}
 `;
 
-function Block({ id, pose, active, blockRef, page, pop, children }) {
+/** Coluna da Ana no desktop: o círculo cresce com a tela (em unidades ob). */
+const DESK_ANA_W = 380;
+const DESK_FLOW_W = 1280;
+
+function Block({ id, pose, active, blockRef, page, pop, isMobile, dir, children }) {
   const isDone = id === "done";
   const isWelcome = id === "welcome";
-  const laptop = pose === "laptop";
-  const size = active ? (isDone ? "done" : "default") : 32;
+  const solo = isDone || isWelcome;
+
+  if (!isMobile) {
+    const slide = dir < 0 ? "fincla-ob-step-b" : "fincla-ob-step-f";
+    if (solo) {
+      return (
+        <section data-step-block={id} data-active="true" ref={blockRef} className={slide} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: ux(16), margin: "auto", width: "100%", maxWidth: ux(1020) }}>
+          <AnaPopFigure pose={pose} width={ux(isWelcome ? 360 : 330)} />
+          {children}
+        </section>
+      );
+    }
+    return (
+      <section data-step-block={id} data-active="true" ref={blockRef} className={slide} style={{ display: "grid", gridTemplateColumns: `${ux(DESK_ANA_W)} minmax(0, 1fr)`, columnGap: ux(28), alignItems: "start", width: "100%", maxWidth: ux(DESK_FLOW_W), margin: "auto" }}>
+        <div style={{ position: "sticky", top: 8 }}>
+          <AnaPopFigure pose={pose} width="100%" />
+        </div>
+        <div style={{ display: "flex", flexDirection: "column", gap: "var(--ob-gap, 10px)", minWidth: 0 }}>{children}</div>
+      </section>
+    );
+  }
+
   const center = active && (isDone || pop);
   const pageStyle = page ? { flexShrink: 0, minHeight: "100%", paddingTop: 16, paddingBottom: 24, boxSizing: "border-box", ...(isWelcome ? { justifyContent: "center" } : null) } : null;
   return (
@@ -75,7 +107,7 @@ function Block({ id, pose, active, blockRef, page, pop, children }) {
       style={{ display: "flex", flexDirection: "column", gap: 10, ...pageStyle }}
     >
       <div style={{ display: "flex", justifyContent: center ? "center" : "flex-start" }}>
-        {pop && active ? <AnaPopFigure pose={pose} compact={isDone && page} /> : laptop && active ? <AnaLaptopVideo width={page ? 112 : 128} /> : <AnaPose pose={pose} size={size} style={active ? undefined : { borderRadius: 16 }} />}
+        {active ? <AnaPopFigure pose={pose} width={solo ? (isDone ? 230 : 300) : 190} /> : <AnaPose pose={pose} size={32} style={{ borderRadius: 16 }} />}
       </div>
       {children}
     </section>
@@ -105,6 +137,8 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
   const blockRefs = useRef({});
   const prevStep = useRef(state.step);
   const stepChanged = prevStep.current !== state.step;
+  const dirRef = useRef(1);
+  if (stepChanged) dirRef.current = state.step > prevStep.current ? 1 : -1;
   useEffect(() => { prevStep.current = state.step; });
 
   // Organização do WhatsApp (passo 6): uma só promessa, reaproveitada.
@@ -182,7 +216,10 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
       }
       break;
     case "income":
-      footer.primary = { label: "Confirmar renda e meta", disabled: !canAdvance(state), onClick: next };
+      footer.primary = { label: "Continuar", disabled: !canAdvance(state), onClick: next };
+      break;
+    case "goal":
+      footer = { primary: { label: "Continuar", disabled: !canAdvance(state), onClick: next }, secondary: { label: "Pular esta etapa", onClick: () => dispatch({ type: ACTIONS.SKIP_STEP }) } };
       break;
     case "categories":
       footer.primary = { label: "Salvar categorias", disabled: !canAdvance(state), onClick: next };
@@ -214,7 +251,7 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
   const renderBlock = (index) => {
     if (index === -1) {
       return (
-        <Block key="welcome" id="welcome" pose="waving" active page={isMobile} pop blockRef={() => {}}>
+        <Block key="welcome" id="welcome" pose="waving" active page={isMobile} pop isMobile={isMobile} dir={1} blockRef={() => {}}>
           <WelcomeStep state={state} />
         </Block>
       );
@@ -228,38 +265,62 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
       case "account": content = <AccountStep {...common} />; break;
       case "card": content = <CardStep {...common} cardSub={cardSub} setCardSub={setCardSub} />; break;
       case "income": content = <IncomeStep {...common} />; break;
+      case "goal": content = <GoalStep {...common} />; break;
       case "categories": content = <CategoriesStep {...common} />; break;
       case "whatsapp": content = <WhatsAppBlock {...common} ensureOrganization={ensureOrganization} onGrow={onGrow} />; break;
-      case "done": content = <DoneStep state={state} errorMessage={errorMessage} nothingDone={nothingDone} />; break;
+      case "done": content = <DoneStep state={state} errorMessage={errorMessage} nothingDone={nothingDone} isMobile={isMobile} />; break;
       default: break;
     }
     return (
-      <Block key={id} id={id} pose={poseFor(index)} active={active} page={isMobile} pop={id === "done"} blockRef={(el) => { blockRefs.current[index] = el; }}>
+      <Block key={isMobile ? id : `${id}-${state.step}`} id={id} pose={poseFor(index)} active={active} page={isMobile} pop={id === "done"} isMobile={isMobile} dir={dirRef.current} blockRef={(el) => { blockRefs.current[index] = el; }}>
         {content}
       </Block>
     );
   };
 
-  const scrollKey = `${mode}|${state.step}|${cardSub}|${state.card.hasCard}|${state.income.kind}|${Boolean(state.goal.name)}|${grow}|${visited.length}|${Boolean(errorMessage)}`;
+  const scrollKey = `${mode}|${state.step}|${cardSub}|${state.card.hasCard}|${state.income.kind}|${state.goal.name}|${state.goal.none}|${grow}|${visited.length}|${Boolean(errorMessage)}`;
   const target = useMemo(() => (stepChanged ? () => blockRefs.current[state.step] ?? null : undefined), [stepChanged, state.step]);
 
   const inviteProps = { open: inviteOpen, email: inviteEmail, status: inviteStatus, setEmail: setInviteEmail, onEnter, setOpen: (v) => { setInviteOpen(v); if (!v) setInviteEmail(""); }, disabled: isSubmitting };
-  const footerNode = (
-    <footer style={{ ...G, position: "relative", zIndex: 1, display: "flex", flexDirection: "column", alignItems: "stretch", gap: 4, padding: `10px 16px calc(12px + env(safe-area-inset-bottom, 0px))`, borderTop: isMobile ? `1px solid ${T.border}` : "none", background: isMobile ? "rgba(255,255,255,.88)" : "transparent" }}>
+  const mobileFooter = (
+    <footer style={{ ...G, position: "relative", zIndex: 1, display: "flex", flexDirection: "column", alignItems: "stretch", gap: 4, padding: `10px 16px calc(12px + env(safe-area-inset-bottom, 0px))`, borderTop: `1px solid ${T.border}`, background: "rgba(255,255,255,.88)" }}>
       {stepId === "done" ? <div style={{ marginBottom: 6 }}><InviteCard invite={inviteProps} /></div> : null}
       {footer.primary ? (
-        <PrimaryButton isMobile={isMobile} disabled={footer.primary.disabled} onClick={footer.primary.onClick}>{footer.primary.label}</PrimaryButton>
+        <PrimaryButton isMobile disabled={footer.primary.disabled} onClick={footer.primary.onClick}>{footer.primary.label}</PrimaryButton>
       ) : null}
       {footer.secondary ? (
         <SecondaryLink disabled={footer.secondary.disabled} onClick={footer.secondary.onClick}>{footer.secondary.label}</SecondaryLink>
       ) : null}
     </footer>
   );
+  // Desktop: o botão fica alinhado à coluna da conversa (à direita, largura do texto); na boas-vindas e no final, centralizado.
+  const autoBtn = { width: "auto", minWidth: ux(240), padding: `0 ${ux(32)}`, borderRadius: 14 };
+  const desktopPrimary = footer.primary ? <PrimaryButton disabled={footer.primary.disabled} onClick={footer.primary.onClick} style={autoBtn}>{footer.primary.label}</PrimaryButton> : null;
+  const desktopSecondary = footer.secondary ? <SecondaryLink disabled={footer.secondary.disabled} onClick={footer.secondary.onClick}>{footer.secondary.label}</SecondaryLink> : null;
+  const centered = mode !== "middle";
+  const desktopFooter = (
+    <footer style={{ ...G, position: "relative", zIndex: 1, display: "flex", justifyContent: "center", padding: `${ux(12)} ${ux(40)} ${ux(28)}` }}>
+      {centered ? (
+        <div style={{ width: "100%", maxWidth: ux(mode === "done" ? 1020 : 640), display: "flex", flexDirection: "column", alignItems: "center", gap: ux(10) }}>
+          {stepId === "done" ? <InviteCard invite={inviteProps} /> : null}
+          {desktopPrimary}
+          {desktopSecondary}
+        </div>
+      ) : (
+        <div style={{ width: "100%", maxWidth: ux(1280), paddingLeft: `calc(${ux(380)} + ${ux(28)})`, boxSizing: "border-box", display: "flex", alignItems: "center", justifyContent: "space-between", gap: ux(16) }}>
+          <div>{desktopSecondary}</div>
+          <div>{desktopPrimary}</div>
+        </div>
+      )}
+    </footer>
+  );
+  const footerNode = isMobile ? mobileFooter : desktopFooter;
 
   const aurora = isMobile && mode !== "middle";
   // A tela de boas-vindas e a final são "exclusivas" (aparecem sozinhas); do passo 1 ao 6 formam a conversa.
   const lastIdx = STEPS.length - 1;
-  const shown = mode === "welcome" ? [-1] : mode === "done" ? [lastIdx] : visited.filter((i) => i < lastIdx);
+  // Celular: a conversa inteira (uma "página" por passo). Desktop: um passo por vez; o painel à direita guarda o histórico.
+  const shown = mode === "welcome" ? [-1] : mode === "done" ? [lastIdx] : isMobile ? visited.filter((i) => i < lastIdx) : [state.step];
   const movedOnce = useRef(false);
   if (mode !== "welcome") movedOnce.current = true; // a 1ª tela entra sem animação; depois toda troca de modo desliza
   const conversation = (
@@ -270,8 +331,8 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
           <OnboardingHeader step={state.step + 1} onBack={handleBack} onSkip={handleSkip} isMobile={isMobile} showBack minimal={mode === "done"} />
         </div>
       ) : null}
-      <Thread key={mode} className={movedOnce.current ? "fincla-ob-page" : undefined} pages={isMobile} scrollKey={scrollKey} target={target} style={{ position: "relative", zIndex: 1 }}>
-        {isMobile ? <style>{PAGE_IN_CSS}</style> : null}
+      <Thread key={mode} className={movedOnce.current && isMobile ? "fincla-ob-page" : undefined} pages={isMobile} scrollKey={scrollKey} target={target} style={{ position: "relative", zIndex: 1, ...(isMobile ? null : { padding: `${ux(8)} ${ux(40)} ${ux(24)}` }) }}>
+        <style>{PAGE_IN_CSS}</style>
         {shown.map(renderBlock)}
       </Thread>
       {footerNode}
@@ -283,11 +344,11 @@ export function ConversationalOnboarding({ onComplete, isMobile = false, isSubmi
       data-testid="conversational-onboarding"
       data-layout={isMobile ? "mobile" : "desktop"}
       data-open-finance={OPEN_FINANCE_ENABLED ? "on" : "off"}
-      style={{ ...G, position: "relative", height: "100%", width: "100%", display: "flex", flexDirection: isMobile ? "column" : "row", overflow: "hidden", background: T.bg }}
+      style={{ ...G, ...scaleVars(isMobile), position: "relative", height: "100%", width: "100%", display: "flex", flexDirection: isMobile ? "column" : "row", overflow: "hidden", background: T.bg }}
     >
       <OnboardingBackdrop variant={aurora ? "aurora" : "blobs"} isMobile={isMobile} />
       {conversation}
-      {!isMobile ? <div style={{ position: "relative", zIndex: 1, display: "flex", minHeight: 0 }}><LivePreviewPanel state={state} /></div> : null}
+      {!isMobile && mode === "middle" ? <div className="fincla-ob-panel" style={{ position: "relative", zIndex: 1, display: "flex", minHeight: 0 }}><LivePreviewPanel state={state} onJump={(step) => dispatch({ type: ACTIONS.GO_TO, step })} /></div> : null}
     </div>
   );
 }

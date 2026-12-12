@@ -27,7 +27,7 @@ function happy() {
 
 describe("constants", () => {
   it("has the 7 steps in order and Open Finance off", () => {
-    expect(STEPS).toEqual(["motive", "account", "card", "income", "categories", "whatsapp", "done"]);
+    expect(STEPS).toEqual(["motive", "account", "card", "income", "goal", "categories", "whatsapp", "done"]);
     expect(OPEN_FINANCE_ENABLED).toBe(false);
   });
   it("maps motives to API keys (spec 9.5)", () => {
@@ -130,15 +130,39 @@ describe("income and goal (R6, R7)", () => {
     expect(canAdvance(at({ kind: "fixed", amount: "4.800,00", day: "32" }))).toBe(false);
     expect(canAdvance(at({ kind: "fixed", amount: "4.800,00", day: "5" }))).toBe(true);
   });
-  it("goal amount may be empty (no goal) but not invalid", () => {
-    expect(canAdvance(at({ kind: "varies" }, { name: "Viagem", amount: "" }))).toBe(true);
-    expect(canAdvance(at({ kind: "varies" }, { name: "Viagem", amount: "xx" }))).toBe(false);
+});
+
+describe("goal is its own step and never mandatory", () => {
+  const at = (goal) => ({ ...run(initialState(), { type: A.PATCH_GOAL, patch: goal }), step: 4 });
+  it("needs an answer: a goal or 'Nenhuma por enquanto'", () => {
+    expect(canAdvance(at({}))).toBe(false);
+    expect(canAdvance(at({ none: true }))).toBe(true);
+    expect(canAdvance(at({ name: "Viagem" }))).toBe(true);
+  });
+  it("amount is optional but, when typed, must be readable", () => {
+    expect(canAdvance(at({ name: "Viagem", amount: "" }))).toBe(true);
+    expect(canAdvance(at({ name: "Viagem", amount: "3.000,00" }))).toBe(true);
+    expect(canAdvance(at({ name: "Viagem", amount: "xx" }))).toBe(false);
+  });
+  it("can be skipped", () => {
+    const s = run({ ...initialState(), step: 4 }, { type: A.SKIP_STEP });
+    expect(s.skipped.goal).toBe(true);
+    expect(s.step).toBe(5);
+  });
+  it("without an amount the goal is kept on screen but not created", () => {
+    const s = run(initialState(), { type: A.PATCH_GOAL, patch: { name: "Viagem", amount: "" } });
+    expect(toSubmitData(s).goal).toBeNull();
+    expect(summaryRows(s).find((r) => r.key === "goal")).toMatchObject({ value: "Viagem · valor a definir", done: true });
+  });
+  it("'Nenhuma por enquanto' reads as such and is not 'done'", () => {
+    const s = run(initialState(), { type: A.PATCH_GOAL, patch: { none: true } });
+    expect(summaryRows(s).find((r) => r.key === "goal")).toMatchObject({ value: "Sem meta por enquanto", done: false });
   });
 });
 
 describe("R8 categories", () => {
   it("requires at least one and toggles by id", () => {
-    let s = { ...initialState(), step: 4 };
+    let s = { ...initialState(), step: 5 };
     expect(canAdvance(s)).toBe(true);
     s = run(s, ...DEFAULT_CATEGORIES.map((id) => ({ type: A.TOGGLE_CATEGORY, id })));
     expect(s.categories).toEqual([]);
@@ -156,23 +180,23 @@ describe("navigation", () => {
     expect(s.step).toBe(1);
     expect(s.account.name).toBe("Conta principal");
     expect(run(initialState(), { type: A.BACK }).step).toBe(0);
-    expect(run({ ...initialState(), step: 6 }, { type: A.NEXT }).step).toBe(6);
+    expect(run({ ...initialState(), step: 7 }, { type: A.NEXT }).step).toBe(7);
   });
   it("skip marks the step and advances; motive and done are not skippable", () => {
     const s = run({ ...initialState(), step: 1 }, { type: A.SKIP_STEP });
     expect(s.skipped.account).toBe(true);
     expect(s.step).toBe(2);
     expect(run(initialState(), { type: A.SKIP_STEP }).step).toBe(0);
-    expect(run({ ...initialState(), step: 6 }, { type: A.SKIP_STEP }).step).toBe(6);
+    expect(run({ ...initialState(), step: 7 }, { type: A.SKIP_STEP }).step).toBe(7);
   });
   it("editing a skipped step un-skips it", () => {
     let s = run({ ...initialState(), step: 1 }, { type: A.SKIP_STEP });
     s = run(s, { type: A.PATCH_ACCOUNT, patch: { name: "x" } });
     expect(s.skipped.account).toBe(false);
   });
-  it("R5: skip-all jumps to step 7 and marks everything for later", () => {
+  it("R5: skip-all jumps to the last step and marks everything for later", () => {
     const s = run(initialState("Ana"), { type: A.SKIP_ALL });
-    expect(s.step).toBe(6);
+    expect(s.step).toBe(7);
     expect(s.skipAll).toBe(true);
     expect(summaryRows(s).every((r) => !r.done)).toBe(true);
   });
@@ -181,9 +205,9 @@ describe("navigation", () => {
     expect(run(initialState(), { type: A.GO_TO, step: 99 }).step).toBe(0);
   });
   it("counter label", () => {
-    expect(stepCounterLabel(1)).toBe("1/7");
-    expect(stepCounterLabel(6)).toBe("6/7");
-    expect(stepCounterLabel(7)).toBe("Pronto");
+    expect(stepCounterLabel(1)).toBe("1/8");
+    expect(stepCounterLabel(7)).toBe("7/8");
+    expect(stepCounterLabel(8)).toBe("Pronto");
   });
 });
 
@@ -191,21 +215,23 @@ describe("summaryRows (R9)", () => {
   const byKey = (s) => Object.fromEntries(summaryRows(s).map((r) => [r.key, r]));
   it("shows everything configured", () => {
     const rows = byKey(happy());
-    expect(summaryRows(happy()).map((r) => r.label)).toEqual(["Conta", "Cartão", "Renda e Meta", "Categorias", "WhatsApp"]);
+    expect(summaryRows(happy()).map((r) => r.label)).toEqual(["Conta", "Cartão", "Renda", "Meta", "Categorias", "WhatsApp"]);
     expect(rows.account.value).toBe("Conta principal · Corrente");
     expect(rows.card.value).toBe("Nubank · final 7728");
-    expect(rows.incomeGoal.value).toBe("R$ 4.800,00 por mês, dia 5 · Reserva de emergência: R$ 18.000,00");
+    expect(rows.income.value).toBe("R$ 4.800,00 por mês, dia 5");
+    expect(rows.goal.value).toBe("Reserva de emergência: R$ 18.000,00");
     expect(rows.categories.value).toBe("Moradia, Alimentação, Transporte");
     expect(rows.whatsapp.value).toBe("Conectado");
     expect(Object.values(rows).every((r) => r.done)).toBe(true);
   });
   it("skipped items read 'Configurar depois' (categories: Padrão) and never 'done'", () => {
     let s = initialState();
-    s = run({ ...s, step: 1 }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP });
+    s = run({ ...s, step: 1 }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP });
     const rows = byKey(s);
     expect(rows.account).toMatchObject({ value: "Configurar depois", done: false });
     expect(rows.card).toMatchObject({ value: "Configurar depois", done: false });
-    expect(rows.incomeGoal).toMatchObject({ value: "Configurar depois", done: false });
+    expect(rows.income).toMatchObject({ value: "Configurar depois", done: false });
+    expect(rows.goal).toMatchObject({ value: "Configurar depois", done: false });
     expect(rows.categories).toMatchObject({ value: "Padrão (ajustar depois)", done: false });
     expect(rows.whatsapp).toMatchObject({ value: "Configurar depois", done: false });
   });
@@ -215,12 +241,12 @@ describe("summaryRows (R9)", () => {
   });
   it("varying income reads 'Renda variável'; 'Não uso cartão' is later", () => {
     const s = run(filledAccount(initialState()), { type: A.PATCH_CARD, patch: { hasCard: false } }, { type: A.PATCH_INCOME, patch: { kind: "varies" } });
-    expect(byKey(s).incomeGoal.value).toBe("Renda variável");
+    expect(byKey(s).income.value).toBe("Renda variável");
     expect(byKey(s).card.value).toBe("Configurar depois");
   });
-  it("goal without a valid amount is not listed", () => {
-    const s = run(initialState(), { type: A.PATCH_INCOME, patch: { kind: "skip" } }, { type: A.PATCH_GOAL, patch: { name: "Viagem", amount: "" } });
-    expect(byKey(s).incomeGoal).toMatchObject({ value: "Configurar depois", done: false });
+  it("income 'Prefiro não informar' is later", () => {
+    const s = run(initialState(), { type: A.PATCH_INCOME, patch: { kind: "skip" } });
+    expect(byKey(s).income).toMatchObject({ value: "Configurar depois", done: false });
   });
 });
 
@@ -242,7 +268,7 @@ describe("toSubmitData (contract 00-contract.md)", () => {
     expect(toSubmitData(s).card).toMatchObject({ limit: "", closingDay: 3, dueDay: 10 });
   });
   it("skipped steps become null / skip / [] (categories: default)", () => {
-    const s = run({ ...happy(), step: 1 }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP });
+    const s = run({ ...happy(), step: 1 }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP }, { type: A.SKIP_STEP });
     expect(toSubmitData(s)).toMatchObject({ account: null, card: null, income: { kind: "skip" }, goal: null, categories: [], motives: ["control_card", "save_for_goal"] });
   });
   it("card only exists with an account", () => {

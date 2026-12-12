@@ -1,7 +1,7 @@
 import React, { useState } from "react";
 import { T } from "../../../tokens";
 import { G, NUM } from "../../../typography";
-import { AnaBubble, UserBubble } from "./ChatBubbles.jsx";
+import { AnaBubble, Em, Hint, UserBubble } from "./ChatBubbles.jsx";
 import { ChoiceBubbles } from "./ChoiceBubbles.jsx";
 import { ChipSelect, DayPicker, FormCard, TextField } from "./OnboardingFields.jsx";
 import { WhatsAppStep } from "./WhatsAppStep.jsx";
@@ -17,6 +17,8 @@ import {
   INCOME_DAY_CHIPS,
   LATER_TEXT,
   MOTIVES,
+  NO_GOAL_TEXT,
+  GOAL_AMOUNT_LATER_TEXT,
   accountErrors,
   cardErrors,
   incomeErrors,
@@ -57,8 +59,13 @@ export function answersFor(stepId, state) {
       if (i.kind === "fixed") out.push(`Sim, um valor fixo: ${brl(i.amount)}, dia ${i.day}`);
       else if (i.kind === "varies") out.push("Varia todo mês");
       else if (i.kind === "skip") out.push("Prefiro não informar");
-      if (state.goal.name) out.push(state.goal.amount.trim() ? `${state.goal.name}: ${brl(state.goal.amount)}` : state.goal.name);
       return out;
+    }
+    case "goal": {
+      if (state.skipped.goal) return [LATER_TEXT];
+      if (state.goal.none) return [NO_GOAL_TEXT];
+      if (state.goal.name) return [state.goal.amount.trim() ? `${state.goal.name}: ${brl(state.goal.amount)}` : `${state.goal.name} · ${GOAL_AMOUNT_LATER_TEXT}`];
+      return [];
     }
     case "categories":
       if (state.skipped.categories) return [DEFAULT_CATEGORIES_TEXT];
@@ -77,7 +84,7 @@ function Answers({ stepId, state }) {
 function ChangeLink({ onClick, children = "Mudar resposta" }) {
   return (
     <div style={{ display: "flex", justifyContent: "flex-end" }}>
-      <button type="button" onClick={onClick} style={{ ...G, minHeight: 32, border: "none", background: "transparent", color: T.inkLight, fontSize: 12, textDecoration: "underline", cursor: "pointer" }}>
+      <button type="button" onClick={onClick} style={{ ...G, minHeight: "var(--ob-h-link, 32px)", border: "none", background: "transparent", color: T.inkLight, fontSize: "var(--ob-fs-hint, 13px)", textDecoration: "underline", cursor: "pointer" }}>
         {children}
       </button>
     </div>
@@ -96,7 +103,7 @@ const bold = (t) => <strong style={{ fontWeight: 700 }}>{t}</strong>;
 export function MotiveStep({ state, dispatch, active, isMobile }) {
   return (
     <>
-      <AnaBubble>O que te trouxe até aqui? Pode escolher mais de uma.</AnaBubble>
+      <AnaBubble>O que <Em>te trouxe</Em> até aqui?<Hint>Pode escolher mais de uma.</Hint></AnaBubble>
       {active ? (
         <ChoiceBubbles
           label="O que te trouxe até aqui?"
@@ -122,7 +129,7 @@ export function AccountStep({ state, dispatch, active, onEnter, isMobile }) {
   const touch = (k) => () => setTouched((t) => ({ ...t, [k]: true }));
   return (
     <>
-      <AnaBubble>Pra começar, vamos criar sua primeira conta. Como quer chamar e qual o saldo atual?</AnaBubble>
+      <AnaBubble>Pra começar, vamos criar sua <Em>primeira conta</Em>. Como quer chamar e qual o <Em>saldo atual</Em>?</AnaBubble>
       {active ? (
         <FormCard label="Dados da conta">
           <TextField id="ob-account-name" label="Nome da conta" value={state.account.name} onChange={(v) => patch({ name: v })} placeholder="Ex: Nubank, Itaú..." error={touched.name ? errors.name : ""} onBlur={touch("name")} onEnter={onEnter} />
@@ -138,12 +145,13 @@ export function AccountStep({ state, dispatch, active, onEnter, isMobile }) {
 
 /* ─── 3. Cartão (conversa: apelido, bandeira, 4 dígitos, fecha/vence, limite) ─── */
 export const CARD_QUESTIONS = [
-  "Como quer chamar esse cartão? Um apelido, como Nubank ou Itaú.",
-  "Qual é a bandeira?",
-  "Quais são os 4 últimos dígitos? Se não souber, coloque qualquer número, ex.: 0000, e corrija depois em Cartões.",
-  "Em que dia a fatura fecha e em que dia vence?",
-  "Quer informar o limite? É opcional.",
+  <>Como quer <Em>chamar</Em> esse cartão?<Hint>Um apelido, como Nubank ou Itaú.</Hint></>,
+  <>Qual é a <Em>bandeira</Em>?</>,
+  <>Quais são os <Em>4 últimos dígitos</Em>?<Hint>Se não souber, coloque qualquer número, ex.: 0000, e corrija depois em Cartões.</Hint></>,
+  <>Em que dia a fatura <Em>fecha</Em> e em que dia <Em>vence</Em>?</>,
+  <>Quer informar o <Em>limite</Em>?<Hint>É opcional.</Hint></>,
 ];
+const CARD_INTRO = <>Você usa <Em>cartão de crédito</Em>?<Hint>Se usar, me conta quando fecha e vence.</Hint></>;
 
 export function cardSubAnswer(sub, c) {
   switch (sub) {
@@ -165,7 +173,7 @@ export function CardStep({ state, dispatch, active, isMobile, cardSub, setCardSu
   if (!active) {
     return (
       <>
-        <AnaBubble>Você usa cartão de crédito? Se usar, me conta quando fecha e vence.</AnaBubble>
+        <AnaBubble>{CARD_INTRO}</AnaBubble>
         <Answers stepId="card" state={state} />
       </>
     );
@@ -208,7 +216,7 @@ export function CardStep({ state, dispatch, active, isMobile, cardSub, setCardSu
 
   return (
     <>
-      <AnaBubble>Você usa cartão de crédito? Se usar, me conta quando fecha e vence.</AnaBubble>
+      <AnaBubble>{CARD_INTRO}</AnaBubble>
       <ChoiceBubbles
         label="Você usa cartão de crédito?"
         isMobile={isMobile}
@@ -223,31 +231,30 @@ export function CardStep({ state, dispatch, active, isMobile, cardSub, setCardSu
   );
 }
 
-/* ─── 4. Renda e meta ─────────────────────────────────────── */
+/* ─── 4. Renda ────────────────────────────────────────────── */
 const INCOME_KINDS = [
   { value: "fixed", label: "Sim, um valor fixo" },
   { value: "varies", label: "Varia todo mês" },
   { value: "skip", label: "Prefiro não informar" },
 ];
+const INCOME_Q = <>Cai algum <Em>dinheiro todo mês</Em>, tipo salário?</>;
 
 export function IncomeStep({ state, dispatch, active, isMobile, onEnter }) {
   const i = state.income;
   const iErr = incomeErrors(state);
-  const gErr = goalErrors(state);
   const patchIncome = (p) => dispatch({ type: ACTIONS.PATCH_INCOME, patch: p });
-  const patchGoal = (p) => dispatch({ type: ACTIONS.PATCH_GOAL, patch: p });
 
   if (!active) {
     return (
       <>
-        <AnaBubble>Cai algum dinheiro todo mês, tipo salário?</AnaBubble>
+        <AnaBubble>{INCOME_Q}</AnaBubble>
         <Answers stepId="income" state={state} />
       </>
     );
   }
   return (
     <>
-      <AnaBubble>Cai algum dinheiro todo mês, tipo salário?</AnaBubble>
+      <AnaBubble>{INCOME_Q}</AnaBubble>
       <ChoiceBubbles label="Renda mensal" isMobile={isMobile} options={INCOME_KINDS} value={i.kind} onChange={(kind) => patchIncome({ kind })} />
       {i.kind !== null ? <ChangeLink onClick={() => patchIncome({ kind: null })} /> : null}
       {i.kind === "fixed" ? (
@@ -258,19 +265,43 @@ export function IncomeStep({ state, dispatch, active, isMobile, onEnter }) {
       ) : null}
       {i.kind === "varies" ? <AnaBubble>Sem problema! A gente acompanha conforme for entrando.</AnaBubble> : null}
       {i.kind === "skip" ? <AnaBubble>Tudo bem! Você pode preencher isso depois.</AnaBubble> : null}
-      {i.kind !== null ? (
-        <>
-          <AnaBubble>E qual é a sua meta principal agora?</AnaBubble>
-          <ChoiceBubbles label="Meta principal" inline isMobile={isMobile} options={GOAL_OPTIONS.map((g) => ({ value: g, label: g }))} value={state.goal.name || null} onChange={(name) => patchGoal({ name })} />
-          {state.goal.name ? (
-            <>
-              <ChangeLink onClick={() => patchGoal({ name: "", amount: "" })} />
-              <FormCard label="Resposta: valor da meta">
-                <TextField id="ob-goal-amount" label="Valor da meta" value={state.goal.amount} onChange={(v) => patchGoal({ amount: v })} inputMode="decimal" prefix="R$" placeholder="0,00" error={state.goal.amount.trim() ? gErr.amount : ""} onEnter={onEnter} />
-              </FormCard>
-            </>
-          ) : null}
-        </>
+    </>
+  );
+}
+
+/* ─── 5. Meta (etapa própria; nunca obrigatória) ──────────── */
+const GOAL_Q = <>Tem alguma <Em>meta</Em> em mente?<Hint>Pode ser qualquer uma. Se não tiver, tudo bem, você define depois.</Hint></>;
+
+export function GoalStep({ state, dispatch, active, isMobile, onEnter }) {
+  const g = state.goal;
+  const gErr = goalErrors(state);
+  const patchGoal = (p) => dispatch({ type: ACTIONS.PATCH_GOAL, patch: p });
+  if (!active) {
+    return (
+      <>
+        <AnaBubble>{GOAL_Q}</AnaBubble>
+        <Answers stepId="goal" state={state} />
+      </>
+    );
+  }
+  const options = [...GOAL_OPTIONS.map((x) => ({ value: x, label: x })), { value: "__none", label: "Nenhuma por enquanto" }];
+  const value = g.none ? "__none" : g.name || null;
+  return (
+    <>
+      <AnaBubble>{GOAL_Q}</AnaBubble>
+      <ChoiceBubbles
+        label="Meta principal"
+        inline
+        isMobile={isMobile}
+        options={options}
+        value={value}
+        onChange={(v) => (v === "__none" ? patchGoal({ none: true, name: "", amount: "" }) : patchGoal({ none: false, name: v }))}
+      />
+      {value !== null ? <ChangeLink onClick={() => patchGoal({ name: "", amount: "", none: false })} /> : null}
+      {g.name ? (
+        <FormCard label="Resposta: valor da meta">
+          <TextField id="ob-goal-amount" label="Valor da meta (opcional)" value={g.amount} onChange={(v) => patchGoal({ amount: v })} inputMode="decimal" prefix="R$" placeholder="0,00" error={g.amount.trim() ? gErr.amount : ""} onEnter={onEnter} />
+        </FormCard>
       ) : null}
     </>
   );
@@ -280,7 +311,7 @@ export function IncomeStep({ state, dispatch, active, isMobile, onEnter }) {
 export function CategoriesStep({ state, dispatch, active, isMobile }) {
   return (
     <>
-      <AnaBubble>Quais categorias fazem parte do seu mês? Toque para ligar ou desligar.</AnaBubble>
+      <AnaBubble>Quais <Em>categorias</Em> fazem parte do seu mês?<Hint>Toque para ligar ou desligar.</Hint></AnaBubble>
       {active ? (
         <>
           <ChoiceBubbles
@@ -308,7 +339,7 @@ export function CategoriesStep({ state, dispatch, active, isMobile }) {
 export function WhatsAppBlock({ state, dispatch, active, isMobile, ensureOrganization, onGrow }) {
   return (
     <>
-      <AnaBubble>Quer registrar gastos conversando comigo no WhatsApp? Me diga o seu número e eu te mando um código para confirmar.</AnaBubble>
+      <AnaBubble>Quer registrar gastos conversando comigo no <Em>WhatsApp</Em>? Me diga o seu <Em>número</Em> e eu te mando um <Em>código</Em> para confirmar.</AnaBubble>
       {active ? (
         <WhatsAppStep
           ensureOrganization={ensureOrganization}
@@ -326,15 +357,25 @@ export function WhatsAppBlock({ state, dispatch, active, isMobile, ensureOrganiz
 /* ─── 7. Pronto ───────────────────────────────────────────── */
 const GREEN = { bg: "#ECFDF5", border: "#A7F3D0", ink: "#065F46", accent: "#047857" };
 
+/** O banner "nasce" no centro e abre para os dois lados (clip-path); o conteúdo aparece logo depois. Só clip-path e opacidade. */
+const GROW_CSS = `
+@keyframes fincla-ob-grow{from{clip-path:inset(0 50% 0 50% round 16px)}to{clip-path:inset(0 0 0 0 round 16px)}}
+@keyframes fincla-ob-grow-in{from{opacity:0}to{opacity:1}}
+.fincla-ob-grow{animation:fincla-ob-grow 720ms cubic-bezier(.22,.7,.2,1) 120ms both}
+.fincla-ob-grow>*{animation:fincla-ob-grow-in 360ms ease-out 560ms both}
+@media (prefers-reduced-motion: reduce){.fincla-ob-grow,.fincla-ob-grow>*{animation:none}}
+`;
+
 export function InviteCard({ invite }) {
   const { open, email, status, setEmail, onEnter, setOpen, disabled } = invite;
   return (
-    <div data-testid="invite-card" style={{ ...G, alignSelf: "stretch", display: "flex", flexDirection: "column", gap: 12, background: GREEN.bg, border: `1px solid ${GREEN.border}`, borderRadius: 16, padding: "12px 14px" }}>
+    <div data-testid="invite-card" className="fincla-ob-grow" style={{ ...G, alignSelf: "stretch", display: "flex", flexDirection: "column", gap: 12, background: GREEN.bg, border: `1px solid ${GREEN.border}`, borderRadius: 16, padding: "12px 14px" }}>
+      <style>{GROW_CSS}</style>
       <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
         <div aria-hidden="true" style={{ width: 40, height: 40, borderRadius: "50%", overflow: "hidden", position: "relative", flex: "none", background: "linear-gradient(160deg,#34D399,#047857)" }}>
           <img src="/ana/convidando.webp" alt="" draggable={false} style={{ position: "absolute", width: 100, left: -30, top: -4 }} />
         </div>
-        <span style={{ flex: 1, fontSize: 14, lineHeight: 1.4, color: GREEN.ink }}>
+        <span style={{ flex: 1, fontSize: "var(--ob-fs-link, 14px)", lineHeight: 1.4, color: GREEN.ink }}>
           {open ? "Quem você quer convidar? Eu mando o convite assim que o seu Fincla estiver salvo." : "Quer organizar junto com alguém da família?"}
         </span>
         {!open ? (
@@ -355,27 +396,40 @@ export function InviteCard({ invite }) {
   );
 }
 
-export function DoneStep({ state, errorMessage, nothingDone = false }) {
+export function DoneStep({ state, errorMessage, nothingDone = false, isMobile = true }) {
   const rows = summaryRows(state);
+  const title = nothingDone ? (state.firstName ? `Tudo bem, ${state.firstName}!` : "Tudo bem!") : state.firstName ? `Prontinho, ${state.firstName}!` : "Prontinho!";
+  const lead = nothingDone
+    ? "Você configura do seu jeito. Quando quiser, é só abrir o Fincla e me chamar: eu te ajudo com a conta, o cartão e o resto."
+    : "Seu Fincla já está com a sua cara. Olha o que ficou pronto:";
   return (
     <>
-      {nothingDone ? (
+      {isMobile ? (
         <AnaBubble>
-          <div style={{ fontSize: 17, marginBottom: 6 }}>{state.firstName ? `Tudo bem, ${state.firstName}!` : "Tudo bem!"}</div>
-          Você configura do seu jeito. Quando quiser, é só abrir o Fincla e me chamar: eu te ajudo com a conta, o cartão e o resto.
+          <div style={{ fontSize: 17, marginBottom: 6 }}>{title}</div>
+          {lead}
         </AnaBubble>
       ) : (
-        <AnaBubble>
-          <div style={{ fontSize: 17, marginBottom: 6 }}>{state.firstName ? `Prontinho, ${state.firstName}!` : "Prontinho!"}</div>
-          Seu Fincla já está com a sua cara. Olha o que ficou pronto:
-        </AnaBubble>
+        <div style={{ ...G, textAlign: "center", display: "flex", flexDirection: "column", gap: 10, alignItems: "center" }}>
+          <h1 data-testid="done-title" style={{ margin: 0, fontSize: "var(--ob-fs-title, 46px)", fontWeight: 800, lineHeight: 1.1, letterSpacing: "-.02em", color: T.ink }}>{title}</h1>
+          <p style={{ margin: 0, fontSize: "var(--ob-fs-lead, 19px)", lineHeight: 1.5, color: T.inkMid, maxWidth: 640 }}>{lead}</p>
+        </div>
       )}
-      {nothingDone ? null : (
+      {nothingDone ? null : isMobile ? (
         <div role="list" aria-label="Resumo" style={{ ...G, alignSelf: "stretch", background: T.surface, border: `1px solid ${T.border}`, borderRadius: 16, overflow: "hidden" }}>
           {rows.map((r, idx) => (
             <div key={r.key} role="listitem" data-done={r.done ? "true" : "false"} style={{ display: "flex", justifyContent: "space-between", gap: 12, padding: "9px 14px", borderTop: idx ? `1px solid ${T.border}` : "none", fontSize: 14 }}>
               <span style={{ color: T.inkLight, fontWeight: 600 }}>{r.label}</span>
               <span style={{ color: r.done ? T.ink : T.inkGhost, textAlign: "right" }}>{r.value}</span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div role="list" aria-label="Resumo" style={{ ...G, alignSelf: "stretch", display: "grid", gridTemplateColumns: "repeat(3, minmax(0, 1fr))", gap: 12 }}>
+          {rows.map((r) => (
+            <div key={r.key} role="listitem" data-done={r.done ? "true" : "false"} style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: 16, padding: "14px 18px", display: "flex", flexDirection: "column", gap: 4 }}>
+              <span style={{ fontSize: "var(--ob-fs-small, 13px)", fontWeight: 600, letterSpacing: ".06em", textTransform: "uppercase", color: T.inkLight }}>{r.label}</span>
+              <span style={{ fontSize: "var(--ob-fs-opt, 16px)", lineHeight: 1.3, fontWeight: r.done ? 600 : 400, color: r.done ? T.ink : T.inkGhost }}>{r.value}</span>
             </div>
           ))}
         </div>
@@ -394,16 +448,16 @@ const WELCOME_CHIPS = ["Conta", "Cartão", "Renda", "Categorias", "WhatsApp"];
 export function WelcomeStep({ state }) {
   return (
     <div style={{ ...G, display: "flex", flexDirection: "column", alignItems: "center", textAlign: "center", gap: 16, padding: "0 12px" }}>
-      <h1 className="fincla-ob-in" style={{ margin: "6px 0 0", fontSize: 28, fontWeight: 800, lineHeight: 1.15, letterSpacing: "-.02em", color: T.ink }}>
+      <h1 className="fincla-ob-in" style={{ margin: "6px 0 0", fontSize: "var(--ob-fs-title, 28px)", fontWeight: 800, lineHeight: 1.12, letterSpacing: "-.02em", color: T.ink }}>
         {state.firstName ? `Oi, ${state.firstName}! Sou a ` : "Oi! Sou a "}
-        <span style={{ fontFamily: "'Instrument Serif', serif", fontStyle: "italic", fontWeight: 400, fontSize: 32 }}>Ana</span>.
+        <span style={{ fontFamily: "'Instrument Serif', serif", fontStyle: "italic", fontWeight: 400, fontSize: "1.14em" }}>Ana</span>.
       </h1>
-      <p style={{ margin: 0, fontSize: 16, lineHeight: 1.5, color: T.inkMid }}>
+      <p style={{ margin: 0, fontSize: "var(--ob-fs-lead, 16px)", lineHeight: 1.5, color: T.inkMid, maxWidth: 640 }}>
         Vou te fazer algumas perguntas rápidas para deixar o Fincla com a sua cara. Leva uns 2 minutos.
       </p>
       <div style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "center" }}>
         {WELCOME_CHIPS.map((c) => (
-          <span key={c} style={{ fontSize: 13, fontWeight: 600, color: T.inkMid, background: T.surface, border: `1px solid ${T.border}`, borderRadius: 99, padding: "6px 12px" }}>{c}</span>
+          <span key={c} style={{ fontSize: "var(--ob-fs-small, 13px)", fontWeight: 600, color: T.inkMid, background: T.surface, border: `1px solid ${T.border}`, borderRadius: 99, padding: "6px 12px" }}>{c}</span>
         ))}
       </div>
     </div>

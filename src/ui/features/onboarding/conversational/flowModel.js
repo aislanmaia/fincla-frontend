@@ -10,12 +10,14 @@ export const OPEN_FINANCE_ENABLED = false;
 
 const BASE_CURRENCY = "BRL";
 
-export const STEPS = Object.freeze(["motive", "account", "card", "income", "categories", "whatsapp", "done"]);
+export const STEPS = Object.freeze(["motive", "account", "card", "income", "goal", "categories", "whatsapp", "done"]);
 export const STEP_COUNT = STEPS.length;
 /** Passos que "Pular" pode marcar como "Configurar depois". */
-export const SKIPPABLE_STEPS = Object.freeze(["account", "card", "income", "categories", "whatsapp"]);
+export const SKIPPABLE_STEPS = Object.freeze(["account", "card", "income", "goal", "categories", "whatsapp"]);
 
 export const LATER_TEXT = "Configurar depois";
+export const NO_GOAL_TEXT = "Sem meta por enquanto";
+export const GOAL_AMOUNT_LATER_TEXT = "valor a definir";
 export const DEFAULT_CATEGORIES_TEXT = "Padrão (ajustar depois)";
 
 /* ─── Mapas UI → API (spec §9) ─────────────────────────────── */
@@ -84,7 +86,8 @@ export function initialState(firstName = "") {
     card: { hasCard: null, nickname: "", brand: "", last4: "", closingDay: "", dueDay: "", limit: "" },
     // kind: null | "fixed" | "varies" | "skip"
     income: { kind: null, amount: "", day: "" },
-    goal: { name: "", amount: "" },
+    // none: "Nenhuma por enquanto" (resposta dada). Sem valor, a meta não é criada: só fica guardada na tela.
+    goal: { name: "", amount: "", none: false },
     categories: [...DEFAULT_CATEGORIES],
     whatsappActive: false,
   };
@@ -122,7 +125,7 @@ export function reducer(state, action) {
     case ACTIONS.PATCH_INCOME:
       return { ...state, income: { ...state.income, ...action.patch }, skipped: { ...state.skipped, income: false } };
     case ACTIONS.PATCH_GOAL:
-      return { ...state, goal: { ...state.goal, ...action.patch } };
+      return { ...state, goal: { ...state.goal, ...action.patch }, skipped: { ...state.skipped, goal: false } };
     case ACTIONS.TOGGLE_CATEGORY: {
       if (!CATEGORY_IDS.has(action.id)) return state;
       return { ...state, categories: toggle(state.categories, action.id), skipped: { ...state.skipped, categories: false } };
@@ -149,7 +152,7 @@ export function reducer(state, action) {
       return {
         ...state,
         skipAll: true,
-        skipped: { account: true, card: true, income: true, categories: true, whatsapp: true },
+        skipped: { account: true, card: true, income: true, goal: true, categories: true, whatsapp: true },
         step: STEP_COUNT - 1,
       };
     default:
@@ -203,11 +206,14 @@ export function incomeErrors(s) {
   }
   return errors;
 }
+/** Valor da meta é opcional; se digitado, precisa ser legível. */
 export function goalErrors(s) {
   const errors = {};
   if (s.goal.name && moneyStatus(s.goal.amount) === "invalid") errors.amount = "Confira o valor da meta.";
   return errors;
 }
+/** A etapa da meta foi respondida (escolheu uma ou "Nenhuma por enquanto"). */
+export const isGoalAnswered = (s) => Boolean(s.goal.name) || s.goal.none === true;
 
 /** R8: mínimo 1 categoria. */
 export const isCategoriesValid = (s) => s.categories.length >= 1;
@@ -223,11 +229,9 @@ export function canAdvance(state) {
       if (state.card.hasCard === false) return true;
       return state.card.hasCard === true && isCardValid(state);
     case "income":
-      return (
-        state.income.kind !== null &&
-        Object.keys(incomeErrors(state)).length === 0 &&
-        Object.keys(goalErrors(state)).length === 0
-      );
+      return state.income.kind !== null && Object.keys(incomeErrors(state)).length === 0;
+    case "goal":
+      return isGoalAnswered(state) && Object.keys(goalErrors(state)).length === 0;
     case "categories":
       return isCategoriesValid(state);
     case "whatsapp":
@@ -244,9 +248,10 @@ const accountIncluded = (s) => !s.skipAll && !s.skipped.account && isAccountVali
 const cardIncluded = (s) => accountIncluded(s) && !s.skipped.card && s.card.hasCard === true && isCardValid(s);
 const incomeIncluded = (s) =>
   !s.skipAll && !s.skipped.income && s.income.kind === "fixed" && Object.keys(incomeErrors(s)).length === 0;
+/** A meta só é criada com nome e valor; sem valor ela fica só guardada na tela. */
 const goalIncluded = (s) =>
   !s.skipAll &&
-  !s.skipped.income &&
+  !s.skipped.goal &&
   Boolean(s.goal.name) &&
   moneyStatus(s.goal.amount) === "ok";
 const categoriesIncluded = (s) => !s.skipAll && !s.skipped.categories && s.categories.length >= 1;
@@ -275,19 +280,19 @@ export function summaryRows(state) {
     rows.push({ key: "card", label: "Cartão", value: `${c.nickname.trim()} · final ${c.last4}`, done: true });
   } else rows.push({ key: "card", label: "Cartão", value: LATER_TEXT, done: false });
 
-  const parts = [];
   if (incomeIncluded(state)) {
-    parts.push(`${brl(state.income.amount)} por mês, dia ${Number(state.income.day)}`);
+    rows.push({ key: "income", label: "Renda", value: `${brl(state.income.amount)} por mês, dia ${Number(state.income.day)}`, done: true });
   } else if (!state.skipAll && !state.skipped.income && state.income.kind === "varies") {
-    parts.push("Renda variável");
-  }
-  if (goalIncluded(state)) parts.push(`${state.goal.name}: ${brl(state.goal.amount)}`);
-  rows.push({
-    key: "incomeGoal",
-    label: "Renda e Meta",
-    value: parts.length ? parts.join(" · ") : LATER_TEXT,
-    done: incomeIncluded(state) || goalIncluded(state),
-  });
+    rows.push({ key: "income", label: "Renda", value: "Renda variável", done: true });
+  } else rows.push({ key: "income", label: "Renda", value: LATER_TEXT, done: false });
+
+  if (goalIncluded(state)) {
+    rows.push({ key: "goal", label: "Meta", value: `${state.goal.name}: ${brl(state.goal.amount)}`, done: true });
+  } else if (!state.skipAll && !state.skipped.goal && state.goal.name) {
+    rows.push({ key: "goal", label: "Meta", value: `${state.goal.name} · ${GOAL_AMOUNT_LATER_TEXT}`, done: true });
+  } else if (!state.skipAll && !state.skipped.goal && state.goal.none) {
+    rows.push({ key: "goal", label: "Meta", value: NO_GOAL_TEXT, done: false });
+  } else rows.push({ key: "goal", label: "Meta", value: LATER_TEXT, done: false });
 
   if (categoriesIncluded(state)) {
     const names = state.categories.map((id) => label(CATEGORY_OPTIONS, id, "id")).filter(Boolean);
@@ -343,7 +348,7 @@ export function toSubmitData(state) {
   };
 }
 
-/** Rótulo do contador do cabeçalho: "n/7" ou "Pronto". */
+/** Rótulo do contador do cabeçalho: "n/8" ou "Pronto". */
 export function stepCounterLabel(step) {
   return step >= STEP_COUNT ? "Pronto" : `${step}/${STEP_COUNT}`;
 }
