@@ -2266,6 +2266,17 @@ export interface TotalCreditCardDebtResponse extends PortfolioAggregateCurrency 
   total_debt_with_loans?: number | null;
   /** `false`: alguma dívida ficou fora da conta (sem total, falha de leitura ou sem cotação). */
   loans_complete?: boolean;
+  /**
+   * Seção "Dívidas" do PDF da carteira (aditivo; ausente numa API anterior). Só clientes com dívida ativa a pagar,
+   * `loans_debt` desc, nulos por último. `loans_debt: null` = não se soube (nunca zero); `loans_complete: false` = piso.
+   */
+  loans_by_client?: Array<{
+    organization_id: string;
+    client_name: string;
+    loans_debt: number | null;
+    loans_complete: boolean;
+    late_installments: number;
+  }>;
   organizations_count: number;
   as_of_date: string;
 }
@@ -2337,6 +2348,10 @@ export interface ClientAtRiskItem {
   risk_score: number;
   /** `true` = só está na lista porque a conta de dívidas está incompleta (risco não confirmado); `main_situation` vem como `debt_incomplete: ...` (código técnico, nunca mostrar). */
   uncertain: boolean;
+  /** Parcelas de dívida atrasadas (definição da tela Dívidas); `>= 1` lista o cliente mesmo com `risk_score` 0. Ausente numa API anterior. */
+  late_debt_installments?: number;
+  /** A parcela atrasada mais antiga. `main_situation` de quem só está na lista por isso vem como `debt_late: ...` (código técnico, nunca mostrar). */
+  first_late_debt?: { debt_id: string; debt_name: string; due_date: string; amount: number } | null;
   /** A moeda base DESTE cliente — a de `current_balance` (fincla-frontend#314). */
   currency: string | null;
 }

@@ -1,7 +1,7 @@
 import React from "react";
 import { Document, Page, StyleSheet, Text, View } from "@react-pdf/renderer";
 
-import { debtsAndCardsKpi, fmtMoney0 } from "./consultantFormat";
+import { debtsAndCardsKpi, fmtMoney0, loansClientRow } from "./consultantFormat";
 import { fmtTotals } from "./consultantCurrency.js";
 
 /**
@@ -71,9 +71,9 @@ function Row({ cells, widths, header }) {
   );
 }
 
-function Section({ title, children }) {
+function Section({ title, children, wrap = false }) {
   return (
-    <View wrap={false}>
+    <View wrap={wrap}>
       <Text style={st.sectionTitle}>{title}</Text>
       {children}
     </View>
@@ -112,6 +112,12 @@ export function ConsultantReportDoc({ data }) {
   } = data || {};
 
   const debtsKpi = debtsAndCardsKpi(debts ?? { totalDebt: cardDebt }, cardDebtCurrency, fmtMoney0);
+  // Primeira linha da seção: a quebra do KPI (dívidas · cartões · total), com o "≥" do KPI quando incompleto.
+  const loansText = fmtMoney0(debts?.totalLoansDebt, cardDebtCurrency);
+  const debtsLine = debts?.hasLoansFields
+    ? `Dívidas ${debts?.loansComplete === false && loansText !== "—" ? `≥ ${loansText}` : loansText} · Cartões ${fmtMoney0(debts.totalDebt, cardDebtCurrency)} · Total ${debtsKpi.value}`
+    : `Cartões ${fmtMoney0(debts?.totalDebt ?? cardDebt, cardDebtCurrency)}`;
+  const loansByClient = Array.isArray(debts?.loansByClient) ? debts.loansByClient : null;
   const lastCommitment = commitment.length ? commitment[commitment.length - 1] : null;
   // `/reports/consolidated` CONVERTE para a moeda de leitura e diz qual é; um total
   // sem cotação vem `null` e sai "—", não "R$ 0" (#314).
@@ -186,6 +192,23 @@ export function ConsultantReportDoc({ data }) {
             <Row widths={["70%", "30%"]} cells={[cell(`Último mês (${lastCommitment.month})`), cell(`${lastCommitment.pct}% da renda`, C.purple)]} />
           </Section>
         )}
+
+        <Section title="Dívidas" wrap>
+          <Text style={st.sub}>{debtsLine}</Text>
+          {loansByClient ? (
+            loansByClient.length ? (
+              <View>
+                <Row header widths={["44%", "28%", "28%"]} cells={[cell("Cliente"), cell("Quanto deve"), cell("Situação")]} />
+                {loansByClient.map((item, i) => {
+                  const r = loansClientRow(item, cardDebtCurrency, fmtMoney0);
+                  return <Row key={i} widths={["44%", "28%", "28%"]} cells={[cell(r.name), cell(r.owed), cell(r.status, r.late ? C.red : undefined)]} />;
+                })}
+              </View>
+            ) : (
+              <Text style={st.empty}>Nenhuma dívida ativa na carteira.</Text>
+            )
+          ) : null}
+        </Section>
 
         <Text style={st.footer} fixed>Fincla · Relatório consolidado da carteira · {generatedAt}</Text>
       </Page>

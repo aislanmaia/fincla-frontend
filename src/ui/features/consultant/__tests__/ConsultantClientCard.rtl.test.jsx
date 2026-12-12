@@ -100,3 +100,19 @@ describe("<ConsultantClientCard>", () => {
     expect(screen.queryByTestId("uncertain-badge")).toBeNull();
   });
 });
+
+describe("<ConsultantClientCard> parcela atrasada", () => {
+  it("shows the danger badge with the sentence as the tooltip, never a raw code", () => {
+    const { container } = render(
+      <ConsultantClientCard client={client} onOpenClient={() => {}} riskLate riskLateText="Parcela de Carro venceu em 05/11" />,
+    );
+    expect(screen.getByTestId("late-debt-badge")).toHaveTextContent("Parcela atrasada");
+    expect(screen.getByTitle("Parcela de Carro venceu em 05/11")).toBeInTheDocument();
+    expect(container.textContent).not.toMatch(/debt_late/);
+  });
+
+  it("has no badge by default", () => {
+    render(<ConsultantClientCard client={client} onOpenClient={() => {}} />);
+    expect(screen.queryByTestId("late-debt-badge")).toBeNull();
+  });
+});

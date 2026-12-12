@@ -7,6 +7,7 @@ import { DEBT_PCT_INCOMPLETE_HINT, fmtDebtPct, fmtLastActive, fmtMoney, fmtPct, 
 import { Avatar, Icon, RiskBadge } from "./consultantUi";
 import { HealthScoreControl } from "./HealthScoreControl";
 import { UncertainBadge } from "./UncertainBadge";
+import { LateDebtBadge } from "./LateDebtBadge";
 import { ConsultantClientActions, EnterPanelButton } from "./ConsultantClientActions";
 
 function MiniStat({ label, value, color = T.ink, title }) {
@@ -29,7 +30,7 @@ const debtColor = (v) => (v <= 30 ? T.green : v <= 50 ? T.amber : T.red);
  * inline (Avaliar com IA ativo; Mensagem = stub "em breve"). O card inteiro é clicável → abre o
  * relatório. Presentational — dados via `client` (`ConsultantClient` enriquecido).
  */
-export function ConsultantClientCard({ client, onOpenClient, onRelease, onRegenerate, onEvaluate, onRecomputeHealth, riskAlert, riskUncertain = false, evaluateLocked = false }) {
+export function ConsultantClientCard({ client, onOpenClient, onRelease, onRegenerate, onEvaluate, onRecomputeHealth, riskAlert, riskUncertain = false, riskLate = false, riskLateText, evaluateLocked = false }) {
   const savings = Number(client.savings_pct) || 0;
   const debt = Number(client.debt_pct) || 0;
   const trendUp = client.trend === "up";
@@ -79,6 +80,7 @@ export function ConsultantClientCard({ client, onOpenClient, onRelease, onRegene
             {riskAlert}
           </span>
         )}
+        {riskLate && !riskUncertain && <LateDebtBadge maxWidth={130} title={riskLateText} />}
         <span style={{ ...G, fontSize: 11, color: T.inkGhost, marginLeft: "auto" }}>{fmtLastActive(client.last_active)}</span>
         <ConsultantClientActions
           onRelease={onRelease ? () => onRelease(client) : undefined}

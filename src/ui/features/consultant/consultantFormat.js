@@ -154,6 +154,24 @@ export function debtsAndCardsKpi(debt, currency, fmt = fmtMoney) {
   };
 }
 
+/**
+ * Uma linha da tabela "Dívidas" do PDF da carteira. "Quanto deve": "—" quando não se soube (nunca zero),
+ * "≥ " na frente quando alguma dívida do cliente ficou fora da conta. "Situação": atraso, conta incompleta ou em dia.
+ */
+export function loansClientRow(item, currency, fmt = fmtMoney) {
+  const value = item?.loans_debt == null ? DASH : fmt(item.loans_debt, currency);
+  const late = Number(item?.late_installments) || 0;
+  const status = late > 0
+    ? `${late} ${late === 1 ? "parcela atrasada" : "parcelas atrasadas"}`
+    : item?.loans_complete === false ? "Conta incompleta" : "Em dia";
+  return {
+    name: item?.client_name ?? DASH,
+    owed: item?.loans_debt != null && item?.loans_complete === false && value !== DASH ? `≥ ${value}` : value,
+    status,
+    late: late > 0,
+  };
+}
+
 /** Seta de tendência do saldo mês a mês. */
 export function trendGlyph(trend) {
   if (trend === "up") return { glyph: "↑", color: T.green };
