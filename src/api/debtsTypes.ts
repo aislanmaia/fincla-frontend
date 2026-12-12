@@ -669,8 +669,9 @@ export interface DebtMovement {
   /**
    * Só no pagamento do cheque especial (E19, E24): a divisão lida do motor na hora. Nele `cost_amount` é null e
    * `principal_amount` é o valor aplicado à dívida (não o abatimento); a divisão é esta. `null` nos demais.
+   * Sempre `interest + principal + pending` = valor pago; `pending` é a parte paga que espera a próxima cobrança.
    */
-  revolving_split: { interest: Money; principal: Money } | null;
+  revolving_split: { interest: Money; principal: Money; pending: Money } | null;
   interest_forgone: Money | null;
   account: { id: string; name: string } | null;
   debt: { id: string; name: string; status: DebtStatus; product_type: ProductType };

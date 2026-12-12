@@ -7,14 +7,18 @@ import { fmtMoney } from "../model/debtFormat.js";
 import { AccountPicker, sourceOf, useAccountsForDebt } from "./AccountPicker.jsx";
 import { ActionShell, DialogFooter, ErrorLine, Field, MoneyField, Note, debtSubtitle, moneyWire, useDebtWriter, useIdempotencyKey } from "./actionsCommon.jsx";
 
-/** A divisão “juros primeiro” que o servidor devolve (`split.interest` e `split.principal`); sem ela, nada é inventado. */
+/** A divisão “juros primeiro” de `movement.revolving_split` (juros, abatimento e o que fica guardado para a próxima cobrança); sem ela, nada é inventado. */
 export function splitSentence(movement, cur) {
   // No cheque especial `cost_amount` é null e `principal_amount` é o valor aplicado (não o abatimento): só `revolving_split` vale.
-  const interest = movement?.revolving_split?.interest;
-  const principal = movement?.revolving_split?.principal;
-  if (!interest || !principal) return "";
-  if (!(Number(principal.amount) > 0)) return ` ${fmtMoney(interest, cur)} de juros; o saldo não diminuiu.`;
-  return ` ${fmtMoney(interest, cur)} de juros e ${fmtMoney(principal, cur)} abatidos do saldo.`;
+  const split = movement?.revolving_split;
+  if (!split?.interest || !split?.principal) return "";
+  const pos = (m) => Number(m?.amount) > 0;
+  const interest = pos(split.interest) ? `${fmtMoney(split.interest, cur)} de juros` : null;
+  const principal = pos(split.principal) ? `${fmtMoney(split.principal, cur)} abatidos do saldo` : null;
+  const kept = pos(split.pending) ? `${fmtMoney(split.pending, cur)} ficam guardados para os juros da próxima cobrança` : null;
+  const head = interest && principal ? `${interest} e ${principal}` : interest ? `${interest}; o saldo não diminuiu` : principal;
+  const parts = [head, kept].filter(Boolean);
+  return parts.length ? ` ${parts.join("; ")}.` : "";
 }
 
 /**

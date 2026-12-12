@@ -116,7 +116,7 @@ describe("TX20 pagamento do cheque especial: a divisão vem de `revolving_split`
     revolving_split: split, debt: { id: "d-od", name: "Cheque especial", status: "active", product_type: "overdraft" }, ...over,
   });
   it("mostra juros e o que abateu o saldo; nunca “Abateu a dívida” com o valor aplicado, nem “Multa ou tarifa”", () => {
-    const { container } = render(<DebtMovementDetail movement={od({ interest: money("66.24"), principal: money("233.76") })} />);
+    const { container } = render(<DebtMovementDetail movement={od({ interest: money("66.24"), principal: money("233.76"), pending: money("0.00") })} />);
     const t = text(container);
     expect(t).toContain("Pagamento do Cheque especial");
     expect(t).toContain("Juros"); expect(t).toContain(`R$${NB}66,24`);
@@ -124,10 +124,21 @@ describe("TX20 pagamento do cheque especial: a divisão vem de `revolving_split`
     expect(t).not.toMatch(/Abateu a dívida|Multa ou tarifa|Pagamento extra/);
   });
   it("principal 0: só os juros e “O saldo não diminuiu.”", () => {
-    const { container } = render(<DebtMovementDetail movement={od({ interest: money("50.00"), principal: money("0.00") })} />);
+    const { container } = render(<DebtMovementDetail movement={od({ interest: money("50.00"), principal: money("0.00"), pending: money("0.00") })} />);
     const t = text(container);
     expect(t).toContain(`R$${NB}50,00`); expect(t).toContain("O saldo não diminuiu");
     expect(t).not.toContain("Abateu o saldo");
+  });
+  it("pending > 0: linha “Guardado para a próxima cobrança”; com juros 0 não escreve R$ 0,00 de juros", () => {
+    const { container } = render(<DebtMovementDetail movement={od({ interest: money("0.00"), principal: money("1000.00"), pending: money("39.22") })} />);
+    const t = text(container);
+    expect(t).toContain("Guardado para a próxima cobrança"); expect(t).toContain(`R$${NB}39,22`);
+    expect(t).toContain("Abateu o saldo"); expect(t).toContain(`R$${NB}1.000,00`);
+    expect(t).not.toMatch(/Juros\s*R\$.0,00/);
+  });
+  it("pending 0: sem a linha", () => {
+    const { container } = render(<DebtMovementDetail movement={od({ interest: money("39.22"), principal: money("1000.00"), pending: money("0.00") })} />);
+    expect(text(container)).not.toContain("Guardado");
   });
   it("sem divisão: só o valor pago, sem inventar abatimento", () => {
     const { container } = render(<DebtMovementDetail movement={od(null)} />);

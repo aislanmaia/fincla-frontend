@@ -164,9 +164,15 @@ describe("5. Pagamento extra no cheque especial", () => {
       fireEvent.click(within(dlg).getByRole("button", { name: /Registrar/ }));
       return (await screen.findByText(/Pagamento de R\$ 300,00 registrado/)).textContent.replace(/\s/g, " ");
     };
-    expect(await pay(mv({ interest: money("66.24"), principal: money("233.76") }))).toContain("R$ 66,24 de juros e R$ 233,76 abatidos do saldo");
+    expect(await pay(mv({ interest: money("66.24"), principal: money("233.76"), pending: money("0.00") }))).toContain("R$ 66,24 de juros e R$ 233,76 abatidos do saldo");
     cleanup(); clearDebtNotice(); vi.clearAllMocks();
-    expect(await pay(mv({ interest: money("300.00"), principal: money("0.00") }))).toContain("R$ 300,00 de juros; o saldo não diminuiu");
+    expect(await pay(mv({ interest: money("300.00"), principal: money("0.00"), pending: money("0.00") }))).toContain("R$ 300,00 de juros; o saldo não diminuiu");
+    cleanup(); clearDebtNotice(); vi.clearAllMocks();
+    const kept = await pay(mv({ interest: money("0.00"), principal: money("233.76"), pending: money("66.24") }));
+    expect(kept).toContain("R$ 233,76 abatidos do saldo; R$ 66,24 ficam guardados para os juros da próxima cobrança");
+    expect(kept).not.toContain("R$ 0,00 de juros");
+    cleanup(); clearDebtNotice(); vi.clearAllMocks();
+    expect(await pay(mv({ interest: money("10.00"), principal: money("223.76"), pending: money("66.24") }))).toContain("R$ 10,00 de juros e R$ 223,76 abatidos do saldo; R$ 66,24 ficam guardados para os juros da próxima cobrança");
     cleanup(); clearDebtNotice(); vi.clearAllMocks();
     const plain = await pay(mv(null));
     expect(plain).not.toMatch(/de juros|abatidos/);

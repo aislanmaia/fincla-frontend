@@ -72,9 +72,11 @@ export function DebtMovementDetail({ movement, isMobile = false, loading = false
     if (!split) {
       lines.push({ key: "paid", label: "Valor pago", value: money(movement.amount) });
     } else {
-      lines.push({ key: "interest", label: "Juros", value: money(split.interest) });
-      if (toFiniteNumber(split.principal) > 0) lines.push({ key: "principal", label: "Abateu o saldo", value: money(split.principal) });
-      else lines.push({ key: "kept", text: "O saldo não diminuiu." });
+      const pos = (m) => toFiniteNumber(m) > 0;
+      if (pos(split.interest)) lines.push({ key: "interest", label: "Juros", value: money(split.interest) });
+      if (pos(split.principal)) lines.push({ key: "principal", label: "Abateu o saldo", value: money(split.principal) });
+      else if (pos(split.interest)) lines.push({ key: "kept", text: "O saldo não diminuiu." });
+      if (pos(split.pending)) lines.push({ key: "pending", label: "Guardado para a próxima cobrança", value: money(split.pending) });
     }
   } else {
     lines.push({ key: "principal", label: "Abateu a dívida", value: money(movement.principal_amount) });
