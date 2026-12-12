@@ -56,7 +56,7 @@ export function OverdraftPaymentDialog({ debt, organizationId, isMobile, today, 
       </Field>
       <AccountPicker accounts={accounts.options} loading={accounts.status === "loading"} value={source} onChange={setSource} currency={cur} isMobile={isMobile} paidOn={date}
         suggestName="" amountText={amount ? fmtMoney({ amount, currency: cur }) : null} label="De onde saiu o dinheiro" />
-      <Note>Os juros do mês são pagos primeiro; o resto abate o saldo.</Note>
+      <Note>Os juros já cobrados são pagos primeiro e o resto abate o saldo. Os juros que ainda vão ser cobrados ficam guardados para a próxima cobrança.</Note>
       <ErrorLine error={writer.error} />
       <DialogFooter isMobile={isMobile} busy={writer.pending} onCancel={onClose} onConfirm={submit} disabled={!valid} confirmLabel="Registrar pagamento" />
     </ActionShell>

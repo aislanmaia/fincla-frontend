@@ -130,7 +130,7 @@ describe("5. Pagamento extra no cheque especial", () => {
     const dlg = await screen.findByRole("dialog");
     expect(within(dlg).getByLabelText("Valor").value).toBe("");
     const t = text(dlg);
-    expect(t).toContain("Os juros do mês são pagos primeiro; o resto abate o saldo.");
+    expect(t).toContain("Os juros já cobrados são pagos primeiro e o resto abate o saldo. Os juros que ainda vão ser cobrados ficam guardados para a próxima cobrança.");
     expect(t).toMatch(/Até R\$ 1\.066,24/);
     expect(t).not.toMatch(/prazo|parcela|Multa/);
     expect(api.previewPrepayment).not.toHaveBeenCalled();
