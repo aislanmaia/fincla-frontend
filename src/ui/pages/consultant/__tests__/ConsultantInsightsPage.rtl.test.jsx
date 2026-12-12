@@ -116,6 +116,57 @@ describe("<ConsultantInsightsPage> (S4)", () => {
     expect(screen.queryByText("Migração de risco da base")).not.toBeInTheDocument();
   });
 
+  it("KPI 'Dívidas e cartões': valor cartões + dívidas e a quebra no subtítulo", async () => {
+    vi.mocked(getTotalCreditCardDebt).mockResolvedValue({
+      total_debt: 6690,
+      total_loans_debt: 75406,
+      total_debt_with_loans: 82096,
+      loans_complete: true,
+      organizations_count: 3,
+      currency: "BRL",
+      converted: true,
+    });
+    render(<ConsultantInsightsPage />);
+
+    await waitFor(() => expect(screen.getByText("Dívidas e cartões")).toBeInTheDocument());
+    expect(screen.queryByText("Dívida de cartão")).not.toBeInTheDocument();
+    expect(screen.getByText(/82\.096/)).toBeInTheDocument();
+    expect(screen.getByText(/6\.690.*cartões · .*75\.406.*dívidas/)).toBeInTheDocument();
+  });
+
+  it("KPI 'Dívidas e cartões' incompleto: '≥' e a dica 'Alguma dívida ficou fora da conta'", async () => {
+    vi.mocked(getTotalCreditCardDebt).mockResolvedValue({
+      total_debt: 6690,
+      total_loans_debt: 75406,
+      total_debt_with_loans: 82096,
+      loans_complete: false,
+      organizations_count: 3,
+      currency: "BRL",
+      converted: true,
+    });
+    render(<ConsultantInsightsPage />);
+
+    await waitFor(() => expect(screen.getByText(/^≥ .*82\.096/)).toBeInTheDocument());
+    expect(screen.getByTitle("Alguma dívida ficou fora da conta")).toBeInTheDocument();
+  });
+
+  it("KPI 'Dívidas e cartões' sem total (null): traço, nunca zero", async () => {
+    vi.mocked(getTotalCreditCardDebt).mockResolvedValue({
+      total_debt: 6690,
+      total_loans_debt: null,
+      total_debt_with_loans: null,
+      loans_complete: false,
+      organizations_count: 3,
+      currency: "BRL",
+      converted: true,
+    });
+    render(<ConsultantInsightsPage />);
+
+    await waitFor(() => expect(screen.getByText("Dívidas e cartões")).toBeInTheDocument());
+    expect(screen.queryByText(/R\$\s?0,00/)).not.toBeInTheDocument();
+    expect(screen.getByText(/— dívidas/)).toBeInTheDocument();
+  });
+
   it("o botão Exportar abre o modal de formato (PDF default + CSV)", async () => {
     render(<ConsultantInsightsPage />);
     await waitFor(() => expect(screen.getByText("78/100")).toBeInTheDocument());

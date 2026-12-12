@@ -1,32 +1,60 @@
 import React from "react";
 
-import { SIZE, T } from "../../tokens";
-import { MONEY_SIZES } from "../../typography";
+import { SIZE, T, colorTone } from "../../tokens";
+import { ModernDonut } from "../../components/charts/ModernDonut.jsx";
 
-/** Fatias do anel em graus a partir de `percentage` (BE) ou do total; categoria sem número não ocupa fatia. */
-export function donutStops(categories) {
+export const OTHERS_KEY = "others";
+/* Cinza CLARO, só de "Outras": o neutro cheio (#6B7280) é cor de categoria de verdade (Moradia o usa; categoria sem cor cai nele). */
+export const OTHERS_COLOR = colorTone(T.categoryNeutral, "light");
+
+/**
+ * Agrupa as categorias da fatura em Top N + "Outras" (TI.52). Cada grupo vira UMA fatia e UMA linha
+ * da legenda — nenhuma fatia fica sem nome. Categoria sem valor não ocupa fatia nem entra na soma.
+ */
+export function groupTopWithOthers(categories, topN = 3) {
   const known = categories.filter((c) => c.totalCents != null && c.totalCents > 0);
   const sum = known.reduce((a, c) => a + c.totalCents, 0);
-  if (sum <= 0) return null;
-  let acc = 0;
-  return known.map((c) => {
-    const from = (acc / sum) * 360;
-    acc += c.totalCents;
-    return `${c.color ?? T.categoryNeutral} ${from}deg ${(acc / sum) * 360}deg`;
+  if (sum <= 0) return { groups: [], sum: 0 };
+  const share = (cents) => Math.round((cents / sum) * 100);
+  const single = (c, i) => ({ key: `cat-${c.id ?? i}`, name: c.name, color: c.color ?? T.categoryNeutral, totalCents: c.totalCents, percent: c.percent ?? share(c.totalCents), members: null });
+  if (known.length <= topN + 1) return { groups: known.map(single), sum };
+  const rest = known.slice(topN);
+  const restCents = rest.reduce((a, c) => a + c.totalCents, 0);
+  const groups = known.slice(0, topN).map(single);
+  groups.push({
+    key: OTHERS_KEY, name: "Outras", color: OTHERS_COLOR, totalCents: restCents, percent: share(restCents),
+    members: rest.map((c, i) => ({ key: `other-${c.id ?? i}`, name: c.name, color: c.color ?? T.categoryNeutral, totalCents: c.totalCents, percent: share(c.totalCents) })),
   });
+  return { groups, sum };
 }
 
 /**
- * Rosca da composição da fatura (TI.52): `SIZE.donut` 132, miolo `T.surface` com inset 22 e o total no centro (`MONEY_SIZES.row`).
- * Anel nas cores das categorias; sem categorias o anel é `T.border` vazio.
+ * Rosca da composição da fatura: anel arredondado, total centralizado no miolo (vira nome/valor/% da fatia
+ * ao apontar). `SIZE.donut` de lado. Sem categorias, o anel é um aro vazio.
  */
-const ROUND = "50%"; // tokens-ok: círculo da rosca (TI.52)
-
-export function CompositionDonut({ categories, centerText }) {
-  const stops = donutStops(categories);
+export function CompositionDonut({ groups, sum, centerText, activeKey = null, onActiveChange, onSliceClick, fmt }) {
+  let offset = 0;
+  const arcs = sum > 0 ? groups.map((g) => {
+    const fraction = g.totalCents / sum;
+    const arc = { key: g.key, color: g.color, fraction, offset };
+    offset += fraction;
+    return arc;
+  }) : [];
+  const active = activeKey ? groups.find((g) => g.key === activeKey) : null;
   return (
-    <div role="img" aria-label={`Composição da fatura: ${centerText}`} style={{ position: "relative", flex: "none", width: SIZE.donut, height: SIZE.donut, borderRadius: ROUND, background: stops ? `conic-gradient(${stops.join(", ")})` : T.border }}>
-      <div style={{ position: "absolute", inset: SIZE.donutRing, borderRadius: ROUND, background: T.surface, display: "flex", alignItems: "center", justifyContent: "center", ...MONEY_SIZES.row, color: T.ink }}>{centerText}</div>
-    </div>
+    <ModernDonut
+      arcs={arcs}
+      size={SIZE.donut}
+      activeKey={activeKey}
+      onActiveChange={onActiveChange}
+      onSliceClick={onSliceClick}
+      defaultLabel="Total"
+      defaultValue={centerText}
+      activeLabel={active?.name ?? null}
+      activeValue={active ? fmt(active.totalCents) : null}
+      activeSub={active ? `${active.percent}%` : null}
+      activeColor={active?.color ?? null}
+      ariaLabel={`Composição da fatura: ${centerText}`}
+    />
   );
 }

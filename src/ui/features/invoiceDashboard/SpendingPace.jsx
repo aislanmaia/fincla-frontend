@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 
 import { RADIUS, SPACE, T } from "../../tokens.js";
 import { TYPE } from "../../typography.js";
@@ -91,6 +91,7 @@ export function SpendingPace({ pace: wirePace, today, closed = false, year, mont
   const prevLabel = capitalize(monthName(prevMonth));
   // O SVG encolhe junto com a caixa (viewBox de W unidades): o corpo dos rótulos do eixo é o do token na TELA, então vira px / escala em unidades do viewBox.
   const svgRef = useRef(null);
+  const gradientId = useId();
   const boxWidth = useBoxWidth(svgRef);
   const scale = boxWidth ? boxWidth / W : 1;
   const axisType = compact ? TYPE.chartAxis : TYPE.rowMeta;
@@ -133,6 +134,8 @@ export function SpendingPace({ pace: wirePace, today, closed = false, year, mont
     const py = y(toCents(p.cumulative));
     return i === 0 ? `M${px},${py}` : `H${px}V${py}`;
   }).join(" ");
+  const knownCurrent = current.filter((p) => toCents(p.cumulative) != null);
+  const areaPath = knownCurrent.length > 1 ? `${steps(current)}V${H - padBottom}H${x(knownCurrent[0].day)}Z` : null;
   const more = summary?.deltaCents;
   // BUG-05: "hoje · dd/mm" encosta no "dd/mm" do fim nos últimos dias do ciclo; o eixo decide a forma que não se sobrepõe.
   const showToday = !closed && Boolean(summary);
@@ -160,8 +163,17 @@ export function SpendingPace({ pace: wirePace, today, closed = false, year, mont
       {current.length === 0 ? <p style={{ ...TYPE.support, color: T.inkMid, margin: 0 }}>O ciclo ainda não começou.</p> : (
         <svg ref={svgRef} role="img" aria-label="Gráfico de gasto acumulado por dia do ciclo" viewBox={`0 0 ${W} ${H}`} style={{ width: "100%", height: "auto", display: "block" }}>
           <line x1={PAD.left} y1={H - padBottom} x2={W - PAD.right} y2={H - padBottom} stroke={T.borderHov} />
-          {previous.length > 1 ? <path d={steps(previous)} fill="none" stroke={T.borderHov} strokeWidth="2" /> : null}
-          <path d={steps(current)} fill="none" stroke={color ?? T.ink} strokeWidth="3" />
+          {previous.length > 1 ? <path d={steps(previous)} fill="none" stroke={T.borderHov} strokeWidth="2" strokeLinejoin="round" strokeLinecap="round" /> : null}
+          {areaPath ? (<>
+            <defs>
+              <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" stopColor={color ?? T.ink} stopOpacity="0.16" />
+                <stop offset="100%" stopColor={color ?? T.ink} stopOpacity="0" />
+              </linearGradient>
+            </defs>
+            <path data-testid="pace-area" d={areaPath} fill={`url(#${gradientId})`} stroke="none" />
+          </>) : null}
+          <path d={steps(current)} fill="none" stroke={color ?? T.ink} strokeWidth="3" strokeLinejoin="round" strokeLinecap="round" />
           {last ? (<>
             <circle cx={x(last.day)} cy={y(toCents(last.cumulative))} r="5" fill={color ?? T.ink} stroke={T.surface} strokeWidth="2" />
             <text data-testid="pace-label-current" x={curPlace.x} y={curRight ? y(curCents) + 4 / scale : curAbove ? y(curCents) - 9 / scale : Math.min(y(curCents) + valueUnits + 6 / scale, H - padBottom - 4 / scale)} textAnchor={curPlace.anchor} style={{ ...TYPE.chipValue, fontSize: `${valueUnits}px`, fill: T.ink }}>{curText}</text>

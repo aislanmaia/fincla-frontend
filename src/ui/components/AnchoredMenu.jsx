@@ -37,7 +37,7 @@ const SCROLL_KEYS = ["PageUp", "PageDown", " ", "Spacebar"];
  * (entalhe, barra de início): a caixa de referência é medida, então vale com ou sem recuos. Abre para baixo, ou
  * para cima se couber mais ali; a altura máxima é o espaço do lado escolhido e o menu rola por dentro.
  */
-export function AnchoredMenu({ anchorRef, onClose, width, scrim = false, menuRef: externalRef = null, children, style = {}, ...rest }) {
+export function AnchoredMenu({ anchorRef, onClose, width, align = "right", scrim = false, menuRef: externalRef = null, children, style = {}, ...rest }) {
   const innerRef = React.useRef(null);
   const menuRef = externalRef ?? innerRef;
   const boxRef = React.useRef(null);
@@ -52,14 +52,15 @@ export function AnchoredMenu({ anchorRef, onClose, width, scrim = false, menuRef
     const box = boxRef.current?.getBoundingClientRect();
     const menu = menuRef.current;
     if (!a || !box || !menu) { setPos({ left: MARGIN, top: MARGIN, maxHeight: 0, maxWidth: undefined }); return; }
-    const aRight = a.right - box.left, aTop = a.top - box.top, aBottom = a.bottom - box.top;
+    const aLeft = a.left - box.left, aRight = a.right - box.left, aTop = a.top - box.top, aBottom = a.bottom - box.top;
     const below = box.height - aBottom - GAP - MARGIN;
     const above = aTop - GAP - MARGIN;
     const flipUp = menu.scrollHeight > below && above > below;
     const maxHeight = Math.max(0, flipUp ? above : below);
-    const left = Math.max(MARGIN, Math.min(aRight - width, box.width - width - MARGIN));
+    const preferredLeft = align === "left" ? aLeft : aRight - width;
+    const left = Math.max(MARGIN, Math.min(preferredLeft, box.width - width - MARGIN));
     setPos({ left, maxHeight, maxWidth: Math.max(0, box.width - 2 * MARGIN), ...(flipUp ? { bottom: box.height - aTop + GAP } : { top: aBottom + GAP }) });
-  }, [anchorRef, menuRef, width]);
+  }, [anchorRef, menuRef, width, align]);
 
   const initialWidth = React.useRef(typeof window === "undefined" ? 0 : window.innerWidth);
   React.useEffect(() => {
@@ -118,7 +119,7 @@ export function AnchoredMenu({ anchorRef, onClose, width, scrim = false, menuRef
           onKeyDown={onMenuKeyDown}
           onFocus={() => { focusInsideRef.current = true; }}
           onBlur={(e) => { if (!menuRef.current?.contains(e.relatedTarget)) focusInsideRef.current = false; }}
-          style={{ position: "absolute", pointerEvents: "auto", width, boxSizing: "border-box", overflowY: "auto", overscrollBehavior: "contain",
+          style={{ position: "absolute", pointerEvents: "auto", width, boxSizing: "border-box", overflowY: "auto", overflowX: "hidden", overscrollBehavior: "contain",
             background: T.surface, border: `1px solid ${T.border}`, ...style,
             ...(pos ? { left: pos.left, top: pos.top, bottom: pos.bottom, maxHeight: pos.maxHeight, maxWidth: pos.maxWidth } : { left: 0, top: 0, visibility: "hidden" }) }}>
           {children}

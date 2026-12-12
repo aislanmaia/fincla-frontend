@@ -26,6 +26,9 @@ import {
   velocityPressureVsIdealAtDay,
 } from "../data/reportsAdapter.js";
 import { M_MONO } from "../features/moodV4";
+import { BudgetFillCard } from "../components/charts/BudgetFillCard.jsx";
+import { ModernDonut } from "../components/charts/ModernDonut.jsx";
+import { useBudgetsData } from "../features/budgets/useBudgetsData.js";
 import { useReportsData } from "../features/reports/useReportsData.js";
 import { EmptyState } from "../features/shellExtras";
 import { formatMoney } from "../features/accounts/accountMeta.js";
@@ -299,41 +302,108 @@ function WaterfallChart({ compact = false, plotHeight, rows, fmtK }) {
   );
 }
 
+/**
+ * Cascata no celular: uma linha por item (nome · barra flutuante · valor). Nomes ganham a largura que
+ * precisam (reticências + tooltip nativo) em vez de dividir uma coluna de ~30px com 9 barras, e a escala
+ * cobre também acumulados negativos (gasto maior que a receita).
+ */
+export function WaterfallRows({ rows, fmtK }) {
+  if (!rows?.length) {
+    return (
+      <div style={{ ...G, fontSize:12, color:T.inkLight, padding:"20px 8px", textAlign:"center" }}>
+        Sem dados de cascata para o mês de referência.
+      </div>
+    );
+  }
+  let running = 0;
+  const spans = rows.map((item) => {
+    let from;
+    let to;
+    if (item.tipo === "receita") { from = 0; to = item.val; }
+    else if (item.tipo === "saldo") { from = 0; to = running; }
+    else { from = running; to = running + item.val; }
+    if (item.tipo !== "saldo") running += item.val;
+    return { ...item, lo: Math.min(from, to), hi: Math.max(from, to) };
+  });
+  const lo = Math.min(0, ...spans.map((d) => d.lo));
+  const hi = Math.max(1, ...spans.map((d) => d.hi));
+  const range = hi - lo;
+  const pct = (v) => ((v - lo) / range) * 100;
+  const zeroAt = pct(0);
+  return (
+    <div data-testid="waterfall-rows" style={{ display:"flex", flexDirection:"column", gap:6 }}>
+      {spans.map((d, i) => {
+        const color = d.tipo === "receita" ? T.green : d.tipo === "saldo" ? (d.hi - d.lo === 0 || d.lo >= 0 ? T.blue : T.red) : T.red;
+        const sign = d.tipo === "receita" ? "+" : d.tipo === "saldo" ? (d.lo < 0 ? "-" : "") : "-";
+        const amount = d.tipo === "saldo" ? Math.abs(d.lo < 0 ? d.lo : d.hi) : d.val;
+        return (
+          <div key={`${d.nome}-${i}`} data-testid="waterfall-row" style={{ display:"grid", gridTemplateColumns:"minmax(72px,30%) 1fr auto", alignItems:"center", columnGap:10, minHeight:28 }}>
+            <span title={d.nome} style={{ ...G, fontSize:12, color:T.inkMid, overflow:"hidden", textOverflow:"ellipsis", whiteSpace:"nowrap", fontWeight: d.tipo === "despesa" ? 400 : 700 }}>{d.nome}</span>
+            <div style={{ position:"relative", height:14, background:T.grayLight, borderRadius:7 }}>
+              {lo < 0 && <div style={{ position:"absolute", top:-2, bottom:-2, left:`${zeroAt}%`, width:1, background:T.border }} />}
+              <div style={{ position:"absolute", top:0, height:"100%", left:`${pct(d.lo)}%`, width:`${Math.max(((d.hi - d.lo) / range) * 100, 1.5)}%`, background:color, opacity:0.88, borderRadius:7 }} />
+            </div>
+            <span style={{ ...G, fontSize:11, fontWeight:700, color, minWidth:44, textAlign:"right" }}>{sign}{fmtK(amount)}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+
 /** Hover do donut isolado aqui — evita re-render da página inteira ao passar o mouse. */
 function ComposicaoDonutSection({ compositionData, compact = false, fmtBase, desktopPieSize }) {
-  const [activeIdx, setActive] = useState(null);
-  const size = compact ? 110 : (desktopPieSize ?? 150);
-  const ir = compact ? 30 : Math.round(42 * (size / 150));
-  const or = compact ? 48 : Math.round(65 * (size / 150));
+  const [activeKey, setActiveKey] = useState(null);
+  const size = compact ? 140 : (desktopPieSize ?? 176);
   const totalComp = compositionData.reduce((s, c) => s + (Number(c.value) || 0), 0);
+  let offset = 0;
+  const arcs = totalComp > 0
+    ? compositionData.map((entry, i) => {
+        const fraction = (Number(entry.value) || 0) / totalComp;
+        const arc = { key: `${entry.name}-${i}`, color: entry.color, fraction, offset };
+        offset += fraction;
+        return arc;
+      })
+    : [];
+  const activeIndex = activeKey ? arcs.findIndex((a) => a.key === activeKey) : -1;
+  const activeItem = activeIndex >= 0 ? compositionData[activeIndex] : null;
+  const activePct = activeItem && totalComp > 0 ? Math.round(((Number(activeItem.value) || 0) / totalComp) * 100) : null;
+
   return (
     <div style={{ display:"grid", gridTemplateColumns:`${size}px 1fr`, gap:14, alignItems:"center" }}>
-      <div style={{ width:size, height:size, flexShrink:0 }}>
-        <PieChart width={size} height={size}>
-          <Pie data={compositionData} cx="50%" cy="50%"
-            innerRadius={ir} outerRadius={or}
-            paddingAngle={2} dataKey="value" startAngle={90} endAngle={-270}
-            isAnimationActive={false}>
-            {compositionData.map((entry,i) => (
-              <Cell key={i} fill={entry.color} fillOpacity={activeIdx===i?1:0.72}
-                onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)} />
-            ))}
-          </Pie>
-        </PieChart>
-      </div>
+      <ModernDonut
+        arcs={arcs}
+        size={size}
+        activeKey={activeKey}
+        onActiveChange={setActiveKey}
+        defaultLabel="Total"
+        defaultValue={fmtBase(totalComp)}
+        activeLabel={activeItem?.name ?? null}
+        activeValue={activeItem ? fmtBase(activeItem.value) : null}
+        activeSub={activePct !== null ? `${activePct}%` : null}
+        activeColor={activeItem?.color ?? null}
+        ariaLabel="Composição de despesas por categoria"
+      />
       <div style={{ display:"flex", flexDirection:"column", gap:compact?4:5 }}>
-        {compositionData.map((c,i) => (
-          <div key={i} onMouseEnter={() => setActive(i)} onMouseLeave={() => setActive(null)}
-            style={{ display:"flex", alignItems:"center", gap:7, padding:compact?"4px 6px":"5px 8px",
-              borderRadius:8, background:activeIdx===i?T.bg:"transparent", transition:"background 0.12s", cursor:"default" }}>
-            <div style={{ width:7, height:7, borderRadius:2, background:c.color, flexShrink:0 }} />
-            <span style={{ ...G, fontSize: 11, color:T.inkMid, flex:1 }}>{c.name}</span>
-            <span style={{ ...G, ...NUM, fontSize: 11, fontWeight:700, color:T.ink }}>{fmtBase(c.value)}</span>
-            <span style={{ ...G, fontSize: 11, color:T.inkMid, minWidth:26, textAlign:"right" }}>
-              {totalComp > 0 ? Math.round((Number(c.value) || 0)/totalComp*100) : 0}%
-            </span>
-          </div>
-        ))}
+        {compositionData.map((c, i) => {
+          const key = `${c.name}-${i}`;
+          const isActive = activeKey === key;
+          const isDimmed = Boolean(activeKey && !isActive);
+          return (
+            <div key={key} onMouseEnter={() => setActiveKey(key)} onMouseLeave={() => setActiveKey(null)}
+              style={{ display:"flex", alignItems:"center", gap:7, padding:compact?"4px 6px":"5px 8px",
+                borderRadius:8, background:isActive?T.bg:"transparent", opacity:isDimmed?0.45:1,
+                transition:"background 0.12s, opacity 0.16s", cursor:"pointer" }}>
+              <div style={{ width:8, height:8, borderRadius:"50%", background:c.color, flexShrink:0, transform:isActive?"scale(1.2)":"scale(1)", transition:"transform 0.15s" }} />
+              <span data-testid="composition-legend-name" style={{ ...G, fontSize: 11.5, fontWeight:isActive?700:500, color:isActive?T.ink:T.inkMid, flex:1 }}>{c.name}</span>
+              <span style={{ ...G, ...NUM, fontSize: 11.5, fontWeight:700, color:T.ink }}>{fmtBase(c.value)}</span>
+              <span style={{ ...G, ...NUM, fontSize: 11, color:T.inkGhost, minWidth:28, textAlign:"right" }}>
+                {totalComp > 0 ? Math.round((Number(c.value) || 0)/totalComp*100) : 0}%
+              </span>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -414,6 +484,14 @@ export function RelatoriosPage({
     enabled: shouldUseRealData,
     refreshKey: transactionsRefreshToken,
   });
+  // Orçamento vs realizado do mês corrente: mesma leitura da tela de Orçamentos.
+  const budgetsData = useBudgetsData({
+    organizationId,
+    enabled: shouldUseRealData && !isMobile, // a seção só existe no desktop
+    refreshKey: transactionsRefreshToken,
+  });
+  const budgetCats = shouldUseRealData ? (budgetsData.data?.cats || []) : [];
+  const budgetTone = (p) => (p >= 100 ? [T.red, T.redLight] : p >= 75 ? [T.amber, T.amberLight] : [T.green, T.greenLight]);
   // "Exportar" abre o painel compartilhado com os lançamentos do período do relatório, de todas as contas
   // (fincla-api#526). Os gráficos não vão para o arquivo; os totais vêm do resumo do mesmo recorte.
   const canExport = shouldUseRealData && !!organizationId;
@@ -1042,7 +1120,7 @@ export function RelatoriosPage({
                 Cascata{compositionWindowLabel ? ` · ${compositionWindowLabel}` : ""}
               </div>
               <div style={{ ...G, fontSize: 11, color:T.inkLight, marginBottom:12 }}>Breakdown de onde foi cada real</div>
-              <WaterfallChart compact rows={waterfallRows} fmtK={fmtK} />
+              <WaterfallRows rows={waterfallRows} fmtK={fmtK} />
             </div>
           </>)}
 
@@ -1244,7 +1322,7 @@ export function RelatoriosPage({
           <ComposicaoDonutSection
             compositionData={compositionData}
             fmtBase={fmtBase}
-            desktopPieSize={Math.min(210, Math.max(150, Math.round(desktopChartH * 0.78)))}
+            desktopPieSize={Math.min(210, Math.max(176, Math.round(desktopChartH * 0.78)))}
           />
         </Section>
 
@@ -1255,6 +1333,26 @@ export function RelatoriosPage({
           <VelocidadeChart height={desktopChartH} data={velocityDaily} />
           <div style={{ marginTop:8 }}><VelocLegend /></div>
         </Section>
+
+        {/* Orçamento vs realizado — só com dados reais e ao menos um orçamento */}
+        {budgetCats.length > 0 && (
+          <Section title="Orçamento vs" serifWord="realizado"
+            style={{ gridColumn: desktopCols===3 ? "1 / span 3" : "1 / -1" }}>
+            <div style={{ ...G, fontSize:11, color:T.inkLight, marginBottom:8 }}>Mês atual — não muda com o período escolhido acima</div>
+            <div style={{ display:"grid", gridTemplateColumns:"repeat(auto-fill, minmax(260px, 1fr))", gap:8 }}>
+              {budgetCats.map((c) => {
+                const p = c.limite > 0 ? (c.gasto / c.limite) * 100 : 0; // sem teto: o selo mostra o estouro real; o card limita só o preenchimento
+                const [color, bg] = budgetTone(p);
+                return (
+                  <BudgetFillCard key={c.id} name={c.nome}
+                    spentLabel={formatMoney(c.gasto, c.moeda)}
+                    goalLabel={formatMoney(c.limite, c.moeda)}
+                    percent={p} color={color} badgeBg={bg} />
+                );
+              })}
+            </div>
+          </Section>
+        )}
 
         {/* Compromissos Fixos — span total */}
         <Section title="Compromissos" serifWord="fixos"

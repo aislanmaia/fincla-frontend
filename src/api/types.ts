@@ -2121,6 +2121,12 @@ export interface ConsultantClient {
   savings_pct: number;
   /** unpaid card debt / income * 100. */
   debt_pct: number;
+  /**
+   * `false` = alguma dívida ficou fora da conta de `debt_pct` (outra moeda ou sem
+   * cálculo): o número é um PISO e a tela mostra "≥". `true` ou ausente (resposta
+   * antiga): o número é completo.
+   */
+  debt_pct_complete?: boolean;
   /** last vs previous month balance. */
   trend: 'up' | 'down' | 'flat';
   /** date (YYYY-MM-DD) of the most recent transaction, or null. */
@@ -2260,8 +2266,18 @@ export interface PortfolioAggregateCurrency {
 }
 
 export interface TotalCreditCardDebtResponse extends PortfolioAggregateCurrency {
-  /** `null` quando o backend não soube somar ou converter (nunca vire zero). */
+  /** SÓ cartões. `null` quando o backend não soube somar ou converter (nunca vire zero). */
   total_debt: number | null;
+  /**
+   * KPI "Dívidas e cartões" (campos aditivos; ausentes numa API anterior). As dívidas ativas
+   * a pagar, o "quanto deve" da tela Dívidas. `0` só quando não há dívida nenhuma; `null` =
+   * não se soube (falta de cotação ou nada legível), nunca zero.
+   */
+  total_loans_debt?: number | null;
+  /** Cartões + dívidas. `null` = não se soube. */
+  total_debt_with_loans?: number | null;
+  /** `false`: alguma dívida ficou fora da conta (sem total, falha de leitura ou sem cotação). */
+  loans_complete?: boolean;
   organizations_count: number;
   as_of_date: string;
 }
@@ -2331,6 +2347,8 @@ export interface ClientAtRiskItem {
   current_balance: number;
   last_invoice_status: string;
   risk_score: number;
+  /** `true` = só está na lista porque a conta de dívidas está incompleta (risco não confirmado); `main_situation` vem como `debt_incomplete: ...` (código técnico, nunca mostrar). */
+  uncertain: boolean;
   /** A moeda base DESTE cliente — a de `current_balance` (fincla-frontend#314). */
   currency: string | null;
 }

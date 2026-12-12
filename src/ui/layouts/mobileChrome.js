@@ -4,8 +4,8 @@ import { createContext, useContext, useEffect, useMemo, useRef, useState } from 
  * O que uma tela pode pedir ao topo e à barra de baixo do celular:
  * - `selection`: modo de seleção ("Cancelar · N selecionados · Concluir" no topo e as ações da
  *   seleção no lugar da barra de baixo): `{ count, onCancel, onDone, actions }`;
- * - `menu`: as ações do "⋯" de uma tela de dentro: `[{ key, label, onRun }]`;
- * - `top`: o título do centro e o "voltar" da tela (`{ title, back: { label, run } }`), que valem mais que os da rota;
+ * - `menu`: as ações do "⋯" de uma tela de dentro: `[{ key, label, onRun, danger?, disabled?, reason? }]` (`disabled` apaga o item e `reason` vira a segunda linha);
+ * - `top`: o título do centro, o "voltar" e a ação da direita da tela (`{ title, back: { label, run }, action: { label, to | run } }`), que valem mais que os da rota;
  * - `scroller`: o elemento em que a tela rola (a lista), no lugar do `main` do shell.
  * A tela registra com os hooks abaixo e o registro some quando ela sai.
  */
@@ -51,7 +51,7 @@ export function useMobileMenu(actions) {
   const setMenu = ctx?.setMenu;
   const latest = useRef(actions);
   latest.current = actions;
-  const key = (actions ?? []).map((a) => `${a.key}:${a.label}`).join("|");
+  const key = (actions ?? []).map((a) => `${a.key}:${a.label}:${a.checked ? 1 : 0}:${a.divider ? 1 : 0}:${a.sectionLabel ?? ""}:${a.disabled ? 1 : 0}:${a.reason ?? ""}`).join("|");
   useEffect(() => {
     if (!setMenu) return undefined;
     if (!key) { setMenu(null); return undefined; }
@@ -93,6 +93,13 @@ export function useMobileTop(top) {
   latest.current = top;
   const title = top?.title ?? null;
   const label = top?.back?.label ?? null;
+  // Voltar sem rótulo (só "‹") vale quando a tela dá o próprio `run`; `back: null` deixa o voltar da rota.
+  const hasBack = Boolean(label) || (top?.back != null && typeof top.back.run === "function");
+  const action = top?.action ?? null;
+  const actionLabel = action?.label ?? null;
+  const actionTo = action?.to ?? null;
+  const actionSearch = action?.search ? JSON.stringify(action.search) : "";
+  const actionHasRun = typeof action?.run === "function";
   const swatch = top?.swatch ?? null;
   const titleLast4 = top?.titleLast4 ?? null;
   const menuWidth = top?.menuWidth ?? null;
@@ -100,13 +107,19 @@ export function useMobileTop(top) {
     if (!setTop) return undefined;
     setTop({
       title,
-      back: label ? { label, run: () => latest.current?.back?.run?.() } : null,
+      back: hasBack ? { label: label ?? "", run: () => latest.current?.back?.run?.() } : null,
+      ...(actionLabel ? { action: {
+        label: actionLabel,
+        ...(actionTo ? { to: actionTo } : null),
+        ...(actionSearch ? { search: latest.current.action.search } : null),
+        ...(actionHasRun ? { run: () => latest.current?.action?.run?.() } : null),
+      } } : null),
       ...(swatch ? { swatch } : null),
       ...(titleLast4 ? { titleLast4 } : null),
       ...(menuWidth ? { menuWidth } : null),
     });
     return () => setTop(null);
-  }, [setTop, title, label, swatch, titleLast4, menuWidth]);
+  }, [setTop, title, label, hasBack, actionLabel, actionTo, actionSearch, actionHasRun, swatch, titleLast4, menuWidth]);
 }
 
 /**
@@ -130,5 +143,7 @@ export function useMobileScroller(ref) {
 /** O que o topo mostra: título e voltar da tela (se registrou) por cima dos da rota. `goTo({ to, search })` navega. */
 export function resolveMobileTop(config, top, goTo) {
   const back = top?.back ?? (config.back ? { label: config.back.label, run: () => goTo(config.back) } : null);
-  return { ...config, title: top?.title ?? config.title, back, ...(top?.swatch ? { swatch: top.swatch } : null), ...(top?.titleLast4 ? { titleLast4: top.titleLast4 } : null), ...(top?.menuWidth ? { menuWidth: top.menuWidth } : null) };
+  const rawAction = top?.action ?? config.action;
+  const action = rawAction && !rawAction.run && rawAction.to ? { ...rawAction, run: () => goTo(rawAction) } : rawAction;
+  return { ...config, title: top?.title ?? config.title, back, ...(action ? { action } : null), ...(top?.swatch ? { swatch: top.swatch } : null), ...(top?.titleLast4 ? { titleLast4: top.titleLast4 } : null), ...(top?.menuWidth ? { menuWidth: top.menuWidth } : null) };
 }

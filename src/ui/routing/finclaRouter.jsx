@@ -22,7 +22,7 @@ import { ConsultantInsightsPage } from "../pages/consultant/ConsultantInsightsPa
 import { ConsultantCopilotoPage } from "../pages/consultant/ConsultantCopilotoPage.jsx";
 import { ConsultantProfilePage } from "../pages/consultant/ConsultantProfilePage.jsx";
 import { ConsultantCategoryTemplatesPage } from "../pages/consultant/ConsultantCategoryTemplatesPage.jsx";
-import { AUTH_ROUTE_SEGMENTS } from "./appSegments.js";
+import { AUTH_ROUTE_SEGMENTS, DEBT_CREATE_MODES } from "./appSegments.js";
 import { isPlanningArea, DEFAULT_PLANNING_AREA } from "../features/planning/planningAreas.js";
 import { finclaRootSearchSchema } from "./finclaRootSearchSchema.js";
 import { requireSessionTokenBeforeLoad } from "./requireSessionTokenBeforeLoad.js";
@@ -82,7 +82,7 @@ const consultantCheckoutRoute = createRoute({
 });
 
 const segmentRoutes = AUTH_ROUTE_SEGMENTS.filter(
-  (s) => s !== "profile" && s !== "transactions" && s !== "planning",
+  (s) => s !== "profile" && s !== "transactions" && s !== "planning" && s !== "debts",
 ).map((segment) => {
   return createRoute({
     getParentRoute: () => rootRoute,
@@ -161,6 +161,60 @@ const cardCommitmentsTabRoute = createRoute({
 });
 
 cardDetailRoute.addChildren([cardInvoicesTabRoute, cardLedgerTabRoute, cardCommitmentsTabRoute]);
+
+/**
+ * Dívidas: `/debts` e `/debts/new/$mode` (rápido ou completo) compartilham um pai sem caminho (`debtsListLayoutRoute`)
+ * para que a lista atrás da janela no computador nunca desmonte/pisque ao abrir ou fechar o cadastro pela URL.
+ * `debts/new/$mode` continua vencendo `debts/$debtId`; `new` nunca é id de dívida.
+ */
+const debtsListLayoutRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  id: "_debtsList",
+  // Guarda de sessão primeiro. Depois, o caminho: sem isso o casamento aproximado do roteador montaria a lista em
+  // `/debts/new/quick/extra`. Sem diferenciar maiúsculas, como o resto do roteador; o modo exato vale na rota filha.
+  beforeLoad: (ctx) => {
+    requireSessionTokenBeforeLoad(ctx);
+    const p = String(ctx.location?.pathname ?? "").replace(/\/$/, "");
+    if (!/^\/debts(?:\/new\/(?:quick|complete))?$/i.test(p)) throw notFound();
+  },
+  errorComponent: FinclaAuthenticatedRouteError,
+  component: function DebtsListLayout() {
+    return <AuthenticatedPageOutlet segment="debts" />;
+  },
+});
+
+const debtsRoute = createRoute({
+  getParentRoute: () => debtsListLayoutRoute,
+  path: "debts",
+  errorComponent: FinclaAuthenticatedRouteError,
+  component: () => null,
+});
+
+const debtCreateRoute = createRoute({
+  getParentRoute: () => debtsListLayoutRoute,
+  path: "debts/new/$mode",
+  beforeLoad: (ctx) => {
+    if (!DEBT_CREATE_MODES.includes(ctx.params?.mode)) throw notFound();
+  },
+  errorComponent: FinclaAuthenticatedRouteError,
+  component: () => null,
+});
+
+debtsListLayoutRoute.addChildren([debtsRoute, debtCreateRoute]);
+
+const debtDetailRoute = createRoute({
+  getParentRoute: () => rootRoute,
+  path: "debts/$debtId",
+  beforeLoad: (ctx) => {
+    requireSessionTokenBeforeLoad(ctx);
+    const id = String(ctx.params?.debtId ?? "").trim();
+    if (!id || id === "new") throw notFound();
+  },
+  errorComponent: FinclaAuthenticatedRouteError,
+  component: function DebtDetailRoute() {
+    return <AuthenticatedPageOutlet segment="debtDetail" />;
+  },
+});
 
 /** Conciliar extrato da conta: envio (`/accounts/:id/reconcile`) e rascunho (`…/reconcile/:importId`). */
 const statementReconciliationRoute = createRoute({
@@ -374,6 +428,8 @@ const routeTree = rootRoute.addChildren([
   ...segmentRoutes,
   transactionsRoute,
   cardDetailRoute,
+  debtsListLayoutRoute,
+  debtDetailRoute,
   statementReconciliationRoute,
   statementImportUndoRoute,
   cardInvoiceReconciliationRoute,

@@ -117,6 +117,43 @@ export function fmtPct(value) {
   return `${(Number.isFinite(n) ? n : 0).toFixed(1)}%`;
 }
 
+/** Texto exibido quando `debt_pct_complete === false`: o número é só um piso. */
+export const DEBT_PCT_INCOMPLETE_HINT = "Alguma dívida ficou fora da conta (outra moeda ou sem cálculo)";
+
+/** `debt_pct_complete === false` → número incompleto (ausente/`true` = completo, como antes). */
+export const isDebtPctIncomplete = (client) => client?.debt_pct_complete === false;
+
+/** Comprometimento com dívidas: "59,1%" ou, se incompleto, "≥ 59,1%". */
+export function fmtDebtPct(value, complete = true) {
+  const text = fmtPct(value);
+  return complete === false ? `≥ ${text}` : text;
+}
+
+/** Dica do KPI "Dívidas e cartões" quando `loans_complete === false`. */
+export const DEBTS_KPI_INCOMPLETE_HINT = "Alguma dívida ficou fora da conta";
+
+/**
+ * O KPI "Dívidas e cartões" (Insights e PDF) a partir do estado de `useConsultantTotalCardDebt`.
+ *
+ * Valor = cartões + dívidas (`totalDebtWithLoans`), subtítulo com a quebra. `null` vira "—"
+ * (nunca zero); `loansComplete === false` põe "≥" na frente (o número é um piso) e devolve a
+ * dica. Numa API anterior (sem os campos novos) cai para o que sempre foi: "Dívida de
+ * cartão", só as faturas, nunca um valor de outra natureza sob o rótulo novo.
+ */
+export function debtsAndCardsKpi(debt, currency, fmt = fmtMoney) {
+  if (!debt?.hasLoansFields) {
+    return { label: "Dívida de cartão", value: fmt(debt?.totalDebt, currency), sub: "faturas em aberto", hint: undefined };
+  }
+  const base = fmt(debt.totalDebtWithLoans, currency);
+  const incomplete = debt.loansComplete === false;
+  return {
+    label: "Dívidas e cartões",
+    value: incomplete && base !== DASH ? `≥ ${base}` : base,
+    sub: `${fmt(debt.totalDebt, currency)} cartões · ${fmt(debt.totalLoansDebt, currency)} dívidas`,
+    hint: incomplete ? DEBTS_KPI_INCOMPLETE_HINT : undefined,
+  };
+}
+
 /** Seta de tendência do saldo mês a mês. */
 export function trendGlyph(trend) {
   if (trend === "up") return { glyph: "↑", color: T.green };

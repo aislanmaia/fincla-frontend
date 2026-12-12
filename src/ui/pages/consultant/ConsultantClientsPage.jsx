@@ -82,7 +82,7 @@ export function ConsultantClientsPage() {
    * selo no card é o único lugar onde isso fica visível na Carteira.
    */
   const riskAlertByOrg = React.useMemo(
-    () => Object.fromEntries((risk.clients ?? []).map((c) => [c.organization_id, c.main_situation])),
+    () => Object.fromEntries((risk.clients ?? []).map((c) => [c.organization_id, c.uncertain ? { uncertain: true } : { text: c.main_situation }])),
     [risk.clients],
   );
 
@@ -222,7 +222,7 @@ export function ConsultantClientsPage() {
           ) : (
             <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: 14, alignItems: "start" }}>
               {visible.map((client) => (
-                <ConsultantClientCard key={client.organization_id} client={client} onRelease={setReleaseClient} onOpenClient={openClient} onRegenerate={onRegenerate} onEvaluate={canEvaluate ? evaluation.openFor : undefined} onRecomputeHealth={recomputeHealth} riskAlert={riskAlertByOrg[client.organization_id]} evaluateLocked={!canEvaluate} />
+                <ConsultantClientCard key={client.organization_id} client={client} onRelease={setReleaseClient} onOpenClient={openClient} onRegenerate={onRegenerate} onEvaluate={canEvaluate ? evaluation.openFor : undefined} onRecomputeHealth={recomputeHealth} riskAlert={riskAlertByOrg[client.organization_id]?.text} riskUncertain={Boolean(riskAlertByOrg[client.organization_id]?.uncertain)} evaluateLocked={!canEvaluate} />
               ))}
             </div>
           )}

@@ -625,6 +625,8 @@ export function mapApiTransactionToUi(transaction) {
     // FK opcional pra compra original (só vem populado quando type === "refund").
     refundOfTransactionId: transaction.refund_of_transaction_id ?? null,
     // Resumo agregado dos estornos linkados a esta transação (count + total_value).
+    // Dívidas (B7, R-TX7): vínculo da transação com a dívida (parcela, custo de movimentação); `null` = sem vínculo.
+    debtLink: transaction.debt_link ?? null,
     refundsSummary: transaction.refunds_summary
       ? {
           count: Number(transaction.refunds_summary.count) || 0,

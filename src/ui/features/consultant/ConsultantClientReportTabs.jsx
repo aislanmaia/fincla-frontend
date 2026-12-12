@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useLayoutEffect, useRef } from "react";
 
 import { T } from "../../tokens";
 import { G } from "../../typography";
@@ -11,8 +11,20 @@ import { CLIENT_REPORT_TABS } from "./consultantReportTabs";
  * troca. Abas `soon` ficam desabilitadas com selo "em breve" (RF.2–RF.4).
  */
 export function ConsultantClientReportTabs({ active, onSelect }) {
+  const listRef = useRef(null);
+  // A faixa rola de lado no celular: a aba ativa entra na vista ao montar e ao trocar (qualquer aba). Só `scrollLeft` do próprio
+  // contêiner, nunca `scrollIntoView`, para não rolar a página na vertical.
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    const tab = list?.querySelector('[role="tab"][aria-selected="true"]');
+    if (!list || !tab) return;
+    const l = list.getBoundingClientRect();
+    const t = tab.getBoundingClientRect();
+    if (t.left < l.left) list.scrollLeft += t.left - l.left;
+    else if (t.right > l.right) list.scrollLeft += t.right - l.right;
+  }, [active]);
   return (
-    <div role="tablist" aria-label="Seções do relatório" style={{ display: "flex", gap: 4, borderBottom: `1px solid ${T.border}`, marginBottom: 2, overflowX: "auto", overflowY: "hidden" }}>
+    <div ref={listRef} role="tablist" aria-label="Seções do relatório" style={{ display: "flex", gap: 4, borderBottom: `1px solid ${T.border}`, marginBottom: 2, overflowX: "auto", overflowY: "hidden" }}>
       {CLIENT_REPORT_TABS.map((tab) => {
         const isActive = tab.id === active;
         return (

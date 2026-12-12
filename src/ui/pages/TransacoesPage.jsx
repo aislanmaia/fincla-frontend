@@ -10,9 +10,9 @@ import {
   Download,
   SlidersHorizontal,
 } from "lucide-react";
-import { T } from "../tokens";
+import { SPACE, T } from "../tokens";
 import { fmtCount } from "../formatters.js";
-import { G } from "../typography";
+import { G, TYPE } from "../typography";
 import { PageTitle } from "../components/primitives";
 import { TRANSACTIONS } from "../data/mockFinance";
 import { useCategoryTagsData } from "../features/tags/useCategoryTagsData.js";
@@ -102,6 +102,12 @@ import { useHasMobileChrome, useMobileMenu, useMobileScroller, useMobileSelectio
 import { BulkActionsToolbar, RowCheckbox, SelectionCount, bulkButton } from "../features/selection/BulkSelection.jsx";
 import { BulkMoveDialog } from "../features/transactions/bulkMove/BulkMoveDialog.jsx";
 import { mergeTransferRows, transfersToRows } from "../features/transactions/transferRows.js";
+import { debtBadgeLabel, debtMovementsRequest, debtMovementsToRows, mergeDebtMovementRows } from "../features/transactions/debtMovementRows.js";
+import { DebtInstallmentDeleteConfirm, DebtMovementDetail, movementTitle } from "../features/transactions/DebtMovementDetail.jsx";
+import { TransactionsSummaryCardMobile, useCardCollapsed } from "../features/transactions/TransactionsSummaryCardMobile.jsx";
+import { listDebtMovements } from "../../api/debtMovements";
+import { notifyDebtChanged } from "../features/debts/model/hooks/debtInvalidation.js";
+import { BottomSheet } from "../components/BottomSheet.jsx";
 import { listTransfers } from "../../api/transfers";
 import { buildTransactionsSummaryQuery, isUuidString, transactionsDateRangeFor } from "../data/transactionsAdapter.js";
 import {
@@ -125,6 +131,7 @@ import {
   transactionStatus,
 } from "../features/transactions/shared/transactionFormat.js";
 import {
+  DebtBadge,
   MICRO_PX,
   TAGS_VISIVEIS,
   TAG_MAX_PX,
@@ -346,6 +353,11 @@ export function larguraColunaTags(txs, { visiveis = TAGS_VISIVEIS, tetoChip = TA
 }
 
 
+/** Linhas que não são transação: transferência do extrato de uma conta e movimentação de dívida. Só leitura, sem seleção. */
+const isLedgerOnlyRow = (t) => t?.kind === "transfer" || t?.kind === "debtMovement";
+/** A transação é a parcela de uma dívida (R-TX11): a exclusão tem confirmação própria. */
+const isDebtInstallment = (t) => t?.debtLink?.role === "installment";
+
 /** Subtotal do dia SEM transferências: elas não são receita nem despesa (#268). */
 /**
  * Subtotal do dia (sem transferências) POR MOEDA (#315). As linhas são cada uma na
@@ -357,7 +369,7 @@ export function larguraColunaTags(txs, { visiveis = TAGS_VISIVEIS, tetoChip = TA
 const subtotaisDoDia = (txs, fallback) => {
   const porMoeda = new Map();
   for (const t of txs) {
-    if (t.kind === "transfer") continue;
+    if (isLedgerOnlyRow(t)) continue;
     const moeda = t.currency || fallback || null;
     porMoeda.set(moeda, (porMoeda.get(moeda) ?? 0) + t.val);
   }
@@ -428,6 +440,8 @@ const DetailPanel = ({
   setConfirmInline,
   confirmInlineBusy = false,
   onConfirmInline,
+  /* Dívidas: “Ver {dívida} ›” e o selo abrem `/debts/{id}`. */
+  onOpenDebt,
 }) => {
   /* A sanfona CRESCE quando a pergunta entra — e perto do fim da lista ela
      cresce para fora da tela: a confirmação nasce escondida, com os botões
@@ -458,9 +472,27 @@ const DetailPanel = ({
 
   if (!tx) return null;
   if (tx.kind === "transfer") return <TransferDetail tx={tx} inline={inline} isMobileDetail={isMobileDetail} />;
+  if (tx.kind === "debtMovement") {
+    return <DebtMovementDetail movement={tx.movement} isMobile={isMobileDetail} onClose={onClose} onOpenDebt={onOpenDebt} />;
+  }
   const isReceita = tx.val > 0;
   const statusPresentation = transactionStatus(tx.status);
   const accountLabel = transactionAccountLabel(tx, accounts);
+  /* Dívidas (B7): a parcela mostra o selo (link para a dívida); o custo da movimentação, “Ver {dívida} ›”. */
+  const debtLink = tx.debtLink ?? null;
+  const installmentBadge = debtBadgeLabel(debtLink);
+  let debtLinkField = null;
+  if (installmentBadge) {
+    debtLinkField = <DebtBadge label={installmentBadge} debtId={debtLink.debt_id} onOpenDebt={onOpenDebt} />;
+  } else if (debtLink?.role === "movement_cost" && debtLink.debt_name && onOpenDebt && debtLink.debt_id) {
+    debtLinkField = (
+      <button type="button" onClick={() => onOpenDebt(debtLink.debt_id)}
+        style={{ ...G, ...TYPE.link, border:"none", background:"none", padding:0, cursor:"pointer", color:T.ink,
+          textAlign:"left" }}>
+        Ver {debtLink.debt_name} ›
+      </button>
+    );
+  }
   return (
     <div style={ inline
       ? { display:"flex", flexDirection:"column" }
@@ -542,6 +574,7 @@ const DetailPanel = ({
               {statusPresentation.label}
             </span>},
           { label:"Recorrente",val: tx.rec ? "Sim" : "Não" },
+          ...(debtLinkField ? [{ label:"Dívida", val: debtLinkField }] : []),
           ...(tx.parcela ? [
             { label:"Parcela",      val: `${tx.parcela.atual}ª de ${tx.parcela.total}` },
             { label:"Vencimento",   val: tx.parcela.vencimento },
@@ -606,7 +639,11 @@ const DetailPanel = ({
           convidaria a responder duas vezes, e a resposta certa está aqui. */}
       {pedidoAberto ? (
         <div ref={confirmRef} style={{ padding: inline ? "10px 12px 12px" : "14px 20px" }}>
-          <ConfirmActionInline
+          {(() => {
+            const Confirm = confirmInline.kind === "delete" && isDebtInstallment(tx) ? DebtInstallmentDeleteConfirm : ConfirmActionInline;
+            return (
+          <Confirm
+            inline
             kind={confirmInline.kind}
             desc={tx.desc}
             tx={tx}
@@ -614,6 +651,8 @@ const DetailPanel = ({
             onConfirm={() => onConfirmInline?.(confirmInline)}
             onCancel={() => setConfirmInline?.(null)}
           />
+            );
+          })()}
         </div>
       ) : (
       <div style={ inline && isMobileDetail
@@ -720,6 +759,8 @@ function TransacoesPageBody({
 }) {
   const urlSearch = useSearch({ strict: false });
   const navigate = useNavigate();
+  /* O selo e o “Ver {dívida} ›” abrem a dívida. */
+  const openDebt = useCallback((debtId) => navigate({ to: "/debts/$debtId", params: { debtId } }), [navigate]);
   /* Calculado UMA vez, no primeiro layout — redimensionar a janela não pode
      disparar refetch. E só cresce: trocar para uma lista mais densa aumenta a
      página, mas voltar não encolhe o que já foi carregado. */
@@ -2203,6 +2244,15 @@ function TransacoesPageBody({
     ? transactionsData.summary.balance
     : totalReceita - totalDespesaBruto + totalEstorno;
   const filteredCount = canUseRemoteSummary ? transactionsData.total : filtered.length;
+  /* Soma da lista (R-TX3): com movimentações no mês, o servidor a calcula sobre o filtro inteiro (`list_sum`) — nunca
+     a soma das linhas visíveis. Sem `debt_movements`, o saldo, como sempre. `list_sum` nulo (sem conversão) = sem soma. */
+  const debtMovementsBlock = canUseRemoteSummary ? (transactionsData.summary?.debt_movements ?? null) : null;
+  const listSum = debtMovementsBlock ? debtMovementsBlock.list_sum : saldo;
+  /* Duas moedas: o total vem nulo e o detalhe em `*_by_currency`. A figura continua à vista, como “—” (nunca some nem vira zero). */
+  const showDebtPaydown = debtMovementsBlock != null
+    && (debtMovementsBlock.paydown != null || (debtMovementsBlock.paydown_by_currency?.length ?? 0) > 0);
+  const showReceived = debtMovementsBlock != null
+    && (debtMovementsBlock.received != null || (debtMovementsBlock.received_by_currency?.length ?? 0) > 0);
 
   /* O resumo veio SEM total: a organização tem contas em mais de uma moeda e
      faltou cotação, então o backend não somou (#170). Os KPIs abaixo derivam uns
@@ -2304,7 +2354,7 @@ function TransacoesPageBody({
   /* Seleção em lote: "todos" = os lançamentos já carregados (como no cartão);
      transferências do extrato não entram. */
   const selectableLoadedIds = useMemo(
-    () => (selectionEnabled ? txList.filter((t) => t.kind !== "transfer").map((t) => String(t.id)) : []),
+    () => (selectionEnabled ? txList.filter((t) => !isLedgerOnlyRow(t)).map((t) => String(t.id)) : []),
     [selectionEnabled, txList],
   );
   const selectableLoadedSet = useMemo(() => new Set(selectableLoadedIds), [selectableLoadedIds]);
@@ -2342,17 +2392,70 @@ function TransacoesPageBody({
     setBulkSelected((cur) => (cur.every((id) => loaded.has(id)) ? cur : cur.filter((id) => loaded.has(id))));
   }, [txList]);
 
+  /* Dívidas (B7, R-TX5): as linhas de movimentação (E24) só existem quando o resumo traz `debt_movements`. O BE zera
+     esse bloco para filtro que não é período/conta, e então a lista é só de transações (custo como gasto comum, R-TX6).
+     A resposta é guardada com a chave do pedido: trocar de organização/período/conta com a resposta antiga ainda em
+     voo não deixa a linha da outra org aparecer. */
+  const debtMovementsSummary = debtMovementsBlock;
+  const debtMovementsRange = useMemo(
+    () => transactionsDateRangeFor(filter.period, filter.customFrom, filter.customTo),
+    [filter.period, filter.customFrom, filter.customTo],
+  );
+  const debtMovementsReq = useMemo(
+    () => (debtMovementsSummary ? debtMovementsRequest(organizationId, debtMovementsRange, effectiveAccountSel) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [debtMovementsSummary != null, organizationId, debtMovementsRange, JSON.stringify(effectiveAccountSel)],
+  );
+  const debtMovementsKey = debtMovementsReq?.key ?? null;
+  const [debtMovementsState, setDebtMovementsState] = useState({ key: null, items: [], failed: false });
+  const [debtMovementsRetry, setDebtMovementsRetry] = useState(0);
+  useEffect(() => {
+    if (!debtMovementsKey) return undefined;
+    let cancelled = false;
+    const calls = debtMovementsReq.queries.map((query) => listDebtMovements(organizationId, query));
+    Promise.all(calls)
+      .then((answers) => {
+        const byId = new Map();
+        for (const a of answers) for (const m of a?.items ?? []) byId.set(m.id, m);
+        if (!cancelled) setDebtMovementsState({ key: debtMovementsKey, items: [...byId.values()], failed: false });
+      })
+      .catch(() => {
+        if (!cancelled) setDebtMovementsState({ key: debtMovementsKey, items: [], failed: true });
+      });
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [debtMovementsKey, debtMovementsRetry]);
+  const debtMovementsFailed = Boolean(debtMovementsKey && debtMovementsState.key === debtMovementsKey && debtMovementsState.failed);
+  const summaryCardRef = useRef(null);
+  const [summaryCardCollapsed, setSummaryCardCollapsed] = useCardCollapsed(summaryCardRef);
+  const debtMovementRows = useMemo(
+    () => (debtMovementsKey && debtMovementsState.key === debtMovementsKey
+      ? debtMovementsToRows(debtMovementsState.items, { dateStart: debtMovementsRange.date_start, dateEnd: debtMovementsRange.date_end })
+      : []),
+    [debtMovementsKey, debtMovementsState, debtMovementsRange],
+  );
+
   const displayedRows = useMemo(() => {
-    if (!transferRows.length || !sortedByDate) return transactionsWindow;
-    return mergeTransferRows(transactionsWindow, transferRows, {
+    if (!sortedByDate || (!transferRows.length && !debtMovementRows.length)) return transactionsWindow;
+    const mergeOptions = {
       hasMore: shouldUseRealData ? transactionsData.hasMore : visible < filtered.length,
       ascending: filter.sort?.[0]?.dir === "asc",
-    });
-  }, [transactionsWindow, transferRows, sortedByDate, shouldUseRealData, transactionsData.hasMore,
+    };
+    const withTransfers = mergeTransferRows(transactionsWindow, transferRows, mergeOptions);
+    return mergeDebtMovementRows(withTransfers, debtMovementRows, mergeOptions);
+  }, [transactionsWindow, transferRows, debtMovementRows, sortedByDate, shouldUseRealData, transactionsData.hasMore,
       visible, filtered.length, filter.sort]);
-  const shownTransferCount = displayedRows.length - transactionsWindow.length;
+  /* A contagem do cabeçalho = as movimentações que a lista de fato tem (TX22: a sem conta não aparece, e a soma do
+     servidor também a deixa de fora). Enquanto o E24 não respondeu, vale a contagem do resumo. */
+  const debtMovementsLoaded = Boolean(debtMovementsKey && debtMovementsState.key === debtMovementsKey);
+  const debtMovementsCount = debtMovementsLoaded ? debtMovementRows.length : (debtMovementsBlock?.count ?? 0);
+  const shownMovementCount = displayedRows.filter((r) => r.kind === "debtMovement").length;
+  const shownTransferCount = displayedRows.length - transactionsWindow.length - shownMovementCount;
   /** Transferências existem no recorte mas a ordenação não é por data: avisa. */
   const transfersHiddenBySort = transferRows.length > 0 && !sortedByDate;
+  const debtMovementsHiddenBySort = (debtMovementsBlock?.count ?? 0) > 0 && !sortedByDate;
 
   const rovingStopId = useMemo(() => {
     const visiveis = displayedRows.map((t) => String(t.id));
@@ -3339,8 +3442,13 @@ function TransacoesPageBody({
     try {
       if (pedido.kind === "delete") {
         setExcluindoId(pedido.tx.id);
-        if (shouldUseRealData) await transactionsData.removeTransaction(pedido.tx.id);
-        else setMockTxList((cur) => cur.filter((t) => t.id !== pedido.tx.id));
+        if (shouldUseRealData) {
+          await transactionsData.removeTransaction(pedido.tx.id);
+          /* Parcela de dívida: a dívida mostra a parcela “a confirmar”; quem a exibe refaz a leitura. */
+          if (isDebtInstallment(pedido.tx)) notifyDebtChanged(organizationId, pedido.tx.debtLink.debt_id);
+        } else {
+          setMockTxList((cur) => cur.filter((t) => t.id !== pedido.tx.id));
+        }
         setConfirmInline(null);
         setSelected((cur) => (cur && cur.id === pedido.tx.id ? null : cur));
         startRowLeave(pedido.tx.id);
@@ -3354,7 +3462,7 @@ function TransacoesPageBody({
       setExcluindoId(null);
       setConfirmInlineBusy(false);
     }
-  }, [confirmInlineBusy, shouldUseRealData, transactionsData, startRowLeave]);
+  }, [confirmInlineBusy, shouldUseRealData, transactionsData, startRowLeave, organizationId]);
 
   const quickActions = useMemo(() => ({
     /* Marca a origem ANTES de navegar: é ela que traz o foco de volta ao
@@ -3790,13 +3898,13 @@ function TransacoesPageBody({
               ? [...new Set([...bulkSelected, ...selectableLoadedIds])]
               : bulkSelected.filter((id) => !selectableLoadedSet.has(id)))} />
         ) : null}
-        total={filteredCount}
+        total={filteredCount + debtMovementsCount}
         /* Com recorte de conta, o "de N" seria o total da ORGANIZAÇÃO — outra
            grandeza, que confunde no extrato de uma conta. */
         totalUnfiltered={narrowedByMoreThanPeriod && effectiveAccountSel.length === 0 ? periodTotal.total : null}
         transfers={shownTransferCount}
         pending={filter.settlement === "todas" ? pendingCount : 0}
-        sum={canUseRemoteSummary || filtered.length ? saldo : null}
+        sum={canUseRemoteSummary || filtered.length ? listSum : null}
         fmt={fmtResumo}
         loading={tagFilterBlocked || listNeverLoaded}
         statusLabel={
@@ -3823,7 +3931,10 @@ function TransacoesPageBody({
           if (e?.currentTarget && alvo) flyToChip(e.currentTarget, alvo);
           filter.setSettlement("a-pagar");
         }}
-        onSumClick={isMobile ? () => setStatsExpanded((v) => !v) : undefined}
+        /* TX11: com o cartão de resumo recolhido (lista rolada), o ⌄ da soma o traz de volta; senão, a folha de hoje. */
+        onSumClick={isMobile ? () => (summaryCardCollapsed
+          ? summaryCardRef.current?.scrollIntoView?.({ block: "start" })
+          : setStatsExpanded((v) => !v)) : undefined}
         sumOpen={isMobile && statsExpanded}
         historyBusy={historyBusy}
         canUndo={filterHistory.canUndo}
@@ -3850,6 +3961,21 @@ function TransacoesPageBody({
       {transfersHiddenBySort ? (
         <div data-testid="transfers-sort-note" style={{ ...G, fontSize: 11.5, color: T.inkLight, padding: "6px 14px", borderBottom: `1px solid ${T.border}` }}>
           Transferências aparecem na ordenação por data.
+        </div>
+      ) : null}
+      {debtMovementsHiddenBySort ? (
+        <div data-testid="debt-movements-sort-note" style={{ ...G, ...TYPE.note, color: T.inkLight, padding: `${SPACE[6]}px ${SPACE[14]}px`, borderBottom: `1px solid ${T.border}` }}>
+          Movimentações de dívida aparecem na ordenação por data.
+        </div>
+      ) : null}
+      {debtMovementsFailed ? (
+        <div role="alert" data-testid="debt-movements-error"
+          style={{ ...G, ...TYPE.note, color: T.ink, padding: `${SPACE[8]}px ${SPACE[14]}px`, borderBottom: `1px solid ${T.border}`, display: "flex", alignItems: "center", gap: SPACE[8], flexWrap: "wrap" }}>
+          <span>Não foi possível carregar as movimentações de dívida.</span>
+          <button type="button" onClick={() => setDebtMovementsRetry((n) => n + 1)}
+            style={{ ...G, ...TYPE.link, border: "none", background: "none", cursor: "pointer", color: T.ink, textDecoration: "underline", padding: 0 }}>
+            Tentar de novo
+          </button>
         </div>
       ) : null}
       {groups.length === 0 ? (
@@ -4004,7 +4130,7 @@ function TransacoesPageBody({
                       className={settledFlashId === tx.id ? "fincla-tx-settled" : undefined}
                       style={{ flex: "none", width: selectionGutterPx, alignSelf: "stretch", display: "grid", placeItems: "center",
                         background: selected?.id === tx.id ? `${catColor(tx.cat, tx.categorySystemKey, tx.categoryColor)}08` : "transparent" }}>
-                      {tx.kind === "transfer" ? null : (
+                      {isLedgerOnlyRow(tx) ? null : (
                         <RowCheckbox aria-label={`Selecionar ${tx.desc}`} checked={bulkSelectedSet.has(String(tx.id))}
                           onChange={() => toggleBulk(String(tx.id))} />
                       )}
@@ -4022,10 +4148,11 @@ function TransacoesPageBody({
                     dateLabel={rotuloDeData(tx.date)}
                     /* Transferência (extrato de uma conta) não é transação: sem
                        editar/excluir/liquidar/duplicar — o toque só mostra o detalhe. */
-                    quickActions={tx.kind === "transfer" ? null : quickActions}
-                    onFilterByCategory={tx.kind === "transfer" ? undefined : filterByCategoryFromRow}
-                    onFilterByTag={tx.kind === "transfer" ? undefined : filterByTagFromRow}
-                    swipe={isMobile && tx.kind !== "transfer" ? swipeActions : null}
+                    quickActions={isLedgerOnlyRow(tx) ? null : quickActions}
+                    onFilterByCategory={isLedgerOnlyRow(tx) ? undefined : filterByCategoryFromRow}
+                    onFilterByTag={isLedgerOnlyRow(tx) ? undefined : filterByTagFromRow}
+                    swipe={isMobile && !isLedgerOnlyRow(tx) ? swipeActions : null}
+                    onOpenDebt={openDebt}
                     flash={settledFlashId === tx.id}
                     busy={rowBusyId != null && String(rowBusyId) === String(tx.id)}
                     /* A LISTA medida, não a viewport — a mesma régua de
@@ -4057,7 +4184,14 @@ function TransacoesPageBody({
                       numa coluna de 320 px que, em 1366×768, sobrava com 32 px
                       de área rolável — sem os botões Editar e Excluir à vista.
                       Mesmo padrão dos itens de fatura em Cartões. */}
-                  {selected?.id === tx.id && (
+                  {selected?.id === tx.id && isMobile && tx.kind === "debtMovement" && (
+                    /* Celular: a movimentação abre numa folha de baixo, não na sanfona (TX19). */
+                    <BottomSheet native title={movementTitle(tx.movement)} onClose={() => setSelected(null)} trapFocus>
+                      {/* O título já é o da folha; o detalhe não o repete. */}
+                      <DebtMovementDetail movement={tx.movement} isMobile hideTitle onOpenDebt={openDebt} />
+                    </BottomSheet>
+                  )}
+                  {selected?.id === tx.id && !(isMobile && tx.kind === "debtMovement") && (
                     <div
                       ref={revealAccordion}
                       role="region"
@@ -4085,6 +4219,7 @@ function TransacoesPageBody({
                         setConfirmInline={setConfirmInline}
                         confirmInlineBusy={confirmInlineBusy}
                         onConfirmInline={responderConfirmInline}
+                        onOpenDebt={openDebt}
                         onRowLeave={startRowLeave}
                         onDuplicateTx={onDuplicateTx}
                         onFilterByCategory={filterByCategoryFromRow}
@@ -4331,7 +4466,10 @@ function TransacoesPageBody({
         justifyContent:"space-between", flexWrap:"wrap", gap:12 }}>
         <PageTitle sans="Minhas" serif="Transações"/>
         {!isMobile && (
-          <div style={{ flex:"1 1 420px", minWidth:0, maxWidth:900, marginLeft:"auto" }}>
+          <div data-testid="transactions-stats-slot"
+            style={showDebtPaydown || showReceived
+              ? { flex:"1 1 100%", minWidth:0 }
+              : { flex:"1 1 420px", minWidth:0, maxWidth:900, marginLeft:"auto" }}>
             <TransactionsStats
               receita={totalReceita}
               despesa={totalDespesaLiquido}
@@ -4353,6 +4491,10 @@ function TransacoesPageBody({
               compactLabels={viewportWidth < 1400}
               fmt={fmtResumo}
               currency={summaryCurrency}
+              debtPaydown={debtMovementsBlock?.paydown ?? null}
+              received={debtMovementsBlock?.received ?? null}
+              showDebtPaydown={showDebtPaydown}
+              showReceived={showReceived}
             />
           </div>
         )}
@@ -4462,6 +4604,27 @@ function TransacoesPageBody({
           />
         )}
       </div>
+
+      {/* Celular: o cartão de resumo (B7, opção A) vem logo abaixo do título, em todo mês, antes da busca. */}
+      {isMobile && (
+        <TransactionsSummaryCardMobile
+          pageGap={14}
+          resultado={saldo}
+          receita={totalReceita}
+          despesa={totalDespesaLiquido}
+          debtPaydown={debtMovementsBlock?.paydown ?? null}
+          received={debtMovementsBlock?.received ?? null}
+          showDebtPaydown={showDebtPaydown}
+          showReceived={showReceived}
+          dateStart={debtMovementsRange.date_start}
+          dateEnd={debtMovementsRange.date_end}
+          unknown={tagFilterBlocked || listNeverLoaded || resumoSemConversao}
+          fmt={fmtResumo}
+          cardRef={summaryCardRef}
+          collapsed={summaryCardCollapsed}
+          onCollapsedChange={setSummaryCardCollapsed}
+        />
+      )}
 
       {/* A faixa de cards de views salvas saiu: ela virou o chip da barra de
           comando (`savedViewsChip`). O formulário de salvar/atualizar continua
@@ -4589,8 +4752,10 @@ function TransacoesPageBody({
 
       {ajudaAberta && <ShortcutsModal onClose={() => setAjudaAberta(false)} />}
 
-      {confirmAcao && (
-        <ConfirmActionModal
+      {confirmAcao && (() => {
+        const ConfirmDialog = confirmAcao.kind === "delete" && isDebtInstallment(confirmAcao.tx) ? DebtInstallmentDeleteConfirm : ConfirmActionModal;
+        return (
+        <ConfirmDialog
           kind={confirmAcao.kind}
           desc={confirmAcao.tx.desc}
           /* O cartão da transação dentro do modal responde "qual delas?" sem a
@@ -4605,6 +4770,7 @@ function TransacoesPageBody({
             valorFormatado: fmtValorDaLinha(confirmAcao.tx.val, confirmAcao.tx.currency),
             parcela: confirmAcao.tx.parcela,
             currency: confirmAcao.tx.currency,
+            debtLink: confirmAcao.tx.debtLink,
           }}
           busy={deletingBusy}
           onCancel={() => setConfirmAcao(null)}
@@ -4618,8 +4784,12 @@ function TransacoesPageBody({
             setDeletingBusy(true);
             setExcluindoId(tx.id);
             try {
-              if (shouldUseRealData) await transactionsData.removeTransaction(tx.id);
-              else setMockTxList((prev) => prev.filter((item) => item.id !== tx.id));
+              if (shouldUseRealData) {
+                await transactionsData.removeTransaction(tx.id);
+                if (isDebtInstallment(tx)) notifyDebtChanged(organizationId, tx.debtLink.debt_id);
+              } else {
+                setMockTxList((prev) => prev.filter((item) => item.id !== tx.id));
+              }
             } catch (_) {
               setDeletingBusy(false);
               setExcluindoId(null);
@@ -4640,7 +4810,8 @@ function TransacoesPageBody({
             startRowLeave(tx.id);
           }}
         />
-      )}
+        );
+      })()}
 
       {/* ── MOBILE FILTER BOTTOM SHEET ───────────────────────────────── */}
       {isMobile && (filtersOpen || sheetClosing) && (

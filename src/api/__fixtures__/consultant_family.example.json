@@ -71,6 +71,15 @@
       "amount": "7350.00",
       "currency": "BRL"
     },
+    "total_loans_debt": {
+      "amount": "3000.00",
+      "currency": "BRL"
+    },
+    "total_debt_with_loans": {
+      "amount": "10350.00",
+      "currency": "BRL"
+    },
+    "loans_complete": true,
     "organizations_count": 2,
     "as_of_date": "2026-06-30",
     "consolidation": {
@@ -202,7 +211,19 @@
       }
     ],
     "period_start": "2026-06-01",
-    "period_end": "2026-06-30"
+    "period_end": "2026-06-30",
+    "consolidation": {
+      "target_currency": "BRL",
+      "rates": [
+        {
+          "base": "EUR",
+          "quote": "BRL",
+          "rate": "6.1234000000",
+          "quoted_on": "2026-06-30"
+        }
+      ],
+      "unavailable": null
+    }
   },
   "clients": {
     "total": 2,
@@ -221,6 +242,7 @@
         },
         "savings_pct": 12.5,
         "debt_pct": 18.0,
+        "debt_pct_complete": true,
         "trend": "up",
         "last_active": "2026-06-28",
         "patrimonio": {
@@ -228,7 +250,11 @@
           "currency": "BRL"
         },
         "health_computed_at": "2026-06-30T03:12:44",
-        "pending_activation": false
+        "pending_activation": false,
+        "patrimonio_converted": {
+          "amount": "82500.00",
+          "currency": "BRL"
+        }
       },
       {
         "organization_id": "b18d6f04-9e77-42a3-a5c8-1d2e3f4a5b6c",
@@ -243,13 +269,20 @@
         },
         "savings_pct": -4.2,
         "debt_pct": 33.1,
+        "debt_pct_complete": false,
         "trend": "down",
         "last_active": "2026-06-25",
         "patrimonio": null,
         "health_computed_at": null,
-        "pending_activation": true
+        "pending_activation": true,
+        "patrimonio_converted": null
       }
-    ]
+    ],
+    "patrimonio_consolidation": {
+      "target_currency": "BRL",
+      "rates": [],
+      "unavailable": null
+    }
   },
   "clients_at_risk": {
     "clients": [
@@ -263,10 +296,26 @@
           "currency": "EUR"
         },
         "last_invoice_status": "overdue",
-        "risk_score": 78
+        "risk_score": 78,
+        "debt_pct_complete": true,
+        "uncertain": false
+      },
+      {
+        "organization_id": "c29e15a7-0f88-43b4-b6d9-2e3f4a5b6c7d",
+        "organization_name": "Apartamento em Porto",
+        "client_name": "Marta Valente",
+        "main_situation": "debt_incomplete: conta de dívidas incompleta (piso 20%, limite 70%)",
+        "current_balance": {
+          "amount": "3200.00",
+          "currency": "EUR"
+        },
+        "last_invoice_status": "paid",
+        "risk_score": 0,
+        "debt_pct_complete": false,
+        "uncertain": true
       }
     ],
-    "total": 1,
+    "total": 2,
     "as_of_date": "2026-06-30"
   },
   "client_profile": {

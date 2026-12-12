@@ -36,6 +36,14 @@ describe("overviewKpis", () => {
     expect(byKey.income.value).toContain("7.000");
   });
 
+  it("Comprometimento (income_commitment) não depende de debt_pct_complete: sem ≥ e sem dica", () => {
+    const find = (c) => overviewKpis({ client: c, health }).find((k) => k.key === "commitment");
+    for (const c of [{ ...client, debt_pct_complete: false }, { ...client, debt_pct_complete: true }, client]) {
+      expect(find(c).value).toBe("64.0%");
+      expect(find(c).hint).toBeUndefined();
+    }
+  });
+
   it("tom vermelho para saldo negativo", () => {
     const kpis = overviewKpis({ client: { balance: -50, currency: "BRL" }, health });
     expect(kpis[0].tone).toBe("red");
