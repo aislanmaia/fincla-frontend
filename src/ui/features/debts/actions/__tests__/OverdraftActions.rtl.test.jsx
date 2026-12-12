@@ -288,3 +288,26 @@ describe("R3b. desfazer e histórico do pagamento no cheque especial", () => {
     expect(eventText(ev, { ...calc(), product_type: "personal_loan" }).title).toBe("Pagamento extra de R$ 300,00");
   });
 });
+
+describe("R4. E19 recusa por “deixaria outro pagamento a mais” (mesmo código e params; a mensagem distingue)", () => {
+  const refuse = async (max) => {
+    api.registerPrepayment.mockRejectedValue({ response: { status: 422, data: { detail: { error: "PREPAYMENT_EXCEEDS_BALANCE", message: "O valor deixaria outro pagamento a mais; use no máximo o valor indicado.", params: { max: money(max), on: TODAY, after_installment_number: null } } } } });
+    host({ kind: "prepayment" }, calc());
+    const dlg = await screen.findByRole("dialog");
+    fireEvent.change(within(dlg).getByLabelText("Valor"), { target: { value: "300,00" } });
+    await waitFor(() => expect(within(dlg).getByRole("button", { name: /Registrar/ }).disabled).toBe(false));
+    fireEvent.click(within(dlg).getByRole("button", { name: /Registrar/ }));
+    return text(await within(dlg).findByRole("alert"));
+  };
+  it("com máximo: diz que um pagamento já registrado passaria do devido e mostra o máximo", async () => {
+    const t = await refuse("120.50");
+    expect(t).toContain("Esse valor faria um pagamento já registrado passar do que era devido. O máximo nesta data é");
+    expect(t).toContain("120,50");
+    expect(t).not.toContain("passa do saldo devido");
+  });
+  it("com máximo 0,00: nenhum pagamento cabe, sem “R$ 0,00”", async () => {
+    const t = await refuse("0.00");
+    expect(t).toContain("Nesta data não cabe mais nenhum pagamento: um pagamento posterior já quitou o saldo.");
+    expect(t).not.toContain("0,00");
+  });
+});

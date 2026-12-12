@@ -186,10 +186,22 @@ const termsInvalidByField = (p) => {
   return null;
 };
 
-const exceedsBalance = (p, ctx) => {
+/** Mensagem do servidor (E19) para o pagamento que deixaria outro pagamento a mais. */
+const OVERPAYS_ANOTHER_MESSAGE = "O valor deixaria outro pagamento a mais; use no máximo o valor indicado.";
+
+const exceedsBalance = (p, ctx, detail) => {
   const max = money(p.max, ctx);
   // Cheque especial (E19): o servidor manda `max` sem `on`/parcela; a mensagem é a dele.
-  if (max && ctx?.context === "overdraftPayment") return { text: `O valor passa do saldo devido na data do pagamento. O máximo é ${max}.` };
+  if (max && ctx?.context === "overdraftPayment") {
+    // Dois recusos com o mesmo código e os mesmos params: o teto do saldo e “deixaria outro pagamento a mais”. O servidor só os
+    // distingue pela `message` (não há `reason`), então o texto exato dela é o sinal; qualquer outra cai no teto do saldo.
+    if (detail?.message === OVERPAYS_ANOTHER_MESSAGE) {
+      return Number(p.max?.amount) > 0
+        ? { text: `Esse valor faria um pagamento já registrado passar do que era devido. O máximo nesta data é ${max}.` }
+        : { text: "Nesta data não cabe mais nenhum pagamento: um pagamento posterior já quitou o saldo." };
+    }
+    return { text: `O valor passa do saldo devido na data do pagamento. O máximo é ${max}.` };
+  }
   const on = fmtDayMonth(p.on);
   if (!max) return null;
   const where = p.after_installment_number != null ? `em ${on}, depois da ${ordinal(p.after_installment_number)} parcela` : `em ${on}`;
@@ -279,6 +291,6 @@ export function errorMessage(error, ctx = {}) {
   if (code === "DEBT_NOT_FOUND" || (status === 404 && !code)) return { text: GENERIC_SAVE_ERROR, notFound: true };
   const byEngine = params.engine_code && ENGINE_ERRORS[params.engine_code] ? ENGINE_ERRORS[params.engine_code](params, ctx) : null;
   if (byEngine) return byEngine;
-  const byCode = code && ERRORS[code] ? ERRORS[code](params, ctx) : null;
+  const byCode = code && ERRORS[code] ? ERRORS[code](params, ctx, detail) : null;
   return byCode ?? { text: GENERIC_SAVE_ERROR };
 }
