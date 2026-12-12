@@ -18,7 +18,7 @@ import {
   parseOnboardingMoney,
 } from "./onboardingValueUtils.js";
 import { currencyUsesDotDecimal, moneyInputStatus } from "../../money/moneyInput.js";
-import { ONBOARDING_FLOW_TO_ICON_KEY } from "../../data/onboardingFlowCategories.js";
+import { ONBOARDING_FLOW_LEGACY_ICON_KEYS, ONBOARDING_FLOW_TO_ICON_KEY } from "../../data/onboardingFlowCategories.js";
 
 function normalizeText(value) {
   return (value ?? "")
@@ -49,6 +49,9 @@ function findExistingTagForFlow(tags, flowId) {
   if (iconKey) {
     const byIcon = tags.find((t) => t.icon_key === iconKey);
     if (byIcon) return byIcon;
+    const legacy = ONBOARDING_FLOW_LEGACY_ICON_KEYS[flowId] ?? [];
+    const byLegacy = tags.find((t) => legacy.includes(t.icon_key));
+    if (byLegacy) return byLegacy;
   }
   const nameKeys = ONBOARDING_FLOW_NAME_KEYS[flowId];
   if (nameKeys?.length) {
@@ -60,7 +63,7 @@ function findExistingTagForFlow(tags, flowId) {
   return null;
 }
 
-async function persistOnboardingCategories(categoryIds, loadCategoryTags) {
+export async function persistOnboardingCategories(categoryIds, loadCategoryTags) {
   const flowIds = collectOrderedFlowIds(categoryIds);
   if (!flowIds.length) return;
 
@@ -80,6 +83,49 @@ async function persistOnboardingCategories(categoryIds, loadCategoryTags) {
       sort_order: index,
       is_onboarding_highlight: true,
     });
+    index += 1;
+  }
+}
+
+const CUSTOM_CATEGORY_COLORS = ["#2563EB", "#7C3AED", "#D97706", "#DC2626", "#059669", "#0891B2"];
+
+/**
+ * Categorias que a Ana montou (passo "vida" + sugeridas): as que já existem ganham destaque; as novas são criadas.
+ * `picks`: [{ name, flowId | null }]. `createCategoryTag(data)` já vem com a organização.
+ */
+export async function persistOnboardingCategoryPicks(picks, loadCategoryTags, createCategoryTag) {
+  if (!picks?.length) return;
+  const tags = await loadCategoryTags();
+  let index = 0;
+  let colorIndex = 0;
+  for (const pick of picks) {
+    const existing = pick.flowId
+      ? findExistingTagForFlow(tags, pick.flowId)
+      : tags.find((t) => normalizeText(t.name) === normalizeText(pick.name));
+    if (existing?.id) {
+      await updateTag(existing.id, {
+        name: existing.name,
+        tag_type_id: existing.tag_type.id,
+        color: existing.color,
+        icon_key: existing.icon_key ?? null,
+        parent_category_tag_id: existing.parent_category_tag_id ?? null,
+        sort_order: index,
+        is_onboarding_highlight: true,
+      });
+      index += 1;
+      continue;
+    }
+    const tagTypeId = tags.find((t) => t.tag_type?.id)?.tag_type.id;
+    if (pick.flowId || !tagTypeId) continue;
+    await createCategoryTag({
+      name: pick.name,
+      tag_type_id: tagTypeId,
+      color: CUSTOM_CATEGORY_COLORS[colorIndex % CUSTOM_CATEGORY_COLORS.length],
+      sort_order: index,
+      is_onboarding_highlight: true,
+      allowed_transaction_types: ["expense"],
+    });
+    colorIndex += 1;
     index += 1;
   }
 }
@@ -160,7 +206,7 @@ function buildOnboardingCreditCardPayload(data, organizationId) {
  * org da qual ele já é owner só pode ter vindo de uma tentativa anterior —
  * então reusamos a mais recente em vez de criar outra.
  */
-async function resolveOnboardingOrganization(createPayload) {
+export async function resolveOnboardingOrganization(createPayload) {
   let existing = null;
   try {
     const response = await getMyOrganizations();
@@ -204,16 +250,23 @@ async function resolveOnboardingOrganization(createPayload) {
   }
 }
 
-/** Já existe uma receita recorrente equivalente? Evita duplicar em retry. */
-async function hasEquivalentRecurringSeries(organizationId, payload) {
-  try {
-    const response = await listRecurringSeries(organizationId);
-    return (response?.series ?? []).some(
+/** Receita recorrente equivalente já existente (mesmo tipo e descrição), ou `null`. Lança se não conseguir listar. */
+export async function findEquivalentRecurringSeries(organizationId, payload) {
+  const response = await listRecurringSeries(organizationId);
+  return (
+    (response?.series ?? []).find(
       (serie) =>
         serie?.type === payload.type &&
         String(serie?.description ?? "").trim().toLowerCase() ===
           payload.description.trim().toLowerCase(),
-    );
+    ) ?? null
+  );
+}
+
+/** Já existe uma receita recorrente equivalente? Evita duplicar em retry. */
+async function hasEquivalentRecurringSeries(organizationId, payload) {
+  try {
+    return (await findEquivalentRecurringSeries(organizationId, payload)) != null;
   } catch {
     return false;
   }
@@ -227,7 +280,7 @@ const INCOME_CATEGORY_KEYS = ["work_salary", "uncategorized"];
  * onboarding nasce como "Salário e trabalho"; sem ela na organização, "Sem categoria". Só vale a categoria que
  * declara aceitar receita: sem `allowed_transaction_types`, não há base para supor que aceita.
  */
-function pickIncomeCategoryTagId(tags) {
+export function pickIncomeCategoryTagId(tags) {
   const acceptsIncome = (tag) => Array.isArray(tag.allowed_transaction_types) && tag.allowed_transaction_types.includes("income");
   for (const key of INCOME_CATEGORY_KEYS) {
     const found = tags.find((tag) => tag.system_key === key && acceptsIncome(tag));

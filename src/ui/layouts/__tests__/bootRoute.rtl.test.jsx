@@ -20,11 +20,12 @@ vi.mock("recharts", () => ({
 afterEach(cleanup);
 
 describe("quando a casca da Visão Geral vale", () => {
-  it("/dashboard com token", () => {
-    expect(shouldShowBootShell({ pathname: "/dashboard", hasToken: true, lastHome: null })).toBe(true);
-  });
-  it("/ com token só quando da última vez ela levou à Visão Geral (consultor não vê a casca pessoal)", () => {
+  it("/dashboard e / com token, só quando da última vez o app mostrou a Visão Geral", () => {
+    expect(shouldShowBootShell({ pathname: "/dashboard", hasToken: true, lastHome: "dashboard" })).toBe(true);
     expect(shouldShowBootShell({ pathname: "/", hasToken: true, lastHome: "dashboard" })).toBe(true);
+  });
+  it("sem esse histórico (consultor, conta nova, quem ainda vai ao onboarding), nunca: sem Visão Geral piscando", () => {
+    expect(shouldShowBootShell({ pathname: "/dashboard", hasToken: true, lastHome: null })).toBe(false);
     expect(shouldShowBootShell({ pathname: "/", hasToken: true, lastHome: "consultant" })).toBe(false);
     expect(shouldShowBootShell({ pathname: "/", hasToken: true, lastHome: null })).toBe(false);
   });

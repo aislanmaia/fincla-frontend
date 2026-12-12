@@ -67,6 +67,13 @@ export interface LoginResponse {
   subscription: EmbeddedSubscription;
 }
 
+export type OnboardingMotive =
+  | 'understand_spending'
+  | 'control_card'
+  | 'save_for_goal'
+  | 'get_out_of_debt'
+  | 'organize_with_family';
+
 export interface User {
   id: string;
   email: string;
@@ -76,6 +83,8 @@ export interface User {
   avatar_url: string | null;
   phone: string | null;
   onboarding_completed: boolean;
+  /** Chaves estáveis dos motivos do onboarding (1 a 5); `null`/ausente = não informado. */
+  onboarding_motives?: OnboardingMotive[] | null;
   created_at: string;
   subscription?: EmbeddedSubscription;
 }
@@ -222,6 +231,7 @@ export interface UpdateProfileRequest {
   avatar_url?: string | null;
   phone?: string | null;
   onboarding_completed?: boolean | null;
+  onboarding_motives?: OnboardingMotive[] | null;
 }
 
 // ===== ORGANIZAÇÕES =====
@@ -973,6 +983,8 @@ export interface CreateCreditCardRequest {
   credit_limit?: number;
   closing_day?: number;
   color?: string;
+  /** Conta de liquidação; omitido = conta default da organização. */
+  account_id?: string;
 }
 
 export interface UpdateCreditCardRequest {

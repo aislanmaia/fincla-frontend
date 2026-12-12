@@ -4,14 +4,23 @@
  */
 
 export const ONBOARDING_FLOW_TO_ICON_KEY = {
-  moradia: "home",
+  moradia: "house",
   alimentacao: "shopping-cart",
   transporte: "car",
-  saude: "pill",
-  educacao: "book-open",
-  lazer: "party-popper",
-  assinaturas: "smartphone",
+  saude: "heart-pulse",
+  educacao: "graduation-cap",
+  lazer: "popcorn",
+  assinaturas: "monitor-smartphone",
   negocios: null,
+};
+
+/** Chaves antigas do seed, ainda aceitas para organizações criadas antes da troca de ícones. */
+export const ONBOARDING_FLOW_LEGACY_ICON_KEYS = {
+  moradia: ["home"],
+  saude: ["pill"],
+  educacao: ["book-open"],
+  lazer: ["party-popper"],
+  assinaturas: ["smartphone"],
 };
 
 /** Linhas da UI: id de fluxo, chave Lucide, rótulo PT (apresentação). */

@@ -41,9 +41,10 @@ import { PasswordResetPage } from "./features/auth/PasswordResetPage.jsx";
 import { validateResetToken, isAuthenticated as hasStoredToken } from "../api/auth";
 import { ErrorBoundary } from "./features/auth/ErrorBoundary.jsx";
 
-import { OnboardingFlow } from "./features/onboarding/OnboardingFlow.jsx";
+import { ConversationalOnboarding } from "./features/onboarding/conversational";
+import { toLegacyOnboardingData } from "./features/onboarding/conversational/legacyOnboardingData.js";
+import { submitConversationalOnboarding } from "./features/onboarding/submitConversationalOnboarding.js";
 import { useFirstStepsLiveStatus } from "./features/onboarding/useFirstStepsLiveStatus.js";
-import { submitOnboarding } from "./features/onboarding/onboardingApi.js";
 import {
   buildImmediateRecurringPreview,
 } from "./features/onboarding/onboardingValueUtils.js";
@@ -150,11 +151,13 @@ export default function App() {
   useEffect(() => {
     // Na visão do cliente a "casa" pessoal não muda (voltar ao painel do consultor já é ter saído dela).
     if (viewedClientRef.current && !isConsultantPath(pathname)) return;
+    // Só vale a tela que o app de fato mostrou: durante o carregamento ou o onboarding a rota ainda não é a "casa" de ninguém.
+    if (session.isBootstrapping || !session.isAuthenticated || session.onboardingRequired) return;
     try {
       if (pathname.startsWith("/dashboard")) window.localStorage.setItem("fincla_last_home", "dashboard");
       else if (pathname.startsWith("/consultant")) window.localStorage.setItem("fincla_last_home", "consultant");
     } catch { /* sem storage */ }
-  }, [pathname]);
+  }, [pathname, session.isBootstrapping, session.isAuthenticated, session.onboardingRequired]);
   // Só volta ao topo quando a tela muda: caminhos com a mesma chave de remontagem (ex.: /debts ↔ /debts/new/quick)
   // mantêm a tela montada e, com ela, a posição de rolagem.
   const previousPathRef = useRef(null);
@@ -591,7 +594,7 @@ export default function App() {
   if (session.isAuthenticated && ((session.user?.subscription?.status === "pending_payment" && session.user?.subscription?.is_entitled !== true) || session.user?.subscription?.is_entitled === false)) return <AccessPage session={session} />;
 
   if (session.isAuthenticated && (session.onboardingRequired || showOnboarding)) return (
-    <OnboardingFlow
+    <ConversationalOnboarding
       isMobile={isMobile}
       ownerName={[session.user?.first_name, session.user?.last_name].filter(Boolean).join(" ")}
       isSubmitting={onboardingSubmitting}
@@ -599,9 +602,10 @@ export default function App() {
       onComplete={async (data) => {
         setOnboardingError("");
         setOnboardingSubmitting(true);
-        setOnboardingData(data);
         try {
-          const onboardingResult = await submitOnboarding(data);
+          const onboardingResult = await submitConversationalOnboarding(data);
+          const legacyData = toLegacyOnboardingData(data, onboardingResult.organization?.name);
+          setOnboardingData(legacyData);
           session.completeOnboarding(onboardingResult);
           setOnboardingWarnings(onboardingResult.warnings ?? []);
           setShowOnboarding(false);
@@ -609,11 +613,18 @@ export default function App() {
           setRequestedDataMode("live");
           setCenarios([]);
           setCenarioId(null);
-          const recurringPreview = buildImmediateRecurringPreview(data);
+          const recurringPreview = buildImmediateRecurringPreview(legacyData);
 
           setExtraRecs(recurringPreview ? [recurringPreview] : []);
 
           navigate({ to: "/dashboard", replace: true });
+
+          // Convite enviado em segundo plano, só depois da configuração salva; falha vira aviso, nunca trava o onboarding.
+          onboardingResult.invites?.then((result) => {
+            if (!result.ok) {
+              setOnboardingWarnings((current) => [...current, `Não foi possível enviar o convite para ${result.emails.join(", ")}. Tente de novo em Perfil › Membros.`]);
+            }
+          });
         } catch (error) {
           setOnboardingError(
             error instanceof Error ? error.message : "Nao foi possivel concluir o onboarding.",
