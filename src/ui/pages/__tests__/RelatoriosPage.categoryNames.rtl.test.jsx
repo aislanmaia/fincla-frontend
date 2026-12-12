@@ -102,7 +102,7 @@ describe("Relatórios: categoria do sistema renomeada pela organização", () =>
     await waitFor(() => expect(document.body.textContent).toContain(RENAMED));
 
     // Composição (a rosca e a legenda).
-    const pieNames = [...document.querySelectorAll('[data-testid="pie"] li')].map((li) => li.textContent);
+    const pieNames = [...document.querySelectorAll('[data-testid="composition-legend-name"]')].map((li) => li.textContent);
     expect(pieNames).toContain(RENAMED);
     // Evolução por categoria (uma área por categoria, chaveada pelo nome).
     const areaKeys = [...document.querySelectorAll('[data-testid="area"]')].map((el) => el.textContent);

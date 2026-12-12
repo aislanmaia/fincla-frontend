@@ -13,7 +13,7 @@ import { cycleBar, invoiceActions, invoiceSituation } from "../cards/model/invoi
 import { limitState } from "../cards/model/limit.js";
 import { useElementWidth } from "../cards/model/hooks/useElementWidth.js";
 import { measureText, pickPillPlacement } from "./walletNameRow.js";
-import { CompositionDonut } from "./CompositionDonut.jsx";
+import { CompositionDonut, OTHERS_COLOR, OTHERS_KEY, groupTopWithOthers } from "./CompositionDonut.jsx";
 import { CycleBar } from "./CycleBar.jsx";
 import { Panel, SectionError } from "./HubTile.jsx";
 
@@ -115,6 +115,8 @@ export function FocusedInvoiceCard({
   state, card, view, today, isMobile = false, canReconcile = false,
   onMarkPaid, onReconcile, onSeeDifference, onSeeStatement, onLaunch, onViewInvoice, onSettings, onEditLimit, onAnalysis, onRetry,
 }) {
+  const [activeKey, setActiveKey] = React.useState(null);
+  const [othersOpen, setOthersOpen] = React.useState(false);
   // Sem cartão ainda (a lista está carregando): só o esqueleto, com borda neutra (Owner 04/12).
   const color = card?.color ?? (card ? T.categoryNeutral : T.border);
   const name = card ? cardTitle(card) : "Principal ••4821";
@@ -217,22 +219,45 @@ export function FocusedInvoiceCard({
     </span>
   );
 
-  const top3 = categories.slice(0, 3);
+  const { groups, sum } = groupTopWithOthers(categories, 3);
+  const row = (c, { nested = false } = {}) => {
+    const isActive = activeKey === c.key;
+    const isOthers = c.key === OTHERS_KEY;
+    const Tag = isOthers ? "button" : "div";
+    return (
+      <Tag
+        key={c.key}
+        type={isOthers ? "button" : undefined}
+        data-testid={nested ? "composition-member" : "composition-row"}
+        data-active={isActive ? "true" : "false"}
+        aria-expanded={isOthers ? othersOpen : undefined}
+        onMouseEnter={() => setActiveKey(nested ? OTHERS_KEY : c.key)}
+        onMouseLeave={() => setActiveKey(null)}
+        onFocus={() => setActiveKey(nested ? OTHERS_KEY : c.key)}
+        onBlur={() => setActiveKey(null)}
+        onClick={isOthers ? () => setOthersOpen((v) => !v) : undefined}
+        style={{ display: "grid", gridTemplateColumns: "10px minmax(0,1fr) auto 40px", alignItems: "center", gap: SPACE[8], minHeight: 32, width: "100%", boxSizing: "border-box", padding: 0, paddingLeft: nested ? SPACE[16] : 0, border: "none", borderTop: `1px solid ${T.grayLight}`, background: isActive ? T.bg : "transparent", textAlign: "left", font: "inherit", cursor: isOthers ? "pointer" : "default", opacity: activeKey && !isActive && !(nested && activeKey === OTHERS_KEY) ? 0.5 : 1, transition: "background 120ms ease, opacity 160ms ease" }}> {/* tokens-ok: linha de categoria mín. 32 (TI.55) */}
+        <span aria-hidden="true" style={{ width: SIZE.swatchMd, height: SIZE.swatchMd, borderRadius: RADIUS.swatch, background: nested ? OTHERS_COLOR : c.color }} />
+        <span style={{ ...TYPE.support, color: T.ink, fontWeight: isActive ? 700 : undefined, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}{isOthers ? (othersOpen ? " ▴" : " ▾") : ""}</span>
+        <span style={{ ...TYPE.chipValue, color: T.ink }}>{fmtCents(c.totalCents, invoice.currency)}</span>
+        <span style={{ ...TYPE.rowMeta, color: T.inkLight, textAlign: "right" }}>{c.percent == null ? ABSENT : `${c.percent}%`}</span>
+      </Tag>
+    );
+  };
   const composition = (
-    <div style={{ display: "flex", alignItems: "center", gap: SPACE[24], borderTop: `1px solid ${T.grayLight}`, paddingTop: SPACE[12] }}>
-      <CompositionDonut categories={categories} centerText={valueText ?? ABSENT} />
+    <div style={{ display: "flex", alignItems: "flex-start", gap: SPACE[24], borderTop: `1px solid ${T.grayLight}`, paddingTop: SPACE[12] }}>
+      <CompositionDonut groups={groups} sum={sum} centerText={valueText ?? ABSENT} activeKey={activeKey} onActiveChange={setActiveKey}
+        onSliceClick={(key) => key === OTHERS_KEY && setOthersOpen((v) => !v)} fmt={(cents) => fmtCents(cents, invoice.currency)} />
       <div style={{ display: "flex", flexDirection: "column", flex: 1, minWidth: 0 }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: SPACE[12] }}>
           <b style={{ ...TYPE.drawerSubtitle, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>Fatura de {monthName(invoice.month)} ({STATUS_WORD[situation.kind] ?? "aberta"})</b>
           <button type="button" onClick={() => onAnalysis?.(card, invoice)} style={{ ...TYPE.link, padding: 0, border: "none", background: "transparent", color: T.blue, cursor: "pointer", whiteSpace: "nowrap" }}>Abrir análise da fatura →</button>
         </div>
-        {top3.length === 0 ? <span style={{ ...TYPE.rowText, color: T.inkLight, paddingTop: SPACE[8] }}>{NO_CATEGORIES}</span> : top3.map((c) => (
-          <div key={c.id ?? c.name} style={{ display: "grid", gridTemplateColumns: "10px minmax(0,1fr) auto 40px", alignItems: "center", gap: SPACE[8], minHeight: 32, borderTop: `1px solid ${T.grayLight}` }}> {/* tokens-ok: linha de categoria mín. 32 (TI.55) */}
-            <span aria-hidden="true" style={{ width: SIZE.swatchMd, height: SIZE.swatchMd, borderRadius: RADIUS.swatch, background: c.color ?? T.categoryNeutral }} />
-            <span style={{ ...TYPE.support, color: T.ink, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{c.name}</span>
-            <span style={{ ...TYPE.chipValue, color: T.ink }}>{fmtCents(c.totalCents, invoice.currency)}</span>
-            <span style={{ ...TYPE.rowMeta, color: T.inkLight, textAlign: "right" }}>{c.percent == null ? ABSENT : `${c.percent}%`}</span>
-          </div>
+        {groups.length === 0 ? <span style={{ ...TYPE.rowText, color: T.inkLight, paddingTop: SPACE[8] }}>{NO_CATEGORIES}</span> : groups.map((g) => (
+          <React.Fragment key={g.key}>
+            {row(g)}
+            {g.members && othersOpen ? g.members.map((m) => row(m, { nested: true })) : null}
+          </React.Fragment>
         ))}
       </div>
     </div>

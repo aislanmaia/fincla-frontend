@@ -185,6 +185,19 @@ describe("EC.11–EC.16: folha do resumo e filtros por toque", () => {
     for (const child of column.children) expect(child.style.flex).toMatch(/none|0 0 auto/);
   });
 
+  it("folha: mostra a rosca com o total no miolo e tocar numa fatia filtra como a linha", () => {
+    const rows = [
+      { name: "Mercado", color: "#059669", cents: 3000, valueText: "R$ 30,00", state: "default" },
+      { name: "Lazer", color: "#7C3AED", cents: 1000, valueText: "R$ 10,00", state: "default" },
+    ];
+    const onToggleCategory = vi.fn();
+    render(<LedgerSummarySheet status="ready" retry={() => {}} recorte="Fatura" total="R$ 40,00" count={2} rows={rows} weeks={null} weeksStatus="off" withCategory={false} onToggleCategory={onToggleCategory} onPickWeek={() => {}} onClose={() => {}} />);
+    expect(within(screen.getByTestId("donut-center")).getByText("R$ 40,00")).toBeTruthy();
+    expect(screen.getAllByTestId(/^donut-slice-/)).toHaveLength(2);
+    fireEvent.click(screen.getByTestId("donut-slice-Lazer"));
+    expect(onToggleCategory).toHaveBeenCalledWith(rows[1]);
+  });
+
   it("folha do resumo vazia: 'Nenhum lançamento neste recorte.'", () => {
     render(<LedgerSummarySheet status="ready" retry={() => {}} recorte="Fatura de novembro" total="R$ 0,00" count={0} rows={[]} weeks={null} weeksStatus="off" withCategory={false} onToggleCategory={() => {}} onPickWeek={() => {}} onClose={() => {}} />);
     expect(screen.getByText("Nenhum lançamento neste recorte.")).toBeTruthy();
