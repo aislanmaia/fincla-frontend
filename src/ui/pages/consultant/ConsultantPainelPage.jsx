@@ -107,8 +107,8 @@ export function ConsultantPainelPage() {
   const attention = risk.loadedOk ? risk.total : null;
   const attentionLoaded = risk.loadedOk || Boolean(risk.error);
 
-  const openClient = React.useCallback((orgId) => {
-    navigate({ to: "/consultant/clients/$id", params: { id: orgId } });
+  const openClient = React.useCallback((orgId, tab) => {
+    navigate({ to: "/consultant/clients/$id", params: { id: orgId }, ...(tab ? { search: { tab } } : {}) });
   }, [navigate]);
   const goToWallet = React.useCallback(() => navigate({ to: "/consultant/clients" }), [navigate]);
   const goToInsights = React.useCallback(() => navigate({ to: "/consultant/insights" }), [navigate]);

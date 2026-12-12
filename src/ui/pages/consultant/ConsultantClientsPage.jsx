@@ -131,9 +131,9 @@ export function ConsultantClientsPage() {
         ? "loading"
         : "empty";
 
-  const openClient = React.useCallback((organizationId) => {
+  const openClient = React.useCallback((organizationId, tab) => {
     if (!organizationId) return;
-    navigate({ to: "/consultant/clients/$id", params: { id: organizationId } });
+    navigate({ to: "/consultant/clients/$id", params: { id: organizationId }, ...(tab ? { search: { tab } } : {}) });
   }, [navigate]);
 
   const [linkModal, setLinkModal] = React.useState(null); // { link } | { error }

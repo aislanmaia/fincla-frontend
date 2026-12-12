@@ -82,6 +82,14 @@ describe("<ConsultantAttentionList>", () => {
     expect(onOpenClient).toHaveBeenCalledWith("org-1");
   });
 
+  it("opens a client with a late debt installment straight on the Dívidas tab", () => {
+    const onOpenClient = vi.fn();
+    const late = { ...client, late_debt_installments: 1 };
+    render(<ConsultantAttentionList clients={[late]} total={1} base={10} loadedOk onOpenClient={onOpenClient} />);
+    fireEvent.click(screen.getByRole("button", { name: "Abrir relatório" }));
+    expect(onOpenClient).toHaveBeenCalledWith("org-1", "debts");
+  });
+
   it("calls onViewAll from the footer 'Ver todos os clientes'", () => {
     const onViewAll = vi.fn();
     render(<ConsultantAttentionList clients={[client]} total={1} base={10} loadedOk onViewAll={onViewAll} />);

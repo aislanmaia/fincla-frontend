@@ -18,6 +18,7 @@ import { ConsultantShell } from "../features/consultant/ConsultantShell.jsx";
 import { ConsultantPainelPage } from "../pages/consultant/ConsultantPainelPage.jsx";
 import { ConsultantClientsPage } from "../pages/consultant/ConsultantClientsPage.jsx";
 import { ConsultantClientReportPage } from "../pages/consultant/ConsultantClientReportPage.jsx";
+import { isClientReportTab } from "../features/consultant/consultantReportTabs.js";
 import { ConsultantInsightsPage } from "../pages/consultant/ConsultantInsightsPage.jsx";
 import { ConsultantCopilotoPage } from "../pages/consultant/ConsultantCopilotoPage.jsx";
 import { ConsultantProfilePage } from "../pages/consultant/ConsultantProfilePage.jsx";
@@ -367,6 +368,8 @@ const consultantClientsRoute = createRoute({
 const consultantClientReportRoute = createRoute({
   getParentRoute: () => consultantRoute,
   path: "clients/$id",
+  // `?tab=debts` abre direto numa aba (ex.: cliente com parcela atrasada); id desconhecido é ignorado.
+  validateSearch: (search) => (isClientReportTab(search?.tab) ? { tab: search.tab } : {}),
   component: ConsultantClientReportPage,
 });
 const consultantInsightsRoute = createRoute({

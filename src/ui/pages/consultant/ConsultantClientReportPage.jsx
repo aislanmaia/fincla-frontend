@@ -1,5 +1,5 @@
 import React from "react";
-import { useNavigate, useParams } from "@tanstack/react-router";
+import { useNavigate, useParams, useSearch } from "@tanstack/react-router";
 
 import { Card } from "../../components/primitives";
 import { T } from "../../tokens";
@@ -24,7 +24,7 @@ import { ConsultantClientCategoriesTab } from "../../features/consultant/Consult
 import { ConsultantClientDebtsTab } from "../../features/consultant/ConsultantClientDebtsTab";
 import { Icon, useIsNarrow } from "../../features/consultant/consultantUi";
 import { resolveClientReportState } from "../../features/consultant/consultantClientReport";
-import { DEFAULT_CLIENT_REPORT_TAB } from "../../features/consultant/consultantReportTabs";
+import { DEFAULT_CLIENT_REPORT_TAB, isClientReportTab } from "../../features/consultant/consultantReportTabs";
 import { DashboardPeriodSelector } from "../../features/dashboard/DashboardPeriodSelector.jsx";
 import {
   normalizeCustomRange,
@@ -64,7 +64,8 @@ export function ConsultantClientReportPage() {
 
   const { status, client } = resolveClientReportState({ clients, id, hasLoaded, isLoading, error });
 
-  const [tab, setTab] = React.useState(DEFAULT_CLIENT_REPORT_TAB);
+  const search = useSearch({ strict: false });
+  const [tab, setTab] = React.useState(() => (isClientReportTab(search?.tab) ? search.tab : DEFAULT_CLIENT_REPORT_TAB));
   const initialPeriod = React.useMemo(() => rangeForDashboardPreset("este_mes"), []);
   const [periodPreset, setPeriodPreset] = React.useState("este_mes");
   const [customStart, setCustomStart] = React.useState(initialPeriod.start);

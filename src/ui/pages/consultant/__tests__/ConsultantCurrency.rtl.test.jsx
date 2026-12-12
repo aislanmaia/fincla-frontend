@@ -21,6 +21,7 @@ let routeParams = { id: "org-usd" };
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => vi.fn(),
   useParams: () => routeParams,
+  useSearch: () => ({}),
 }));
 vi.mock("../../../routing/finclaPageContext.jsx", () => ({
   useFinclaPages: () => ({ user: { name: "Helena Castro", email: "h@x.com" } }),

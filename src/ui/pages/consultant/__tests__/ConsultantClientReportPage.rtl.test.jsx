@@ -4,10 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const navigate = vi.fn();
 let currentParams = { id: "a" };
+let currentSearch = {};
 
 vi.mock("@tanstack/react-router", () => ({
   useNavigate: () => navigate,
   useParams: () => currentParams,
+  useSearch: () => currentSearch,
 }));
 
 vi.mock("../../../../api/consultant", () => ({
@@ -69,6 +71,7 @@ function client(over = {}) {
 
 beforeEach(() => {
   currentParams = { id: "a" };
+  currentSearch = {};
   navigate.mockReset();
   vi.mocked(getConsultantClients).mockReset();
   vi.mocked(getFinancialHealth).mockReset();
@@ -99,6 +102,15 @@ describe("ConsultantClientReportPage", () => {
     // A aba "Visão geral" consome os reads por-org (metas do /score, donut de by-category).
     await waitFor(() => expect(screen.getByText("3 de 5")).toBeInTheDocument());
     expect(screen.getByText("Para onde vai o dinheiro")).toBeInTheDocument();
+  });
+
+  it("?tab=debts abre o relatório direto na aba Dívidas", async () => {
+    currentSearch = { tab: "debts" };
+    vi.mocked(getConsultantClients).mockResolvedValue({ total: 1, clients: [{ ...client(), currency: "BRL" }] });
+    render(<ConsultantClientReportPage />);
+    const tab = await screen.findByRole("tab", { name: "Dívidas" });
+    expect(tab).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByText("Só leitura · quem edita é o cliente")).toBeInTheDocument();
   });
 
   it("aba Dívidas: aparece, só busca quando ativa e usa a renda do card Renda mensal", async () => {

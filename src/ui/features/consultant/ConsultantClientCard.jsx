@@ -40,7 +40,7 @@ export function ConsultantClientCard({ client, onOpenClient, onRelease, onRegene
   return (
     <Card
       style={{ padding: 16, display: "flex", flexDirection: "column", gap: 13, cursor: "pointer" }}
-      onClick={() => onOpenClient?.(client.organization_id)}
+      onClick={() => (riskLate ? onOpenClient?.(client.organization_id, "debts") : onOpenClient?.(client.organization_id))}
     >
       <div style={{ display: "flex", alignItems: "flex-start", gap: 12 }}>
         <Avatar name={client.client_name} seed={client.organization_id} size={42} />

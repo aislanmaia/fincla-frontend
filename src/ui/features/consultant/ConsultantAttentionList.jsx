@@ -8,6 +8,14 @@ import { HealthRing, Icon } from "./consultantUi";
 import { UNCERTAIN_HINT, UncertainBadge } from "./UncertainBadge";
 import { LateDebtBadge } from "./LateDebtBadge";
 import { hasLateDebt, lateDebtSentence, riskSituationText } from "./consultantClientsView.js";
+import { clientReportTabFor } from "./consultantReportTabs.js";
+
+/** Abre o relatório; cliente com parcela atrasada abre direto na aba Dívidas. */
+function openReport(onOpenClient, client) {
+  const tab = clientReportTabFor(client);
+  if (tab) onOpenClient?.(client.organization_id, tab);
+  else onOpenClient?.(client.organization_id);
+}
 
 /**
  * O anel mostra o `health` CANÔNICO do cliente, não `100 - risk_score`.
@@ -32,7 +40,7 @@ function AttentionItem({ client, health, onOpenClient, onEvaluate, evaluateLocke
       <div style={{ flex: 1, minWidth: 0 }}>
         <div
           style={{ ...G, fontSize: 13.5, fontWeight: 700, color: T.ink, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", cursor: "pointer" }}
-          onClick={() => onOpenClient?.(client.organization_id)}
+          onClick={() => openReport(onOpenClient, client)}
         >
           {client.client_name}
         </div>
@@ -71,7 +79,7 @@ function AttentionItem({ client, health, onOpenClient, onEvaluate, evaluateLocke
         </button>
         <button
           type="button"
-          onClick={() => onOpenClient?.(client.organization_id)}
+          onClick={() => openReport(onOpenClient, client)}
           title="Abrir relatório"
           style={{ background: T.surface, border: `1px solid ${T.border}`, borderRadius: 8, padding: "7px 9px", cursor: "pointer", display: "flex" }}
         >
