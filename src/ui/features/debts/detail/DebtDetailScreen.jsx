@@ -92,40 +92,45 @@ function Tabs({ tab, onChange, isMobile }) {
 
 /**
  * Detalhe da dívida (B3 + ⋯ de B6.0). `organizationId` na chave de todo pedido (R-G15). Erro de bloco nunca vira vazio (R-G2).
+ * `readOnly` (relatório do consultor): sem ⋯, sem botão que grave, sem confirmações; a aba ativa vive em estado local (não mexe no
+ * endereço) e `onBack` volta para a lista de dentro do relatório.
  */
-export function DebtDetailScreen({ organizationId, debtId, isMobile = false, today: todayProp = null, onNavigate = null }) {
+export function DebtDetailScreen({ organizationId, debtId, isMobile = false, today: todayProp = null, onNavigate = null, readOnly = false, onBack = null, backLabel = "Dívidas" }) {
   const router = useRouter({ warn: false });
   const go = onNavigate ?? ((to, search) => router?.navigate?.(search ? { to, search } : { to }));
   const today = todayProp ?? localToday();
   const debtRes = useDebt({ organizationId, debtId });
-  const [tabUrl, setTab] = useUrlChoice("tab", ["schedule", "simulate", "terms"]);
-  const tab = tabUrl ?? "summary";
+  const [tabUrl, setTabUrl] = useUrlChoice("tab", ["schedule", "simulate", "terms"]);
+  const [tabLocal, setTabLocal] = useState(null);
+  const tab = (readOnly ? tabLocal : tabUrl) ?? "summary";
+  const setTab = readOnly ? setTabLocal : setTabUrl;
   const scheduleRes = useDebtSchedule({ organizationId, debtId, enabled: Boolean(debtRes.data) });
   const events = useDebtEvents({ organizationId, debtId, enabled: tab === "terms" || tab === "summary" });
   const [action, setAction] = useState(null);
   const [simInitial, setSimInitial] = useState(null);
   const debt = debtRes.data;
 
-  const back = useCallback(() => go("/debts"), [go]);
-  useMobileTop({ title: debt?.name ?? "", menuWidth: MENU_WIDTH, back: { label: "Dívidas", run: back } });
+  const back = useCallback(() => (readOnly ? onBack?.() : go("/debts")), [go, readOnly, onBack]);
+  useMobileTop(readOnly ? null : { title: debt?.name ?? "", menuWidth: MENU_WIDTH, back: { label: "Dívidas", run: back } });
   const open = useCallback((kind, params = {}) => {
+    if (readOnly) { if (kind === "goSimulate") { setSimInitial(params); setTab("simulate"); } return; }
     if (kind === "completeTerms") { go("/debts/new/complete", { debt: debtId }); return; }
     if (kind === "goSimulate") { setSimInitial(params); setTab("simulate"); return; }
     setAction({ kind, ...params });
-  }, [go, debtId]);
+  }, [go, debtId, readOnly]);
   // ⋯ do topo do celular (B6.0): as mesmas ações do computador; “Pagamento extra” e “Quitar” desabilitados com o motivo D79.
-  useMobileMenu(isMobile && debt ? menuItems(debt).map((i) => ({ key: i.key, label: i.label, danger: i.tone === "danger", disabled: Boolean(i.disabled), reason: i.reason ?? undefined, onRun: () => open(i.key) })) : []);
+  useMobileMenu(isMobile && debt && !readOnly ? menuItems(debt).map((i) => ({ key: i.key, label: i.label, danger: i.tone === "danger", disabled: Boolean(i.disabled), reason: i.reason ?? undefined, onRun: () => open(i.key) })) : []);
   // Atalho da Lista (L35 “Anotar valor do banco”): `/debts/{id}?action=record-balance` abre B6.6 ao carregar e limpa o parâmetro.
   const [deepAction, setDeepAction] = useUrlChoice("action", [DEEP_RECORD_BALANCE]);
   useEffect(() => {
-    if (!deepAction || !debt) return;
+    if (readOnly || !deepAction || !debt) return;
     if (deepAction === DEEP_RECORD_BALANCE && detailMode(debt) !== "archived" && detailMode(debt) !== "settled") setAction({ kind: "payoffQuote" });
     setDeepAction(null);
-  }, [deepAction, debt, setDeepAction]);
+  }, [deepAction, debt, setDeepAction, readOnly]);
 
   if (debtRes.status === "error") {
     if (debtRes.error?.notFound) return <div data-page="debtDetail-notFound" style={TYPE.rowText}>Dívida não encontrada. <button type="button" onClick={back} style={{ ...TYPE.rowText, color: T.blue, background: "none", border: 0, cursor: "pointer" }}>Dívidas</button></div>;
-    if (debtRes.error?.forbidden) return <div data-page="debtDetail-forbidden" style={TYPE.rowText}>Você não tem acesso a esta dívida.</div>;
+    if (debtRes.error?.forbidden) return <div data-page="debtDetail-forbidden" style={TYPE.rowText}>{readOnly ? "Sem acesso a esta dívida." : "Você não tem acesso a esta dívida."}</div>;
     return <div><BlockError text="Não foi possível carregar esta dívida." onRetry={debtRes.retry} /></div>;
   }
   if (!debt) {
@@ -143,15 +148,17 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
   const tagTone = debt.status === "active" ? { color: T.greenDeep, background: T.greenLight } : { color: T.inkMid, background: T.grayLight };
   const author = authorshipLine(debt);
   const body = {
-    summary: <SummaryTab debt={debt} events={events} schedule={scheduleRes.status === "error" ? null : schedule} today={today} isMobile={isMobile} onAction={open} onOpenParcelas={() => setTab("schedule")} pending={false} onAcceptRate={() => open("acceptRate")} />,
-    schedule: <ParcelasTab debt={debt} schedule={schedule} today={today} isMobile={isMobile} mode={mode} error={scheduleRes.status === "error"} onRetry={scheduleRes.retry} onAction={open} onOpenTransaction={(id) => go("/transactions", { id })} />,
-    simulate: <DebtSimulateTab debt={debt} schedule={schedule} organizationId={organizationId} today={today} isMobile={isMobile} onAction={open} initial={simInitial} />,
-    terms: <TermsTab debt={debt} schedule={schedule} events={events} today={today} isMobile={isMobile} onAction={open} onRetryEvents={events.retry} onOpenTransaction={(id) => go("/transactions", { id })} />,
+    summary: <SummaryTab debt={debt} events={events} schedule={scheduleRes.status === "error" ? null : schedule} today={today} isMobile={isMobile} onAction={open} onOpenParcelas={() => setTab("schedule")} pending={false} onAcceptRate={() => open("acceptRate")} readOnly={readOnly} />,
+    schedule: <ParcelasTab debt={debt} schedule={schedule} today={today} isMobile={isMobile} mode={mode} error={scheduleRes.status === "error"} onRetry={scheduleRes.retry} onAction={open} onOpenTransaction={readOnly ? undefined : (id) => go("/transactions", { id })} readOnly={readOnly} />,
+    simulate: <DebtSimulateTab debt={debt} schedule={schedule} organizationId={organizationId} today={today} isMobile={isMobile} onAction={open} initial={simInitial} readOnly={readOnly} />,
+    terms: <TermsTab debt={debt} schedule={schedule} events={events} today={today} isMobile={isMobile} onAction={open} onRetryEvents={events.retry} onOpenTransaction={readOnly ? undefined : (id) => go("/transactions", { id })} readOnly={readOnly} />,
   }[tab];
 
   return (
     <div data-page="debtDetail" data-debt-id={debtId} style={{ display: "flex", flexDirection: "column", gap: isMobile ? SPACE[12] : SPACE[16], minWidth: 0 }}>
-      {isMobile ? null : (
+      {readOnly ? (
+        <button type="button" data-spec="D1-readonly" onClick={back} style={{ ...TYPE.rowText, color: T.blue, background: "none", border: 0, padding: 0, cursor: "pointer", alignSelf: "flex-start", minHeight: TOUCH_TARGET }}>{`‹ ${backLabel}`}</button>
+      ) : isMobile ? null : (
         <nav data-spec="D1" aria-label="Trilha" style={{ ...TYPE.rowText, color: T.inkLight }}>
           <button type="button" onClick={back} style={{ ...TYPE.rowText, color: T.blue, background: "none", border: 0, padding: 0, cursor: "pointer" }}>Dívidas</button>
           {" › "}<span style={{ ...TYPE.drawerSubtitle, color: T.ink }}>{debt.name}</span>
@@ -181,7 +188,7 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
             </div>
             <span data-spec="D4" style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{author}</span>
           </div>
-          <MoreMenu debt={debt} onAction={open} />
+          {readOnly ? null : <MoreMenu debt={debt} onAction={open} />}
         </header>
       )}
       {mode === "unavailable" ? (
@@ -190,13 +197,13 @@ export function DebtDetailScreen({ organizationId, debtId, isMobile = false, tod
           <span style={TYPE.support}>Os valores abaixo vêm das parcelas. Juros e “se quitar hoje” voltam quando a conta for refeita.</span>
         </div>
       ) : null}
-      <DebtAmountBlock debt={debt} schedule={schedule} today={today} isMobile={isMobile} onAction={open} />
+      <DebtAmountBlock debt={debt} schedule={schedule} today={today} isMobile={isMobile} onAction={open} readOnly={readOnly} />
       <Tabs tab={tab} onChange={(v) => setTab(v === "summary" ? null : v)} isMobile={isMobile} />
       <div role="tabpanel" aria-label={TABS.find(([k]) => k === tab)?.[1]}>{body}</div>
-      <DebtActionsHost
+      {readOnly ? null : <DebtActionsHost
         action={action} debt={debt} schedule={schedule} organizationId={organizationId} isMobile={isMobile} today={today}
         onClose={() => setAction(null)} onNavigate={go}
-        onOpenAction={open} />
+        onOpenAction={open} />}
     </div>
   );
 }

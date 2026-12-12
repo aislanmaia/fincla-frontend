@@ -10,7 +10,7 @@ import { detailMode, detailRows, wasSettled, installmentsLine, payoffToday, prog
 const label = (isMobile) => ({ ...(isMobile ? TYPE.kpiLabelMobile : TYPE.kpiLabel), color: T.inkLight, margin: 0 });
 const linkStyle = { ...TYPE.link, color: T.blue, background: "none", border: 0, padding: 0, cursor: "pointer", textAlign: "left" };
 
-function Details({ debt, isMobile, mode, onAction }) {
+function Details({ debt, isMobile, mode, onAction, readOnly = false }) {
   const [open, setOpen] = useState(!isMobile);
   const rows = detailRows(debt);
   const blockStyle = isMobile
@@ -32,7 +32,7 @@ function Details({ debt, isMobile, mode, onAction }) {
               <div style={{ display: "flex", justifyContent: "space-between", gap: SPACE[8], ...TYPE.rowText, color: T.inkLight }}>
                 <span>{r.label}</span><strong style={{ ...TYPE.drawerSubtitle, color: T.ink }}>{r.value}</strong>
               </div>
-              {r.key === "interest" && mode === "declared" && debt.implied_rate_offer?.rate ? (
+              {r.key === "interest" && mode === "declared" && debt.implied_rate_offer?.rate && !readOnly ? (
                 <button data-spec="D67" type="button" style={linkStyle} onClick={() => onAction?.("acceptRate")}>{`— · usar a taxa estimada (${fmtEstimatedRate(debt.implied_rate_offer.rate)})`}</button>
               ) : null}
               {r.support ? <span style={{ ...TYPE.rowMeta, color: T.inkLight }}>{r.support}</span> : null}
@@ -44,9 +44,9 @@ function Details({ debt, isMobile, mode, onAction }) {
   );
 }
 
-function PayoffColumn({ debt, mode, isMobile, onAction }) {
+function PayoffColumn({ debt, mode, isMobile, onAction, readOnly = false }) {
   const p = payoffToday(debt);
-  const anchor = <button type="button" style={linkStyle} onClick={() => onAction?.("payoffQuote")}>{p ? p.linkLabel : "Anotar o valor que o banco passou ›"}</button>;
+  const anchor = readOnly ? null : <button type="button" style={linkStyle} onClick={() => onAction?.("payoffQuote")}>{p ? p.linkLabel : "Anotar o valor que o banco passou ›"}</button>;
   const colStyle = isMobile
     ? { borderTop: `1px solid ${T.grayLight}`, paddingTop: SPACE[10] }
     : { padding: `0 ${SPACE[24]}px`, borderLeft: `1px solid ${T.grayLight}` };
@@ -64,8 +64,8 @@ function PayoffColumn({ debt, mode, isMobile, onAction }) {
         <>
           <span style={{ ...(isMobile ? MONEY_SIZES.kpi : MONEY_SIZES.metric), color: T.ink }}>{ABSENT}</span>
           <span data-spec="D61" style={{ ...TYPE.support, color: T.inkLight }}>{isMobile ? "Sem a taxa, o Fincla não estima. Peça ao banco o valor para quitar." : "Sem a taxa, o Fincla não estima o desconto."}</span>
-          {isMobile ? null : <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>Peça ao banco o valor para quitar e anote aqui.</span>}
-          {isMobile ? <button type="button" style={linkStyle} onClick={() => onAction?.("payoffQuote")}>Anotar valor para quitar ›</button>
+          {isMobile || readOnly ? null : <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>Peça ao banco o valor para quitar e anote aqui.</span>}
+          {readOnly ? null : isMobile ? <button type="button" style={linkStyle} onClick={() => onAction?.("payoffQuote")}>Anotar valor para quitar ›</button>
             : <Btn variant="outGray" small onClick={() => onAction?.("payoffQuote")}>Anotar valor para quitar</Btn>}
         </>
       ) : (
@@ -76,8 +76,8 @@ function PayoffColumn({ debt, mode, isMobile, onAction }) {
 }
 
 /** Quitada (D70–D74): dois blocos + detalhes + frase. */
-function SettledBlock({ debt, schedule = null, isMobile }) {
-  const s = settledBlocks(debt, schedule);
+function SettledBlock({ debt, schedule = null, isMobile, readOnly = false }) {
+  const s = settledBlocks(debt, schedule, { readOnly });
   if (!s) return null;
   return (
     <Card data-spec="D71" style={{ padding: isMobile ? CARD_PAD.mainMobile : CARD_PAD.main, borderRadius: RADIUS.card, display: "flex", flexDirection: "column", gap: isMobile ? SPACE[12] : SPACE[16] }}>
@@ -89,7 +89,7 @@ function SettledBlock({ debt, schedule = null, isMobile }) {
           {s.estimateNote ? <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{s.estimateNote}</span> : null}
         </div>
         <div data-spec="D72" style={{ display: "flex", flexDirection: "column", gap: SPACE[6] }}>
-          <h3 style={label(isMobile)}>Juros que você deixou de pagar</h3>
+          <h3 style={label(isMobile)}>{readOnly ? "Juros que deixou de pagar" : "Juros que você deixou de pagar"}</h3>
           <span style={{ ...(isMobile ? MONEY_SIZES.display : MONEY_SIZES.invoice), color: T.greenDeep }}>{s.forgone}</span>
           {s.forgoneNote ? <span style={{ ...TYPE.support, color: T.inkLight }}>{s.forgoneNote}</span> : null}
         </div>
@@ -112,10 +112,10 @@ function SettledBlock({ debt, schedule = null, isMobile }) {
  * Bloco de números do detalhe (B3.1 D6–D9 · B3.6 D60–D63 · B3.7 D70–D74 · B3.8 D77). `schedule` pode ser `null`
  * (a última parcela só entra quando o cronograma chega). Dinheiro ausente é “—”, nunca zero (R-G1).
  */
-export function DebtAmountBlock({ debt, schedule = null, today, isMobile = false, onAction }) {
+export function DebtAmountBlock({ debt, schedule = null, today, isMobile = false, onAction, readOnly = false }) {
   const mode = detailMode(debt);
   // Dívida que foi quitada mostra o bloco de quitada também depois de arquivada (o marcador e as ações de arquivada seguem à parte).
-  if (mode === "settled" || (mode === "archived" && wasSettled(debt) && debt.settlement)) return <SettledBlock debt={debt} schedule={schedule} isMobile={isMobile} />;
+  if (mode === "settled" || (mode === "archived" && wasSettled(debt) && debt.settlement)) return <SettledBlock debt={debt} schedule={schedule} isMobile={isMobile} readOnly={readOnly} />;
   const progress = progressLine(debt, today, { isMobile });
   const line = installmentsLine(debt, schedule);
   const pendingTag = (debt.pending_confirmations?.prepayment_applications?.length ?? 0) > 0;
@@ -133,10 +133,10 @@ export function DebtAmountBlock({ debt, schedule = null, today, isMobile = false
           </h3>
           <span style={{ ...(isMobile ? MONEY_SIZES.display : MONEY_SIZES.invoice), color: T.ink }}>{remainingTotalText(debt)}</span>
           {line ? <span style={{ ...TYPE.support, color: T.inkLight }}>{line}</span> : null}
-          {isMobile ? null : <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{totalNote(debt)}</span>}
+          {isMobile ? null : <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{totalNote(debt, { readOnly })}</span>}
         </div>
-        <PayoffColumn debt={debt} mode={mode} isMobile={isMobile} onAction={onAction} />
-        <Details debt={debt} isMobile={isMobile} mode={mode} onAction={onAction} />
+        <PayoffColumn debt={debt} mode={mode} isMobile={isMobile} onAction={onAction} readOnly={readOnly} />
+        <Details debt={debt} isMobile={isMobile} mode={mode} onAction={onAction} readOnly={readOnly} />
       </div>
       <div data-spec={isMobile ? "D-M5" : mode === "declared" ? "D63" : "D9"} style={{ display: "flex", flexDirection: "column", gap: SPACE[6] }}>
         {isMobile ? (

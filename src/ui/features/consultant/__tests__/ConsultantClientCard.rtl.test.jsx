@@ -30,6 +30,17 @@ describe("<ConsultantClientCard>", () => {
     expect(screen.getByText("Atenção")).toBeInTheDocument();
   });
 
+  it("debt_pct_complete === false mostra o piso com ≥ e a explicação; true ou ausente fica como antes", () => {
+    const { rerender } = render(<ConsultantClientCard client={{ ...client, debt_pct: 59.1, debt_pct_complete: false }} onOpenClient={() => {}} />);
+    expect(screen.getByText("≥ 59.1%")).toBeInTheDocument();
+    expect(screen.getByTitle("Alguma dívida ficou fora da conta (outra moeda ou sem cálculo)")).toBeInTheDocument();
+    rerender(<ConsultantClientCard client={{ ...client, debt_pct: 59.1, debt_pct_complete: true }} onOpenClient={() => {}} />);
+    expect(screen.getByText("59.1%")).toBeInTheDocument();
+    expect(screen.queryByText(/≥/)).toBeNull();
+    rerender(<ConsultantClientCard client={{ ...client, debt_pct: 59.1 }} onOpenClient={() => {}} />);
+    expect(screen.getByText("59.1%")).toBeInTheDocument();
+  });
+
   it("é clicável e abre o relatório pela org", () => {
     const onOpenClient = vi.fn();
     render(<ConsultantClientCard client={client} onOpenClient={onOpenClient} />);

@@ -117,6 +117,18 @@ export function fmtPct(value) {
   return `${(Number.isFinite(n) ? n : 0).toFixed(1)}%`;
 }
 
+/** Texto exibido quando `debt_pct_complete === false`: o número é só um piso. */
+export const DEBT_PCT_INCOMPLETE_HINT = "Alguma dívida ficou fora da conta (outra moeda ou sem cálculo)";
+
+/** `debt_pct_complete === false` → número incompleto (ausente/`true` = completo, como antes). */
+export const isDebtPctIncomplete = (client) => client?.debt_pct_complete === false;
+
+/** Comprometimento com dívidas: "59,1%" ou, se incompleto, "≥ 59,1%". */
+export function fmtDebtPct(value, complete = true) {
+  const text = fmtPct(value);
+  return complete === false ? `≥ ${text}` : text;
+}
+
 /** Seta de tendência do saldo mês a mês. */
 export function trendGlyph(trend) {
   if (trend === "up") return { glyph: "↑", color: T.green };

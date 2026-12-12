@@ -50,7 +50,9 @@ function SplitLegendRow({ color, forecast = false, border = false, label, value 
 // ---------------------------------------------------------------- Resumo
 
 /** Faixa de “a confirmar” (D15/D16) e convite pós-extra (D14), no topo do Resumo. */
-export function PendingStrips({ debt, events = null, onAction, onOpenParcelas, pending = false, isMobile }) {
+export function PendingStrips({ debt, events = null, onAction, onOpenParcelas, pending = false, isMobile, readOnly = false }) {
+  // Só leitura: os avisos pedem ação do dono (confirmar, informar saldo) e não aparecem para o consultor.
+  if (readOnly) return null;
   const apps = debt.pending_confirmations?.prepayment_applications ?? [];
   const re = pendingInstallments(debt);
   const invite = events?.status === "ready" && inviteBalance(events.items);
@@ -77,13 +79,13 @@ export function PendingStrips({ debt, events = null, onAction, onOpenParcelas, p
   );
 }
 
-export function SummaryTab({ debt, schedule, events = null, today, isMobile, onAction, onOpenParcelas, pending, onAcceptRate }) {
+export function SummaryTab({ debt, schedule, events = null, today, isMobile, onAction, onOpenParcelas, pending, onAcceptRate, readOnly = false }) {
   const mode = detailMode(debt);
   const cur = debt.currency;
   const sched = schedule;
   const split = debt.position?.next_installment_split;
   const next = debt.next_installment;
-  const pr = paidAndRemaining(debt);
+  const pr = paidAndRemaining(debt, { readOnly });
   const unavailable = mode === "unavailable";
   const offerText = impliedOfferText(debt.implied_rate_offer);
   const hasPast = (sched?.balance_series ?? []).filter((p) => String(p.date).slice(0, 10) <= today).length >= 2;
@@ -133,7 +135,7 @@ export function SummaryTab({ debt, schedule, events = null, today, isMobile, onA
           )}
         </>
       )}
-      {mode === "declared" || isMobile ? null : <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{settlementNote(debt)}</span>}
+      {mode === "declared" || isMobile ? null : <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{settlementNote(debt, { readOnly })}</span>}
     </Card>
   );
 
@@ -181,7 +183,7 @@ export function SummaryTab({ debt, schedule, events = null, today, isMobile, onA
     </Card>
   );
 
-  const offerBanner = offerText ? (
+  const offerBanner = offerText && !readOnly ? (
     <div data-spec="D68" style={{ background: T.blueLight, borderRadius: RADIUS.panel, padding: `${SPACE[12]}px ${SPACE[16]}px`, display: "flex", flexDirection: "column", gap: SPACE[6], alignItems: "flex-start" }}>
       <span style={{ ...TYPE.rowName, color: T.ink }}>{offerText}</span>
       <span style={{ ...TYPE.support, color: T.inkLight }}>Taxa estimada pelo Fincla, para calcular os juros de cada parcela e simular. Se o contrato disser outra, use “Completar termos”.</span>
@@ -191,11 +193,11 @@ export function SummaryTab({ debt, schedule, events = null, today, isMobile, onA
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: isMobile ? SPACE[12] : SPACE[16] }}>
-      <PendingStrips debt={debt} events={events} onAction={onAction} onOpenParcelas={onOpenParcelas} pending={pending} isMobile={isMobile} />
+      <PendingStrips debt={debt} events={events} onAction={onAction} onOpenParcelas={onOpenParcelas} pending={pending} isMobile={isMobile} readOnly={readOnly} />
       {mode === "declared" ? (
         isMobile ? (
           <div style={{ display: "flex", flexDirection: "column", gap: SPACE[12] }}>
-            {debt.terms_completeness ? <DeclaredCard debt={debt} isMobile={isMobile} onAction={onAction} /> : null}
+            {debt.terms_completeness ? <DeclaredCard debt={debt} isMobile={isMobile} onAction={onAction} readOnly={readOnly} /> : null}
             {offerBanner}
             {nextInstallmentCard}
           </div>
@@ -203,7 +205,7 @@ export function SummaryTab({ debt, schedule, events = null, today, isMobile, onA
           <>
             {offerBanner}
             <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1.6fr) minmax(0, 1fr)", gap: SPACE[14], alignItems: "start" }}>
-              {debt.terms_completeness ? <DeclaredCard debt={debt} isMobile={false} onAction={onAction} /> : <div />}
+              {debt.terms_completeness ? <DeclaredCard debt={debt} isMobile={false} onAction={onAction} readOnly={readOnly} /> : <div />}
               <div style={{ display: "flex", flexDirection: "column", gap: SPACE[14] }}>
                 {nextInstallmentCard}
               </div>
@@ -226,7 +228,7 @@ export function SummaryTab({ debt, schedule, events = null, today, isMobile, onA
   );
 }
 
-function DeclaredCard({ debt, isMobile, onAction }) {
+function DeclaredCard({ debt, isMobile, onAction, readOnly = false }) {
   const c = completenessItems(debt);
   if (!c) return null;
   return (
@@ -246,11 +248,13 @@ function DeclaredCard({ debt, isMobile, onAction }) {
           ))}
         </ul>
       )}
+      {readOnly ? null : (
       <div style={{ display: "flex", gap: SPACE[8], flexWrap: "wrap" }}>
         <Btn variant="dark" size={isMobile ? "lg" : undefined} small={!isMobile} full={isMobile} onClick={() => onAction?.("completeTerms")}>Completar termos</Btn>
         {isMobile ? null : <Btn variant="outGray" small onClick={() => onAction?.("payoffQuote")}>Anotar valor para quitar</Btn>}
       </div>
-      {isMobile ? null : <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>Não tem o contrato à mão? Anote só o valor para quitar que o banco passar: com ele e as parcelas, o Fincla descobre a taxa.</span>}
+      )}
+      {isMobile || readOnly ? null : <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>Não tem o contrato à mão? Anote só o valor para quitar que o banco passar: com ele e as parcelas, o Fincla descobre a taxa.</span>}
     </Card>
   );
 }
@@ -270,7 +274,7 @@ function StatusTag({ row, today, isNext }) {
   ) : null;
 }
 
-export function ParcelasTab({ debt, schedule, today, isMobile, onAction, onOpenTransaction, onRetry, error, mode }) {
+export function ParcelasTab({ debt, schedule, today, isMobile, onAction, onOpenTransaction, onRetry, error, mode, readOnly = false }) {
   const [expanded, setExpanded] = useState(false);
   if (error) return <BlockError text="Não foi possível carregar as parcelas." onRetry={onRetry} />;
   if (schedule == null) return <div style={{ display: "flex", flexDirection: "column", gap: SPACE[10] }}>{Array.from({ length: 6 }, (_, i) => <SkelText key={i} sample="13ª 10/12/2026 R$ 1.873,47 prevista" />)}</div>;
@@ -293,7 +297,7 @@ export function ParcelasTab({ debt, schedule, today, isMobile, onAction, onOpenT
   };
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE[12] }}>
-      {re.count ? <div data-spec="D16"><ConfirmPendingBanner kind="reopened" count={re.count} total={re.total} currency={cur} onResolve={() => document.querySelector('[data-status="to_confirm"]')?.scrollIntoView?.()} /></div> : null}
+      {re.count && !readOnly ? <div data-spec="D16"><ConfirmPendingBanner kind="reopened" count={re.count} total={re.total} currency={cur} onResolve={() => document.querySelector('[data-status="to_confirm"]')?.scrollIntoView?.()} /></div> : null}
       {warnText ? <div data-spec="D27" style={{ ...TYPE.rowText, ...amber }}>{warnText}</div> : null}
       {!isMobile ? (
         <div data-spec="D20" style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: SPACE[8], ...TYPE.rowMeta, color: T.inkGhost }}>
@@ -303,9 +307,9 @@ export function ParcelasTab({ debt, schedule, today, isMobile, onAction, onOpenT
         </div>
       ) : null}
       {unavailable ? <span data-spec="D78" style={{ ...TYPE.support, color: T.inkLight }}>Juros, abatimento e saldo ficam “—” até a conta ser refeita.</span> : null}
-      {declared && isMobile ? <span style={{ ...TYPE.support, color: T.inkLight }}>Juros e abatimento ficam em “—” até a taxa entrar. <button type="button" style={linkBtn} onClick={() => onAction?.("completeTerms")}>Completar termos ›</button></span> : null}
+      {declared && isMobile ? <span style={{ ...TYPE.support, color: T.inkLight }}>Juros e abatimento ficam em “—” até a taxa entrar. {readOnly ? null : <button type="button" style={linkBtn} onClick={() => onAction?.("completeTerms")}>Completar termos ›</button>}</span> : null}
       {isMobile ? (
-        <MobileRows debt={debt} items={items} cur={cur} today={today} sum={sum} declared={declared} onOpenTransaction={onOpenTransaction} onToggle={() => setExpanded((v) => !v)} expanded={expanded} onAction={onAction} />
+        <MobileRows debt={debt} items={items} cur={cur} today={today} sum={sum} declared={declared} onOpenTransaction={onOpenTransaction} onToggle={() => setExpanded((v) => !v)} expanded={expanded} onAction={onAction} readOnly={readOnly} />
       ) : (
         <Card style={{ padding: `${SPACE[14]}px ${SPACE[10]}px`, borderRadius: RADIUS.card, overflowX: "auto" }}>
           <table data-spec={declared ? "D66" : undefined} aria-label={`Parcelas de ${debt.name}`} style={{ width: "100%", borderCollapse: "collapse" }}>
@@ -335,7 +339,7 @@ export function ParcelasTab({ debt, schedule, today, isMobile, onAction, onOpenT
                 if (it.kind === "collapsed") return <tr key={`c${i}`} data-spec="D25"><td colSpan={cols.length + 1} style={{ padding: `${SPACE[12]}px ${SPACE[12]}px`, borderTop: `1px solid ${T.grayLight}` }}><button type="button" style={linkBtn} onClick={() => setExpanded(true)}>{it.label}</button></td></tr>;
                 const row = it.row;
                 const paid = row.status === "paid" || row.status === "partially_paid";
-                const tx = row.transactions?.[0];
+                const tx = readOnly ? undefined : row.transactions?.[0];
                 const c = cellsOf(row);
                 return (
                   <tr key={row.seq} data-status={row.status} data-spec={paid ? "D23" : it.isNext ? "D24" : undefined} onClick={paid && tx ? () => onOpenTransaction?.(tx.id) : undefined}
@@ -343,7 +347,7 @@ export function ParcelasTab({ debt, schedule, today, isMobile, onAction, onOpenT
                     {c.map((t, k) => <td key={k} style={k >= 2 ? { ...moneyTd(true), ...(it.isNext && k === (declared ? 4 : 5) ? TYPE.rowName : null) } : { ...tdBase, ...(it.isNext ? TYPE.rowName : null) }}>{unavailable && (k === 2 || k === 3) ? ABSENT : t}</td>)}
                     <td style={tdBase}><StatusTag row={row} today={today} isNext={it.isNext} /></td>
                     {declared ? null : <td style={moneyTd(true)}>{paid && row.paid_amount ? fmtMoney(row.paid_amount, cur) : ABSENT}</td>}
-                    <td style={{ ...tdBase, color: T.inkGhost, whiteSpace: "nowrap" }}>{row.status === "partially_paid" ? <span style={{ display: "inline-flex", gap: SPACE[6] }}><RowActions row={row} isNext={it.isNext} onAction={onAction} />{tx ? "›" : null}</span> : paid && tx ? "›" : <RowActions row={row} isNext={it.isNext} onAction={onAction} />}</td>
+                    <td style={{ ...tdBase, color: T.inkGhost, whiteSpace: "nowrap" }}>{row.status === "partially_paid" ? <span style={{ display: "inline-flex", gap: SPACE[6] }}><RowActions row={row} isNext={it.isNext} onAction={onAction} readOnly={readOnly} />{tx ? "›" : null}</span> : paid && tx ? "›" : <RowActions row={row} isNext={it.isNext} onAction={onAction} readOnly={readOnly} />}</td>
                   </tr>
                 );
               })}
@@ -370,7 +374,8 @@ export function ParcelasTab({ debt, schedule, today, isMobile, onAction, onOpenT
 const MARKABLE = new Set(["due", "overdue", "partially_paid"]);
 
 /** Ações da linha: “a confirmar” → “Já paguei ›” (B6.7) + “Não paguei” (E18, Q10); em aberto → “Marcar como paga”. */
-function RowActions({ row, isNext, onAction }) {
+function RowActions({ row, isNext, onAction, readOnly = false }) {
+  if (readOnly) return null;
   if (row.status === "to_confirm") {
     return (
       <span style={{ display: "inline-flex", gap: SPACE[6] }}>
@@ -385,7 +390,7 @@ function RowActions({ row, isNext, onAction }) {
   return null;
 }
 
-function MobileRows({ debt, items, cur, today, sum, declared, onOpenTransaction, onToggle, expanded, onAction }) {
+function MobileRows({ debt, items, cur, today, sum, declared, onOpenTransaction, onToggle, expanded, onAction, readOnly = false }) {
   const open = items.filter((i) => i.kind === "row" && !["paid", "partially_paid"].includes(i.row.status));
   const paid = items.filter((i) => i.kind === "row" && ["paid", "partially_paid"].includes(i.row.status)).reverse();
   const group = items.find((i) => i.kind === "group");
@@ -394,7 +399,7 @@ function MobileRows({ debt, items, cur, today, sum, declared, onOpenTransaction,
     const r = it.row;
     const c = rowCells(r, cur);
     const isPaid = ["paid", "partially_paid"].includes(r.status);
-    const tx = r.transactions?.[0];
+    const tx = readOnly ? undefined : r.transactions?.[0];
     // A etiqueta da próxima é só “prevista”; a contagem (“em 5 dias”) vai para a linha de apoio (DetalheCelular 3).
     const nextLabel = it.isNext ? installmentStatusLabel(r, { today, isNext: true }) ?? "" : "";
     const inDays = /^prevista em /.test(nextLabel) ? nextLabel.replace(/^prevista /, "") : "";
@@ -412,7 +417,7 @@ function MobileRows({ debt, items, cur, today, sum, declared, onOpenTransaction,
           </span>
         </div>
         <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{`${declared ? "juros — · abate —" : `juros ${c.interest} · abate ${c.principal}`}${inDays ? ` · ${inDays}` : ""}`}</span>
-        {isPaid && r.status !== "partially_paid" ? null : <RowActions row={r} isNext={it.isNext} onAction={onAction} />}
+        {isPaid && r.status !== "partially_paid" ? null : <RowActions row={r} isNext={it.isNext} onAction={onAction} readOnly={readOnly} />}
       </div>
     );
   };
@@ -447,11 +452,11 @@ function MobileRows({ debt, items, cur, today, sum, declared, onOpenTransaction,
 
 // ---------------------------------------------------------------- Termos e histórico
 
-export function TermsTab({ debt, schedule, events, today, onAction, onOpenTransaction, onRetryEvents, isMobile }) {
+export function TermsTab({ debt, schedule, events, today, onAction, onOpenTransaction, onRetryEvents, isMobile, readOnly = false }) {
   const mode = detailMode(debt);
   const sentence = contractSentence(debt);
   const fields = termsFields(debt);
-  const hist = events.status === "ready" ? historyItems(events.items, schedule, debt) : [];
+  const hist = events.status === "ready" ? historyItems(events.items, schedule, debt, { readOnly }) : [];
   return (
     <div style={{ display: "grid", gridTemplateColumns: isMobile ? "1fr" : "minmax(0, 1fr) minmax(0, 1fr)", gap: isMobile ? SPACE[12] : SPACE[14], alignItems: "start" }}>
       <Card style={cardStyle(isMobile, { gap: isMobile ? SPACE[10] : SPACE[12] })}>
@@ -469,7 +474,7 @@ export function TermsTab({ debt, schedule, events, today, onAction, onOpenTransa
           ))}
         </div>
         {debt.terms?.version > 1 ? <span data-spec="D52" style={{ ...TYPE.rowMeta, color: T.inkGhost }}>Mudanças de condição criam uma nova versão dos termos; a antiga fica aqui, com a data.</span> : null}
-        {debt.status === "archived" ? null : <div data-spec="D55"><Btn variant="outGray" small onClick={() => onAction?.("edit")}>Editar dados</Btn></div>}
+        {debt.status === "archived" || readOnly ? null : <div data-spec="D55"><Btn variant="outGray" small onClick={() => onAction?.("edit")}>Editar dados</Btn></div>}
       </Card>
       <Card style={cardStyle(isMobile, { gap: isMobile ? SPACE[10] : SPACE[12] })}>
         <h3 style={{ ...(isMobile ? TYPE.cardTitleMobile : TYPE.cardTitle), margin: 0, color: T.ink }}>Histórico</h3>
@@ -481,9 +486,9 @@ export function TermsTab({ debt, schedule, events, today, onAction, onOpenTransa
                   <span style={{ ...TYPE.rowName, color: h.reversed ? T.inkLight : T.ink, textDecoration: h.reversed ? "line-through" : "none" }}>{h.title}</span>
                   {h.detail ? <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{h.detail}</span> : null}
                   {h.reversed ? <span style={{ ...TYPE.rowMeta, color: T.inkGhost }}>{reversedLabel(h.reversedOn)}</span> : null}
-                  {h.transactionId ? <button type="button" style={linkBtn} onClick={() => onOpenTransaction?.(h.transactionId)}>ver transação ›</button> : null}
-                  {h.undoSettlement && !h.reversed && debt.status === "settled" ? <button type="button" style={linkBtn} onClick={() => onAction?.("undoSettlement")}>Desfazer quitação</button> : null}
-                  {h.movementId && !h.reversed && mode !== "settled" ? <button type="button" style={linkBtn} onClick={() => onAction?.("undoPrepayment", { movementId: h.movementId })}>Desfazer</button> : null}
+                  {h.transactionId && !readOnly ? <button type="button" style={linkBtn} onClick={() => onOpenTransaction?.(h.transactionId)}>ver transação ›</button> : null}
+                  {!readOnly && h.undoSettlement && !h.reversed && debt.status === "settled" ? <button type="button" style={linkBtn} onClick={() => onAction?.("undoSettlement")}>Desfazer quitação</button> : null}
+                  {!readOnly && h.movementId && !h.reversed && mode !== "settled" ? <button type="button" style={linkBtn} onClick={() => onAction?.("undoPrepayment", { movementId: h.movementId })}>Desfazer</button> : null}
                 </div>
               );
               return isMobile ? (
