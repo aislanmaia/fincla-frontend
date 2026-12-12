@@ -10,6 +10,7 @@ import { DebtDetailScreen } from "../debts/detail/DebtDetailScreen.jsx";
 import { DEBT_FAMILY_COLOR, familyLabel } from "../debts/model/debtFamilies.js";
 import { ABSENT, amortizationLabel, fmtDate, fmtDayMonth, fmtMoney, fmtMonthName, localToday } from "../debts/model/debtFormat.js";
 import { useDebts } from "../debts/model/hooks/useDebts.js";
+import { DebtPaidSplitCard } from "../debts/paidSplit/DebtPaidSplitCard.jsx";
 import { ClosedDebtsPanel } from "../debts/list/ClosedDebtsPanel.jsx";
 import { CardOverdueWarnings } from "../debts/list/CardOverdueWarnings.jsx";
 import { ListError, ListSkeleton } from "../debts/list/ListBlocks.jsx";
@@ -236,8 +237,9 @@ function MobileList({ data, closedLine, onOpen, onOpenCards, onOpenClosed, onRet
  * Aba "Dívidas" do relatório do cliente (consultor), SÓ LEITURA. Mostra os mesmos números da lista de Dívidas da cliente, sem
  * nenhuma ação, e abre o detalhe só leitura (`DebtDetailScreen readOnly`) dentro do próprio relatório. Os números não dependem
  * do período do relatório (por isso o "Visto em"). `monthlyIncome` é a renda do card "Renda mensal" do relatório.
+ * `period` `{start, end}` é o período do relatório: só o card "Dívidas no período" (juros × abatimento do que o cliente pagou) o usa.
  */
-export function ConsultantClientDebtsTab({ organizationId, clientName = "", currency = null, monthlyIncome = null, narrow = false, today = localToday(), onOpenCards }) {
+export function ConsultantClientDebtsTab({ organizationId, clientName = "", currency = null, monthlyIncome = null, narrow = false, today = localToday(), onOpenCards, period = null }) {
   const [openId, setOpenId] = useState(null);
   const [drawer, setDrawer] = useState(false);
   const list = useDebts({ organizationId });
@@ -261,6 +263,10 @@ export function ConsultantClientDebtsTab({ organizationId, clientName = "", curr
       <span style={{ ...TYPE.rowMeta, color: T.inkLight }}>{seen}</span>
     </div>
   );
+
+  const paidSplit = period?.start && period?.end
+    ? <DebtPaidSplitCard organizationId={organizationId} start={period.start} end={period.end} subject={firstName(clientName) || "O cliente"} narrow={narrow} />
+    : null;
 
   let body;
   if (list.status === "error") {
@@ -312,6 +318,7 @@ export function ConsultantClientDebtsTab({ organizationId, clientName = "", curr
   return (
     <div data-page="consultant-debts" style={{ display: "flex", flexDirection: "column", gap: narrow ? SPACE[12] : SPACE[16], minWidth: 0 }}>
       {topLine}
+      {paidSplit}
       {body}
       {drawer ? (
         <ClosedDebtsPanel readOnly resource={closed} count={closedCount} isMobile={narrow}

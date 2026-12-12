@@ -1,0 +1,93 @@
+{
+  "period": {
+    "start": "2025-12-01",
+    "end": "2027-01-31"
+  },
+  "interest": {
+    "total": {
+      "amount": "3178.81",
+      "currency": "BRL"
+    },
+    "by_currency": [
+      {
+        "amount": "3178.81",
+        "currency": "BRL"
+      }
+    ],
+    "consolidation": {
+      "target_currency": "BRL",
+      "rates": [],
+      "unavailable": null
+    }
+  },
+  "principal": {
+    "total": {
+      "amount": "2441.60",
+      "currency": "BRL"
+    },
+    "by_currency": [
+      {
+        "amount": "2441.60",
+        "currency": "BRL"
+      }
+    ],
+    "consolidation": {
+      "target_currency": "BRL",
+      "rates": [],
+      "unavailable": null
+    }
+  },
+  "fees": {
+    "total": null,
+    "by_currency": [],
+    "consolidation": {
+      "target_currency": "BRL",
+      "rates": [],
+      "unavailable": null
+    }
+  },
+  "total_paid": {
+    "total": {
+      "amount": "5620.41",
+      "currency": "BRL"
+    },
+    "by_currency": [
+      {
+        "amount": "5620.41",
+        "currency": "BRL"
+      }
+    ],
+    "consolidation": {
+      "target_currency": "BRL",
+      "rates": [],
+      "unavailable": null
+    }
+  },
+  "by_debt": [
+    {
+      "debt_id": "00000000-0000-4000-8000-000000000001",
+      "name": "Carro",
+      "currency": "BRL",
+      "interest": {
+        "amount": "3178.81",
+        "currency": "BRL"
+      },
+      "principal": {
+        "amount": "2441.60",
+        "currency": "BRL"
+      },
+      "fees": null,
+      "paid": {
+        "amount": "5620.41",
+        "currency": "BRL"
+      }
+    }
+  ],
+  "excluded": [
+    {
+      "debt_id": "00000000-0000-4000-8000-000000000002",
+      "name": "Empréstimo pessoal",
+      "reason": "split_unknown"
+    }
+  ]
+}

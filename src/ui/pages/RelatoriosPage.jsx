@@ -35,6 +35,7 @@ import { formatMoney } from "../features/accounts/accountMeta.js";
 import { UNKNOWN_MONEY, useBaseCurrencyMoney } from "../money/useBaseCurrencyMoney.js";
 import { listRecurringSeries } from "../../api/recurringSeries";
 import { shouldUseRealData as shouldUseRealDataForMode } from "../dataMode.js";
+import { DebtPaidSplitCard } from "../features/debts/paidSplit/DebtPaidSplitCard.jsx";
 import { ExportPanel } from "../features/export/ExportPanel.jsx";
 import { reportsExportScope } from "../features/export/reportsExport.js";
 import { useExportSummary } from "../features/export/useExportSummary.js";
@@ -506,6 +507,15 @@ export function RelatoriosPage({
      somem, mas a exportação continua, com "indisponível" e o Resultado de cada moeda. */
   const exportUnavailableHint = "Disponível com os dados da sua organização";
   const openExport = () => setExportScope(reportsExportScope(periodo));
+  // "Dívidas no período": o MESMO recorte dos gráficos (do 1º dia do mês mais antigo ao último do mês atual).
+  const debtsPeriod = useMemo(() => {
+    const scope = reportsExportScope(periodo);
+    return { start: scope.dateStart, end: scope.dateEnd };
+  }, [periodo]);
+  const debtPaidSplit = (
+    <DebtPaidSplitCard organizationId={organizationId} start={debtsPeriod.start} end={debtsPeriod.end}
+      enabled={shouldUseRealData && !!organizationId} narrow={isMobile} />
+  );
   const choosePeriod = (p) => { setPeriodo(p); setScoreDetail(null); };
   const exportPanel = exportScope && exportParams ? (
     <ExportPanel
@@ -1099,6 +1109,7 @@ export function RelatoriosPage({
 
           {/* RESUMO */}
           {relTab==="resumo" && (<>
+            {debtPaidSplit}
             <InsightChip
               color={saldoPositivo?T.green:T.red} icon="💡"
               text={`Último mês (<strong>${kpiRefLabel}</strong>): ${saldoPositivo?"saldo positivo":"saldo negativo"} <strong>${fmtBase(Math.abs(kpis.saldo))}</strong> (${kpis.taxa}% da receita). Acumulado em <strong>${periodo}</strong>: <strong>${fmtBase(Math.abs(kpis.periodSaldo))}</strong> (${kpis.periodTaxa}% da receita do período). Score médio: <strong>${kpis.avgScore}/100</strong>.`}
@@ -1247,6 +1258,8 @@ export function RelatoriosPage({
           </div>
         ))}
       </div>
+
+      {debtPaidSplit}
 
       {/* Charts — grid responsivo: 2-col < 1600px, 3-col ≥ 1600px (full-width, sem max-width) */}
       <div style={{ display:"grid", gridTemplateColumns:`repeat(${desktopCols},1fr)`, gap:16, alignItems:"stretch" }}>

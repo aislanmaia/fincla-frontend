@@ -303,6 +303,46 @@ export interface BalancePoint {
   principal: Money;
 }
 
+// ---------------------------------------------------------------- E30 juros × abatimento do que foi pago
+
+/** Soma por moeda + total convertido para a base (`null` sem cotação, ou quando nada foi somado). */
+export interface ConvertedMoney {
+  total: Money | null;
+  by_currency: Money[];
+  consolidation: {
+    target_currency: string;
+    rates: { base: string; quote: string; rate: string; quoted_on: string }[];
+    unavailable: string | null;
+  };
+}
+
+export interface DebtPaidSplitDebt {
+  debt_id: string;
+  name: string;
+  currency: string;
+  interest: Money | null;
+  principal: Money | null;
+  fees: Money | null;
+  paid: Money;
+}
+
+export interface DebtPaidSplitExcluded {
+  debt_id: string;
+  name: string;
+  reason: 'split_unknown' | 'unreadable';
+}
+
+/** E30 `GET /v1/debts/paid-split`: do que foi pago em dívidas no período, quanto foi juros e quanto abateu a dívida. */
+export interface DebtPaidSplitResponse {
+  period: { start: string; end: string };
+  interest: ConvertedMoney;
+  principal: ConvertedMoney;
+  fees: ConvertedMoney;
+  total_paid: ConvertedMoney;
+  by_debt: DebtPaidSplitDebt[];
+  excluded: DebtPaidSplitExcluded[];
+}
+
 // ---------------------------------------------------------------- E1 lista
 
 export type DebtListStatusFilter = 'active' | 'closed';
