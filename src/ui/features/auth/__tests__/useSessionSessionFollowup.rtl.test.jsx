@@ -293,4 +293,36 @@ describe("another person signed in on another tab", () => {
     expect(hook.result.current.user.id).toBe("y");
     expect(hook.result.current.activeOrgId).toBe("org-y");
   });
+
+  it("a refreshAccess of X in flight during the switch never writes X into Y's session", async () => {
+    localStorage.setItem("auth_token", tokenWith({ sub: "x", ent: true }));
+    vi.mocked(getCurrentUser).mockResolvedValueOnce({ ...ENTITLED, id: "x" });
+    const hook = await mount();
+    const slowX = deferred();
+    vi.mocked(getCurrentUser).mockReturnValueOnce(slowX.promise);
+    let refreshing;
+    act(() => { refreshing = hook.result.current.refreshAccess(); });
+    localStorage.setItem("auth_token", tokenWith({ sub: "y", ent: true }));
+    vi.mocked(getCurrentUser).mockResolvedValueOnce(PERSON_Y);
+    act(() => { window.dispatchEvent(new CustomEvent("fincla:account-switched")); });
+    await waitFor(() => expect(hook.result.current.user?.id).toBe("y"));
+    await act(async () => { slowX.resolve({ ...ENTITLED, id: "x" }); await refreshing; });
+    expect(hook.result.current.user.id).toBe("y");
+  });
+
+  it("refreshMemberships of X that returns after the switch does not write", async () => {
+    localStorage.setItem("auth_token", tokenWith({ sub: "x", ent: true }));
+    vi.mocked(getCurrentUser).mockResolvedValueOnce({ ...ENTITLED, id: "x" });
+    const hook = await mount();
+    const slow = deferred();
+    vi.mocked(getMyOrganizations).mockReturnValueOnce(slow.promise);
+    let pending;
+    act(() => { pending = hook.result.current.refreshMemberships(); });
+    localStorage.setItem("auth_token", tokenWith({ sub: "y", ent: true }));
+    vi.mocked(getCurrentUser).mockResolvedValueOnce(PERSON_Y);
+    act(() => { window.dispatchEvent(new CustomEvent("fincla:account-switched")); });
+    await waitFor(() => expect(hook.result.current.user?.id).toBe("y"));
+    await act(async () => { slow.resolve({ organizations: [{ organization: { id: "c" }, membership: { role: "consultant" } }] }); await pending; });
+    expect(hook.result.current.consultantMemberships).toEqual([]);
+  });
 });

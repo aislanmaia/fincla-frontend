@@ -44,7 +44,9 @@ const WRITE_METHODS = new Set(['post', 'put', 'patch', 'delete']);
 // Interceptor para adicionar token automaticamente + ajustar timeout em writes.
 apiClient.interceptors.request.use(async (config) => {
   // Session routes (login, passkey verify) must not wait on a renewal; the rest waits for a fresh token.
-  const token = config.headers.Authorization || isSessionRoute(config.url) ? localStorage.getItem('auth_token') : await awaitUsableToken();
+  // Every badge a request carries comes from `tokenForThisTab` (through `awaitUsableToken`): never the raw storage.
+  // Session routes (login, passkey) establish an identity and must not be blocked by the previous one.
+  const token = config.headers.Authorization ? null : isSessionRoute(config.url) ? getStoredToken() : await awaitUsableToken();
   // Um Authorization já presente (ex.: o DELETE do push no logout, com o token de quem saiu) não é sobrescrito.
   if (token && !config.headers.Authorization) {
     config.headers.Authorization = `Bearer ${token}`;

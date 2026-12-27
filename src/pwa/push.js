@@ -1,3 +1,4 @@
+import { tokenForThisTab } from "../api/session";
 import { getPushBadge, getPushConfig, registerPushSubscription, removePushSubscription } from "../api/push";
 import { isIos, isStandalone } from "./platform.js";
 import { urlBase64ToUint8Array } from "./pushKey.js";
@@ -84,7 +85,8 @@ const realDeps = () => ({
     if (count > 0 && navigator.setAppBadge) await navigator.setAppBadge(count);
     else if (navigator.clearAppBadge) await navigator.clearAppBadge();
   },
-  getToken: () => localStorage.getItem("auth_token"),
+  // O token que autoriza o DELETE da assinatura: só o do dono desta aba (outra pessoa no armazenamento = sem chamada ao backend).
+  getToken: () => { try { return tokenForThisTab(); } catch { return null; } },
   getUserId: getSessionUserId,
   getOwner: () => localStorage.getItem(PUSH_OWNER_KEY),
   setOwner: (id) => { if (id) localStorage.setItem(PUSH_OWNER_KEY, id); else localStorage.removeItem(PUSH_OWNER_KEY); },

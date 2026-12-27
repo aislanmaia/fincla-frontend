@@ -66,10 +66,37 @@ export class AccountSwitchedError extends Error {
 
 /** Subject of the token this tab last stored or saw; a change of it in the storage means another person. */
 let knownSubject: string | null = null;
+/** Person already announced as "switched to": the event fires once per switch, the tab adopts it on restart. */
+let announcedSubject: string | null = null;
 
 function announceAccountSwitch(): void {
-  knownSubject = subjectOf(getStoredToken());
+  const to = subjectOf(getStoredToken());
+  if (to && announcedSubject === to) return;
+  announcedSubject = to;
   if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(ACCOUNT_SWITCHED_EVENT));
+}
+
+/** The tab restarts as whoever is in the storage (called by the session when it handles the switch). */
+export function adoptStoredAccount(): void {
+  knownSubject = subjectOf(getStoredToken());
+  announcedSubject = null;
+}
+
+/**
+ * The ONE way a request reads the badge. Returns the stored one only when it belongs to the person who owns
+ * this tab; otherwise announces the switch and throws, so nothing leaves with someone else's badge.
+ * The owner is set by login/passkey (`storeSession`) or by the first read of a tab that has none.
+ */
+export function tokenForThisTab(): string | null {
+  const stored = getStoredToken();
+  if (!stored) return null;
+  const sub = subjectOf(stored);
+  if (knownSubject && sub && sub !== knownSubject) {
+    announceAccountSwitch();
+    throw new AccountSwitchedError();
+  }
+  if (!knownSubject && sub) knownSubject = sub;
+  return stored;
 }
 
 /**
@@ -123,6 +150,7 @@ export function storeSession(token: string, expiresIn?: number | null): void {
 function writeSession(token: string, expiresIn?: number | null): void {
   localStorage.setItem(TOKEN_KEY, token);
   knownSubject = subjectOf(token);
+  announcedSubject = null;
   if (typeof expiresIn === 'number' && Number.isFinite(expiresIn)) {
     localStorage.setItem(EXPIRES_AT_KEY, String(Date.now() + expiresIn * 1000));
   } else {
@@ -135,6 +163,7 @@ export function clearSession(): void {
   generation += 1;
   cancelTimer();
   knownSubject = null;
+  announcedSubject = null;
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(EXPIRES_AT_KEY);
 }
@@ -228,13 +257,14 @@ export async function refreshAfterEntitlementChange(): Promise<void> {
  */
 export async function awaitUsableToken(): Promise<string | null> {
   if (inflight) await inflight.catch(() => undefined);
-  const token = getStoredToken();
+  const token = tokenForThisTab();
   const expiresAt = Number(localStorage.getItem(EXPIRES_AT_KEY));
   if (token && Number.isFinite(expiresAt) && expiresAt > 0 && Date.now() >= expiresAt) {
     try {
       return await refreshSession(token);
     } catch {
-      return getStoredToken();
+      // A failed renewal never hands the raw storage to a request: the owner check runs again.
+      return tokenForThisTab();
     }
   }
   return token;
@@ -247,15 +277,15 @@ export async function awaitUsableToken(): Promise<string | null> {
  * repeat is still 401. Without a stored token nothing is renewed (pre-login steps).
  */
 export async function fetchWithSession(send: (token: string | null) => Promise<Response>): Promise<Response> {
-  let token = getStoredToken();
+  let token = tokenForThisTab();
   if (!token) return send(null);
   const expiresAt = Number(localStorage.getItem(EXPIRES_AT_KEY));
   if (Number.isFinite(expiresAt) && expiresAt > 0 && Date.now() >= expiresAt - REFRESH_LEEWAY_MS) {
     try {
       token = await refreshSession(token);
     } catch {
-      // Refused: already announced. Network failure: try with what we have.
-      token = getStoredToken();
+      // Refused: already announced. Network failure: try with what we have, if it still belongs to this tab.
+      token = tokenForThisTab();
     }
   }
   const response = await send(token);
@@ -287,7 +317,6 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
     if (event.key === null || event.key === TOKEN_KEY || event.key === EXPIRES_AT_KEY) {
       const stored = subjectOf(getStoredToken());
       if (knownSubject && stored && stored !== knownSubject) announceAccountSwitch();
-      else if (stored) knownSubject = stored;
       scheduleFromStorage();
     }
   });

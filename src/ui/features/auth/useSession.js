@@ -1,7 +1,7 @@
 import { clearRequestMemory } from "../cards/model/hooks/requestKey.js";
 import { clearDebtNotice } from "../debts/shared/debtNotice.jsx";
 import axios from "axios";
-import { ACCOUNT_SWITCHED_EVENT, refreshAfterEntitlementChange, storedTokenEntitlement } from "../../../api/session";
+import { ACCOUNT_SWITCHED_EVENT, adoptStoredAccount, refreshAfterEntitlementChange, storedTokenEntitlement } from "../../../api/session";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   formatSessionApiError,
@@ -107,8 +107,9 @@ export function useSession() {
 
   // Uma tentativa por divergência: o banco diz "tem direito" e o crachá guardado diz que não.
   const entitlementRenewalTriedRef = useRef(false);
-  // Número da execução do `bootstrap` mais recente: uma execução superada (troca de conta, saída) não grava nada.
-  const bootstrapRunRef = useRef(0);
+  // Época da sessão: sobe a cada `bootstrap`, saída e troca de conta. Quem começou numa época anterior (bootstrap,
+  // refreshAccess, refreshMemberships) não grava nada quando volta: o que ele trouxe é de outra sessão.
+  const sessionEpochRef = useRef(0);
 
   // Todo fim de sessão passa por aqui — logout, token expirado e falha de
   // bootstrap. É o único ponto por onde dá para garantir que nada de um usuário
@@ -163,8 +164,8 @@ export function useSession() {
 
   /** Corre o bootstrap e diz se ele foi superado por outra execução (ou por troca de conta/saída): nesse caso não gravou nada. */
   const runBootstrap = useCallback(async () => {
-    const run = ++bootstrapRunRef.current;
-    const superseded = () => bootstrapRunRef.current !== run;
+    const run = ++sessionEpochRef.current;
+    const superseded = () => sessionEpochRef.current !== run;
     const done = (result) => ({ session: result, superseded: false });
     const dropped = { session: null, superseded: true };
 
@@ -247,14 +248,20 @@ export function useSession() {
 
   const refreshAccess = useCallback(async () => {
     if (!isAuthenticated()) return null;
+    const epoch = sessionEpochRef.current;
+    const superseded = () => sessionEpochRef.current !== epoch;
     try {
       const user = await getCurrentUser();
-      if (!(await renewStaleEntitlement(user))) {
+      if (superseded()) return null;
+      const renewed = await renewStaleEntitlement(user);
+      if (superseded()) return null;
+      if (!renewed) {
         resetSession({ notice: SESSION_ENDED_MESSAGE });
         return null;
       }
       const entitled = !accessLocked(user);
       const memberships = entitled ? (await getMyOrganizations()).organizations : [];
+      if (superseded()) return null;
       const organizations = personalOrganizations(memberships);
       const activeOrgId = entitled ? pickActiveOrgId(organizations) : null;
       if (!entitled) setViewedClient(null);
@@ -270,7 +277,9 @@ export function useSession() {
 
   /** Relê só os vínculos de consultor (a visão do cliente confirma o acesso). Falha sobe para quem chamou. */
   const refreshMemberships = useCallback(async () => {
+    const epoch = sessionEpochRef.current;
     const list = consultantMemberships((await getMyOrganizations()).organizations);
+    if (sessionEpochRef.current !== epoch) return list;
     setSession((current) => (current.isAuthenticated ? { ...current, consultantMemberships: list } : current));
     return list;
   }, []);
@@ -292,7 +301,9 @@ export function useSession() {
 
     // Outra pessoa entrou em outra aba: esta aba recomeça como quem está no armazenamento (o token NÃO é apagado).
     const handleAccountSwitched = () => {
-      // O `bootstrap` abaixo é uma execução nova: a de quem estava em voo fica superada.
+      // A aba passa a ser da pessoa que está no armazenamento; o `bootstrap` abaixo é uma execução nova
+      // (a época sobe e quem estava em voo fica superado).
+      adoptStoredAccount();
       persistActiveOrgId(null);
       resetSession();
       void bootstrap();
@@ -365,7 +376,7 @@ export function useSession() {
   );
 
   const signOut = useCallback(() => {
-    bootstrapRunRef.current += 1;
+    sessionEpochRef.current += 1;
     // Antes de apagar o token: o aparelho não pode continuar recebendo avisos desta conta. Sem esperar nem falhar.
     teardownPushOnLogout().catch(() => {});
     logoutApi();
