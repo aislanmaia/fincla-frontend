@@ -205,6 +205,24 @@ describe("painel do administrador Fincla", () => {
     await waitFor(() => expect(mocks.getAdminUsers.mock.calls.length).toBeGreaterThan(before));
   });
 
+  it("mostra na ficha do membro o dono da conta e o acesso dele", async () => {
+    localStorage.setItem("auth_token", "admin-token");
+    mocks.getAdminMe.mockResolvedValue({ id: "admin-1", email: "aislan.sousamaia@gmail.com", is_admin: true });
+    const subscription = { plan: "pro", status: "expired", billing_cycle: "monthly", gateway_provider: "member", current_period_start: null, current_period_end: null, cancel_at_period_end: false, cancelled_at: null };
+    const access = { state: "suspended", reason: "owner_inactive", member_of: ["Casa"] };
+    mocks.getAdminUsers.mockResolvedValue({ items: [{ id: "user-7", email: "membro@example.com", first_name: "Membro", last_name: null, blocked_at: null, subscription, access }], total: 1, limit: 20, offset: 0 });
+    mocks.getAdminUser.mockResolvedValue({ id: "user-7", email: "membro@example.com", first_name: "Membro", last_name: null, created_at: "2026-11-23", onboarding_completed: true, password_pending: false, blocked_at: null, subscription, access, organizations: [{ id: "org-1", name: "Casa", role: "member", owner: { id: "u-1", email: "dono@example.com", access: { state: "suspended", reason: "expired" } } }], invoices: [] });
+
+    render(<AdminApp />);
+    expect(await screen.findByText("Atenção agora")).toBeInTheDocument();
+    fireEvent.click(screen.getAllByRole("button", { name: "Contas" })[0]);
+    fireEvent.click(await screen.findByRole("button", { name: /Membro/ }));
+    const reason = await screen.findByText(/o dono da conta perdeu o acesso/);
+    expect(reason.closest("dd")).toHaveTextContent("membro de Casa");
+    const org = screen.getByText(/dono@example\.com/);
+    expect(org.closest("p")).toHaveTextContent(/Dono: dono@example\.com.*Sem acesso.*assinatura expirada/);
+  });
+
   it("permite pesquisar contas e abrir os detalhes de assinatura", async () => {
     localStorage.setItem("auth_token", "admin-token");
     mocks.getAdminMe.mockResolvedValue({ id: "admin-1", email: "aislan.sousamaia@gmail.com", is_admin: true });

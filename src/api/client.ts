@@ -9,7 +9,7 @@ import {
   isSafeError,
   sanitizeUnknownErrorMessage,
 } from './apiError';
-import { ACCESS_DENIED_EVENT } from './accessEvents';
+import { ACCESS_DENIED_EVENT, type AccessDeniedDetail } from './accessEvents';
 import { API_CONFIG } from './config';
 import { awaitUsableToken, clearSession, getStoredToken, isSessionRoute, refreshSession } from './session';
 
@@ -40,6 +40,16 @@ const apiClient = axios.create({
 // escrita do produto e evita "request abortado" no meio do POST.
 const WRITE_TIMEOUT_MS = 30_000;
 const WRITE_METHODS = new Set(['post', 'put', 'patch', 'delete']);
+
+/** The `code` (never the message text) of a 403 body `{ detail: { code } }`, and the organization the request named. */
+function accessDeniedDetail(error: AxiosError): AccessDeniedDetail {
+  const body = error.response?.data as { detail?: { code?: unknown } | string } | undefined;
+  const code = typeof body?.detail === 'object' && typeof body.detail?.code === 'string' ? body.detail.code : null;
+  const params = error.config?.params as { organization_id?: unknown } | undefined;
+  const fromPath = /\/organizations\/([^/?]+)/.exec(error.config?.url ?? '')?.[1];
+  const named = typeof params?.organization_id === 'string' ? params.organization_id : fromPath;
+  return { code, organizationId: named ?? null };
+}
 
 // Interceptor para adicionar token automaticamente + ajustar timeout em writes.
 apiClient.interceptors.request.use(async (config) => {
@@ -145,7 +155,7 @@ apiClient.interceptors.response.use(
     }
 
     if (error.response?.status === 403 && typeof window !== 'undefined') {
-      window.dispatchEvent(new CustomEvent(ACCESS_DENIED_EVENT));
+      window.dispatchEvent(new CustomEvent<AccessDeniedDetail>(ACCESS_DENIED_EVENT, { detail: accessDeniedDetail(error) }));
     }
 
     if (isSafeToRetry(error)) {

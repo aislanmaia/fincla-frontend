@@ -1,4 +1,5 @@
 import { SponsoredAccessPage } from "./pages/SponsoredAccessPage.jsx";
+import { MemberAccessPausedPage, OwnerInactiveOrgNotice, isOwnerInactiveMember, useOwnerInactiveOrg } from "./pages/MemberAccessPausedPage.jsx";
 import { refundOfPurchase } from "./features/cardDetail/actions/refundOfPurchase.js";
 import { buildTxModalPreConfig } from "./features/novaTransacao/buildTxModalPreConfig.js";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
@@ -309,7 +310,7 @@ export default function App() {
 
   useEffect(() => {
     const subscription = session.user?.subscription;
-    const locked = session.isAuthenticated && subscription?.gateway_provider !== "sponsored" &&
+    const locked = session.isAuthenticated && subscription?.gateway_provider !== "sponsored" && !isOwnerInactiveMember(session.user) &&
       (subscription?.is_entitled === false || (subscription?.status === "pending_payment" && subscription?.is_entitled !== true));
     if (locked && !["/access", "/checkout", "/consultant-checkout"].includes(pathname)) {
       navigate({ to: "/access", replace: true });
@@ -325,6 +326,10 @@ export default function App() {
       navigate({ to: "/", replace: true });
     }
   }, [session.isAuthenticated, session.user, pathname, navigate]);
+
+  // A member in an account whose owner lost access (403 owner_inactive): notice instead of content.
+  const ownerInactive = useOwnerInactiveOrg(session.activeOrgId);
+  const ownOrganization = session.organizations?.find((item) => item.membership?.role === "owner")?.organization ?? null;
 
   // "Minha conta" existe? A sessão já descartou os vínculos de consultor (orgs de
   // cliente), então qualquer org que sobrou é do próprio usuário.
@@ -590,6 +595,9 @@ export default function App() {
 
   if (session.isAuthenticated && session.user?.subscription?.gateway_provider === "sponsored" && (session.user.subscription.is_entitled === false || pathname === "/checkout")) return <SponsoredAccessPage session={session} />;
 
+  // A member whose owner lost access has nothing to pay: the explanation, never the payment screen.
+  if (session.isAuthenticated && isOwnerInactiveMember(session.user) && session.user.subscription.is_entitled === false) return <MemberAccessPausedPage session={session} />;
+
   if (pathname === "/signup") return <SignupChoicePage />;
   if (session.isAuthenticated && pathname === "/access") return <AccessPage session={session} />;
   if (session.isAuthenticated && session.user?.subscription?.status === "past_due" && ["/checkout", "/consultant-checkout"].includes(pathname)) return <AccessPage session={session} />;
@@ -815,7 +823,9 @@ export default function App() {
               />
             </FirstStepsSlot>
           )}
-          {showPage ? (
+          {showPage && !isClientView && ownerInactive.blockedOrgId ? (
+            <OwnerInactiveOrgNotice ownOrganization={ownOrganization} onSwitch={session.setActiveOrganization} onRetry={ownerInactive.retry} />
+          ) : showPage ? (
             <ErrorBoundary key={outletKey}><BootAwarePageEnter key={outletKey} fill={selfScrollingScreen} fillMin={fillsHeight}><Outlet /></BootAwarePageEnter></ErrorBoundary>
           ) : (
             <ClientViewPending />
