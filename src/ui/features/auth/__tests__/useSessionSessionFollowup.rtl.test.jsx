@@ -157,4 +157,56 @@ describe("entitlement in the database but not in the badge", () => {
     expect(result.current.isAuthenticated).toBe(false);
     expect(result.current.notice).toBe(SESSION_ENDED);
   });
+
+  it("a renewal that fails and leaves the storage empty ends the opening: not stuck loading, neutral notice", async () => {
+    localStorage.setItem("auth_token", tokenWith({ sub: "u", ent: false }));
+    vi.mocked(getCurrentUser).mockResolvedValue(ENTITLED);
+    vi.mocked(refreshAfterEntitlementChange).mockImplementation(async () => {
+      localStorage.removeItem("auth_token");
+      throw new Error("boom");
+    });
+    const { result } = await mount();
+    expect(result.current.isBootstrapping).toBe(false);
+    expect(result.current.notice).toBe(SESSION_ENDED);
+    expect(result.current.isAuthenticated).toBe(false);
+  });
+
+  it("refreshAccess: the same failure resets the session with the notice", async () => {
+    localStorage.setItem("auth_token", tokenWith({ sub: "u", ent: true }));
+    vi.mocked(getCurrentUser).mockResolvedValue(ENTITLED);
+    const { result } = await mount();
+    localStorage.setItem("auth_token", tokenWith({ sub: "u", ent: false }));
+    vi.mocked(refreshAfterEntitlementChange).mockImplementation(async () => { localStorage.removeItem("auth_token"); });
+    await act(async () => { await result.current.refreshAccess(); });
+    expect(result.current.isAuthenticated).toBe(false);
+    expect(result.current.notice).toBe(SESSION_ENDED);
+  });
+});
+
+describe("another person signed in on another tab", () => {
+  const PERSON_Y = { id: "y", onboarding_completed: true, subscription: { status: "active", is_entitled: true } };
+  it("restarts as the person in the storage, without the previous person's data, keeping the token", async () => {
+    const x = tokenWith({ sub: "x", ent: true });
+    localStorage.setItem("auth_token", x);
+    vi.mocked(getCurrentUser).mockResolvedValue({ ...ENTITLED, id: "x" });
+    vi.mocked(getMyOrganizations).mockResolvedValue({ organizations: [{ organization: { id: "org-x" }, role: "owner" }] });
+    const { result } = await mount();
+    expect(result.current.user.id).toBe("x");
+    const y = tokenWith({ sub: "y", ent: true });
+    localStorage.setItem("auth_token", y);
+    let resolveY;
+    vi.mocked(getCurrentUser).mockReturnValue(new Promise((resolve) => { resolveY = () => resolve(PERSON_Y); }));
+    vi.mocked(getMyOrganizations).mockResolvedValue({ organizations: [{ organization: { id: "org-y" }, role: "owner" }] });
+    act(() => { window.dispatchEvent(new CustomEvent("fincla:account-switched")); });
+    // while Y loads, nothing of X is left in the state
+    expect(result.current.user).toBeNull();
+    expect(result.current.organizations).toEqual([]);
+    expect(result.current.activeOrgId).toBeNull();
+    await act(async () => { resolveY(); });
+    await waitFor(() => expect(result.current.user?.id).toBe("y"));
+    expect(result.current.activeOrgId).toBe("org-y");
+    expect(result.current.organizations.map((o) => o.organization.id)).toEqual(["org-y"]);
+    expect(localStorage.getItem("auth_token")).toBe(y);
+    expect(logout).not.toHaveBeenCalled();
+  });
 });

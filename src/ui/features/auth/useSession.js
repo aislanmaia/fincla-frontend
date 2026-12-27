@@ -1,7 +1,7 @@
 import { clearRequestMemory } from "../cards/model/hooks/requestKey.js";
 import { clearDebtNotice } from "../debts/shared/debtNotice.jsx";
 import axios from "axios";
-import { refreshAfterEntitlementChange, storedTokenEntitlement } from "../../../api/session";
+import { ACCOUNT_SWITCHED_EVENT, refreshAfterEntitlementChange, storedTokenEntitlement } from "../../../api/session";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   formatSessionApiError,
@@ -178,7 +178,10 @@ export function useSession() {
     try {
       const user = await getCurrentUser();
       // Renovação que encerrou a sessão (sem token depois dela): o aviso já foi dado, o bootstrap para aqui.
-      if (!(await renewStaleEntitlement(user))) return null;
+      if (!(await renewStaleEntitlement(user))) {
+        resetSession({ notice: SESSION_ENDED_MESSAGE });
+        return null;
+      }
       const locked = accessLocked(user);
       if (locked) setViewedClient(null);
       const orgResponse = locked
@@ -231,7 +234,10 @@ export function useSession() {
     if (!isAuthenticated()) return null;
     try {
       const user = await getCurrentUser();
-      if (!(await renewStaleEntitlement(user))) return null;
+      if (!(await renewStaleEntitlement(user))) {
+        resetSession({ notice: SESSION_ENDED_MESSAGE });
+        return null;
+      }
       const entitled = !accessLocked(user);
       const memberships = entitled ? (await getMyOrganizations()).organizations : [];
       const organizations = personalOrganizations(memberships);
@@ -245,7 +251,7 @@ export function useSession() {
       // already handled by fincla:auth-expired in the API client.
       return null;
     }
-  }, [renewStaleEntitlement, setViewedClient]);
+  }, [renewStaleEntitlement, resetSession, setViewedClient]);
 
   /** Relê só os vínculos de consultor (a visão do cliente confirma o acesso). Falha sobe para quem chamou. */
   const refreshMemberships = useCallback(async () => {
@@ -269,11 +275,20 @@ export function useSession() {
     // Voltou a internet com a tela "Não foi possível conectar" aberta: tenta sozinho.
     const handleOnline = () => { if (connectionErrorRef.current) void bootstrap(); };
 
+    // Outra pessoa entrou em outra aba: esta aba recomeça como quem está no armazenamento (o token NÃO é apagado).
+    const handleAccountSwitched = () => {
+      persistActiveOrgId(null);
+      resetSession();
+      void bootstrap();
+    };
+
     window.addEventListener("fincla:auth-expired", handleAuthExpired);
+    window.addEventListener(ACCOUNT_SWITCHED_EVENT, handleAccountSwitched);
     window.addEventListener("online", handleOnline);
     window.addEventListener(PASSKEY_LOGIN_EVENT, handlePasskeyLogin);
     return () => {
       window.removeEventListener("fincla:auth-expired", handleAuthExpired);
+      window.removeEventListener(ACCOUNT_SWITCHED_EVENT, handleAccountSwitched);
       window.removeEventListener("online", handleOnline);
       window.removeEventListener(PASSKEY_LOGIN_EVENT, handlePasskeyLogin);
     };

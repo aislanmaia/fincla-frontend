@@ -54,6 +54,40 @@ function subjectOf(token: string | null): string | null {
   return typeof sub === 'string' ? sub : null;
 }
 
+/** Another tab signed in as a different person: this tab must start over as whoever is in the storage. */
+export const ACCOUNT_SWITCHED_EVENT = 'fincla:account-switched';
+
+export class AccountSwitchedError extends Error {
+  constructor() {
+    super('another person signed in on another tab');
+    this.name = 'AccountSwitchedError';
+  }
+}
+
+/** Subject of the token this tab last stored or saw; a change of it in the storage means another person. */
+let knownSubject: string | null = null;
+
+function announceAccountSwitch(): void {
+  knownSubject = subjectOf(getStoredToken());
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(ACCOUNT_SWITCHED_EVENT));
+}
+
+/**
+ * A token written by another tab replaced the one this call worked with. Same person: use it.
+ * Another person: this tab must never keep working as the first one with the second one's badge.
+ * The storage is left alone (the new login is legitimate).
+ */
+function adoptStoredToken(stored: string, previous: string | null): string {
+  const before = subjectOf(previous);
+  const after = subjectOf(stored);
+  if (before && after && before !== after) {
+    announceAccountSwitch();
+    throw new AccountSwitchedError();
+  }
+  scheduleFromStorage();
+  return stored;
+}
+
 /** The `ent` claim of the stored token; null when there is no token or it does not carry the claim. */
 export function storedTokenEntitlement(): boolean | null {
   const ent = claimsOf(getStoredToken())?.ent;
@@ -88,6 +122,7 @@ export function storeSession(token: string, expiresIn?: number | null): void {
 
 function writeSession(token: string, expiresIn?: number | null): void {
   localStorage.setItem(TOKEN_KEY, token);
+  knownSubject = subjectOf(token);
   if (typeof expiresIn === 'number' && Number.isFinite(expiresIn)) {
     localStorage.setItem(EXPIRES_AT_KEY, String(Date.now() + expiresIn * 1000));
   } else {
@@ -99,6 +134,7 @@ function writeSession(token: string, expiresIn?: number | null): void {
 export function clearSession(): void {
   generation += 1;
   cancelTimer();
+  knownSubject = null;
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(EXPIRES_AT_KEY);
 }
@@ -116,10 +152,7 @@ const isTerminal = (error: unknown): boolean => {
 async function callRefresh(staleToken: string | null): Promise<string> {
   // Another tab (or an earlier refresh in this one) already replaced the token that failed.
   const current = getStoredToken();
-  if (current && staleToken && current !== staleToken) {
-    scheduleFromStorage();
-    return current;
-  }
+  if (current && staleToken && current !== staleToken) return adoptStoredToken(current, staleToken);
   const startedAt = generation;
   try {
     const response = await sessionHttp.post<{ token: string; expires_in?: number }>('/auth/session/refresh', {}, { headers: sessionClientHeaders() });
@@ -130,8 +163,7 @@ async function callRefresh(staleToken: string | null): Promise<string> {
     if (current && getStoredToken() !== current) {
       const stored = getStoredToken();
       if (!stored) throw new Error('session ended in another tab during refresh');
-      scheduleFromStorage();
-      return stored;
+      return adoptStoredToken(stored, current);
     }
     const previousSub = subjectOf(staleToken ?? current);
     const nextSub = subjectOf(response.data.token);
@@ -144,7 +176,12 @@ async function callRefresh(staleToken: string | null): Promise<string> {
   } catch (error) {
     // Refused (expired, revoked, reused key or blocked account): the session is over.
     // Network and 5xx failures say nothing about the session, so the token stays.
-    if (generation === startedAt && isTerminal(error)) announceExpired();
+    if (generation === startedAt && isTerminal(error)) {
+      const stored = getStoredToken();
+      // Another tab stored a new login while this was in flight: the refusal is about the old one, never erase the new.
+      if (stored === current) announceExpired();
+      else if (stored) return adoptStoredToken(stored, current);
+    }
     throw error;
   }
 }
@@ -247,7 +284,13 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', onVisibilityChange);
   // Another tab renewed (or left): follow its token and expiry instead of renewing again.
   window.addEventListener('storage', (event) => {
-    if (event.key === null || event.key === TOKEN_KEY || event.key === EXPIRES_AT_KEY) scheduleFromStorage();
+    if (event.key === null || event.key === TOKEN_KEY || event.key === EXPIRES_AT_KEY) {
+      const stored = subjectOf(getStoredToken());
+      if (knownSubject && stored && stored !== knownSubject) announceAccountSwitch();
+      else if (stored) knownSubject = stored;
+      scheduleFromStorage();
+    }
   });
+  knownSubject = subjectOf(getStoredToken());
   scheduleFromStorage();
 }
