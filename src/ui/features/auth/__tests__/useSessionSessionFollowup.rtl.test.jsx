@@ -45,9 +45,9 @@ const mount = async () => {
 };
 
 describe("bootstrap with a refused session", () => {
-  it.each([[401], [403]])("%s with a stored token shows the friendly message, never the server detail", async (status) => {
+  it("401 with a stored token shows the friendly message, never the server detail", async () => {
     localStorage.setItem("auth_token", tokenWith({ sub: "u", ent: true }));
-    vi.mocked(getCurrentUser).mockRejectedValueOnce(httpError(status));
+    vi.mocked(getCurrentUser).mockRejectedValueOnce(httpError(401));
     const { result } = await mount();
     expect(result.current.error).toBe(SESSION_ENDED);
     expect(result.current.error).not.toContain("Token inválido");
@@ -67,9 +67,9 @@ describe("bootstrap with a refused session", () => {
     expect(getCurrentUser).not.toHaveBeenCalled();
   });
 
-  it("other 4xx keep the server message", async () => {
+  it.each([[403], [404]])("%s keeps the server message (a refusal with a reason, e.g. a blocked account)", async (status) => {
     localStorage.setItem("auth_token", tokenWith({ sub: "u", ent: true }));
-    vi.mocked(getCurrentUser).mockRejectedValueOnce(httpError(404));
+    vi.mocked(getCurrentUser).mockRejectedValueOnce(httpError(status));
     const { result } = await mount();
     expect(result.current.error).toBe("Token inválido");
   });

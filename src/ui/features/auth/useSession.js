@@ -30,11 +30,12 @@ import { clearDashboardCache } from "../dashboard/dashboardCache.js";
 import { isTransientBootstrapError } from "./transientError.js";
 import { PASSKEY_LOGIN_EVENT } from "../passkeys/passkeyEvents.js";
 
-/** Sessão recusada pelo servidor (crachá vencido, renovação negada): não é erro da pessoa, é aviso. */
+/** Sessão recusada pelo servidor (crachá vencido, renovação negada): não é erro da pessoa, é aviso.
+ * Só o 401: um 403 é uma recusa com motivo (conta bloqueada, por exemplo) e a frase do servidor diz qual. */
 const SESSION_ENDED_MESSAGE = "Sua sessão terminou. Entre novamente para continuar.";
 
 function isAuthFailure(error) {
-  return axios.isAxiosError(error) && (error.response?.status === 401 || error.response?.status === 403);
+  return axios.isAxiosError(error) && error.response?.status === 401;
 }
 
 const ACTIVE_ORG_KEY = "fincla_active_org_id";
