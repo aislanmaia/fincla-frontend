@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login, logout } from '../auth';
 import apiClient from '../client';
 import { verifyLogin } from '../passkeys';
-import { clearSession, endSession, refreshAfterEntitlementChange, refreshSession, sessionHttp, storeSession } from '../session';
+import { ACCOUNT_SWITCHED_EVENT, AccountSwitchedError, clearSession, endSession, refreshAfterEntitlementChange, refreshSession, sessionHttp, storedTokenEntitlement, storeSession } from '../session';
 
 const ok = (config: InternalAxiosRequestConfig, data: unknown, status = 200): AxiosResponse => ({ data, status, statusText: '', headers: {}, config });
 const fail = (config: InternalAxiosRequestConfig, status: number) => Promise.reject(new AxiosError('x', 'ERR_BAD_REQUEST', config, null, ok(config, {}, status)));
@@ -191,5 +191,192 @@ describe('passkey verify', () => {
     await verifyLogin({ challenge_id: 'c', credential: {} });
     expect(seen?.withCredentials).toBe(true);
     expect(Number(localStorage.getItem('auth_expires_at'))).toBeGreaterThan(Date.now());
+  });
+});
+
+describe('logout in another tab while a refresh is in flight', () => {
+  it('discards the answer: nothing is written and no timer is scheduled', async () => {
+    vi.useFakeTimers();
+    storeSession(jwt('a'), 900);
+    let release: (() => void) | undefined;
+    sessionAdapter = (config) => new Promise((resolve) => { release = () => resolve(ok(config, { token: jwt('a'), expires_in: 900 })); });
+    const pending = refreshSession().catch(() => 'discarded');
+    await vi.advanceTimersByTimeAsync(0);
+    // the other tab left: only localStorage changes here, `generation` is untouched
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('auth_expires_at');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'auth_token' }));
+    release?.();
+    await pending;
+    expect(localStorage.getItem('auth_token')).toBeNull();
+    await vi.advanceTimersByTimeAsync(2_000_000);
+    expect(refreshCount()).toBe(1);
+  });
+});
+
+describe('logout and login in another tab while a refresh is in flight', () => {
+  const inFlight = async () => {
+    storeSession(jwt('a'), 900);
+    let release: (() => void) | undefined;
+    sessionAdapter = (config) => new Promise((resolve) => { release = () => resolve(ok(config, { token: jwt('a'), expires_in: 900 })); });
+    const pending = refreshSession().then((value) => value, () => 'discarded');
+    await vi.advanceTimersByTimeAsync(0);
+    return { release: () => release?.(), pending };
+  };
+
+  it('does not overwrite the token the other tab just stored, and hands that one back', async () => {
+    vi.useFakeTimers();
+    const { release, pending } = await inFlight();
+    localStorage.setItem('auth_token', 'login-in-other-tab');
+    localStorage.setItem('auth_expires_at', String(Date.now() + 900_000));
+    release();
+    expect(await pending).toBe('login-in-other-tab');
+    expect(localStorage.getItem('auth_token')).toBe('login-in-other-tab');
+  });
+
+  it('with the storage empty it still fails, as before', async () => {
+    vi.useFakeTimers();
+    const { release, pending } = await inFlight();
+    localStorage.removeItem('auth_token');
+    release();
+    expect(await pending).toBe('discarded');
+    expect(localStorage.getItem('auth_token')).toBeNull();
+  });
+});
+
+describe('storage listener (other tabs)', () => {
+  it('a token written by another tab into a tab with no timer schedules the renewal', async () => {
+    vi.useFakeTimers();
+    localStorage.setItem('auth_token', jwt('a'));
+    localStorage.setItem('auth_expires_at', String(Date.now() + 900_000));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'auth_token' }));
+    await vi.advanceTimersByTimeAsync(830_000);
+    expect(refreshCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(refreshCount()).toBe(1);
+  });
+
+  it('a logout in another tab cancels the scheduled renewal', async () => {
+    vi.useFakeTimers();
+    storeSession(jwt('a'), 900);
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('auth_expires_at');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'auth_token' }));
+    await vi.advanceTimersByTimeAsync(2_000_000);
+    expect(refreshCount()).toBe(0);
+  });
+});
+
+describe('storedTokenEntitlement', () => {
+  const withClaims = (claims: object) => `h.${btoa(JSON.stringify(claims)).replace(/=+$/, '')}.s`;
+  it('reads ent from the stored token payload', () => {
+    localStorage.setItem('auth_token', withClaims({ sub: 'a', ent: false }));
+    expect(storedTokenEntitlement()).toBe(false);
+    localStorage.setItem('auth_token', withClaims({ sub: 'a', ent: true }));
+    expect(storedTokenEntitlement()).toBe(true);
+  });
+  it('is null without a token, with garbage or without the claim', () => {
+    expect(storedTokenEntitlement()).toBeNull();
+    localStorage.setItem('auth_token', 'garbage');
+    expect(storedTokenEntitlement()).toBeNull();
+    localStorage.setItem('auth_token', withClaims({ sub: 'a' }));
+    expect(storedTokenEntitlement()).toBeNull();
+  });
+});
+
+describe('another person signed in on another tab', () => {
+  const tokenOf = (sub: string, extra = 'v1') => `h.${btoa(JSON.stringify({ sub, extra })).replace(/=+$/, '')}.s`;
+  let switched = 0;
+  const onSwitched = () => { switched += 1; };
+  beforeEach(() => { switched = 0; window.addEventListener(ACCOUNT_SWITCHED_EVENT, onSwitched); });
+  afterEach(() => window.removeEventListener(ACCOUNT_SWITCHED_EVENT, onSwitched));
+
+  const inFlight = async (first: string) => {
+    storeSession(first, 900);
+    let release: (() => void) | undefined;
+    let refuse: ((status: number) => void) | undefined;
+    sessionAdapter = (config) => new Promise((resolve, reject) => {
+      release = () => resolve(ok(config, { token: first, expires_in: 900 }));
+      refuse = (status) => reject(new AxiosError('x', 'ERR_BAD_REQUEST', config, null, ok(config, {}, status)));
+    });
+    const pending = refreshSession().then((value) => value, (error) => error);
+    await vi.advanceTimersByTimeAsync(0);
+    return { release: () => release?.(), refuse: (status: number) => refuse?.(status), pending };
+  };
+  const otherTabSignsIn = (token: string) => {
+    localStorage.setItem('auth_token', token);
+    localStorage.setItem('auth_expires_at', String(Date.now() + 900_000));
+  };
+
+  it('an answer that arrives after another person signed in fails, announces the switch and keeps the new token', async () => {
+    vi.useFakeTimers();
+    const { release, pending } = await inFlight(tokenOf('x'));
+    otherTabSignsIn(tokenOf('y'));
+    release();
+    expect(await pending).toBeInstanceOf(AccountSwitchedError);
+    expect(switched).toBe(1);
+    expect(localStorage.getItem('auth_token')).toBe(tokenOf('y'));
+  });
+
+  it('the same person signed in again: hands the stored token back, no switch', async () => {
+    vi.useFakeTimers();
+    const { release, pending } = await inFlight(tokenOf('x'));
+    otherTabSignsIn(tokenOf('x', 'v2'));
+    release();
+    expect(await pending).toBe(tokenOf('x', 'v2'));
+    expect(switched).toBe(0);
+  });
+
+  it('a refusal in flight does not erase the login of another tab (same person)', async () => {
+    vi.useFakeTimers();
+    const { refuse, pending } = await inFlight(tokenOf('x'));
+    otherTabSignsIn(tokenOf('x', 'v2'));
+    refuse(401);
+    expect(await pending).toBe(tokenOf('x', 'v2'));
+    expect(localStorage.getItem('auth_token')).toBe(tokenOf('x', 'v2'));
+  });
+
+  it('a refusal in flight after another person signed in announces the switch, not an expiry, and keeps the token', async () => {
+    vi.useFakeTimers();
+    const expired = vi.fn();
+    window.addEventListener('fincla:auth-expired', expired);
+    const { refuse, pending } = await inFlight(tokenOf('x'));
+    otherTabSignsIn(tokenOf('y'));
+    refuse(401);
+    expect(await pending).toBeInstanceOf(AccountSwitchedError);
+    window.removeEventListener('fincla:auth-expired', expired);
+    expect(expired).not.toHaveBeenCalled();
+    expect(switched).toBe(1);
+    expect(localStorage.getItem('auth_token')).toBe(tokenOf('y'));
+  });
+
+  it('a request that left with the old person badge is not repeated with the new one', async () => {
+    storeSession(tokenOf('x'), 900);
+    const sent: string[] = [];
+    apiClient.defaults.adapter = async (config) => {
+      sent.push(String(config.headers.Authorization));
+      return fail(config, 401);
+    };
+    otherTabSignsIn(tokenOf('y'));
+    await expect(apiClient.post('/things', {}, { headers: { Authorization: `Bearer ${tokenOf('x')}` } })).rejects.toBeTruthy();
+    expect(sent).toEqual([`Bearer ${tokenOf('x')}`]);
+    expect(refreshCount()).toBe(0);
+    expect(switched).toBe(1);
+    expect(localStorage.getItem('auth_token')).toBe(tokenOf('y'));
+  });
+
+  it('a storage event that changes the token to another person announces the switch once', () => {
+    storeSession(tokenOf('x'), 900);
+    otherTabSignsIn(tokenOf('y'));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'auth_token' }));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'auth_expires_at' }));
+    expect(switched).toBe(1);
+  });
+
+  it('a storage event with a renewed token of the same person announces nothing', () => {
+    storeSession(tokenOf('x'), 900);
+    otherTabSignsIn(tokenOf('x', 'v2'));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'auth_token' }));
+    expect(switched).toBe(0);
   });
 });

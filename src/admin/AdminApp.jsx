@@ -41,6 +41,13 @@ export function AdminApp() {
     setSection(nextSection);
   }
 
+  // Outra pessoa entrou em outra aba: o painel recomeça como quem está no armazenamento.
+  useEffect(() => {
+    const restart = () => window.location.reload();
+    window.addEventListener("fincla:account-switched", restart);
+    return () => window.removeEventListener("fincla:account-switched", restart);
+  }, []);
+
   useEffect(() => {
     if (isResettingPassword) return;
     if (!localStorage.getItem("auth_token")) return;

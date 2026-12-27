@@ -704,6 +704,7 @@ export default function App() {
       <LoginPage
         onLogin={session.signIn}
         initialError={session.error}
+        initialNotice={session.notice}
         onRequestPasswordReset={session.requestPasswordReset}
         showDemoAccessHint={mockDataEnabled}
       />

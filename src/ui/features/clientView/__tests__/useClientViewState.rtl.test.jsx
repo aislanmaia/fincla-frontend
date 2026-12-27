@@ -66,6 +66,26 @@ describe("useClientViewState", () => {
     expect(getOrganization).not.toHaveBeenCalled();
   });
 
+  it("a membership refresh that was superseded (null) means 'unknown': nothing is lost", async () => {
+    session = base({ consultantMemberships: [], refreshMemberships: vi.fn(async () => null) });
+    const { result } = mount();
+    await waitFor(() => expect(session.refreshMemberships).toHaveBeenCalled());
+    await act(async () => {});
+    expect(result.current.status).not.toBe("lost");
+    expect(result.current.notice).toBeNull();
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("a 403 whose membership check was superseded (null) does not leave the client", async () => {
+    vi.mocked(getOrganization).mockRejectedValueOnce({ response: { status: 403 } });
+    session = base({ refreshMemberships: vi.fn(async () => null) });
+    const { result } = mount();
+    await waitFor(() => expect(session.refreshMemberships).toHaveBeenCalled());
+    await act(async () => {});
+    expect(result.current.status).not.toBe("lost");
+    expect(result.current.notice).toBeNull();
+  });
+
   it("R4: no link — lost, notice, back to the portfolio; dismissNotice() removes it", async () => {
     session = base({ consultantMemberships: [], refreshMemberships: vi.fn(async () => []) });
     const { result } = mount();

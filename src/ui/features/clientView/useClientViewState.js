@@ -58,7 +58,8 @@ export function useClientViewState({ session, pathname, navigate }) {
     const check = Promise.resolve()
       .then(() => latest.current.session.refreshMemberships())
       .then((fresh) => {
-        if (hasConsultantLink(fresh, id)) return true;
+        // `null`: the session changed under the question (sign-out, another person); nothing is known.
+        if (fresh === null || hasConsultantLink(fresh, id)) return true;
         loseAccess(id);
         return false;
       })
@@ -86,7 +87,7 @@ export function useClientViewState({ session, pathname, navigate }) {
         // A client added a moment ago is not in the session's list yet: ask the server before refusing.
         if (!hasConsultantLink(current.consultantMemberships, organizationId)) {
           const fresh = await current.refreshMemberships();
-          if (cancelled) return;
+          if (cancelled || fresh === null) return;
           if (!hasConsultantLink(fresh, organizationId)) {
             loseAccess(organizationId);
             return;

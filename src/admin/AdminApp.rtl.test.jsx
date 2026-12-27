@@ -404,4 +404,17 @@ describe("painel do administrador Fincla", () => {
       max_uses: 30, discounted_charges: 2, reason: "Campanha de lançamento",
     })));
   });
+
+  it("reloads when another person signs in on another tab, so the panel restarts as the one in the storage", async () => {
+    const reload = vi.fn();
+    const original = window.location;
+    Object.defineProperty(window, "location", { configurable: true, value: { ...original, reload } });
+    try {
+      render(<AdminApp />);
+      window.dispatchEvent(new CustomEvent("fincla:account-switched"));
+      expect(reload).toHaveBeenCalledTimes(1);
+    } finally {
+      Object.defineProperty(window, "location", { configurable: true, value: original });
+    }
+  });
 });

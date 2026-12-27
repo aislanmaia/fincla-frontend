@@ -36,16 +36,89 @@ export const sessionClientHeaders = (): Record<string, string> => (isAdminClient
 const SESSION_ROUTE = /\/auth\/(login|logout|session\/|passkeys\/login\/)/;
 export const isSessionRoute = (url?: string): boolean => SESSION_ROUTE.test(url ?? '');
 
-function subjectOf(token: string | null): string | null {
+/** Reads the claims of a JWT without validating the signature (display/decision only, the server decides). */
+function claimsOf(token: string | null): Record<string, unknown> | null {
   try {
     const payload = token?.split('.')[1];
     if (!payload) return null;
     const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
-    const sub = (JSON.parse(json) as { sub?: unknown }).sub;
-    return typeof sub === 'string' ? sub : null;
+    const claims = JSON.parse(json) as unknown;
+    return claims && typeof claims === 'object' ? (claims as Record<string, unknown>) : null;
   } catch {
     return null;
   }
+}
+
+function subjectOf(token: string | null): string | null {
+  const sub = claimsOf(token)?.sub;
+  return typeof sub === 'string' ? sub : null;
+}
+
+/** Another tab signed in as a different person: this tab must start over as whoever is in the storage. */
+export const ACCOUNT_SWITCHED_EVENT = 'fincla:account-switched';
+
+export class AccountSwitchedError extends Error {
+  constructor() {
+    super('another person signed in on another tab');
+    this.name = 'AccountSwitchedError';
+  }
+}
+
+/** Subject of the token this tab last stored or saw; a change of it in the storage means another person. */
+let knownSubject: string | null = null;
+/** Person already announced as "switched to": the event fires once per switch, the tab adopts it on restart. */
+let announcedSubject: string | null = null;
+
+function announceAccountSwitch(): void {
+  const to = subjectOf(getStoredToken());
+  if (to && announcedSubject === to) return;
+  announcedSubject = to;
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(ACCOUNT_SWITCHED_EVENT));
+}
+
+/** The tab restarts as whoever is in the storage (called by the session when it handles the switch). */
+export function adoptStoredAccount(): void {
+  knownSubject = subjectOf(getStoredToken());
+  announcedSubject = null;
+}
+
+/**
+ * The ONE way a request reads the badge. Returns the stored one only when it belongs to the person who owns
+ * this tab; otherwise announces the switch and throws, so nothing leaves with someone else's badge.
+ * The owner is set by login/passkey (`storeSession`) or by the first read of a tab that has none.
+ */
+export function tokenForThisTab(): string | null {
+  const stored = getStoredToken();
+  if (!stored) return null;
+  const sub = subjectOf(stored);
+  if (knownSubject && sub && sub !== knownSubject) {
+    announceAccountSwitch();
+    throw new AccountSwitchedError();
+  }
+  if (!knownSubject && sub) knownSubject = sub;
+  return stored;
+}
+
+/**
+ * A token written by another tab replaced the one this call worked with. Same person: use it.
+ * Another person: this tab must never keep working as the first one with the second one's badge.
+ * The storage is left alone (the new login is legitimate).
+ */
+function adoptStoredToken(stored: string, previous: string | null): string {
+  const before = subjectOf(previous);
+  const after = subjectOf(stored);
+  if (before && after && before !== after) {
+    announceAccountSwitch();
+    throw new AccountSwitchedError();
+  }
+  scheduleFromStorage();
+  return stored;
+}
+
+/** The `ent` claim of the stored token; null when there is no token or it does not carry the claim. */
+export function storedTokenEntitlement(): boolean | null {
+  const ent = claimsOf(getStoredToken())?.ent;
+  return typeof ent === 'boolean' ? ent : null;
 }
 
 export const getStoredToken = (): string | null => localStorage.getItem(TOKEN_KEY);
@@ -71,10 +144,14 @@ function scheduleFromStorage() {
 /** Keeps the token and, when the server said how long it lives, schedules the next renewal. */
 export function storeSession(token: string, expiresIn?: number | null): void {
   generation += 1;
+  // Only a login/passkey of this tab (and `adoptStoredAccount`) decides who owns the tab.
+  knownSubject = subjectOf(token);
+  announcedSubject = null;
   writeSession(token, expiresIn);
 }
 
 function writeSession(token: string, expiresIn?: number | null): void {
+  // Never touches `knownSubject`: a renewal keeps the owner of the tab, whoever the answer belongs to.
   localStorage.setItem(TOKEN_KEY, token);
   if (typeof expiresIn === 'number' && Number.isFinite(expiresIn)) {
     localStorage.setItem(EXPIRES_AT_KEY, String(Date.now() + expiresIn * 1000));
@@ -87,6 +164,8 @@ function writeSession(token: string, expiresIn?: number | null): void {
 export function clearSession(): void {
   generation += 1;
   cancelTimer();
+  knownSubject = null;
+  announcedSubject = null;
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(EXPIRES_AT_KEY);
 }
@@ -104,27 +183,42 @@ const isTerminal = (error: unknown): boolean => {
 async function callRefresh(staleToken: string | null): Promise<string> {
   // Another tab (or an earlier refresh in this one) already replaced the token that failed.
   const current = getStoredToken();
-  if (current && staleToken && current !== staleToken) {
-    scheduleFromStorage();
-    return current;
-  }
+  if (current && staleToken && current !== staleToken) return adoptStoredToken(current, staleToken);
   const startedAt = generation;
   try {
     const response = await sessionHttp.post<{ token: string; expires_in?: number }>('/auth/session/refresh', {}, { headers: sessionClientHeaders() });
     // Left (or switched account) while this was in flight: the answer belongs to a session that no longer exists.
     if (generation !== startedAt) throw new Error('session changed during refresh');
+    // Another tab left (or signed in as someone else) while this was in flight: only localStorage tells,
+    // so an answer for the token this call started with must not bring the old session back.
+    if (current && getStoredToken() !== current) {
+      const stored = getStoredToken();
+      if (!stored) throw new Error('session ended in another tab during refresh');
+      return adoptStoredToken(stored, current);
+    }
     const previousSub = subjectOf(staleToken ?? current);
     const nextSub = subjectOf(response.data.token);
     if (previousSub && nextSub && previousSub !== nextSub) {
       announceExpired();
       throw new Error('refreshed token belongs to another user');
     }
+    // The answer belongs to someone other than the owner of this tab (the storage was already on another person
+    // before the storage event arrived): write nothing, make the tab restart.
+    if (knownSubject && nextSub && nextSub !== knownSubject) {
+      announceAccountSwitch();
+      throw new AccountSwitchedError();
+    }
     writeSession(response.data.token, response.data.expires_in);
     return response.data.token;
   } catch (error) {
     // Refused (expired, revoked, reused key or blocked account): the session is over.
     // Network and 5xx failures say nothing about the session, so the token stays.
-    if (generation === startedAt && isTerminal(error)) announceExpired();
+    if (generation === startedAt && isTerminal(error)) {
+      const stored = getStoredToken();
+      // Another tab stored a new login while this was in flight: the refusal is about the old one, never erase the new.
+      if (stored === current) announceExpired();
+      else if (stored) return adoptStoredToken(stored, current);
+    }
     throw error;
   }
 }
@@ -171,13 +265,14 @@ export async function refreshAfterEntitlementChange(): Promise<void> {
  */
 export async function awaitUsableToken(): Promise<string | null> {
   if (inflight) await inflight.catch(() => undefined);
-  const token = getStoredToken();
+  const token = tokenForThisTab();
   const expiresAt = Number(localStorage.getItem(EXPIRES_AT_KEY));
   if (token && Number.isFinite(expiresAt) && expiresAt > 0 && Date.now() >= expiresAt) {
     try {
       return await refreshSession(token);
     } catch {
-      return getStoredToken();
+      // A failed renewal never hands the raw storage to a request: the owner check runs again.
+      return tokenForThisTab();
     }
   }
   return token;
@@ -190,15 +285,15 @@ export async function awaitUsableToken(): Promise<string | null> {
  * repeat is still 401. Without a stored token nothing is renewed (pre-login steps).
  */
 export async function fetchWithSession(send: (token: string | null) => Promise<Response>): Promise<Response> {
-  let token = getStoredToken();
+  let token = tokenForThisTab();
   if (!token) return send(null);
   const expiresAt = Number(localStorage.getItem(EXPIRES_AT_KEY));
   if (Number.isFinite(expiresAt) && expiresAt > 0 && Date.now() >= expiresAt - REFRESH_LEEWAY_MS) {
     try {
       token = await refreshSession(token);
     } catch {
-      // Refused: already announced. Network failure: try with what we have.
-      token = getStoredToken();
+      // Refused: already announced. Network failure: try with what we have, if it still belongs to this tab.
+      token = tokenForThisTab();
     }
   }
   const response = await send(token);
@@ -227,7 +322,12 @@ if (typeof window !== 'undefined' && typeof document !== 'undefined') {
   document.addEventListener('visibilitychange', onVisibilityChange);
   // Another tab renewed (or left): follow its token and expiry instead of renewing again.
   window.addEventListener('storage', (event) => {
-    if (event.key === null || event.key === TOKEN_KEY || event.key === EXPIRES_AT_KEY) scheduleFromStorage();
+    if (event.key === null || event.key === TOKEN_KEY || event.key === EXPIRES_AT_KEY) {
+      const stored = subjectOf(getStoredToken());
+      if (knownSubject && stored && stored !== knownSubject) announceAccountSwitch();
+      scheduleFromStorage();
+    }
   });
+  knownSubject = subjectOf(getStoredToken());
   scheduleFromStorage();
 }
