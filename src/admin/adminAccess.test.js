@@ -49,4 +49,18 @@ describe("adminAccess", () => {
   it("does not guess when the API could not verify", () => {
     expect(adminAccess({ access: { state: "unknown", reason: "invalid_subscription" } }, NOW)).toMatchObject({ tone: "unknown", short: "Não verificado" });
   });
+
+  it("explains a member whose account owner lost access, naming the accounts", () => {
+    const user = { access: { state: "suspended", reason: "owner_inactive", member_of: ["Casa", "Sítio"] } };
+    expect(adminAccess(user, NOW)).toMatchObject({
+      tone: "suspended",
+      short: "Sem acesso",
+      why: "o dono da conta perdeu o acesso (membro de Casa, Sítio). Entra, mas só vê o aviso de acesso pausado.",
+    });
+  });
+
+  it("shows member_of also when the member still has access", () => {
+    const user = { access: { state: "open", reason: "subscription", member_of: ["Casa"] } };
+    expect(adminAccess(user, NOW).why).toBe("assinatura em dia (membro de Casa)");
+  });
 });

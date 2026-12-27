@@ -12,8 +12,13 @@ const SUSPENDED_WHY = {
   expired: "assinatura expirada",
   period_ended: "o período pago terminou",
   sponsor_inactive: "quem patrocina a conta perdeu o acesso",
+  owner_inactive: "o dono da conta perdeu o acesso",
 };
 const PAYMENT_WALL = "Entra, mas só vê a tela de pagamento.";
+
+const MEMBER_WALL = "Entra, mas só vê o aviso de acesso pausado.";
+
+const memberOf = (access) => (access?.member_of?.length ? ` (membro de ${access.member_of.join(", ")})` : "");
 
 const result = (tone, short, why) => ({ tone, short, why, detail: why ? `${short}: ${why}` : short });
 
@@ -43,12 +48,13 @@ export function adminAccess(user, now = new Date()) {
       subscription: "assinatura em dia",
       no_subscription: "sem assinatura própria",
     }[access.reason] || null;
-    return result("open", "Liberado", why);
+    return result("open", "Liberado", why ? `${why}${memberOf(access)}` : why);
   }
   if (access.state === "suspended") {
     let why = SUSPENDED_WHY[access.reason] || "sem direito ativo";
     const courtesyEnded = access.reason === "payment_pending" ? lapsedCourtesyEnd(subscription, now) : null;
     if (courtesyEnded) why = `cortesia vencida em ${courtesyEnded}, aguardando pagamento`;
+    if (access.reason === "owner_inactive") return result("suspended", "Sem acesso", `${why}${memberOf(access)}. ${MEMBER_WALL}`);
     return result("suspended", "Sem acesso", `${why}. ${PAYMENT_WALL}`);
   }
   return result("unknown", "Não verificado", "não foi possível verificar o acesso (assinatura inconsistente)");
