@@ -161,7 +161,10 @@ export function CheckoutPayment({ quote, accountDetails, session, onOffer, onRef
     try {
       if (accountDetails && !session?.isAuthenticated) {
         await registerCheckout({ selection: quote.selection, persona: quote.selection.persona, email: accountDetails.email, password: accountDetails.password, first_name: accountDetails.name, cpf_cnpj: accountDetails.cpfCnpj, phone: accountDetails.phone, billing_cycle: quote.selection.billing_cycle });
-        await session.signIn(accountDetails.email, accountDetails.password);
+        // `null` = outra execução assumiu a sessão (ex.: outra pessoa entrou em outra aba): nada de cobrar nesta aba.
+        if ((await session.signIn(accountDetails.email, accountDetails.password)) === null) {
+          throw new Error("Sua sessão mudou durante a entrada. Entre novamente para continuar.");
+        }
       }
       paymentSubmitted = true;
       const value = await payCheckout({selection:quote.selection,catalog_version:quote.catalog_version,

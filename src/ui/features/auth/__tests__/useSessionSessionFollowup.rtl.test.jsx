@@ -20,7 +20,7 @@ vi.mock("../../../../api/session", async (importOriginal) => ({
 }));
 
 import { refreshAfterEntitlementChange } from "../../../../api/session";
-import { getCurrentUser, getMyOrganizations, logout } from "../../../data/sessionAdapter";
+import { getCurrentUser, getMyOrganizations, login, logout } from "../../../data/sessionAdapter";
 import { teardownPushOnLogout } from "../../../../pwa/push.js";
 import { useSession } from "../useSession.js";
 
@@ -208,5 +208,89 @@ describe("another person signed in on another tab", () => {
     expect(result.current.organizations.map((o) => o.organization.id)).toEqual(["org-y"]);
     expect(localStorage.getItem("auth_token")).toBe(y);
     expect(logout).not.toHaveBeenCalled();
+  });
+
+  const deferred = () => {
+    let resolve;
+    const promise = new Promise((r) => { resolve = r; });
+    return { promise, resolve };
+  };
+
+  it("a bootstrap of X still in flight never overwrites the state of Y that finished first", async () => {
+    localStorage.setItem("auth_token", tokenWith({ sub: "x", ent: true }));
+    const slowX = deferred();
+    vi.mocked(getCurrentUser).mockReturnValueOnce(slowX.promise);
+    const hook = renderHook(() => useSession());
+    // the other tab signed in as Y: this tab restarts
+    localStorage.setItem("auth_token", tokenWith({ sub: "y", ent: true }));
+    vi.mocked(getCurrentUser).mockResolvedValueOnce(PERSON_Y);
+    vi.mocked(getMyOrganizations).mockResolvedValue({ organizations: [{ organization: { id: "org-y" }, role: "owner" }] });
+    act(() => { window.dispatchEvent(new CustomEvent("fincla:account-switched")); });
+    await waitFor(() => expect(hook.result.current.user?.id).toBe("y"));
+    vi.mocked(getMyOrganizations).mockResolvedValue({ organizations: [{ organization: { id: "org-x" }, role: "owner" }] });
+    await act(async () => { slowX.resolve({ ...ENTITLED, id: "x" }); });
+    expect(hook.result.current.user.id).toBe("y");
+    expect(hook.result.current.activeOrgId).toBe("org-y");
+    expect(hook.result.current.organizations.map((o) => o.organization.id)).toEqual(["org-y"]);
+  });
+
+  it("a failing bootstrap of X that was superseded touches nothing (no logout, no reset over Y)", async () => {
+    localStorage.setItem("auth_token", tokenWith({ sub: "x", ent: true }));
+    const slowX = deferred();
+    vi.mocked(getCurrentUser).mockReturnValueOnce(slowX.promise);
+    const hook = renderHook(() => useSession());
+    localStorage.setItem("auth_token", tokenWith({ sub: "y", ent: true }));
+    vi.mocked(getCurrentUser).mockResolvedValueOnce(PERSON_Y);
+    act(() => { window.dispatchEvent(new CustomEvent("fincla:account-switched")); });
+    await waitFor(() => expect(hook.result.current.user?.id).toBe("y"));
+    await act(async () => { slowX.resolve(Promise.reject(httpError(401))); await Promise.resolve(); });
+    expect(hook.result.current.user.id).toBe("y");
+    expect(logout).not.toHaveBeenCalled();
+  });
+
+  it("signIn whose bootstrap was superseded resolves null and leaves the state alone", async () => {
+    const slow = deferred();
+    vi.mocked(login).mockImplementation(async () => { localStorage.setItem("auth_token", tokenWith({ sub: "x", ent: true })); });
+    vi.mocked(getCurrentUser).mockReturnValueOnce(slow.promise);
+    const hook = await mount();
+    let outcome;
+    act(() => { outcome = hook.result.current.signIn("a@b.c", "pw").then((value) => ({ value }), (error) => ({ error })); });
+    await waitFor(() => expect(getCurrentUser).toHaveBeenCalledTimes(1));
+    localStorage.setItem("auth_token", tokenWith({ sub: "y", ent: true }));
+    vi.mocked(getCurrentUser).mockResolvedValueOnce(PERSON_Y);
+    act(() => { window.dispatchEvent(new CustomEvent("fincla:account-switched")); });
+    await waitFor(() => expect(hook.result.current.user?.id).toBe("y"));
+    await act(async () => { slow.resolve({ ...ENTITLED, id: "x" }); });
+    expect(await outcome).toEqual({ value: null });
+    expect(hook.result.current.user.id).toBe("y");
+    expect(hook.result.current.error).toBe("");
+  });
+
+  it("signing out while a bootstrap is in flight is not undone when it resolves", async () => {
+    localStorage.setItem("auth_token", tokenWith({ sub: "x", ent: true }));
+    const slowX = deferred();
+    vi.mocked(getCurrentUser).mockReturnValueOnce(slowX.promise);
+    const hook = renderHook(() => useSession());
+    act(() => { hook.result.current.signOut(); });
+    await act(async () => { slowX.resolve({ ...ENTITLED, id: "x" }); });
+    expect(hook.result.current.isAuthenticated).toBe(false);
+    expect(hook.result.current.user).toBeNull();
+  });
+
+  it("a bootstrap of X held at the organizations call is superseded too", async () => {
+    localStorage.setItem("auth_token", tokenWith({ sub: "x", ent: true }));
+    const slowOrgs = deferred();
+    vi.mocked(getCurrentUser).mockResolvedValueOnce({ ...ENTITLED, id: "x" });
+    vi.mocked(getMyOrganizations).mockReturnValueOnce(slowOrgs.promise);
+    const hook = renderHook(() => useSession());
+    await waitFor(() => expect(getMyOrganizations).toHaveBeenCalledTimes(1));
+    localStorage.setItem("auth_token", tokenWith({ sub: "y", ent: true }));
+    vi.mocked(getCurrentUser).mockResolvedValueOnce(PERSON_Y);
+    vi.mocked(getMyOrganizations).mockResolvedValueOnce({ organizations: [{ organization: { id: "org-y" }, role: "owner" }] });
+    act(() => { window.dispatchEvent(new CustomEvent("fincla:account-switched")); });
+    await waitFor(() => expect(hook.result.current.user?.id).toBe("y"));
+    await act(async () => { slowOrgs.resolve({ organizations: [{ organization: { id: "org-x" }, role: "owner" }] }); });
+    expect(hook.result.current.user.id).toBe("y");
+    expect(hook.result.current.activeOrgId).toBe("org-y");
   });
 });
