@@ -370,6 +370,10 @@ export interface Membership {
   user_id: string;
   role: 'owner' | 'member' | 'consultant';
   created_at: string;
+  /** Só vêm para quem pede sendo dona da conta; qualquer um pode ser `null` (ou ausente, em API antiga). */
+  email?: string | null;
+  first_name?: string | null;
+  last_name?: string | null;
 }
 
 export interface OrganizationMembersResponse {
