@@ -27,6 +27,7 @@ import { FirstStepsSlot } from "./features/onboarding/FirstStepsSlot.jsx";
 import { shouldShowBootShell } from "./layouts/bootRoute.js";
 import { BootAwarePageEnter } from "./layouts/BootAwarePageEnter.jsx";
 
+import { PendingAccessReview } from "./features/security/PendingAccessReview.jsx";
 import { useSession } from "./features/auth/useSession.js";
 import { parseAuthEntryUrl, stripAuthEntryQueryAndHash } from "./features/auth/authEntryUrl.js";
 import { AcceptInvitationPage } from "./features/auth/AcceptInvitationPage.jsx";
@@ -720,6 +721,7 @@ export default function App() {
     return provideClientView(
       <>
         <AnimStyles/>
+        <PendingAccessReview user={session.user} />
         <FinclaPageContext.Provider value={{ pages: NO_PAGES, user: session.user, hasPersonalArea }}>
           <Outlet />
         </FinclaPageContext.Provider>
@@ -741,6 +743,7 @@ export default function App() {
   return provideClientView(
     <>
     <AnimStyles/>
+    <PendingAccessReview user={session.user} />
     <FinclaPageContext.Provider value={{ pages, user: session.user, hasPersonalArea }}>
     <MobileChromeContext.Provider value={chrome.api}>
     {/* Shell: ocupa exatamente a viewport e não rola — quem rola é a região

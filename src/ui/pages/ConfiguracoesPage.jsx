@@ -10,6 +10,7 @@ import { useOrganizationMembersData } from "../features/organization/useOrganiza
 import { changePassword as apiChangePassword } from "../../api/auth";
 import { listWhatsAppConnections, linkWhatsAppPhone, unlinkWhatsAppPhone, getAssistantInfo } from "../../api/whatsappConnections";
 import { WhatsAppPendingVerification } from "../features/settings/WhatsAppPendingVerification.jsx";
+import { AccessReviewDialog } from "../features/security/AccessReviewDialog.jsx";
 import { AiAppsSection } from "../features/aiApps/AiAppsSection.jsx";
 import { phoneDigitsMatch } from "../features/settings/whatsappPhoneMatch.js";
 import { DEFAULT_PHONE_COUNTRY, PHONE_COUNTRIES, buildE164, findPhoneCountry } from "../features/settings/phoneCountries.js";
@@ -137,6 +138,7 @@ export function ConfiguracoesPage({
   const [senhaNova, setSenhaNova] = useState("");
   const [senhaConf, setSenhaConf] = useState("");
   const [senhaOk, setSenhaOk] = useState(false);
+  const [reviewOpen, setReviewOpen] = useState(false);
   const [whatsNums, setWhatsNums] = useState([
     { id: 1, num: "+55 11 99999-0001", nome: "Aislan (pessoal)", status: "ativo",    ultimo: "há 2h" },
     { id: 2, num: "+55 11 98888-0002", nome: "Ana (família)",     status: "ativo",    ultimo: "há 1d" },
@@ -293,6 +295,7 @@ export function ConfiguracoesPage({
       // O servidor remove as biometrias ao trocar a senha: a lista do bloco "Entrar sem senha" precisa reler.
       window.dispatchEvent(new CustomEvent(PASSKEYS_CHANGED_EVENT));
       setSenhaOk(true);
+      setReviewOpen(true);
       setSenhaOpen(false);
       setSenhaAtual(""); setSenhaNova(""); setSenhaConf("");
       setTimeout(() => setSenhaOk(false), 3000);
@@ -782,6 +785,7 @@ export function ConfiguracoesPage({
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:SPACE[16], width:"100%" }}>
       <PageTitle sans="Meu" serif="Perfil" />
+      {reviewOpen && <AccessReviewDialog user={currentUser} onClose={() => setReviewOpen(false)} />}
       <ProfileTabs tab={activeTab} onSelect={goToTab} isMobile={isMobile} />
       <div role="tabpanel" id={profilePanelDomId(activeTab)} aria-labelledby={isMobile ? undefined : profileTabDomId(activeTab)} aria-label={isMobile ? activeDef.label : undefined}
         style={{ display:"flex", flexDirection:"column", gap:SPACE[24], maxWidth:860, minWidth:0 }}>

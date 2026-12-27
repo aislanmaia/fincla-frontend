@@ -28,6 +28,7 @@ import { teardownPushOnLogout } from "../../../pwa/push.js";
 import { markSessionEnded, markSessionReady } from "../../../pwa/sessionSignal.js";
 import { clearDashboardCache } from "../dashboard/dashboardCache.js";
 import { isTransientBootstrapError } from "./transientError.js";
+import { markAccessReviewPending } from "../security/accessReviewPending.js";
 import { PASSKEY_LOGIN_EVENT } from "../passkeys/passkeyEvents.js";
 
 /** Sessão recusada pelo servidor (crachá vencido, renovação negada): não é erro da pessoa, é aviso.
@@ -397,6 +398,7 @@ export function useSession() {
   const resetPasswordWithToken = useCallback(async (token, newPassword) => {
     try {
       await resetPasswordWithTokenApi(token, newPassword);
+      markAccessReviewPending();
     } catch (error) {
       throw new Error(formatSessionApiError(error));
     }
