@@ -130,8 +130,10 @@ apiClient.interceptors.response.use(
           cfg.__authRetried = true;
           cfg.headers.Authorization = `Bearer ${token}`;
           return apiClient.request(cfg);
-        } catch {
+        } catch (refreshError) {
           // A refused refresh already ended the session; a network failure leaves it alone.
+          // A 403 carries the reason (blocked account): that is the error the person has to read.
+          if (axios.isAxiosError(refreshError) && refreshError.response?.status === 403) return Promise.reject(refreshError);
           return Promise.reject(error);
         }
       }

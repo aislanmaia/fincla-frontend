@@ -214,6 +214,36 @@ describe('logout in another tab while a refresh is in flight', () => {
   });
 });
 
+describe('logout and login in another tab while a refresh is in flight', () => {
+  const inFlight = async () => {
+    storeSession(jwt('a'), 900);
+    let release: (() => void) | undefined;
+    sessionAdapter = (config) => new Promise((resolve) => { release = () => resolve(ok(config, { token: jwt('a'), expires_in: 900 })); });
+    const pending = refreshSession().then((value) => value, () => 'discarded');
+    await vi.advanceTimersByTimeAsync(0);
+    return { release: () => release?.(), pending };
+  };
+
+  it('does not overwrite the token the other tab just stored, and hands that one back', async () => {
+    vi.useFakeTimers();
+    const { release, pending } = await inFlight();
+    localStorage.setItem('auth_token', 'login-in-other-tab');
+    localStorage.setItem('auth_expires_at', String(Date.now() + 900_000));
+    release();
+    expect(await pending).toBe('login-in-other-tab');
+    expect(localStorage.getItem('auth_token')).toBe('login-in-other-tab');
+  });
+
+  it('with the storage empty it still fails, as before', async () => {
+    vi.useFakeTimers();
+    const { release, pending } = await inFlight();
+    localStorage.removeItem('auth_token');
+    release();
+    expect(await pending).toBe('discarded');
+    expect(localStorage.getItem('auth_token')).toBeNull();
+  });
+});
+
 describe('storage listener (other tabs)', () => {
   it('a token written by another tab into a tab with no timer schedules the renewal', async () => {
     vi.useFakeTimers();

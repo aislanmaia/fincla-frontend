@@ -125,8 +125,14 @@ async function callRefresh(staleToken: string | null): Promise<string> {
     const response = await sessionHttp.post<{ token: string; expires_in?: number }>('/auth/session/refresh', {}, { headers: sessionClientHeaders() });
     // Left (or switched account) while this was in flight: the answer belongs to a session that no longer exists.
     if (generation !== startedAt) throw new Error('session changed during refresh');
-    // Another tab left while this was in flight: only localStorage tells, so the answer must not bring the session back.
-    if (current && !getStoredToken()) throw new Error('session ended in another tab during refresh');
+    // Another tab left (or signed in as someone else) while this was in flight: only localStorage tells,
+    // so an answer for the token this call started with must not bring the old session back.
+    if (current && getStoredToken() !== current) {
+      const stored = getStoredToken();
+      if (!stored) throw new Error('session ended in another tab during refresh');
+      scheduleFromStorage();
+      return stored;
+    }
     const previousSub = subjectOf(staleToken ?? current);
     const nextSub = subjectOf(response.data.token);
     if (previousSub && nextSub && previousSub !== nextSub) {

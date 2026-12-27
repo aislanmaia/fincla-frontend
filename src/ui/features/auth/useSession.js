@@ -45,6 +45,8 @@ const EMPTY_SESSION = {
   isBootstrapping: true,
   isLoading: false,
   error: "",
+  /** Aviso neutro (não é erro da pessoa): a sessão terminou. A tela de login mostra em tom de informação. */
+  notice: "",
   /** Abertura sem conseguir falar com o servidor (rede/servidor fora): a sessão NÃO caiu; o app oferece "Tentar de novo". */
   connectionError: false,
   user: null,
@@ -138,18 +140,20 @@ export function useSession() {
     });
   }, [setViewedClient]);
 
+  /** Devolve false quando a renovação encerrou a sessão (o token sumiu): quem chamou não segue. */
   const renewStaleEntitlement = useCallback(async (user) => {
     if (accessLocked(user) || storedTokenEntitlement() !== false) {
       if (storedTokenEntitlement() !== false) entitlementRenewalTriedRef.current = false;
-      return;
+      return true;
     }
-    if (entitlementRenewalTriedRef.current) return;
+    if (entitlementRenewalTriedRef.current) return true;
     entitlementRenewalTriedRef.current = true;
     try {
       await refreshAfterEntitlementChange();
     } catch {
       // Segue com o crachá atual: a tela não quebra por causa da renovação.
     }
+    return isAuthenticated();
   }, []);
 
   const connectionErrorRef = useRef(false);
@@ -167,12 +171,14 @@ export function useSession() {
       isBootstrapping: true,
       isLoading: true,
       error: "",
+      notice: "",
       connectionError: false,
     }));
 
     try {
       const user = await getCurrentUser();
-      await renewStaleEntitlement(user);
+      // Renovação que encerrou a sessão (sem token depois dela): o aviso já foi dado, o bootstrap para aqui.
+      if (!(await renewStaleEntitlement(user))) return null;
       const locked = accessLocked(user);
       if (locked) setViewedClient(null);
       const orgResponse = locked
@@ -191,6 +197,7 @@ export function useSession() {
         isBootstrapping: false,
         isLoading: false,
         error: "",
+        notice: "",
         connectionError: false,
         user,
         organizations,
@@ -215,7 +222,7 @@ export function useSession() {
       teardownPushOnLogout().catch(() => {});
       logoutApi();
       persistActiveOrgId(null);
-      resetSession({ error: isAuthFailure(error) ? SESSION_ENDED_MESSAGE : formatSessionApiError(error) });
+      resetSession(isAuthFailure(error) ? { notice: SESSION_ENDED_MESSAGE } : { error: formatSessionApiError(error) });
       return null;
     }
   }, [renewStaleEntitlement, resetSession, setViewedClient]);
@@ -224,7 +231,7 @@ export function useSession() {
     if (!isAuthenticated()) return null;
     try {
       const user = await getCurrentUser();
-      await renewStaleEntitlement(user);
+      if (!(await renewStaleEntitlement(user))) return null;
       const entitled = !accessLocked(user);
       const memberships = entitled ? (await getMyOrganizations()).organizations : [];
       const organizations = personalOrganizations(memberships);
@@ -253,9 +260,7 @@ export function useSession() {
     const handleAuthExpired = () => {
       // O interceptor já apagou o token: só o navegador e o selo (o backend limpa a assinatura no 410).
       teardownPushOnLogout().catch(() => {});
-      resetSession({
-        error: SESSION_ENDED_MESSAGE,
-      });
+      resetSession({ notice: SESSION_ENDED_MESSAGE });
     };
 
     // Login por passkey (feito na tela de login): o token já está guardado, o resto é o mesmo do login por senha.
@@ -296,6 +301,7 @@ export function useSession() {
         ...current,
         isLoading: true,
         error: "",
+        notice: "",
       }));
 
       try {
@@ -316,6 +322,7 @@ export function useSession() {
           isBootstrapping: false,
           isAuthenticated: false,
           error: message,
+          notice: "",
         }));
 
         throw new Error(message);

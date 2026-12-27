@@ -6,6 +6,7 @@ import {
   Eye,
   EyeOff,
   Fingerprint,
+  Info,
   Loader2,
   Lock,
   Mail,
@@ -31,6 +32,8 @@ const PASSKEY_FAILED = "Não foi possível entrar com a biometria. Tente de novo
 export const LoginPage = ({
   onLogin,
   initialError = "",
+  /** Aviso neutro vindo da sessão (ex.: "Sua sessão terminou"): não pinta os campos de vermelho. */
+  initialNotice = "",
   onRequestPasswordReset,
   showDemoAccessHint = false,
 }) => {
@@ -40,6 +43,7 @@ export const LoginPage = ({
   const [showPwd,  setShowPwd]  = useState(false);
   const [loading,  setLoading]  = useState(false);
   const [error,    setError]    = useState(initialError);
+  const [notice,   setNotice]   = useState(initialNotice);
   const [showSlowConnectHint, setShowSlowConnectHint] = useState(false);
   const [passkeyBusy, setPasskeyBusy] = useState(false);
   // Falha da biometria: só a mensagem. `error` (senha/e-mail) é quem pinta os campos de vermelho.
@@ -172,6 +176,7 @@ export const LoginPage = ({
 
   const handleLogin = async () => {
     if (passkeyBusy) return;
+    setNotice("");
     if (!email || !password) { setError("Preencha e-mail e senha."); return; }
     setError("");
     setPasskeyError("");
@@ -223,7 +228,7 @@ export const LoginPage = ({
         type={type} value={value}
         autoComplete={autoComplete}
         disabled={disabled}
-        onChange={e => { onChange(e.target.value); setError(""); setPasskeyError(""); }}
+        onChange={e => { onChange(e.target.value); setError(""); setNotice(""); setPasskeyError(""); }}
         placeholder={placeholder}
         onKeyDown={e => {
           if (e.key !== "Enter") return;
@@ -432,6 +437,12 @@ export const LoginPage = ({
                 },
               })}
             </div>
+
+            {notice && !error && !passkeyError && (
+              <div data-testid="login-notice" role="status" style={{ ...G, fontSize:12, color:T.inkMid, display:"flex", alignItems:"center", gap:6 }}>
+                <Info size={13}/> {notice}
+              </div>
+            )}
 
             {(error || passkeyError) && (
               <div style={{ ...G, fontSize:12, color:T.red, display:"flex", alignItems:"center", gap:6 }}>
