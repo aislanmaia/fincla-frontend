@@ -4,7 +4,7 @@ import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import apiClient from '../client';
-import { ACCOUNT_SWITCHED_EVENT, AccountSwitchedError, clearSession, fetchWithSession, sessionHttp, storeSession } from '../session';
+import { ACCOUNT_SWITCHED_EVENT, AccountSwitchedError, clearSession, fetchWithSession, refreshSession, sessionHttp, storeSession } from '../session';
 
 const ok = (config: InternalAxiosRequestConfig, data: unknown, status = 200): AxiosResponse => ({ data, status, statusText: '', headers: {}, config });
 const tokenOf = (sub: string, extra = 'v1') => `h.${btoa(JSON.stringify({ sub, extra })).replace(/=+$/, '')}.s`;
@@ -111,5 +111,19 @@ describe('one owner per tab', () => {
     await apiClient.get('/a');
     expect(sent).toEqual([`Bearer ${Y}`]);
     expect(switched).toBe(0);
+  });
+
+  it('a renewal that starts with the storage already on another person writes nothing, announces and fails', async () => {
+    storeSession(X, 900);
+    // another tab signed in as Y; the storage event has not reached this tab yet
+    otherTabSignsInAs(Y);
+    sessionHttp.defaults.adapter = async (config) => ok(config, { token: Y, expires_in: 900 });
+    expect(await refreshSession().then((v) => v, (e) => e)).toBeInstanceOf(AccountSwitchedError);
+    expect(switched).toBeGreaterThanOrEqual(1);
+    expect(localStorage.getItem('auth_token')).toBe(Y);
+    const calls: string[] = [];
+    apiClient.defaults.adapter = async (config) => { calls.push(String(config.url)); return ok(config, {}); };
+    expect(await apiClient.get('/a').then((v) => v, (e) => e)).toBeInstanceOf(AccountSwitchedError);
+    expect(calls).toEqual([]);
   });
 });

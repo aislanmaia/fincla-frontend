@@ -144,13 +144,15 @@ function scheduleFromStorage() {
 /** Keeps the token and, when the server said how long it lives, schedules the next renewal. */
 export function storeSession(token: string, expiresIn?: number | null): void {
   generation += 1;
+  // Only a login/passkey of this tab (and `adoptStoredAccount`) decides who owns the tab.
+  knownSubject = subjectOf(token);
+  announcedSubject = null;
   writeSession(token, expiresIn);
 }
 
 function writeSession(token: string, expiresIn?: number | null): void {
+  // Never touches `knownSubject`: a renewal keeps the owner of the tab, whoever the answer belongs to.
   localStorage.setItem(TOKEN_KEY, token);
-  knownSubject = subjectOf(token);
-  announcedSubject = null;
   if (typeof expiresIn === 'number' && Number.isFinite(expiresIn)) {
     localStorage.setItem(EXPIRES_AT_KEY, String(Date.now() + expiresIn * 1000));
   } else {
@@ -199,6 +201,12 @@ async function callRefresh(staleToken: string | null): Promise<string> {
     if (previousSub && nextSub && previousSub !== nextSub) {
       announceExpired();
       throw new Error('refreshed token belongs to another user');
+    }
+    // The answer belongs to someone other than the owner of this tab (the storage was already on another person
+    // before the storage event arrived): write nothing, make the tab restart.
+    if (knownSubject && nextSub && nextSub !== knownSubject) {
+      announceAccountSwitch();
+      throw new AccountSwitchedError();
     }
     writeSession(response.data.token, response.data.expires_in);
     return response.data.token;

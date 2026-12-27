@@ -324,5 +324,6 @@ describe("another person signed in on another tab", () => {
     await waitFor(() => expect(hook.result.current.user?.id).toBe("y"));
     await act(async () => { slow.resolve({ organizations: [{ organization: { id: "c" }, membership: { role: "consultant" } }] }); await pending; });
     expect(hook.result.current.consultantMemberships).toEqual([]);
+    expect(await pending).toBeNull();
   });
 });

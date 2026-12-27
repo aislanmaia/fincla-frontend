@@ -81,18 +81,4 @@ export const buildApiUrl = (endpoint: string, params?: Record<string, string>): 
   
   return url;
 };
-
-// Headers padrão para requisições
-export const getDefaultHeaders = (): Record<string, string> => {
-  const headers: Record<string, string> = {
-    'Content-Type': 'application/json',
-  };
-  
-  // Adicionar token de autenticação se disponível
-  const token = localStorage.getItem('auth_token');
-  if (token) {
-    headers['Authorization'] = `Bearer ${token}`;
-  }
-  
-  return headers;
-}; 
+ 

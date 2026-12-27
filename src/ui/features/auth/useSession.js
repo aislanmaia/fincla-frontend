@@ -279,7 +279,8 @@ export function useSession() {
   const refreshMemberships = useCallback(async () => {
     const epoch = sessionEpochRef.current;
     const list = consultantMemberships((await getMyOrganizations()).organizations);
-    if (sessionEpochRef.current !== epoch) return list;
+    // Superado (saída ou troca de conta): `null` = "não sei", nunca a lista da sessão anterior.
+    if (sessionEpochRef.current !== epoch) return null;
     setSession((current) => (current.isAuthenticated ? { ...current, consultantMemberships: list } : current));
     return list;
   }, []);
