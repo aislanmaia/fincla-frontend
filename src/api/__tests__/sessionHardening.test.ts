@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { login, logout } from '../auth';
 import apiClient from '../client';
 import { verifyLogin } from '../passkeys';
-import { clearSession, endSession, refreshAfterEntitlementChange, refreshSession, sessionHttp, storeSession } from '../session';
+import { clearSession, endSession, refreshAfterEntitlementChange, refreshSession, sessionHttp, storedTokenEntitlement, storeSession } from '../session';
 
 const ok = (config: InternalAxiosRequestConfig, data: unknown, status = 200): AxiosResponse => ({ data, status, statusText: '', headers: {}, config });
 const fail = (config: InternalAxiosRequestConfig, status: number) => Promise.reject(new AxiosError('x', 'ERR_BAD_REQUEST', config, null, ok(config, {}, status)));
@@ -191,5 +191,65 @@ describe('passkey verify', () => {
     await verifyLogin({ challenge_id: 'c', credential: {} });
     expect(seen?.withCredentials).toBe(true);
     expect(Number(localStorage.getItem('auth_expires_at'))).toBeGreaterThan(Date.now());
+  });
+});
+
+describe('logout in another tab while a refresh is in flight', () => {
+  it('discards the answer: nothing is written and no timer is scheduled', async () => {
+    vi.useFakeTimers();
+    storeSession(jwt('a'), 900);
+    let release: (() => void) | undefined;
+    sessionAdapter = (config) => new Promise((resolve) => { release = () => resolve(ok(config, { token: jwt('a'), expires_in: 900 })); });
+    const pending = refreshSession().catch(() => 'discarded');
+    await vi.advanceTimersByTimeAsync(0);
+    // the other tab left: only localStorage changes here, `generation` is untouched
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('auth_expires_at');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'auth_token' }));
+    release?.();
+    await pending;
+    expect(localStorage.getItem('auth_token')).toBeNull();
+    await vi.advanceTimersByTimeAsync(2_000_000);
+    expect(refreshCount()).toBe(1);
+  });
+});
+
+describe('storage listener (other tabs)', () => {
+  it('a token written by another tab into a tab with no timer schedules the renewal', async () => {
+    vi.useFakeTimers();
+    localStorage.setItem('auth_token', jwt('a'));
+    localStorage.setItem('auth_expires_at', String(Date.now() + 900_000));
+    window.dispatchEvent(new StorageEvent('storage', { key: 'auth_token' }));
+    await vi.advanceTimersByTimeAsync(830_000);
+    expect(refreshCount()).toBe(0);
+    await vi.advanceTimersByTimeAsync(20_000);
+    expect(refreshCount()).toBe(1);
+  });
+
+  it('a logout in another tab cancels the scheduled renewal', async () => {
+    vi.useFakeTimers();
+    storeSession(jwt('a'), 900);
+    localStorage.removeItem('auth_token');
+    localStorage.removeItem('auth_expires_at');
+    window.dispatchEvent(new StorageEvent('storage', { key: 'auth_token' }));
+    await vi.advanceTimersByTimeAsync(2_000_000);
+    expect(refreshCount()).toBe(0);
+  });
+});
+
+describe('storedTokenEntitlement', () => {
+  const withClaims = (claims: object) => `h.${btoa(JSON.stringify(claims)).replace(/=+$/, '')}.s`;
+  it('reads ent from the stored token payload', () => {
+    localStorage.setItem('auth_token', withClaims({ sub: 'a', ent: false }));
+    expect(storedTokenEntitlement()).toBe(false);
+    localStorage.setItem('auth_token', withClaims({ sub: 'a', ent: true }));
+    expect(storedTokenEntitlement()).toBe(true);
+  });
+  it('is null without a token, with garbage or without the claim', () => {
+    expect(storedTokenEntitlement()).toBeNull();
+    localStorage.setItem('auth_token', 'garbage');
+    expect(storedTokenEntitlement()).toBeNull();
+    localStorage.setItem('auth_token', withClaims({ sub: 'a' }));
+    expect(storedTokenEntitlement()).toBeNull();
   });
 });

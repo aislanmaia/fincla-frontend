@@ -1,5 +1,7 @@
 import { clearRequestMemory } from "../cards/model/hooks/requestKey.js";
 import { clearDebtNotice } from "../debts/shared/debtNotice.jsx";
+import axios from "axios";
+import { refreshAfterEntitlementChange, storedTokenEntitlement } from "../../../api/session";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   formatSessionApiError,
@@ -27,6 +29,13 @@ import { markSessionEnded, markSessionReady } from "../../../pwa/sessionSignal.j
 import { clearDashboardCache } from "../dashboard/dashboardCache.js";
 import { isTransientBootstrapError } from "./transientError.js";
 import { PASSKEY_LOGIN_EVENT } from "../passkeys/passkeyEvents.js";
+
+/** Sessão recusada pelo servidor (crachá vencido, renovação negada): não é erro da pessoa, é aviso. */
+const SESSION_ENDED_MESSAGE = "Sua sessão terminou. Entre novamente para continuar.";
+
+function isAuthFailure(error) {
+  return axios.isAxiosError(error) && (error.response?.status === 401 || error.response?.status === 403);
+}
 
 const ACTIVE_ORG_KEY = "fincla_active_org_id";
 
@@ -93,6 +102,9 @@ export function useSession() {
     setViewedClientState(viewedClientStore.write(choice));
   }, []);
 
+  // Uma tentativa por divergência: o banco diz "tem direito" e o crachá guardado diz que não.
+  const entitlementRenewalTriedRef = useRef(false);
+
   // Todo fim de sessão passa por aqui — logout, token expirado e falha de
   // bootstrap. É o único ponto por onde dá para garantir que nada de um usuário
   // sobrevive para o próximo.
@@ -117,12 +129,27 @@ export function useSession() {
     // A escolha do cliente também: voltar a entrar nunca reabre o painel dele.
     setViewedClient(null);
     markSessionEnded();
+    entitlementRenewalTriedRef.current = false;
     setSession({
       ...EMPTY_SESSION,
       isBootstrapping: false,
       ...next,
     });
   }, [setViewedClient]);
+
+  const renewStaleEntitlement = useCallback(async (user) => {
+    if (accessLocked(user) || storedTokenEntitlement() !== false) {
+      if (storedTokenEntitlement() !== false) entitlementRenewalTriedRef.current = false;
+      return;
+    }
+    if (entitlementRenewalTriedRef.current) return;
+    entitlementRenewalTriedRef.current = true;
+    try {
+      await refreshAfterEntitlementChange();
+    } catch {
+      // Segue com o crachá atual: a tela não quebra por causa da renovação.
+    }
+  }, []);
 
   const connectionErrorRef = useRef(false);
   connectionErrorRef.current = session.connectionError;
@@ -144,6 +171,7 @@ export function useSession() {
 
     try {
       const user = await getCurrentUser();
+      await renewStaleEntitlement(user);
       const locked = accessLocked(user);
       if (locked) setViewedClient(null);
       const orgResponse = locked
@@ -186,15 +214,16 @@ export function useSession() {
       teardownPushOnLogout().catch(() => {});
       logoutApi();
       persistActiveOrgId(null);
-      resetSession({ error: formatSessionApiError(error) });
+      resetSession({ error: isAuthFailure(error) ? SESSION_ENDED_MESSAGE : formatSessionApiError(error) });
       return null;
     }
-  }, [resetSession, setViewedClient]);
+  }, [renewStaleEntitlement, resetSession, setViewedClient]);
 
   const refreshAccess = useCallback(async () => {
     if (!isAuthenticated()) return null;
     try {
       const user = await getCurrentUser();
+      await renewStaleEntitlement(user);
       const entitled = !accessLocked(user);
       const memberships = entitled ? (await getMyOrganizations()).organizations : [];
       const organizations = personalOrganizations(memberships);
@@ -208,7 +237,7 @@ export function useSession() {
       // already handled by fincla:auth-expired in the API client.
       return null;
     }
-  }, [setViewedClient]);
+  }, [renewStaleEntitlement, setViewedClient]);
 
   /** Relê só os vínculos de consultor (a visão do cliente confirma o acesso). Falha sobe para quem chamou. */
   const refreshMemberships = useCallback(async () => {
@@ -224,7 +253,7 @@ export function useSession() {
       // O interceptor já apagou o token: só o navegador e o selo (o backend limpa a assinatura no 410).
       teardownPushOnLogout().catch(() => {});
       resetSession({
-        error: "Sua sessão expirou. Entre novamente para continuar.",
+        error: SESSION_ENDED_MESSAGE,
       });
     };
 

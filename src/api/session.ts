@@ -36,16 +36,28 @@ export const sessionClientHeaders = (): Record<string, string> => (isAdminClient
 const SESSION_ROUTE = /\/auth\/(login|logout|session\/|passkeys\/login\/)/;
 export const isSessionRoute = (url?: string): boolean => SESSION_ROUTE.test(url ?? '');
 
-function subjectOf(token: string | null): string | null {
+/** Reads the claims of a JWT without validating the signature (display/decision only, the server decides). */
+function claimsOf(token: string | null): Record<string, unknown> | null {
   try {
     const payload = token?.split('.')[1];
     if (!payload) return null;
     const json = atob(payload.replace(/-/g, '+').replace(/_/g, '/'));
-    const sub = (JSON.parse(json) as { sub?: unknown }).sub;
-    return typeof sub === 'string' ? sub : null;
+    const claims = JSON.parse(json) as unknown;
+    return claims && typeof claims === 'object' ? (claims as Record<string, unknown>) : null;
   } catch {
     return null;
   }
+}
+
+function subjectOf(token: string | null): string | null {
+  const sub = claimsOf(token)?.sub;
+  return typeof sub === 'string' ? sub : null;
+}
+
+/** The `ent` claim of the stored token; null when there is no token or it does not carry the claim. */
+export function storedTokenEntitlement(): boolean | null {
+  const ent = claimsOf(getStoredToken())?.ent;
+  return typeof ent === 'boolean' ? ent : null;
 }
 
 export const getStoredToken = (): string | null => localStorage.getItem(TOKEN_KEY);
@@ -113,6 +125,8 @@ async function callRefresh(staleToken: string | null): Promise<string> {
     const response = await sessionHttp.post<{ token: string; expires_in?: number }>('/auth/session/refresh', {}, { headers: sessionClientHeaders() });
     // Left (or switched account) while this was in flight: the answer belongs to a session that no longer exists.
     if (generation !== startedAt) throw new Error('session changed during refresh');
+    // Another tab left while this was in flight: only localStorage tells, so the answer must not bring the session back.
+    if (current && !getStoredToken()) throw new Error('session ended in another tab during refresh');
     const previousSub = subjectOf(staleToken ?? current);
     const nextSub = subjectOf(response.data.token);
     if (previousSub && nextSub && previousSub !== nextSub) {
