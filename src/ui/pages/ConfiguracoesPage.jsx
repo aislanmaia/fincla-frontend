@@ -10,6 +10,7 @@ import { useOrganizationMembersData } from "../features/organization/useOrganiza
 import { changePassword as apiChangePassword } from "../../api/auth";
 import { listWhatsAppConnections, linkWhatsAppPhone, unlinkWhatsAppPhone, getAssistantInfo } from "../../api/whatsappConnections";
 import { WhatsAppPendingVerification } from "../features/settings/WhatsAppPendingVerification.jsx";
+import { memberIdentity } from "../features/security/memberIdentity.js";
 import { AccessReviewDialog } from "../features/security/AccessReviewDialog.jsx";
 import { AiAppsSection } from "../features/aiApps/AiAppsSection.jsx";
 import { phoneDigitsMatch } from "../features/settings/whatsappPhoneMatch.js";
@@ -545,8 +546,9 @@ export function ConfiguracoesPage({
 
             {!liveMembers.loading && liveMembers.members.map((m, i, arr) => {
               const self = currentUser && m.user_id === currentUser.id;
-              const label = self ? displayName(currentUser) : `Participante (${m.user_id.slice(0, 8)}…)`;
-              const sub = self && currentUser?.email ? currentUser.email : `ID ${m.user_id}`;
+              const who = memberIdentity(m);
+              const label = self ? displayName(currentUser) : who.label;
+              const sub = self && currentUser?.email ? currentUser.email : (self ? null : who.detail) ?? `ID ${m.user_id}`;
               const rolePt = m.role === "owner" ? "Administrador" : "Membro";
               const color = memberColors[i % memberColors.length];
               return (

@@ -149,4 +149,24 @@ describe("AccessReviewDialog", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Pronto" }));
     expect(onClose).toHaveBeenCalled();
   });
+
+  it("shows a member by full name with the e-mail below, only the e-mail without a name, and the old text with neither", async () => {
+    seed({
+      orgs: [org("o1", "Casa Ana", "owner")],
+      members: { o1: [
+        { ...member("u-a"), first_name: "Beto", last_name: "Souza", email: "beto@x.com" },
+        { ...member("u-b"), first_name: null, last_name: null, email: "so-email@x.com" },
+        { ...member("u-c"), first_name: null, last_name: null, email: null },
+      ] },
+    });
+    render(<AccessReviewDialog user={me} onClose={vi.fn()} />);
+    expect(await screen.findByText("Beto Souza")).toBeTruthy();
+    expect(screen.getByText("beto@x.com")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Remover Beto Souza" })).toBeTruthy();
+    expect(screen.getByText("so-email@x.com")).toBeTruthy();
+    expect(screen.getAllByText("so-email@x.com").length).toBe(1);
+    expect(screen.getByText(/Participante \(u-c/)).toBeTruthy();
+    expect(screen.queryByText(/Participante \(u-a/)).toBeNull();
+    expect(screen.queryByText(/Participante \(u-b/)).toBeNull();
+  });
 });

@@ -6,6 +6,7 @@ import { unlinkWhatsAppPhone } from "../../../api/whatsappConnections";
 import { useFocusTrap } from "../../components/useFocusTrap.js";
 import { RADIUS, SPACE, T } from "../../tokens";
 import { G, TYPE } from "../../typography";
+import { memberIdentity } from "./memberIdentity.js";
 import { loadAccessReview } from "./accessReviewData.js";
 
 const TITLE = "Sua senha foi trocada. Confira quem ainda tem acesso à sua conta.";
@@ -133,7 +134,8 @@ export function AccessReviewDialog({ user, onClose }) {
                   <Section title="Pessoas com acesso">
                     {s.members.map((m) => {
                       const key = `member:${s.organizationId}:${m.user_id}`;
-                      return <Row key={key} rowKey={key} label={`Participante (${m.user_id.slice(0, 8)}…)`} action="Remover" confirmCopy="Esta pessoa perde o acesso à conta. Remover?" state={rows[key]} onRun={run(key, () => removeMember(s.organizationId, m.user_id))} {...common} />;
+                      const who = memberIdentity(m);
+                      return <Row key={key} rowKey={key} label={who.label} detail={who.detail} action="Remover" confirmCopy="Esta pessoa perde o acesso à conta. Remover?" state={rows[key]} onRun={run(key, () => removeMember(s.organizationId, m.user_id))} {...common} />;
                     })}
                   </Section>
                 )}
