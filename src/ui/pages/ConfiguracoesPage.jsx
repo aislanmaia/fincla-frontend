@@ -184,6 +184,14 @@ export function ConfiguracoesPage({
 
   useEffect(() => { if (liveEnabled) void refreshWhats(); }, [liveEnabled, refreshWhats]);
 
+  // Fechar a revisão: o Perfil relê números, membros e convites, para não mostrar como ativo o que foi removido lá.
+  const refreshMembers = liveMembers.refresh;
+  const closeReview = useCallback(() => {
+    setReviewOpen(false);
+    void refreshWhats();
+    void refreshMembers();
+  }, [refreshWhats, refreshMembers]);
+
   // ── Assistant number (the bot's own number, shown in the hero) ──────────────
   useEffect(() => {
     if (!liveEnabled) return;
@@ -787,7 +795,7 @@ export function ConfiguracoesPage({
   return (
     <div style={{ display:"flex", flexDirection:"column", gap:SPACE[16], width:"100%" }}>
       <PageTitle sans="Meu" serif="Perfil" />
-      {reviewOpen && <AccessReviewDialog user={currentUser} onClose={() => setReviewOpen(false)} />}
+      {reviewOpen && <AccessReviewDialog user={currentUser} onClose={closeReview} />}
       <ProfileTabs tab={activeTab} onSelect={goToTab} isMobile={isMobile} />
       <div role="tabpanel" id={profilePanelDomId(activeTab)} aria-labelledby={isMobile ? undefined : profileTabDomId(activeTab)} aria-label={isMobile ? activeDef.label : undefined}
         style={{ display:"flex", flexDirection:"column", gap:SPACE[24], maxWidth:860, minWidth:0 }}>

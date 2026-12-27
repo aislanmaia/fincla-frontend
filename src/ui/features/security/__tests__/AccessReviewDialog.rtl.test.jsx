@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("../../../../api/organizations", () => ({
@@ -108,21 +108,77 @@ describe("AccessReviewDialog", () => {
     expect(container.textContent).toBe("");
   });
 
-  it("a person who is not the owner sees only their own phone, never the members of someone else's account", async () => {
+  it("a person who is not the owner of any account sees nothing: the review does not appear and nothing is listed", async () => {
     seed({
       orgs: [org("o2", "Casa do Beto", "member")],
       members: { o2: [member("u-beto", "owner"), member("u-me")] },
       invites: { o2: [invite("i9", "outro@x.com")] },
       phones: { o2: [phone("c1", "u-me", "+5585999990000"), phone("c9", "u-beto", "+5511777770000")] },
     });
+    const onClose = vi.fn();
+    render(<AccessReviewDialog user={me} onClose={onClose} />);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(screen.queryByRole("dialog")).toBeNull();
+    expect(screen.queryByText("+5585999990000")).toBeNull();
+    expect(getOrganizationMembers).not.toHaveBeenCalled();
+    expect(listOrganizationInvitations).not.toHaveBeenCalled();
+    expect(listWhatsAppConnections).not.toHaveBeenCalled();
+  });
+
+  it("lists only the accounts the person owns when they also belong to someone else's", async () => {
+    seed({
+      orgs: [org("o1", "Casa Ana", "owner"), org("o2", "Casa do Beto", "member")],
+      phones: { o1: [phone("c1", "u-me", "+5585999990000")], o2: [phone("c9", "u-me", "+5511777770000")] },
+    });
     render(<AccessReviewDialog user={me} onClose={vi.fn()} />);
     expect(await screen.findByText("+5585999990000")).toBeTruthy();
     expect(screen.queryByText("+5511777770000")).toBeNull();
-    expect(screen.queryByText("outro@x.com")).toBeNull();
-    expect(getOrganizationMembers).not.toHaveBeenCalled();
-    expect(listOrganizationInvitations).not.toHaveBeenCalled();
+    expect(screen.queryByText("Casa do Beto")).toBeNull();
   });
 
+  it("never offers to remove the person themselves or another owner of the account", async () => {
+    seed({
+      orgs: [org("o1", "Casa Ana", "owner")],
+      members: { o1: [
+        { ...member("u-me"), first_name: "Ana", email: "ana@x.com" },
+        { ...member("u-other-owner", "owner"), first_name: "Otávio", last_name: "Dono", email: "otavio@x.com" },
+        { ...member("u-spouse"), first_name: "Beto", email: "beto@x.com" },
+      ] },
+    });
+    render(<AccessReviewDialog user={me} onClose={vi.fn()} />);
+    expect(await screen.findByText("Beto")).toBeTruthy();
+    expect(screen.queryByText("Otávio Dono")).toBeNull();
+    expect(screen.queryByText("otavio@x.com")).toBeNull();
+    expect(screen.queryByText("ana@x.com")).toBeNull();
+    expect(screen.getAllByRole("button", { name: /^Remover / }).length).toBe(1);
+  });
+
+  it("on a network failure while removing, warns and does NOT mark the item as removed", async () => {
+    seed({ orgs: [org("o1", "Casa Ana", "owner")], phones: { o1: [phone("c1", "u-me", "+5585999990000")] } });
+    vi.mocked(unlinkWhatsAppPhone).mockRejectedValueOnce(new Error("Network Error"));
+    render(<AccessReviewDialog user={me} onClose={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Remover.*\+5585999990000/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar remoção" }));
+    expect(await screen.findByText(/Não foi possível remover agora/)).toBeTruthy();
+    expect(screen.queryByText("Removido")).toBeNull();
+    // and the person can try again
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar remoção" }));
+    expect(await screen.findByText("Removido")).toBeTruthy();
+  });
+
+  it("two quick clicks on Confirmar remoção send a single request", async () => {
+    seed({ orgs: [org("o1", "Casa Ana", "owner")], phones: { o1: [phone("c1", "u-me", "+5585999990000")] } });
+    let finish;
+    vi.mocked(unlinkWhatsAppPhone).mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+    render(<AccessReviewDialog user={me} onClose={vi.fn()} />);
+    fireEvent.click(await screen.findByRole("button", { name: /Remover.*\+5585999990000/ }));
+    const confirm = screen.getByRole("button", { name: "Confirmar remoção" });
+    // both clicks reach the handler before React re-renders the disabled button
+    act(() => { confirm.click(); confirm.click(); });
+    expect(unlinkWhatsAppPhone).toHaveBeenCalledTimes(1);
+    await act(async () => { finish(); });
+    expect(await screen.findByText("Removido")).toBeTruthy();
+  });
   it("ignores client accounts of a consultant", async () => {
     seed({ orgs: [org("o3", "Cliente", "consultant")], phones: { o3: [phone("c1", "u-me", "+5585999990000")] } });
     const onClose = vi.fn();

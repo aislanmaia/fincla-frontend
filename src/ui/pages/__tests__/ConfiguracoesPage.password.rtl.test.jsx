@@ -8,7 +8,7 @@ vi.mock("@tanstack/react-router", () => ({
 }));
 vi.mock("../../../api/auth", () => ({ changePassword: vi.fn() }));
 vi.mock("../../../api/organizations", () => ({ getMyOrganizations: vi.fn(), getOrganizationMembers: vi.fn(), listOrganizationInvitations: vi.fn(), removeMember: vi.fn(), cancelOrganizationInvitation: vi.fn() }));
-vi.mock("../../../api/whatsappConnections", () => ({ listWhatsAppConnections: vi.fn(), unlinkWhatsAppPhone: vi.fn(), linkWhatsAppPhone: vi.fn(), getAssistantInfo: vi.fn() }));
+vi.mock("../../../api/whatsappConnections", () => ({ listWhatsAppConnections: vi.fn(), unlinkWhatsAppPhone: vi.fn(), linkWhatsAppPhone: vi.fn(), getAssistantInfo: vi.fn().mockResolvedValue({}) }));
 vi.mock("../../../api/passkeys", () => ({ listPasskeys: vi.fn(), deletePasskey: vi.fn() }));
 
 import { changePassword } from "../../../api/auth";
@@ -69,5 +69,31 @@ describe("ConfiguracoesPage: access review after a password change", () => {
     expect(screen.getByText("+5585999990000")).toBeTruthy();
     expect(screen.getByText(/Participante \(u-spouse/)).toBeTruthy();
     expect(screen.getByText("novo@x.com")).toBeTruthy();
+  });
+
+  it("closing the review rereads phones, members and invites so the Profile does not show removed items as active", async () => {
+    vi.mocked(changePassword).mockResolvedValue({});
+    vi.mocked(getMyOrganizations).mockResolvedValue({ total: 1, organizations: [{ organization: { id: "o1", name: "Casa Ana" }, membership: { id: "m", role: "owner" } }] });
+    vi.mocked(listWhatsAppConnections).mockResolvedValue({ total: 1, connections: [{ id: "c1", user_id: "u1", organization_id: "o1", phone_number: "+5585999990000", is_active: true, connected_at: "" }] });
+    vi.mocked(getOrganizationMembers).mockResolvedValue({ organization: { id: "o1", name: "x" }, total_members: 0, members: [] });
+    vi.mocked(listOrganizationInvitations).mockResolvedValue({ total: 0, invitations: [] });
+    render(<ConfiguracoesPage currentUser={{ ...user, id: "u1" }} organizationId="o1" dataMode="live" />);
+    await screen.findByText("iPhone");
+    fireEvent.click(screen.getByRole("button", { name: /Alterar Senha/ }));
+    const [atual, nova, conf] = document.querySelectorAll("input[type='password']");
+    fireEvent.change(atual, { target: { value: "antiga" } });
+    fireEvent.change(nova, { target: { value: "nova-senha-1" } });
+    fireEvent.change(conf, { target: { value: "nova-senha-1" } });
+    fireEvent.click(screen.getByRole("button", { name: "Salvar senha" }));
+    const done = await screen.findByRole("button", { name: "Pronto" });
+    const phonesBefore = vi.mocked(listWhatsAppConnections).mock.calls.length;
+    const membersBefore = vi.mocked(getOrganizationMembers).mock.calls.length;
+    const invitesBefore = vi.mocked(listOrganizationInvitations).mock.calls.length;
+    fireEvent.click(done);
+    await waitFor(() => {
+      expect(vi.mocked(listWhatsAppConnections).mock.calls.length).toBeGreaterThan(phonesBefore);
+      expect(vi.mocked(getOrganizationMembers).mock.calls.length).toBeGreaterThan(membersBefore);
+      expect(vi.mocked(listOrganizationInvitations).mock.calls.length).toBeGreaterThan(invitesBefore);
+    });
   });
 });

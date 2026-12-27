@@ -95,10 +95,15 @@ export function AccessReviewDialog({ user, onClose }) {
   const set = (key, patch) => setRows((r) => ({ ...r, [key]: patch }));
   const ask = (key) => set(key, { status: "confirm" });
   const back = (key) => set(key, undefined);
+  // Trava por ref: dois cliques antes do React desligar o botão não mandam dois pedidos.
+  const inFlight = useRef(new Set());
   const run = (key, fn) => async () => {
+    if (inFlight.current.has(key)) return;
+    inFlight.current.add(key);
     set(key, { status: "busy" });
     try { await fn(); set(key, { status: "removed" }); }
     catch { set(key, { status: "confirm", error: "Não foi possível remover agora. Tente de novo." }); }
+    finally { inFlight.current.delete(key); }
   };
   const common = { onAsk: ask, onBack: back };
 
