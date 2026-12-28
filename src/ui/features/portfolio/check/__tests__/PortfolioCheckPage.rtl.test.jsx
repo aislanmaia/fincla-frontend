@@ -600,7 +600,7 @@ describe("visão da consultora (R-CF4)", () => {
     <ClientViewContext.Provider value={{ isClientView: true, status: "ready", clientName: "Camila Andrade", clientFirstName: name, organizationId: "org-9" }}>{children}</ClientViewContext.Provider>
   );
 
-  it("faixa “Alterando a conta de”, apoio e pergunta pela cliente, respostas na terceira pessoa", async () => {
+  it("(portfolio-check-page) faixa “Alterando a conta de”, apoio e pergunta pela cliente, respostas na terceira pessoa", async () => {
     await open({ view: consultant("Camila"), draft: draftOf(ROWS, { client_first_name: "Camila" }) });
     expect(screen.getByTestId("client-account-strip").textContent).toMatch(/Alterando a conta de/);
     expect(screen.getByText("Para cada instituição: o valor que Camila vê hoje, 15/12, no app do banco, e se colocou ou tirou dinheiro dali desde a última conferência. O que o Fincla já sabe vem preenchido.")).toBeTruthy();

@@ -15,5 +15,6 @@ export const WRITERS = {
   "features/aiApps/AppGuides.jsx": { exempt: "AI app connections live in Perfil, which the client view hides (SPEC section 3)" },
   "features/aiApps/WritesPanel.jsx": { exempt: "AI app connections live in Perfil, which the client view hides (SPEC section 3)" },
   "pages/OAuthConsentPage.jsx": { exempt: "consent page of the signed-in person, outside the shell (no client view)" },
+  "features/security/AccessReviewDialog.jsx": { exempt: "review after the person's own password change: removes numbers, members and invites only in accounts the person owns, never the viewed client's" },
   "pages/RelatoriosPage.jsx": { readonly: "reports only read and export; its budget and recurrence hooks are read here" },
 };
