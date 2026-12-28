@@ -27,6 +27,8 @@ import { PayControls } from "../../invoiceDashboard/PayControls.jsx";
 import { ActionShell } from "../../debts/actions/actionsCommon.jsx";
 import { CreateShell } from "../../debts/create/CreateShell.jsx";
 import { DialogFrame } from "../../portfolio/shared/CheckValueDialog.jsx";
+import { ConfirmShell } from "../../cardHome/archive/ArchiveCardDialog.jsx";
+import { IdleShell } from "../../portfolio/create/IdleDeclarationFlow.jsx";
 import { viewedClientStore } from "../viewedClientStore.js";
 import { WRITERS as CARD_ACTIONS_WRITERS } from "./writeSurfaces/cardActions.js";
 import { WRITERS as CARD_ARCHIVE_WRITERS } from "./writeSurfaces/cardArchive.js";
@@ -354,6 +356,12 @@ const COMPONENTS = [
   // Every portfolio write window (check the value, answer a month) is a `DialogFrame`, in its three shapes.
   { id: "portfolio-dialog-desktop", text: CHANGE, files: ["features/portfolio/shared/CheckValueDialog.jsx"], node: () => <DialogFrame title="Conferir valor" isMobile={false} onClose={noop}><div /></DialogFrame> },
   { id: "portfolio-dialog-mobile-screen", text: CHANGE, files: ["features/portfolio/shared/CheckValueDialog.jsx"], mobile: true, node: () => <DialogFrame title="Conferir valor" isMobile onClose={noop}><div /></DialogFrame> },
+  // The confirm window of the Carteira (delete an investment): a window on the desktop, a `BottomSheet writes` on the phone.
+  { id: "confirm-shell-desktop", text: CHANGE, files: ["features/cardHome/archive/ArchiveCardDialog.jsx"], node: () => <ConfirmShell title="Excluir CDB?" isMobile={false} onClose={noop}><div /></ConfirmShell> },
+  { id: "confirm-shell-mobile", text: CHANGE, files: ["features/cardHome/archive/ArchiveCardDialog.jsx", "components/BottomSheet.jsx"], mobile: true, node: () => <ConfirmShell title="Excluir CDB?" isMobile onClose={noop}><div /></ConfirmShell> },
+  // "Dinheiro parado" draws its own frame with the strip.
+  { id: "portfolio-idle-desktop", text: CHANGE, files: ["features/portfolio/create/IdleDeclarationFlow.jsx"], node: () => <IdleShell isMobile={false} header="Dinheiro parado" question="Onde está?" onClose={noop} footer={null}><div /></IdleShell> },
+  { id: "portfolio-idle-mobile", text: CHANGE, files: ["features/portfolio/create/IdleDeclarationFlow.jsx"], mobile: true, node: () => <IdleShell isMobile header="Dinheiro parado" question="Onde está?" onClose={noop} footer={null}><div /></IdleShell> },
   { id: "portfolio-dialog-mobile-sheet", text: CHANGE, files: ["features/portfolio/shared/CheckValueDialog.jsx", "components/BottomSheet.jsx"], mobile: true, node: () => <DialogFrame title="Responder outubro" isMobile mobile="sheet" onClose={noop}><div /></DialogFrame> },
 ];
 
@@ -424,7 +432,9 @@ const HIDDEN = "Perfil: the client view hides it (SPEC section 3), nobody reache
 const NEVER_IN_CLIENT_VIEW = "never shown in the client view: the timezone question is off while a client is chosen (F-Q4, timezoneQuestionRule.js)";
 const ONE_CLICK = "one click, covered by the top band";
 /** Surfaces proven by another test file (it must contain the id). */
-const PROVEN_ELSEWHERE = {};
+const PROVEN_ELSEWHERE = {
+  "portfolio-check-page": "../../portfolio/check/__tests__/PortfolioCheckPage.rtl.test.jsx",
+};
 
 /** Writes in ONE click, with no window or question: nowhere to put a strip (decision of R11, SPEC). */
 const ONE_CLICK_ACTIONS = [
@@ -433,6 +443,8 @@ const ONE_CLICK_ACTIONS = [
   { file: "features/dashboard/useOverviewAction.js", action: "Marcar como paga from the overview alert" },
   { file: "features/dashboard/InvoicesCard.jsx", action: "Marcar como paga in the invoices card" },
   { file: "features/settings/CategoriesTagsSettingsPanel.jsx", action: "delete category / delete tag / add tag in the list" },
+  { file: "features/portfolio/conversion/ConversionInvite.jsx", action: "Converter / Manter an income as yield, with Desfazer" },
+  { file: "features/portfolio/home/PortfolioHomeScreen.jsx", action: "hide the investment detail invite, with Desfazer" },
 ];
 
 const WRITERS = {

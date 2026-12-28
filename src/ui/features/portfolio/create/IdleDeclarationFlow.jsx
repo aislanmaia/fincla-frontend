@@ -49,7 +49,7 @@ const FIELD_CODES = new Set(["INVESTMENT_FIELD_INVALID", "INVESTMENT_FIELD_REQUI
 const positive = (money) => { const a = amountOf(money); return a != null && Number(a) > 0; };
 
 /** Casca do “O que tem aqui?” (OT1, OT12): janela sem progresso no computador, página no celular (barra “‹ … Cancelar”). */
-function IdleShell({ isMobile, header, question, support = null, wide, busy, suspended = false, focusKey = null, onClose, onBack = null, footer, error = null, children }) {
+export function IdleShell({ isMobile, header, question, support = null, wide, busy, suspended = false, focusKey = null, onClose, onBack = null, footer, error = null, children }) {
   const ref = useRef(null);
   const closeRef = useRef(onClose);
   closeRef.current = onClose;
