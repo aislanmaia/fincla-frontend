@@ -1,18 +1,21 @@
 import { describe, it, expect } from "vitest";
-import { createUndoState, undoReducer, moveNoticeText, paidNoticeText, deleteNoticeText } from "../undo.js";
+import { createUndoState, undoReducer, moveNoticeText, paidNoticeText, deleteNoticeText, UNDO_NOTICE_TTL_MS } from "../undo.js";
 
 const notice = (id, undo = { type: "unmark-paid" }) => ({ type: "notify", notice: { id, text: `n${id}`, undo } });
 
-describe("N38 aviso Desfazer sem cronômetro", () => {
+describe("aviso Desfazer (cronômetro de 10 s; antes N38 sem cronômetro)", () => {
   it("starts empty; a notice stays", () => {
     const s = undoReducer(createUndoState(), notice(1));
     expect(s.notice).toMatchObject({ id: 1, text: "n1", undo: { type: "unmark-paid" } });
   });
-  it("time never removes it", () => {
+  it("the generic time events change nothing; only `expired` with the SAME id removes it", () => {
     let s = undoReducer(createUndoState(), notice(1));
     for (const type of ["tick", "timeout", "timer-expired", "idle"]) s = undoReducer(s, { type, elapsedMs: 3_600_000 });
     expect(s.notice?.id).toBe(1);
+    expect(undoReducer(s, { type: "expired", id: 99 })).toBe(s);
+    expect(undoReducer(s, { type: "expired", id: 1 }).notice).toBeNull();
   });
+  it("the timer is 10 seconds", () => { expect(UNDO_NOTICE_TTL_MS).toBe(10000); });
   it("leaves on the next action: another mutation, another flow, a route change", () => {
     const s = undoReducer(createUndoState(), notice(1));
     for (const type of ["mutation-started", "flow-opened", "route-changed"]) expect(undoReducer(s, { type }).notice).toBeNull();

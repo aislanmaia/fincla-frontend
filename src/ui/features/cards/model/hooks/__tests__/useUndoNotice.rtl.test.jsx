@@ -11,13 +11,15 @@ let http;
 beforeEach(() => clearRequestMemory());
 afterEach(() => { http?.uninstall(); vi.useRealTimers(); });
 
-describe("useUndoNotice (N38: sem cronômetro)", () => {
-  it("o aviso fica depois de muito tempo e só sai na próxima ação", async () => {
-    vi.useFakeTimers();
+describe("useUndoNotice (o cronômetro é de quem desenha o aviso; o hook só expira pelo id)", () => {
+  it("o aviso sai na próxima ação, e `expire` só tira o aviso com o mesmo id", async () => {
     const { result } = renderHook(() => useUndoNotice());
     act(() => result.current.notify({ id: "a", text: "Aviso dispensado", undo: { run: async () => {} } }));
-    act(() => { vi.advanceTimersByTime(10 * 60 * 1000); });
+    act(() => result.current.expire("outro"));
     expect(result.current.notice?.text).toBe("Aviso dispensado");
+    act(() => result.current.expire("a"));
+    expect(result.current.notice).toBeNull();
+    act(() => result.current.notify({ id: "b", text: "y", undo: null }));
     act(() => result.current.leave("flow-opened"));
     expect(result.current.notice).toBeNull();
   });

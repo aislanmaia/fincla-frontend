@@ -15,7 +15,7 @@ import { useDeleteTransactions } from "../../cards/model/hooks/useDeleteTransact
 import { useMoveInstallment } from "../../cards/model/hooks/useMoveInstallment.js";
 import { SAVE_FAILED_NOTICE, afterWrite, useUndoNotice } from "../../cards/model/hooks/useUndoNotice.js";
 import { invoiceKey, paidInvoiceEffects } from "../../cards/model/moveInstallment.js";
-import { deleteNoticeText } from "../../cards/model/undo.js";
+import { UNDO_NOTICE_TTL_MS, deleteNoticeText } from "../../cards/model/undo.js";
 import { ArchiveSurface, ArchivedSurface } from "./ArchiveSurfaces.jsx";
 import { moveBefore, MoveInstallmentDialog } from "./MoveInstallmentDialog.jsx";
 import { PaidEffectDialog } from "./PaidEffectDialog.jsx";
@@ -235,7 +235,7 @@ export function CardActionsHost({ organizationId, isMobile = false, canReconcile
     <CardActionsContext.Provider value={value}>
       {children}
       <Surface active={active} />
-      <UndoToast toast={notice ? { id: notice.id, label: notice.text } : null} onUndo={notice?.undo ? () => notices.undo() : undefined} ttlMs={null} variant="cards" isMobile={isMobile} />
+      <UndoToast toast={notice ? { id: notice.id, label: notice.text } : null} onUndo={notice?.undo ? () => notices.undo() : undefined} ttlMs={UNDO_NOTICE_TTL_MS} onDismiss={() => notices.expire(notice?.id)} variant="cards" isMobile={isMobile} />
     </CardActionsContext.Provider>
   );
 }

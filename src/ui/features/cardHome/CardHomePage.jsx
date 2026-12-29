@@ -158,7 +158,7 @@ function CardHomeScreen({ organizationId, isMobile, onReconcileInvoice, today, n
   const cardDialogs = (
     <>
       {cardDialog?.kind === "create" ? (
-        <CreateCardDialog organizationId={organizationId} isMobile={isMobile} onClose={() => setCardDialog(null)} onCreate={async (payload) => { await createCreditCard(payload); reloadAll(); }} />
+        <CreateCardDialog organizationId={organizationId} isMobile={isMobile} existingCards={(stable ?? []).map((e) => e.card)} onClose={() => setCardDialog(null)} onCreate={async (payload) => { await createCreditCard(payload); reloadAll(); }} />
       ) : null}
       {cardDialog?.kind === "edit" ? (
         <EditCardDialog

@@ -2,13 +2,14 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, X } from "lucide-react";
 
-import { T } from "../../tokens";
+import { T, cardArtGradient } from "../../tokens";
 import { G, NUM } from "../../typography";
 import { M_MONO } from "../moodV4";
 import { CARD_BRAND_OPTIONS } from "../../data/creditCardsAdapter.js";
 import { currencyInfo } from "../../money/currencyRegistry.js";
 import { MoneyInput } from "../../money/MoneyInput.jsx";
 import { ClientAccountStrip } from "../clientView/ClientAccountStrip.jsx";
+import { CardColorPicker } from "./CardColorPicker.jsx";
 import { ClosingDaySuggestion } from "./ClosingDaySuggestion.jsx";
 import { isValidMonthDay } from "./closingDay.js";
 import { APPLY_FROM, CycleChangeOptions, ScheduledCycleNotice, cycleDaysChanged } from "./CycleChangeOptions.jsx";
@@ -72,6 +73,9 @@ export function CardFormSheet({
   setDraftDueDay,
   draftClosingDay,
   setDraftClosingDay,
+  /** Cor do cartão (#RRGGBB). Sem `setDraftColor` o formulário não mostra a escolha e a prévia fica neutra. */
+  draftColor = null,
+  setDraftColor = null,
   draftSuccess,
   saving,
   error,
@@ -130,7 +134,7 @@ export function CardFormSheet({
       <ClientAccountStrip isMobile={isMobile} />
       <div style={{ flex: 1, overflowY: "auto", overflowX: "hidden", padding: "20px", display: "flex", flexDirection: "column", gap: 14 }}>
         {/* Preview card stub */}
-        <div style={{ height: 96, borderRadius: 14, background: "linear-gradient(135deg,#374151,#6B7280)", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "14px 18px", position: "relative", overflow: "hidden", marginBottom: 4 }}>
+        <div style={{ height: 96, borderRadius: 14, background: draftColor ? cardArtGradient(draftColor) : "linear-gradient(135deg,#374151,#6B7280)", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: "14px 18px", position: "relative", overflow: "hidden", marginBottom: 4 }}>
           <div style={{ position: "absolute", top: -20, right: -20, width: 100, height: 100, borderRadius: "50%", background: "rgba(255,255,255,0.06)" }} />
           <div style={{ ...G, fontSize: 11, fontWeight: 800, color: "rgba(255,255,255,0.7)", textTransform: "uppercase", letterSpacing: "0.14em" }}>
             {draftIssuer || "BANCO"}
@@ -211,6 +215,12 @@ export function CardFormSheet({
             confirmRewrite={cycleChange.confirmRewrite}
             setConfirmRewrite={cycleChange.setConfirmRewrite}
           />
+        )}
+        {setDraftColor && (
+          <div>
+            <div style={{ ...G, fontSize: 11, fontWeight: 700, color: T.inkMid, textTransform: "uppercase", letterSpacing: "0.09em", marginBottom: 7 }}>Cor do cartão</div>
+            <CardColorPicker value={draftColor} onChange={setDraftColor} disabled={saving} />
+          </div>
         )}
         <div style={{ background: T.blueLight, border: `1px solid ${T.blue}22`, borderRadius: 10, padding: "10px 14px" }}>
           <div style={{ ...G, fontSize: 11, color: T.blue, lineHeight: 1.65 }}>
