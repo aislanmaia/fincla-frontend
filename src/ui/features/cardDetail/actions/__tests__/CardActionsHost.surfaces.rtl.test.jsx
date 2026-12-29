@@ -112,7 +112,7 @@ describe("CardActionsHost: desenha a superfície aberta (FE-T01)", () => {
     await waitFor(() => expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull());
   });
 
-  it("o host desenha o aviso TO.01/TO.02 e ele NÃO some por tempo (N38, A5)", async () => {
+  it("o host desenha o aviso TO.01/TO.02 e ele some sozinho em 10 s (antes N38, A5)", async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     try {
       mount({}, ROUTES([{ method: "PATCH", match: /mark-paid$/, reply: () => ok({ invoice_id: 9, month: "2026-11", status: "paid", paid_date: TODAY, paid_account_id: "acc-1" }) }]));
@@ -123,10 +123,10 @@ describe("CardActionsHost: desenha a superfície aberta (FE-T01)", () => {
       const toast = (await screen.findByRole("button", { name: "Desfazer" })).closest("[role=status]");
       expect(toast).toHaveTextContent("Fatura de novembro do Principal marcada como paga");
       expect(within(toast).getByRole("button", { name: "Desfazer" })).toBeInTheDocument();
-      await act(async () => { vi.advanceTimersByTime(10 * 60 * 1000); });
-      expect(toast).toBeInTheDocument();
-      expect(toast).toHaveTextContent("marcada como paga");
+      await act(async () => { vi.advanceTimersByTime(9000); });
       expect(screen.getByRole("button", { name: "Desfazer" })).toBeInTheDocument();
+      await act(async () => { vi.advanceTimersByTime(1500); });
+      expect(screen.queryByRole("button", { name: "Desfazer" })).toBeNull();
     } finally { vi.useRealTimers(); }
   });
 

@@ -5,6 +5,7 @@
 // onde se esquece um, e um esquecido vira "R$ NaN" na tela.
 import apiClient from './client';
 import { toCurrency, unwrapMoney } from './money';
+import { withCardColor } from './cardColor';
 import { emitCreditCardCreated, onCreditCardCreated } from './creditCardEvents';
 import type {
   CreateCreditCardRequest,
@@ -86,7 +87,7 @@ export const listCreditCards = async (
 };
 
 /** A lista de cartões como a tela lê (dinheiro desembrulhado): a rota da lista e a da home usam a mesma conversão. */
-const normalizeCardList = (data: CreditCard[]): CreditCard[] => unwrapMoney(data);
+const normalizeCardList = (data: CreditCard[]): CreditCard[] => unwrapMoney(data).map(withCardColor);
 
 /**
  * Obtém um cartão de crédito específico
@@ -101,7 +102,7 @@ export const getCreditCard = async (
       params: { organization_id: organizationId },
     }
   );
-  return unwrapMoney(response.data);
+  return withCardColor(unwrapMoney(response.data));
 };
 
 /**
@@ -114,7 +115,7 @@ export const createCreditCard = async (
     '/credit-cards',
     card
   );
-  const created = unwrapMoney(response.data);
+  const created = withCardColor(unwrapMoney(response.data));
   emitCreditCardCreated(card.organization_id);
   return created;
 };
@@ -136,7 +137,7 @@ export const updateCreditCard = async (
       params: { organization_id },
     }
   );
-  return unwrapMoney(response.data);
+  return withCardColor(unwrapMoney(response.data));
 };
 
 /**
@@ -150,7 +151,7 @@ export const cancelScheduledCycleChange = async (
     `/credit-cards/${cardId}/scheduled-cycle`,
     { params: { organization_id: organizationId } }
   );
-  return unwrapMoney(response.data);
+  return withCardColor(unwrapMoney(response.data));
 };
 
 /** BE-12: as contagens das confirmações de arquivar e excluir (também de cartão arquivado). Nunca `null`: sem nada, `0` e `0`. */

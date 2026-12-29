@@ -1,18 +1,21 @@
 import { monthName } from "./format.js";
 
-/** N38: o aviso com "Desfazer" não tem cronômetro. */
+/** O aviso com "Desfazer" some sozinho depois disto (antes, N38, não tinha cronômetro e ficava por cima dos menus). */
+export const UNDO_NOTICE_TTL_MS = 10000;
 export const createUndoState = () => ({ notice: null });
 
 const LEAVING = new Set(["mutation-started", "flow-opened", "route-changed", "undo-clicked"]);
 
 /**
  * Fila do aviso (um só). Entra com `notify`; sai na próxima ação (outra mutação, outro fluxo, troca de rota) ou ao clicar
- * em "Desfazer". Eventos de tempo (`tick`, `timeout`…) e desconhecidos não mudam nada. Quem executa o `notice.undo`
+ * em "Desfazer". `expired` (o cronômetro do aviso) tira o aviso com o mesmo id; outros eventos de tempo (`tick`, `timeout`…) e desconhecidos não mudam nada. Quem executa o `notice.undo`
  * lê o estado ANTERIOR ao "undo-clicked".
  * @param {{notice: null | {id: unknown, text: string, undo: object | null}}} state
  */
 export function undoReducer(state, event) {
   if (event?.type === "notify") return { notice: event.notice };
+  // O tempo acabou: some só o aviso que armou o cronômetro (um aviso mais novo, com outro id, continua).
+  if (event?.type === "expired") return state.notice && state.notice.id === event.id ? { notice: null } : state;
   if (LEAVING.has(event?.type)) return state.notice ? { notice: null } : state;
   return state;
 }

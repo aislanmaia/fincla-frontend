@@ -24,6 +24,7 @@ export function useUndoNotice() {
     dispatch(event);
   }, []);
   const notify = useCallback((notice) => send({ type: "notify", notice }), [send]);
+  const expire = useCallback((id) => send({ type: "expired", id }), [send]);
   const leave = useCallback((type = "flow-opened") => send({ type }), [send]);
   const undo = useCallback(async () => {
     const notice = stateRef.current.notice;
@@ -36,7 +37,7 @@ export function useUndoNotice() {
       return null;
     }
   }, [send]);
-  return { notice: state.notice, notify, leave, undo };
+  return { notice: state.notice, notify, leave, undo, expire };
 }
 
 /**

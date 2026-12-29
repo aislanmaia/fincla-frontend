@@ -1,11 +1,14 @@
 import { useState } from "react";
 
+import { suggestCardColor } from "../../../api/cardColor.ts";
+
 import { buildCreateCreditCardPayload, formatCreditCardsApiError } from "../../data/creditCardsAdapter.js";
 import { CardFormSheet } from "../creditCards/CardFormSheet.jsx";
 import { parseMoneyInputFor } from "../../money/moneyInput.js";
 import { useOrganizationBaseCurrency } from "../../money/useOrganizationBaseCurrency.js";
 
-export function CreateCardDialog({ organizationId, isMobile, onCreate, onClose }) {
+/** `existingCards`: os cartões atuais, para sugerir a primeira cor da paleta que ainda não está em uso. */
+export function CreateCardDialog({ organizationId, isMobile, onCreate, onClose, existingCards = [] }) {
   const [issuer, setIssuer] = useState("");
   const [name, setName] = useState("");
   const [last4, setLast4] = useState("");
@@ -13,6 +16,7 @@ export function CreateCardDialog({ organizationId, isMobile, onCreate, onClose }
   const [limit, setLimit] = useState("");
   const [dueDay, setDueDay] = useState("");
   const [closingDay, setClosingDay] = useState("");
+  const [color, setColor] = useState(() => suggestCardColor(existingCards));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   // O cartão nasce na conta padrão: o limite se lê na base da organização (#315).
@@ -32,6 +36,7 @@ export function CreateCardDialog({ organizationId, isMobile, onCreate, onClose }
         limitInput: limit ? (parseMoneyInputFor(limit, orgBase.currency) ?? 0) : limit,
         dueDay,
         closingDay,
+        color,
       }));
       onClose();
     } catch (cause) {
@@ -60,6 +65,8 @@ export function CreateCardDialog({ organizationId, isMobile, onCreate, onClose }
       setDraftDueDay={setDueDay}
       draftClosingDay={closingDay}
       setDraftClosingDay={setClosingDay}
+      draftColor={color}
+      setDraftColor={setColor}
       draftSuccess={false}
       saving={saving}
       error={error}

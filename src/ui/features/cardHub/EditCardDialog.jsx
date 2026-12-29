@@ -13,6 +13,7 @@ import {
 } from "../../data/creditCardsAdapter.js";
 import { HubDialog } from "./HubDialog.jsx";
 import { DeleteCardDialog } from "../cardHome/archive/DeleteCardDialog.jsx";
+import { CardColorPicker } from "../creditCards/CardColorPicker.jsx";
 import { ClosingDaySuggestion } from "../creditCards/ClosingDaySuggestion.jsx";
 import { APPLY_FROM, CycleChangeOptions, ScheduledCycleNotice, applyFromToSend, cycleDaysChanged } from "../creditCards/CycleChangeOptions.jsx";
 
@@ -70,7 +71,7 @@ export function EditCardDialog({ card, organizationId, isMobile, onSave, onCance
         limitInput: limitToSend(limit.trim(), card.currency),
         dueDay,
         closingDay,
-        color: color || undefined,
+        color: color && color !== card.color ? color : undefined,
         applyFrom: applyFromToSend(originalDays, dueDay, closingDay, applyFrom, confirmRewrite),
       }));
       onClose();
@@ -122,7 +123,10 @@ export function EditCardDialog({ card, organizationId, isMobile, onSave, onCance
       </div>
       <ScheduledCycleNotice scheduled={scheduledCycleChange(card)} onCancel={onCancelScheduled && cancelScheduled} disabled={saving} />
       {daysChanged && <CycleChangeOptions applyFrom={applyFrom} setApplyFrom={setApplyFrom} confirmRewrite={confirmRewrite} setConfirmRewrite={setConfirmRewrite} />}
-      {input("Cor do cartão (opcional)", color, setColor, { placeholder: "#RRGGBB", maxLength: 7 })}
+      <div style={{ minWidth: 0 }}>
+        <span style={label}>Cor do cartão</span>
+        <CardColorPicker value={color} onChange={setColor} disabled={saving} />
+      </div>
       {error && <div role="alert" style={{ ...G, color: T.red, fontSize: 12 }}>{error}</div>}
       <p style={{ ...G, margin: 0, fontSize: 11, lineHeight: 1.5, color: T.inkLight }}>
         Deixe o limite vazio para manter o valor atual. O dia de fechamento é obrigatório.
