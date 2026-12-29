@@ -63,10 +63,10 @@ export function SnoozedAlertsPanel({ snoozed, today, isMobile = false, loading =
   }
 
   if (isMobile) {
-    return <BottomSheet native title={title} onClose={onClose}>{content}</BottomSheet>;
+    return <BottomSheet native title={title} writes="change" onClose={onClose}>{content}</BottomSheet>;
   }
   return (
-    <SideDrawer title={title} ariaLabel={title} appearance="panel" width={SIZE.drawerW} closeSize={TOUCH_TARGET} onClose={onClose}>
+    <SideDrawer title={title} ariaLabel={title} writes="change" appearance="panel" width={SIZE.drawerW} closeSize={TOUCH_TARGET} onClose={onClose}>
       {content}
     </SideDrawer>
   );

@@ -77,7 +77,7 @@ export function useAlertActions({ organizationId, today, isMobile = false, clien
       notifyPortfolioChanged(organizationId);
       showPortfolioNotice({
         id: `alert-restore-${item.action_id}`,
-        text: alertNoticeText("restore", item.alert, { today }),
+        text: alertNoticeText("restore", item.alert, { today, clientName }),
         undo: { run: () => actOnAlert(organizationId, { alert_key: item.alert.alert_key, action: "snooze", snooze_until: item.snooze_until }) },
         isMobile,
         router,
@@ -90,7 +90,7 @@ export function useAlertActions({ organizationId, today, isMobile = false, clien
       inFlight.current.delete(key);
       toggle(setBusyKeys, item.action_id, false);
     }
-  }, [organizationId, today, isMobile, router, arrivePath, fail]);
+  }, [organizationId, today, clientName, isMobile, router, arrivePath, fail]);
 
   return { hiddenKeys, busyKeys, snooze, dismiss, restore };
 }

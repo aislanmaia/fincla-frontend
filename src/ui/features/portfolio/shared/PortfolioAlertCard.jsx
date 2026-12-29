@@ -102,7 +102,7 @@ export function PortfolioAlertCard({ alert, today, isMobile = false, variant = "
   ) : null;
 
   const actionsSheet = actionsOpen ? (
-    <BottomSheet native title={alertName(alert)} closeLabel="Cancelar" onClose={() => setActionsOpen(false)}>
+    <BottomSheet native writes="change" title={alertName(alert)} closeLabel="Cancelar" onClose={() => setActionsOpen(false)}>
       <div role="menu" aria-label={alertName(alert)}>
         <MenuItem mobile label="Adiar" onSelect={() => { setActionsOpen(false); setMenuOpen(true); }} />
         <MenuItem mobile label="Dispensar" onSelect={() => { setActionsOpen(false); onDismiss?.(alert); }} />

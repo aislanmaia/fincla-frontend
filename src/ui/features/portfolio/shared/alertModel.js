@@ -117,7 +117,8 @@ export function alertNoticeText(action, alert, { today, until = null, clientName
       ? `Aviso do ${alertName(alert)} dispensado.`
       : `Aviso dispensado: ${alertName(alert)}. Volta se passar mais um mês sem conferir.`;
   }
-  return "Aviso de volta.";
+  const name = typeof clientName === "string" ? clientName.trim() : "";
+  return name ? `Aviso de volta na conta de ${name}.` : "Aviso de volta.";
 }
 
 const ERROR_TEXT = Object.freeze({

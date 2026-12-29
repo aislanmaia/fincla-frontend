@@ -5,6 +5,9 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { CheckValueDialog } from "../../portfolio/shared/CheckValueDialog.jsx";
+import { SnoozedAlertsPanel } from "../../portfolio/shared/SnoozedAlertsPanel.jsx";
+import { SnoozeMenu } from "../../portfolio/shared/SnoozeMenu.jsx";
+import { cdb, snoozedItem } from "../../portfolio/shared/__tests__/alertFixtures.js";
 import { PastFlowAnswerDialog } from "../../portfolio/shared/PastFlowAnswerDialog.jsx";
 import { ACCOUNT_ID, BRUNO, CAMILA, CARD_ID, CATEGORY_ID, PERSONAL, createFakeServer, openApp, setWidth, viewing } from "./appClientViewHarness.jsx";
 import { render } from "@testing-library/react";
@@ -351,8 +354,9 @@ const COMPONENTS = [
   // Every debt action window (pay, settle, prepay, archive, delete, link...) is an `ActionShell` -> `ActionDialogShell`.
   { id: "debt-action-desktop", text: CHANGE, files: ["features/debts/actions/actionsCommon.jsx", "features/cardDetail/actions/PaidEffectDialog.jsx"], node: () => <ActionShell title="Pagamento extra" isMobile={false} onClose={noop}><div /></ActionShell> },
   { id: "debt-action-mobile", text: CHANGE, files: ["features/debts/actions/actionsCommon.jsx", "components/BottomSheet.jsx"], mobile: true, node: () => <ActionShell title="Pagamento extra" isMobile onClose={noop}><div /></ActionShell> },
-  // The create flows are a window on the desktop (strip). On the phone they are a page under the client band, so there is no strip to draw.
+  // The create flows are a window on the desktop (strip); on the phone `CreateShell` draws the strip itself, under the question.
   { id: "debt-create-desktop", text: CHANGE, files: ["features/debts/create/CreateShell.jsx"], node: () => <CreateShell isMobile={false} flowLabel="Cadastro" step={1} total={3} question="Qual o nome?" onBack={noop} onClose={noop} primary={{ label: "Continuar", onClick: noop }}><div /></CreateShell> },
+  { id: "debt-create-mobile", text: CHANGE, files: ["features/debts/create/CreateShell.jsx"], mobile: true, node: () => <CreateShell isMobile flowLabel="Cadastro" step={1} total={3} question="Qual o nome?" onBack={noop} onClose={noop} primary={{ label: "Continuar", onClick: noop }}><div /></CreateShell> },
   // Every portfolio write window (check the value, answer a month) is a `DialogFrame`, in its three shapes.
   { id: "portfolio-dialog-desktop", text: CHANGE, files: ["features/portfolio/shared/CheckValueDialog.jsx"], node: () => <DialogFrame title="Conferir valor" isMobile={false} onClose={noop}><div /></DialogFrame> },
   { id: "portfolio-dialog-mobile-screen", text: CHANGE, files: ["features/portfolio/shared/CheckValueDialog.jsx"], mobile: true, node: () => <DialogFrame title="Conferir valor" isMobile onClose={noop}><div /></DialogFrame> },
@@ -362,6 +366,11 @@ const COMPONENTS = [
   // "Dinheiro parado" draws its own frame with the strip.
   { id: "portfolio-idle-desktop", text: CHANGE, files: ["features/portfolio/create/IdleDeclarationFlow.jsx"], node: () => <IdleShell isMobile={false} header="Dinheiro parado" question="Onde está?" onClose={noop} footer={null}><div /></IdleShell> },
   { id: "portfolio-idle-mobile", text: CHANGE, files: ["features/portfolio/create/IdleDeclarationFlow.jsx"], mobile: true, node: () => <IdleShell isMobile header="Dinheiro parado" question="Onde está?" onClose={noop} footer={null}><div /></IdleShell> },
+  // Avisos adiados: "Trazer de volta" grava (`useAlertActions.restore`); the drawer/sheet veil covers the top band, so each draws the strip.
+  { id: "portfolio-snoozed-desktop", text: CHANGE, files: ["features/portfolio/shared/SnoozedAlertsPanel.jsx", "components/SideDrawer.jsx"], node: () => <SnoozedAlertsPanel snoozed={{ count: 1, items: [snoozedItem] }} today="2026-12-15" onRestore={noop} onClose={noop} /> },
+  { id: "portfolio-snoozed-mobile", text: CHANGE, files: ["features/portfolio/shared/SnoozedAlertsPanel.jsx", "components/BottomSheet.jsx"], mobile: true, node: () => <SnoozedAlertsPanel snoozed={{ count: 1, items: [snoozedItem] }} today="2026-12-15" isMobile onRestore={noop} onClose={noop} /> },
+  // The phone sheet to pick a snooze date saves on choosing. On the desktop it is an `AnchoredMenu` popover (one click, no veil: the top band stays visible), so no row.
+  { id: "portfolio-snooze-menu-mobile", text: CHANGE, files: ["features/portfolio/shared/SnoozeMenu.jsx", "components/BottomSheet.jsx"], mobile: true, node: () => <SnoozeMenu alert={cdb} today="2026-12-15" isMobile onPick={noop} onClose={noop} /> },
   { id: "portfolio-dialog-mobile-sheet", text: CHANGE, files: ["features/portfolio/shared/CheckValueDialog.jsx", "components/BottomSheet.jsx"], mobile: true, node: () => <DialogFrame title="Responder outubro" isMobile mobile="sheet" onClose={noop}><div /></DialogFrame> },
 ];
 
@@ -445,6 +454,7 @@ const ONE_CLICK_ACTIONS = [
   { file: "features/settings/CategoriesTagsSettingsPanel.jsx", action: "delete category / delete tag / add tag in the list" },
   { file: "features/portfolio/conversion/ConversionInvite.jsx", action: "Converter / Manter an income as yield, with Desfazer" },
   { file: "features/portfolio/home/PortfolioHomeScreen.jsx", action: "hide the investment detail invite, with Desfazer" },
+  { file: "features/portfolio/suggestions/ConsultantSuggestionsList.jsx", action: "Retirar a suggestion from the client's account, one click with Desfazer, in the client's investments tab of the consultant area (outside the client view shell)" },
 ];
 
 const WRITERS = {

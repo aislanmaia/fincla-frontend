@@ -23,7 +23,7 @@ export function SnoozeMenu({ alert, today, anchorRef, isMobile = false, onPick, 
 
   if (isMobile) {
     return (
-      <BottomSheet native title={snoozeSheetTitle(alert)} closeLabel="Cancelar" onClose={onClose}>
+      <BottomSheet native title={snoozeSheetTitle(alert)} closeLabel="Cancelar" writes="change" onClose={onClose}>
         <div role="menu" aria-label={snoozeSheetTitle(alert)}>{options.length ? items : empty}</div>
       </BottomSheet>
     );
