@@ -71,7 +71,7 @@ export function EditCardDialog({ card, organizationId, isMobile, onSave, onCance
         limitInput: limitToSend(limit.trim(), card.currency),
         dueDay,
         closingDay,
-        color: color || undefined,
+        color: color && color !== card.color ? color : undefined,
         applyFrom: applyFromToSend(originalDays, dueDay, closingDay, applyFrom, confirmRewrite),
       }));
       onClose();
