@@ -3,11 +3,11 @@
  *
  * Toda janela de ação de dívida é um `ActionShell`, que monta o `ActionDialogShell` (a casca dos cartões): a faixa aparece no
  * computador e a folha do celular a recebe por `writes="change"`. Ids: `debt-action-desktop` e `debt-action-mobile`.
- * Os fluxos de cadastro (`CreateShell`) são janela no computador (`debt-create-desktop`); no celular são página sob a faixa
- * superior do cliente, sem janela onde pôr a faixa.
+ * Os fluxos de cadastro (`CreateShell`) são janela no computador (`debt-create-desktop`); no celular o próprio `CreateShell` desenha a faixa
+ * (`debt-create-mobile`).
  */
 const ACTION = { strip: ["debt-action-desktop", "debt-action-mobile"] };
-const CREATE = { strip: ["debt-create-desktop"] };
+const CREATE = { strip: ["debt-create-desktop", "debt-create-mobile"] };
 
 export const WRITERS = {
   "features/debts/actions/DebtActionsHost.jsx": ACTION,

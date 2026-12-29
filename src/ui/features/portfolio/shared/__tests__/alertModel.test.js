@@ -153,6 +153,12 @@ describe("alertModel · avisos pretos e erros (R-AV9)", () => {
     expect(alertNoticeText("restore", cdb, { today: TODAY })).toBe("Aviso de volta.");
   });
 
+  it("consultora: trazer de volta diz de quem é a conta; sem nome, a frase de sempre", () => {
+    expect(alertNoticeText("restore", cdb, { today: TODAY, clientName: "Camila" })).toBe("Aviso de volta na conta de Camila.");
+    expect(alertNoticeText("restore", cdb, { today: TODAY, clientName: "  " })).toBe("Aviso de volta.");
+    expect(alertNoticeText("restore", cdb, { today: TODAY, clientName: null })).toBe("Aviso de volta.");
+  });
+
   it("consultora: o adiar diz de quem é a conta", () => {
     expect(alertNoticeText("snooze", cdb, { today: TODAY, until: "2026-12-22", clientName: "Camila" })).toBe("Aviso adiado para 22/12 na conta de Camila.");
     expect(alertNoticeText("snooze", cdb, { today: TODAY, until: "2026-12-22", clientView: true, clientName: null })).toBe("Aviso adiado para 22/12.");
